@@ -46,7 +46,7 @@ export async function findOwnName(
 }
 
 // Needs no role. It is only ever used with the actor as the target, and gives no say over roles.
-const OVER_ONESELF: PeoplePolicy = {
+export const OVER_ONESELF: PeoplePolicy = {
   mayAct: () => true,
   mayManage: () => true,
   mayAssign: () => false,

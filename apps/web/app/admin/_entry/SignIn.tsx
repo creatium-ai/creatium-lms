@@ -11,6 +11,7 @@ import { ByWidth } from './ByWidth';
 import { EntryPage } from './EntryPage';
 import * as S from './entry-styles';
 import { GoogleMark } from './GoogleMark';
+import { GoogleWay, type Offered } from './GoogleWay';
 import { LockMark } from './LockMark';
 import type { SignInWords } from './sign-in-words';
 
@@ -19,8 +20,9 @@ const GOOGLE = 'google';
 /** Straight to a sign-in of the company's own. It needs no email first. */
 function ProviderButton({ alias, label, short }: SignInProvider & { short: boolean }): JSX.Element {
   const google = alias === GOOGLE;
+  const Choice = google || short ? Button : S.NamedProvider;
   return (
-    <Button
+    <Choice
       type="submit"
       variant="secondary"
       size="lg"
@@ -30,7 +32,7 @@ function ProviderButton({ alias, label, short }: SignInProvider & { short: boole
       startIcon={google ? <GoogleMark /> : <LockMark />}
     >
       {google ? C.google : companyName(short, label ?? alias)}
-    </Button>
+    </Choice>
   );
 }
 
@@ -40,8 +42,10 @@ const companyName = (short: boolean, name: string): ReactNode => (short ? C.sso 
  * A form of their own, so an email typed above is not sent along. With one company sign-in,
  * "SSO" says enough. With more, each needs its own name, in full.
  */
-function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element | null {
-  const ways = use(asked);
+function OtherWays(props: OtherWaysProps): JSX.Element | null {
+  const { path, returnTo } = props;
+  const ways = use(props.ways);
+  const google = use(props.google);
   const providers = ways.kind === 'known' ? ways.providers : [];
   if (providers.length === 0) {
     return null;
@@ -50,7 +54,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
   return (
     <form action={path} method="get" onSubmit={keepQuery}>
       <input type="hidden" name="returnTo" value={returnTo} />
-      <S.Or>{C.or}</S.Or>
+      {google ? null : <S.Or>{C.or}</S.Or>}
       <S.Ways data-short={short || undefined}>
         {providers.map((provider) => (
           <ProviderButton key={provider.alias} {...provider} short={short} />
@@ -60,7 +64,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
   );
 }
 
-export interface SignInProps {
+export interface SignInProps extends Offered {
   brand: EntryBrand;
   /** Where the form goes: the route that starts sign-in at Keycloak. */
   path: string;
@@ -142,7 +146,7 @@ function useEmailCheck() {
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
-  const { brand, path, learner = false, companies, own = {}, ways } = props;
+  const { brand, path, learner = false, companies, own = {}, ways, google } = props;
   const returnTo = usePathname();
   const { input, isWrong, onSubmit, forget } = useEmailCheck();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
@@ -168,8 +172,9 @@ export function SignIn(props: SignInProps): JSX.Element {
           <PasswordInstead ways={ways} />
         </Suspense>
       </form>
+      <GoogleWay google={google} />
       <Suspense fallback={null}>
-        <OtherWays path={path} returnTo={returnTo} ways={ways} />
+        <OtherWays path={path} returnTo={returnTo} ways={ways} google={google} />
       </Suspense>
       <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead companies={companies} />}</S.Foot>
     </EntryPage>

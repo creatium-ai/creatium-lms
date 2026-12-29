@@ -1,3 +1,4 @@
+import { banner, chooseCourseAction, more, openMore } from './course-menu';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -12,7 +13,7 @@ import {
   aVideo,
   COURSE_ID,
 } from '../../../../../../test/courses';
-import { anItem, moduleId, theModules } from '../../../../../../test/modules';
+import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
@@ -35,12 +36,12 @@ const rows = [toRow(aLearner())];
 const SHOWN: CourseScreenProps = {
   view: { kind: 'course', course: aCourse() },
   assigned: { kind: 'assigned', rows: [], more: false },
-  learners: { kind: 'learners', rows, after: null, next: null },
+  learners: { kind: 'learners', status: 'all', rows, after: null, next: null },
   abilities: ADMIN,
   mark: null,
 };
 /** The first page of a list that goes on. */
-const MORE = { kind: 'learners', rows, after: null, next: 'later' } as const;
+const MORE = { kind: 'learners', status: 'all', rows, after: null, next: 'later' } as const;
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const showWith = (...objectives: string[]) =>
@@ -51,7 +52,7 @@ const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const openTab = (name: RegExp) => fireEvent.click(tab(name));
 const reveal = vi.fn();
 const unpublish = () => {
-  fireEvent.click(button('Unpublish') as HTMLElement);
+  chooseCourseAction('Unpublish');
   const question = within(screen.getByRole('alertdialog'));
   fireEvent.click(question.getByRole('button', { name: 'Unpublish' }));
 };
@@ -67,6 +68,50 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
+    show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
+    openTab(tabName);
+    expect(more().getAttribute('aria-label')).toBe('More: Handling price objections');
+    expect(banner().getByRole('button', { name: /^More: / })).toBe(more());
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
+    const menu = openMore();
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Copy course',
+      'Download course',
+      'Unpublish',
+      'Audit log',
+      'Delete course',
+    ]);
+    const last = menu.getByRole('menuitem', { name: 'Delete course' });
+    expect(last.previousElementSibling).toBe(menu.getByRole('separator'));
+    expect(last.getAttribute('data-danger')).toBe('true');
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Audit log' }));
+    expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
+  });
+
+  it('offers copy, download and delete for a draft without a tool or audit access', () => {
+    show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
+    expect(
+      openMore()
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Copy course', 'Download course', 'Delete course']);
+  });
+
+  it('omits More without rights, including when tools have been loaded', () => {
+    show({ abilities: abilitiesOf([]), tools: { kind: 'list', tools: [] } });
+    openTab(/^Details/);
+    expect(button(/^More: /)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+  });
+
+  it('offers only the audit log with audit access alone', () => {
+    show({ abilities: abilitiesOf(['audit.read']) });
+    const menu = openMore();
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Audit log']);
+    expect(menu.queryByRole('separator')).toBeNull();
+  });
+
   it('says what it is, where it stands and who is enrolled', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handling price objections');
@@ -86,7 +131,10 @@ describe('one course', () => {
     openTab(/^People/);
     expect(button('Enroll people')).toBeNull();
     openTab(/^Details/);
-    expect(button('Unpublish')).toBeTruthy();
+    const menu = openMore();
+    expect(menu.getByRole('menuitem', { name: 'Unpublish' })).toBeTruthy();
+    expect(menu.queryByRole('menuitem', { name: 'Audit log' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull();
     expect(screen.queryByText('Assigned to')).toBeNull();
     expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
   });
@@ -149,9 +197,15 @@ describe('the parts of the page', () => {
     expect(tab(/^People/).textContent).toBe('People 2');
   });
 
+  it('say how many people the course has while a filter shows a few of them', () => {
+    const late = { ...MORE, status: 'late', next: null } as const;
+    show({ learners: late, counts: { learners: 24, completed: 3 } });
+    expect(tab(/^People/).textContent).toBe('People 24');
+  });
+
   it.each([
     ['to enroll people', { mark: 'enrol' }],
-    ['at a later page of the learners', { laterLearners: true }],
+    ['at a later page or a filter of the learners', { atLearners: true }],
   ] as const)('open at the people when the page was opened %s', (_why, changes) => {
     show(changes);
     // The dialog hides the page behind it from a screen reader.
@@ -207,6 +261,11 @@ describe('changing a course from its page', () => {
     show({ view: { kind: 'course', course } });
     openTab(/^Details/);
     const change = screen.getByRole('link', { name: 'Edit details' });
+    expect(change.textContent).toBe('Edit');
+    expect(change.previousElementSibling?.textContent).toBe('Course details');
+    expect(
+      within(screen.getByRole('group', { name: 'Course details' })).queryByRole('button'),
+    ).toBeNull();
     expect(change.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}/edit`);
   });
 });
@@ -214,7 +273,7 @@ describe('changing a course from its page', () => {
 describe('uploading from a course', () => {
   const uploads = () =>
     screen
-      .queryAllByRole('link', { name: /^(Upload|Replace) / })
+      .queryAllByRole('link', { name: /^(Upload |Replace |Captions$)/ })
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
@@ -235,7 +294,10 @@ describe('uploading from a course', () => {
     [
       'an uploaded video',
       anUploadedVideo(),
-      [['Replace the video', `/admin/courses/${COURSE_ID}/video`]],
+      [
+        ['Captions', `/admin/courses/${COURSE_ID}/captions`],
+        ['Replace the video', `/admin/courses/${COURSE_ID}/video`],
+      ],
     ],
     ['a coach', aCoach(), []],
     ['a type it does not know', anOtherCourse(), []],
@@ -308,12 +370,12 @@ describe('publishing', () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
     show();
     openTab(/^Details/);
-    fireEvent.click(button('Unpublish') as HTMLElement);
+    chooseCourseAction('Unpublish');
     expect(publishCourseAction).not.toHaveBeenCalled();
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
+    await waitFor(() => expect(banner().getByText(/^Unpublished\. /)).toBeTruthy());
+    await waitFor(() => expect(document.activeElement).toBe(more()));
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
   });
 
@@ -328,8 +390,10 @@ describe('publishing', () => {
     unpublish();
     await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
     expect(reveal).toHaveBeenCalledWith({ block: 'nearest' });
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    const said = details.getByRole(role);
+    const said = banner()
+      .getByText(role === 'status' ? /^Unpublished/ : /could not be reached/)
+      .closest('[role]')!;
+    expect(said.getAttribute('role')).toBe(role);
     expect(said.textContent).not.toBe('');
     expect(reveal.mock.contexts).toEqual([said]);
   });
@@ -372,15 +436,21 @@ describe('what the page does not wait for', () => {
     await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
   });
 
-  it('says beside the button why a course could not be unpublished', async () => {
-    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'unreachable' });
+  it.each([
+    ['unreachable', /could not be reached/],
+    ['forbidden', /Your roles may have changed/],
+  ] as const)('shows an unpublish refusal on every tab: %s', async (kind, words) => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind });
     show();
     openTab(/^Details/);
-    fireEvent.click(button('Unpublish') as HTMLElement);
+    chooseCourseAction('Unpublish');
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    const details = within(screen.getByRole('group', { name: 'Course details' }));
-    await waitFor(() => expect(details.getByRole('alert').textContent).not.toBe(''));
+    await waitFor(() => expect(document.activeElement).toBe(more()));
+    for (const name of [/^Course/, /^People/, /^Details/]) {
+      openTab(name);
+      expect(banner().getByRole('alert').textContent).toMatch(words);
+    }
   });
 });
 
@@ -501,6 +571,22 @@ describe('a course made of modules', () => {
     openTab(/^Details/);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     expect(details.getByText('Lessons').nextSibling?.textContent).toBe('2');
+  });
+
+  it('shows a course of one part as its modules were read, and what is known of it when not', () => {
+    const view = { kind: 'course', course: aCourse({ content: aPage('before') }) } as const;
+    const items = [anItem(1, 'Safety', { content: aPage('now') })];
+    const modules = theModules({ modules: [{ id: COURSE_ID, title: null, items }] });
+    showDivided({ view, content: { kind: 'modules', modules } });
+    expect(screen.getByRole('link', { name: /example\.org\/now/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /example\.org\/before/ })).toBeNull();
+    cleanup();
+    showDivided({
+      view,
+      content: { kind: 'problem', problem: { kind: 'error', requestId: null } },
+    });
+    expect(screen.getByRole('link', { name: /example\.org\/before/ })).toBeTruthy();
+    expect(button('Try again')).toBeNull();
   });
 
   it('leads an empty course to its content, and back to an upload that was not finished', () => {

@@ -56,7 +56,7 @@ function AddressField({ form }: { form: AddForm }): JSX.Element {
   const { format, kind, values, errors, set, isRecognized } = form;
   const hint = kind === 'video' && format === 'link' && values.kind === 'link' ? C.videoHint : '';
   return (
-    <S.Address>
+    <S.Rows>
       <S.Formats
         aria-label={C.format}
         options={FORMATS}
@@ -81,7 +81,7 @@ function AddressField({ form }: { form: AddForm }): JSX.Element {
       <S.Said aria-live="polite">{isRecognized ? <Recognized /> : null}</S.Said>
       {isSpoken(form) ? <RecordField form={form} /> : null}
       {isMixed(form) ? <Notice tone="warning">{FORM_COPY.mixed}</Notice> : null}
-    </S.Address>
+    </S.Rows>
   );
 }
 

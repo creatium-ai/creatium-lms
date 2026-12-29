@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { ShellLink } from '../../admin/_ui/parts';
-import { FILL, GLASS_EDGE, ON_FILL, TEAL } from './tones';
+import { BUTTON_CORNER, FILL, GLASS_EDGE, ON_FILL, TEAL } from './tones';
 
 // Where the theme's frame has its phone layout, with the menu at the bottom.
 const PHONE = '@media (width < 700px)';
@@ -44,7 +44,7 @@ export const Step = styled(ShellLink)(({ theme }) => ({
   color: TEAL,
   background: 'var(--step, #fffdf7)',
   border: GLASS_EDGE,
-  borderRadius: 99,
+  borderRadius: BUTTON_CORNER,
   '& svg': { flex: 'none' },
   '&:hover': { background: 'var(--step-hover, #fff)' },
   '&[data-main="true"]': {

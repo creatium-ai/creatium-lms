@@ -1,7 +1,14 @@
 import type { BrandLook } from '@open-lms/contracts';
 import { contrastRatio, hexToRgb, rgbToHex } from '@open-lms/maker-ui';
 import { readable, toHex, toHsl, type Hsl } from './color';
-import { paletteOf, sameLook, SMALL_WORDS, STANDARD_LOOK, type Palette } from './palette';
+import {
+  accentLight,
+  paletteOf,
+  sameLook,
+  SMALL_WORDS,
+  STANDARD_LOOK,
+  type Palette,
+} from './palette';
 
 /*
  * Maker's theme is some two hundred colors of three kinds: teal, gold, and warm paper to ink.
@@ -139,7 +146,6 @@ function walk(
  * brand's may look darker at the same lightness, so it starts higher.
  */
 const TEAL_LIGHT = 0.46;
-const GOLD_LIGHT = 0.66;
 
 /** A brand's color as light on the page. A dark one is made lighter: it must not shade the words. */
 function asLight(base: string, least: number): string {
@@ -156,7 +162,7 @@ const named = ({ page, card, line, heading, action, accent }: Palette) => ({
     ground: { pattern: { base: page } },
     scale: {
       teal: { 300: asLight(heading, TEAL_LIGHT), 700: heading },
-      gold: { 400: asLight(accent, GOLD_LIGHT) },
+      gold: { 400: accentLight(accent) },
     },
   },
 });

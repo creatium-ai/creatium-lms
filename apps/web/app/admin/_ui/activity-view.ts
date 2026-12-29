@@ -24,11 +24,13 @@ const ICONS: readonly (readonly [start: string, icon: AdminIconName])[] = [
   ['person.', 'person'],
   ['group.', 'users'],
   ['unit.', 'orgTree'],
+  ['job_role.', 'orgTree'],
   ['enrolment', 'bookOpen'],
   ['course.', 'bookOpen'],
   ['library_item.', 'books'],
   ['learning_path.', 'books'],
   ['video_upload.', 'play'],
+  ['video_captions.', 'play'],
   ['brand.', 'palette'],
 ];
 const OTHER: AdminIconName = 'cog';

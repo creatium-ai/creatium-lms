@@ -8,6 +8,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
+import { LookAgain } from './LookAgain';
 import { NAME_COPY } from './own-name-copy';
 import type { OwnName } from './use-own-name';
 import { useLook } from './look';
@@ -78,7 +79,7 @@ function NameField({ name, text, problem, refusals, saving, type }: OwnName): JS
 /** The name's own line as a field, what stays below it, and one row to finish with. */
 export function NameForm({ own, children }: { own: OwnName; children: ReactNode }): JSX.Element {
   const { person: styles, ui } = useLook();
-  const { saving, save, cancel } = own;
+  const { saving, save, cancel, isUnsure, lookAgain } = own;
   const onSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
     void save();
@@ -86,13 +87,14 @@ export function NameForm({ own, children }: { own: OwnName; children: ReactNode 
   return (
     <form className={styles.who} noValidate onSubmit={onSubmit}>
       <NameField {...own} />
+      {isUnsure ? <LookAgain busy={saving} onLook={() => void lookAgain()} /> : null}
       {children}
       <div className={styles.actions}>
         <button type="button" className={ui.button} aria-disabled={saving} onClick={cancel}>
           {NAME_COPY.cancel}
         </button>
         <button type="submit" className={ui.button} data-solid aria-disabled={saving}>
-          {saving ? NAME_COPY.saving : NAME_COPY.save}
+          {saving && !isUnsure ? NAME_COPY.saving : NAME_COPY.save}
         </button>
       </div>
     </form>

@@ -202,13 +202,49 @@ test('a new server installs the LMS, and the stack shows the link with its code'
   assert.match(asked[1], /^https:\/\/signal\.example\/arn%3Aaws\?Expires=1&Signature=ab%2Bc%3D$/);
 });
 
-test('the code is only in the outputs and on the disk', () => {
+test('the code stays out of logs, user data, events and all outputs except SetupLink', () => {
   const server = lab();
   const r = server.first();
   assert.ok(!r.log.includes(code(server)));
   assert.ok(!server.userData().includes(code(server)));
-  assert.ok(!server.signals()[0].Reason.includes(code(server)));
+  const signals = server.signals();
+  assert.equal(signals.length, 1);
+  const [{ Data, ...event }] = signals;
+  assert.equal(Data, `learn.203-0-113-7.sslip.io ${code(server)}`);
+  assert.ok(!JSON.stringify(event).includes(code(server)));
+  const { SetupLink, ...others } = server.outputs();
+  assert.ok(SetupLink.Value.endsWith(`#setup=${code(server)}`));
+  assert.ok(!JSON.stringify(others).includes(code(server)));
   assert.equal(statSync(server.at('disk/files/setup-code')).mode & 0o777, 0o600);
+});
+
+test('the readiness signal carries the hostname and code for the complete setup link', () => {
+  const web = 'https://learn.203-0-113-7.sslip.io';
+  const setupCode = '0123456789abcdef0123456789abcdef';
+  const send = start.match(/^\s*tell SUCCESS .+$/m)[0];
+  const result = spawnSync('bash', [], {
+    input: `set -eu
+web=${web}
+SETUP_CODE=${setupCode}
+tell() { printf '%s' "$3"; }
+${send}`,
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${new URL(web).hostname} ${setupCode}`);
+  const outputs = evaluate(template, template.Outputs, {
+    'LmsIsReady.Data': JSON.stringify({ lms: result.stdout }),
+  });
+  assert.equal(outputs.SetupLink.Value, `${web}/admin#setup=${setupCode}`);
+  assert.equal(outputs.WebAddress.Value, web);
+});
+
+test('a failed download retries the failure signal without logging the signed response', () => {
+  const boot = lab().userData();
+  const signal = boot.match(/^\s*curl .*"FAILURE".*$/m)[0];
+  assert.match(signal, /--retry [1-9]/);
+  assert.match(signal, /--retry-all-errors/);
+  assert.match(signal, /-o \/dev\/null/);
 });
 
 test('nothing on AWS is reported to Google', () => {
@@ -299,7 +335,10 @@ test('without sslip.io the link has the other name', () => {
   const server = lab();
   server.set('no-certificate', 'https://learn.203-0-113-7.sslip.io\n');
   assert.equal(server.first().status, 0);
-  assert.match(server.outputs().SetupLink.Value, /^https:\/\/learn\.203-0-113-7\.nip\.io\/admin#/);
+  assert.equal(
+    server.outputs().SetupLink.Value,
+    `https://learn.203-0-113-7.nip.io/admin#setup=${code(server)}`,
+  );
 });
 
 test('an install that a power cut stopped goes on at the next start', () => {

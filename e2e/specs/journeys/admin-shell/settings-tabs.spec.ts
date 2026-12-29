@@ -9,7 +9,11 @@ test.skip(noMockApi, 'signs in through the mock API');
 const SETTINGS = {
   Company: { Name: 'Company name', Email: 'Email', 'Audit log': 'Audit log' },
   AI: { 'AI provider': 'AI provider', 'AI coach': 'AI coach' },
-  Connections: { Connectors: 'Connectors', MCP: 'MCP', 'Outside tools': 'Outside tools' },
+  Connections: {
+    Connectors: 'Connectors',
+    'Claude and ChatGPT': 'Claude and ChatGPT',
+    'Outside tools': 'Outside tools',
+  },
 };
 
 test('Settings has four tabs of rows, and every row opens its page', async ({ page, signInAs }) => {

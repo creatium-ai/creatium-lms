@@ -2,7 +2,7 @@
 
 import { mergeAttributes, Node } from '@tiptap/core';
 import { ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
-import { PICTURE_SIZES } from '@open-lms/contracts';
+import { PICTURE_SIDES, PICTURE_SIZES } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { PageVideo } from '../../../../_page/PageVideo';
 import { linkOf, videoOf } from './addresses';
@@ -43,6 +43,11 @@ export const PagePicture = Node.create({
       parseHTML: (element) => element.getAttribute('data-alt') ?? '',
       renderHTML: ({ alt }) => ({ 'data-alt': String(alt) }),
     },
+    decorative: {
+      default: false,
+      parseHTML: (element) => element.getAttribute('data-decorative') === 'true',
+      renderHTML: ({ decorative }) => (decorative === true ? { 'data-decorative': 'true' } : {}),
+    },
     caption: {
       default: '',
       parseHTML: (element) => element.getAttribute('data-caption') ?? '',
@@ -53,6 +58,12 @@ export const PagePicture = Node.create({
       parseHTML: (element) =>
         PICTURE_SIZES.find((size) => size === element.getAttribute('data-size')) ?? 'full',
       renderHTML: ({ size }) => ({ 'data-size': String(size) }),
+    },
+    side: {
+      default: null,
+      parseHTML: (element) =>
+        PICTURE_SIDES.find((side) => side === element.getAttribute('data-side')) ?? null,
+      renderHTML: ({ side }) => (side ? { 'data-side': String(side) } : {}),
     },
   }),
   parseHTML: () => [readFrom(PICTURE, (id) => (ID.test(id) ? id : null))],
@@ -103,7 +114,7 @@ export const PageButtonNode = Node.create({
 export const PageNoteNode = Node.create({
   name: 'note',
   group: 'block',
-  content: '(paragraph | bulletList | orderedList)+',
+  content: '(paragraph | bulletList | orderedList | taskList)+',
   defining: true,
   parseHTML: () => [{ tag: 'aside' }],
   renderHTML: () => ['aside', 0],

@@ -90,7 +90,13 @@ describe('what a person’s own courses add up to', () => {
 
     const summary = await summaryOf(me);
 
-    expect(summary.courses).toEqual({ total: 5, notStarted: 1, inProgress: 1, completed: 3 });
+    expect(summary.courses).toEqual({
+      total: 5,
+      notStarted: 1,
+      inProgress: 1,
+      completed: 3,
+      ended: 0,
+    });
     expect(summary.courses).toEqual(await summariseMyCourses(t.db, { organisationId, userId: me }));
     const list = await listMyCourses(t.db, { organisationId, userId: me, limit: 50 });
     expect(summary.courses.total).toBe(list.items.length);
@@ -118,6 +124,23 @@ describe('what a person’s own courses add up to', () => {
       ['Retired', 'completed', 1],
       ['Long ago', 'completed', 1],
     ]);
+  });
+
+  it('finds unfinished work older than the four recent completions', async () => {
+    const me = await seedPerson(t.db, organisationId);
+    await enrol(me, {
+      title: 'Older',
+      attempt: { progress: 0.3, timeSpentSeconds: 10, lastActivityAt: at('2027-01-01') },
+    });
+    const [older] = (await summaryOf(me)).recent;
+    for (const title of ['A', 'B', 'C', 'D']) {
+      await enrol(me, { title, completedAt: at('2027-01-10') });
+    }
+    const result = await summaryOf(me);
+    expect(older).toBeDefined();
+    expect(result.lastUnfinishedCourseId).toBe(older?.courseId);
+    expect(result.recent).toHaveLength(4);
+    expect(result.recent.every((item) => item.state === 'completed')).toBe(true);
   });
 
   it('lists the same four of five courses of the same moment, by id', async () => {
@@ -166,6 +189,7 @@ describe('what a person’s own courses add up to', () => {
     const added = await seedItem(t.db, who.module, 1);
     expect(await summaryOf(userId)).toMatchObject({
       reopened: 1,
+      lastUnfinishedCourseId: who.courseId,
       courses: { total: 1, inProgress: 0, completed: 1 },
       recent: [{ state: 'completed', added: 1 }],
     });
@@ -201,7 +225,13 @@ describe('what a person’s own courses add up to', () => {
 
   it('is all zeros for someone with no courses', async () => {
     const summary = await summaryOf(await seedPerson(t.db, organisationId));
-    expect(summary.courses).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(summary.courses).toEqual({
+      total: 0,
+      notStarted: 0,
+      inProgress: 0,
+      completed: 0,
+      ended: 0,
+    });
     expect(summary.dueSoon).toBe(0);
     expect(summary.timeSpentSeconds).toBe(0);
     expect(summary.months.map((month) => month.completed)).toEqual([0, 0, 0, 0, 0, 0]);

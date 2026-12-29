@@ -2,6 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { expectEvenSpace } from '../../../helpers/layout';
+import { holdAnswers, loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -17,16 +18,108 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   await courses.openCourse(COURSES.link);
   await courses.openTab('Details');
   // The place for a message is always there, and takes no room until it has one.
-  const place = courses.details.locator('> :last-child');
+  const place = courses.messages;
   await expect(place).toHaveCSS('height', '0px');
   await expect(place).toHaveCSS('margin-bottom', '0px');
-  await courses.button('Unpublish').click();
+  await courses.chooseCourseAction('Unpublish');
   await expectSound(page);
   await courses.confirm('Unpublish').click();
+  await expect(courses.more).toBeFocused();
   await expect(
     courses.main.getByText('Unpublished. Learners can no longer open it.'),
   ).toBeVisible();
   await expect(courses.button('Next: review')).toBeVisible();
+});
+
+test('Back shows a course as unpublished, also when nothing was answered', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
+  // The change arrives and is saved. Only its answer is lost.
+  const answerAgain = await loseAnswers(page, `${COURSES_PATH}/${COURSES.link}*`);
+  await courses.chooseCourseAction('Unpublish');
+  await courses.confirm('Unpublish').click();
+  await expect(courses.messages.getByRole('alert')).toBeVisible();
+  await answerAgain();
+
+  await courses.main.getByRole('link', { name: 'Courses', exact: true }).click();
+  await expect(page).toHaveURL(COURSES_PATH);
+  await page.goBack();
+  await courses.openTab('Details');
+  await expect(courses.button('Next: review')).toBeVisible();
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toHaveCount(0);
+});
+
+test('someone who leaves while a course is published stays where they went', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await courses.heading('Review and publish').waitFor();
+  const { isDone, letGo } = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await isDone;
+  await page.goBack();
+  await expect(page).toHaveURL(course);
+  await courses.openTab('Details');
+
+  const answered = page.waitForResponse((answer) => answer.request().method() === 'POST');
+  letGo();
+  await answered;
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
+  await expect(page).toHaveURL(course);
+
+  // Read again, the last step has nothing left to publish and says so.
+  await page.goForward();
+  await expect(courses.heading('Your course is live')).toBeVisible();
+});
+
+test('publish respects an exit link while the selected page is still loading', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  const course = `${COURSES_PATH}/${COURSES.draft}`;
+  await signInAs('admin');
+  await courses.openCourse(COURSES.draft);
+  await courses.button('Next: review').click();
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const write = await holdAnswers(page, `${course}/publish`);
+  await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
+  await courses.button(/^Publish/).click();
+  await write.isDone;
+
+  let finishExit = (): void => undefined;
+  const exiting = new Promise<void>((resolve) => (finishExit = resolve));
+  const exit = page.waitForRequest((request) => new URL(request.url()).searchParams.has('added'));
+  await page.route(
+    (url) => url.pathname === course && url.searchParams.has('added'),
+    async (route) => {
+      await exiting;
+      await route.continue();
+    },
+  );
+  await courses.main.getByRole('link', { name: 'Leave this course' }).click();
+  await exit;
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+  write.letGo();
+  await (await answered).finished();
+  finishExit();
+  await expect(page).toHaveURL(course);
+  await courses.openMore();
+  await expect(courses.courseAction('Unpublish')).toBeVisible();
 });
 
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
@@ -40,11 +133,13 @@ for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
     await signInAs('admin');
     await courses.openCourse(COURSES.link);
     await courses.openTab('Details');
-    await courses.button('Unpublish').click();
+    await courses.chooseCourseAction('Unpublish');
     await courses.confirm('Unpublish').click();
     await expect(courses.confirm('Unpublish')).toHaveCount(0);
     await expect(courses.details.getByText('Published', { exact: true })).toHaveCount(0);
-    await expectClearOfTabs(courses.details.getByRole('status').filter({ hasText: 'Unpublished' }));
+    await expectClearOfTabs(
+      courses.messages.getByRole('status').filter({ hasText: 'Unpublished' }),
+    );
     await expectSound(page);
   });
 }
@@ -58,6 +153,7 @@ test('the link for learners is copied from the page of a published course only',
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
+  await expect(courses.more).toBeVisible();
   await courses.button('Copy link').click();
   await expect(courses.button('Link copied')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -93,7 +189,7 @@ test('a coach course is renamed without touching what it opens', async ({ page, 
   await expectSound(page);
 
   await courses.openTab('Details');
-  await courses.link('Edit details').click();
+  await courses.editCourseDetails();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveCount(0);
   await courses.field('Course name').fill('Feedback with a coach');

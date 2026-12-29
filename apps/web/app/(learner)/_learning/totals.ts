@@ -15,8 +15,10 @@ export function totalsOf({
   timeSpentSeconds,
   months,
   recent,
+  lastUnfinishedCourseId,
 }: MyLearningSummary): CourseTotals {
   return {
+    all: courses.total,
     finished: courses.completed - reopened,
     inProgress: courses.inProgress + reopened,
     notStarted: courses.notStarted,
@@ -27,6 +29,7 @@ export function totalsOf({
       label: monthName.format(new Date(`${month}-01`)),
       finished: completed,
     })),
+    ...(lastUnfinishedCourseId ? { lastUnfinishedCourseId } : {}),
     recent: recent.map(({ courseId, title, state, progress, added, lastActivityAt }) => ({
       id: courseId,
       title,

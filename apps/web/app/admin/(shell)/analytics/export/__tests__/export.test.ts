@@ -14,6 +14,7 @@ vi.mock('../../../../../_api/progress', () => ({
   fetchUnitProgress: vi.fn(),
 }));
 
+const OTHER_TEAM = '7d1f0a52-3c64-4b8e-9f10-2a3b4c5d6e7f';
 const get = (query = '') => GET(new Request(`http://web.test/admin/analytics/export${query}`));
 const linesOf = async (response: Response) => (await response.text()).trimEnd().split('\r\n');
 const FORBIDDEN = { ok: false, kind: 'forbidden' } as const;
@@ -61,6 +62,32 @@ describe('the exported file', () => {
       '"By day","24 hours to 2026-12-21 10:00 UTC",3900,90,',
       '"By day","24 hours to 2026-12-22 10:00 UTC",12,7,',
     ]);
+  });
+
+  it('is byte for byte what it was before Export had a menu', async () => {
+    const response = await get('?days=30');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const lines = [
+      '"Counted","Name","Enrolled","Completed","Completion rate (%)"',
+      '"Last 30 days, including enrollments removed since","All teams",3912,97,',
+      '"The 30 days before, including enrollments removed since","All teams",3000,100,',
+      '"Now, without removed enrollments, deactivated people and unpublished courses","All teams",122,60,49',
+      `"Now, by team at the top","'=HYPERLINK(""x"")",40,30,75`,
+      '"Now, by course","Handling price objections",50,42,84',
+      '"By day","24 hours to 2026-12-21 10:00 UTC",3900,90,',
+      '"By day","24 hours to 2026-12-22 10:00 UTC",12,7,',
+    ];
+    expect(bytes).toEqual(new TextEncoder().encode(`\ufeff${lines.join('\r\n')}\r\n`));
+  });
+
+  it.each([
+    ['the first of two teams', `?team=${TEAM_ID}&team=${OTHER_TEAM}`, TEAM_ID],
+    ['all teams when the first is empty', `?team=&team=${TEAM_ID}`, null],
+    ['all teams when the only one is empty', '?team=', null],
+  ])('counts what the page counts with the same address: %s', async (_what, query, team) => {
+    await get(query);
+    const asked = String(vi.mocked(fetchLearningSummary).mock.calls[0]?.[0]);
+    expect(new URLSearchParams(asked).get('unit')).toBe(team);
   });
 
   it('holds every team, not only the first page', async () => {

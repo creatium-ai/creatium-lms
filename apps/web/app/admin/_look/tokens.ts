@@ -7,7 +7,8 @@ import { SMALL_TYPE } from '../../_ui/small-type';
 
 const TEAL = '#10454B';
 const TEAL_MID = '#1C6469';
-const CARD = '#FFFBF5';
+const PAGE = '#FEFBF6';
+const CARD = '#FFFFFF';
 const LINE = '#EADFCD';
 
 const type = (fontSize: number, lineHeight: number, letterSpacing = 0) => ({
@@ -46,9 +47,9 @@ export const typography = {
 
 export const maker = {
   surface: {
-    page: '#FCF5EA',
+    page: PAGE,
     card: CARD,
-    overlay: '#FFFCF7',
+    overlay: CARD,
     action: TEAL,
     actionHover: TEAL_MID,
     selected: TEAL,
@@ -68,9 +69,7 @@ export const maker = {
   shadows: { overlay: 'none' },
   additive: {
     card: {
-      // Warm glass in the paper's own color: the page's picture shows through, and words read well.
-      surface:
-        'linear-gradient(140deg, rgba(255, 251, 243, 0.72), rgba(255, 246, 229, 0.42) 55%, rgba(255, 249, 238, 0.58))',
+      surface: 'linear-gradient(140deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.78))',
       surfaceHover: '#FFFCF5',
       edge: 'rgba(234, 217, 186, 0.6)',
       edgeHover: '#D9C9AC',
@@ -90,5 +89,5 @@ export const maker = {
 
 export const palette = {
   primary: { main: TEAL, light: TEAL_MID },
-  background: { default: '#FCF5EA', paper: CARD },
+  background: { default: PAGE, paper: CARD },
 };

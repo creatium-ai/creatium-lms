@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, RefObject } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import type { CourseFilter } from '../../_courses/filter-rows';
 import type { PathDue, PathStep } from '../../_courses/path-groups';
@@ -10,6 +10,7 @@ export interface Activity {
 }
 
 export interface CourseFiltersProps {
+  search?: RefObject<HTMLInputElement | null>;
   filter: CourseFilter;
   onChange: (filter: CourseFilter) => void;
 }

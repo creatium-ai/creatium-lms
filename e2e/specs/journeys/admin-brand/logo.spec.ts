@@ -1,7 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import type { Persona } from '../../../mock-api/personas';
-import { pickLogo, publishBrand, setColor, type LogoShape } from '../../../helpers/brand';
+import {
+  logoPreview,
+  pickLogo,
+  publishBrand,
+  setColor,
+  type LogoShape,
+} from '../../../helpers/brand';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 
@@ -19,9 +25,8 @@ const MIXED = { ...SHAPES.wide, color: '#14213D', words: '#FFFFFF' };
 const groundUnder = (logo: Locator): Promise<string> =>
   logo.evaluate((image) => getComputedStyle(image.parentElement as HTMLElement).backgroundColor);
 
-/** The logo in the menu, and beside its name on the Brand page. */
+/** The logo in the admin menu. */
 const inMenu = (page: Page) => page.getByRole('link', { name: 'Admin home' }).locator('img');
-const inRow = (page: Page) => page.locator('[data-kind="logo"] img');
 
 const TILES: [string, LogoShape, 'light' | 'the menu’s own'][] = [
   ['a wide blue logo', { ...SHAPES.wide, color: BLUE }, 'light'],
@@ -38,7 +43,7 @@ for (const [name, shape, tile] of TILES) {
     await publishBrand(page);
     await page.reload();
     await atEverySize(page, async () => {
-      for (const logo of [inMenu(page).first(), inRow(page)]) {
+      for (const logo of [inMenu(page).first(), logoPreview(page)]) {
         await expect(logo).toBeVisible();
         const ground = expect.poll(() => groundUnder(logo));
         await (tile === 'light' ? ground.toBe(LIGHT) : ground.not.toBe(LIGHT));

@@ -7,10 +7,12 @@ import {
   launchAnswer,
   myCourse,
 } from '../../../../test/learning';
+import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../calendar-link';
 import {
   confirmFinished,
   disconnect,
   fetchCourses,
+  finishSignIn,
   launch,
   OFFLINE,
   readCourse,
@@ -33,6 +35,7 @@ function answerWith(response: Response | Error) {
   return fetcher;
 }
 const sent = (fetcher: ReturnType<typeof answerWith>) => fetcher.mock.calls[0] ?? ['', {}];
+const SINCE = '2026-12-05T09:00:00.000Z';
 const page = { items: [myCourse()], nextCursor: null };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -51,6 +54,15 @@ describe('what the browser sends to its own web server', () => {
     expect(await readCourse(COURSE_ID)).toEqual({ ok: true, data: myCourse() });
     expect(sent(fetcher)[0]).toBe(`/learner-api/me/courses/${COURSE_ID}`);
     expect(sent(fetcher)[1].method).toBe('GET');
+  });
+
+  it('waits longer for the last step of connecting than its web server does', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    answerWith(json(200, {}));
+    await finishSignIn({ state: 's', code: 'c' });
+    await launch(COURSE_ID);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([35_000, 12_000]);
+    timeout.mockRestore();
   });
 
   it('launches a course with a post that carries no body', async () => {
@@ -112,6 +124,28 @@ describe('what the browser sends to its own web server', () => {
       'POST',
       JSON.stringify(answer),
       true,
+    ]);
+  });
+
+  it.each([
+    ['reads', readCalendarLink, 'GET', undefined, { since: SINCE }],
+    ['turns off', endCalendarLink, 'DELETE', undefined, { since: null }],
+    [
+      'makes',
+      () => makeCalendarLink(SINCE),
+      'POST',
+      { replaces: SINCE },
+      { since: SINCE, url: 'https://lms.example.org/key.ics' },
+    ],
+  ])('%s the calendar link, which it names nowhere', async (_, call, method, body, answer) => {
+    const fetcher = answerWith(json(200, answer));
+    expect(await call()).toEqual({ ok: true, data: answer });
+    const [url, init] = sent(fetcher);
+    expect([url, init.method, init.body, init.cache]).toEqual([
+      '/learner-api/me/calendar-link',
+      method,
+      body && JSON.stringify(body),
+      'no-store',
     ]);
   });
 

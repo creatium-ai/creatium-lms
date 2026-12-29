@@ -1,4 +1,4 @@
-import { createTransport } from 'nodemailer';
+import { createTransport, type Transporter } from 'nodemailer';
 import { withDeadline } from './deadline.js';
 import { type Mailer, type MailResult } from './mailer.js';
 import { type SmtpSettings } from './settings.js';
@@ -13,7 +13,6 @@ export interface SmtpMailer extends Mailer {
 export const SEND_DEADLINE_MS = 10_000;
 
 const CODE = /^[A-Z_]{1,40}$/;
-const LATE: MailResult = { outcome: 'failed', reason: 'DEADLINE' };
 
 // What Node.js says of a certificate it does not trust, or of a server that does not speak TLS.
 const TLS_FAULT =
@@ -45,13 +44,22 @@ function reasonOf(err: unknown): string {
   return typeof responseCode === 'number' ? `${name} ${responseCode}` : name;
 }
 
-async function outcomeOf(sending: () => Promise<unknown>): Promise<MailResult> {
-  try {
-    await sending();
-    return { outcome: 'sent' };
-  } catch (err) {
-    return { outcome: 'failed', reason: reasonOf(err) };
-  }
+// Once the server has read the end of a mail, only its answer says whether it took it.
+const answered = (err: unknown): boolean =>
+  typeof (err as MailFault | undefined)?.responseCode === 'number';
+
+/** Tells when the whole of a mail was read for sending. The library itself does not say. */
+function watchHandedOver(transport: Pick<Transporter, 'use'>): (signal: AbortSignal) => boolean {
+  const handedOver = new WeakSet<AbortSignal>();
+  transport.use('stream', ({ data, message }, done) => {
+    const { signal } = data;
+    message.processFunc((body) => {
+      body.once('end', () => signal && handedOver.add(signal));
+      return body;
+    });
+    done();
+  });
+  return (signal) => handedOver.has(signal);
 }
 
 /**
@@ -61,16 +69,25 @@ async function outcomeOf(sending: () => Promise<unknown>): Promise<MailResult> {
 export function smtpMailer(settings: SmtpSettings, deadlineMs = SEND_DEADLINE_MS): SmtpMailer {
   const { from } = settings;
   const transport = createTransport(transportOptions(settings));
+  const wasHandedOver = watchHandedOver(transport);
   return {
     configured: true,
     send(message): Promise<MailResult> {
       const givenUp = new AbortController();
       const { signal } = givenUp;
-      const sending = outcomeOf(() => transport.sendMail({ from, ...message, signal }));
+      const failed = (reason: string, answer = false): MailResult => ({
+        outcome: 'failed',
+        reason,
+        ...(!answer && wasHandedOver(signal) && { unsure: true }),
+      });
+      const sending = transport.sendMail({ from, ...message, signal }).then(
+        (): MailResult => ({ outcome: 'sent' }),
+        (err: unknown) => failed(reasonOf(err), answered(err)),
+      );
       // Aborting takes this mail off the queue, or closes the one connection that holds it.
       return withDeadline(sending, deadlineMs, () => {
         givenUp.abort();
-        return LATE;
+        return failed('DEADLINE');
       });
     },
     close: () => transport.close(),

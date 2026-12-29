@@ -84,7 +84,7 @@ export const Title = styled('div')(({ theme }) => ({
     fontSize: 26,
     fontWeight: 500,
     lineHeight: 1.2,
-    letterSpacing: '-0.04em',
+    letterSpacing: 'var(--title-spacing, -0.04em)',
     color: TEAL,
     [theme.breakpoints.up('md')]: { fontSize: 30 },
   },

@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { loadSampleData } from '../../sample-data/load.js';
 import * as schema from '../../schema.js';
 import { deleteCourse } from '../delete.js';
+import { notDeleted } from '../not-deleted.js';
 import {
   companiesMissingReadyCourses,
   firstReadyCourse,
@@ -41,7 +42,11 @@ afterEach(() => t.close());
 const install = (organisationId: string) => ({ organisationId, id: null, requestId: null });
 const give = (company: string, set = SET) => giveReadyCourses(t.db, install(company), set);
 const coursesOf = (company: string) =>
-  t.db.select().from(courses).where(eq(courses.organisationId, company)).orderBy(courses.title);
+  t.db
+    .select()
+    .from(courses)
+    .where(and(eq(courses.organisationId, company), notDeleted))
+    .orderBy(courses.title);
 const titlesOf = async (company: string) => (await coursesOf(company)).map(({ title }) => title);
 
 it('gives one company its courses, published and assigned to nobody, and no other company', async () => {

@@ -1,8 +1,14 @@
-import { CourseParams, PageParams } from '@open-lms/contracts';
+import {
+  CourseParams,
+  GroupParams,
+  OrgUnitParams,
+  PageParams,
+  PersonParams,
+} from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { testApp } from '../../__tests__/test-app.js';
-import { type Access, type Api } from '../route.js';
+import { overUnits, type Access, type Api } from '../route.js';
 
 const Ok = z.object({ ok: z.boolean() });
 const ok = () => ({ ok: true });
@@ -124,6 +130,11 @@ describe('the mcp flag', () => {
     ['/me/courses/:courseId', 'signed-in', CourseParams],
     ['/courses/:courseId/content', 'courses.manage', CourseParams],
     ['/lesson-pages/:pageId/markdown', 'courses.manage', PageParams],
+    ['/people/:id', overUnits('people.read'), PersonParams],
+    ['/groups/:id/members', 'people.read', GroupParams],
+    ['/org-units/:id/members', overUnits('people.read'), OrgUnitParams],
+    ['/progress/courses/:courseId/learners', overUnits('progress.read'), CourseParams],
+    ['/progress/people/:id/courses', overUnits('progress.read'), PersonParams],
   ] as const;
   const read = (path: string, access: Access, params?: z.ZodType, query?: z.ZodType) => () =>
     testApp((api) => {
@@ -148,6 +159,12 @@ describe('the mcp flag', () => {
       read(`${path}/more`, access, params),
     ]) {
       expect(declared).toThrow(/path param/);
+    }
+  });
+
+  it('is refused on the read of a person for another right, or one over the whole company', () => {
+    for (const access of [overUnits('progress.read'), 'people.read'] as const) {
+      expect(read('/people/:id', access, PersonParams)).toThrow(/path param/);
     }
   });
 

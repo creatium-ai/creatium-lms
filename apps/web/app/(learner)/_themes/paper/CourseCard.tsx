@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { useCardTitle } from '../../_ui/useCardTitle';
+import { canPick } from '../../_courses/path-groups';
 import type { CourseRow } from '../../_courses/course-row';
 import { Cover } from './Cover';
 import styles from './courses.module.css';
@@ -29,7 +30,7 @@ function MakeActive({ row, active, onMakeActive }: Activity & { row: CourseRow }
       </span>
     );
   }
-  return row.state === 'completed' || row.href === null ? null : (
+  return !canPick(row) ? null : (
     <button
       type="button"
       className={styles.pick}

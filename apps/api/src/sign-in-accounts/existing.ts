@@ -54,7 +54,14 @@ async function standingOf(
     return { state: (await holdsRole(call, id, INVITED_ROLE)) ? 'waiting' : 'closed' };
   }
   const pass = await passFor(call, settings, id, account);
-  return { state: 'ready', signInId: id, email, ...(pass ? { signInPass: pass } : {}) };
+  const { passwordSince } = account;
+  return {
+    state: 'ready',
+    signInId: id,
+    email,
+    ...(pass ? { signInPass: pass } : {}),
+    ...(passwordSince ? { passwordSince } : {}),
+  };
 }
 
 export const provenAccounts = (call: AdminCall, settings: AccountSettings): ProvenAccounts => ({

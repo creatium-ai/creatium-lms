@@ -8,7 +8,7 @@ import type { ModulesView } from '../_modules/load';
 import { Curriculum } from '../_outline/Curriculum';
 import { EditLink } from '../_outline/details-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
-import type { AssistantOffer } from './assistants';
+import type { ConnectOffer } from '../../../../_mcp/offer';
 import { EditWithAssistant } from './EditWithAssistant';
 import { contentPath, type CourseState } from './model';
 import * as S from './panel-styles';
@@ -61,7 +61,7 @@ export interface CoursePanelProps {
   /** What people can do after the course. Without any, the curriculum has the whole width. */
   objectives?: readonly string[];
   /** Those that can change the course too. Null or left out where there are none. */
-  assistants?: AssistantOffer | null;
+  assistants?: ConnectOffer | null;
 }
 
 /** The ways to change what the course is made of. */

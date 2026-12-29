@@ -2,7 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
-import { expectTouchTarget } from '../../../helpers/targets';
+import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
 import { AdminShellPage, HOME_HEADING } from '../../../pages/admin-shell-page';
 
 const NARROWEST = { width: 320, height: 640 };
@@ -106,6 +106,8 @@ test.describe('the admin shell on a phone', () => {
     await signInAs('it-admin');
     await shell.openShell();
     await expectTouchTarget(shell.openMenuButton, 'open menu button');
+    await expectTouchTarget(shell.barLogo, 'logo in the bar');
+    await expectNoSharedTaps(shell.bar.locator('a, button'));
     await expectTouchTarget(shell.accountButton('Asha Rao'), 'account button');
     for (const link of await shell.main.getByRole('link', { name: /^See all/ }).all()) {
       await expectTouchTarget(link, 'see all link');
@@ -117,6 +119,8 @@ test.describe('the admin shell on a phone', () => {
 
     await shell.openMenuButton.tap();
     await expectTouchTarget(shell.closeMenuButton, 'close menu button');
+    await expectTouchTarget(shell.drawerLogo, 'logo in the menu');
+    await expectNoSharedTaps(shell.drawer.locator('a, button'));
     for (const link of await shell.menu.getByRole('link').all()) {
       await expectTouchTarget(link, `menu link ${await link.innerText()}`);
     }
@@ -126,6 +130,44 @@ test.describe('the admin shell on a phone', () => {
     for (const tab of await shell.settingsTabs.getByRole('tab').all()) {
       await expectTouchTarget(tab, `settings tab ${await tab.innerText()}`);
     }
+  });
+
+  test('the learner address fits beside Copy and Open at 320px', async ({
+    page,
+    signInAs,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize(NARROWEST);
+    await signInAs('two-lms');
+    const shell = new AdminShellPage(page);
+    await shell.openShell();
+    const { host, origin } = new URL(page.url());
+    const link = `${origin}/north-school`;
+    const strip = shell.main.getByRole('region', { name: 'Learners’ dashboard' });
+    const open = strip.getByRole('link', { name: 'Open', exact: true });
+    const copy = strip.getByRole('button');
+    const address = strip.getByRole('link', { name: `${host}/north-school`, exact: true });
+    const box = address.locator('..');
+    await expect(open).toHaveAttribute('href', '/learner');
+    await expect(address).toHaveAttribute('href', '/learner');
+    await expect(address).toHaveAttribute('title', link);
+    await expect(copy).toHaveAccessibleName('Copy link');
+    await expect(copy).toHaveText('', { useInnerText: true });
+    await expect(address).toHaveCSS('text-overflow', 'ellipsis');
+    await expect(address).toBeInViewport({ ratio: 1 });
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    await expect(open).toBeInViewport({ ratio: 1 });
+    const before = await box.boundingBox();
+    expect(before?.y).toBe((await open.boundingBox())?.y);
+    await expectNoHorizontalOverflow(page);
+    await copy.click();
+    await expect(strip.getByRole('status')).toHaveText('Copied');
+    await expect(copy).toHaveAccessibleName('Copy link');
+    await expect(copy).toHaveText('', { useInnerText: true });
+    expect((await box.boundingBox())?.width).toBe(before?.width);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    await expectNoHorizontalOverflow(page);
   });
 
   test('nothing scrolls sideways on the narrowest phone', async ({ page, signInAs }) => {

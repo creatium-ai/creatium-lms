@@ -13,7 +13,7 @@ export type AddItemResult =
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
 const Values = z.strictObject({
-  kind: LibraryKind.exclude(['page']),
+  kind: LibraryKind.exclude(['page', 'lti']),
   url: Text,
   targetId: Text,
   minutes: Text,
@@ -25,14 +25,32 @@ const Values = z.strictObject({
   mayRecord: z.boolean(),
 });
 
-const WrittenPage = z.strictObject({
-  /** Null adds it. With an id, that item is called so from now on. */
-  id: z.guid().nullable(),
-  title: z.string().max(MAX_TITLE_LENGTH),
-  pageId: z.guid(),
+const PageTitle = z.string().max(MAX_TITLE_LENGTH);
+const NewPage = z.strictObject({ id: z.null(), title: PageTitle, pageId: z.guid() });
+/** Only what was changed of it: the rest may be newer in the library than on the screen. */
+const ChangedPage = z.strictObject({
+  id: z.guid(),
+  title: PageTitle.optional(),
+  pageId: z.guid().optional(),
 });
-export type LibraryPageItem = z.infer<typeof WrittenPage>;
+const WrittenPage = z.union([NewPage, ChangedPage]);
 export type KeepPageResult = { kind: 'kept'; id: string } | Failure;
+
+const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
+
+function sendPage(written: z.infer<typeof WrittenPage>) {
+  if (written.id === null) {
+    const { title, pageId } = written;
+    return addLibraryItem({
+      title,
+      description: null,
+      content: contentOf(pageId),
+      thumbnailUrl: null,
+    });
+  }
+  const { id, pageId, ...title } = written;
+  return changeLibraryItem(id, { ...title, ...(pageId && { content: contentOf(pageId) }) });
+}
 
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
 export async function keepPage(input: unknown): Promise<KeepPageResult> {
@@ -40,12 +58,7 @@ export async function keepPage(input: unknown): Promise<KeepPageResult> {
   if (!written.success) {
     return { kind: 'failed', requestId: null };
   }
-  const { id, title, pageId } = written.data;
-  const content = { kind: 'page', pageId } as const;
-  const answer =
-    id === null
-      ? await addLibraryItem({ title, description: null, content, thumbnailUrl: null })
-      : await changeLibraryItem(id, { title, content });
+  const answer = await sendPage(written.data);
   if (!answer.ok) {
     return failureOf(answer);
   }

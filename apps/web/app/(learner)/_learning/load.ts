@@ -1,7 +1,9 @@
 import 'server-only';
 import { cache } from 'react';
+import type { CalendarLink } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
+import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { connectorOf } from '../_connections/connection-copy';
@@ -14,8 +16,12 @@ import { sampleSummary } from './sample-summary';
 import { skillsOf, totalsOf, upskillOf } from './totals';
 
 /** The first page of the person's courses. */
-export const loadCourses = async (): Promise<ApiResult<MyCourseList>> =>
-  usesSample() ? { ok: true, data: SAMPLE_COURSE_LIST } : listMyCourses(undefined);
+export const loadCourses = async (includePathDates = false): Promise<ApiResult<MyCourseList>> => {
+  if (usesSample()) {
+    return { ok: true, data: SAMPLE_COURSE_LIST };
+  }
+  return includePathDates ? listMyCourses(undefined, undefined, true) : listMyCourses(undefined);
+};
 
 /** The sample courses' due dates. The API's courses carry their own. */
 export const loadDueDates = (): Readonly<Record<string, string>> | undefined =>
@@ -75,3 +81,7 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
   const result = await listMyConnections();
   return result.ok ? { ok: true, data: result.data.items.map(connectorOf) } : result;
 }
+
+/** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
+export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
+  usesSample() ? { ok: true, data: undefined } : readCalendarLink();

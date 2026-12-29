@@ -43,6 +43,13 @@ const lessonsOf = (groups: readonly LessonGroup<Lesson>[]): LessonGroup<NewScorm
 /** Every lesson has a list of all the files, so a big package can have only so many lessons. */
 const MAX_LISTED_FILES = 100_000;
 
+/** What the whole course plays is one lesson. */
+export const refuseSeveral = (count: number): never =>
+  refuse(
+    'multi_sco_unsupported',
+    `The package has ${count} lessons, and there is place for one here. Add it to a module of a course, where each lesson becomes an item.`,
+  );
+
 /** Several lessons need a module, where each becomes an item. */
 function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { target }: Place): void {
   const count = 1 + (launch.otherLaunchFiles?.length ?? 0);
@@ -50,10 +57,7 @@ function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { targ
     return;
   }
   if (!target || !('moduleId' in target)) {
-    refuse(
-      'multi_sco_unsupported',
-      `The package has ${count} lessons, and there is place for one here. Add it to a module of a course, where each lesson becomes an item.`,
-    );
+    refuseSeveral(count);
   }
   if (count * fileCount > MAX_LISTED_FILES) {
     refuse(

@@ -2,27 +2,53 @@
 
 import { MailSettingsBody, type MailSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { bodyOf, canReuse, OTHER, providerOf, PROVIDERS, valuesOf } from './account';
+import { useLostSaves } from '../../../../_form/useLostSaves';
+import {
+  bodyOf,
+  canReuse,
+  draftOf,
+  hasNoLogin,
+  OTHER,
+  PROVIDERS,
+  seenOf,
+  type MailDraft,
+  type Values,
+} from './account';
 import { mailAction } from './actions';
 import type { MailAction, MailAnswer, MailFailure, MailField } from './change';
+import { MEANWHILE, type MailNews } from './copy';
 import { lost } from './lost';
+import { withTheirs } from './meanwhile';
 
 type Doing = MailAction['do'];
 
 function useAccount(initial: MailSettings, company: string, clear: () => void) {
-  const [settings, setSettings] = useState(initial);
-  const [provider, setProvider] = useState(() => providerOf(initial.settings));
-  const [values, setValues] = useState(() => valuesOf(initial.settings, undefined, company));
-  const show = (next: MailSettings, picked = providerOf(next.settings)): void => {
-    setSettings(next);
-    setProvider(picked);
-    setValues(valuesOf(next.settings, picked, company));
+  const [draft, setDraft] = useState(() => draftOf(initial, company));
+  const { settings, provider, values } = draft;
+  const { lost, lose, forget } = useLostSaves<Values>();
+  const show = (next: MailSettings, picked?: MailDraft['provider']) =>
+    setDraft(draftOf(next, company, picked));
+  /** The form goes on from what is known to be there now. */
+  const settle = (next: MailSettings) => {
+    forget();
+    show(next);
+  };
+  /** Someone else saved first. The form goes on from there, and answers what to say about it. */
+  const meet = (now: MailSettings | null, what: Doing): string => {
+    if (!now) {
+      return `${MEANWHILE.lead('changed', what)} ${MEANWHILE.notRead}`;
+    }
+    const { message, ...kept } = withTheirs(draft, now, what, company, lost);
+    forget();
+    setDraft(kept);
+    return message;
   };
   const type = (field: MailField, value: string) => {
     clear();
     const follows =
       provider !== OTHER && field === 'username' && values.fromAddress === values.username;
-    setValues({ ...values, ...(follows && { fromAddress: value }), [field]: value });
+    const typed = { ...values, ...(follows && { fromAddress: value }), [field]: value };
+    setDraft({ ...draft, values: typed });
   };
   const pick = (id: string) => {
     if (id !== provider.value) {
@@ -33,15 +59,34 @@ function useAccount(initial: MailSettings, company: string, clear: () => void) {
       );
     }
   };
-  return {
-    settings,
-    provider,
-    values,
-    show,
-    type,
-    pick,
-    reuse: canReuse(settings.settings, values),
-  };
+  /** No answer came. The password is not kept: what is stored never tells it. */
+  const doubt = () => lose({ ...values, password: '' });
+  const reuse = canReuse(settings.settings, values);
+  return { ...draft, settle, doubt, meet, type, pick, reuse };
+}
+
+type Account = ReturnType<typeof useAccount>;
+
+/** Brings the form to what the answer says is there now. */
+function hear(account: Account, said: MailAnswer, what: Doing): MailNews {
+  if (said.kind === 'changed_meanwhile') {
+    return { kind: 'meanwhile', message: account.meet(said.now, what) };
+  }
+  if (said.kind === 'saved') {
+    account.settle(said.settings);
+  } else if (said.kind === 'server') {
+    account.settle({ source: 'server' });
+  } else if (said.kind === 'unreachable' && what === 'save') {
+    account.doubt();
+  }
+  return said;
+}
+
+function inputOf({ settings, values }: Account, what: Doing): MailAction {
+  const seen = seenOf(settings);
+  return what === 'remove'
+    ? { do: what, ...seen }
+    : { do: what, body: bodyOf(settings.settings, values), ...seen };
 }
 
 function withoutUser(password: string, saved?: boolean): MailFailure | null {
@@ -51,9 +96,9 @@ function withoutUser(password: string, saved?: boolean): MailFailure | null {
   return saved ? { kind: 'remove_first' } : null;
 }
 
-function loginProblem(account: ReturnType<typeof useAccount>): MailFailure | null {
+function loginProblem(account: Account): MailFailure | null {
   const { values, settings, provider, reuse } = account;
-  if (provider === OTHER && !values.username.trim()) {
+  if (hasNoLogin(provider, values)) {
     return withoutUser(values.password, settings.settings?.hasPassword);
   }
   const fields: MailField[] = [];
@@ -73,7 +118,7 @@ function loginProblem(account: ReturnType<typeof useAccount>): MailFailure | nul
 export function useMailForm(initial: MailSettings, company = '') {
   const busy = useRef(false);
   const [doing, setDoing] = useState<Doing | null>(null);
-  const [answer, setAnswer] = useState<MailAnswer | null>(null);
+  const [answer, setAnswer] = useState<MailNews | null>(null);
   const account = useAccount(initial, company, () => setAnswer(null));
   const run = async (what: Doing): Promise<MailAnswer | null> => {
     if (busy.current) {
@@ -84,20 +129,13 @@ export function useMailForm(initial: MailSettings, company = '') {
       setAnswer(problem);
       return problem;
     }
-    const body = bodyOf(account.settings.settings, account.values);
-    const input: MailAction = what === 'remove' ? { do: what } : { do: what, body };
     busy.current = true;
     setDoing(what);
     setAnswer(null);
-    const said = await mailAction(input).catch(() => lost(what));
+    const said = await mailAction(inputOf(account, what)).catch(() => lost(what));
     busy.current = false;
     setDoing(null);
-    setAnswer(said);
-    if (said.kind === 'saved') {
-      account.show(said.settings);
-    } else if (said.kind === 'server') {
-      account.show({ source: 'server' });
-    }
+    setAnswer(hear(account, said, what));
     return said;
   };
   return { ...account, doing, answer, run };

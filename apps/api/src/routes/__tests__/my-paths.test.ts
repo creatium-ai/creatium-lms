@@ -85,6 +85,18 @@ describe('GET /me/learning-paths', () => {
 });
 
 describe('GET /me/learning-paths/:pathId', () => {
+  it('has the day of a course somebody marked by hand, and only of that one', async () => {
+    const learner = await w.actor();
+    const [marked, open] = [await to.course('First'), await to.course('Second')];
+    const id = await to.path([marked, open]);
+    await to.give(id, toPerson(learner.id));
+    const mark = { day: '2026-12-01', reason: 'Attended the class' };
+    await admin.call('put', `/courses/${marked}/enrolments/${learner.id}/completion`, mark);
+    const res = await learner.call('get', `/me/learning-paths/${id}`);
+    const { courses } = MyPathDetail.parse(res.body);
+    expect(courses.map((course) => course.completedDay)).toEqual(['2026-12-01', undefined]);
+  });
+
   it('lists the published courses in order, with when I completed each', async () => {
     const learner = await w.actor();
     const [first, second] = [await to.course('First'), await to.course('Second')];
@@ -188,5 +200,7 @@ describe('the day my paths ask a course for', () => {
     expect(MyOutline.parse(outline.body)).toMatchObject(day);
     expect(list.items[0]?.course.id).toBe(course);
     expect(list.items[0]).not.toHaveProperty('pathDueAt');
+    const home = MyCourseList.parse((await learner.call('get', '/me/courses?pathDates=true')).body);
+    expect(home.items[0]).toMatchObject(day);
   });
 });

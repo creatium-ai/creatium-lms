@@ -20,3 +20,19 @@ describe('the custom parameters of an outside tool', () => {
     },
   );
 });
+
+describe('the personal fields an admin saw before a change', () => {
+  const was = { allowedFields: ['email'] };
+
+  it('go with a change', () => {
+    const change = { allowedFields: [], was };
+    expect(LtiToolChange.parse(change)).toEqual(change);
+  });
+
+  it.each([[{ was }], [{ name: 'x', was: {} }], [{ name: 'x', was: { ...was, name: 'y' } }]])(
+    'are no change of their own, and nothing else: %j',
+    (body) => {
+      expect(LtiToolChange.safeParse(body).success).toBe(false);
+    },
+  );
+});

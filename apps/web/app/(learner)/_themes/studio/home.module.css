@@ -103,6 +103,22 @@
   overflow-wrap: anywhere;
 }
 
+/* It belongs to the title, so no room is kept between them for a second line of it. */
+.card:has(> .ended) h2 {
+  min-height: 0;
+  margin-bottom: 4px;
+}
+
+.ended {
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ended strong {
+  font-weight: 300;
+}
+
 .dot {
   position: absolute;
   top: 16px;

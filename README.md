@@ -85,8 +85,8 @@ Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
 
 - **Add people** by email invite, from a CSV file with up to 20,000 people, or straight from your
   directory.
-- **Teams** show who reports where, with teams inside divisions. **Groups** are flat lists, for a cohort
-  or a project.
+- **Teams** show who reports where. A team can contain other teams. **Groups** are flat lists, for a
+  cohort or a project.
 - **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.
 - **Due dates** can be a fixed day, or a number of days after each person gets the course.
 - **When someone leaves,** turn the account off. Their history is kept.
@@ -165,7 +165,7 @@ Read more: [Name, logo and coach](https://lms.creatium.com/docs/brand) ·
 | ------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
 | [Render](https://lms.creatium.com/docs/render)                      | A trial. The easiest                     | A Render account                                       |
 | [Google Cloud](https://lms.creatium.com/docs/google-cloud)          | A trial in your own project              | A project with billing                                 |
-| [AWS](https://lms.creatium.com/docs/aws)                            | A trial in your own account              | An AWS account                                         |
+| [AWS](docs/deploy.md#aws)                                           | A trial with a prefilled setup page      | An AWS account                                         |
 | [Railway](https://lms.creatium.com/docs/railway)                    | A trial                                  | A Railway account                                      |
 | [Coolify or Dokploy](https://lms.creatium.com/docs/coolify-dokploy) | A trial on your own server, with a panel | A server with Coolify or Dokploy                       |
 | [Your own server](https://lms.creatium.com/docs/own-server)         | Your whole company                       | Docker, 15 GB of free disk space, two web names        |

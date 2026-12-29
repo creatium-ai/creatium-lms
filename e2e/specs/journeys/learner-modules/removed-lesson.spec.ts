@@ -9,7 +9,7 @@ const HANDBOOK = {
   courseId: MODULE_COURSES.onboarding,
   itemId: itemId('onboarding', 6),
 };
-const GONE = 'This item is not in the course';
+const GONE = 'This lesson is not in the course';
 const SAVE_WITHIN = { timeout: 15_000 };
 
 /** Once a lesson has begun, the page is read again. What is taken out before that is gone from it. */

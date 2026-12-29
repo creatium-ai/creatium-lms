@@ -46,9 +46,9 @@ export const CHECKING_ABOUT = 'Nothing is saved yet.';
 /** What an import does not do for the people it adds. */
 const NEED_ACCOUNT =
   "a sign-in account, unless your organization's own sign-in already knows them.";
-export const NO_EMAILS_SENT = `No emails are sent. New people also need ${NEED_ACCOUNT}`;
+export const NO_INVITES_SENT = `No invites are sent. New people also need ${NEED_ACCOUNT}`;
 export const inviteNext = (whom: string): string =>
-  `No emails were sent. Invite ${whom} from People. They also need ${NEED_ACCOUNT}`;
+  `No invites were sent. Invite ${whom} from People. They also need ${NEED_ACCOUNT}`;
 export const INVITE_NEXT = inviteNext('them');
 export const GUESSED_LETTERS =
   'This file is not saved as UTF-8, so check that names with accents look right. If not, save it as CSV UTF-8 and choose it again.';
@@ -71,7 +71,7 @@ export const REFUSED_FOR_LIMIT =
   'For people over the limit, try those lines again when there is room. Fix any other errors in the file first.';
 /** Only a file with such a cell needs this said. */
 export const MARKED =
-  "In the download, a cell that starts with =, +, - or @ has a ' before it, so that a spreadsheet does not run it as a formula. Take the ' out before you import that line again.";
+  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. Take the ' out before you import that line again.";
 export const NEW_TITLE = 'People to add';
 export const EXISTING_TITLE = 'Already here';
 export const EXISTING_ABOUT = 'Nothing about them is changed.';

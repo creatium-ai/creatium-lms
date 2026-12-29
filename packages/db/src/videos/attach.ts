@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { isCourseStarted } from '../courses/started.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -34,6 +35,7 @@ async function lockedFor(tx: Transaction, organisationId: string, videoId: strin
     .where(
       and(
         eq(courses.organisationId, organisationId),
+        notDeleted,
         inArray(
           courses.id,
           tx.select({ id: videos.courseId }).from(videos).where(eq(videos.id, videoId)),
@@ -138,15 +140,19 @@ export async function videoFiles(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/** The course that plays this file now, to answer a completion that is asked for again. */
+/**
+ * The course this file was uploaded to, while it plays it, to answer a completion that is asked for
+ * again. A copy of that course plays the same file.
+ */
 export async function findAttachedCourse(
   db: Database,
   organisationId: string,
   videoId: string,
 ): Promise<CourseRow | undefined> {
-  const [course] = await db
-    .select()
+  const [found] = await db
+    .select({ course: courses })
     .from(courses)
-    .where(and(eq(courses.videoId, videoId), eq(courses.organisationId, organisationId)));
-  return course;
+    .innerJoin(videos, and(eq(videos.id, courses.videoId), eq(videos.courseId, courses.id)))
+    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId), notDeleted));
+  return found?.course;
 }

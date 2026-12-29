@@ -2,7 +2,7 @@
 import type { MyLearningSummary } from '@open-lms/contracts';
 import { daysFromNow } from './course-due.ts';
 import { itemsOf, type MockEnrolment } from './courses.ts';
-import { attemptOf, ok, seenBy, stateOf, type Answer } from './learning.ts';
+import { accessOf, attemptOf, countedAs, ok, seenBy, stateOf, type Answer } from './learning.ts';
 import type { Session } from './sessions.ts';
 
 const MONTHS = 6;
@@ -23,7 +23,7 @@ function isDueSoon(enrolment: MockEnrolment, now: Date): boolean {
   const { dueAt } = enrolment;
   return (
     dueAt !== null &&
-    stateOf(enrolment) !== 'completed' &&
+    ['not_started', 'in_progress'].includes(countedAs(enrolment)) &&
     dueAt >= now.toISOString() &&
     dueAt <= daysFromNow(DUE_SOON_DAYS)
   );
@@ -31,7 +31,7 @@ function isDueSoon(enrolment: MockEnrolment, now: Date): boolean {
 
 /** Lessons added since a course was completed. One taken offline has nothing to do. */
 const addedTo = (enrolment: MockEnrolment): number =>
-  enrolment.course.published && stateOf(enrolment) === 'completed'
+  accessOf(enrolment).available && stateOf(enrolment) === 'completed'
     ? itemsOf(enrolment).filter(({ completedAt }) => completedAt === null).length
     : 0;
 
@@ -39,7 +39,7 @@ function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {
   const state = stateOf(enrolment);
   const attempt = attemptOf(enrolment);
   const lastActivityAt = attempt?.lastActivityAt ?? enrolment.completedAt;
-  if (state === 'not_started' || lastActivityAt === null) {
+  if (state === 'not_started' || countedAs(enrolment) === 'ended' || lastActivityAt === null) {
     return [];
   }
   const { id: courseId, title } = enrolment.course;
@@ -51,7 +51,7 @@ function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {
 export function readSummary(session: Session): Answer {
   const now = new Date();
   const mine = seenBy(session);
-  const countOf = (state: string): number => mine.filter((one) => stateOf(one) === state).length;
+  const countOf = (as: string): number => mine.filter((one) => countedAs(one) === as).length;
   const summary: MyLearningSummary = {
     asOf: now.toISOString(),
     courses: {
@@ -59,6 +59,7 @@ export function readSummary(session: Session): Answer {
       notStarted: countOf('not_started'),
       inProgress: countOf('in_progress'),
       completed: countOf('completed'),
+      ended: countOf('ended'),
     },
     reopened: mine.filter((one) => addedTo(one) > 0).length,
     dueSoon: mine.filter((one) => isDueSoon(one, now)).length,

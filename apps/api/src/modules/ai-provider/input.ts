@@ -5,6 +5,11 @@ import { type AiProviders } from './settings.js';
 
 const invalid = (field: string, message: string) =>
   new ApiError('validation_failed', message, [{ path: `body.${field}`, message }]);
+/** It does not say what is there now, or whether it is what was sent. */
+export const keyMoved = () =>
+  new ApiError('conflict', 'This key was changed since it was seen. Look at it again.', [
+    { path: 'seenChangedAt', message: 'The key was changed at another time' },
+  ]);
 export const keyNeeded = () => invalid('key', 'Give the key');
 
 /** What seals and opens the keys, on an install that may use them. */

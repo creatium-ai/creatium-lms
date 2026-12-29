@@ -22,7 +22,7 @@ const SKIP_KEEPS = 'If you skip, your logo and color stay in this tab';
 const NO_ANSWER = [/ERR_INTERNET_DISCONNECTED/, /request failed: /];
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
-const ink = (page: Page) => page.getByRole('radio', { name: 'Ink' });
+const black = (page: Page) => page.getByRole('radio', { name: 'Black' });
 const changeLogo = (page: Page) => page.getByRole('button', { name: 'Change logo' });
 
 async function press(page: Page, name: string, next: string): Promise<void> {
@@ -81,15 +81,15 @@ test('an unsaved color and logo stay through a reload, and Skip forgets them', a
 }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup');
-  await ink(page).check();
+  await black(page).check();
   await pickLogo(page);
   await page.reload();
-  await expect(ink(page)).toBeChecked();
+  await expect(black(page)).toBeChecked();
   await expect(changeLogo(page)).toBeVisible();
   await press(page, 'Skip', 'Start with a course');
   await page.reload();
   await press(page, 'Back', 'Make it yours');
-  await expect(ink(page)).not.toBeChecked();
+  await expect(black(page)).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Upload a logo' })).toBeVisible();
 });
 
@@ -97,14 +97,14 @@ test('a picture the tab has no room for is named after the reload', async ({ pag
   await signInAs('new-admin');
   await page.goto('/admin/setup');
   await fillTab(page);
-  await ink(page).check();
+  await black(page).check();
   await pickFile(
     page.locator('input[type=file][aria-label^="Change"]'),
     { name: 'photo.webp', mimeType: 'image/webp', buffer: await readFile(PHOTO) },
     page.locator('[style*="data:image/"]'),
   );
   await page.reload();
-  await expect(ink(page)).toBeChecked();
+  await expect(black(page)).toBeChecked();
   const lost = page.getByText('Your picture was too large to keep in this tab. Choose it again.');
   await expect(lost).toBeVisible();
   await atEverySize(page, () => expect(lost).toBeVisible());
@@ -116,7 +116,7 @@ async function failToSave(page: Page): Promise<void> {
   await page.getByLabel('Company name').fill('North School');
   await press(page, 'Continue', 'Start with a course');
   await press(page, 'Back', 'Make it yours');
-  await ink(page).check();
+  await black(page).check();
   await pickLogo(page);
   await page.context().setOffline(true);
   await page.waitForTimeout(READ_MS);

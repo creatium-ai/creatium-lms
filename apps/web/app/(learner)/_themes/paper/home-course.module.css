@@ -38,16 +38,16 @@
 
 .name h2 {
   min-width: 0;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 500;
   line-height: 1.15;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
   overflow-wrap: anywhere;
 }
 
 .name h2[data-long] {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
@@ -72,9 +72,10 @@
 }
 
 .course .go {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 22px;
-  font-size: 14px;
+  border-radius: var(--button-large);
+  font-size: 15px;
 }
 
 .doubt {
@@ -99,11 +100,11 @@
   }
 
   .name h2 {
-    font-size: 34px;
+    font-size: 36px;
   }
 
   .name h2[data-long] {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .about > p {
@@ -128,7 +129,7 @@
 
   .course .go {
     min-width: 150px;
-    min-height: 44px;
+    min-height: 48px;
   }
 }
 
@@ -188,7 +189,7 @@
   }
 
   .name h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .about > p {
@@ -214,7 +215,6 @@
 
   .course .go {
     flex: 1 1 auto;
-    min-height: 46px;
-    font-size: 15px;
+    min-height: 48px;
   }
 }

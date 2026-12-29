@@ -4,6 +4,8 @@ import {
   GroupRoleMappingChangesBody,
   GroupRoleMappingList,
   GroupRoleMappingParams,
+  GroupRoleMappingSeen,
+  type ListedGroupRoleMapping,
   NewGroupRoleMappingBody,
   Role,
   UnitRole,
@@ -16,6 +18,7 @@ import {
   updateGroupRoleMapping,
   type GroupRoleMappingRefusal,
   type GroupRoleMappingRow,
+  type ListedGroupRoleMappingRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -41,6 +44,10 @@ function policyFor(requestRoles: string[]) {
 const REFUSALS: Record<GroupRoleMappingRefusal['refused'], () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such group role mapping'),
   not_allowed: () => new ApiError('forbidden', 'You are not allowed to do this'),
+  role_moved: () =>
+    new ApiError('conflict', 'This group gives another role by now. Look at it again.', [
+      { path: 'seenRole', message: 'This is not the role it gives any more' },
+    ]),
   unit_not_found: noUnit,
   duplicate: () => new ApiError('conflict', 'This group already gives this role at this scope'),
   invalid_scope: () => new ApiError('validation_failed', 'This role cannot be held over a unit'),
@@ -70,6 +77,11 @@ function toMapping(row: GroupRoleMappingRow): GroupRoleMapping {
   };
 }
 
+const toListed = ({ orgUnitName, ...row }: ListedGroupRoleMappingRow): ListedGroupRoleMapping => ({
+  ...toMapping(row),
+  ...(orgUnitName !== null && { orgUnitName }),
+});
+
 function registerCollection(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
@@ -77,7 +89,7 @@ function registerCollection(api: Api, db: UseDb): void {
     access: ACCESS,
     response: GroupRoleMappingList,
     handler: async ({ principal }) => ({
-      items: (await listGroupRoleMappings(db(), principal.organisationId)).map(toMapping),
+      items: (await listGroupRoleMappings(db(), principal.organisationId)).map(toListed),
     }),
   });
 
@@ -96,8 +108,7 @@ function registerCollection(api: Api, db: UseDb): void {
   });
 }
 
-export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
-  registerCollection(api, db);
+function registerOne(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
     path: ONE,
@@ -122,18 +133,28 @@ export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
       return toMapping(mappingOr(result));
     },
   });
+}
 
+function registerRemove(api: Api, db: UseDb): void {
   api.route({
     method: 'delete',
     path: ONE,
     access: ACCESS,
     params: GroupRoleMappingParams,
+    query: GroupRoleMappingSeen,
     response: z.null(),
     status: 204,
-    handler: async ({ principal, requestId, params }) => {
+    handler: async ({ principal, requestId, params: { id }, query: { seenRole } }) => {
       const actor = actorOf(principal, requestId);
-      mappingOr(await deleteGroupRoleMapping(db(), actor, policyFor(principal.roles), params.id));
+      const rules = policyFor(principal.roles);
+      mappingOr(await deleteGroupRoleMapping(db(), actor, rules, id, seenRole));
       return null;
     },
   });
+}
+
+export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
+  registerCollection(api, db);
+  registerOne(api, db);
+  registerRemove(api, db);
 }

@@ -1,5 +1,7 @@
 import type { ImportCheckResponse, ImportRow } from '@open-lms/contracts';
+import { makerTokens } from '@open-lms/maker-ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import * as C from '../../_copy/import';
@@ -167,9 +169,9 @@ describe('what the check found', () => {
     expect(screen.getByText(C.MARKED)).toBeTruthy();
   });
 
-  it('says that no emails are sent and that new people need a sign-in account', async () => {
+  it('says that no invites are sent and that new people need a sign-in account', async () => {
     await checked();
-    expect(screen.getByText(C.NO_EMAILS_SENT)).toBeTruthy();
+    expect(screen.getByText(C.NO_INVITES_SENT)).toBeTruthy();
   });
 
   it('names the columns that are not used, and asks to look at guessed letters', async () => {
@@ -190,6 +192,33 @@ describe('what the check found', () => {
     await checked(aCheck({ rows: [row(2, { team: 'Support' }), HERE] }));
     expect(list(C.NEW_TITLE).getByText('Learner · Support')).toBeTruthy();
     expect(list(C.EXISTING_TITLE).queryByText(/Learner/)).toBeNull();
+  });
+
+  it('shows keyboard focus on the first refused line in each new batch', async () => {
+    const user = userEvent.setup();
+    const rows = Array.from({ length: 120 }, (_, at) => ({ ...BAD, line: at + 2 }));
+    await checked(aCheck({ rows }));
+    // The page moves the focus to its title first. A key pressed before that would land there.
+    const title = await heading('team.csv');
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    const refused = screen.getByRole('list', { name: C.REFUSED_TITLE });
+    const { borderWidth, border, ring } = makerTokens;
+
+    function expectFocus(index: number) {
+      const line = refused.children.item(index);
+      expect(document.activeElement).toBe(line);
+      const style = getComputedStyle(line!);
+      expect(style.outline).toBe(`${borderWidth.focused}px solid ${border.focused}`);
+      expect(style.boxShadow).toBe(ring.focused);
+    }
+
+    button('Show 100 more').focus();
+    await user.keyboard('{Enter}');
+    expectFocus(10);
+    await user.tab();
+    expect(document.activeElement).toBe(button('Show 10 more'));
+    await user.keyboard('{Enter}');
+    expectFocus(110);
   });
 
   it('shows ten lines, then more with focus on the first of them, and counts the rest', async () => {

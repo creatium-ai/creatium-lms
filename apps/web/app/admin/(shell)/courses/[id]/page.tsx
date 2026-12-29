@@ -8,6 +8,9 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { ComingPicture } from '../_cover/ComingPicture';
+import { isPictureComing } from '../_cover/load-making';
+import { amongOf, statusOf } from '../_learners/learner-filter';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -21,17 +24,28 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
 }
 
+/** Why the page was opened. `download`: a file that was asked for could not be given. */
+const reasonsOf = (query: AddressParams | undefined) => ({
+  mark: markOf(query),
+  refusedFile: typeof query?.download === 'string' ? query.download : null,
+});
+
+/** A later page of the learners, or a filter of them. */
+const asksLearners = (query: AddressParams): boolean =>
+  typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
+
 /** Who gets the course and who is on it, each only for someone who may see it. */
-function loadPeople(id: string, abilities: Abilities, after: AddressParams[string]) {
+function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
+  const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
-    abilities.readProgress ? loadLearners(id, after) : null,
+    abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
 
@@ -53,35 +67,39 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
   const abilities = abilitiesOf(me.permissions);
-  const shared = { view, abilities, mark: markOf(query) };
+  const shared = { view, abilities, ...reasonsOf(query) };
   if (view.kind !== 'course') {
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants] =
+  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants, coming] =
     await Promise.all([
-      loadPeople(view.course.id, abilities, query?.after),
+      loadPeople(view.course.id, abilities, query ?? {}),
       loadModules(view.course),
       loadNumbers(course, abilities),
       loadMayRead(view.course, me.permissions),
       openAddress(),
       loadOtherTools(course),
       loadAssistants(course),
+      isPictureComing(course),
     ]);
   return (
-    <CourseScreen
-      {...shared}
-      // Deleted between the reads: the course itself was asked for first.
-      view={assigned?.kind === 'missing' ? assigned : view}
-      assigned={assigned}
-      learners={learners}
-      content={content}
-      {...numbers}
-      laterLearners={typeof query?.after === 'string'}
-      mayRead={mayRead}
-      address={address}
-      tools={tools}
-      assistants={assistants}
-    />
+    <>
+      <CourseScreen
+        {...shared}
+        // Deleted between the reads: the course itself was asked for first.
+        view={assigned?.kind === 'missing' ? assigned : view}
+        assigned={assigned}
+        learners={learners}
+        content={content}
+        {...numbers}
+        atLearners={asksLearners(query ?? {})}
+        mayRead={mayRead}
+        address={address}
+        tools={tools}
+        assistants={assistants}
+      />
+      {coming ? <ComingPicture courseId={course.id} /> : null}
+    </>
   );
 });

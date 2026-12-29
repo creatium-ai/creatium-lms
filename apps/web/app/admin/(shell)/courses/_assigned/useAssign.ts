@@ -3,17 +3,21 @@
 import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
-import type { AssignResult, Audience, CountResult } from '../_actions/assign';
+import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import { useDue } from '../_due/useDue';
 import { targetOf } from './model';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
-/** One course for one group or team. One side is where the dialog was opened, one is chosen. */
+/**
+ * One course for a group, a team or whoever finishes another course. One side is where the dialog
+ * was opened, one is chosen.
+ */
 export interface Choice {
   courseId: string;
-  audience: Audience;
+  audience: Audience | Finishers;
   includeBelow: boolean;
   /** The name of the side that was chosen, for the dialog and the message. */
   picked: string;
@@ -33,12 +37,34 @@ function useCount() {
       setCount(result);
     }
   };
-  return { count, ask };
+  /** An answer that is still on its way belongs to a choice that is no longer made. */
+  const forget = (): void => {
+    turn.current += 1;
+    setCount(null);
+  };
+  return { count, ask, forget };
+}
+
+/** What is chosen, with its count. `onChange` runs before another choice is counted. */
+function useChoice(onChange: () => void) {
+  const { count, ask, forget } = useCount();
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const choose = (next: Choice): void => {
+    setChoice(next);
+    onChange();
+    void ask(next);
+  };
+  const clear = (): void => {
+    setChoice(null);
+    onChange();
+    forget();
+  };
+  return { choice, count, choose, clear };
 }
 
 type Refused = Exclude<AssignResult, { kind: 'assigned' }>;
 
-export type OnAssigned = (name: string, created: boolean) => void;
+export type OnAssigned = (choice: Choice, created: boolean) => void;
 
 const send = ({ courseId, audience, includeBelow }: Choice, due: DueDate) =>
   assignCourseAction(courseId, targetOf(audience, includeBelow), due).catch(() => UNREACHABLE);
@@ -46,19 +72,12 @@ const send = ({ courseId, audience, includeBelow }: Choice, due: DueDate) =>
 /** Choosing who gets which course: every choice is counted first, and can be saved only then. */
 export function useAssign(onAssigned: OnAssigned) {
   const router = useRouter();
-  const { count, ask } = useCount();
-  const [choice, setChoice] = useState<Choice | null>(null);
   const due = useDue();
   const [failure, setFailure] = useState<Refused | null>(null);
+  const { choice, count, choose, clear } = useChoice(() => setFailure(null));
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
-  const unsure = useRef(false);
-
-  const choose = (next: Choice): void => {
-    setChoice(next);
-    setFailure(null);
-    void ask(next);
-  };
+  const leaveStale = useFreshAfterLeaving();
 
   const save = async (): Promise<void> => {
     const by = due.read();
@@ -73,24 +92,16 @@ export function useAssign(onAssigned: OnAssigned) {
     setSaving(false);
     if (result.kind === 'assigned') {
       router.refresh();
-      onAssigned(choice.picked, result.created);
+      onAssigned(choice, result.created);
     } else {
-      unsure.current ||= result.kind === 'unreachable';
+      if (result.kind === 'unreachable') {
+        leaveStale();
+      }
       setFailure(result);
     }
   };
 
-  /**
-   * On leaving without a yes. A save that got no answer may be in the list by now. The page is not
-   * read again before this: while the LMS is down, that would take the popup and its message away.
-   */
-  const leave = (): void => {
-    if (unsure.current) {
-      router.refresh();
-    }
-  };
-
-  return { choice, count, due, failure, saving, choose, save, leave };
+  return { choice, count, due, failure, saving, choose, clear, save };
 }
 
 export type Assign = ReturnType<typeof useAssign>;

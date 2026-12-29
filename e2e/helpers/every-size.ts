@@ -3,7 +3,12 @@ import { expectNoA11yViolations } from './a11y';
 import { expectNoHorizontalOverflow } from './layout';
 import { EDGE_SIZES, SIZES } from './sizes';
 
-type Size = (typeof SIZES)[number] | (typeof EDGE_SIZES)[number];
+export interface Size {
+  name: string;
+  width: number;
+  height: number;
+  shell: 'phone' | 'rail';
+}
 
 /**
  * Waits until the admin frame has followed the window. It keeps the server's layout for a moment
@@ -16,15 +21,21 @@ async function expectFrame(page: Page, shell: Size['shell']): Promise<void> {
   }
 }
 
+/** Runs `check` at one size, on the page as it stands. */
+export async function atSize(page: Page, size: Size, check: () => Promise<void>): Promise<void> {
+  const { name, width, height, shell } = size;
+  await test.step(`${name}, ${width} x ${height}`, async () => {
+    await page.setViewportSize({ width, height });
+    await expectFrame(page, shell);
+    await check();
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+  });
+}
+
 /** Runs `check` at every size, on the page as it stands. */
 export async function atEverySize(page: Page, check: () => Promise<void>): Promise<void> {
-  for (const { name, width, height, shell } of [...EDGE_SIZES, ...SIZES]) {
-    await test.step(`${name}, ${width} x ${height}`, async () => {
-      await page.setViewportSize({ width, height });
-      await expectFrame(page, shell);
-      await check();
-      await expectNoHorizontalOverflow(page);
-      await expectNoA11yViolations(page);
-    });
+  for (const size of [...EDGE_SIZES, ...SIZES]) {
+    await atSize(page, size, check);
   }
 }

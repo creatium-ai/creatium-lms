@@ -30,13 +30,15 @@ async function expectReadable(link: Locator): Promise<void> {
 
 /** One line, with the end of the name cut off. The whole name stays the name of the link. */
 async function expectOneLine(page: Page): Promise<void> {
-  const text = toCourse(page).locator('span');
+  const link = toCourse(page);
+  const text = link.locator('span');
   const { lines, isCut } = await text.evaluate((element) => ({
     lines: element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
     isCut: element.scrollWidth > element.clientWidth,
   }));
   expect(Math.round(lines), 'lines').toBe(1);
   expect(isCut, 'ends in ...').toBe((page.viewportSize()?.width ?? 0) < WHOLE_NAME_FITS);
+  await expect(link, 'the whole name').toHaveAttribute('title', await text.innerText());
   await expect(page.getByRole('main').getByText(/^Lesson \d+ of \d+$/)).toBeVisible();
 }
 

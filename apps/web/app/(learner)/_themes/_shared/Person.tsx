@@ -1,6 +1,7 @@
 import { PencilIcon, PersonIcon } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { useAccount } from './account-context';
+import { NameDoubt } from './NameDoubt';
 import { NameForm } from './NameForm';
 import { NAME_COPY } from './own-name-copy';
 import type { OwnName } from './use-own-name';
@@ -58,6 +59,7 @@ export function Person({ own, nameButton }: PersonProps): JSX.Element {
         <div className={styles.who}>
           <Name own={own} nameButton={nameButton} />
           {below}
+          <NameDoubt own={own} />
         </div>
       )}
     </div>

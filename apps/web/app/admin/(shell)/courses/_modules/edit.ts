@@ -2,6 +2,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { applyChange, logged, type Change } from './changes';
 import { asCopied } from './copied';
 import { draftOf, FIRST_DRAFT, isWhatWasSent, sameDraft, type Draft } from './draft';
+import { withGivenLinks, type Ids } from './given-links';
 import { clashesOf, idsOfArrived, NO_CLASHES, redo, type Clashes } from './merge';
 
 /** A save that was never answered: it may have arrived, or still be on its way. */
@@ -91,6 +92,15 @@ function withIds<T>(value: T, ids: ReadonlyMap<unknown, string>): T {
   return JSON.parse(JSON.stringify(value), put) as T;
 }
 
+/** What was done here, with what the server gave to it: the ids, and a tool's own link. */
+function asStored(
+  edit: Edit,
+  { ids, stored }: { ids: Ids; stored: Draft },
+  log: Edit['log'] = edit.log,
+): Pick<Edit, 'draft' | 'log'> {
+  return withIds(withGivenLinks(edit, { draft: edit.draft, log }, ids, stored), ids);
+}
+
 /** What is stored is what was sent: it was saved after all. */
 function carriedOn(edit: Edit, { draft: sent, since }: Sent, base: Draft, revision: number): Edit {
   const ids = new Map(
@@ -102,7 +112,7 @@ function carriedOn(edit: Edit, { draft: sent, since }: Sent, base: Draft, revisi
       return [[module.key, stored?.key ?? module.key] as const, ...items];
     }),
   );
-  const { draft, log } = withIds({ draft: edit.draft, log: since }, ids);
+  const { draft, log } = asStored(edit, { ids, stored: base }, since);
   return { base, revision, draft, log, sent: [] };
 }
 
@@ -136,7 +146,7 @@ export function reconcile(before: Edit, saved: CourseModules): Reconciled {
     edit.sent.map(({ draft }) => draft),
     sides,
   );
-  const mine = withIds({ draft: edit.draft, log: edit.log }, ids);
+  const mine = asStored(edit, { ids, stored });
   const { draft, log } = redo(sides, mine.log);
   // After a save without an answer, what looks untouched may have been put back by someone.
   const isUntouched = edit.sent.length === 0 && sameDraft(stored, edit.base);

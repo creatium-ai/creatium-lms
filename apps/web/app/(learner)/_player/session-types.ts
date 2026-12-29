@@ -1,3 +1,4 @@
+import type { Playback } from '@open-lms/contracts';
 import type { ReporterView, Stopped } from './reporter';
 
 export interface SessionFlags {
@@ -11,6 +12,8 @@ export interface SessionFlags {
   broken: 'cannot_play' | 'interrupted' | null;
   /** An uploaded video may not be loaded any more, and why. */
   refused: Stopped | null;
+  /** The file that took the place of the one the player was opened with. */
+  replacedBy: Playback | null;
 }
 
 export interface SessionHooks {

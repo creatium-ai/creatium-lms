@@ -1,0 +1,20 @@
+import { KEPT_BACK_TABLES } from './kept-back-tables.js';
+import { LEARNING_TABLES } from './learning-tables.js';
+import { PERSON_TABLES } from './person-tables.js';
+import { SAVED_TABLES } from './saved-tables.js';
+import { PERSON_FILES, type GivenTable } from './types.js';
+
+/**
+ * Every table with rows about a person: `GIVEN_TABLES` go into the file of their data, and
+ * `KEPT_BACK_TABLES` do not, each with the reason. A new table that names a person, or a new
+ * column of a given one, is added here: a test fails until it is.
+ */
+export const GIVEN_TABLES: readonly GivenTable[] = [
+  ...PERSON_TABLES,
+  ...LEARNING_TABLES,
+  ...SAVED_TABLES,
+].sort(
+  // One file after the other, so only one is being written at a time.
+  (a, b) => PERSON_FILES.indexOf(a.file) - PERSON_FILES.indexOf(b.file),
+);
+export { KEPT_BACK_TABLES };

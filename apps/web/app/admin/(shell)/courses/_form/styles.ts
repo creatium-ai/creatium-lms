@@ -9,7 +9,13 @@ export const Page = styled(PageStack)({ width: '100%', maxWidth: 820, marginInli
 
 /** On a phone the fields sit on the page itself: a card would only take their width. */
 export const FormCard = styled(Card)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: { background: 'none', border: 0, borderRadius: 0 },
+  // With no card there is no edge to cut at, and the focus ring of a field reaches past the form.
+  [theme.breakpoints.down('sm')]: {
+    background: 'none',
+    border: 0,
+    borderRadius: 0,
+    overflow: 'visible',
+  },
 }));
 
 export const Form = styled('form')(({ theme }) => ({
@@ -24,6 +30,9 @@ export const Form = styled('form')(({ theme }) => ({
 
 /** As tall as its rows, so the whole form fits a laptop's screen. It can be dragged taller. */
 export const Lines = styled(TextArea)({ '& textarea': { minHeight: 0 } });
+
+/** More room under the switch: what follows it can be a picture, whose edge looks closer. */
+export const Order = styled('div')(({ theme }) => ({ marginBottom: theme.maker.space.xs }));
 
 export const Length = styled('fieldset')(({ theme }) => ({
   display: 'grid',
@@ -61,4 +70,11 @@ export const Buttons = styled('div')(({ theme }) => ({
   paddingTop: theme.maker.space.md,
   borderTop: `1px solid ${theme.maker.border.default}`,
   [theme.breakpoints.down('sm')]: { '& > button': { flexGrow: 1 } },
+}));
+
+/** A line of its own in a message. A long name or address breaks where it must. */
+export const Theirs = styled('span')(({ theme }) => ({
+  display: 'block',
+  marginTop: theme.maker.space.xs,
+  overflowWrap: 'anywhere',
 }));

@@ -37,7 +37,7 @@ const worn = () => getComputedStyle(heading()).color;
 async function failToSave(kind: 'failed' | 'unreachable' = 'failed'): Promise<void> {
   vi.mocked(changeLookAction).mockResolvedValue({ kind });
   vi.mocked(shrinkFor).mockResolvedValueOnce(LOGO);
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   const file = new File(['x'], 'logo.png', { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('Upload a logo', { selector: 'input' }), {
     target: { files: [file] },
@@ -80,7 +80,7 @@ it('keeps what could not be saved after Skip, worn as before', async () => {
   await title('Start with a course');
   expect(worn()).toBe(ink);
   press('Back');
-  expect(radio('Ink').checked).toBe(true);
+  expect(radio('Black').checked).toBe(true);
   expect(button('Change logo')).toBeTruthy();
 });
 
@@ -161,7 +161,7 @@ it('names on the last page what a reload took away', async () => {
 
 it('says nothing on the last page when all is saved or was only tried', async () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   press('Skip');
   await skipToTheEnd();
   expect(status()).toBe('');

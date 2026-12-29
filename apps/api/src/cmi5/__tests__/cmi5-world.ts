@@ -49,12 +49,16 @@ export const uploadCmi5 = (w: PlayerWorld, courseId: string, zip = cmi5Zip()) =>
 export interface Seat {
   courseId: string;
   learner: Actor;
+  itemId?: string;
 }
 
 /** A published cmi5 course with one enrolled learner. */
-export async function seat(w: PlayerWorld, au: AuSpec = {}): Promise<Seat> {
+export const seat = (w: PlayerWorld, au: AuSpec = {}): Promise<Seat> => seatOn(w, courseXml(au));
+
+/** The same with a course structure of its own. */
+export async function seatOn(w: PlayerWorld, xml: string): Promise<Seat> {
   const courseId = await newCourse(w);
-  await uploadCmi5(w, courseId, cmi5Zip(courseXml(au)));
+  await uploadCmi5(w, courseId, cmi5Zip(xml));
   await w.author.call('post', `/courses/${courseId}/publish`);
   const learner = await w.actor();
   await w.db
@@ -71,8 +75,10 @@ export interface Opened extends Cmi5Launch {
   named: (name: string) => string;
 }
 
-export async function openCourse({ courseId, learner }: Seat): Promise<Opened> {
-  const res = await learner.call('post', `/me/courses/${courseId}/launch`);
+export async function openCourse({ courseId, learner, itemId }: Seat): Promise<Opened> {
+  const course = `/me/courses/${courseId}`;
+  const target = itemId ? `${course}/items/${itemId}` : course;
+  const res = await learner.call('post', `${target}/launch`);
   const { cmi5: launch, attempt, launchId } = LaunchResponse.parse(res.body);
   if (!launch) {
     throw new Error('the course has nothing to open');
@@ -130,7 +136,7 @@ function statementOf(
   };
 }
 
-/** Opens the course, takes the token and reads the launch data, as every AU starts. */
+/** Opens the course or lesson, takes the token and reads the launch data, as every AU starts. */
 export async function start(w: PlayerWorld, at: Seat): Promise<Au> {
   const opened = await openCourse(at);
   const fetched = await askToken(w, opened);

@@ -2,15 +2,11 @@
 
 import { styled } from '@mui/material/styles';
 
-/** Side by side. On a phone one below the other, each with its name beside its picture. */
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-  gap: theme.maker.space.lg,
-  [theme.breakpoints.down('sm')]: {
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: theme.maker.space.sm,
-  },
+  gap: theme.maker.space.lg - theme.maker.borderWidth.default * 2,
+  '@media (max-width: 700px)': { gap: theme.maker.corner.controlMd },
 }));
 
 export const Tile = styled('label')(({ theme }) => {
@@ -18,14 +14,10 @@ export const Tile = styled('label')(({ theme }) => {
   return {
     position: 'relative',
     display: 'grid',
-    gap: theme.maker.space.xs,
+    gap: theme.maker.space.sm,
     minWidth: 0,
     cursor: 'pointer',
-    [theme.breakpoints.down('sm')]: {
-      gridTemplateColumns: '128px minmax(0, 1fr)',
-      gap: theme.maker.space.sm,
-      alignItems: 'center',
-    },
+    '@media (max-width: 700px)': { gap: theme.maker.space.xs },
     // Over the whole tile and unseen, so a screen reader's focus is drawn around all of it.
     '& input': {
       position: 'absolute',
@@ -36,29 +28,35 @@ export const Tile = styled('label')(({ theme }) => {
       opacity: 0,
       cursor: 'inherit',
     },
-    '& img': {
+    '& > svg': {
       display: 'block',
       width: '100%',
       height: 'auto',
-      borderRadius: 16,
+      borderRadius: theme.maker.corner.container,
       boxShadow: `0 0 0 1px ${border.default}`,
     },
-    '&:hover img': { boxShadow: `0 0 0 1px ${border.input}` },
-    '& input:checked ~ img': { boxShadow: `0 0 0 3px ${border.selected}` },
-    '& input:focus-visible ~ img': {
+    '&:hover > svg': { boxShadow: `0 0 0 1px ${border.input}` },
+    // Off the picture, so it is as clear around a dark one. Forced colors keep an outline.
+    '& input:checked ~ svg': { outline: `3px solid ${border.selected}`, outlineOffset: 1 },
+    '&:has(input:focus-visible)': {
       outline: `${focusRing.width}px solid ${border.focused}`,
-      outlineOffset: 5,
+      outlineOffset: 8,
+      borderRadius: theme.maker.corner.container,
     },
   };
 });
 
+/** Beside or below the picture. */
+export const About = styled('span')({ display: 'block', minWidth: 0, paddingInline: 4 });
+
 export const Name = styled('span')(({ theme }) => ({
-  ...theme.typography.cardTitle,
+  ...theme.typography.body,
   display: 'flex',
   alignItems: 'center',
+  '@media (max-width: 700px)': { ...theme.typography.bodySm },
   justifyContent: 'space-between',
-  minHeight: 44,
-  paddingInline: 4,
+  minWidth: 0,
+
   color: theme.maker.text.primary,
 }));
 
@@ -67,8 +65,10 @@ export const Check = styled('span')(({ theme }) => ({
   placeItems: 'center',
   width: 26,
   height: 26,
+  '@media (max-width: 700px)': { width: 20, height: 20 },
+  '@media (max-width: 359.95px)': { width: 16, height: 16 },
   borderRadius: '50%',
   color: theme.maker.text.onAction,
   background: theme.maker.surface.selected,
-  'input:checked ~ * > &': { display: 'grid' },
+  'input:checked ~ * &': { display: 'grid' },
 }));

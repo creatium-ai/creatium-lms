@@ -13,7 +13,7 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
 const SEARCH = 'Search your courses';
 
 /** Which courses to show. On a phone the search is a round button until it is used. */
-export function CourseFilters({ filter, onChange }: CourseFiltersProps): JSX.Element {
+export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
   return (
     <div className={styles.filters}>
       <div className={styles.tabs} role="group" aria-label="Show">
@@ -29,6 +29,7 @@ export function CourseFilters({ filter, onChange }: CourseFiltersProps): JSX.Ele
         ))}
       </div>
       <input
+        ref={search}
         type="search"
         className={styles.find}
         aria-label={SEARCH}

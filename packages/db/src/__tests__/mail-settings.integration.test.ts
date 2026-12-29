@@ -89,12 +89,12 @@ describe('the install mail server', () => {
 
   it('cannot restore a password that another admin replaced or removed during an edit', async () => {
     await save();
-    const stale = () => saveMailSettings(t.db, admin, access, input, 'sealed-once');
+    const stale = () => saveMailSettings(t.db, admin, access, input, { previous: 'sealed-once' });
     await save({ sealedPassword: 'replacement' });
-    expect(await stale()).toBe('password_changed');
+    expect(await stale()).toBe('changed_meanwhile');
     expect(await findMailSettings(t.db)).toMatchObject({ sealedPassword: 'replacement' });
     await remove();
-    expect(await stale()).toBe('password_changed');
+    expect(await stale()).toBe('changed_meanwhile');
     expect(await findMailSettings(t.db)).toBeUndefined();
     expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(3);
   });
@@ -138,6 +138,80 @@ describe('the install mail server', () => {
       sealedWith: 'k2',
     });
     expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(1);
+  });
+});
+
+describe('settings saved as they are', () => {
+  const again = (overrides: Partial<MailSettingsInput>, isSaved: boolean) =>
+    saveMailSettings(t.db, admin, access, { ...input, ...overrides }, { isSaved: () => isSaved });
+  const hosts = async () =>
+    (await auditAbout(t.db, admin.organisationId)).map(({ details }) => details);
+
+  it('are written once more, so that the mailer reads them, with no new record', async () => {
+    await save();
+    await t.db.update(mailSettings).set({ updatedAt: new Date(0) });
+
+    const saved = await again({ sealedPassword: 'sealed-twice' }, true);
+
+    expect(saved).toMatchObject({ sealedPassword: 'sealed-twice' });
+    expect((await findMailSettings(t.db))?.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(await hosts()).toHaveLength(1);
+  });
+
+  it('leave a record at the next real change, and when it cannot be told', async () => {
+    await save();
+    await again({}, true);
+    await again({ host: 'other.example.test' }, false);
+    await again({ host: 'other.example.test' }, false);
+
+    const sender = input.fromAddress;
+    const other = { host: 'other.example.test', sender };
+    expect(await hosts()).toEqual([{ host: input.host, sender }, other, other]);
+  });
+});
+
+describe('settings that somebody else changed since they were seen', () => {
+  const change = (seen: Date | null, overrides: Partial<MailSettingsInput> = {}, edit = {}) =>
+    saveMailSettings(t.db, admin, access, { ...input, ...overrides }, { seen, ...edit });
+  const savedAt = async () => (await findMailSettings(t.db))?.updatedAt ?? null;
+
+  it('saves over what was seen, and nothing newer', async () => {
+    const first = await change(null);
+    expect(first).toMatchObject(input);
+    const seen = await savedAt();
+    expect(await change(seen, { port: 25 })).toMatchObject({ port: 25 });
+    expect(await change(seen, { port: 587 })).toBe('changed_meanwhile');
+    expect(await change(null, { port: 587 })).toBe('changed_meanwhile');
+    expect(await findMailSettings(t.db)).toMatchObject({ port: 25 });
+    expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(2);
+  });
+
+  it('does not set up again what was removed', async () => {
+    await save();
+    const seen = await savedAt();
+    await remove();
+    expect(await change(seen)).toBe('changed_meanwhile');
+    expect(await findMailSettings(t.db)).toBeUndefined();
+  });
+
+  it('takes the same save once more as saved, and writes nothing', async () => {
+    const first = await change(null);
+    const same = { isSaved: () => true };
+    expect(await change(null, {}, same)).toEqual(first);
+    expect(await change(null, {}, { isSaved: () => false })).toBe('changed_meanwhile');
+    expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(1);
+  });
+
+  it('removes only what was seen, and has nothing to do once it is gone', async () => {
+    await save();
+    const seen = await savedAt();
+    await change(seen, { port: 25 });
+    const removeSeen = (at: Date | null) => removeMailSettings(t.db, admin, access, at);
+    expect(await removeSeen(seen)).toBe('changed_meanwhile');
+    expect(await removeSeen(null)).toBe('changed_meanwhile');
+    expect(await findMailSettings(t.db)).toMatchObject({ port: 25 });
+    expect(await removeSeen(await savedAt())).toBe('done');
+    expect(await removeSeen(seen)).toBe('done');
   });
 });
 

@@ -30,6 +30,8 @@ export interface LearnerMessageProps extends AuthPaths {
   /** A reference support can look up, shown with a copy button. */
   requestId?: string | null;
   limit?: number;
+  /** In place of the usual words, where they can say a day. */
+  body?: string;
   /** What "Try again" does. Left out, it asks the server for the page again. */
   onRetry?: () => void;
   /** The course to go back to, when it can still be opened. */
@@ -88,10 +90,10 @@ function Actions({ children }: { children: ReactNode[] }): JSX.Element | null {
 
 /** Why something in the learner area cannot be shown, in plain words, with what to do next. */
 export function LearnerMessage(props: LearnerMessageProps): JSX.Element {
-  const { kind, requestId, limit, ...rest } = props;
+  const { kind, requestId, limit, body: words, ...rest } = props;
   const copy = LEARNER_COPY[kind];
   // This one's own words already say who to give the reference to.
-  const detail = limit ? companyLimitMessage('people', limit) : copy.body;
+  const detail = limit ? companyLimitMessage('people', limit) : (words ?? copy.body);
   const body = requestId && kind !== 'not_configured' ? ERROR_BODY_WITH_REFERENCE : detail;
   return (
     <StateRoot data-message>

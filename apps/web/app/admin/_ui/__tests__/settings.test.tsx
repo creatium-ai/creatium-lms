@@ -25,7 +25,7 @@ const NAME = page('general', 'Company name', 'company', 'Name');
 const AUDIT = page('audit-log', 'Audit log', 'company');
 const SIGN_IN = page('sign-in', 'Sign-in', 'sign-in');
 const AI = page('ai', 'AI provider', 'ai');
-const TOOLS = page('mcp', 'MCP', 'connections');
+const TOOLS = page('mcp', 'Claude and ChatGPT', 'connections');
 const ALL = [NAME, AUDIT, SIGN_IN, AI, TOOLS];
 
 const open = async (screenOf: ReactNode, pages: readonly ShellEntry[] = ALL) => {

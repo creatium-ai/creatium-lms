@@ -1,3 +1,4 @@
+import type { LearnerStatus } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
@@ -17,13 +18,21 @@ interface Page {
   next?: string | null;
   rows?: ReturnType<typeof toRow>[];
   can?: boolean;
+  status?: LearnerStatus;
 }
 
-const show = ({ after = null, next = null, rows = [], can = false, everyone }: Page = {}) =>
+const show = ({
+  after = null,
+  next = null,
+  rows = [],
+  can = false,
+  status = 'all',
+  everyone,
+}: Page = {}) =>
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', rows, after, next }}
+      view={{ kind: 'learners', status, rows, after, next }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: can, remove: can } as never}
       everyone={everyone}
@@ -53,6 +62,14 @@ describe('the people of a course', () => {
     show({ can: true });
     expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
   });
+
+  it.each(['finished', 'late', 'not_finished'] as const)(
+    'does not say the list has everyone while it is filtered: %s',
+    (status) => {
+      show({ rows: [toRow(aLearner())], status });
+      expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+    },
+  );
 
   it('tells a manager of teams that only their people are listed', () => {
     show({ rows: [toRow(aLearner())], everyone: false });

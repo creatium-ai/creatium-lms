@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
   expire,
@@ -9,6 +9,7 @@ import {
   seedFileEnrolment,
   seedVideo,
 } from '../../__tests__/video-seeds.js';
+import { deleteCourse } from '../../courses/delete.js';
 import { launchCourse } from '../../courses/launch.js';
 import * as schema from '../../schema.js';
 import { grantPlayback } from '../playback.js';
@@ -18,6 +19,7 @@ import {
   forgetVideos,
   knownStorageUploads,
 } from '../sweep.js';
+import { claimCompletion } from '../uploads.js';
 
 const { courses, videoPlaybackGrants, videos } = schema;
 
@@ -65,6 +67,31 @@ describe('the sweep', () => {
       expect(claimed.has(gone.id)).toBe(true);
       expect(await stateOf(gone.id)).toBe('deleting');
     }
+  });
+
+  it('leaves what a delete ended while it was being completed, until nobody can be at it', async () => {
+    const courseId = await seedCourse(t.db, org, { published: false });
+    const [atWork, waiting] = [
+      await seedVideo(t.db, org, courseId),
+      await seedVideo(t.db, org, courseId),
+    ];
+    await claimCompletion(t.db, org, atWork.id);
+    expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+
+    const claimed = async () => {
+      const ids = (await claimVideoGarbage(t.db, 1000)).map(({ id }) => id);
+      return [atWork, waiting].map(({ id }) => ids.includes(id));
+    };
+    expect(await claimed()).toEqual([false, true]);
+    const later = (minutes: number) =>
+      t.db
+        .update(videos)
+        .set({ expiresAt: sql`${videos.expiresAt} - make_interval(mins => ${minutes})` })
+        .where(eq(videos.id, atWork.id));
+    await later(9);
+    expect(await claimed()).toEqual([false, true]);
+    await later(1);
+    expect(await claimed()).toEqual([true, true]);
   });
 
   it('forgets only rows still marked, and says which storage uploads a row knows', async () => {

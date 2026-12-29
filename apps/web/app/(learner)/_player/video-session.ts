@@ -1,5 +1,6 @@
 import type { LaunchResponse } from '@open-lms/contracts';
-import { createReporter, type PlayerReading, type Reporter, type ReporterWorld } from './reporter';
+import type { PlayerReading } from './report-figures';
+import { createReporter, type Reporter, type ReporterWorld } from './reporter';
 import { typedLength } from './resume-at';
 import { reportSender } from './send-report';
 import type { SessionFlags, SessionHooks, VideoSession } from './session-types';
@@ -33,7 +34,10 @@ class Session implements VideoSession {
     this.loader = new VideoLoader(video, launch, {
       flag: (flags) => this.hooks.flag(flags),
       leaving: () => this.meter.rest(this.sample()),
-      replaced: () => this.meter.anotherVideo(),
+      replaced: (by) => {
+        this.meter.anotherVideo();
+        this.hooks.flag({ replacedBy: by });
+      },
       saved: () => this.lastSend,
     });
     this.listen();

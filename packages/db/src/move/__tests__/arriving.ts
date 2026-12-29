@@ -12,7 +12,7 @@ export const SUBJECT = 'account-on-the-new-server';
 
 /** An LMS that was just installed, whose first admin has signed in. */
 export async function newLms(db: TestDb, email: string): Promise<string> {
-  const organisationName = 'My organisation';
+  const organisationName = 'My organization';
   await bootstrapFirstAdmin(db, { email, organisationName, role: ROLE, adminRoles: [ROLE] });
   const [admin] = await db
     .update(schema.users)
@@ -40,13 +40,19 @@ export async function writeAll(db: TestDb, organisationId: string, copy: Copy, s
   }
 }
 
-/** The company as far as every row being there. It is still closed. */
-export async function arrive(db: TestDb, adminId: string, copy: Copy): Promise<string> {
+/** The company as far as every row being there. It is still closed. `first` runs before the rows. */
+export async function arrive(
+  db: TestDb,
+  adminId: string,
+  copy: Copy,
+  first: () => Promise<unknown> = () => Promise.resolve(),
+): Promise<string> {
   const [company] = copy.organisations;
   const started = await startMoveIn(db, { adminId, company });
   if (started !== 'started') {
     throw new Error(`the move did not start: ${started}`);
   }
+  await first();
   await writeAll(db, company.id as string, copy);
   return company.id as string;
 }

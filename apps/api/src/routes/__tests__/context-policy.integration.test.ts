@@ -256,3 +256,29 @@ describe('a context policy belongs to one organisation', () => {
     ]);
   });
 });
+
+describe('a list made from what the admin saw', () => {
+  const item = '0c3b5d7e-9f10-4a2b-8c3d-4e5f6a7b8c1d';
+  const put = (body: object) => putPolicy(item, adminA.token, body);
+  const now = async () => (await getPolicy(item, adminA.token)).body.allowedFields;
+
+  it('is refused when a colleague saved another one meanwhile, and nothing is written', async () => {
+    await put({ allowedFields: ['role'] });
+    const was = { allowedFields: ['role', 'deals'] };
+    const refused = await put({ allowedFields: ['role', 'deals', 'team'], was });
+    expect(refused.status).toBe(409);
+    expect(codeOf(refused.body)).toBe('conflict');
+    expect(detailPaths(refused.body)).toEqual(['allowedFields']);
+    expect(await now()).toEqual(['role']);
+  });
+
+  it.each([
+    ['the list is as it was, in any order', ['deals', 'role'], ['role', 'deals'], ['team']],
+    ['it is there already, as after a lost answer', ['team'], ['role'], ['team']],
+    ['nothing was stored yet, and none was seen', [], [], ['team']],
+  ])('is saved when %s', async (_, stored, was, allowedFields) => {
+    await put({ allowedFields: stored });
+    expect((await put({ allowedFields, was: { allowedFields: was } })).status).toBe(200);
+    expect(await now()).toEqual(allowedFields);
+  });
+});

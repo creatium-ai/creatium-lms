@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aCourse } from '../../../../../../test/courses';
 import { theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import type { AssistantOffer } from '../assistants';
+import type { ConnectOffer } from '../../../../../_mcp/offer';
 import { CoursePanel, type CoursePanelProps } from '../CoursePanel';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const COUNTS = { modules: 2, items: 2 };
-const OFFER: AssistantOffer = {
+const OFFER: ConnectOffer = {
   url: 'https://learn.example.org/mcp',
   assistants: ['claude', 'chatgpt'],
 };

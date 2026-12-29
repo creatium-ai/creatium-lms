@@ -8,6 +8,8 @@ export interface GroupRecord {
   source: string;
   /** People in the group, each counted once, deactivated people included. */
   memberCount: number;
+  /** Stands for exactly these people, whoever holds them there. Only read for one group. */
+  membersHash?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +38,11 @@ export interface NewGroup {
   description?: string | null;
 }
 
+export interface NewGroupByHand extends NewGroup {
+  /** One for each press that makes a group, the same when it is sent again. */
+  key?: string;
+}
+
 export interface GroupChanges {
   name?: string;
   description?: string | null;
@@ -49,7 +56,15 @@ export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
 
 export type GroupOutcome = { ok: true; group: GroupRecord } | { ok: false; refused: GroupRefusal };
 
-export type GroupDeletion = 'deleted' | Exclude<GroupRefusal, 'name_taken'>;
+/** `was`: what the sender saw. Left out, the changes are written whatever is there. */
+export type GroupEdit = GroupChanges & { was?: GroupChanges };
+
+/** `changed_meanwhile`: someone else changed these since the sender saw them. */
+export type GroupEditOutcome =
+  GroupOutcome | { ok: false; refused: 'changed_meanwhile'; fields: (keyof GroupChanges)[] };
+
+/** `members_moved`: other people are in the group than the caller saw. */
+export type GroupDeletion = 'deleted' | 'members_moved' | Exclude<GroupRefusal, 'name_taken'>;
 
 export interface GroupMemberRecord {
   id: string;

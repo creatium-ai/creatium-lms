@@ -1,4 +1,4 @@
-import { CheckIcon } from '@open-lms/maker-ui';
+import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
@@ -11,6 +11,8 @@ interface LessonProps {
   item: CourseItem;
   isNext: boolean;
   opensAfter: string | null;
+  /** The person's access ended: nothing is a link. */
+  isClosed: boolean;
 }
 
 function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): string {
@@ -20,9 +22,10 @@ function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): strin
   return isNext ? 'Start' : 'Open';
 }
 
-/** The link lies over the whole line. What waits for another module has none yet. */
-function LessonName({ item, isNext, opensAfter }: LessonProps): JSX.Element {
-  if (opensAfter !== null && !item.done) {
+/** The link lies over the whole line. What waits for another one, or has closed, has none. */
+function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.Element {
+  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
+  if (isClosed || waits) {
     return <b>{item.title}</b>;
   }
   return (
@@ -41,11 +44,16 @@ function Lesson(props: LessonProps): JSX.Element {
   return (
     <li className={styles.lesson} data-next={isNext}>
       <span className={styles.kind}>
-        <LessonIcon kind={item.kind} />
+        {item.opensAfter ? <LockIcon size={CHECK} /> : <LessonIcon kind={item.kind} />}
       </span>
       <span className={styles.name}>
         <LessonName {...props} />
         <small>{item.kind}</small>
+        {item.opensAfter ? (
+          <small className={styles.waits}>
+            <VisuallyHidden>Locked. </VisuallyHidden>Opens after {item.opensAfter}
+          </small>
+        ) : null}
       </span>
       {item.done ? (
         <span className={styles.done}>
@@ -76,9 +84,10 @@ interface ModuleProps {
   nextId: string | undefined;
   /** The only module there is starts open. */
   alone: boolean;
+  isClosed: boolean;
 }
 
-function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
+function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(alone);
   const isDone = module.items.every((item) => item.done);
@@ -107,6 +116,7 @@ function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
             item={item}
             isNext={item.id === nextId}
             opensAfter={module.opensAfter}
+            isClosed={isClosed}
           />
         ))}
       </ul>
@@ -115,9 +125,9 @@ function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
 }
 
 /** Every module, closed until it is pressed. The button above goes on with the next lesson. */
-export function Curriculum({ course: { modules } }: { course: Course }): JSX.Element {
+export function Curriculum({ course: { modules, access } }: { course: Course }): JSX.Element {
   const title = useId();
-  const nextId = nextItemOf({ modules })?.id;
+  const nextId = nextItemOf({ modules, access })?.id;
   return (
     <section className={styles.sheet} aria-labelledby={title}>
       <h2 id={title}>Curriculum</h2>
@@ -128,6 +138,7 @@ export function Curriculum({ course: { modules } }: { course: Course }): JSX.Ele
           number={index + 1}
           nextId={nextId}
           alone={modules.length === 1}
+          isClosed={access?.ended ?? false}
         />
       ))}
     </section>

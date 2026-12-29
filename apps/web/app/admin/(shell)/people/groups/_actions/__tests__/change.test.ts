@@ -121,26 +121,48 @@ describe('changing a group', () => {
   });
 });
 
+const SEEN = { seenMembersHash: 'a'.repeat(64) };
 describe('deleting a group', () => {
+  it('sends the people the page showed, and nothing that is not an answer to that', async () => {
+    api.deleteGroup.mockResolvedValue(ok(null));
+    await removeGroup(GROUP_ID, SEEN);
+    expect(api.deleteGroup).toHaveBeenCalledWith(GROUP_ID, SEEN);
+    api.deleteGroup.mockClear();
+    for (const seen of [undefined, {}, { seenMembers: 2 }, { seenMembersHash: 'x' }]) {
+      expect(await removeGroup(GROUP_ID, seen)).toEqual(refused('failed'));
+    }
+    expect(api.deleteGroup).not.toHaveBeenCalled();
+  });
+
+  it('hands back the group as it is now when other people are in it', async () => {
+    api.deleteGroup.mockResolvedValue(no('conflict', { paths: ['seenMembersHash'] }));
+    const group = aGroup({ memberCount: 3 });
+    api.fetchGroup.mockResolvedValue(ok(group));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual({ kind: 'moved', group });
+    expect(api.revalidatePath).toHaveBeenCalled();
+    api.fetchGroup.mockResolvedValue(no('not_found'));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual(refused('gone'));
+  });
+
   it('deletes', async () => {
     api.deleteGroup.mockResolvedValue(ok(null));
-    expect(await removeGroup(GROUP_ID)).toEqual({ kind: 'deleted' });
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual({ kind: 'deleted' });
   });
 
   it('reads the group again to tell a sync from a group in use', async () => {
     api.deleteGroup.mockResolvedValue(no('conflict'));
     api.fetchGroup.mockResolvedValue(ok(aGroup({ source: 'scim' })));
-    expect(await removeGroup(GROUP_ID)).toEqual(refused('synced'));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual(refused('synced'));
     api.fetchGroup.mockResolvedValue(ok(aGroup()));
-    expect(await removeGroup(GROUP_ID)).toEqual(refused('in_use'));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual(refused('in_use'));
   });
 
   it('claims neither when that second read fails', async () => {
     api.deleteGroup.mockResolvedValue(no('conflict'));
     api.fetchGroup.mockResolvedValue(no('unavailable', { reason: 'network' }));
-    expect(await removeGroup(GROUP_ID)).toEqual(refused('failed'));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual(refused('failed'));
     api.fetchGroup.mockResolvedValue(no('not_found'));
-    expect(await removeGroup(GROUP_ID)).toEqual(refused('gone'));
+    expect(await removeGroup(GROUP_ID, SEEN)).toEqual(refused('gone'));
   });
 });
 
@@ -170,5 +192,26 @@ describe('adding and removing people', () => {
   it('says the group is gone when it went while the page was open', async () => {
     api.removeGroupMembers.mockResolvedValue(no('not_found'));
     expect(await removeMembers(GROUP_ID, [MEMBER_ID])).toEqual(refused('gone'));
+  });
+});
+
+describe('a group that someone else changed first', () => {
+  const change = { name: 'Mine', was: { name: 'Field sales' } };
+
+  it('is sent with what was seen, and comes back as it is now', async () => {
+    const theirs = aGroup({ name: 'Theirs' });
+    api.updateGroup.mockResolvedValue(no('conflict', { paths: ['name'] }));
+    api.fetchGroup.mockResolvedValue(ok(theirs));
+    expect(await changeGroup(GROUP_ID, change)).toEqual({ kind: 'moved', group: theirs });
+    expect(api.updateGroup).toHaveBeenCalledWith(GROUP_ID, change);
+    expect(api.revalidatePath).toHaveBeenCalledWith('/admin/people', 'layout');
+  });
+
+  it('can be gone by then, or not to be read', async () => {
+    api.updateGroup.mockResolvedValue(no('conflict', { paths: ['description'] }));
+    api.fetchGroup.mockResolvedValueOnce(no('not_found'));
+    expect(await changeGroup(GROUP_ID, change)).toEqual(refused('gone'));
+    api.fetchGroup.mockResolvedValueOnce(no('unavailable', { reason: 'network' }));
+    expect(await changeGroup(GROUP_ID, change)).toEqual({ kind: 'moved', group: null });
   });
 });

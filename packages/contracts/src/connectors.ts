@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeenTime } from './seen-time.js';
 
 /** The changes to connectors that the audit log records. */
 export const CONNECTOR_ACTIONS = [
@@ -47,7 +48,7 @@ export type ConnectorAppBody = z.infer<typeof ConnectorAppBody>;
  * change is refused when that is no longer so. Left out, nothing is compared.
  */
 export const ConnectorAppSeen = z.strictObject({
-  savedAt: z.union([z.literal('none'), z.iso.datetime()]).optional(),
+  savedAt: SeenTime.optional(),
 });
 export type ConnectorAppSeen = z.infer<typeof ConnectorAppSeen>;
 

@@ -10,6 +10,7 @@ const COLUMNS: Record<CourseField, readonly (keyof CourseRow)[]> = {
   // Its picture, wherever that comes from: an address, a photo of ours or an upload.
   thumbnailUrl: ['thumbnailUrl', 'coverPhoto', 'coverVersion'],
   content: CONTENT_COLUMNS,
+  inOrder: ['inOrder'],
 };
 
 // A list is read anew each time, so two of them are the same when their lines are.

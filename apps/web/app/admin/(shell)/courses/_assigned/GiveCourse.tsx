@@ -25,9 +25,9 @@ export function GiveCourse({ group, onSaid }: GiveCourseProps): JSX.Element {
         <AssignDialog
           group={group}
           onClose={close}
-          onAssigned={(course, created) => {
+          onAssigned={({ picked }, created) => {
             close();
-            onSaid(givenText(group.name, course, created));
+            onSaid(givenText(group.name, picked, created));
           }}
         />
       ) : null}

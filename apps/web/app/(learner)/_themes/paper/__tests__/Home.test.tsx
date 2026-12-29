@@ -99,6 +99,12 @@ describe('the active course', () => {
     expect(document.activeElement?.textContent).toBe('First aid');
   });
 
+  it('does not offer to change to a finished course that closed', () => {
+    const closed = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
+    show({ courses: [FIRE, { ...AID, closed }] });
+    expect(screen.queryByRole('button', { name: 'Change course' })).toBeNull();
+  });
+
   it('has no arrow with one course, and a way to all of them when there are more', () => {
     show({ courses: [FIRE] });
     expect(screen.queryByRole('button', { name: 'Change course' })).toBeNull();

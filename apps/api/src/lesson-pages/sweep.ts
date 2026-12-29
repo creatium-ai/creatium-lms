@@ -1,4 +1,5 @@
 import { type Database, sweepPages } from '@open-lms/db';
+import { sweepDeletedCourses } from '../deleted-courses.js';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 
@@ -15,10 +16,17 @@ export async function sweepLessonPages(db: Database, log: Log): Promise<void> {
   }
 }
 
-/** Sweeps now and then once a day. Safe on several API servers at once. */
+/**
+ * Sweeps now and then once a day, the deleted courses first: no lesson names their pages after
+ * that. Safe on several API servers at once.
+ */
 export function startPageSweep(db: Database, log: Log): () => void {
-  void sweepLessonPages(db, log);
-  const timer = setInterval(() => void sweepLessonPages(db, log), EVERY_MS);
+  const sweep = async () => {
+    await sweepDeletedCourses(db, log);
+    await sweepLessonPages(db, log);
+  };
+  void sweep();
+  const timer = setInterval(() => void sweep(), EVERY_MS);
   timer.unref();
   return () => clearInterval(timer);
 }

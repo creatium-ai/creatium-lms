@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import {
@@ -32,7 +33,7 @@ const counted = (people: number, alreadyEnrolled = 0): CountResult => ({
   wouldEnrol: people - alreadyEnrolled,
 });
 const OPEN = 'Assign';
-const HEADING = 'Assign to a group or team';
+const HEADING = 'Assign this course';
 
 const show = (changes: Partial<AssignedSectionProps> = {}) =>
   renderInTheme(
@@ -81,14 +82,20 @@ describe('the groups and teams of a course', () => {
     expect(screen.getByText('No group or team has this course yet.')).toBeTruthy();
   });
 
-  it('shows the first few, and the rest when asked', () => {
-    show({
-      view: { kind: 'assigned', rows: Array.from({ length: 8 }, (_, n) => row(n)), more: false },
-    });
+  it('focuses the first new team action menu when Show all disappears', async () => {
+    const user = userEvent.setup();
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      ...row(i + 1),
+      name: `Team ${i + 1}`,
+      caption: 'Team',
+    }));
+    show({ view: { kind: 'assigned', rows, more: false } });
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    click('Show all 8');
-    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+    screen.getByRole('button', { name: 'Show all 7' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actions for Team 6' }));
   });
 
   it('offers no assigning to someone who cannot search for groups', () => {
@@ -223,7 +230,8 @@ describe('the due date of a group or team', () => {
     fireEvent.change(days, { target: { value: '14' } });
     fireEvent.click(change.getByRole('button', { name: 'Save' }));
     await screen.findByText('The due date for Group 1 is saved.');
-    expect(changeRuleDueAction).toHaveBeenCalledWith('c1', 'r1', { kind: 'relative', days: 14 });
+    const days14 = { kind: 'relative', days: 14 };
+    expect(changeRuleDueAction).toHaveBeenCalledWith('c1', 'r1', days14, NO_DUE);
     expect(router.refresh).toHaveBeenCalled();
   });
 

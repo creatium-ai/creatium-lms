@@ -6,6 +6,8 @@ import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
+import { COPY_COURSE } from '../_copy/copy';
+import { notDownloaded } from '../_copy/course-file';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -13,12 +15,13 @@ import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
+import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
-import type { AssistantOffer } from './assistants';
+import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
@@ -26,21 +29,21 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
-function useMarkOnce(mark: Mark): void {
+function useMarkOnce(isMarked: boolean): void {
   useEffect(() => {
-    if (mark !== null) {
+    if (isMarked) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, [mark]);
+  }, [isMarked]);
 }
 
 /** Said by the page for a course that is not there, whoever asks. */
@@ -81,24 +84,42 @@ export interface CourseScreenProps {
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
-  /** The address asks for a later page of the learners, whether or not it could be read. */
-  laterLearners?: boolean;
+  /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
+  atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** The code of a file that was asked for and is not there. */
+  refusedFile?: string | null;
   /** Those that can change the course. Null or left out where there are none. */
-  assistants?: AssistantOffer | null;
+  assistants?: ConnectOffer | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
 
-/** What was just done. */
-function MarkNotice({ mark }: { mark: Mark }): JSX.Element | null {
-  return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
+const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+/** What was just done. A copied coach starts without what the first one may read of a learner. */
+function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  return mark === null || mark === 'enrol' ? null : (
+    <Notice tone="info">
+      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
+      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </Notice>
+  );
+}
+
+/** The browser asked for a file and got this page. */
+function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
+  return code === null ? null : (
+    <div role="alert">
+      <Notice tone="warning">{notDownloaded(code)}</Notice>
+    </div>
+  );
 }
 
 type OneCourseProps = CourseScreenProps & {
   course: Course;
-  onLeaving: DetailsPanelProps['onLeaving'];
+  onLeaving: (leaving: boolean) => void;
 };
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
@@ -118,9 +139,9 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
   );
 }
 
-/** Enrolling and a later page of the learners both open the page at its people. */
-const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
-  mark === 'enrol' || laterLearners ? 'people' : 'course';
+/** Enrolling, and a later page or a filter of the learners, open the page at its people. */
+const firstTab = ({ mark, atLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || atLearners ? 'people' : 'course';
 
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
@@ -131,19 +152,20 @@ const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?
  */
 function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   const list = props.learners;
-  const isWhole = list?.kind === 'learners' && list.after === null && list.next === null;
+  if (list?.kind !== 'learners' || list.status !== 'all' || list.among) {
+    return numberOf(props);
+  }
+  const isWhole = list.after === null && list.next === null;
   return isWhole ? list.rows.length : numberOf(props);
 }
 
-function Details(
-  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
-) {
-  const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
+function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'content'>) {
+  const { course, state, content, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
-      learners={numberOf(props)}
+      {...{ course, state, content, tools: props.tools }}
+      canEdit={abilities.manageCourses}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -155,23 +177,29 @@ function Details(
 }
 
 function OneCourse(props: OneCourseProps): JSX.Element {
-  const { course, content = WHOLE, counts, abilities, mark } = props;
-  useMarkOnce(mark);
+  const { course, content = WHOLE, counts, abilities, mark, refusedFile = null } = props;
+  useMarkOnce(mark !== null || refusedFile !== null);
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
-  const shared = { course, state, content, publishing };
-  const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
+  const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
       <S.Top>
         <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts} refused={refused}>
-          <MarkNotice mark={mark} />
+        <CourseNotices course={course} state={state} counts={counts}>
+          <MarkNotice mark={mark} course={course} />
+          <RefusedFile code={refusedFile} />
         </CourseNotices>
       </S.Top>
-      <CourseHero {...shared} {...enrolling} copying={copying} />
+      <CourseHero
+        {...{ course, state, abilities, copying, refused, publishing }}
+        enrolNow={mark === 'enrol'}
+        tools={props.tools}
+        learners={numberOf(props)}
+        onLeaving={props.onLeaving}
+      />
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}

@@ -11,9 +11,11 @@ import {
 } from '../../../__tests__/course-seeds.js';
 import { startedAgo } from '../../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import { ENDED, setEnd } from '../../../__tests__/access-end.js';
 import * as schema from '../../../schema.js';
 import { setPublished } from '../../authoring.js';
 import { deleteCourse } from '../../delete.js';
+import { deleteCourseForGood } from '../../delete-for-good.js';
 import { removeEnrolment } from '../../enrolments.js';
 import {
   deleteXapiDocument,
@@ -74,7 +76,9 @@ describe('adding a cmi5 package', () => {
   it('goes with its course', async () => {
     const courseId = await seedCourse(t.db, org, UNSET);
     await seedCmi5Package(t.db, org, courseId);
-    expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+    await deleteCourse(t.db, unnamed(org), courseId);
+    const deletion = await stored.deletion(t.db, courseId);
+    expect(await deleteCourseForGood(t.db, unnamed(org), courseId, deletion)).toBe('deleted');
     const left = await t.db.select().from(cmi5Packages).where(eq(cmi5Packages.courseId, courseId));
     expect(left).toEqual([]);
   });
@@ -192,8 +196,9 @@ describe('a request of the content', () => {
 
   it('sees at once that its owner may not go on', async () => {
     const [left, off, gone] = [await enrolled(), await enrolled(), await enrolled()];
+    const late = await enrolled();
     const launches = [];
-    for (const at of [left, off, gone]) {
+    for (const at of [left, off, gone, late]) {
       launches.push(await launchCmi5(t.db, at));
     }
     await removeEnrolment(t.db, {
@@ -203,12 +208,14 @@ describe('a request of the content', () => {
     });
     await setPublished(t.db, unnamed(org), off.courseId, false);
     await deactivate(t.db, gone.userId);
+    await setEnd(t.db, late, ENDED);
     const refusals = [];
     for (const { grantId, tokenHash } of launches) {
       refusals.push((await findCmi5Session(t.db, grantId))?.refusal);
       expect(await findCmi5File(t.db, { tokenHash }, 'index.html')).toBeUndefined();
     }
-    expect(refusals).toEqual(['not_enrolled', 'not_published', 'deactivated']);
+    const expected = ['not_enrolled', 'not_published', 'deactivated', 'access_ended'];
+    expect(refusals).toEqual(expected);
   });
 });
 

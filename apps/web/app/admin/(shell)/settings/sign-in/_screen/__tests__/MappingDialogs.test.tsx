@@ -21,7 +21,7 @@ vi.mock('../../_actions/actions', () => ({
   removeMappingAction: vi.fn(),
 }));
 
-const ROW: MappingRow = { ...aMapping(), unitName: null };
+const ROW: MappingRow = { ...aMapping(), savedRole: 'admin', unitName: null };
 const card = (items: MappingRow[], roles: readonly Role[] = ROLES) => (
   <MappingsCard view={{ roles: [...roles], rows: { kind: 'list', items } }} />
 );
@@ -137,7 +137,7 @@ describe('changing the role a group gives', () => {
     expect(dialog().queryByRole('textbox')).toBeNull();
     await choose(/^Creator/);
     await click(dialog().getByRole('button', { name: 'Save role' }));
-    expect(changeMappingRoleAction).toHaveBeenCalledWith(MAPPING_ID, 'author');
+    expect(changeMappingRoleAction).toHaveBeenCalledWith(MAPPING_ID, 'author', 'admin');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The role was changed.').length).toBeGreaterThan(0);
   });
@@ -179,7 +179,7 @@ describe('removing a mapping', () => {
     const { rerender } = show();
     await click(button('Remove the mapping for /LMS-Admins'));
     await click(confirmation().getByRole('button', { name: 'Remove mapping' }));
-    expect(removeMappingAction).toHaveBeenCalledWith(MAPPING_ID);
+    expect(removeMappingAction).toHaveBeenCalledWith(MAPPING_ID, 'admin');
     expect(router.refresh).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     rerender(card([]));

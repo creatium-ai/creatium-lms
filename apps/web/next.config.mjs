@@ -10,7 +10,11 @@ const siteFiles = (folder) =>
 export default {
   output: 'standalone',
   // `next dev` prints what a server action is given, and one of them is given an API key.
-  logging: { serverFunctions: false },
+  // It prints every address too, and that of a calendar is a key.
+  logging: {
+    serverFunctions: false,
+    incomingRequests: { ignore: [/^\/learner-api\/calendar\//] },
+  },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
   // The text of the front page is read when it is asked for.
   outputFileTracingIncludes: {
@@ -56,6 +60,11 @@ export default {
         { key: 'Referrer-Policy', value: 'same-origin' },
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
+    },
+    // This address is a key. The rule stands here because the one above wins over the route's own.
+    {
+      source: '/learner-api/calendar/:file',
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
     },
     // No other site may show the app in a frame. The bare address has its own, stricter policy.
     {

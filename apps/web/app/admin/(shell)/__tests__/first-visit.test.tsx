@@ -24,6 +24,10 @@ vi.mock('../../../_api/mail', () => ({
   loadMailSettings: async () => ({ ok: false, kind: 'forbidden' }),
 }));
 
+vi.mock('../../../_api/mcp-connection', () => ({
+  loadMcpConnection: async () => ({ ok: false, kind: 'forbidden' }),
+}));
+
 const ask = vi.mocked(callAdminApi);
 const unfinished = {
   name: 'School',

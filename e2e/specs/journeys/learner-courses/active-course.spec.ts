@@ -1,4 +1,4 @@
-import type { APIRequestContext, Locator, Page, Response } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -30,9 +30,14 @@ const activeIn = (page: Page): Locator =>
     .getByRole('region', { name: 'Active course' })
     .or(page.getByRole('main').locator('[data-course][aria-current="true"]'));
 
-/** The answer to a choice that was saved. */
-const saved = (page: Page): Promise<Response> =>
-  page.waitForResponse((answer) => answer.url().endsWith('/me/active-course') && answer.ok());
+/** Wait for the whole save before signing out. Headers can arrive while the body is in flight. */
+async function saved(page: Page): Promise<void> {
+  const response = await page.waitForResponse(
+    (answer) => answer.request().method() === 'POST' && answer.url().endsWith('/me/active-course'),
+  );
+  expect(response.ok()).toBe(true);
+  expect(await response.finished()).toBeNull();
+}
 
 /** Makes the first course that is not the active one active, and says which one it was. */
 async function pickAnother(page: Page, learner: LearnerPage): Promise<string> {

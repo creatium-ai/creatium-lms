@@ -14,6 +14,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { attempts } from './attempts.js';
+import { courseItems } from './course-modules.js';
 import { courses } from './courses.js';
 import { ltiTools } from './lti-tools.js';
 import { organisations } from './organisations.js';
@@ -42,6 +43,13 @@ const toolKey = (name: string, toolId: AnyPgColumn, org: AnyPgColumn) =>
     foreignColumns: [ltiTools.id, ltiTools.organisationId],
   }).onDelete('cascade');
 
+const itemKey = (name: string, itemId: AnyPgColumn, org: AnyPgColumn) =>
+  foreignKey({
+    name,
+    columns: [itemId, org],
+    foreignColumns: [courseItems.id, courseItems.organisationId],
+  }).onDelete('cascade');
+
 /**
  * One launch of a tool, from the learner's click to the id_token. Each step is spent once:
  * `started_at` by the browser that opens it, `authenticated_at` by the tool's sign-in request.
@@ -54,6 +62,8 @@ export const ltiLaunches = pgTable(
     toolId: uuid('tool_id').notNull(),
     userId: uuid('user_id').notNull(),
     courseId: uuid('course_id').notNull(),
+    /** The lesson that was opened. Empty when the whole course is the tool. */
+    itemId: uuid('item_id'),
     attemptId: uuid('attempt_id').notNull(),
     startHash: text('start_hash').notNull(),
     /** Set when the start is spent: the cookie that ties the sign-in step to that browser. */
@@ -70,6 +80,9 @@ export const ltiLaunches = pgTable(
     index('lti_launches_user').on(t.userId),
     index('lti_launches_course').on(t.courseId),
     index('lti_launches_attempt').on(t.attemptId),
+    index('lti_launches_item')
+      .on(t.itemId)
+      .where(sql`${t.itemId} is not null`),
     toolKey('lti_launches_tool_fk', t.toolId, t.organisationId),
     userKey('lti_launches_user_fk', t.userId, t.organisationId),
     foreignKey({
@@ -78,13 +91,18 @@ export const ltiLaunches = pgTable(
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
     attemptKey('lti_launches_attempt_fk', t.attemptId, t.organisationId),
+    itemKey('lti_launches_item_fk', t.itemId, t.organisationId),
     check('lti_launches_start_hash', SHA256('start_hash')),
     check('lti_launches_bind_hash', SHA256('bind_hash')),
     check('lti_launches_steps', sql`${t.authenticatedAt} is null or ${t.startedAt} is not null`),
   ],
 );
 
-/** The column a tool posts scores to: one per tool and course. */
+/**
+ * The column a tool posts scores to: one for a course that is the tool, or one for each lesson that
+ * opens it. A lesson's names no course. An API from before lessons could open a tool reads and
+ * writes these by course, and must not take a lesson's for the course's own.
+ */
 export const ltiLineItems = pgTable(
   'lti_line_items',
   {
@@ -93,16 +111,19 @@ export const ltiLineItems = pgTable(
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
     toolId: uuid('tool_id').notNull(),
-    courseId: uuid('course_id')
-      .notNull()
-      .references(() => courses.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id').references(() => courses.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id'),
     scoreMaximum: doublePrecision('score_maximum').notNull().default(100),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique('lti_line_items_id_organisation_id_unique').on(t.id, t.organisationId),
     uniqueIndex('lti_line_items_tool_course').on(t.toolId, t.courseId),
+    uniqueIndex('lti_line_items_tool_item').on(t.toolId, t.itemId),
     index('lti_line_items_course').on(t.courseId),
+    index('lti_line_items_item').on(t.itemId),
+    itemKey('lti_line_items_item_fk', t.itemId, t.organisationId),
+    check('lti_line_items_course_or_item', sql`num_nonnulls(${t.courseId}, ${t.itemId}) = 1`),
     toolKey('lti_line_items_tool_fk', t.toolId, t.organisationId),
     check('lti_line_items_maximum_positive', sql`${t.scoreMaximum} > 0`),
   ],

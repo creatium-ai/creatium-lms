@@ -113,10 +113,16 @@ export class LearnerPage {
     }, seconds);
   }
 
-  setSpeed(rate: number): Promise<void> {
-    return this.video.evaluate((video: HTMLVideoElement, to) => {
-      video.playbackRate = to;
-    }, rate);
+  /** Plays at this speed from now on. Says where the video was when the page was told so. */
+  setSpeed(rate: number): Promise<number> {
+    return this.video.evaluate(
+      (video: HTMLVideoElement, to) =>
+        new Promise<number>((done) => {
+          video.addEventListener('ratechange', () => done(video.currentTime), { once: true });
+          video.playbackRate = to;
+        }),
+      rate,
+    );
   }
 
   pause(): Promise<void> {

@@ -23,7 +23,7 @@ import {
   type SeededLearner,
 } from '../../modules/profile/__tests__/seed-learner.js';
 import { testAccess } from './access-fixture.js';
-import { connect, post, rpc } from './mcp-client.js';
+import { connect, post, rpc, statusBeforeBody } from './mcp-client.js';
 
 let idp: FakeIdentityProvider;
 let t: OpenTestDb;
@@ -90,7 +90,8 @@ describe('tools/list', () => {
       expect(tool.annotations?.readOnlyHint).toBe(true);
       const fields = Object.keys(tool.inputSchema.properties ?? {}).sort();
       if (tool.name === 'list_my_courses') {
-        expect(fields).toEqual(['cursor', 'limit']);
+        expect(fields).toEqual(['cursor', 'limit', 'pathDates']);
+        expect(tool.inputSchema.required ?? []).not.toContain('pathDates');
       } else if (['get_course', 'get_my_progress'].includes(tool.name)) {
         expect(fields).toEqual(['courseId']);
         expect(tool.inputSchema.required ?? []).toEqual(
@@ -224,8 +225,7 @@ describe('the /mcp body', () => {
   });
 
   it('is not read before sign-in', async () => {
-    const res = await post(appWithLogs().app, undefined, overLimit());
-    expect(res.status).toBe(401);
+    expect(await statusBeforeBody(appWithLogs().app, 2 * 1024 * 1024)).toBe(401);
   });
 });
 

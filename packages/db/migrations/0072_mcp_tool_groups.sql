@@ -1,0 +1,1 @@
+ALTER TABLE "mcp_settings" ADD COLUMN "groups_off" text[] DEFAULT '{"people","progress"}' NOT NULL;

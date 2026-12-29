@@ -120,9 +120,6 @@ describe('GET /courses/:courseId/modules', () => {
 
     const refused = await save(id, 0, [{ title: 'One', items: [item('A')] }]);
     expect([refused.status, codeOf(refused)]).toEqual([409, 'conflict']);
-    const tool = item('Tool', { content: { kind: 'lti', toolId: ltiToolId } });
-    const asItem = await save(await newCourse(), 0, [{ title: 'One', items: [tool] }]);
-    expect([asItem.status, codeOf(asItem)]).toEqual([400, 'validation_failed']);
   });
 
   it('answers a course from before as one module with one item', async () => {
@@ -138,7 +135,9 @@ describe('GET /courses/:courseId/modules', () => {
         {
           id,
           title: null,
-          items: [{ id, title: 'Safety', description: null, content, started: false }],
+          items: [
+            { id, title: 'Safety', description: null, content, started: false, package: null },
+          ],
         },
       ],
     });

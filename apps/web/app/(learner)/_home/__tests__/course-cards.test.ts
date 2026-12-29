@@ -34,8 +34,12 @@ it('opens on a started course, else on one to start, and never on one that canno
   expect(firstOf([offline])).toBeUndefined();
 });
 
-it('leaves out a finished course that was taken offline, as it cannot open', () => {
-  expect(courseCards([course('gone', { state: 'completed', available: false })])).toEqual([]);
+it('keeps an offline completion only when the server counts it', () => {
+  const gone = course('gone', { state: 'completed', available: false });
+  expect(courseCards([gone])).toEqual([]);
+  expect(courseCards([{ ...gone, countedAs: 'completed' }])).toMatchObject([
+    { state: 'completed', closed: null },
+  ]);
 });
 
 it('says that lessons were added to a finished course, after the courses never finished', () => {
@@ -73,4 +77,19 @@ it('starts a new learner with the course due soonest, where the theme asks for i
   expect(firstOf([undated, later, sooner], true)?.enrolmentId).toBe('sooner');
   expect(firstOf([undated, later, sooner])?.enrolmentId).toBe('undated');
   expect(firstOf([undated, sooner, begun], true)?.enrolmentId).toBe('begun');
+});
+
+it('keeps a finished course whose access ended, with that day, and leaves out an unfinished one', () => {
+  const access = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
+  const closed = { ...access, available: false };
+  const cards = courseCards([
+    course('done', { ...closed, state: 'completed', countedAs: 'completed' }),
+    course('begun', { ...closed, state: 'in_progress', countedAs: 'ended' }),
+    course('new', { ...closed, countedAs: 'ended' }),
+    course('open', { endsAt: '2099-01-14T23:59:59.000Z' }),
+  ]);
+  expect(cards.map(({ title, closed: day }) => [title, day])).toEqual([
+    ['open', undefined],
+    ['done', access],
+  ]);
 });

@@ -8,6 +8,33 @@ const page = (...content: unknown[]) => ({ type: 'doc', content });
 const one = (block: unknown) => pageBlocks(page(block)).join('\n\n');
 
 describe('a page as Markdown', () => {
+  it('keeps checklist words, nesting and ticks without notes for line styling', () => {
+    const doc = page(
+      { type: 'heading', attrs: { level: 2, align: 'end' }, content: [text('Steps')] },
+      {
+        type: 'taskList',
+        content: [
+          {
+            type: 'taskItem',
+            attrs: { checked: true },
+            content: [
+              { ...p(text('Wear gloves')), attrs: { spacing: 'wide', align: 'center' } },
+              ul(li(p(text('Check fit')))),
+            ],
+          },
+          { type: 'taskItem', attrs: { checked: false }, content: [p(text('Wash hands'))] },
+        ],
+      },
+      { ...p(text('Finish')), attrs: { indent: 2 } },
+    );
+    expect(PageDoc.safeParse(doc).success).toBe(true);
+    expect(pageBlocks(doc)).toEqual([
+      '## Steps',
+      '- [x] Wear gloves\n  - Check fit\n- [ ] Wash hands',
+      'Finish',
+    ]);
+  });
+
   it.each(FORMS)('writes $name', ({ block, markdown }) => {
     expect(PageDoc.safeParse(page(block)).success).toBe(true);
     expect(one(block)).toBe(markdown);

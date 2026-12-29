@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { removeMappingAction } from '../_actions/actions';
 import * as C from '../_copy/mappings';
 import type { MappingRow } from '../_state/load';
-import { problemOf, type Changes } from './useChanges';
+import { movedOf, problemOf, type Changes } from './useChanges';
 
 export interface RemoveMappingProps {
   open: boolean;
@@ -22,12 +22,12 @@ export function RemoveMapping(props: RemoveMappingProps): JSX.Element | null {
     return null;
   }
   const confirm = async (): Promise<void> => {
-    const result = await changes.run(() => removeMappingAction(row.id));
+    const result = await changes.run(() => removeMappingAction(row.id, row.savedRole));
     onClose();
     if (result?.kind === 'removed') {
       changes.say({ tone: 'done', text: C.DONE.removed });
     } else if (result?.kind === 'refused') {
-      changes.say(problemOf(result));
+      changes.say(result.reason === 'moved' ? movedOf(row.groupPath) : problemOf(result));
     }
   };
   return (

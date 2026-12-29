@@ -124,8 +124,23 @@ describe('a save whose answer was lost', () => {
     expect(asSent(twice)).toBe(twice);
     const { edit, isMerged } = reconcile(twice, after);
     expect(isMerged).toBe(false);
-    expect(names(edit)).toEqual(['Untitled: a, b']);
+    expect(names(edit)).toEqual([': a, b']);
     expect(edit.log).toHaveLength(1);
+  });
+
+  it('knows a tool that was sent without a link, and is stored with that of the tool', () => {
+    const tool = (url: string) => ({ kind: 'lti', toolId: COURSE, url }) as const;
+    const start = editOf(stored(4, BASICS));
+    const mine = asSent(
+      withChange(start, add('m1', { ...typed('new-1', 'call'), content: tool('') })),
+    );
+    const call = { ...saved('b', 'call'), content: tool('https://tool.example.org/start') };
+    const own = stored(5, { ...BASICS, items: [saved('a'), call] });
+    expect(names(reconcile(mine, own).edit)).toEqual(['The basics: a, call']);
+    const later = stored(6, { ...BASICS, items: [saved('a'), call, saved('c')] });
+    const { edit } = reconcile(mine, later);
+    expect(names(edit)).toEqual(['The basics: a, call, c']);
+    expect(isChanged(edit)).toBe(false);
   });
 
   it('adds nothing twice when someone else saved after it', () => {
@@ -136,7 +151,7 @@ describe('a save whose answer was lost', () => {
     );
     const { edit, isMerged } = reconcile(sent, theirs);
     expect(isMerged).toBe(true);
-    expect(names(edit)).toEqual(['Untitled: a', 'Practice: ']);
+    expect(names(edit)).toEqual([': a', 'Practice: ']);
     expect(edit.draft[0]?.items[0]).toMatchObject({ key: 'x', id: 'x' });
   });
 

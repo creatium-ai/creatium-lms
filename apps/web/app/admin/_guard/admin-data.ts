@@ -7,20 +7,27 @@ import { decidePage, type AdminState } from './decide';
 /** Why the data was not given: what the shell would say, or that the section is closed to them. */
 export type DataRefusal = AdminState | { kind: 'page_refused'; requestId: null };
 
+/** The parts of the address a route is declared with, such as `[id]`. */
+export type RouteParams = Promise<Partial<Record<string, string>>>;
+
 const PAGE_REFUSED = { kind: 'page_refused', requestId: null } as const;
 
 /**
  * Declares a GET route that a page of the admin area reads from while it is open. It asks the
  * same question as the page: nothing is read before `/me` says the person may open the section.
- * What it reads is sent as JSON; a file brings its own `Response`.
+ * What it reads is sent as JSON; a file brings its own `Response`. The parts of the address are
+ * handed to `read` as they came, so nobody looks at them before the decision.
  */
 export function adminData<T>(
   key: string,
-  read: (params: URLSearchParams, me: Me) => Promise<T>,
+  read: (query: URLSearchParams, me: Me, params: RouteParams) => Promise<T>,
   refuse: (refusal: DataRefusal) => T,
 ) {
   const entry = entryByKey(key);
-  return async function GET(request: Request): Promise<Response> {
+  return async function GET(
+    request: Request,
+    { params }: { params: RouteParams } = { params: Promise.resolve({}) },
+  ): Promise<Response> {
     const decision = decidePage(await loadMe(), entry);
     // An export can open in its own tab, without a page to explain a refusal.
     if (decision.kind === 'state' && decision.state.kind === 'company_closed') {
@@ -31,7 +38,7 @@ export function adminData<T>(
     }
     const body =
       decision.kind === 'allow'
-        ? await read(new URL(request.url).searchParams, decision.me)
+        ? await read(new URL(request.url).searchParams, decision.me, params)
         : refuse(decision.kind === 'state' ? decision.state : PAGE_REFUSED);
     const answer = body instanceof Response ? body : Response.json(body);
     answer.headers.set('Cache-Control', 'no-store');

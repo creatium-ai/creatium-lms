@@ -9,6 +9,8 @@ export type ContextPolicyParams = z.infer<typeof ContextPolicyParams>;
 /** What an admin sends to set an item's policy; the item comes from the path. */
 export const ContextPolicyBody = z.strictObject({
   allowedFields: ContextPolicy.shape.allowedFields,
+  /** The list this one was made from: refused (409) when it is another by now. */
+  was: z.strictObject({ allowedFields: ContextPolicy.shape.allowedFields }).optional(),
 });
 export type ContextPolicyBody = z.infer<typeof ContextPolicyBody>;
 

@@ -11,11 +11,18 @@ interface FrameProps {
   children: ReactNode;
   /** What more can be said about it once it is chosen. */
   field?: ReactNode;
+  /** Where it stands beside the words, and how wide it is there. */
+  beside?: { 'data-side'?: string; 'data-size'?: string };
 }
 
 /** A picture, a video or a button among the words. Chosen, it shows what can be done with it. */
-export const Frame = ({ view, children, field }: FrameProps): JSX.Element => (
-  <NodeViewWrapper as="figure" data-chosen={view.selected || undefined} data-drag-handle>
+export const Frame = ({ view, children, field, beside }: FrameProps): JSX.Element => (
+  <NodeViewWrapper
+    as="figure"
+    {...beside}
+    data-chosen={view.selected || undefined}
+    data-drag-handle
+  >
     {children}
     {view.selected ? (
       <Chosen contentEditable={false}>

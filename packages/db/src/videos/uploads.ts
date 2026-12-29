@@ -3,8 +3,10 @@ import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { isCourseStarted } from '../courses/started.js';
 import * as schema from '../schema.js';
+import { TAKES_A_PLACE } from './begun.js';
 import { type Database } from '../sign-in.js';
 import { changesKind } from './started.js';
 
@@ -33,21 +35,21 @@ export type StartRefusal =
   'not_found' | 'kind_in_use' | 'has_modules' | 'too_large' | 'too_many_uploads';
 export type StartResult = { status: 'started'; video: VideoRow } | { status: StartRefusal };
 
-const OPEN = ['uploading', 'completing'] as const;
+export const OPEN_STATES = ['uploading', 'completing'] as const;
 /** How long an upload waits for its next part before the sweep takes it away. */
 export const UPLOAD_IDLE = sql`interval '24 hours'`;
 /** How long completing may take. After it, the API that was at it is taken to have stopped. */
-const COMPLETING_LEASE = sql`interval '10 minutes'`;
+export const COMPLETING_LEASE = sql`interval '10 minutes'`;
 // Completing starts the 24 hours again, so what is left of them says when it was claimed.
 const COMPLETING_LAPSED = and(
   eq(videos.state, 'completing'),
   sql`${videos.expiresAt} < now() + ${UPLOAD_IDLE} - ${COMPLETING_LEASE}`,
 );
 /** Nobody is at work on it: it waits for parts, or whoever was completing it stopped. */
-const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
+export const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
 
 const openIn = (organisationId: string) =>
-  and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN));
+  and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN_STATES));
 
 /** One upload that is still waited for. */
 const awaited = (organisationId: string, id: string) =>
@@ -58,10 +60,11 @@ const awaited = (organisationId: string, id: string) =>
   );
 
 async function openCount(db: Database | Transaction, organisationId: string, courseId?: string) {
+  const ofCourse = courseId ? eq(videos.courseId, courseId) : undefined;
   const [row] = await db
     .select({ n: count() })
     .from(videos)
-    .where(and(openIn(organisationId), courseId ? eq(videos.courseId, courseId) : undefined));
+    .where(and(openIn(organisationId), TAKES_A_PLACE, ofCourse));
   return row.n;
 }
 
@@ -71,11 +74,12 @@ async function refusalToStart(
   upload: NewUpload,
   limits: UploadLimits,
 ): Promise<StartRefusal | undefined> {
+  const mine = eq(courses.organisationId, actor.organisationId);
   // Held to the end, so two starts for one course are counted one after the other.
   const [course] = await tx
     .select({ kind: courses.kind, hasModules: courses.hasModules })
     .from(courses)
-    .where(and(eq(courses.id, upload.courseId), eq(courses.organisationId, actor.organisationId)))
+    .where(and(eq(courses.id, upload.courseId), mine, notDeleted))
     .for('update');
   if (!course) {
     return 'not_found';
@@ -126,10 +130,6 @@ export function startVideoUpload(
     await recordAudit(tx, actor, { action: 'video_upload.started', targetId: id, details: {} });
     return { status: 'started', video };
   });
-}
-
-export async function setStorageUploadId(db: Database, id: string, storageUploadId: string) {
-  await db.update(videos).set({ storageUploadId }).where(eq(videos.id, id));
 }
 
 /** An upload still open in the organisation, whatever course it is for. */
@@ -201,7 +201,7 @@ export async function reopenUpload(db: Database, id: string): Promise<void> {
 
 /**
  * Hands an open upload to the sweep, which removes what storage holds of it, and records why.
- * It cannot be cancelled while its parts are being joined: the file could appear after the sweep.
+ * Nobody cancels one while its parts are being joined: it is the course's video in a moment.
  */
 export function endVideoUpload(
   db: Database,

@@ -26,7 +26,7 @@ it('keeps on record who made, changed, published, unpublished and deleted a cour
   const records = AuditEventsPage.parse(page.body).items;
 
   expect(records.map(({ action, details }) => [action, details])).toEqual([
-    ['course.deleted', { name: 'Fire drill' }],
+    ['course.deleted', { name: 'Fire drill', ruleIds: [], pathIds: [] }],
     ['course.unpublished', {}],
     ['course.published', {}],
     ['course.updated', { changed: ['title', 'description'] }],

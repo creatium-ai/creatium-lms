@@ -1,3 +1,4 @@
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LINK_CONTENT } from '../../__tests__/course-seeds.js';
@@ -97,6 +98,9 @@ describe('a picture in a lesson', () => {
     const ask = { organisationId: org, userId: mine, courseId, itemId, pictureId };
     expect((await findMyLessonPicture(test.db, ask))?.id).toBe(pictureId);
     expect(await findMyLessonPicture(test.db, { ...ask, userId: stranger })).toBeUndefined();
+    await setEnd(test.db, ask, ENDED);
+    expect(await findMyLessonPicture(test.db, ask)).toBeUndefined();
+    await setEnd(test.db, ask, null);
     // One of the same company that is not in this lesson.
     const elsewhere = await seedPicture(test.db, org);
     expect(await findMyLessonPicture(test.db, { ...ask, pictureId: elsewhere })).toBeUndefined();

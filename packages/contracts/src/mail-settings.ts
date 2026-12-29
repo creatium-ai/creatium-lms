@@ -24,6 +24,15 @@ export const MailSettingsBody = z.strictObject({
 });
 export type MailSettingsBody = z.infer<typeof MailSettingsBody>;
 
+/**
+ * What the admin saw before the change: the settings' `savedAt`, or `none` when nothing was saved.
+ * The change is refused when that is no longer so. Left out, nothing is compared.
+ */
+export const MailSettingsSeen = z.strictObject({
+  savedAt: z.union([z.literal('none'), z.iso.datetime()]).optional(),
+});
+export type MailSettingsSeen = z.infer<typeof MailSettingsSeen>;
+
 /** Only a server saved here has details an admin can read. Never the password. */
 export const MailSettings = z.object({
   source: z.enum(['server', 'saved', 'none']),
@@ -34,6 +43,8 @@ export const MailSettings = z.object({
       hasPassword: z.boolean(),
       /** One was saved, but the install's key no longer opens it. */
       passwordLost: z.literal(true).optional(),
+      /** Sent along with a change, so that it goes over nothing newer. */
+      savedAt: z.iso.datetime().optional(),
     })
     .optional(),
   /** The install has no key to seal a password with, so nothing can be saved here. */

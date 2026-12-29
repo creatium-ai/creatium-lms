@@ -94,8 +94,9 @@ one for the LMS and one for sign-in.
    The last two keep the plain HTTP ports on the server itself. Leave them in: Docker opens
    published ports even when a firewall such as `ufw` blocks them.
 
-4. Run the start command from the [install steps](development.md#run-it-on-one-server-development-setup)
-   again. On a new install it is the only time you run it.
+4. On a new install, run the start command from the
+   [install steps](development.md#run-it-on-one-server-development-setup). If the LMS runs already,
+   [restart it](upgrade.md#restart-with-new-settings).
 5. Open `https://learn.example.org`. The first certificate can take a minute.
 
 If a page does not open, read the proxy's log:
@@ -116,7 +117,7 @@ name, and one more on the sign-in name [tells an assistant its client ID](#ai-as
 
 **The Keycloak admin console is closed** to everyone. To open it for your own address, set
 `KEYCLOAK_ADMIN_FROM=203.0.113.7` (several with spaces between them, ranges such as
-`203.0.113.0/24` too), run the start command and open `https://auth.example.org/admin`. The
+`203.0.113.0/24` too), [restart](upgrade.md#restart-with-new-settings) and open `https://auth.example.org/admin`. The
 scripts in this guide work without it. List public addresses only, never a private range such as
 `172.16.0.0/12`: with some Docker setups every visitor reaches the proxy from Docker's own private
 address, and the console would then be open to all.
@@ -245,7 +246,7 @@ The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers 
 soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
 `/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
 says the app is live. For a custom domain, set `PUBLIC_URL` to the exact HTTPS origin, such as
-`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
+`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_ICON`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
 on the app to change the [name and logos](learner-themes.md#name-the-install).
 
 **Without a persistent disk at `/data`, uploaded files are lost on restart or redeploy.**
@@ -403,8 +404,8 @@ everything. The page is made from [template.yaml](../deploy/aws/template.yaml).
 
 **What it makes.** A network with one subnet that is open on ports 80 and 443 only, a fixed address,
 and one Ubuntu server with two encrypted disks. The data disk holds the database, files, settings and
-encryption keys, and is copied every day. The server has no rights in the account. The one role is for
-the daily copies, and may only copy that disk and delete those copies.
+encryption keys, and is copied every day. A role lets AWS make and delete those copies. The server
+has no role unless you enable the Session Manager terminal.
 
 **The stack is complete once the setup page answers over HTTPS.** Until then the server runs
 [start.sh](../deploy/aws/start.sh), which prepares the data disk and starts the same
@@ -420,8 +421,8 @@ user data. It has no use once the admin account is there. See
 main, wait until the images of that commit are published, run `bash deploy/aws/pin.sh >open-lms.yaml`
 there and upload the file. It names the commit whose files and images a new server downloads, and
 refuses one without images. Stacks that are there keep their own template, so a new server in one has
-the same version of the LMS. Before the first time, put the real address in place of `TEMPLATE-BUCKET`
-in the guide. Leave the link there without a region: a new AWS account only works in
+the same version of the LMS. The guide opens the file `open-lms.yaml` of the bucket
+`creatium-lms-public`. Leave the link there without a region: a new AWS account only works in
 [the one it was given](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html), and
 refuses a link to another.
 
@@ -446,6 +447,42 @@ disk** in the first. The snapshot stays until you delete it.
 AWS replace the server. Renew them now and then from
 [Ubuntu's list](https://cloud-images.ubuntu.com/locator/ec2/). A stack that is there takes a new image
 only while its **Server** is set to **Removed**. An update in one step fails and changes nothing.
+
+### AWS permissions
+
+For a new stack with the public template, the default AWS encryption key and no CloudFormation
+service role, the caller needs the actions below. Acknowledge `CAPABILITY_IAM`. If you use a
+CloudFormation service role, give it the resource actions and allow the caller to pass that role.
+These actions follow the template and have not been verified in a live account.
+
+- To create and delete the stack, use `cloudformation:CreateStack` and `cloudformation:DeleteStack`.
+  To follow the guide in the console, also allow `cloudformation:ListStacks`,
+  `cloudformation:DescribeStacks`, `cloudformation:DescribeStackEvents`,
+  `cloudformation:ListStackResources`, `cloudformation:GetTemplate`,
+  `cloudformation:GetTemplateSummary` and `cloudformation:ValidateTemplate`.
+- For the network, allow `ec2:CreateVpc`, `ec2:DescribeVpcs`, `ec2:DescribeVpcAttribute`,
+  `ec2:DeleteVpc`, `ec2:DescribeAvailabilityZones`, `ec2:CreateSubnet`, `ec2:DescribeSubnets`,
+  `ec2:DeleteSubnet`, `ec2:CreateInternetGateway`, `ec2:AttachInternetGateway`,
+  `ec2:DescribeInternetGateways`, `ec2:DetachInternetGateway`, `ec2:DeleteInternetGateway`,
+  `ec2:CreateRouteTable`, `ec2:DescribeRouteTables`, `ec2:AssociateRouteTable`,
+  `ec2:DisassociateRouteTable`, `ec2:DeleteRouteTable`, `ec2:CreateRoute` and `ec2:DeleteRoute`.
+- For the firewall and address, allow `ec2:CreateSecurityGroup`, `ec2:DescribeSecurityGroups`,
+  `ec2:AuthorizeSecurityGroupIngress`, `ec2:RevokeSecurityGroupIngress`, `ec2:DeleteSecurityGroup`,
+  `ec2:CreateNetworkInterface`, `ec2:DescribeNetworkInterfaces`, `ec2:DeleteNetworkInterface`,
+  `ec2:AllocateAddress`, `ec2:DescribeAddresses`, `ec2:AssociateAddress`,
+  `ec2:DisassociateAddress` and `ec2:ReleaseAddress`.
+- For the server, disks and final snapshot, allow `ec2:DescribeImages`, `ec2:RunInstances`,
+  `ec2:DescribeInstances`, `ec2:DescribeInstanceAttribute`, `ec2:DescribeInstanceStatus`,
+  `ec2:TerminateInstances`, `ec2:CreateVolume`, `ec2:DescribeVolumes`, `ec2:AttachVolume`,
+  `ec2:DetachVolume`, `ec2:DeleteVolume`, `ec2:CreateSnapshot`, `ec2:DescribeSnapshots`,
+  `ec2:CreateTags`, `ec2:DescribeTags` and `ec2:DeleteTags`.
+- For daily copies, allow `dlm:CreateLifecyclePolicy`, `dlm:GetLifecyclePolicy`,
+  `dlm:DeleteLifecyclePolicy`, `dlm:ListTagsForResource`, `dlm:TagResource` and `dlm:UntagResource`.
+- For the daily copy role, allow `iam:CreateRole`, `iam:GetRole`, `iam:TagRole`, `iam:ListRolePolicies`,
+  `iam:ListAttachedRolePolicies`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`
+  and `iam:DeleteRole`. Limit `iam:PassRole` to the daily copy role for `dlm.amazonaws.com`.
+
+Deleting the stack leaves snapshots behind. Only the separate cleanup step needs `ec2:DeleteSnapshot`.
 
 ## CapRover
 
@@ -579,8 +616,9 @@ Use the full Keycloak and web URLs, including the scheme. On local Compose these
 
 ### Create it in the browser
 
-Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render and
-Railway installs do. Whoever opens the web address first then gets **Create your admin account** in
+Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render, Railway and
+Google Cloud installs do. With Helm, put it in the API Secret, not in `config`. The Compose file does not
+pass it on, so there [create the account](#create-the-account) with the script. Whoever opens the web address first then gets **Create your admin account** in
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 
@@ -648,7 +686,7 @@ Step 4 is only for an install that [requires a one-time code](#require-it-of-eve
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
-   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](development.md#run-it-on-one-server-development-setup).
+   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and [restart](upgrade.md#restart-with-new-settings).
    - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
@@ -1014,6 +1052,8 @@ positive whole number, or the API names the setting and stops before migrating.
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
+The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
+does it sooner.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -1037,11 +1077,11 @@ pnpm --filter @open-lms/db db:companies close north-school
 pnpm --filter @open-lms/db db:companies open north-school
 ```
 
-With Compose, run the same command in the API image. Replace `list` with
+With Compose, run the same command in the API's container while it runs. Replace `list` with
 `close north-school` or `open north-school` as needed.
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api \
+docker compose -f deploy/compose/docker-compose.yml --env-file .env exec api \
   node node_modules/@open-lms/db/dist/companies/main.js list
 ```
 
@@ -1097,7 +1137,9 @@ What to know:
   company's page.
 - **Two-step sign-in still applies.** An admin who has a password and still has to set up an
   authenticator gets the usual sign-in.
-- For now nobody can see or undo that tie on a page. A new LMS password does not end it.
+- **People see and end that tie** under **Your account** in the admin area, or under **Settings** as a
+  learner. A new or reset LMS password ends it too. The next time, Google has to prove the email
+  again.
 - With half of the settings the button stays hidden, and the API log names the one that is missing.
 - If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
 
@@ -1427,13 +1469,37 @@ either has to let these requests through:
 - An upload arrives as `PUT` requests of up to 8 MiB each, so allow a request body of 8 MiB. For
   nginx: `client_max_body_size 9m; proxy_request_buffering off;`. An upload from the admin pages goes
   through the web app first, so set the same for the web app's host.
+- Let the proxy keep its connections to the LMS open. For nginx:
+  `proxy_http_version 1.1; proxy_set_header Connection "";`. Otherwise the answer to an upload that is
+  refused before all of it has arrived can get lost, and the page cannot say why it was refused.
+  nginx ignores `proxy_set_header` lines further out once a block has one of its own, so put this one
+  next to those you already have.
 - Playback is streamed as the player takes it. One answer can carry a whole video and stay open while
   it plays, so do not limit how long an answer may take. For nginx: `proxy_buffering off;`.
 - `/media/videos/<token>` on the API and `/learner-api/media/videos/<token>` on the web app play a
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
+in the database, not in the bucket, and count toward the storage of a company. They belong to the
+uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
+
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
+
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing is
+  refused further ones for up to 15 minutes; a link that works opens for it all the while. Each API
+  replica counts for itself.
 
 ## SCORM and cmi5 courses
 
@@ -1455,7 +1521,8 @@ LMS_WEB_URL=https://lms.example.com
    `client_max_body_size 512m` and, with its ingress controller, the annotation
    `nginx.ingress.kubernetes.io/proxy-body-size: 512m`. Give the request up to an hour.
    An upload from the admin pages goes through the web app first, so give the web app's host the
-   same size and time.
+   same size and time. On both, let nginx keep its connections open, as
+   [for videos](#uploaded-videos).
 
 The development Compose file and `.env.example` set `http://127.0.0.1:4000`, which is right for
 trying the LMS on one computer. There the API answers at `http://localhost:4000`, not at
@@ -1545,12 +1612,9 @@ A course can open an outside tool, such as an AI coach, over LTI 1.3. This is of
 
 ### Restart the API with Compose
 
-`docker compose restart` keeps the settings the container was made with. This makes a new container
-with what `.env` says now:
-
-```sh
-docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d --no-deps api
-```
+`docker compose restart` keeps the settings the container was made with.
+[These lines](upgrade.md#restart-with-new-settings) make a new container with what `.env` says now, and
+keep the version you installed.
 
 ### Change the LTI key
 
@@ -1569,7 +1633,11 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
-People who make courses can also have it read the courses of your company, drafts too.
+People who make courses can also have it read the courses of your company, drafts too. People
+who can view others, such as admins, managers and auditors, can have it find people, groups and
+teams, with names and emails, and read their progress and scores: a manager of a team only of their
+own. The tools for people and those for progress start off: an admin turns them on under
+**Settings → Connections → Claude and ChatGPT**.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1613,11 +1681,10 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    URL alone it tries to register itself, which Keycloak refuses.
    If you registered them with an earlier version,
    [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
-   manage courses read what they share.
-4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
-   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The address to enter in the assistant is on the same page, under
-   **Connection link**.
+   manage courses or can view other people read what they share.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → Claude and ChatGPT**
+   in the LMS. Once the server allows them, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The link for the assistant and the steps to connect it are on the same page.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1655,6 +1722,9 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 **Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
+
+With email set up, an admin can also [email learners about new courses](course-emails.md) and
+[remind them of due dates](due-reminders.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
@@ -1863,8 +1933,8 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | Render, Railway, CapRover | The environment of `auth` as well as `api`. Add `SMTP_PASSWORD` as a secret value                                                 |
 | One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
-1. Restart Keycloak with the new settings. On Compose, run the
-   [start command](development.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
+1. Restart Keycloak with the new settings. On Compose, run
+   [these lines](upgrade.md#restart-with-new-settings). On Coolify and Dokploy,
    redeploy the Compose project. On Render, Railway and CapRover, redeploy `auth`.
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
@@ -2181,7 +2251,7 @@ and enables the offline maximum. Include every override you want to keep. Unset 
 use the defaults above.
 
 - **Compose** reads the root `.env` when creating `keycloak`. [Upgrade older installs](upgrade.md)
-  first. Rerun the [start command](development.md#run-it-on-one-server-development-setup) after edits.
+  first. [Restart](upgrade.md#restart-with-new-settings) after edits.
 - **Render, Railway and CapRover** use the settings on `auth`. Redeploy after editing them.
 - **Helm** uses external Keycloak. After editing `keycloakSession`, [run `helm upgrade`](../deploy/helm/README.md#upgrade-and-migrate)
   **before** `helm get notes open-lms -n lms`. Run the command in the new notes from

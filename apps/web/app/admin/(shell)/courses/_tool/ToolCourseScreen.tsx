@@ -10,6 +10,7 @@ import { LIBRARY_PATH } from '../_library/library-state';
 import type { ToolChoice, ToolChoicesView } from './load';
 import { TOOL_COPY as C } from './tool-copy';
 import { ToolCourseForm } from './ToolCourseForm';
+import { ToolsOff } from './ToolsOff';
 
 export interface ToolCourseScreenProps {
   view: ToolChoicesView;
@@ -48,17 +49,20 @@ function Body({ view, ...form }: ToolCourseScreenProps): JSX.Element {
   if (view.kind === 'problem') {
     return <CoursesProblem problem={view.problem} />;
   }
+  const back = <ActionLink href={LIBRARY_PATH}>{C.back}</ActionLink>;
+  if (view.isOff) {
+    return (
+      <Card>
+        <ToolsOff action={back} />
+      </Card>
+    );
+  }
   if (view.tools.length > 0) {
     return <CourseOfTool {...form} tools={view.tools} />;
   }
   return (
     <Card>
-      <EmptyState
-        icon={<ExpandIcon />}
-        title={C.noneTitle}
-        body={C.noneBody}
-        action={<ActionLink href={LIBRARY_PATH}>{C.back}</ActionLink>}
-      />
+      <EmptyState icon={<ExpandIcon />} title={C.noneTitle} body={C.noneBody} action={back} />
     </Card>
   );
 }

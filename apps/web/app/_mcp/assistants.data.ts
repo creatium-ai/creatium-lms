@@ -7,5 +7,5 @@ export const ASSISTANT_CLIENTS = {
 } as const satisfies Record<McpProvider, { name: string; clientId: string }>;
 
 /** Their names as a sentence has them: "Claude or ChatGPT". */
-export const namesOf = (assistants: readonly McpProvider[]): string =>
-  assistants.map((one) => ASSISTANT_CLIENTS[one].name).join(' or ');
+export const namesOf = (assistants: readonly McpProvider[], word: 'or' | 'and' = 'or'): string =>
+  assistants.map((one) => ASSISTANT_CLIENTS[one].name).join(` ${word} `);

@@ -12,12 +12,13 @@ export async function seedMappedRole(
   db: TestDb,
   organisationId: string,
   role = 'author',
+  signIn = new Date(),
 ): Promise<MappedPerson> {
   const subject = crypto.randomUUID();
   const groupPath = `/Learning/${subject}`;
   const userId = await seedPerson(db, organisationId, { externalId: subject, status: 'active' });
   await db.insert(schema.groupRoleMappings).values({ organisationId, groupPath, role });
-  await findPersonForSignIn(db, subject, [groupPath]);
+  await findPersonForSignIn(db, subject, [groupPath], 'first', signIn);
   return { userId, subject, groupPath };
 }
 

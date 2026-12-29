@@ -4,7 +4,7 @@ One page of settings installs the LMS on one server in your own AWS account, wit
 
 ## Before you start
 
-- An AWS account in which you may create a server and a role. The account you sign up with can
+- An AWS account where you can create a stack, a server and a role
 - Know which plan you have at AWS, the free plan or the paid plan. In most new accounts, click the name at the top right: on the free plan it shows **Free plan status**
 - Money or credit for the server, until you delete it
 
@@ -24,17 +24,17 @@ On the paid plan, AWS Settings also lets you set a **spend limit**. When it is r
 
 ## Install
 
-1. Sign in to AWS and open the [filled-in page](https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
+1. Sign in to AWS and open the [filled-in page](https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?templateURL=https://creatium-lms-public.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
 2. If you see a region at the top right, choose one close to your learners. The LMS goes there and cannot move later. If the page is empty after that, open the link again. If you see none, your account has one fixed region and there is nothing to choose. [AWS Settings](https://settings.aws.com) shows it under **Additional info** of your project. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
 3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
-4. Tick the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
+4. Check the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
 5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
 
 ## Create your admin account
 
 Open the **Outputs** tab and then the link next to `SetupLink`. Enter your name, your email address and a password of your own. The [setup wizard](after-install.md#finish-the-setup) opens.
 
-Only someone with that link can create the account. Everyone who may look at stacks in your AWS account can see it, so do this right away. After that the link has no use. The page is open for four hours. To open it again, choose the server in EC2, then **Instance state** and **Reboot instance**.
+Only your AWS account can access the outputs, and the one-time code expires when you create the first admin. The page is open for four hours. To open it again, choose the server in EC2, then **Instance state** and **Reboot instance**.
 
 ## If it fails
 

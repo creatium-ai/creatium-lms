@@ -11,6 +11,10 @@ import { MIN_TOUCH_TARGET } from '../_ui/touch';
  */
 export const PHONE_CONTENT = '@container page (max-width: 559.95px)';
 export const DESKTOP_CONTENT = '@container page (min-width: 1000px)';
+/** From here a search and a menu stand beside each other at their full size. */
+export const ROOMY_CONTENT = '@container page (min-width: 720px)';
+/** The narrowest phone, where a filter gives up some of its padding. */
+export const NARROWEST_CONTENT = '@container page (max-width: 320px)';
 
 /** A list and what goes with it. The parts inside ask how wide it is. */
 export const ListStack = styled('div')(({ theme }) => ({
@@ -195,4 +199,16 @@ export const SearchOnly = styled('div')({
   display: 'grid',
   maxWidth: 560,
   minWidth: 0,
+});
+
+/** The button of a filter. Two choices together can be long, and a search needs its room on a phone. */
+export const FilterButton = styled('span')({
+  display: 'flex',
+  minWidth: 0,
+  maxWidth: 176,
+  '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
+  '& > button svg': { flex: 'none' },
+  '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  [NARROWEST_CONTENT]: { '& > button': { paddingInline: '14px 10px' } },
+  [ROOMY_CONTENT]: { maxWidth: 'none' },
 });

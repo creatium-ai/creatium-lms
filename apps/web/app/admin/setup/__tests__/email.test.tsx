@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MailSettings } from '@open-lms/contracts';
 import { mailAction } from '../../(shell)/settings/email/_screen/actions';
 import { button, COMPANY, followHistory, heading, openWizard, press } from './kit';
+import { router } from './navigation';
 
 vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
 vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
@@ -88,6 +89,7 @@ it('saves the account as the company, then says that invites are emailed', async
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
   expect(mailAction).toHaveBeenCalledExactlyOnceWith({
     do: 'save',
+    savedAt: 'none',
     body: {
       host: 'smtp.gmail.com',
       port: 465,
@@ -117,6 +119,29 @@ it('stays here, with what was typed, when it cannot be saved', async () => {
   expect(heading().textContent).toBe(EMAIL);
   expect(screen.getByLabelText<HTMLInputElement>('App password').value).toBe('sixteen-letters');
   expect(button('Skip').disabled).toBe(false);
+});
+
+it('does not read setup again when the step is left after no answer', async () => {
+  vi.mocked(mailAction).mockResolvedValue({ kind: 'unreachable' });
+  openWizard('email', off);
+  fill();
+  press('Continue');
+  await screen.findByRole('alert');
+  press('Skip');
+  await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
+  expect(router.refresh).not.toHaveBeenCalled();
+});
+
+it('takes the settings a colleague saved meanwhile, and stays to say so', async () => {
+  vi.mocked(mailAction).mockResolvedValue({ kind: 'changed_meanwhile', now: SAVED });
+  openWizard('email', off);
+  type('Email address', 'mine@example.org');
+  type('App password', 'sixteen-letters');
+  press('Continue');
+  expect(await screen.findByText(/nothing was saved/)).toBeTruthy();
+  expect(screen.getByText(/hello@example\.org at smtp\.gmail\.com/)).toBeTruthy();
+  expect(heading().textContent).toBe(EMAIL);
+  expect(screen.getByLabelText<HTMLInputElement>('Email address').value).toBe('mine@example.org');
 });
 
 it('sends a test without saving or going on', async () => {

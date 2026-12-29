@@ -5,9 +5,10 @@ import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
+import { companyFrame } from '../../_brand/company-frame';
 import { LmsTab } from '../../_lms/LmsTab';
+import { connectWay } from '../_guard/connect-way';
 import { decideShell } from '../_guard/decide';
-import { mayOpenEmail } from '../_guard/mail';
 import { openSetupFirst } from '../_guard/open-setup';
 import { readPreferences } from '../_guard/preferences';
 import { shellData } from '../_guard/shell-data';
@@ -37,27 +38,33 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   if (decision.kind === 'state') {
     return stateScreen(decision.state);
   }
-  await openSetupFirst(decision.me);
-  const [preferences, { look, logo }, mailAvailable] = await Promise.all([
+  const { me } = decision;
+  await openSetupFirst(me);
+  // Not waited for: the shell opens without the way to connect an assistant, which follows.
+  const connect = connectWay(me);
+  const [preferences, { look, logo, icon, background }] = await Promise.all([
     readPreferences(),
     loadBrand(),
-    mayOpenEmail(decision.me),
   ]);
-  const data = shellData(decision.me, {
-    ...preferences,
-    mailAvailable,
-    signOutPath: SIGN_OUT_PATH,
-  });
-  return (
+  const data = shellData(me, { ...preferences, signOutPath: SIGN_OUT_PATH });
+  return companyFrame(
+    me.organisationId,
     <AdminTheme look={look}>
-      <LmsTab id={decision.me.organisationId} />
-      <OrganizationIcon logo={logo} />
-      <AdminShell data={data} logo={logo} brand={entryBrand()}>
+      <LmsTab id={me.organisationId} />
+      <OrganizationIcon key={me.organisationId} icon={icon} logo={logo} />
+      <AdminShell
+        data={data}
+        logo={logo}
+        brand={entryBrand()}
+        look={look}
+        background={background}
+        connect={connect}
+      >
         {twoStep === 'notice' ? (
-          <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
+          <TwoStepNotice signInPath={SIGN_IN_PATH} account={me.adminNeedsCode} />
         ) : null}
         {children}
       </AdminShell>
-    </AdminTheme>
+    </AdminTheme>,
   );
 }

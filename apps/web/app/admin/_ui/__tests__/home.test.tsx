@@ -33,6 +33,22 @@ afterEach(cleanup);
 const NO_COVER = { coverPhoto: null, coverVersion: null };
 
 describe('the greeting', () => {
+  it('places the learner address and actions directly below the welcome picture', () => {
+    open({ learnersLink: 'https://learn.example.org/acme' });
+    const banner = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    const link = screen.getByRole('region', { name: 'Learners’ dashboard' });
+    expect(banner.nextElementSibling).toBe(link);
+    expect(within(link).getByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(within(link).getByRole('link', { name: 'learn.example.org/acme' })).toBeTruthy();
+    expect(within(link).getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Learners’ dashboard' })).toHaveLength(1);
+  });
+
+  it('leaves the link out when no shareable address is available', () => {
+    open({ learnersLink: null });
+    expect(region('Learners’ dashboard')).toBeNull();
+  });
+
   it('greets the person by first name, under the date', () => {
     open();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Priya');

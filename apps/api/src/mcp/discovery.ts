@@ -11,6 +11,8 @@ import type { Principal } from '../auth/principal.js';
 import { signInOf } from '../auth/signed-in-at.js';
 import type { Api } from '../http/route.js';
 import type { AssistantAccess } from './access.js';
+import { groupsWith } from './catalog.js';
+import { isOffered } from './tools.js';
 
 const PATH = '/.well-known/oauth-protected-resource/mcp';
 
@@ -40,12 +42,15 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
     response: McpConnection,
     handler: async ({ principal }) => {
       if (!access || !(await assistantsOpenThis(db(), principal))) {
-        return { enabled: false, url: null, providers: [] };
+        return { enabled: false, url: null, providers: [], groups: [] };
       }
       const settings = await getMcpSettings(db(), principal.organisationId);
       const providers = settings.enabled ? McpProvider.options.filter((key) => settings[key]) : [];
       const enabled = providers.length > 0;
-      return { enabled, url: enabled ? access.resource : null, providers };
+      const asked = { ...principal, toolsOff: settings.groupsOff };
+      const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool)) : [];
+      const groups = groupsWith(offered.map(({ mcp }) => mcp.name));
+      return { enabled, url: enabled ? access.resource : null, providers, groups };
     },
   });
 }

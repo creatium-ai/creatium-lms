@@ -12,6 +12,7 @@ export const ENROL_COPY = {
   none: 'Nobody matches. Try another name or email.',
   loading: 'Finding people',
   more: 'Show more people',
+  moreFailed: 'We could not load more people. Your choices are kept.',
   chooseShown: 'Choose everyone shown',
   clear: 'Clear choices',
   close: 'Done',
@@ -51,6 +52,7 @@ export function searchFailed(failure: Failure): string {
 const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   enrolled: 'enrolled.',
   deactivated: 'their account may be deactivated, or another change was being made. Try again.',
+  ends_before: 'their access ends before that due date. Change when it ends first.',
   gone: 'the person or the course no longer exists.',
   forbidden: 'you can no longer enroll people. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',

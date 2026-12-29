@@ -49,6 +49,12 @@ describe('a page of teams with how far they are', () => {
     expect(await readUnitPage({}, MANAGER)).toEqual({ ok: true, data: PAGE });
   });
 
+  it('does not wait long for how far they are', async () => {
+    await readUnitPage({}, MANAGER);
+    const [, , timeoutMs] = vi.mocked(fetchUnitProgress).mock.calls[0]!;
+    expect(timeoutMs).toBeLessThanOrEqual(2000);
+  });
+
   it('says why when the teams cannot be read', async () => {
     const lost = { ok: false, kind: 'error', requestId: 'r2' } as const;
     vi.mocked(fetchUnits).mockResolvedValue(lost);

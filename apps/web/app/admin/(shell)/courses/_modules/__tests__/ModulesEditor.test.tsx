@@ -33,7 +33,6 @@ const GUIDE: LibraryPick = {
   title: 'Sales guide',
   description: 'Read this first.',
   content: { kind: 'link', url: 'https://example.org/guide', completionRule: 'on_confirm' },
-  thumbnailUrl: null,
 };
 let latest: Draft = [];
 
@@ -62,7 +61,7 @@ const fromMenu = async (menu: string, entry: string) => {
 /** The dialog for a new item, at what it is. */
 const openNew = async (module: string, choice: keyof typeof TILE | 'library') => {
   await press(C.addItemTo(module));
-  await press(choice === 'library' ? TITLE.library : new RegExp(`^${TILE[choice].name}`));
+  await press(new RegExp(`^${choice === 'library' ? TITLE.library : TILE[choice].name}`));
 };
 /** "The basics: Why price comes up, Data safety", for each module. */
 const outline = () =>
@@ -102,13 +101,13 @@ describe('the modules', () => {
   it('get a new one at the end, with its name ready to be typed', async () => {
     show();
     await press(C.newModule);
-    expect(outline().at(-1)).toBe('Untitled: ');
+    expect(outline().at(-1)).toBe(': ');
     await waitFor(() => expect(document.activeElement).toBe(name(3)));
     await userEvent.keyboard('Next steps');
     expect(outline().at(-1)).toBe('Next steps: ');
   });
 
-  it('let the first name typed take the place of Untitled', async () => {
+  it('take the first name typed', async () => {
     show(FIRST_DRAFT);
     await userEvent.click(name(1));
     await userEvent.keyboard('Next steps');
@@ -122,11 +121,43 @@ describe('the modules', () => {
     expect(outline().at(0)).toMatch(/^The basics again: /);
   });
 
-  it('go back to Untitled when a name is left empty', () => {
+  it.each([' ', 'Untitled'])('have no name when %j is typed, and the field says so', (typed) => {
     show();
-    fireEvent.change(name(1), { target: { value: ' ' } });
+    fireEvent.change(name(1), { target: { value: typed } });
     fireEvent.blur(name(1));
-    expect((name(1) as HTMLInputElement).value).toBe('Untitled');
+    expect((name(1) as HTMLInputElement).value).toBe('');
+    expect((name(1) as HTMLInputElement).placeholder).toBe(C.noName);
+  });
+
+  it('are not changed by a look at an empty name', () => {
+    const apply = vi.fn();
+    show(FIRST_DRAFT, { apply });
+    fireEvent.focus(name(1));
+    fireEvent.blur(name(1));
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('are called by their place where they have no name, once', async () => {
+    const [basics, practice] = theModules().modules;
+    show(draftOf({ modules: [basics!, { ...practice!, title: 'Untitled' }] }));
+    expect((name(2) as HTMLInputElement).value).toBe('');
+    expect(button('Actions for module 2')).toBeTruthy();
+    await fromMenu(C.itemActions('Data safety'), C.elsewhere);
+    expect(screen.getByRole('combobox', { name: C.into }).textContent).toBe('Module 2');
+    await press(C.move);
+    expect(said()).toBe('Data safety is now lesson 1 of 1 in Module 2.');
+    expect(screen.getByRole('list', { name: 'Module 2' })).toBeTruthy();
+    await fromMenu('Actions for module 2', C.remove);
+    expect(screen.getByRole('alertdialog').textContent).toContain('Remove “Module 2”?');
+  });
+
+  it('say which one was moved or removed by the place it had', async () => {
+    const [basics, practice] = theModules().modules;
+    show(draftOf({ modules: [basics!, { ...practice!, title: 'Untitled' }] }));
+    await fromMenu('Actions for module 2', C.up);
+    expect(said()).toBe('Module 2 is now module 1 of 2.');
+    await fromMenu('Actions for module 1', C.remove);
+    expect(said()).toBe('Module 1 removed.');
   });
 
   it('move by their menu, which keeps the focus and says where they are', async () => {
@@ -145,12 +176,21 @@ describe('the modules', () => {
     show();
     await fromMenu(C.moduleActions(2, 'Practice'), C.remove);
     expect(outline()).toHaveLength(1);
+    const [status] = screen.getAllByRole('status');
+    if (!status) {
+      throw new Error('Missing status');
+    }
+    const editor = screen.getByRole('region', { name: C.editor });
     await fromMenu(C.moduleActions(1, 'The basics'), C.remove);
+    expect(editor.hasAttribute('inert')).toBe(true);
+    expect(status.closest('[inert]')).toBeNull();
     const question = within(screen.getByRole('alertdialog'));
     expect(question.getByText(C.removeModule(2))).toBeTruthy();
     await userEvent.click(question.getByRole('button', { name: C.remove }));
+    expect(editor.hasAttribute('inert')).toBe(false);
+    expect(status.isConnected).toBe(true);
     // There is always one to add to.
-    expect(outline()).toEqual(['Untitled: ']);
+    expect(outline()).toEqual([': ']);
   });
 });
 
@@ -251,17 +291,19 @@ describe('a link labelled Video that is there', () => {
 });
 
 describe('items from the library', () => {
+  const choose = async (title: string) =>
+    userEvent.click(await screen.findByRole('button', { name: `${title} Web page` }));
   const sent = () => savedOf(latest, FIRST_DRAFT)[0]?.items;
 
   it('go in as they are, say so, and leave the dialog open for the next', async () => {
     show(FIRST_DRAFT);
-    await openNew('Untitled', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
-    const added = button('Added Sales guide');
+    await openNew('Module 1', 'library');
+    await choose('Sales guide');
+    await press('Add lesson');
     // The second press of a double click.
-    await userEvent.click(added);
-    expect(outline()).toEqual(['Untitled: Sales guide']);
-    expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Untitled.');
+    await press(C.added);
+    expect(outline()).toEqual([': Sales guide']);
+    expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Module 1.');
     expect(sent()).toEqual([
       { title: 'Sales guide', description: 'Read this first.', libraryItemId: 'library-1' },
     ]);
@@ -269,10 +311,30 @@ describe('items from the library', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in several at a time, in the order they were chosen', async () => {
+    const TIPS: LibraryPick = { ...GUIDE, id: 'library-2', title: 'Phone tips' };
+    library.findItemsAction.mockResolvedValue({ kind: 'found', items: [GUIDE, TIPS], next: null });
+    show(FIRST_DRAFT);
+    await openNew('Module 1', 'library');
+    // Nothing is chosen yet, so it goes to where that is done.
+    await press('Add lesson');
+    expect(document.activeElement?.textContent).toBe('Sales guide Web page');
+    await choose('Phone tips');
+    await choose('Sales guide');
+    // Which two, as a search can hide them.
+    expect(screen.getByRole('dialog').textContent).toContain('2 chosenPhone tips, Sales guide');
+    await press('Add 2 lessons');
+    expect(outline()).toEqual([': Phone tips, Sales guide']);
+    expect(new Set(latest[0]?.items.map(({ key }) => key)).size).toBe(2);
+    expect(screen.getByRole('dialog').textContent).toContain('2 lessons added.');
+    expect(button('Phone tips Web page, added').getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('are said to be in the module they went to, also when another is chosen after', async () => {
     show();
     await openNew('Practice', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await choose('Sales guide');
+    await press('Add lesson');
     await userEvent.click(screen.getByRole('combobox', { name: C.into }));
     await userEvent.click(screen.getByRole('option', { name: /The basics/ }));
     expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Practice.');
@@ -280,8 +342,9 @@ describe('items from the library', () => {
 
   it('are still copied with another title, and not with another address', async () => {
     show(FIRST_DRAFT);
-    await openNew('Untitled', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await openNew('Module 1', 'library');
+    await choose('Sales guide');
+    await press('Add lesson');
     await press(C.done);
     await fromMenu(C.itemActions('Sales guide'), C.change);
     type(/^Title/, 'Our guide');

@@ -6,8 +6,10 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { recordChange } from './change-records.js';
+import { type ChangedMeanwhile } from './changed-meanwhile.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
+import { notDeleted } from './not-deleted.js';
 
 const { coursePictures, courses } = schema;
 
@@ -55,6 +57,7 @@ export async function findCoursePicture(
   const [row] = await db
     .select({ version, contentType, bytes })
     .from(coursePictures)
+    .innerJoin(courses, and(eq(courses.id, coursePictures.courseId), notDeleted))
     .where(
       and(
         pictureOf(organisationId, courseId),
@@ -65,13 +68,18 @@ export async function findCoursePicture(
 }
 
 /** Points the course at another picture and records it. Undefined when there is no such course. */
-function changeCover(
+export function changeCover(
   db: Database,
   actor: AuditActor,
   courseId: string,
   write: (tx: Transaction, course: CourseRow) => Promise<Partial<CourseRow>>,
 ): Promise<CourseRow | undefined> {
-  const mine = and(eq(courses.id, courseId), eq(courses.organisationId, actor.organisationId));
+  const { organisationId } = actor;
+  const mine = and(
+    eq(courses.id, courseId),
+    eq(courses.organisationId, organisationId),
+    notDeleted,
+  );
   return db.transaction(async (tx) => {
     const [before] = await tx.select().from(courses).where(mine).for('update');
     if (!before) {
@@ -91,26 +99,43 @@ function changeCover(
   });
 }
 
-/** Sets or replaces it, under a new version so no browser keeps showing the old one. */
-export const saveCoursePicture = (
+/** Stores the file, under a new version so no browser keeps showing the old one. */
+export async function putPicture(
+  tx: Transaction,
+  organisationId: string,
+  courseId: string,
+  picture: NewCoursePicture,
+): Promise<Partial<CourseRow>> {
+  await holdCompanyStorage(tx, organisationId, picture.bytes.length, { courseId });
+  const row = { ...picture, version: randomUUID() };
+  await tx
+    .insert(coursePictures)
+    .values({ courseId, organisationId, ...row })
+    .onConflictDoUpdate({
+      target: coursePictures.courseId,
+      set: { ...row, updatedAt: sql`now()` },
+    });
+  return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
+}
+
+/** Check the version under the same course lock as the file and storage writes. */
+export async function saveCoursePicture(
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
-): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, async (tx) => {
-    const { organisationId } = actor;
-    await holdCompanyStorage(tx, organisationId, picture.bytes.length, { courseId });
-    const row = { ...picture, version: randomUUID() };
-    await tx
-      .insert(coursePictures)
-      .values({ courseId, organisationId, ...row })
-      .onConflictDoUpdate({
-        target: coursePictures.courseId,
-        set: { ...row, updatedAt: sql`now()` },
-      });
-    return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
+  coverVersion?: string | null,
+): Promise<CourseRow | ChangedMeanwhile | undefined> {
+  let changed = false;
+  const saved = await changeCover(db, actor, courseId, async (tx, course) => {
+    if (coverVersion !== undefined && course.coverVersion !== coverVersion) {
+      changed = true;
+      return {};
+    }
+    return putPicture(tx, actor.organisationId, courseId, picture);
   });
+  return changed ? { status: 'changed_meanwhile', fields: ['coverVersion'] } : saved;
+}
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (

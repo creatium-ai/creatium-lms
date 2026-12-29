@@ -1,10 +1,19 @@
-import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { recordChange, recordDetached } from './change-records.js';
+import { contentRefused, type ContentRefusal } from './content-refused.js';
+import {
+  changedMeanwhile,
+  type ChangedMeanwhile,
+  type CourseChanges,
+  type CourseSeen,
+} from './changed-meanwhile.js';
 import {
   contentColumns,
+  launchable,
   newContent,
   withLiveTool,
   type CourseContentValues,
@@ -13,10 +22,12 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
-import { publishModules, type PublishResult } from './modules/publish.js';
-import { isCourseStarted } from './started.js';
+import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
+import { notDeleted } from './not-deleted.js';
+import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
+export { type CourseChanges };
 
 const { courses } = schema;
 
@@ -28,10 +39,11 @@ export interface NewCourse {
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
-  and(eq(courses.id, id), eq(courses.organisationId, organisationId));
+  and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted);
 
 /** Undefined when the content names an LTI tool that is not registered or was removed. */
 export function createCourse(
@@ -39,16 +51,18 @@ export function createCourse(
   actor: AuditActor,
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
-  const { content, ...rest } = values;
+  const { content, ...sent } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    await requireRoom(tx, organisationId, [category]);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
     }
     const [course] = await tx
       .insert(courses)
-      .values({ ...rest, organisationId, ...(held ? contentColumns(held) : {}) })
+      .values({ ...sent, category, organisationId, ...(held ? contentColumns(held) : {}) })
       .returning();
     await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details: {} });
     return course;
@@ -64,18 +78,6 @@ export async function findCourse(
   return course;
 }
 
-export interface CourseChanges {
-  title?: string;
-  description?: string | null;
-  /** Replaces them all. */
-  objectives?: string[];
-  category?: string | null;
-  content?: CourseContentValues;
-  /** Null takes the picture away. Setting this or the photo replaces any other picture. */
-  thumbnailUrl?: string | null;
-  coverPhoto?: string | null;
-}
-
 /**
  * `kind_in_use`: someone has started it. `not_launchable`: it is published and would be empty.
  * `no_file`: the content keeps an uploaded file the course does not have.
@@ -85,55 +87,40 @@ export type CourseChangeResult =
   | { status: 'updated'; course: CourseRow }
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
-type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
+export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile;
 
-const launchable = or(
-  inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
-  and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
-);
-
-const isLaunchable = (content: CourseContentValues): boolean =>
-  content.kind !== 'video' ||
-  content.contentUrl === undefined ||
-  (content.durationSeconds ?? null) !== null;
-
-/** What an author changed. A save that leaves the course as it was is no change. */
+/**
+ * What an author changed. A save that leaves the course as it was is no change. `was` holds what
+ * they saw before: a field that is something else by now is not replaced.
+ */
 export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: CourseChanges,
-): Promise<CourseChangeResult> =>
+  sent: CourseChanges,
+  was: CourseSeen = {},
+): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
-    const mine = inOrganisation(actor.organisationId, id);
+    const { organisationId } = actor;
+    const [category] = await holdCategories(tx, organisationId, [sent.category]);
+    const changes = { ...sent, category };
+    const mine = inOrganisation(organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
-    const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
+    // `changeCourse` looks again, and would find a course that was restored since.
+    if (!before) {
+      return { status: 'not_found' };
+    }
+    const refused = changedMeanwhile(before, changes, was);
+    if (refused) {
+      return refused;
+    }
+    await requireRoom(tx, organisationId, [category], id);
+    const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
     }
     return result;
   });
-
-type CurrentCourse = Pick<CourseRow, 'kind' | 'published' | 'hasModules' | 'videoId'>;
-
-async function contentRefused(
-  tx: Transaction,
-  id: string,
-  current: CurrentCourse,
-  content: CourseContentValues,
-): Promise<ContentRefusal | undefined> {
-  if (current.hasModules) {
-    return 'has_modules';
-  }
-  if (content.contentUrl === undefined && current.videoId === null) {
-    return 'no_file';
-  }
-  if (current.published && !isLaunchable(content)) {
-    return 'not_launchable';
-  }
-  const newKind = current.kind !== null && current.kind !== content.kind;
-  return newKind && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
-}
 
 const changed = (
   { content: _content, ...rest }: CourseChanges,
@@ -156,9 +143,8 @@ export async function changeCourse(
   const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write.
-  const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
-    .select({ kind, published, hasModules, videoId })
+    .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
     .for('update');
@@ -179,6 +165,7 @@ export async function changeCourse(
     .where(inOrganisation(organisationId, id))
     .returning();
   await dropPicture(tx, course);
+  await endUploadsFor(tx, current, course, held);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }
@@ -194,13 +181,16 @@ const turn = (
   actor: AuditActor,
   id: string,
   published: boolean,
+  seen: number | undefined,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
     const mine = inOrganisation(actor.organisationId, id);
+    const asSeen = seen === undefined ? undefined : eq(courses.modulesRevision, seen);
+    const mayBe = published ? and(launchable, asSeen) : undefined;
     const [course] = await tx
       .update(courses)
       .set({ published, updatedAt: sql`now()` })
-      .where(and(mine, ne(courses.published, published), published ? launchable : undefined))
+      .where(and(mine, ne(courses.published, published), mayBe))
       .returning();
     if (course) {
       const action = published ? PUBLISHED : UNPUBLISHED;
@@ -209,22 +199,30 @@ const turn = (
     return course;
   });
 
+/** `seen` is the revision of the modules that whoever publishes looked at. Left out: not known. */
 export async function setPublished(
   db: Database,
   actor: AuditActor,
   id: string,
   published: boolean,
+  seen?: number,
 ): Promise<PublishResult> {
-  const course = await turn(db, actor, id, published);
+  const course = await turn(db, actor, id, published, seen);
   if (course) {
     return { status: 'updated', course };
   }
   const found = await findCourse(db, actor.organisationId, id);
-  if (published && found?.hasModules) {
-    return publishModules(db, actor, id);
+  if (!found) {
+    return { status: 'not_found' };
   }
-  if (found?.published === published) {
-    return { status: 'updated', course: found };
+  if (published && found.hasModules) {
+    return publishModules(db, actor, id, seen);
   }
-  return { status: found ? 'not_launchable' : 'not_found' };
+  const known = asItIs(found, published, seen);
+  if (known) {
+    return known;
+  }
+  // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
+  const late = await turn(db, actor, id, published, seen);
+  return late ? { status: 'updated', course: late } : { status: 'not_launchable' };
 }

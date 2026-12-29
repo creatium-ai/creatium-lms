@@ -10,7 +10,12 @@ export type SetupChoices = z.infer<typeof SetupChoices>;
 const Version = z.int().nonnegative();
 
 /** What an install calls its organisation until someone names it. */
-export const UNNAMED_ORGANISATION = 'My organisation';
+export const UNNAMED_ORGANISATION = 'My organization';
+
+/** Installs from before the American spelling keep the name they were given until they are named. */
+const UNNAMED = [UNNAMED_ORGANISATION, 'My organisation'];
+
+export const isUnnamedOrganisation = (name: string): boolean => UNNAMED.includes(name);
 
 /**
  * Saving finishes setup, whatever was skipped. `finish: false` only renames the organisation, so

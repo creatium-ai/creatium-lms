@@ -33,7 +33,7 @@ test('an author adds an embed code, and the lesson is listed as a video', async 
   const { courses } = modules;
   await signInAs('author');
   await courses.startCourse('Selling with questions');
-  await courses.startItem('Untitled', 'Video');
+  await courses.startItem('Module 1', 'Video');
   await courses.dialogField('Link').fill(CODE);
   await expect(courses.dialogField('Embed code')).toHaveValue(VIDEO);
   await expect(courses.dialog.getByText('Embed code recognized.')).toBeVisible();
@@ -63,6 +63,8 @@ test('a labelled link of the library is found with its type', async ({ page, sig
   await library.dialogButton('Add to library').click();
   await expect(library.cards.first()).toContainText('Video, not in a course yet');
   await library.chooseType('Videos');
+  // The one card was first before too. Only the address says the filtered list is here.
+  await expect(page).toHaveURL(/\?type=video$/);
   await expect(library.cards.first()).toContainText(TITLE);
 
   const courses = new CoursesPage(page);

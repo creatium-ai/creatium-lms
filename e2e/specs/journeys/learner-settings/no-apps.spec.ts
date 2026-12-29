@@ -22,11 +22,12 @@ for (const look of ['paper', 'atlas'] as const) {
     const main = page.getByRole('main');
     const card = page.getByRole('region', { name: 'Your profile' });
     await expect(card).toBeVisible();
-    await expect(main.getByRole('heading')).toHaveCount(2);
+    // The page, the person and their calendar.
+    await expect(main.getByRole('heading')).toHaveCount(3);
     await expect(main.getByText(/apps|connectors/i)).toHaveCount(0);
     await atEverySize(page, async () => {
       const name = await card.getByRole('heading').boundingBox();
-      const edit = await card.getByRole('button').boundingBox();
+      const edit = await card.getByRole('button', { name: 'Edit your name' }).boundingBox();
       // One row: the name on the left, and the button beside it at the right end.
       expect(edit?.x).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
     });

@@ -1,5 +1,6 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { visibleModules } from '../_course/outline-model';
+import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
@@ -19,7 +20,7 @@ function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined
   return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
 }
 
-const toItem = (courseId: string, item: MyItem): CourseItem => ({
+const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
   id: item.id,
   title: item.title,
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
@@ -28,6 +29,8 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   left: leftOf(item),
   href: itemPath(courseId, item.id),
+  // Once access ended nothing opens, so nothing waits for another lesson either.
+  ...(item.opensAfter && !ended && { opensAfter: item.opensAfter.title }),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */
@@ -56,17 +59,18 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
-    due: due?.at ?? dueAt,
+    due: outline.ended ? null : (due?.at ?? dueAt),
+    access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),
-    // Items open in any order, so no module waits for another.
+    // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({
       id,
       title: name ?? title,
       opensAfter: null,
-      items: items.map((item) => toItem(courseId, item)),
+      items: items.map((item) => toItem(outline, item)),
     })),
   };
 }

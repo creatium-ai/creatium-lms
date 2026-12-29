@@ -3,9 +3,7 @@ import type { Choice, LinkedKind, Tiled } from './choices';
 const LINKED = 'Link or embed code';
 
 export const ADD_COPY = {
-  ask: 'What are you adding?',
-  read: 'Watch or read',
-  practice: 'Practice or test',
+  ask: 'Add content',
   back: 'Back',
   format: 'How do you add it?',
   link: 'Link',
@@ -31,10 +29,10 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   page: { name: 'Page', format: 'Write it here' },
   video: { name: 'Video', format: LINKED },
   link: { name: 'Web page or PDF', format: LINKED },
-  package: { name: 'SCORM or cmi5', format: 'Zip file' },
-  coach: { name: 'Coach', format: LINKED },
-  roleplay: { name: 'Roleplay', format: LINKED },
-  assessment: { name: 'Assessment', format: LINKED },
+  package: { name: 'SCORM or cmi5', format: 'Upload' },
+  coach: { name: 'Coach', format: 'Link' },
+  roleplay: { name: 'Roleplay', format: 'Link' },
+  assessment: { name: 'Assessment', format: 'Link' },
   simulation: { name: 'Simulation', format: LINKED },
 };
 
@@ -46,8 +44,12 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   roleplay: 'Add a roleplay',
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
+  tool: 'Add an outside tool',
   library: 'From the library',
 };
+
+/** The steps that have a row to themselves under the tiles. */
+export const ROW = { tool: 'Outside tool', library: TITLE.library } as const;
 
 export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Add video',
@@ -58,11 +60,20 @@ export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   simulation: 'Add simulation',
 };
 
+export const addChosen = (count: number): string =>
+  count > 1 ? `Add ${count} lessons` : 'Add lesson';
+
+export const ADD_TOOL = 'Add tool';
+
 /** "Coach, link". */
 export const RECEIPT = {
+  choose: 'Choose one or more',
+  chosen: (count: number): string => `${count} chosen`,
+  overLimit: (count: number): string => `Choose up to ${count} for this module.`,
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
   package: 'Package, zip file',
+  tool: ROW.tool,
   allLessons: 'All its lessons',
   place: (name: string, module: string): string =>
     name ? `${name}, in ${module}` : `In ${module}`,
@@ -82,4 +93,5 @@ export const SETTINGS_TEXT = {
   tab: 'Opens in a new tab.',
   onConfirm: 'Done when the learner says so.',
   onOpen: 'Done when the learner opens it.',
+  onResult: 'Done when the tool sends back a result.',
 } as const;

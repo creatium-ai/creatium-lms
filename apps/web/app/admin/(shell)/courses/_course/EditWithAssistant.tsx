@@ -4,12 +4,12 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { namesOf } from '../../../../_mcp/assistants.data';
 import { ConnectSteps } from '../../../../_mcp/ConnectSteps';
+import type { ConnectOffer } from '../../../../_mcp/offer';
 import { AdminIcon } from '../../../_ui/AdminIcon';
 import { EDIT_WITH, exampleFor } from '../_copy/edit-with-assistant';
-import type { AssistantOffer } from './assistants';
 import { Way } from './EditWithAssistant.styles';
 
-export interface EditWithAssistantProps extends AssistantOffer {
+export interface EditWithAssistantProps extends ConnectOffer {
   /** The course the example is about. */
   title: string;
   lessons: number;

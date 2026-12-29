@@ -13,7 +13,7 @@ import { LEARNER, roleLabel } from './roles';
 export const CHANGED_TITLE = 'People to change';
 export const CHANGED_ABOUT =
   'They are here already, with the same email. Look at each change before you go on.';
-export const NO_EMAILS = 'No emails are sent.';
+export const NO_INVITES = 'No invites are sent.';
 export const INVITE_NEW = inviteNext('those who are new');
 /** As when a role is given on a person's page. */
 export const INVITES_END =

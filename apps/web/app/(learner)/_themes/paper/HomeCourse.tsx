@@ -71,7 +71,7 @@ export function HomeCourse({ home, course }: { home: LearnerHome; course: Course
             {title}
           </h2>
           <ChangeCourse
-            courses={home.courses ?? []}
+            courses={(home.courses ?? []).filter(({ closed }) => closed === undefined)}
             hasMore={home.hasMore}
             activeId={id}
             onPick={save}

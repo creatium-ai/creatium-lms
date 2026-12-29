@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { dropCalendarLink } from '../calendar-links.js';
 import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
 import { cancelLiveInvite } from '../invites/end.js';
@@ -26,6 +27,7 @@ export const deactivate: Step<AccountScene> = async ({ tx, actor, policy }, targ
     .where(eq(users.id, target.row.id));
   // Otherwise reactivating them would bring a link back that nobody sent again.
   await cancelLiveInvite(tx, target.row.id);
+  await dropCalendarLink(tx, target.row.id);
   return { action: 'person.deactivated', targetId: target.row.id, details: {} };
 };
 

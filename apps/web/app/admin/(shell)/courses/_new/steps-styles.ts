@@ -2,8 +2,10 @@
 
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { touchArea } from '../../../_ui/touch';
 
 const CIRCLE = 28;
+const DRAWN = 40;
 // Under this the longest name would reach the close button.
 const NO_ROOM = '@media (max-width: 389.95px)';
 
@@ -35,11 +37,11 @@ export const Wide = styled('ol')(({ theme }) => ({
 
 export const StepButton = styled('button')(({ theme }) => ({
   ...theme.typography.label,
-  position: 'relative',
+  ...touchArea(DRAWN),
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  minHeight: 40,
+  minHeight: DRAWN,
   padding: '0 6px',
   border: 0,
   background: 'none',

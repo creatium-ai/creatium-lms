@@ -250,7 +250,7 @@ Resources:
                 mv $start.new $start && break
               tries=$((tries - 1))
               if [ $tries = 0 ]; then
-                curl -sS -m 20 -X PUT -H 'Content-Type:' --data-binary '{"Status":"FAILURE","UniqueId":"lms","Data":"none","Reason":"The server could not download the installer from GitHub."}' "$SIGNAL_URL"
+                curl -fs -o /dev/null -m 20 --retry 8 --retry-all-errors -X PUT -H 'Content-Type:' --data-binary '{"Status":"FAILURE","UniqueId":"lms","Data":"none","Reason":"The server could not download the installer from GitHub."}' "$SIGNAL_URL" || echo 'The stack could not be told.'
                 exit 1
               fi
               sleep 10

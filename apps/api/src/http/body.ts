@@ -1,5 +1,6 @@
 import express, { type Request, type RequestHandler, type Response } from 'express';
 import { ApiError } from '../errors.js';
+import { hasTooManyValues } from './json-values.js';
 
 const JSON_TYPES = ['application/json'];
 const SCIM_TYPES = [...JSON_TYPES, 'application/scim+json'];
@@ -66,6 +67,9 @@ export async function readBody(
     throw new ApiError('validation_failed', 'Send the request body as JSON', [
       { path: 'body', message: 'Expected Content-Type: application/json' },
     ]);
+  }
+  if (hasTooManyValues(req.body)) {
+    throw new ApiError('payload_too_large', 'The request body has too many values');
   }
   return (req.body as unknown) ?? {};
 }

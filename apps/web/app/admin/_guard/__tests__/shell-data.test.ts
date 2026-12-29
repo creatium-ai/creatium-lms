@@ -24,6 +24,7 @@ const keysOf = (data: ReturnType<typeof shellData>): string[] =>
 
 const ALL_SETTINGS = [
   'general',
+  'email',
   'audit',
   'sign-in',
   'ai',
@@ -89,14 +90,6 @@ describe('shellData', () => {
     ['auditor', ['audit']],
   ])('puts the settings pages %s may open under one rail item', (role, expected) => {
     expect(settingsOf(me([role]))?.pages?.map((page) => page.key)).toEqual(expected);
-  });
-
-  it('adds Email only where this install allows it', () => {
-    const { groups } = shellData(me(['admin']), { ...OPTIONS, mailAvailable: true });
-    const settings = groups
-      .flatMap((group) => [...group.entries])
-      .find((entry) => entry.key === 'settings');
-    expect(settings?.pages?.map((page) => page.key)).toContain('email');
   });
 
   it('leads from the settings rail item to its tabs, or to the only page there is', () => {

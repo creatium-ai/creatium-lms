@@ -18,6 +18,7 @@ export type LessonKind =
   | 'Roleplay'
   | 'Assessment'
   | 'Simulation'
+  | 'Outside tool'
   | 'From the library';
 
 /** Page object for the admin course screens: the list, one course, the form and the report. */
@@ -49,6 +50,43 @@ export class CoursesPage {
     }).toPass();
   }
 
+  get more(): Locator {
+    return this.button(/^More: /);
+  }
+
+  get messages(): Locator {
+    return this.main.locator('[data-course-messages]');
+  }
+
+  get editDetails(): Locator {
+    return this.details.getByRole('link', { name: 'Edit details', exact: true });
+  }
+
+  async editCourseDetails(): Promise<void> {
+    await expect(this.editDetails).toHaveText('Edit');
+    await this.editDetails.click();
+  }
+
+  courseAction(name: string): Locator {
+    return this.page
+      .getByRole('menu', { name: /^More: / })
+      .getByRole('menuitem', { name, exact: true });
+  }
+
+  async openMore(): Promise<void> {
+    await expect(async () => {
+      if ((await this.more.getAttribute('aria-expanded')) === 'false') {
+        await this.more.click();
+      }
+      await expect(this.page.getByRole('menu', { name: /^More: / })).toBeVisible({ timeout: 500 });
+    }).toPass();
+  }
+
+  async chooseCourseAction(name: string): Promise<void> {
+    await this.openMore();
+    await this.courseAction(name).click();
+  }
+
   /** Drops the unfinished course this tab keeps, so the next one starts from an empty form. */
   private async forgetKeptCourse(): Promise<void> {
     await this.page.evaluate((key) => {
@@ -78,7 +116,7 @@ export class CoursesPage {
   }
 
   /** Asks for a lesson of a module. A new course with nothing in it has only the library's button. */
-  addItemTo(module = 'Untitled'): Locator {
+  addItemTo(module = 'Module 1'): Locator {
     return this.button(`Add lesson to ${module}`).or(this.button('Pick from library'));
   }
 
@@ -87,8 +125,16 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
   }
 
+  /** An item in the library of that dialog. */
+  libraryItem(title: string): Locator {
+    return this.dialog
+      .getByRole('list', { name: 'Library items' })
+      .getByRole('button')
+      .filter({ has: this.page.getByText(title, { exact: true }) });
+  }
+
   /** Opens the dialog for a new lesson of a module, where it asks what is added. */
-  async askForItem(module = 'Untitled'): Promise<void> {
+  async askForItem(module = 'Module 1'): Promise<void> {
     await this.addItemTo(module).click();
     await expect(this.dialog).toBeVisible();
     // The library's button of an empty course is one step further.
@@ -98,7 +144,7 @@ export class CoursesPage {
   }
 
   /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
-  async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
+  async startItem(module = 'Module 1', kind: LessonKind = 'Web page or PDF'): Promise<void> {
     await this.askForItem(module);
     await this.tile(kind).click();
   }
@@ -115,7 +161,7 @@ export class CoursesPage {
   }
 
   /** Adds a page to a module, the first of a new course unless told otherwise. */
-  async addPage(address: string, module = 'Untitled', title = ''): Promise<void> {
+  async addPage(address: string, module = 'Module 1', title = ''): Promise<void> {
     await this.startItem(module);
     await this.dialogField('Link').fill(address);
     await this.dialogField('Name').fill(title);
@@ -194,6 +240,11 @@ export class CoursesPage {
     await this.option(size).click();
   }
 
+  /** The first courses of one category, under its name. */
+  section(name: string): Locator {
+    return this.main.getByRole('region', { name, exact: true });
+  }
+
   course(name: string): Locator {
     return this.main.getByRole('link', { name });
   }
@@ -234,15 +285,18 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }
 
-  /** Opens the assign popup and chooses a group or team by its name. */
-  async chooseAudience(name: string): Promise<void> {
+  /**
+   * In the assign popup: a group or team by its name. `search` is a part of the name, for one that
+   * is longer than a search may be.
+   */
+  async chooseAudience(name: string, search = name): Promise<void> {
     await this.dialog.getByRole('button', { name: /^Group or team/ }).click();
-    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(name);
+    await this.page.getByRole('combobox', { name: 'Search groups and teams' }).fill(search);
     // The list first opens unfiltered and still moves, so a click then can miss.
     await expect(this.page.getByRole('option').first()).toContainText(name);
     await this.page
@@ -261,9 +315,56 @@ export class CoursesPage {
       .or(this.main.getByRole('list', { name: 'Learners of this course' }));
   }
 
+  /** Where they are listed, also when nobody is left. It has the focus once a row has gone. */
+  get learnerList(): Locator {
+    return this.main.getByRole('group', { name: 'Learners of this course' });
+  }
+
   /** Everyone in that list. Each opens what else there is to say of them. */
   get learnerNames(): Locator {
     return this.learners.getByRole('button');
+  }
+
+  /** The menu that says whom the list shows. */
+  get learnerFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Show: / });
+  }
+
+  async showLearners(which: string): Promise<void> {
+    await this.learnerFilter.click();
+    await this.page.getByRole('menuitemradio', { name: which, exact: true }).click();
+    await expect(this.learnerFilter).toHaveAccessibleName(`Show: ${which}`);
+  }
+
+  /** The search that narrows the list to one team or group. */
+  get amongFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Team( or group)?: / });
+  }
+
+  get amongSearch(): Locator {
+    return this.page.getByRole('combobox', { name: /^Search teams/ });
+  }
+
+  /** The card around the words that say why a list is empty. */
+  get emptyCard(): Locator {
+    return this.main.locator('[data-empty-state]').locator('xpath=..');
+  }
+
+  get amongChoices(): Locator {
+    return this.page.getByRole('option');
+  }
+
+  /** `words` are the button's once it is chosen. */
+  async showPeopleOf(name: string, words = name): Promise<void> {
+    await this.amongFilter.click();
+    if (name !== 'Everyone') {
+      await this.amongSearch.fill(name);
+    }
+    await this.amongChoices
+      .filter({ hasText: new RegExp(`^${name}`) })
+      .first()
+      .click();
+    await expect(this.amongFilter).toHaveAccessibleName(`Team or group: ${words}`);
   }
 
   /** Opens one learner, and gives the dialog about them. */

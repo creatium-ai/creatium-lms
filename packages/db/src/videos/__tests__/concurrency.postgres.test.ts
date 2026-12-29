@@ -79,6 +79,10 @@ describe.skipIf(!url)('videos at the same moment, on real Postgres', { timeout: 
     return { courseId, videoId: started.video.id };
   }
 
+  /** The file the course opens, also when the course is deleted. */
+  const videoOf = async (courseId: string) =>
+    (await db.select().from(courses).where(eq(courses.id, courseId)))[0].videoId;
+
   it('starts no more uploads for a course than it may have open', async () => {
     const courseId = await emptyCourse();
     const results = await Promise.all(Array.from({ length: AT_ONCE }, () => start(courseId)));
@@ -128,14 +132,31 @@ describe.skipIf(!url)('videos at the same moment, on real Postgres', { timeout: 
   it('attaches a file or deletes its course, and neither waits for the other forever', async () => {
     const all = await Promise.all(Array.from({ length: AT_ONCE }, completing));
     const outcomes = await Promise.all(
-      all.flatMap(({ courseId, videoId }) => [
-        attachVideo(db, actor, videoId, PROBED).then(({ status }) => status),
-        deleteCourse(db, actor, courseId),
-      ]),
+      all.map(async ({ courseId, videoId }) => {
+        const [{ status }, deletion] = await Promise.all([
+          attachVideo(db, actor, videoId, PROBED),
+          deleteCourse(db, actor, courseId),
+        ]);
+        return { courseId, videoId, status, deletion };
+      }),
     );
-    expect(new Set(outcomes).difference(new Set(['attached', 'not_found', 'deleted']))).toEqual(
+    expect(new Set(outcomes.map(({ deletion }) => deletion))).toEqual(new Set(['deleted']));
+    // A deletion that comes first also ends the upload that is being completed.
+    const answers = new Set(outcomes.map(({ status }) => status));
+    expect(answers.difference(new Set(['attached', 'not_found', 'not_completing']))).toEqual(
       new Set(),
     );
+    const kept = await Promise.all(outcomes.map(({ courseId }) => videoOf(courseId)));
+    expect(kept).toEqual(
+      outcomes.map(({ status, videoId }) => (status === 'attached' ? videoId : null)),
+    );
+  });
+
+  it('never attaches a file once its course was deleted first', async () => {
+    const { courseId, videoId } = await completing();
+    expect(await deleteCourse(db, actor, courseId)).toBe('deleted');
+    expect(await attachVideo(db, actor, videoId, PROBED)).toEqual({ status: 'not_completing' });
+    expect(await videoOf(courseId)).toBeNull();
   });
 
   it('never sweeps a file that becomes a course’s while the sweep looks', async () => {

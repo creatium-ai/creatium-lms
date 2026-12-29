@@ -5,7 +5,14 @@ import type { OpenedInvite } from '../../_api/open-invite';
 import type { EntryBrand } from '../../admin/_entry/BrandName';
 import { stepOf } from '../_state/step';
 import { InviteBrand } from './brand';
-import { InvitedCard, JoinedCard, NotCheckedCard, NotValidCard, RefusedCard } from './cards';
+import {
+  InvitedCard,
+  JoinedCard,
+  NotCheckedCard,
+  NotValidCard,
+  RefusedCard,
+  type GoogleInvite,
+} from './cards';
 import { CreatePassword } from './CreatePassword';
 import type { Join } from './usePasswordForm';
 
@@ -17,6 +24,8 @@ export interface InviteScreenProps {
   signInPath: string;
   /** Where sign-in comes back to when one account can be in several LMSs. */
   joinPath?: string;
+  /** Left out where the company signs its people in itself. */
+  google?: GoogleInvite;
   /** The person signed in, and the invite is not for their account. */
   refused?: boolean;
   /** Lets the person in through this app's own server, for the link the page is behind. */
@@ -24,12 +33,12 @@ export interface InviteScreenProps {
 }
 
 function Screen(props: Omit<InviteScreenProps, 'brand'>): JSX.Element {
-  const { opened, signInPath, joinPath, refused, join } = props;
+  const { opened, signInPath, joinPath, google, refused, join } = props;
   if (refused) {
     return <RefusedCard />;
   }
   if (opened.kind === 'open') {
-    const open = { invite: opened.invite, signInPath, joinPath };
+    const open = { invite: opened.invite, signInPath, joinPath, google };
     return stepOf(opened) === 'password' ? (
       <CreatePassword {...open} join={join} />
     ) : (

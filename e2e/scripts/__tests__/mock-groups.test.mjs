@@ -20,6 +20,7 @@ import {
   memberPositionIn,
   removeMembers,
   toGroup,
+  toOneGroup,
   updateGroup,
 } from '../../mock-api/groups-rules.ts';
 import { FIXTURES, seedPeople } from '../../mock-api/people-data.ts';
@@ -78,6 +79,16 @@ test('a group a sync keeps is neither changed nor deleted by hand', () => {
   assert.equal(deleteGroup(groups, NOBODY), 'not_found');
   assert.equal(deleteGroup(groups, GROUP_FIXTURES.byHand), 'deleted');
   assert.equal(deleteGroup(groups, GROUP_FIXTURES.byHand), 'not_found');
+});
+
+test('a group with other people in it than were seen is not deleted', () => {
+  const { groups, one } = organisation();
+  const group = one('byHand');
+  const { membersHash } = toOneGroup(group);
+  const [left] = group.members.splice(0, 1);
+  group.members.push({ ...left, personId: NOBODY });
+  assert.equal(deleteGroup(groups, group.id, membersHash), 'members_moved');
+  assert.equal(deleteGroup(groups, group.id, toOneGroup(group).membersHash), 'deleted');
 });
 
 test('adding says what became of each person', () => {

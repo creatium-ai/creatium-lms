@@ -7,6 +7,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_MODULE_ITEMS,
+  PublishCourseBody,
   SaveModulesBody,
   UploadedCmi5Item,
   UploadedScormItem,
@@ -29,6 +30,22 @@ describe('the example answers', () => {
     ['an opened item', ItemLaunchResponse, LAUNCHED],
   ])('fit their shapes: %s', (_, shape, example) => {
     expect(shape.parse(example)).toEqual(example);
+  });
+});
+
+describe('what the caller saw', () => {
+  it.each([true, false])('is said with a save, and may be left out: %s', (wasPublished) => {
+    const body = { revision: 0, modules: [] };
+    expect(SaveModulesBody.parse({ ...body, wasPublished })).toEqual({ ...body, wasPublished });
+    expect(SaveModulesBody.parse(body)).toEqual(body);
+  });
+
+  it('is said when publishing, and may be left out', () => {
+    expect(PublishCourseBody.parse({ revision: 3 })).toEqual({ revision: 3 });
+    expect(PublishCourseBody.parse({})).toEqual({});
+    for (const revision of [-1, 1.5, '3', null]) {
+      expect(PublishCourseBody.safeParse({ revision }).success).toBe(false);
+    }
   });
 });
 
@@ -82,8 +99,8 @@ describe('saving modules', () => {
       { title: 'M', items: [{ title: 'T', content: { kind: 'scorm' } }] },
     ],
     [
-      'an LTI tool as an item',
-      { title: 'M', items: [{ title: 'T', content: { kind: 'lti', toolId: sample.PRICING } }] },
+      'an outside tool without its id',
+      { title: 'M', items: [{ title: 'T', content: { kind: 'lti' } }] },
     ],
     [
       'content next to an item of the library',

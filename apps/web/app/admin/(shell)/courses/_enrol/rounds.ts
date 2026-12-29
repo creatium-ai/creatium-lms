@@ -4,6 +4,8 @@ export const ROUND_SIZE = 10;
 export type EnrolOutcome =
   | 'enrolled'
   | 'deactivated'
+  /** Their access ends before the due date asked for. */
+  | 'ends_before'
   /** The person or the course is gone; the API's answer does not say which in a code. */
   | 'gone'
   | 'forbidden'

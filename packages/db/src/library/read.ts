@@ -11,6 +11,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
+import { notDeletedIn } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
 import { libraryItems } from '../schema.js';
@@ -40,6 +41,7 @@ export interface LibraryFilter {
 // then be the course item's.
 const usedInCourses = sql<number>`(
   select count(distinct used.course_id)::int from course_items used
+  join courses c on c.id = used.course_id and ${notDeletedIn('c')}
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
 const record = { ...getTableColumns(libraryItems), usedInCourses };
@@ -49,7 +51,7 @@ const LABELLED = ['video', 'coach', 'roleplay'] as const;
 /** A link counts as what it is labelled; one with a label no kind has stays with the links. */
 function isShownAs(kind: LibraryKindName) {
   const isKind = eq(libraryItems.kind, kind);
-  if (kind === 'page') {
+  if (kind === 'page' || kind === 'lti') {
     return isKind;
   }
   return kind === 'link'

@@ -1,5 +1,7 @@
 import type { Course } from '../../../../_api/course-shape';
 import { isPackageKind } from '../../../../_api/package-kind';
+import { CAPTIONS_COPY } from '../_captions/captions-copy';
+import { captionsPath } from '../_captions/paths';
 import { PACKAGE_COPY } from '../_package/package-copy';
 import { packagePath } from '../_package/paths';
 import { videoPath } from '../_upload/paths';
@@ -36,7 +38,10 @@ export function fileWays({ id, content, moduleCounts }: Course, takesPackages: b
   const toPackage = (label: string): Way[] =>
     takesPackages ? [{ label, href: packagePath(id) }] : [];
   if (content?.kind === 'video') {
-    return [{ label: UPLOAD_COPY.replace, href: videoPath(id) }];
+    const replace = { label: UPLOAD_COPY.replace, href: videoPath(id) };
+    return content.file === null
+      ? [replace]
+      : [{ label: CAPTIONS_COPY.title, href: captionsPath(id) }, replace];
   }
   if (content !== null) {
     return isPackageKind(content.kind) ? toPackage(PACKAGE_COPY.replace) : [];

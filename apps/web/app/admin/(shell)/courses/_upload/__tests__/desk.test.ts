@@ -148,7 +148,7 @@ describe('coming back after the tab was closed', () => {
     const gone = async () => no('not_found');
     const { desk } = deskWith({ read: gone, complete: gone }, [half]);
     await desk.choose(file());
-    expect(desk.state().problem).toMatch(/no longer there/);
+    expect(desk.state().problem).toMatch(/no longer there.*given it other content/);
     expect(desk.state().open).toEqual([]);
   });
 

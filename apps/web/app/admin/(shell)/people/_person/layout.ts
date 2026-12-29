@@ -34,20 +34,39 @@ export const Head = styled('div')({
   '& > span:first-of-type': { flex: 'none', width: FACE, height: FACE, fontSize: 24 },
   '& > button': { flex: 'none' },
   [PHONE]: {
+    // "Edit details" goes under the name where a word of it, or of the email, would not fit beside.
+    flexWrap: 'wrap',
     gap: 10,
     '& > button': { paddingInline: 14 },
     '& > span:first-of-type': { width: PHONE_FACE, height: PHONE_FACE, fontSize: 17 },
   },
 });
 
-export const HeadText = styled('div')({ flex: '1 1 0', minWidth: 0 });
+export const HeadText = styled('div')({
+  flex: '1 1 0',
+  minWidth: 0,
+  [PHONE]: {
+    flexBasis: 'min-content',
+    // Beside a face. A group has none, and its name takes the whole line.
+    'span ~ &': { maxWidth: `calc(100% - ${PHONE_FACE + 10}px)` },
+    // Unlike "anywhere", this counts a whole word in the width asked for.
+    '& > h1, & > p': { overflowWrap: 'break-word' },
+  },
+});
 
 export const HeadName = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
-  [PHONE]: { fontSize: 22, lineHeight: 1.25, letterSpacing: '-0.02em' },
+  // A long email in place of a name: half of it fits a line, also beside "Edit details".
+  '&[data-size="long"]': { [ONE_COLUMN]: { fontSize: 26 } },
+  [PHONE]: {
+    fontSize: 22,
+    lineHeight: 1.25,
+    letterSpacing: '-0.02em',
+    '&[data-size="long"]': { fontSize: 'clamp(17px, 5.9cqi, 22px)' },
+  },
 }));
 
 export const HeadLine = styled('p')(({ theme }) => ({

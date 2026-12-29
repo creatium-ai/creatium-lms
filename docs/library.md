@@ -44,7 +44,7 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it and replace the file. It can't be part of another
+opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
 course yet.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
@@ -74,6 +74,9 @@ label, place to open or rule for when it is done is the course's own, and is no 
 
 The course gets its own copy. A later change in the library does not change a course that people
 are taking. The same goes the other way: a change you make in the course stays in that course.
+
+Over the API, an item can name the page of a lesson, or that of another item. It gets a copy, too, so
+`pageId` in the answer is that of the copy. Writing on in one place does not change the other.
 
 ## Change or archive an item
 

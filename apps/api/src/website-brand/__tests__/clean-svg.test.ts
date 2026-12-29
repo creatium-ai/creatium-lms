@@ -12,6 +12,13 @@ describe('a drawing from a website', () => {
     );
   });
 
+  it.each([
+    ['width="1000000000" height="500000000"', 'width="2000" height="1000"'],
+    ['viewBox="0 0 1e9 1e9"', 'width="2000" height="2000"'],
+  ])('is never larger than a screen needs: %s', (size, shown) => {
+    expect(cleaned('', size)).toContain(`<svg xmlns="http://www.w3.org/2000/svg" ${shown}`);
+  });
+
   it('takes the colors of its own classes and styles along', () => {
     const drawing = cleaned(
       '<style>.a{fill:#6b2d6b;behavior:url(x)}</style><rect class="a" style="stroke:#fff"/>',
@@ -54,6 +61,8 @@ describe('a drawing from a website', () => {
 
   it.each([
     ['has no size', '<svg><path d="M0 0h9"/></svg>'],
+    ['is all but a line', '<svg viewBox="0 0 1e9 1"><path d="M0 0h9"/></svg>'],
+    ['is endless', '<svg viewBox="0 0 1e999 1e999"><path d="M0 0h9"/></svg>'],
     ['has no shape', '<svg viewBox="0 0 9 9"><text>Plumfield</text></svg>'],
     ['is no drawing', '<html><body>Not found</body></html>'],
     ['is very long', `<svg viewBox="0 0 9 9"><path d="${'M0 0'.repeat(60_000)}"/></svg>`],

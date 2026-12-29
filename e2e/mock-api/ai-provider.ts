@@ -16,9 +16,14 @@ import { permissionsNow, personaFailure, readJson, send, whoCalls } from './peop
 export const REFUSED_ENDING = '0000';
 
 /** What a test can set for one token (see helpers/ai-provider-api.ts). */
-export type AiProviderControl = Pick<AiProviderSettings, 'status'>;
+export type AiProviderControl =
+  | Pick<AiProviderSettings, 'status'>
+  /** Another admin saves this. */
+  | { provider: AiProviderId; body: AiProviderBody };
 
 const PATTERN = /^\/admin\/ai-provider(?:\/([^/]+)(?:\/(use|check))?)?$/;
+const PICTURES_PATH = '/admin/course-picture-settings';
+const PER_DAY = 50;
 const CONTROL_PATH = '/__ai-provider/control';
 const MODELS: Record<AiProviderId, string> = {
   openai: 'gpt-6.2-sol',
@@ -27,6 +32,8 @@ const MODELS: Record<AiProviderId, string> = {
   azure_openai: '',
 };
 const states = new Map<string, AiProviderSettings>();
+/** The tokens that want a picture for each new course. */
+const wanting = new Set<string>();
 
 const empty = (provider: AiProviderId): AiProviderState => ({
   provider,
@@ -46,6 +53,22 @@ function stateFor(token: string): AiProviderSettings {
 }
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
+
+/** Whether a picture can be made: with an OpenAI key, also when another provider is in use. */
+export const hasOpenAiKey = (token: string): boolean =>
+  stateFor(token).providers.some(({ provider, key }) => provider === 'openai' && key !== null);
+
+export const wantsPictures = (token: string): boolean => wanting.has(token) && hasOpenAiKey(token);
+
+async function answerPictures(req: IncomingMessage, token: string): Promise<Answer> {
+  if (req.method === 'PUT') {
+    const { forNewCourses } = (await readJson(req)) as { forNewCourses: boolean };
+    wanting[forNewCourses ? 'add' : 'delete'](token);
+  }
+  const forNewCourses = wanting.has(token);
+  return ok({ forNewCourses, available: hasOpenAiKey(token), perDay: PER_DAY });
+}
+
 const wrong = (field: string): Answer =>
   failure('validation_failed', [{ path: `body.${field}`, message: 'mock: bad field' }]);
 
@@ -93,6 +116,9 @@ function withBody(
   if (!body.success) {
     return wrong(String(body.error.issues[0]?.path[0] ?? ''));
   }
+  if (isMoved(now, body.data.seenChangedAt)) {
+    return moved();
+  }
   if (!checks) {
     return save(settings, now, body.data);
   }
@@ -102,6 +128,11 @@ function withBody(
   }
   return ok({ result: lastFour === REFUSED_ENDING ? 'key_refused' : 'ok' });
 }
+
+const isMoved = ({ key }: AiProviderState, seen: string | null | undefined): boolean =>
+  typeof seen === 'string' && seen !== (key?.changedAt ?? 'none');
+const moved = (): Answer =>
+  failure('conflict', [{ path: 'seenChangedAt', message: 'mock: changed at another time' }]);
 
 type KeyChange = (settings: AiProviderSettings, provider: AiProviderId) => Answer;
 
@@ -129,6 +160,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return failure('forbidden');
   }
+  if (url.pathname === PICTURES_PATH) {
+    return answerPictures(req, caller.token);
+  }
   const settings = stateFor(caller.token);
   const [, id, action] = PATTERN.exec(url.pathname) ?? [];
   if (id === undefined) {
@@ -139,14 +173,27 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!now) {
     return failure('not_found');
   }
-  if (req.method === 'DELETE' || action === 'use') {
-    return withKey(settings, now, req.method === 'DELETE' ? remove : use);
+  if (req.method === 'DELETE') {
+    const isOld = isMoved(now, url.searchParams.get('seenChangedAt'));
+    return withKey(settings, now, isOld ? moved : remove);
+  }
+  if (action === 'use') {
+    return withKey(settings, now, use);
   }
   return withBody(settings, now, await readJson(req), action === 'check');
 }
 
+function control(settings: AiProviderSettings, command: AiProviderControl): void {
+  if ('status' in command) {
+    settings.status = command.status;
+    return;
+  }
+  const now = settings.providers.find(({ provider }) => provider === command.provider);
+  save(settings, now ?? empty(command.provider), command.body);
+}
+
 export const isAiProviderPath = (pathname: string): boolean =>
-  PATTERN.test(pathname) || pathname === CONTROL_PATH;
+  PATTERN.test(pathname) || [CONTROL_PATH, PICTURES_PATH].includes(pathname);
 
 /** Answers one call about the providers, or one of a test's control requests. */
 export async function answerAiProvider(
@@ -155,8 +202,8 @@ export async function answerAiProvider(
   url: URL,
 ): Promise<void> {
   if (url.pathname === CONTROL_PATH) {
-    const { status } = (await readJson(req)) as AiProviderControl;
-    stateFor(url.searchParams.get('token') ?? '').status = status;
+    const settings = stateFor(url.searchParams.get('token') ?? '');
+    control(settings, (await readJson(req)) as AiProviderControl);
     return send(res, ok({ status: 'ok' }));
   }
   send(res, await answer(req, url));

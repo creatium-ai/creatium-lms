@@ -86,6 +86,13 @@ describe('assigning a course', () => {
     expect(createRule).not.toHaveBeenCalled();
   });
 
+  it('hands on the due date of a rule that is there already', async () => {
+    const assigned = { due: { kind: 'relative', days: 14 } } as const;
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: true, data: counts });
+    expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'counted', ...counts });
+  });
+
   it.each([true, false])('says whether it is new: %s', async (created) => {
     vi.mocked(createRule).mockResolvedValue({ ok: true, data: { ...aRule(), created } });
     expect(await assignCourse(COURSE_ID, TARGET)).toEqual({ kind: 'assigned', created });
@@ -111,6 +118,22 @@ describe('assigning a course', () => {
     expect(await assignCourse(COURSE_ID, TARGET)).toEqual({ kind: 'gone' });
     vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'forbidden' });
     expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'forbidden' });
+  });
+
+  it('names the courses of a circle, when counting and when saving', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    const refused = { ok: false, kind: 'conflict', circle } as const;
+    vi.mocked(dryRunRule).mockResolvedValue(refused);
+    vi.mocked(createRule).mockResolvedValue(refused);
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+    expect(await assignCourse(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
+  });
+
+  it('still says that it is a circle when the API names no courses', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'conflict', circle: [] });
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: [] });
   });
 });
 

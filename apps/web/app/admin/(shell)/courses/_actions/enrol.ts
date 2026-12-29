@@ -21,7 +21,8 @@ export interface Candidate {
   canEnrol: boolean;
 }
 
-export type SearchResult = { kind: 'people'; people: Candidate[]; next: string | null } | Failure;
+export type SearchResult =
+  { kind: 'people'; people: Candidate[]; next: string | null } | (Failure & { restart?: true });
 /** `kept`: an enrolment rule or a learning path covers the person, so they are still enrolled. */
 export type RemoveResult = { kind: 'done' } | { kind: 'kept' } | Failure;
 
@@ -50,12 +51,25 @@ export async function searchPeople(input: unknown): Promise<SearchResult> {
     limit: SEARCH_PAGE,
   });
   const answer = await fetchPeople(query.toString());
+  if (
+    !answer.ok &&
+    after &&
+    answer.kind === 'invalid' &&
+    answer.paths.length > 0 &&
+    answer.paths.every((path) => path === 'query.cursor')
+  ) {
+    return { ...BROKEN, restart: true };
+  }
   return answer.ok
     ? { kind: 'people', people: answer.data.items.map(toCandidate), next: answer.data.nextCursor }
     : failureOf(answer);
 }
 
 function outcomeOf(failure: ApiFailure): EnrolOutcome {
+  // The page let only a day to come be chosen, so a refused one is past their end.
+  if (failure.kind === 'invalid' && failure.paths.includes('body.due.at')) {
+    return 'ends_before';
+  }
   const { kind } = failureOf(failure);
   // A deactivated person, or now and then a change that gave way to another one.
   return kind === 'conflict' ? 'deactivated' : kind;

@@ -48,7 +48,7 @@ export async function finishSetup(page: Page): Promise<void> {
   await setupNotice(page).click();
   await expectSetupOpen(page);
   await page.getByRole('textbox', { name: 'Company name' }).fill(NAME);
-  await page.getByRole('radio', { name: 'Ink' }).check();
+  await page.getByRole('radio', { name: 'Black' }).check();
   await bothSizes(page, 'setup-brand');
   await press(page, 'Continue', 'Start with a course');
   // Reloading half way loses nothing that was saved.

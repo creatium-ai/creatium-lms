@@ -4,6 +4,7 @@ import { organisations } from './organisations.js';
 /**
  * Where the files of a deleted package still are. Triggers on both package tables write it, as a
  * package also goes with its course or lesson. One that goes with its whole company is not kept.
+ * A course that comes from a file notes its files here before they are stored, for later.
  */
 export const packageLeftovers = pgTable(
   'package_leftovers',

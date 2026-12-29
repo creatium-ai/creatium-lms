@@ -10,16 +10,10 @@ import {
   type CountResult,
   type UnassignResult,
 } from './assign';
-import {
-  addCourse,
-  addToolCourse,
-  changeCourse,
-  publishCourse,
-  sendPicture,
-  type PublishResult,
-  type SaveResult,
-} from './change';
+import { addCourse, addToolCourse, changeCourse, sendPicture, type SaveResult } from './change';
+import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
+import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
@@ -29,6 +23,7 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
+import { madePicture, type MakingAnswer } from './made-picture';
 import {
   findUnanswered,
   readCourseModules,
@@ -36,6 +31,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
@@ -62,12 +58,32 @@ export async function sendPictureAction(id: string, picture: unknown): Promise<S
   return sendPicture(id, picture);
 }
 
-export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
-  return publishCourse(id, published);
+export async function makePictureAction(id: string): Promise<MakingAnswer> {
+  return madePicture(id, true);
 }
 
-export async function deleteCourseAction(id: string): Promise<DeleteResult> {
-  return removeCourse(id);
+export async function askPictureAction(id: string, orderId?: string): Promise<MakingAnswer> {
+  return madePicture(id, false, orderId);
+}
+
+export async function publishCourseAction(
+  id: string,
+  published: boolean,
+  seen?: number,
+): Promise<PublishResult> {
+  return publishCourse(id, published, seen);
+}
+
+export async function copyCourseAction(
+  id: string,
+  shownPhoto?: string,
+  key?: string,
+): Promise<CopyResult> {
+  return makeCopy(id, shownPhoto, key);
+}
+
+export async function deleteCourseAction(id: string, wasPublished: boolean): Promise<DeleteResult> {
+  return removeCourse(id, wasPublished);
 }
 
 export async function readModulesAction(id: string): Promise<ModulesAnswer> {
@@ -97,20 +113,34 @@ export async function enrolRoundAction(
   return enrolRound(courseId, userIds, due);
 }
 
+export async function changeDatesAction(
+  courseId: string,
+  userId: string,
+  change: unknown,
+): Promise<DatesResult> {
+  return setDates(courseId, userId, change);
+}
+
+export async function changeBulkDueAction(input: unknown): Promise<DueAnswer[]> {
+  return setBulkDue(input);
+}
+
 export async function changeOwnDueAction(
   courseId: string,
   userId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setOwnDue(courseId, userId, due);
+  return setOwnDue(courseId, userId, due, was);
 }
 
 export async function changeRuleDueAction(
   courseId: string,
   ruleId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setRuleDue(courseId, ruleId, due);
+  return setRuleDue(courseId, ruleId, due, was);
 }
 
 export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {

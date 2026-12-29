@@ -1,5 +1,6 @@
-import type { ItemContentInput, SavedItem, SavedModule } from '@open-lms/contracts';
+import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -14,19 +15,19 @@ export interface DraftItem {
   started: boolean;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
+  /** The package it plays as it is stored. Left out when that is not known. */
+  package?: ItemPackage | null;
 }
 
 export interface DraftModule {
   key: string;
   id: string | null;
+  /** Empty while it has no name. */
   title: string;
   items: readonly DraftItem[];
 }
 
 export type Draft = readonly DraftModule[];
-
-/** What a module is called until it gets a name. */
-export const UNTITLED = 'Untitled';
 
 const NEW = /^new-(\d+)$/;
 
@@ -43,7 +44,7 @@ export function nextKey(draft: Draft): string {
 export const emptyModule = (key: string): DraftModule => ({
   key,
   id: null,
-  title: UNTITLED,
+  title: '',
   items: [],
 });
 
@@ -52,9 +53,13 @@ export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
 
 /** Nothing was added, named or put in yet: only the empty module that is always there. */
 export const isUntouched = (draft: Draft): boolean =>
-  draft.length === 1 && draft.every(({ title, items }) => title === UNTITLED && items.length === 0);
+  draft.length === 1 && draft.every(({ title, items }) => title === '' && items.length === 0);
 
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
+
+/** The page of a lesson that is written here, with a package in it or without. */
+export const pageOf = (content: ShownContent): string | null =>
+  'pageId' in content ? (content.pageId ?? null) : null;
 
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */
 export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
@@ -64,7 +69,7 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   return modules.map(({ id, title, items }) => ({
     key: id,
     id,
-    title: title ?? UNTITLED,
+    title: ownName(title),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
@@ -75,6 +80,12 @@ const textOf = (content: ShownContent): string =>
 export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
   textOf(one) === textOf(other);
 
+/** Whether this is what is stored of what was sent. A tool without a link got its own start page. */
+export const isStoredAs = (sent: ShownContent, stored: ShownContent): boolean =>
+  sent.kind === 'lti' && sent.url === ''
+    ? stored.kind === 'lti' && stored.toolId === sent.toolId
+    : sameContent(sent, stored);
+
 /** Text as it is stored: a paste can bring line breaks and tabs, which are refused. */
 export const oneLine = (text: string): string =>
   text
@@ -82,13 +93,27 @@ export const oneLine = (text: string): string =>
     .replace(/\p{Cc}+/gu, ' ')
     .trim();
 
-/** A module's name as it is sent. One left empty is still untitled. */
-export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || UNTITLED;
+/** A module's name as it is sent: every module needs one. */
+export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || NO_NAME;
+
+/** The place of a module, from 1. By its key, as a save makes every module anew. */
+export const placeOf = (draft: Draft, { key }: Pick<DraftModule, 'key'>): number =>
+  draft.findIndex((module) => module.key === key) + 1;
+
+/** What a module of the draft is called where it is spoken of. */
+export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'>): string =>
+  moduleName(module.title, placeOf(draft, module));
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
   one.description === other.description &&
   sameContent(one.content, other.content);
+
+export const arrivedAs = (sent: DraftItem, stored: DraftItem | undefined): boolean =>
+  stored !== undefined &&
+  sent.title === stored.title &&
+  sent.description === stored.description &&
+  isStoredAs(sent.content, stored.content);
 
 export const sameItem = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.key === other?.key && saysTheSame(one, other);
@@ -112,9 +137,10 @@ export const isWhatWasSent = (stored: Draft, sent: Draft): boolean =>
   sent.every((module, index) => {
     const other = stored[index];
     return (
-      other?.title === nameOf(module) &&
+      other !== undefined &&
+      nameOf(other) === nameOf(module) &&
       other.items.length === module.items.length &&
-      module.items.every((item, at) => saysTheSame(item, other.items[at]))
+      module.items.every((item, at) => arrivedAs(item, other.items[at]))
     );
   });
 
@@ -134,10 +160,17 @@ export function changedTo(
   return { ...item, title, description, content, ...(isCopy ? { libraryItemId } : {}) };
 }
 
-/** What an item opens as it is sent. Nothing for what comes from an upload: it changes by one. */
+/** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
+  }
+  if (content.kind === 'scorm' && content.pageId) {
+    return { kind: content.kind, pageId: content.pageId };
+  }
+  if (content.kind === 'lti') {
+    const { url, ...tool } = content;
+    return url === '' ? tool : content;
   }
   if (content.kind !== 'video' || content.url === null) {
     return undefined;

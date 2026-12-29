@@ -22,13 +22,15 @@ import {
   type AttemptResult,
   type Database,
 } from '@open-lms/db';
+import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerActiveCourse } from './active-course.js';
+import { toByHand } from './course-days.js';
 import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
@@ -40,11 +42,11 @@ import { registerMySummary } from './my-summary.js';
 // Every route here is about the signed-in person: no person id is ever read from the request.
 const ACCESS = 'signed-in';
 
-function progressOf(result: AttemptResult, log: Log): AttemptProgress {
+async function progressOf(db: Database, result: AttemptResult, log: Log): Promise<AttemptProgress> {
   if (result.status !== 'ok') {
     throw REFUSED[result.status]();
   }
-  logLearned(log, result.attempt.events);
+  await afterLearning(log, result.attempt.events, giveNextIn(db));
   return toAttemptProgress(result.attempt);
 }
 
@@ -53,14 +55,19 @@ function registerMyCourses(api: Api, db: () => Database): void {
     method: 'get',
     path: '/me/courses',
     access: ACCESS,
-    query: PageQuery,
+    query: PageQuery.extend({ pathDates: z.literal('true').optional() }),
     response: MyCourseList,
     mcp: listMyCoursesTool,
     handler: async ({ principal, query }) => {
       const learner = { organisationId: principal.organisationId, userId: principal.id };
       const after = decodeCursor(MyCoursesListKey, query.cursor);
       const [page, activeCourseId] = await Promise.all([
-        listMyCourses(db(), { ...learner, after, limit: query.limit }),
+        listMyCourses(db(), {
+          ...learner,
+          after,
+          limit: query.limit,
+          includePathDates: query.pathDates === 'true',
+        }),
         after ? undefined : findActiveCourse(db(), learner),
       ]);
       return {
@@ -114,15 +121,13 @@ function registerMyProgress(api: Api, db: () => Database): void {
           userId: principal.id,
         });
       }
-      const { course, state, completedAt, attempt, itemCounts } = await readMyCourse(
-        db(),
-        principal,
-        query.courseId,
-      );
+      const mine = await readMyCourse(db(), principal, query.courseId);
+      const { course, state, completedAt, attempt, itemCounts } = mine;
       return {
         courseId: course.id,
         state,
         completedAt,
+        ...toByHand(mine),
         attempt,
         ...(itemCounts ? { itemCounts } : {}),
       };
@@ -149,6 +154,7 @@ function registerAttempt(api: Api, db: () => Database): void {
     response: AttemptProgress,
     handler: async ({ principal, params, body: { seen, ...body }, log }) =>
       progressOf(
+        db(),
         await reportProgress(db(), {
           ...body,
           addSeen: seen && adding(seen),
@@ -169,6 +175,7 @@ function registerAttempt(api: Api, db: () => Database): void {
     response: AttemptProgress,
     handler: async ({ principal, params, log }) =>
       progressOf(
+        db(),
         await confirmCompletion(db(), {
           organisationId: principal.organisationId,
           userId: principal.id,

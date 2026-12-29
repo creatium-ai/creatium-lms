@@ -7,6 +7,7 @@ import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { aiProviderAction } from '../actions';
 import { ProviderSection } from '../ProviderSection';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ aiProviderAction: vi.fn() }));
 const action = vi.mocked(aiProviderAction);
 
@@ -54,7 +55,7 @@ describe('adding a key', () => {
     expect(action).toHaveBeenCalledWith({
       do: 'save',
       provider: 'openai',
-      body: { model: 'openai-model', key: KEY },
+      body: { model: 'openai-model', key: KEY, seenChangedAt: 'none' },
     });
     expect(await screen.findByText('Saved, ends in 0001')).toBeTruthy();
     expect(screen.queryByLabelText(/API key/)).toBeNull();
@@ -112,7 +113,7 @@ describe('a saved key', () => {
     action.mockResolvedValue({ kind: 'checked', result });
     show(withKey());
     await press('Check key');
-    const body = { model: 'openai-model' };
+    const body = { model: 'openai-model', seenChangedAt: saved.changedAt };
     expect(action).toHaveBeenCalledWith({ do: 'check', provider: 'openai', body });
     expect(within(screen.getByRole(role)).getByText(text)).toBeTruthy();
   });
@@ -134,7 +135,8 @@ describe('a saved key', () => {
     expect(within(dialog).getByText(/AI features stop/)).toBeTruthy();
     expect(action).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }));
-    expect(action).toHaveBeenCalledWith({ do: 'remove', provider: 'openai' });
+    const { changedAt: seenChangedAt } = saved;
+    expect(action).toHaveBeenCalledWith({ do: 'remove', provider: 'openai', seenChangedAt });
     expect(await screen.findByLabelText('API key')).toBeTruthy();
   });
 
@@ -185,6 +187,17 @@ describe('when it cannot be set up', () => {
     show(withKey());
     await press('Save');
     expect(within(await screen.findByRole('alert')).getByText(/did not work/)).toBeTruthy();
+  });
+
+  it('asks to wait after too many checks, and keeps the key that was typed', async () => {
+    action.mockResolvedValue({ kind: 'too_many' });
+    show(settings());
+    await userEvent.type(screen.getByLabelText('API key'), KEY);
+    await press('Check key');
+    const { textContent } = await screen.findByRole('alert');
+    expect(textContent).toMatch(/Wait a minute, then try again/);
+    expect(textContent).not.toMatch(/Reload|saved/);
+    expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe(KEY);
   });
 
   it('says that a save may have worked when no answer came, and keeps the key to try again', async () => {

@@ -1,24 +1,17 @@
+import {
+  keepParts,
+  taken,
+  type Clash,
+  type Kept as KeptParts,
+  type Part as FormPart,
+} from '../../_form/keep-parts';
 import { ACTIVITY_OPTIONS } from '../../_form/link-shown';
 import { ITEM_COPY } from '../copy';
 import type { ItemValues } from '../item-form';
 
-/** A field both changed: the form keeps what was typed, and says what the other one saved. */
-export interface Clash {
-  label: string;
-  theirs: string;
-}
-
-export interface Kept {
-  values: ItemValues;
-  clashes: Clash[];
-}
-
-/** Values that are one thing on the form, so they are taken from one of the two together. */
-interface Part {
-  label: string;
-  fields: readonly (keyof ItemValues)[];
-  say: (values: ItemValues) => string;
-}
+export type { Clash };
+export type Kept = KeptParts<ItemValues>;
+type Part = FormPart<ItemValues>;
 
 const words = (label: string, field: 'url' | 'targetId' | 'title' | 'description'): Part => ({
   label,
@@ -57,30 +50,6 @@ const CONTENT: readonly Part[] = [
     say: ({ mayRecord }) => yesNo(mayRecord),
   },
 ];
-
-const differs = (one: ItemValues, other: ItemValues, fields: Part['fields']): boolean =>
-  fields.some((field) => one[field] !== other[field]);
-
-const taken = (from: ItemValues, fields: Part['fields']): Partial<ItemValues> =>
-  Object.fromEntries(fields.map((field) => [field, from[field]]));
-
-function keepPart(was: ItemValues, typed: ItemValues, now: ItemValues, part: Part): Kept {
-  const isTyped = differs(was, typed, part.fields);
-  const isClash = isTyped && differs(was, now, part.fields) && differs(typed, now, part.fields);
-  return {
-    values: { ...now, ...(isTyped ? taken(typed, part.fields) : {}) },
-    clashes: isClash ? [{ label: part.label, theirs: part.say(now) }] : [],
-  };
-}
-
-const keepParts = (was: ItemValues, typed: ItemValues, now: ItemValues, parts: readonly Part[]) =>
-  parts.reduce<Kept>(
-    (kept, part) => {
-      const next = keepPart(was, typed, kept.values, part);
-      return { values: next.values, clashes: [...kept.clashes, ...next.clashes] };
-    },
-    { values: now, clashes: [] },
-  );
 
 /** The fields of one kind mean nothing on another, so the link is then kept as it was typed. */
 function keepKind(typed: ItemValues, now: ItemValues): Kept {

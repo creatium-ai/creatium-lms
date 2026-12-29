@@ -41,6 +41,8 @@ import { RadioGroup } from '@open-lms/maker-ui';
 
 Dot: `input.color.fill` with `border.input` edge; hover `fillHover`; selected `surface.selected` with a `text.onAction` centre; disabled `disabledFill`.
 
+On a touch screen each row is at least 44 px high, and the rows have no gap between them.
+
 ## Do
 
 - Use for 2–5 mutually exclusive options that should all be visible.

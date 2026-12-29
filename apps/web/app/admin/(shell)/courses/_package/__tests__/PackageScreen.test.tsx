@@ -102,6 +102,9 @@ describe('uploading a package', () => {
       await screen.findByRole('progressbar');
       await upload.end({ ok: false, code: 'company_storage_limit', problems: [], limit: 62 });
       expect(screen.getByText(/62 MB.*ask the person who runs/i)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'See deleted courses' }).getAttribute('href')).toBe(
+        '/admin/courses/deleted',
+      );
       expect(screen.getByRole('button', { name: C.choose })).toBeTruthy();
     },
   );

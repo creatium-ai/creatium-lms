@@ -281,15 +281,16 @@ describe('an address of someone still waiting to sign in', () => {
   it('leaves someone invited less than a minute ago as they are', async () => {
     const first = batchOf([anAddress()]);
     await createInvites(w.db, s.admin, RULES, first);
-    const again = batchOf([first.invites[0].email], { now: later(MINUTE_MS - 1) });
+    const again = batchOf([first.invites[0].email], { now: later(MINUTE_MS - 1), role: 'author' });
 
     const outcome = await createInvites(w.db, s.admin, RULES, again);
 
-    expect(outcome).toMatchObject({ ok: true, rows: [{ outcome: 'already_member' }] });
+    expect(outcome).toMatchObject({ ok: true, rows: [{ outcome: 'just_invited' }] });
     const [row] = outcome.ok ? outcome.rows : [];
     expect(await inviteRows(w.db, row.personId ?? '')).toMatchObject([
       { tokenHash: first.invites[0].tokenHash, sendCount: 1 },
     ]);
+    expect(await roleRows(w.db, row.personId ?? '')).toEqual([]);
   });
 
   it('invites again at once someone whose mail did not go out', async () => {

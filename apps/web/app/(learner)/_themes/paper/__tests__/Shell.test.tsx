@@ -35,6 +35,27 @@ describe('the Paper frame', () => {
     expect(shell?.style.getPropertyValue('--picture')).toBe('url("/own?v=1")');
   });
 
+  it.each([null, '/picture?v=2'])(
+    'uses the same light ground with or without a picture: %s',
+    (background) => {
+      const look = { mainColor: '#FFE600', accentColor: '#FFF59D' };
+      const { container } = renderInTheme(
+        <Shell
+          person={LEARNER}
+          brand={BRAND}
+          look={look}
+          background={background}
+          signOutPath={null}
+        >
+          <h1>One</h1>
+        </Shell>,
+      );
+      const shell = container.querySelector<HTMLElement>('[data-company-look]');
+      expect(shell?.style.getPropertyValue('--veil')).toBe('rgb(255 255 255 / 86%)');
+      expect(shell?.hasAttribute('data-picture')).toBe(background !== null);
+    },
+  );
+
   it('has one banner and one main landmark, with the page inside main', () => {
     renderInTheme(frame(LEARNER));
     expect(screen.getAllByRole('banner')).toHaveLength(1);

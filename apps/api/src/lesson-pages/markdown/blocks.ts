@@ -59,11 +59,14 @@ function listItem(value: unknown, depth: number): string {
 type Marker = (at: number) => string;
 
 const list =
-  (marker: Marker, otherMarker: Marker): Write =>
+  (marker: Marker, otherMarker: Marker, checks = false): Write =>
   ({ content }, { depth, other }) => {
     const items = content.map((item, at) => {
-      const mark = (other ? otherMarker : marker)(at);
-      return { item, mark, under: ' '.repeat(mark.length) };
+      const bullet = (other ? otherMarker : marker)(at);
+      const mark = checks
+        ? bullet + (toNode(item).attrs.checked === true ? '[x] ' : '[ ] ')
+        : bullet;
+      return { item, mark, under: ' '.repeat(bullet.length) };
     });
     return depth >= MAX_LIST_DEPTH
       ? undefined
@@ -80,19 +83,19 @@ const picture: Write = ({ attrs: { pictureId, alt } }) =>
 const video: Write = ({ attrs: { url } }) =>
   isWebAddress(url) ? `@[video](${addressOf(url)})` : undefined;
 
+const LINE_ATTRS = ['align', 'spacing', 'indent'];
+const bullets = (checks = false) =>
+  list(
+    () => '- ',
+    () => '* ',
+    checks,
+  );
 /** How each kind of block is written. `__tests__/forms.ts` shows every form with its page part. */
 const KINDS = new Map<string, Kind>([
-  ['paragraph', { write: paragraph }],
-  ['heading', { write: heading, attrs: ['level'] }],
-  [
-    'bulletList',
-    {
-      write: list(
-        () => '- ',
-        () => '* ',
-      ),
-    },
-  ],
+  ['paragraph', { write: paragraph, attrs: LINE_ATTRS }],
+  ['heading', { write: heading, attrs: ['level', ...LINE_ATTRS] }],
+  ['bulletList', { write: bullets() }],
+  ['taskList', { write: bullets(true) }],
   [
     'orderedList',
     {
@@ -107,7 +110,7 @@ const KINDS = new Map<string, Kind>([
   ['image', { write: picture, attrs: ['pictureId', 'alt'] }],
   ['video', { write: video, attrs: ['url'] }],
 ]);
-const LISTS = new Set(['bulletList', 'orderedList']);
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
 
 function blockMarkdown(node: PageNode, place: Place): string {
   const kind = KINDS.get(node.type);

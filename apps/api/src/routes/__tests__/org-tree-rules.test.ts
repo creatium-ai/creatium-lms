@@ -53,7 +53,8 @@ const filled = (path: string, unit: string, person: string) =>
 
 describe('the routes of the organisation tree', () => {
   it('each say who may call them, as the app lists them', () => {
-    expect(treeRoutes()).toEqual([
+    const said = treeRoutes().map(({ method, path, access }) => ({ method, path, access }));
+    expect(said).toEqual([
       { method: 'get', path: '/org-units', access: OVER_UNIT },
       { method: 'get', path: '/org-units/:id', access: OVER_UNIT },
       { method: 'post', path: '/org-units', access: 'org.manage' },

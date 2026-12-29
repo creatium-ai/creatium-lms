@@ -286,6 +286,102 @@ describe('a whole move from one LMS to another', () => {
     expect(lines).toEqual([expect.objectContaining({ organisationId: id })]);
   });
 
+  const ownFiles = () => memory.keys().filter((key) => key.includes(lmses.ownId));
+  /** Holds this server at one kind of files of the empty company until the test lets go. */
+  const heldClearing = async (kind: string) => {
+    for (const each of ['videos', 'scorm', 'cmi5']) {
+      await put(`${each}/${lmses.ownId}/early`);
+    }
+    const letGo = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const { deletePrefix } = deps.store;
+    let held = false;
+    vi.spyOn(deps.store, 'deletePrefix').mockImplementation(async (prefix, mayGoOn) => {
+      if (!held && prefix === `${kind}/${lmses.ownId}/`) {
+        held = true;
+        reached.resolve();
+        await letGo.promise;
+      }
+      await deletePrefix(prefix, mayGoOn);
+    });
+    const working = look();
+    await reached.promise;
+    return { working, letGo: letGo.resolve };
+  };
+
+  it.each([
+    ['videos', 3],
+    ['scorm', 2],
+    ['cmi5', 1],
+  ])(
+    'leaves no file behind when it stopped before the %s of the empty company',
+    async (kind, n) => {
+      const { working, letGo } = await heldClearing(kind);
+      expect(ownFiles()).toHaveLength(n);
+      // The next server finds the move, and so the files.
+      expect(await arrival()).toMatchObject({ step: 'opening' });
+      expect(await isOpenHere()).toBe(false);
+      await setWorker({ workerUntil: new Date(0) });
+      await look();
+      expect(await isOpenHere()).toBe(true);
+      expect(ownFiles()).toEqual([]);
+      // The first one was only slow. It finds that the move is over, and leaves it at that.
+      letGo();
+      await working;
+      expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in']);
+    },
+  );
+
+  it('touches no file of a company that stays, or that has something in it, before it is gone', async () => {
+    const { to, ownId, id } = lmses;
+    const seen: boolean[] = [];
+    const { deletePrefix } = deps.store;
+    vi.spyOn(deps.store, 'deletePrefix').mockImplementation(async (...args) => {
+      seen.push((await to.db.$count(organisations, eq(organisations.id, ownId))) === 0);
+      await deletePrefix(...args);
+    });
+    await put(`videos/${ownId}/early`);
+    beforeAnswer('/move/finish', () => setWorker({ arrivingId: randomUUID() }));
+    await look();
+    expect(await arrival()).toMatchObject({ step: 'opening', trouble: 'not_arriving' });
+    expect([seen, ownFiles()]).toEqual([[], [`videos/${ownId}/early`]]);
+
+    await seedPerson(to.db, ownId);
+    await setWorker({ arrivingId: id, workerUntil: new Date(0) });
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    expect(seen).toEqual([true, true, true]);
+    expect(ownFiles()).toEqual([]);
+  });
+
+  it('opens although storage does not delete the files of the empty company, and says so', async () => {
+    const { ownId } = lmses;
+    await put(`videos/${ownId}/early`);
+    vi.spyOn(deps.store, 'deletePrefix').mockRejectedValue(new Error('storage is down'));
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    const left = 'the files of the empty company are still in storage';
+    expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in', left]);
+  });
+
+  it('leaves the rest to the next server when it is told to stop while it clears', async () => {
+    const { ownId } = lmses;
+    const stop = new AbortController();
+    const { deletePrefix } = deps.store;
+    const once = vi.spyOn(deps.store, 'deletePrefix').mockImplementation(async (...args) => {
+      await deletePrefix(...args);
+      stop.abort();
+    });
+    await put(`cmi5/${ownId}/early`);
+    await lookForArrival(deps, stop.signal);
+    expect(await arrival()).toMatchObject({ step: 'opening', worker: null, trouble: null });
+    expect(ownFiles()).toHaveLength(1);
+    once.mockRestore();
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    expect(ownFiles()).toEqual([]);
+  });
+
   it('stops without a word once another server has the copy', async () => {
     const { working, letGo } = await heldInAFile();
     const worker = randomUUID();
