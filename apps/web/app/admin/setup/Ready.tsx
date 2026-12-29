@@ -5,17 +5,17 @@ import type { JSX, RefObject } from 'react';
 import { ADD_PATH, COURSES_PATH } from '../(shell)/courses/_list/list-state';
 import { ADMIN_HOME } from '../_menu/menu';
 import { READY as C } from './copy';
+import { CourseNote } from './CourseNote';
+import type { Given } from './give-course';
 import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
 import { NotSaved } from './NotSaved';
 import * as R from './ready-styles';
 import { Title } from './setup-styles';
 import type { Kept } from './steps';
-import { Unassigned } from './Unassigned';
 import type { NameDraft } from './useName';
 import type { SetupBrand } from './useSetupBrand';
 
 export interface ReadyProps {
-  organisationId: string;
   heading: RefObject<HTMLHeadingElement | null>;
   name: NameDraft;
   brand: SetupBrand;
@@ -23,6 +23,8 @@ export interface ReadyProps {
   standard: string | null;
   address: string | null;
   kept: Kept;
+  /** What became of the course for the people who were invited. */
+  given?: Given;
 }
 
 const OPEN = { href: ADMIN_HOME, words: C.open };
@@ -39,7 +41,7 @@ function waysOn({ start, course }: Kept) {
 
 /** The company's own LMS, its address and the way in. */
 export function Ready(props: ReadyProps): JSX.Element {
-  const { organisationId, heading, name, brand, preview, standard, address, kept } = props;
+  const { heading, name, brand, preview, standard, address, kept, given } = props;
   const { main, other } = waysOn(kept);
   return (
     <R.Middle>
@@ -69,7 +71,7 @@ export function Ready(props: ReadyProps): JSX.Element {
             />
           </R.Address>
         ) : null}
-        {kept.course ? <Unassigned {...{ organisationId }} course={kept.course} /> : null}
+        {given ? <CourseNote course={given} /> : null}
         <R.Ways>
           <R.Open href={main.href}>{main.words}</R.Open>
           <R.Other href={other.href}>{other.words}</R.Other>

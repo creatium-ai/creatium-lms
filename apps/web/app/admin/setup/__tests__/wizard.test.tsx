@@ -3,13 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
 import { UNSURE_MESSAGE } from '../../_ui/state-copy';
-import {
-  addSampleAction,
-  finishSetup,
-  inviteTeamAction,
-  saveSetup,
-  unassignedAction,
-} from '../actions';
+import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 import { setupOpenedCookie } from '../first-visit';
 import {
   button,
@@ -36,7 +30,6 @@ vi.mock('../actions', () => ({
   finishSetup: vi.fn(),
   addSampleAction: vi.fn(),
   inviteTeamAction: vi.fn(),
-  unassignedAction: vi.fn(),
 }));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({
   changeLookAction: vi.fn(),
@@ -63,7 +56,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   followHistory();
   vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: DONE });
-  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COURSE });
+  vi.mocked(addSampleAction).mockResolvedValue({
+    kind: 'added',
+    course: COURSE,
+    title: 'A short welcome',
+  });
 });
 afterEach(() => {
   cleanup();
@@ -257,6 +254,7 @@ it('adds the sample course, and says so when it could not', async () => {
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/right company/));
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
+  expect(screen.getByText(/They also get the course “A short welcome”/)).toBeTruthy();
   expect(addSampleAction).toHaveBeenLastCalledWith(COMPANY);
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(READY));
@@ -276,41 +274,6 @@ it.each([
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(UNSURE_MESSAGE));
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
-});
-
-it.each([
-  ['live', /^Nobody has this course yet\.$/, 'Enroll people', '?enrol=1'],
-  ['draft', /has to be published first\.$/, 'Publish the course', '/publish'],
-] as const)(
-  'says that nobody has the %s course, with the way on',
-  async (found, said, way, end) => {
-    vi.mocked(unassignedAction).mockResolvedValue(found);
-    openWizard(`ready&course=${COURSE}`, { initial: DONE });
-    expect(await screen.findByText(said)).toBeTruthy();
-    expect(unassignedAction).toHaveBeenCalledWith(COMPANY, COURSE);
-    expect(ways()).toEqual([
-      [way, `/admin/courses/${COURSE}${end}`],
-      ['Open the sample course', `/admin/courses/${COURSE}`],
-      ['Open my LMS', '/admin'],
-    ]);
-  },
-);
-
-it.each([
-  ['someone has it', () => Promise.resolve(null)],
-  ['no answer comes', () => Promise.reject(new Error('private'))],
-])('says nothing about who has the course when %s', async (_why, answer) => {
-  vi.mocked(unassignedAction).mockImplementation(answer);
-  openWizard(`ready&course=${COURSE}`, { initial: DONE });
-  await waitFor(() => expect(unassignedAction).toHaveBeenCalled());
-  await answer().catch(() => undefined);
-  expect(screen.queryByText(/Nobody has/)).toBeNull();
-  expect(ways()).toHaveLength(2);
-});
-
-it('does not ask who has a course when none was added', () => {
-  openWizard('ready', { initial: DONE });
-  expect(unassignedAction).not.toHaveBeenCalled();
 });
 
 it('takes nothing but the id of a course from the address', () => {

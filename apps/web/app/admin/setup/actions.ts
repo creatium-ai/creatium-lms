@@ -5,13 +5,16 @@ import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../_api/admin-call';
 import { mayBeDone } from '../../_api/may-be-done';
 import { loadMe } from '../../_api/me';
-import { addSample, fetchCourse } from '../../_api/courses';
+import { addSample } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
-import { abilitiesOf } from '../(shell)/courses/_course/abilities';
-import { loadCountsOf } from '../(shell)/courses/_course/draft-counts';
 import { COURSES_PATH } from '../(shell)/courses/_list/list-state';
-import { invitePeople, type SendResult } from '../(shell)/people/_actions/invites';
+import {
+  invitePeople,
+  type SendResult,
+  type SentInvites,
+} from '../(shell)/people/_actions/invites';
 import { ADMIN_HOME, entryByKey } from '../_menu/menu';
+import { giveCourse, type Given } from './give-course';
 
 const GENERAL_PATH = entryByKey('general').path;
 
@@ -122,7 +125,7 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
 }
 
 export type SampleResult =
-  { kind: 'added'; course: string } | { kind: 'refused' | 'unreachable' | 'failed' };
+  { kind: 'added'; course: string; title: string } | { kind: 'refused' | 'unreachable' | 'failed' };
 
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
 export async function addSampleAction(organisationId: string): Promise<SampleResult> {
@@ -134,41 +137,30 @@ export async function addSampleAction(organisationId: string): Promise<SampleRes
     return { kind: mayBeDone(course) ? 'unreachable' : 'failed' };
   }
   revalidatePath(COURSES_PATH);
-  return { kind: 'added', course: course.data.id };
+  return { kind: 'added', course: course.data.id, title: course.data.title };
 }
 
-/** A course that nobody has: one to enroll people in, or a draft that has to be published first. */
-export type Unassigned = 'live' | 'draft';
+/** `course` is there when who was invited was to get the course of setup too. */
+export type SentToTeam = SentInvites & { course?: Given };
+export type TeamResult = SentToTeam | Exclude<SendResult, SentInvites> | { kind: 'other_company' };
 
-const mayHandOut = async (): Promise<boolean> => {
-  const user = await loadMe();
-  const can = abilitiesOf(user.kind === 'ok' ? user.me.permissions : []);
-  return can.enrol && can.readProgress && can.manageCourses;
-};
-
-/** Null when someone has the course, when this person cannot give it to people, or when it is not known. */
-export async function unassignedAction(
-  organisationId: string,
-  id: unknown,
-): Promise<Unassigned | null> {
-  const asked = CourseParams.safeParse({ courseId: id });
-  if (!asked.success || (await whyNot(organisationId)) || !(await mayHandOut())) {
-    return null;
-  }
-  const course = await fetchCourse(asked.data.courseId);
-  const counts = course.ok ? await loadCountsOf(course.data) : null;
-  if (!course.ok || counts?.learners !== 0) {
-    return null;
-  }
-  return course.data.published ? 'live' : 'draft';
-}
-
-export type TeamResult = SendResult | { kind: 'other_company' };
-
-/** Invites into the company the page was opened for, and into no other. */
+/**
+ * Invites into the company the page was opened for, and into no other, and gives everyone invited
+ * the course that was picked in setup. An invite counts also when the course could not be given.
+ */
 export async function inviteTeamAction(
   organisationId: string,
   input: unknown,
+  courseId: unknown = null,
 ): Promise<TeamResult> {
-  return (await whyNot(organisationId)) ? { kind: 'other_company' } : invitePeople(input);
+  if (await whyNot(organisationId)) {
+    return { kind: 'other_company' };
+  }
+  const answer = await invitePeople(input);
+  const asked = CourseParams.safeParse({ courseId });
+  const course =
+    answer.kind === 'sent' && asked.success
+      ? await giveCourse(asked.data.courseId, answer.results)
+      : null;
+  return answer.kind === 'sent' && course ? { ...answer, course } : answer;
 }

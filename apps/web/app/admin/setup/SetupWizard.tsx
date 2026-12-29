@@ -18,7 +18,7 @@ import { SavedCompany } from './SavedCompany';
 import * as S from './setup-styles';
 import type { StepBase } from './StepFrame';
 import { goTo, keptFrom, newLmsIn, screenFrom, stepsFor } from './steps';
-import type { Screen, Step } from './steps';
+import type { Kept, Screen, Step } from './steps';
 import { useFinish } from './useFinish';
 import { useName } from './useName';
 import { useSetupBrand } from './useSetupBrand';
@@ -40,6 +40,10 @@ export interface SetupWizardProps {
   /** Where the company's people sign in. */
   address: string | null;
   mailReady: boolean;
+  /** The name of the course in the address, after a reload. */
+  courseTitle?: string;
+  /** Without this right the people invited are not given a course. */
+  canEnrol: boolean;
   /** The mail account, where the company may set it up itself. Without it there is no such step. */
   mail: MailSettings | null;
 }
@@ -78,7 +82,7 @@ function useWizard(props: SetupWizardProps) {
   const steps = stepsFor(isNew, mail.settings !== null);
   const screen = screenFrom(params, saved, steps);
   // The address only has to survive a reload: it changes a moment after a click.
-  const [kept, setKept] = useState(() => keptFrom(params));
+  const [kept, setKept] = useState(() => ({ ...keptFrom(params), title: props.courseTitle }));
   const heading = useHeadingFocus(screen);
   const brand = useSetupBrand(owner, props.brand, props.fallback, screen === 'ready');
   const name = useName({ company: organisationId, owner, setup: saved, onSaved: accept });
@@ -90,6 +94,10 @@ function useWizard(props: SetupWizardProps) {
   const at = { screen, steps, isNew, kept, setKept, heading };
   return { ...at, saved, mail, brand, name, invited, finish };
 }
+
+/** The course for the people who are invited, when it can be given to them. */
+const courseFor = ({ canEnrol }: SetupWizardProps, { course, title }: Kept) =>
+  canEnrol && course && title ? { id: course, title } : null;
 
 type StepProps = SetupWizardProps & { wizard: ReturnType<typeof useWizard> };
 
@@ -147,13 +155,17 @@ function CurrentStep(props: StepProps): JSX.Element {
   switch (screen) {
     case 'ready':
       return (
-        <Ready {...{ organisationId, heading, preview, standard, name, brand, kept, address }} />
+        <Ready
+          {...{ heading, preview, standard, name, brand, kept, address }}
+          given={invited.sent?.course}
+        />
       );
     case 'people':
       return (
         <PeopleStep
           {...around(props, 'people')}
           {...{ organisationId, finish, invited, mailReady: wizard.mail.ready }}
+          course={courseFor(props, kept)}
         />
       );
     case 'content':

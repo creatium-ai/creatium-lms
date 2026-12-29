@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { finishSetup, inviteTeamAction } from '../actions';
+import type { Given } from '../give-course';
 import { button, COMPANY, DONE, followHistory, heading, openWizard, press } from './kit';
 
 vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
@@ -113,11 +114,61 @@ it('sends what is typed too, then finishes setup', async () => {
   fireEvent.change(field(), { target: { value: 'jo@example.org' } });
   press('Send invites');
   await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
-  expect(inviteTeamAction).toHaveBeenCalledExactlyOnceWith(COMPANY, {
-    emails: ['jo@example.org'],
-    role: null,
-    unitId: null,
+  expect(inviteTeamAction).toHaveBeenCalledExactlyOnceWith(
+    COMPANY,
+    { emails: ['jo@example.org'], role: null, unitId: null },
+    undefined,
+  );
+});
+
+const COURSE = '5b1f6a0e-6d0f-4b43-8a51-0c6a1c7a0002';
+const GETS = 'They also get the course “A short welcome”.';
+const inviteWith = (given: Partial<Given>) => {
+  vi.mocked(inviteTeamAction).mockResolvedValue({
+    kind: 'sent',
+    makesAccounts: true,
+    results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'sent' }],
+    course: { id: COURSE, published: true, left: [], ...given },
   });
+  openWizard(`people&course=${COURSE}`, { courseTitle: 'A short welcome' });
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  return waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
+};
+
+it('says which course the people invited get, and sends it along', async () => {
+  openWizard(`people&course=${COURSE}`, { courseTitle: 'A short welcome' });
+  expect(screen.getByText(new RegExp(GETS))).toBeTruthy();
+  cleanup();
+  await inviteWith({});
+  expect(inviteTeamAction).toHaveBeenLastCalledWith(COMPANY, expect.anything(), COURSE);
+  expect(screen.queryByRole('link', { name: 'Enroll people' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Publish the course' })).toBeNull();
+});
+
+it.each([
+  ['no course was picked', '', {}],
+  ['its name is not known', `&course=${COURSE}`, {}],
+  ['the admin may not enroll', `&course=${COURSE}`, { courseTitle: 'A', canEnrol: false }],
+])('promises no course when %s', (_why, address, props) => {
+  openWizard(`people${address}`, props);
+  expect(screen.queryByText(/They also get/)).toBeNull();
+});
+
+it('names at the end who has no course yet, with the way to enroll them', async () => {
+  const left = ['jo', 'kim', 'lee', 'ana', 'max'].map((name) => `${name}@example.org`);
+  await inviteWith({ left });
+  const said = 'Without a course yet: jo@example.org, kim@example.org, lee@example.org and 2 more';
+  expect(screen.getByText(said)).toBeTruthy();
+  const way = screen.getByRole('link', { name: 'Enroll people' });
+  expect(way.getAttribute('href')).toBe(`/admin/courses/${COURSE}?enrol=1`);
+});
+
+it('says at the end that a draft has to be published first', async () => {
+  await inviteWith({ published: false });
+  expect(screen.getByText(/get the course once it is published/)).toBeTruthy();
+  const way = screen.getByRole('link', { name: 'Publish the course' });
+  expect(way.getAttribute('href')).toBe(`/admin/courses/${COURSE}/publish`);
 });
 
 it.each([

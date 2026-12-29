@@ -103,23 +103,19 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
 });
 
-test('setup ends with the way to give the course to who was just invited', async ({
-  page,
-  signInAs,
-}) => {
+test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup?step=content');
   await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('They also get the course “A short welcome”.')).toBeVisible();
   await page.getByRole('textbox', { name: 'Emails' }).fill('jo@example.org');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(READ_MS);
   await page.getByRole('button', { name: 'Send invites' }).click();
   await expect(heading(page)).toHaveText('Your LMS is ready');
-  await expect(page.getByText('Nobody has this course yet.')).toBeVisible();
-  await expectNoA11yViolations(page);
-  await page.getByRole('link', { name: 'Enroll people' }).click();
-  const people = page.getByRole('dialog', { name: /^Enroll people in/ });
-  await expect(people.getByRole('checkbox', { name: /jo@example\.org/ })).toBeEnabled();
+  await page.getByRole('link', { name: 'Open the sample course' }).click();
+  await page.getByRole('main').getByRole('tab', { name: /^People/ }).click();
+  await expect(page.getByRole('main')).toContainText('jo@example.org');
 });
 
 test('every step can be skipped with the keyboard', async ({ page, signInAs }) => {

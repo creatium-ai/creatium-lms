@@ -105,6 +105,7 @@ export const PEOPLE = {
   title: 'Invite your team',
   lead: 'They get an email with a link to join.',
   noMail: 'You get a link to copy for each person.',
+  course: (title: string) => `They also get the course “${title}”.`,
   field: 'Emails',
   hint: 'Separate emails with commas.',
   example: 'noah@company.com, priya@company.com',
@@ -117,12 +118,16 @@ export const PEOPLE = {
     'We did not get a clear answer from the server, so some invites may have been created. Look in People before you try again.',
 } as const;
 
-export const UNASSIGNED = {
-  live: { said: 'Nobody has this course yet.', way: 'Enroll people' },
-  draft: {
-    said: 'Nobody has this course yet. It has to be published first.',
-    way: 'Publish the course',
-  },
+const NAMED = 3;
+const named = (emails: readonly string[]): string => {
+  const more = emails.length - NAMED;
+  return emails.slice(0, NAMED).join(', ') + (more > 0 ? ` and ${more} more` : '');
+};
+export const COURSE = {
+  left: (emails: readonly string[]) => `Without a course yet: ${named(emails)}`,
+  enroll: 'Enroll people',
+  draft: 'The people you invited get the course once it is published.',
+  publish: 'Publish the course',
 } as const;
 
 export const READY = {
