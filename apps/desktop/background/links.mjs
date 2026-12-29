@@ -1,4 +1,4 @@
-import { confirmSetup, setupLink, shortcut, windowsHome } from '../provision.mjs';
+import { confirmSetup, setupLink, shortcut, windowsLaunch } from '../provision.mjs';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { app, dialog, shell } from 'electron';
@@ -51,13 +51,21 @@ export function installLinks() {
   };
 }
 
-export async function openAddress(actions, address) {
+export async function openAddress(actions, home) {
+  if (await openCompany(actions, home.address ?? home, actions.buildOrigin)) {
+    home.used?.();
+  }
+}
+
+async function openCompany(actions, address, buildOrigin = undefined) {
   const site = actions.find(address);
   if (site) {
-    return actions.openHome(site);
+    await actions.openHome(site);
+    return true;
   }
-  if (actions.buildOrigin === new URL(address).origin) {
-    return actions.connect(address);
+  if (buildOrigin === new URL(address).origin) {
+    await actions.connect(address);
+    return true;
   }
   const pending = (actions.confirmations ??= new Set());
   if (pending.has(address)) {
@@ -66,9 +74,11 @@ export async function openAddress(actions, address) {
   pending.add(address);
   try {
     const ask = (options) => dialog.showMessageBox(options);
-    if (!(await confirmSetup(address, ask, (home) => actions.connect(home)))) {
+    const opened = await confirmSetup(address, ask, (home) => actions.connect(home));
+    if (!opened) {
       actions.select();
     }
+    return opened;
   } finally {
     pending.delete(address);
   }
@@ -77,7 +87,7 @@ export async function openAddress(actions, address) {
 function openLink(raw, actions) {
   const address = setupLink(raw, !app.isPackaged);
   if (address) {
-    return openAddress(actions, address);
+    return openCompany(actions, address);
   }
   return actions.addresses().length ? follow(raw, actions) : actions.open();
 }
@@ -95,9 +105,9 @@ async function dispatchLaunch(args, portable, actions) {
     return site ? actions.openHome(site) : false;
   }
   if (app.isPackaged && process.platform === 'win32') {
-    const address = windowsHome(process.execPath, portable);
-    if (address) {
-      return openAddress(actions, address);
+    const home = windowsLaunch(process.execPath, portable);
+    if (home) {
+      return openAddress(actions, home);
     }
   }
   return actions.open();

@@ -1,4 +1,4 @@
-import { restore } from './restore.mjs';
+import { restore, upgrade } from './restore.mjs';
 import { randomUUID } from 'node:crypto';
 import { openSettings } from '../settings-file.mjs';
 
@@ -7,7 +7,7 @@ export function newSite(address) {
 }
 
 export function openStore(file, warn = () => {}) {
-  const { data, save, backup, readOnly = false } = openSettings(file, restore);
+  const { data, save, backup, readOnly = false } = openSettings(file, restore, upgrade);
   let warned = false;
   function remember() {
     if (readOnly) {

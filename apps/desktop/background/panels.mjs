@@ -78,11 +78,6 @@ export function today(site, bounds, owner = undefined, highlight = undefined) {
     win.webContents.send('refresh-today');
   } else {
     win.once('blur', () => win.close());
-    win.webContents.on('before-input-event', (_, input) => {
-      if (input.type === 'keyDown' && input.key === 'Escape') {
-        win.close();
-      }
-    });
   }
   position(win, site, 232);
 }

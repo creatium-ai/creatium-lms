@@ -88,13 +88,13 @@ try {
   const one = { ...newSite(origin + '/one'), id: firstId, homeId: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId, homeId: secondId };
   await launch(
-    JSON.stringify({ sites: [one, two], active: two.address }),
+    JSON.stringify({ version: 1, sites: [one, two], active: two.address }),
     (app, initialWindow) => checkSavedHome(app, initialWindow, two),
     true,
   );
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];
   await launch(
-    JSON.stringify({ sites }),
+    JSON.stringify({ version: 1, sites }),
     async (app, initialWindow) => {
       const saved = await app.evaluate(({ app }) => app.testLabels());
       assert.deepEqual(
