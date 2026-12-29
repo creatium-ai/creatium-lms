@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
-import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedCourse, stored } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
 import { commitCounting, launchScorm } from '../../__tests__/scorm-seeds.js';
 import {
@@ -14,6 +14,7 @@ import {
 import { companyStorageBytes } from '../../company-storage.js';
 import { changeCmi5Session } from '../../courses/cmi5/session.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { publishModules } from '../../courses/modules/publish.js';
 import {
   attempts,
@@ -23,6 +24,7 @@ import {
   courses,
   courseItems,
   enrolments,
+  libraryItems,
   MAX_MODULE_ITEMS,
   organisations,
   packageLeftovers,
@@ -400,5 +402,39 @@ it.each([
     expect(await read(untouched)).toMatchObject([
       { enrolmentId: learners[1].id, progress: 0, completedAt: null },
     ]);
+  },
+);
+
+it.each([
+  { kind: 'scorm', table: scormPackages },
+  { kind: 'cmi5', table: cmi5Packages },
+] as const)(
+  'keeps shared $kind files until the last deleted course is purged',
+  async ({ kind, table }) => {
+    const organisationId = await seedOrganisation(test.db);
+    const { actor, prefix, holder, removed, remaining } = await attachCopies(kind, organisationId);
+    await setLibraryItemArchived(db(), actor, holder.id, true);
+    const erase = async (courseId: string) => {
+      const deletion = await stored.deletion(test.db, courseId);
+      expect(await deleteCourseForGood(db(), actor, courseId, deletion)).toBe('deleted');
+    };
+    const leftovers = async () => (await packageLeftoversOf(db())).map((row) => row.storagePrefix);
+
+    expect(await deleteCourse(db(), actor, removed.courseId)).toBe('deleted');
+    await erase(removed.courseId);
+    expect(await deleteCourse(db(), actor, remaining.courseId)).toBe('deleted');
+    expect(await test.db.$count(packageLeftovers, eq(packageLeftovers.storagePrefix, prefix))).toBe(
+      1,
+    );
+    expect(await leftovers()).not.toContain(prefix);
+
+    // Drop the holder in the fixture alone so only the restorable course references these bytes.
+    await test.db.delete(libraryItems).where(eq(libraryItems.id, holder.id));
+    expect(await test.db.$count(table, eq(table.storagePrefix, prefix))).toBe(1);
+    expect(await leftovers()).not.toContain(prefix);
+
+    await erase(remaining.courseId);
+    expect(await test.db.$count(table, eq(table.storagePrefix, prefix))).toBe(0);
+    expect(await leftovers()).toContain(prefix);
   },
 );
