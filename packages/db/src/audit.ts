@@ -9,7 +9,7 @@ import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
-import { count, type ImportCounts, importCounts } from './audit-people.js';
+import * as people from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
 import { mcpSettingsChange, type McpSettingsChange } from './audit-mcp.js';
 import * as roles from './audit-roles.js';
@@ -29,10 +29,9 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
+export type { PersonField } from './audit-people.js';
 
 const { MAPPING, oneOf, role, roleName, unitRole } = roles;
-const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
-export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
@@ -65,8 +64,8 @@ export interface AuditDetails
   'person.removed': Record<string, never>;
   'person.restored': Record<string, never>;
   'person.created': Record<string, never>;
-  'person.imported': ImportCounts;
-  'person.updated': { changed: PersonField[] };
+  'person.imported': people.ImportCounts;
+  'person.updated': people.PersonChange;
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
   'person.data_exported': Record<string, never>;
@@ -97,12 +96,12 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'person.removed': none,
   'person.restored': none,
   'person.created': none,
-  'person.imported': importCounts,
-  'person.updated': roles.fieldsOf(PERSON_FIELDS),
+  'person.imported': people.importCounts,
+  'person.updated': people.personChange,
   'person.deactivated': none,
   'person.reactivated': (given) => ({ status: oneOf(REACTIVATED_AS, given.status, 'a status') }),
   'person.data_exported': none,
-  'role.exported': ({ lines }) => ({ lines: count(lines) }),
+  'role.exported': ({ lines }) => ({ lines: people.count(lines) }),
   'role.given': role,
   'role.removed': role,
   ...AI_COACH_DETAILS,
