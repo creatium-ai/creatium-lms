@@ -7,6 +7,7 @@ import { isWrittenSince } from '../lesson-files/page-since.js';
 import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { withOwnPage } from './own-page.js';
 import { findLibraryItem, held } from './read.js';
@@ -157,6 +158,7 @@ export const updateLibraryItem = (
       if (isLate) {
         return 'changed_elsewhere';
       }
+      requireSeen('title', changes.title, item.title);
       if (!(await writeChanges(tx, actor, item, changes, changed))) {
         return 'no_such_page';
       }

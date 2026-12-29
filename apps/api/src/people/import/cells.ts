@@ -37,12 +37,17 @@ const ROLE_NAMES: ReadonlyMap<string, Role> = new Map<string, Role>([
 
 type Read<T> = { is: T } | ImportReason;
 
-function readName(typed: string): Read<string | null> {
-  if (typed === '') {
+function readName(typed: string, before?: string | null): Read<string | null> {
+  // A name typed by hand and one from a sync can write the same letter in two ways.
+  const current = before?.normalize('NFC');
+  if (typed === '' || typed.normalize('NFC') === current) {
     return { is: null };
   }
   const name = DisplayName.safeParse(typed);
-  return name.success ? { is: name.data } : 'invalid_name';
+  if (!name.success) {
+    return 'invalid_name';
+  }
+  return { is: name.data.normalize('NFC') === current ? null : name.data };
 }
 
 export const isAdmin = (role: string): boolean => (ADMIN_ROLES as readonly string[]).includes(role);
@@ -70,14 +75,14 @@ function readTeam(typed: string, { findTeam }: Known): Read<string | undefined> 
   return typeof team === 'string' ? team : { is: team.id };
 }
 
-/** What a line asks for, or the first thing in it that cannot be used. A role in `held` is not. */
+/** What a line asks for, or the first thing in it that cannot be used. A name or role already held is not a change. */
 export function readCells(
   { cells }: ImportLine,
   known: Known,
-  held: readonly string[] = [],
+  before?: Pick<PersonHere, 'displayName' | 'roles'>,
 ): Cells | ImportReason {
-  const name = readName(cells.name);
-  const role: Read<Role | undefined> = readRole(cells.role, held, known);
+  const name = readName(cells.name, before?.displayName);
+  const role: Read<Role | undefined> = readRole(cells.role, before?.roles ?? [], known);
   const unit = readTeam(cells.team, known);
   if (typeof name === 'string') {
     return name;
