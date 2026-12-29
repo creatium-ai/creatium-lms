@@ -77,12 +77,12 @@ async function fileFor(
 }
 
 /** The same question the route asked at first: an answer goes on for as long as the video is long. */
-async function stillMay(read: ReadOnly, asked: Asked): Promise<void> {
+async function stillMay(read: ReadOnly, asked: Asked): Promise<MediaFile> {
   const roles = await read((tx) => rolesNow(tx, asked));
   if (!permissionsOf(roles).includes(ACCESS)) {
     throw noVideo();
   }
-  await fileFor(read, asked);
+  return fileFor(read, asked);
 }
 
 /** The uploaded video of a lesson and its captions, for whoever may change the course. */

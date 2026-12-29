@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
-import { videoFiles } from '../../videos/attach.js';
 import { listCaptions } from '../../videos/captions.js';
+import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { type CourseToPreview, previewItem } from './course.js';
 

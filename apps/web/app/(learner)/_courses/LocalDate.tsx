@@ -8,7 +8,10 @@ const onServer = () => false;
 
 const UTC = 'UTC';
 
+const isPlainDay = (iso: string): boolean => iso.length === 'YYYY-MM-DD'.length;
+
 export interface LocalDateProps {
+  /** A moment, or a day of the calendar such as "2026-12-05", the same for every reader. */
   iso: string;
   /** "Dec 5", with the year only when it is not this one. */
   short?: boolean;
@@ -44,5 +47,7 @@ export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
  */
 export function LocalDate({ iso, ...look }: LocalDateProps): JSX.Element {
   const live = useSyncExternalStore(subscribe, inBrowser, onServer);
-  return <time dateTime={iso}>{format(iso, look, live ? undefined : UTC)}</time>;
+  return (
+    <time dateTime={iso}>{format(iso, look, live && !isPlainDay(iso) ? undefined : UTC)}</time>
+  );
 }

@@ -12,7 +12,10 @@ import { EnrolPeople } from '../EnrolPeople';
 
 const said = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
   countAssignmentAction: vi.fn(),
@@ -190,7 +193,7 @@ describe('enrolling people', () => {
     expect(dialog.getByRole('alert').textContent).toContain('more people');
     expect(dialog.queryByRole('button', { name: 'Show more people' })).toBeNull();
     expect(document.activeElement).toBe(retry);
-    expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    await waitFor(() => expect(more.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     fireEvent.click(retry);
 
     await dialog.findByRole('checkbox', { name: /Cam Lee/ });

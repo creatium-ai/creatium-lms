@@ -201,12 +201,14 @@ it('leaves a learner’s own lessons where they were', () => {
     LEARNER_CALLS.openAddress(at),
     LEARNER_CALLS.pictureAddress(at, 'one'),
     LEARNER_CALLS.stillAddress('course'),
+    LEARNER_CALLS.stillAddress(at),
     LEARNER_CALLS.itemPath('course', 'item'),
     LEARNER_CALLS.home.href,
   ]).toEqual([
     `/learner-api/me/courses/${at}/open`,
     `/learner-api/me/courses/${at}/pictures/one`,
     '/learner-api/media/courses/course/preview',
+    `/learner-api/media/courses/${at}/preview`,
     '/courses/course/items/item',
     '/courses',
   ]);

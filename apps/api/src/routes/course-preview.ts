@@ -42,6 +42,8 @@ const OPENS: Record<CourseKind, boolean> = {
   lti: false,
   coach: false,
   roleplay: false,
+  // The address of a file is its learner's own, and asks for an enrolment.
+  file: false,
 };
 
 /** What a lesson has besides its address. */
@@ -98,6 +100,10 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
 
 function toOpened({ course, item }: Found, { page, video }: Within): ItemLaunchResponse {
   const opened = item ?? course;
+  // Before its content is read: a file has none without its row, and is no missing lesson for that.
+  if (opened.kind !== null && !OPENS[opened.kind]) {
+    throw notOpened();
+  }
   const content = toContent({ ...course, ...item }, video?.file);
   if (content === null) {
     throw noSuchItem();

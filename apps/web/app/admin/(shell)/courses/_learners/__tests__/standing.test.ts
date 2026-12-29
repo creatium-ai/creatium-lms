@@ -10,6 +10,11 @@ const attempt = aLearner().attempt as AttemptProgress;
 const at = (progress: number) => ({ attempt: { ...attempt, progress } });
 const FAILED = { scores: [aScore({ scaled: 0.9 }), aScore({ verdict: 'failed', final: false })] };
 
+const MARKED = {
+  completedAt: DAY,
+  completionMark: { byName: null, reason: 'On site', day: '2026-11-05' },
+};
+
 type Over = Parameters<typeof aLearner>[0];
 const wordOf = (over?: Over): string => standingOf(toRow(aLearner(over))).word;
 
@@ -20,12 +25,13 @@ describe('the one word for a learner', () => {
     ['34%', at(0.34)],
     ['99%', at(1)],
     ['Done', { completedAt: DAY }],
+    ['Done, by hand', MARKED],
     ['Overdue', { ...at(0.34), overdue: true }],
     ['Failed', FAILED],
     ['Removed', { removedAt: DAY }],
   ])('is %s', (word, over) => {
     expect(wordOf(over)).toBe(word);
-    const signal = ['Failed', 'Done', 'Overdue'].includes(word) ? word.toLowerCase() : undefined;
+    const signal = /^(Failed|Done|Overdue)/.exec(word)?.[0].toLowerCase();
     expect(standingOf(toRow(aLearner(over))).signal).toBe(signal);
   });
 
@@ -34,6 +40,11 @@ describe('the one word for a learner', () => {
     expect(wordOf({ ...FAILED, overdue: true })).toBe('Failed');
     expect(wordOf({ attempt: null, overdue: true })).toBe('Overdue');
     expect(wordOf({ ...FAILED, removedAt: DAY })).toBe('Removed');
+  });
+
+  it('says that it was by hand before what a lesson reported', () => {
+    expect(wordOf({ ...FAILED, ...MARKED })).toBe('Done, by hand');
+    expect(wordOf({ ...MARKED, removedAt: DAY })).toBe('Removed');
   });
 
   it('has a bar beside it only for someone part of the way', () => {

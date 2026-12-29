@@ -3,6 +3,7 @@
 import type { LibraryKind } from '@open-lms/contracts';
 import { CheckIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { fileShownOf } from '../../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../../_api/link-activity';
 import { KindIcon } from '../../_outline/KindIcon';
 import { libraryLabel } from '../copy';
@@ -27,7 +28,7 @@ export interface LibraryTileProps {
 export function LibraryTile(props: LibraryTileProps): JSX.Element {
   const { item, isChosen, isAdded, isFull, onToggle } = props;
   const { title, content } = item;
-  const label = libraryLabel(content);
+  const label = libraryLabel({ ...content, ...fileShownOf(content) });
   const kind = isAdded ? C.addedKind(label) : label;
   return (
     <li>
