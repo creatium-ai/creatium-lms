@@ -5,7 +5,8 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
-import { anAddedPackage } from '../../../../../../test/courses';
+import { aCourse, anAddedPackage } from '../../../../../../test/courses';
+import { seenFormOf } from '../../_form/seen-form';
 import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
@@ -472,6 +473,33 @@ describe('saving a new course', () => {
     await press('Save live changes');
     expect(publishCourseAction).not.toHaveBeenCalled();
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the current draft title and retries against it only after another save', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'forbidden' });
+    const now = seenFormOf(aCourse({ title: 'Colleague title', description: 'Their notes' }));
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    await press(NEW_COPY.editDetails);
+    fill('Course name', 'My title');
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toContain('Colleague title');
+    expect(changeCourseAction).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+    await press(/^Save/);
+    const calls = vi.mocked(changeCourseAction).mock.calls;
+    expect(calls[1]?.[1]).toMatchObject({
+      values: { title: 'My title' },
+      opened: { values: { title: 'Colleague title' } },
+    });
+    expect(calls[1]?.[1]).toMatchObject({ opened: { values: { description: '' } } });
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 

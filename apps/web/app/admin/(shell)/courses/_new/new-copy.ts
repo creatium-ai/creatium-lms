@@ -98,6 +98,15 @@ function contentFailed(failed: NotSaved & { part: keyof typeof publishedDuring }
 
 /** Why the course was not saved. Nothing here asks for a reload: that would lose what was typed. */
 export function saveFailed(failed: NotSaved): string {
+  if (failed.problem.kind === 'category_moved') {
+    const category = failed.problem.category || 'Uncategorized';
+    return `Someone changed the category to “${category}”. Save again to use your category.`;
+  }
+  if (failed.problem.kind === 'changed_meanwhile') {
+    return failed.problem.now
+      ? 'Someone changed the course details. Review the saved version before saving your edits again.'
+      : 'Someone changed the course details. We couldn’t load them. Try again to check before saving.';
+  }
   if (failed.part !== 'creation') {
     return contentFailed({ ...failed, part: failed.part });
   }

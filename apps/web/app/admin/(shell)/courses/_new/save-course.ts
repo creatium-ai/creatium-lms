@@ -16,6 +16,7 @@ import type { FieldErrors, FormValues } from '../_form/course-form';
 import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
+import { nextBaseline } from './draft-retry';
 import type { KeptCourseState } from './useKeptCourse';
 
 export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startAgain' | 'forget'> {
@@ -99,6 +100,10 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   }
   if (result.kind === 'invalid') {
     return result;
+  }
+  const baseline = nextBaseline(before, values, result);
+  if (baseline) {
+    course.markMade(id, baseline);
   }
   const isGone = result.kind === 'gone';
   if (isGone) {
