@@ -2,12 +2,31 @@ import sharp from 'sharp';
 import { readCompanyPicture } from '../../../../_api/company';
 import { learnerPicture } from '../../../learner-route';
 
-const MAX_PIXELS = 16_000_000;
+// The Brand page keeps a logo at most this large.
+const MAX_PIXELS = 640 * 640;
+const MAX_KEPT = 50;
 const PNG = 'image/png';
+/** The PNG of each logo by its version, the oldest first. */
+const kept = new Map<string, Promise<string>>();
 
-async function pngOf(data: string): Promise<string> {
+async function convert(data: string): Promise<string> {
   const picture = sharp(Buffer.from(data, 'base64'), { limitInputPixels: MAX_PIXELS });
   return (await picture.png().toBuffer()).toString('base64');
+}
+
+function pngOf(version: string, data: string): Promise<string> {
+  const ready = kept.get(version);
+  if (ready) {
+    return ready;
+  }
+  const png = convert(data);
+  kept.set(version, png);
+  png.catch(() => kept.delete(version));
+  const [oldest] = kept.keys();
+  if (kept.size > MAX_KEPT && oldest) {
+    kept.delete(oldest);
+  }
+  return png;
 }
 
 /**
@@ -21,7 +40,7 @@ export const GET = learnerPicture<{ company: string }>(
       return result;
     }
     try {
-      const data = await pngOf(result.data.data);
+      const data = await pngOf(result.data.version, result.data.data);
       return { ok: true, data: { ...result.data, contentType: PNG, data } };
     } catch {
       // Many programs still show the picture as it was uploaded.

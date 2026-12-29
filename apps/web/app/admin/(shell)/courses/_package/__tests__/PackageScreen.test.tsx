@@ -124,6 +124,19 @@ describe('uploading a package', () => {
     expect(screen.queryByText('safety.zip was not added')).toBeNull();
   });
 
+  it('forgets why the last file was refused once a file that is no zip is chosen', async () => {
+    const upload = sending();
+    const { container } = show();
+    choose(container);
+    await screen.findByRole('progressbar');
+    await upload.end({ ok: false, code: 'company_storage_limit', problems: [], limit: 62 });
+    expect(screen.getByText(C.refused('safety.zip'))).toBeTruthy();
+    const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'notes.pdf')] } });
+    expect(screen.getByText(C.notZip('notes.pdf'))).toBeTruthy();
+    expect(screen.queryByText(C.refused('safety.zip'))).toBeNull();
+  });
+
   it("asks before the browser's Back leaves, and goes there when told to", async () => {
     const navigation = new EventTarget();
     vi.stubGlobal('navigation', navigation);

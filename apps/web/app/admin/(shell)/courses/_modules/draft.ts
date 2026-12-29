@@ -71,6 +71,13 @@ export const needsUpload = ({ content, libraryItemId }: DraftItem): boolean =>
 export const pageOf = (content: ShownContent): string | null =>
   'pageId' in content ? (content.pageId ?? null) : null;
 
+/** Whether the course that is stored has this page, under this name. */
+export const hasPage = (stored: DraftItem | undefined, item: DraftItem | undefined): boolean =>
+  stored !== undefined &&
+  item !== undefined &&
+  stored.title === item.title &&
+  pageOf(stored.content) === pageOf(item.content);
+
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */
 export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {

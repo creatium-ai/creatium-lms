@@ -25,6 +25,8 @@ export function state(page, site) {
     back: history.canGoBack(),
     forward: !loading && history.canGoForward(),
     reload: Boolean(current) && !loading,
+    // Before sign-in there is nothing to find and nothing is due.
+    signedIn: Boolean(site.data.id) && !site.data.signedOut,
     due: inside && !loading && due(site.data, Date.now()),
   };
 }
