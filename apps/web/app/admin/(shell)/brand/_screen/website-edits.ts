@@ -1,11 +1,11 @@
 import type { BrandLook } from '@open-lms/contracts';
+import { lookFor } from './brand-parts';
 import { withSecond } from './palettes';
 import { usableSecond } from './site-choice';
 import type { BrandDraft } from './use-brand';
 
 export type Turns = Record<'icon' | 'logo' | keyof BrandLook, number> & {
   main?: string;
-  pendingLogo?: Promise<void>;
   colors?: Partial<BrandLook>;
   pictures?: Partial<Record<'logo' | 'icon', boolean>>;
 };
@@ -25,6 +25,13 @@ export function startLookup(draft: BrandDraft, edits: Turns, setup: boolean) {
   return { logo: edits.logo, icon: edits.icon };
 }
 
+export function manualLook(main: string, draft: BrandDraft, edits: Turns) {
+  const second = edits.colors?.accentColor;
+  return second && usableSecond(main, second)
+    ? withSecond(main, second)
+    : lookFor(main, draft.getLiveLook());
+}
+
 function manualColors(
   draft: BrandDraft,
   edits: React.RefObject<Turns>,
@@ -36,12 +43,7 @@ function manualColors(
   }
   function setColor(mainColor: string) {
     main(mainColor);
-    const second = edits.current.colors?.accentColor;
-    if (second && usableSecond(mainColor, second)) {
-      draft.setLook(withSecond(mainColor, second), { mainColor });
-    } else {
-      draft.setColor(mainColor);
-    }
+    draft.setLook(manualLook(mainColor, draft, edits.current), { mainColor });
   }
   return {
     setColor,
@@ -62,18 +64,6 @@ function manualColors(
   };
 }
 
-// Protect a pending logo until decoding ends. Only a successful read changes its source.
-async function pendingLogo(edits: Turns, job: Promise<void>) {
-  edits.pendingLogo = job;
-  try {
-    await job;
-  } finally {
-    if (edits.pendingLogo === job) {
-      delete edits.pendingLogo;
-    }
-  }
-}
-
 export function manualDraft(
   draft: BrandDraft,
   edits: React.RefObject<Turns>,
@@ -91,18 +81,15 @@ export function manualDraft(
     ...draft,
     ...manualColors(draft, edits),
     pick(kind, file) {
-      if (kind !== 'logo') {
-        manual(kind);
-        return draft.pick(kind, file);
-      }
-      return pendingLogo(
-        edits.current,
-        draft.pick(kind, file, () => manual(kind)),
-      );
+      return draft.pick(kind, file, () => manual(kind));
     },
     remove(kind) {
       manual(kind);
       draft.remove(kind);
+    },
+    discardPicture(kind) {
+      manual(kind);
+      draft.discardPicture(kind);
     },
     undo() {
       clear();

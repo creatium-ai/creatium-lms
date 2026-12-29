@@ -11,6 +11,16 @@ export const BrandGap = styled(Gap)(({ theme: { typography } }) => ({
   },
 }));
 
+export const TabIcon = styled('span')(({ theme: { maker } }) => ({
+  float: 'right',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: maker.space.xxs,
+  marginBlock: -5,
+  color: maker.text.secondary,
+  '& img': { objectFit: 'contain' },
+}));
+
 export const LogoBox = styled('button')(({ theme: { maker } }) => ({
   display: 'grid',
   placeItems: 'center',

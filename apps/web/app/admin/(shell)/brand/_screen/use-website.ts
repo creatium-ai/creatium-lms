@@ -50,17 +50,16 @@ function applyColors(result: WebsiteColors, draft: BrandDraft, edits: Turns) {
   const previous = edits.colors;
   const next = suggestedColors(result, draft, edits);
   edits.colors = next;
-  const changes: Partial<BrandLook> = {};
+  const changes = { ...next };
+  const withdrawn: (keyof BrandLook)[] = [];
   for (const key of ['mainColor', 'accentColor'] as const) {
-    const color = next[key];
-    if (color && color !== draft.look[key]) {
-      changes[key] = color;
-    } else if (!color && previous?.[key]) {
+    if (!next[key] && previous?.[key]) {
       changes[key] = draft.getLiveLook()[key];
+      withdrawn.push(key);
     }
   }
   if (Object.keys(changes).length) {
-    draft.suggestLook(changes);
+    draft.suggestLook(changes, withdrawn);
   }
   return next;
 }
@@ -70,10 +69,10 @@ type Prepared = Awaited<ReturnType<BrandDraft['prepare']>>;
 function applyPictures(draft: BrandDraft, edits: Turns, logo?: Prepared, icon?: Prepared) {
   const pictures: NonNullable<Turns['pictures']> = (edits.pictures ??= {});
   function apply(kind: 'logo' | 'icon', picture?: Prepared) {
-    if (kind === 'logo' && edits.pendingLogo) {
-      return false;
-    }
     if (!picture && pictures[kind]) {
+      if (draft.isReading(kind)) {
+        return false;
+      }
       draft.discardPicture(kind);
     }
     pictures[kind] = !!picture?.apply();
@@ -89,15 +88,12 @@ function preparePictures(
   before: ReturnType<typeof startLookup>,
 ) {
   async function suggest(kind: 'logo' | 'icon', picture: WebsiteLogo | undefined) {
-    if (!picture || before[kind] !== edits[kind]) {
+    if (!picture || before[kind] !== edits[kind] || (kind === 'logo' && draft.isReading(kind))) {
       return;
     }
     return draft.prepare(kind, websiteFile(picture));
   }
-  return Promise.all([
-    suggest('logo', edits.pendingLogo ? undefined : result.logos[0]),
-    suggest('icon', result.icon),
-  ]);
+  return Promise.all([suggest('logo', result.logos[0]), suggest('icon', result.icon)]);
 }
 
 async function lookup(
@@ -116,8 +112,10 @@ async function lookup(
   if (signal.aborted) {
     return;
   }
-  const logo = before.logo === edits.logo ? preparedLogo : undefined;
-  const icon = before.icon === edits.icon ? preparedIcon : undefined;
+  const current = (kind: 'logo' | 'icon', picture?: Prepared) =>
+    picture && before[kind] === edits[kind] && !draft.isReading(kind) ? picture : undefined;
+  const logo = current('logo', preparedLogo);
+  const icon = current('icon', preparedIcon);
   const invalid = [logo, icon].find((picture) => picture?.problem);
   const found = { ...result, ...(setup && { photos: [], colors: [] }) };
   if (invalid) {

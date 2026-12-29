@@ -42,6 +42,7 @@ export interface BrandDraft {
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   reading: readonly PictureKind[];
+  isReading: (kind: PictureKind) => boolean;
   changed: boolean;
   /** What was changed here and not published. */
   changes: readonly PartOf[];
@@ -56,7 +57,7 @@ export interface BrandDraft {
   setColor: (mainColor: string) => void;
   explicitGold?: boolean;
   setLook: (look: BrandLook, edits?: ColorEdits) => void;
-  suggestLook: (colors: Partial<BrandLook>) => void;
+  suggestLook: ReturnType<typeof useChoice>['suggestLook'];
   setTheme: (theme: LearnerThemeId) => void;
   pick: ReturnType<typeof usePictures>['pick'];
   prepare: ReturnType<typeof usePictures>['prepare'];
@@ -167,8 +168,9 @@ function brandActions(
   return {
     getLiveLook: () => live.current.look ?? STANDARD_LOOK,
     discardPicture: edits.track(pictures.discard),
-    setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved) }),
+    setColor: (mainColor: string) => chosen.edit({ look: lookFor(mainColor, saved.look) }),
     reading: pictures.reading,
+    isReading: pictures.isReading,
     setLook: chosen.setLook,
     suggestLook: edits.track(chosen.suggestLook),
     setTheme: (theme: LearnerThemeId) => chosen.edit({ theme }),

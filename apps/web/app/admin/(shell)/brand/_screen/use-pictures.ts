@@ -7,7 +7,7 @@ import type { Message } from './Outcome';
 import { shrinkFor } from './shrink';
 import { whyNot } from './why-not';
 
-export type Say = (message: Message) => void;
+export type Say = React.Dispatch<React.SetStateAction<Message>>;
 
 /** The picture in a file as it is sent, or why it cannot be. */
 async function readFile(kind: PictureKind, file: File) {
@@ -116,11 +116,12 @@ export function usePictures(say: Say) {
     const apply = () => {
       if (problem) {
         fail(kind);
-        say({ tone: 'failed', text: COPY[problem] });
+        say({ tone: 'failed', text: COPY[problem], picture: kind });
         return false;
       }
       moveOn(kind);
       put(kind, body, version);
+      say((old) => (old?.picture === kind ? null : old));
       return true;
     };
     return { problem, apply };
@@ -142,5 +143,5 @@ export function usePictures(say: Say) {
   };
   const editingIcon = () => isReading('icon') || chosen.now.current.icon !== undefined;
   const actions = { pick, prepare, remove, putBack, clear: () => putBack({}) };
-  return { ...chosen, ...reads, ...actions, editingIcon };
+  return { ...chosen, ...reads, ...actions, editingIcon, isReading };
 }

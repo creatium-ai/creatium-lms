@@ -1,12 +1,14 @@
 import { content, field, icon, key, live, logo, look, read, result, site } from './website-kit';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { COPY } from '../../(shell)/brand/_screen/copy';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { useBrand } from '../../(shell)/brand/_screen/use-brand';
+import { useWebsite } from '../../(shell)/brand/_screen/use-website';
 import { suggestBrand, suggestPictures } from '../../(shell)/brand/_screen/website';
 import { whyNot } from '../../(shell)/brand/_screen/why-not';
-import { button, openWizard, OWNER, press, radio, reload } from './kit';
+import { button, openWizard, OWNER, PLAIN, press, radio, reload } from './kit';
 
 vi.mock('../../(shell)/brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 
@@ -112,6 +114,7 @@ it.each([
   await screen.findByText(COPY[why]);
   await readOther();
   expect(shown()).toContain(other.data);
+  expect(screen.queryByText(COPY[why])).toBeNull();
 });
 
 it('a failed replacement leaves the earlier hand pick protected', async () => {
@@ -123,6 +126,23 @@ it('a failed replacement leaves the earlier hand pick protected', async () => {
   await screen.findByText(COPY.unreadable);
   await readOther();
   expect(shown()).toContain(own.data);
+  expect(screen.getByText(COPY.unreadable)).toBeTruthy();
+});
+
+it.each([true, false])('Escape leaves a website color replaceable (edited: %s)', async (edit) => {
+  openWizard();
+  read();
+  await result();
+  press('Your own color, #123456');
+  const code = screen.getByLabelText('Color code');
+  if (edit) {
+    fireEvent.change(code, { target: { value: '#CC2266' } });
+  }
+  fireEvent.keyDown(code, { key: 'Escape' });
+  expect(button('Your own color, #123456')).toBeTruthy();
+  reload();
+  await readOther();
+  expect(button('Your own color, #543210')).toBeTruthy();
 });
 
 it('explains when every suggestion was already picked by hand', async () => {
@@ -130,6 +150,25 @@ it('explains when every suggestion was already picked by hand', async () => {
   await pickBoth();
   await readOther();
   expect(status()).toBe('Your choices are kept');
+});
+
+it('keeps the website icon source if a replacement upload fails', async () => {
+  const { result } = renderHook(() => useWebsite(useBrand(PLAIN, 'paper')));
+  act(() => result.current.site.edit('sample.example'));
+  await act(() => result.current.site.find());
+  vi.mocked(shrinkFor).mockResolvedValueOnce(null);
+  vi.mocked(whyNot).mockResolvedValueOnce('unreadable');
+  await act(() => result.current.brand.pick('icon', new File(['x'], 'icon.png')));
+  expect(result.current.site.summary).toContain('tab icon');
+  vi.mocked(suggestPictures).mockResolvedValueOnce({
+    kind: 'ready',
+    value: { logos: [logo], photos: [] },
+  });
+  await act(() => result.current.site.find());
+  expect(result.current.brand.pictures.icon).toBeNull();
+  expect(result.current.brand.message?.text).toBe(COPY.unreadable);
+  await act(() => result.current.site.find());
+  expect(result.current.brand.message).toBeNull();
 });
 
 it('names every website choice again on the second read', async () => {

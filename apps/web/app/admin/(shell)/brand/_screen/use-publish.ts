@@ -1,12 +1,11 @@
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { sendAll, type OnSaved, type Part } from './brand-parts';
 import { COPY, messageOf } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
-import type { usePictures } from './use-pictures';
+import type { Say as SetMessage, usePictures } from './use-pictures';
 
-type SetMessage = Dispatch<SetStateAction<Message>>;
 type ReadFiles = ReturnType<typeof usePictures>['pendingReads'];
 interface Options {
   setMessage: SetMessage;
@@ -16,7 +15,7 @@ interface Options {
   beforeSend: ((parts: readonly Part[]) => Promise<boolean> | undefined) | undefined;
 }
 
-/** Publishes a snapshot and preserves edits made while its writes are in flight. */
+/** Publishes a snapshot and preserves later edits. Font uploads cannot confirm what is live. */
 export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconChanged }: Options) {
   const leaveStale = useFreshAfterLeaving();
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
@@ -26,7 +25,6 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconCh
     let someSaved = false;
     const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
-      // Font uploads return a version only. They cannot confirm what is live.
       if (part.of !== 'font') {
         setUnsure(null);
       }
@@ -55,8 +53,7 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconCh
   };
   const start = () => setMessage(null);
   const finish = () => setOnWay([]);
-  const { busy, publish } = useSubmission(partsNow, send, beforeSend, start, finish);
-  return { busy, onWay, unsure, publish };
+  return { onWay, unsure, ...useSubmission(partsNow, send, beforeSend, start, finish) };
 }
 
 function useSubmission(
@@ -109,7 +106,7 @@ export function usePublishEdits(setMessage: SetMessage) {
       note();
       return apply(...args);
     };
-  const say = (message: Message) => {
+  const say: SetMessage = (message) => {
     if (!message) {
       note();
     }

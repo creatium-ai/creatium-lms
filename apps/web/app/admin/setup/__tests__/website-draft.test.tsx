@@ -1,4 +1,4 @@
-import { logo, icon, look, key, read, result, content } from './website-kit';
+import { logo, icon, look, key, read, result, content, site } from './website-kit';
 import { act, renderHook, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
@@ -19,20 +19,57 @@ async function firstLookup() {
 const noPictures = { kind: 'ready' as const, value: { logos: [], photos: [] } };
 const noColors = { kind: 'ready' as const, value: { brand: null } };
 
-it('keeps colors published while the next website is being read', async () => {
+it.each([
+  ['publish', null],
+  ['lookup', null],
+  ['lookup', '#543210'],
+] as const)('keeps published colors when %s finishes first (new main %s)', async (first, main) => {
   vi.mocked(suggestPictures).mockResolvedValue(noPictures);
   const draft = await firstLookup();
-  const answer = Promise.withResolvers<typeof noColors>();
+  const answer = Promise.withResolvers<Awaited<ReturnType<typeof suggestBrand>>>();
+  const saved = Promise.withResolvers<Awaited<ReturnType<typeof changeLookAction>>>();
+  vi.mocked(changeLookAction).mockReturnValueOnce(saved.promise);
   vi.mocked(suggestBrand).mockReturnValueOnce(answer.promise);
   await act(async () => {
+    const publishing = draft.current.brand.publish();
     const pending = draft.current.site.find();
-    expect(await draft.current.brand.publish()).toBe(true);
-    answer.resolve(noColors);
-    await pending;
+    const publish = () => {
+      saved.resolve({ kind: 'done', brand: { ...PLAIN, look } });
+      return publishing;
+    };
+    const lookup = () => {
+      const brand = main && { ...site, colors: { ...site.colors, main, second: null } };
+      answer.resolve({ kind: 'ready', value: { brand } });
+      return pending;
+    };
+    const order = first === 'publish' ? [publish, lookup] : [lookup, publish];
+    for (const finish of order) {
+      await finish();
+    }
   });
-  expect(draft.current.brand.look).toEqual(look);
-  expect(draft.current.brand.changed).toBe(false);
+  expect(draft.current.brand.look).toEqual({ ...look, mainColor: main ?? look.mainColor });
+  expect(draft.current.brand.changed).toBe(!!main);
 });
+
+it.each([true, false])(
+  'shows and discards only the pending tab icon (reload: %s)',
+  async (again) => {
+    const brand = { ...PLAIN, icon: '/live', iconVersion: 'first' };
+    openWizard('', { brand });
+    read();
+    await result();
+    if (again) {
+      reload({ brand, canReadWebsite: false });
+    }
+    expect(screen.getByAltText('Tab icon').getAttribute('src')).toContain(icon.data);
+    press('Remove tab icon');
+    expect(screen.queryByAltText('Tab icon')).toBeNull();
+    reload({ brand });
+    press('Continue');
+    await content();
+    expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', logo);
+  },
+);
 
 it('keeps the logo and icon when only the color request answers', async () => {
   const draft = await firstLookup();
