@@ -41,6 +41,8 @@ import {
   PATH,
   personOf,
   refused,
+  saveRefusal,
+  tooLate,
 } from './my-connector-parts.js';
 
 async function tokenOf({ provider: { name }, token }: Finished): Promise<string> {
@@ -86,16 +88,6 @@ function registerSignIn(api: Api, db: () => Database, connectors: Connectors): v
   });
 }
 
-function saveRefusal(result: Exclude<Awaited<ReturnType<typeof saveOwnConnection>>, 'saved'>) {
-  if (result === 'revoking') {
-    return refused('Your previous connection is still being removed. Try connecting again shortly');
-  }
-  if (result === 'invalidated') {
-    return refused('This sign-in is no longer valid. Connect again');
-  }
-  return result === 'no_app' ? notOffered() : forbidden();
-}
-
 function registerFinish(api: Api, db: () => Database, connectors: Connectors): void {
   /** Called by the return page, signed in as the person who left. */
   api.route({
@@ -109,16 +101,16 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const person = personOf(principal);
       const finished = await resumeSignIn(db(), connectors, person, body);
       if (!finished) {
-        throw refused('This sign-in is no longer valid. Connect again');
+        throw tooLate();
       }
       try {
         const { id, name } = finished.provider;
         const token = await tokenOf(finished);
         const sealed = connectors.box.seal(token, { ...person, provider: id });
         const actor = actorOf(principal, requestId);
-        const { readyMadeClientId, coachesMayUse, beganAt: at } = finished;
+        const { readyMadeClientId, ownClientId, coachesMayUse, beganAt: at } = finished;
         const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
-        const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
+        const connection = { provider: id, ...sealed, agreed, readyMadeClientId, ownClientId };
         const result = await saveOwnConnection(db(), actor, OWN, connection, finished.finishId);
         if (result !== 'saved') {
           throw saveRefusal(result);

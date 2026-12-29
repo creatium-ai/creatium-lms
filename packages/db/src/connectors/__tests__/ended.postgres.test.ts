@@ -66,7 +66,8 @@ describe.runIf(url)('several servers that end connections at once', () => {
       protectedRole: '',
       keptRoles: [],
     };
-    return (on = db) => saveOwnConnection(on, actor, policy, { provider, ...key });
+    return (on = db) =>
+      saveOwnConnection(on, actor, policy, { provider, ownClientId: 'app', ...key });
   }
 
   it('does not claim Drive while a Calendar reconnect is committing', async () => {

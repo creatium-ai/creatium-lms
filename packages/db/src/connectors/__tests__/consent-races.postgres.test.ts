@@ -7,6 +7,7 @@ import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type PeopleActor, type PeoplePolicy } from '../../people/types.js';
 import { connectorApps, connectorConnections, consents, users } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { saveApp } from '../apps.js';
 import { answerCoachUse, answerSource, type CoachSource } from '../coach-use.js';
 import { saveOwnConnection } from '../connections.js';
 import { startSignIn, takeSignIn } from '../sign-ins.js';
@@ -70,6 +71,7 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
     const key = { sealedKey: 'new', sealedWith: 'new' };
     return saveOwnConnection(on, me, OWN, {
       provider,
+      ownClientId: 'app',
       ...key,
       agreed: { to: SOURCES[provider], at: new Date() },
     });
@@ -203,7 +205,13 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
         const begun = await takeSignIn(on, person, stateHash, finishId);
         const key = { sealedKey: 'new', sealedWith: 'new' };
         const agreed = begun && { to: SOURCES[provider], at: begun.beganAt };
-        return saveOwnConnection(on, me, OWN, { provider, ...key, agreed }, finishId);
+        return saveOwnConnection(
+          on,
+          me,
+          OWN,
+          { provider, ownClientId: 'app', ...key, agreed },
+          finishId,
+        );
       };
     }
 
@@ -266,5 +274,35 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
 
       expect(await allowed()).toEqual(['linear', 'tickets']);
     });
+  });
+});
+
+describe.skipIf(!url)('two admins who add the first app at once', { timeout: 60_000 }, () => {
+  it('have whoever connected through the first one connect again', async () => {
+    const real = await openRealPostgres(url ?? '', 'first_app_races');
+    const db = real.db as unknown as TestDb;
+    try {
+      const organisationId = await seedOrganisation(db);
+      const id = await seedPerson(db, organisationId, { status: 'active' });
+      const me = { id, organisationId, requestId: null };
+      const key = { provider: 'jira', sealedKey: 'made-up', sealedWith: 'made-up' };
+      const add = (clientId: string, on: Database = db) =>
+        saveApp(on, me, OWN, { ...key, clientId });
+      const answer = await whileChanging(
+        real,
+        async (other) => {
+          await add('one', partOf(other));
+          await other.insert(connectorConnections).values({ organisationId, userId: id, ...key });
+        },
+        () => add('two'),
+      );
+      expect(answer).toBe('saved');
+      const problem = { problem: connectorConnections.problem };
+      expect(await db.select(problem).from(connectorConnections)).toEqual([
+        { problem: 'key_refused' },
+      ]);
+    } finally {
+      await real.close();
+    }
   });
 });

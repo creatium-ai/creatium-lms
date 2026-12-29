@@ -1,5 +1,5 @@
 import 'server-only';
-import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
+import { cutText, MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { fetchReportCourses } from '../../../../_api/courses';
 import type { LearnerCounts } from './model';
@@ -53,7 +53,7 @@ export async function loadCountsOf(
   course: Pick<Course, 'id' | 'title' | 'published'>,
 ): Promise<LearnerCounts | null> {
   const asked = new URLSearchParams({
-    search: course.title.slice(0, MAX_SEARCH_LENGTH),
+    search: cutText(course.title, MAX_SEARCH_LENGTH),
     published: String(course.published),
   });
   return (await loadCounts([course.id], asked)).get(course.id) ?? null;

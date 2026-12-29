@@ -55,7 +55,7 @@ This is an automated message. Please do not reply. You're receiving this because
   it('has the logo and color of the company', () => {
     const { html } = newCoursesMessage(letter(), {
       ...links,
-      logoUrl: 'https://lms.test/logo',
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
       primaryColor: '#7A1F2B',
     });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
@@ -64,6 +64,20 @@ This is an automated message. Please do not reply. You're receiving this because
 });
 
 describe('the email about several', () => {
+  it('pairs each course with its own UTC deadline and leaves an optional course undated', () => {
+    const courses = [
+      course('Basics', { dueAt: new Date('2028-03-01T00:30:00+01:00') }),
+      course('Practice', { dueAt: new Date('2028-02-29T23:30:00-01:00') }),
+      course('Reference'),
+    ];
+    const { text, html } = newCoursesMessage(letter({ courses }), links);
+    for (const part of [text, html.replace(/<[^>]+>/g, '')]) {
+      expect(part).toContain('Course Basics · Due February 29, 2028');
+      expect(part).toContain('Course Practice · Due March 1, 2028');
+      expect(part).not.toContain('Course Reference · Due');
+    }
+  });
+
   it('names them and has one button, to all of them', () => {
     const { subject, text, html } = newCoursesMessage(
       letter({ courses: [course('one'), course('two')] }),

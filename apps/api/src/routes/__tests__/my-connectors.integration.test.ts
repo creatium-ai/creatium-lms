@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { googleDriveProvider } from '@open-lms/connectors/providers';
 import { startFakeGoogle, type FakeGoogle } from '@open-lms/connectors/testing';
 import { readableRecords, schema } from '@open-lms/db';
@@ -385,6 +385,77 @@ describe('after connecting', () => {
     await connect(ada, 'ada');
     await sync();
     expect(await mine(ada)).toMatchObject([{ status: 'connected' }]);
+  });
+
+  it('asks me to connect again as soon as the company changes to another app', async () => {
+    await connect(ada, 'ada');
+    await sync();
+    await saveApp().expect(204);
+    expect(await mine(ada)).toMatchObject([{ status: 'connected', problem: null }]);
+    google.otherApp = { clientId: 'another-client', clientSecret: 'another-secret' };
+    await saveApp(google.otherApp).expect(204);
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
+    ]);
+    // Asking for a read does not hide it behind a problem that passes.
+    google.fail = { status: 500 };
+    await request(server.app).post(`${DRIVE}/sync`).set(as(ada)).expect(202);
+    await sync();
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused', records: 3 },
+    ]);
+  });
+
+  it('does not take my sign-in to an app the company changed to while I was at Google', async () => {
+    const drive = googleDriveProvider();
+    const exchange = vi.fn(drive.finish);
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, finish: exchange }] };
+    const back = google.approve(await urlFor(ada), 'ada');
+    google.otherApp = { clientId: 'another-client', clientSecret: 'another-secret' };
+    await saveApp(google.otherApp).expect(204);
+    const { body } = await finish(ada, back).expect(400);
+    expect(body.error.message).toContain('Connect again');
+    expect(exchange).not.toHaveBeenCalled();
+    expect(await connections()).toEqual([]);
+  });
+
+  it('asks me again when the company changes its app while I connect', async () => {
+    await connect(ada, 'ada');
+    const drive = googleDriveProvider();
+    const another = { clientId: 'another-client', clientSecret: 'another-secret' };
+    google.otherApp = another;
+    const finishLate: typeof drive.finish = async (...given) => {
+      const token = await drive.finish(...given);
+      await saveApp(another).expect(204);
+      return token;
+    };
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, finish: finishLate }] };
+    const back = google.approve(await urlFor(ada), 'ada');
+    const { body } = await finish(ada, back).expect(400);
+    expect(body.error.message).toContain('Connect again');
+    expect(await mine(ada)).toMatchObject([
+      { status: 'needs_reconnecting', problem: 'key_refused' },
+    ]);
+  });
+
+  it('sends nothing when the company changes its app just before a sync asks Google', async () => {
+    await connect(ada, 'ada');
+    const drive = googleDriveProvider();
+    const { connectorConnections: account } = schema;
+    const asked = vi.fn();
+    const changes: Promise<unknown>[] = [];
+    const open: typeof drive.open = (...given) => {
+      // What saving another app does to a sync that is under way.
+      const ended = { problem: 'key_refused', nextSyncAt: null, syncClaim: null } as const;
+      changes.push(t.db.update(account).set(ended).execute());
+      return { ...drive.open(...given), records: asked };
+    };
+    connectors.personal = { returnUrl: RETURN_URL, providers: [{ ...drive, open }] };
+    await sync();
+    await Promise.all(changes);
+    expect(changes).toHaveLength(1);
+    expect(asked).not.toHaveBeenCalled();
+    expect(await mine(ada)).toMatchObject([{ problem: 'key_refused' }]);
   });
 
   it('recovers by itself once the admin fixes the app secret', async () => {
