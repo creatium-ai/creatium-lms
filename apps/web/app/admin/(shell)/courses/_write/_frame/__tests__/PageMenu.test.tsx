@@ -99,14 +99,17 @@ it('cleans rich paste through the page editor and pastes plain text literally', 
   expect(editor.getText()).toContain('<b>Plain</b>');
 });
 
-it.each(['Paste', 'Paste without formatting'])('explains a refused %s', async (name) => {
+it.each([
+  ['Paste', 'Use Ctrl+V.'],
+  ['Paste without formatting', 'Use Ctrl+Shift+V.'],
+])('explains a refused %s', async (name, hint) => {
   const user = clipboard();
   const { editor, body } = await openEditor();
   vi.spyOn(navigator.clipboard, 'readText').mockRejectedValue(new Error('Denied'));
   vi.spyOn(navigator.clipboard, 'read').mockRejectedValue(new Error('Denied'));
   open(body);
   await user.click(item(name));
-  expect((await screen.findByRole('alert')).textContent).toBe('Use Ctrl+V.');
+  expect((await screen.findByRole('alert')).textContent).toBe(hint);
   expect(editor.getText()).toBe('One two six');
   expect(document.activeElement).toBe(body);
 });
