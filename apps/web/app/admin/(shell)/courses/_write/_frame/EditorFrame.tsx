@@ -8,20 +8,21 @@ import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
-import { PrintPage, usePrint } from './PrintPage';
+import { PrintPage } from './PrintPage';
+import type { useHistory } from './useHistory';
 import { PageMenu } from './PageMenu';
 import { SelectionTools } from './SelectionTools';
 import * as S from './styles';
 
 interface Props {
   desk: ReturnType<typeof useDesk>;
+  history: ReturnType<typeof useHistory>;
   writing: Writing;
   note: ReactNode;
   out: ReactNode;
 }
 
-function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
-  const printPage = usePrint(editor, lessonTitle);
+function useFrameView() {
   const wide = useMediaQuery('(min-width: 1280px)');
   const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
@@ -29,7 +30,6 @@ function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
   const title = useRef<HTMLTextAreaElement>(null);
   return {
     title,
-    printPage,
     wide,
     zoom,
     setZoom,
@@ -66,18 +66,26 @@ function Ruler(): JSX.Element {
   );
 }
 
-export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
-  const view = useFrameView(desk, writing.title);
+export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.Element {
+  const view = useFrameView();
+  if (history.screen) {
+    return history.screen(view.zoom);
+  }
   const { editor } = desk;
   return (
     <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
       <PrintPage />
-      <S.Header>
+      <S.Header ref={history.header}>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
           {note}
           {out}
-          <FrameMenus desk={desk} view={view} />
+          <FrameMenus
+            desk={desk}
+            view={view}
+            title={writing.title}
+            onHistory={desk.isAdding ? null : history.show}
+          />
         </S.Top>
         <Desk {...desk}>
           <FrameToolbar desk={desk} view={view} />

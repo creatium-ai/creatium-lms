@@ -6,6 +6,8 @@ import {
   LessonPictureParams,
   PageDraft,
   PageDraftStatus,
+  PageVersion,
+  PageVersions,
   SavedPage,
   type PageDoc,
   type PictureBody,
@@ -69,6 +71,14 @@ export const PAGE_CALLS = {
     call('PUT', `${PAGES}/${id}`, SavedPage, { revision, doc }),
 };
 export type PageCalls = typeof PAGE_CALLS;
+
+const versions = (id: string) => `${PAGES}/${id}/versions`;
+export const VERSION_CALLS = {
+  list: (id: string) => call('GET', versions(id), PageVersions),
+  read: (id: string, version: string) => call('GET', `${versions(id)}/${version}`, PageVersion),
+  restore: ({ id, revision }: SavedPage, version: string) =>
+    call('POST', `${versions(id)}/${version}/restore`, SavedPage, { revision }),
+};
 
 const DRAFT = '/admin-api/page-draft';
 export const checkDrafting = () => call('GET', DRAFT, PageDraftStatus);

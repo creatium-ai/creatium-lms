@@ -104,6 +104,20 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
     [saver, now, tell],
   );
 
+function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
+  const current = () => {
+    const saved = saver.saved ?? original;
+    return saved && { ...saved, doc: now.current.doc, isCopy: !saver.saved };
+  };
+  const restored = ({ id, revision, doc }: LessonPage) => {
+    saver.restored({ id, revision });
+    now.current.doc = doc;
+    now.current.pageId = id;
+    tell();
+  };
+  return { current, restored, hasPage: Boolean(saver.saved ?? original) };
+}
+
 /** The title and the words while they are written, and keeping them. */
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
@@ -135,7 +149,8 @@ export function useWriting(options: WritingOptions) {
     [saver, now],
   );
   const keep = useKeep(saver, { now, tell });
-  return { title, setTitle, state, saver, write, keep, start: page?.doc ?? EMPTY_DOC };
+  const history = useHistoryPage(saver, { now, tell }, page);
+  return { title, setTitle, state, saver, write, keep, history, start: page?.doc ?? EMPTY_DOC };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

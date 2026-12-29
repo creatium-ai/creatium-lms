@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { useDesk } from './Desk';
+import { useHistory } from './_frame/useHistory';
 import { EditorFrame } from './_frame/EditorFrame';
 import type { PackageAsk, Packing } from './packing';
 import { putPart } from './put';
@@ -36,6 +37,7 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const editor = usePageEditor(writing, pictures);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
+  const history = useHistory(props, editor);
   const [isClosing, setClosing] = useState(false);
   const done = async () => {
     setClosing(true);
@@ -44,7 +46,9 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     setClosing(false);
     setStuck(!isKept);
   };
-  const note = <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={pack.told} />;
+  const note = (
+    <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={history.note ?? pack.told} />
+  );
   const out = (
     <S.Out>
       <Button loading={isClosing} onClick={() => void done()}>
@@ -53,7 +57,7 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     </S.Out>
   );
   return editor ? (
-    <Page {...{ editor, pictures, writing, note, out }} onPackage={pack.start}>
+    <Page {...{ editor, pictures, writing, note, out, history }} onPackage={pack.start}>
       {pack.dialog}
     </Page>
   ) : (
@@ -91,6 +95,7 @@ function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null
 
 interface PageProps {
   children: ReactNode;
+  history: ReturnType<typeof useHistory>;
   onPackage: (() => void) | null;
   editor: Editor;
   pictures: Pictures;
@@ -104,7 +109,7 @@ function Page(props: PageProps): JSX.Element {
   const desk = useDesk({ editor, pictures, onPackage });
   return (
     <>
-      <EditorFrame desk={desk} writing={writing} note={note} out={out} />
+      <EditorFrame history={props.history} desk={desk} writing={writing} note={note} out={out} />
       {children}
     </>
   );

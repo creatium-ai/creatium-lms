@@ -36,6 +36,23 @@ export class Saver {
     this.page = options.page;
   }
 
+  get saved(): SavedPage | null {
+    return this.page;
+  }
+
+  /** The restore route already confirmed the source is live. Never write back to it. */
+  startCopy(): void {
+    this.page = null;
+    this.unanswered = [];
+  }
+
+  /** A confirmed restore already wrote this revision on the server. */
+  restored(page: SavedPage): void {
+    this.page = page;
+    this.unanswered = [];
+    this.options.onState('saved');
+  }
+
   /** Whether something written is not kept yet. */
   get isDue(): boolean {
     return this.waiting !== null || this.running !== null;
