@@ -3,10 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Readable } from 'node:stream';
 import { downloadTest, testApp } from '../staging';
 import { release } from '../release';
-import { signedInAs } from '../../../test/me';
+import { downloadName } from '@open-lms/contracts/desktop';
+import { personWith, signedInAs } from '../../../test/me';
 import { loadMe } from '../../_api/me';
 import { GET } from '../../admin/(shell)/settings/general/desktop/test/route';
 
+vi.mock('../../_api/brand', () => ({ loadBrand: async () => ({ name: 'Example School' }) }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 
 vi.mock('../release', () => ({ release: vi.fn() }));
@@ -77,10 +79,15 @@ it('keeps the server path private and serves the administrator file as an attach
   enable();
   expect(await testApp()).toEqual({ test: true, name: 'Sample', version: '0.1.0', bytes: 4 });
   vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
+  vi.stubEnv('COMPANY_ADDRESSES', 'false');
   const response = await GET(
-    new Request('https://staging.example.org/admin/settings/general/desktop/test'),
+    new Request(
+      'https://staging.example.org/admin/settings/general/desktop/test?company=' +
+        personWith().organisationId,
+    ),
   );
   expect(response.headers.get('Cache-Control')).toContain('no-store');
-  expect(response.headers.get('Content-Disposition')).toContain('attachment');
+  const name = downloadName('Example School', 'https://staging.example.org/', 'exe');
+  expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="' + name + '"');
   expect(await response.text()).toBe('demo');
 });

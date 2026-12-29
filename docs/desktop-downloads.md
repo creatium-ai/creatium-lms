@@ -1,6 +1,6 @@
 # Desktop downloads
 
-Admins with settings access always see Settings → Desktop app. Learners see it only when the company enables a signed release. There is no built-in download server. Configure the **web server** at runtime after obtaining an approved signed release. Restart the web server after changing the settings.
+Admins with settings access always see Settings → Desktop app. Learners see it only when the company enables a signed release. Configure the **web server** at runtime after obtaining an approved signed release. Restart the web server after changing the settings.
 
 | Variable                | Value                                                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -12,9 +12,15 @@ For Compose, set all three variables in `.env` and recreate the web container. P
 
 The envelope contains `payload`, base64 UTF-8 JSON, and `signature`, a base64 Ed25519 signature of those decoded bytes. The manifest can set an optional display name in `name` (default Your LMS). It contains a stable three-part `version` and three file objects named `windows`, `apple` and `intel`. Each contains a distinct file name in `name`, its positive size in `bytes` and its lowercase hexadecimal SHA-256 in `sha256`. Only simple names ending in .exe or .dmg are accepted. A missing file entry, invalid signature or bad setting hides the links.
 
-Operators may mirror the three files without changing their names or contents. Verify the publisher's operating system signatures and compare the checksums before making the mirror available. The page verifies the signed metadata. It does not fetch installers on behalf of visitors. Do not point it at Test builds. Changing this page does not change the installed app's update source.
+Operators may mirror the three files without changing their names or contents. Verify the publisher's operating system signatures and compare the checksums before making the mirror available. The web server verifies the signed metadata and streams the selected file from that fixed mirror. Serve each file directly, without redirects or compression. The server checks the byte count against the manifest and stops on a mismatch or disconnect. It does not verify the checksum while streaming. Do not point it at Test builds. Changing this page does not change the installed app's update source.
 
-An admin with company settings access can turn on **Show to learners** for their LMS. It starts off. The learner page checks that setting on every request. Hiding the page does not revoke access to a file someone already has or make a public mirror private.
+An admin with company settings access can turn on **Show to learners** for their LMS. It starts off. The page and download route check access on every request. A link from a different open company is refused. Responses are private and never cached. Each web process allows three attempts per person in ten minutes across platforms. A transfer has ten minutes to finish. Hiding the page does not revoke access to a file someone already has or make a public mirror private.
+
+## Connecting the app
+
+Set `LMS_WEB_URL` to the public HTTPS origin. With `COMPANY_ADDRESSES=true`, the home includes the open company's current path, such as `https://learn.example.org/my-school`. Otherwise it is the root, such as `https://learn.example.org/`.
+
+The server puts the company name and encoded home in the download filename. The installer bytes stay the same. Keep the filename intact. If the address is too long for the filename, the server uses the original release name. If the file was renamed or the app needs help connecting, choose **Open the app** on the computer and confirm the address in the app. If the server cannot determine a valid home, it offers the original file without a setup link.
 
 ## Emailing the page from a phone
 

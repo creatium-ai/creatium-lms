@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { loadBrand } from '../_api/brand';
 import { companyAddresses } from '../_api/company';
-import { learnersLink } from '../_lms/learners-link';
+import { desktopHome } from './company';
 import { classify, type Device } from './device';
 import { Download, NotConfigured } from './Download';
 import { canEmailLink } from './mail';
@@ -20,7 +20,12 @@ function pageLink(address: string, admin: boolean) {
 }
 
 async function availableFiles(admin: boolean) {
-  return release() ?? (admin ? testApp() : null);
+  const verified = release();
+  if (verified) {
+    const { base: _mirror, ...files } = verified;
+    return files;
+  }
+  return admin ? testApp() : null;
 }
 
 async function offerEmail(device: Device, admin: boolean) {
@@ -29,7 +34,7 @@ async function offerEmail(device: Device, admin: boolean) {
   );
 }
 
-export async function desktopPage(admin: boolean) {
+export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
     return admin ? <NotConfigured /> : notFound();
@@ -38,8 +43,8 @@ export async function desktopPage(admin: boolean) {
   if (!admin && !brand.desktopApp) {
     return notFound();
   }
-  const address = await learnersLink();
-  if (!address || brand.isUnread) {
+  const address = await desktopHome(id);
+  if (brand.isUnread) {
     return <p role="alert">Couldn’t load your LMS. Refresh to try again.</p>;
   }
   const agent = (await headers()).get('user-agent') ?? '';
@@ -48,9 +53,10 @@ export async function desktopPage(admin: boolean) {
   return (
     <Download
       initial={initial}
+      company={{ id, name: brand.name, icon: brand.icon }}
       files={files}
       address={address}
-      link={pageLink(address, admin)}
+      link={address && pageLink(address, admin)}
       admin={admin}
       visible={!!brand.desktopApp}
       canEmail={email}

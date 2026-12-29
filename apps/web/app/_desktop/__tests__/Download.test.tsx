@@ -21,12 +21,20 @@ const files = {
   apple: file('Apple.dmg'),
   intel: file('Intel.dmg'),
 };
+const company = { id: 'school', name: 'Example School', icon: '/learner-api/me/icon?v=1' };
 const address = 'https://learn.example.org/team';
 const link = 'https://learn.example.org/settings/desktop?address=team';
 const open = (admin = false) =>
   render(
     <MakerProvider>
-      <Download files={files} address={address} link={link} admin={admin} visible={false}>
+      <Download
+        company={company}
+        files={files}
+        address={address}
+        link={link}
+        admin={admin}
+        visible={false}
+      >
         Preview
       </Download>
     </MakerProvider>,
@@ -53,8 +61,17 @@ it.each(['windows', 'apple', 'intel'] as const)(
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     open();
     const primary = await screen.findByRole('link', { name: /Download for/ });
-    expect(primary.getAttribute('href')).toBe(base + files[platform].name);
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(primary.getAttribute('href')).toBe(
+      '/learner-api/desktop/' + platform + '?company=school',
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+    const setup = screen.getByRole('link', { name: 'Open the app' });
+    expect(setup.getAttribute('href')).toBe('yourlms://setup?site=' + encodeURIComponent(address));
+    const heading = screen.getByRole('heading', { name: 'Example School for desktop' });
+    const icon = heading.querySelector('img')!;
+    expect(icon.src).toBe(new URL(company.icon, document.baseURI).href);
+    fireEvent.error(icon);
+    expect(heading.querySelector('svg')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getAllByText('a'.repeat(64))).toHaveLength(3);
     fireEvent.click(screen.getByText('Copy'));
@@ -69,6 +86,7 @@ it('gives phones a link and keeps a failed admin choice unchanged', async () => 
   open(true);
   await screen.findByText('Open this page on your computer');
   expect(screen.queryByRole('link', { name: /Download/ })).toBeNull();
+  expect(screen.queryByText('Open the app')).toBeNull();
   expect(screen.getByText('Copy link')).toBeTruthy();
   const toggle = screen.getByRole('switch');
   fireEvent.click(toggle);
@@ -81,7 +99,7 @@ it('gives phones a link and keeps a failed admin choice unchanged', async () => 
 
 it('shows the server choice immediately and refines a Mac choice after hydration', async () => {
   vi.mocked(device).mockResolvedValue('intel');
-  const props = { files, address, link, admin: false, visible: false };
+  const props = { company, files, address, link, admin: false, visible: false };
   render(
     <MakerProvider>
       <Download {...props} initial="apple">
@@ -90,9 +108,9 @@ it('shows the server choice immediately and refines a Mac choice after hydration
     </MakerProvider>,
   );
   const button = screen.getByRole('link', { name: 'Download for Mac' });
-  expect(button.getAttribute('href')).toBe(base + files.apple.name);
+  expect(button.getAttribute('href')).toBe('/learner-api/desktop/apple?company=school');
   await screen.findByText('Mac with Apple chip');
-  expect(button.getAttribute('href')).toBe(base + files.intel.name);
+  expect(button.getAttribute('href')).toBe('/learner-api/desktop/intel?company=school');
 });
 
 it.each(['sent', 'limited', 'failed'] as const)(
@@ -103,6 +121,7 @@ it.each(['sent', 'limited', 'failed'] as const)(
     render(
       <MakerProvider>
         <Download
+          company={company}
           files={files}
           admin={false}
           visible
@@ -141,7 +160,7 @@ it('keeps the setup state free of any release, visibility or email controls', ()
 it('offers the guarded Windows file only to admins and never offers to share it', () => {
   vi.mocked(device).mockResolvedValue('windows');
   const test = { test: true as const, name: 'Sample LMS', bytes: 12345678, version: '0.1.0' };
-  const props = { files: test, address, link, visible: true };
+  const props = { company, files: test, address, link, visible: true };
   const page = render(
     <MakerProvider>
       <Download {...props} admin initial="windows">
@@ -152,7 +171,7 @@ it('offers the guarded Windows file only to admins and never offers to share it'
   expect(screen.getByText('Test version')).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')).toBe(
-    '/admin/settings/general/desktop/test',
+    '/admin/settings/general/desktop/test?company=school',
   );
   page.rerender(
     <MakerProvider>

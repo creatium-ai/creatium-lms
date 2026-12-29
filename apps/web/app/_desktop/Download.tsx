@@ -1,6 +1,7 @@
 'use client';
 
-import { CalendarIcon, ChevronLeftIcon, SearchIcon, Switch } from '@open-lms/maker-ui';
+import Image from 'next/image';
+import { BookIcon, CalendarIcon, ChevronLeftIcon, SearchIcon, Switch } from '@open-lms/maker-ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { device, type Device } from './device';
@@ -12,10 +13,11 @@ import { Copy, Phone } from './Phone';
 import s from './desktop.module.css';
 
 interface Props {
-  files: Release | TestApp;
+  files: Omit<Release, 'base'> | TestApp;
+  company: { id: string; name: string | null; icon: string | null };
   initial?: Device;
-  address: string;
-  link: string;
+  address: string | null;
+  link: string | null;
   admin: boolean;
   visible: boolean;
   canEmail?: boolean;
@@ -103,26 +105,49 @@ export function NotConfigured() {
   );
 }
 
-function Actions({
-  files,
-  link,
-  platform,
-  admin,
-  canEmail,
-}: Pick<Props, 'files' | 'link' | 'admin' | 'canEmail'> & { platform: Device }) {
+function CompanyIcon({ icon }: { icon: string | null }) {
+  const [broken, setBroken] = useState(false);
+  return icon && !broken ? (
+    <Image src={icon} width={32} height={32} alt="" unoptimized onError={() => setBroken(true)} />
+  ) : (
+    <BookIcon size={32} />
+  );
+}
+
+type ActionProps = Props & { platform: Device };
+
+function Choices({ platform, files, company, address, link, admin, canEmail }: ActionProps) {
+  if (platform === 'phone') {
+    return link ? (
+      <Phone link={link} admin={admin} email={!('test' in files) && !!canEmail} />
+    ) : (
+      <p>Open this page on your computer.</p>
+    );
+  }
+  return (
+    <>
+      <Files files={files} platform={platform} company={company.id} />
+      {address ? (
+        <a href={'yourlms://setup?site=' + encodeURIComponent(address)}>Open the app</a>
+      ) : null}
+    </>
+  );
+}
+
+function Actions(props: ActionProps) {
+  const { files, company } = props;
   const test = 'test' in files;
   return (
     <div className={s.actions}>
       <div>
         {test ? <strong className={s.badge}>Test version</strong> : null}
-        <h2>{files.name ?? 'Your LMS'} for your computer</h2>
+        <h2>
+          <CompanyIcon key={company.icon} icon={company.icon} />
+          {company.name ?? files.name ?? 'Your LMS'} for desktop
+        </h2>
         <p>Your courses, reminders and due dates in one app.</p>
       </div>
-      {platform === 'phone' ? (
-        <Phone link={link} admin={admin} email={!test && !!canEmail} />
-      ) : (
-        <Files files={files} platform={platform} />
-      )}
+      <Choices {...props} />
     </div>
   );
 }
@@ -149,7 +174,7 @@ export function Download(props: Props) {
       </div>
       <Features />
       <div className={s.controls}>
-        {!phone ? (
+        {!phone && address ? (
           <div className={s.address}>
             <div>
               Your LMS address<small>{address.replace(/^https?:\/\//, '')}</small>

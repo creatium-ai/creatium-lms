@@ -62,7 +62,14 @@
 .page h2 {
   color: var(--action);
 }
+.page h2 :is(img, svg) {
+  flex: none;
+  object-fit: contain;
+}
 .page h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: clamp(24px, 2vw, 28px);
   line-height: 1.25;
   font-weight: 500;

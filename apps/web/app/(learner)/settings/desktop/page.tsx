@@ -12,7 +12,7 @@ export const generateMetadata = learnerTitle(async () =>
 interface Props {
   searchParams: Promise<{ address?: string }>;
 }
-export default learnerPage<Props>(async (_, { searchParams }) => {
+export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   if (!release()) {
     return notFound();
   }
@@ -24,5 +24,5 @@ export default learnerPage<Props>(async (_, { searchParams }) => {
   ) {
     redirect('/account/lms/open?' + new URLSearchParams({ address, desktop: '1' }));
   }
-  return desktopPage(false);
+  return desktopPage(false, me.organisationId);
 });

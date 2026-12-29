@@ -8,7 +8,7 @@ export const generateMetadata = adminTitle('general', { name: 'Desktop app' });
 interface Props {
   searchParams: Promise<{ address?: string }>;
 }
-export default adminPage('general', async (_, props: Props | undefined) => {
+export default adminPage('general', async ({ me }, props: Props | undefined) => {
   const address = (await props?.searchParams)?.address;
   if (
     typeof address === 'string' &&
@@ -17,5 +17,5 @@ export default adminPage('general', async (_, props: Props | undefined) => {
   ) {
     redirect('/account/lms/open?' + new URLSearchParams({ address, desktop: 'admin' }));
   }
-  return desktopPage(true);
+  return desktopPage(true, me.organisationId);
 });

@@ -7,7 +7,13 @@ import s from './desktop.module.css';
 const platforms = ['windows', 'apple', 'intel'] as const;
 const names = { windows: 'Windows', apple: 'Mac with Apple chip', intel: 'Mac with Intel chip' };
 
-function Details({ files }: { files: Release }) {
+type FilesForDisplay = Omit<Release, 'base'>;
+
+function download(platform: (typeof platforms)[number], company: string) {
+  return '/learner-api/desktop/' + platform + '?company=' + encodeURIComponent(company);
+}
+
+function Details({ files }: { files: FilesForDisplay }) {
   return (
     <details>
       <summary>Details</summary>
@@ -27,12 +33,12 @@ function Details({ files }: { files: Release }) {
   );
 }
 
-function TestFile({ files }: { files: TestApp }) {
+function TestFile({ files, company }: { files: TestApp; company: string }) {
   return (
     <>
       <a
         className={s.primary}
-        href="/admin/settings/general/desktop/test"
+        href={'/admin/settings/general/desktop/test?company=' + encodeURIComponent(company)}
         referrerPolicy="no-referrer"
       >
         <DownloadIcon size={20} />
@@ -47,10 +53,10 @@ function TestFile({ files }: { files: TestApp }) {
 }
 
 function Alternatives({
-  files,
+  company,
   main,
 }: {
-  files: Release;
+  company: string;
   main: (typeof platforms)[number] | null;
 }) {
   const others = platforms.filter((id) => id !== main);
@@ -58,7 +64,7 @@ function Alternatives({
     <div className={s.others}>
       Also for{' '}
       {others.map((id) => (
-        <a key={id} href={files.base + files[id].name} referrerPolicy="no-referrer">
+        <a key={id} href={download(id, company)} referrerPolicy="no-referrer">
           {names[id]}
         </a>
       ))}
@@ -68,19 +74,21 @@ function Alternatives({
 
 export function Files({
   files,
+  company,
   platform,
 }: {
-  files: Release | TestApp;
+  files: FilesForDisplay | TestApp;
+  company: string;
   platform: Exclude<Device, 'phone'>;
 }) {
   if ('test' in files) {
-    return <TestFile files={files} />;
+    return <TestFile files={files} company={company} />;
   }
   const main = platform === 'other' ? null : platform;
   return (
     <>
       {main ? (
-        <a className={s.primary} href={files.base + files[main].name} referrerPolicy="no-referrer">
+        <a className={s.primary} href={download(main, company)} referrerPolicy="no-referrer">
           <DownloadIcon size={20} />
           Download for {main === 'windows' ? 'Windows' : 'Mac'}
         </a>
@@ -93,7 +101,7 @@ export function Files({
         {main && main !== 'windows' ? ' · ' + names[main].slice(9) : ''}
         <Details files={files} />
       </div>
-      <Alternatives main={main} files={files} />
+      <Alternatives main={main} company={company} />
     </>
   );
 }

@@ -1,6 +1,22 @@
+import { loadBrand } from '../../../../../../_api/brand';
+import { checkDownload, desktopHome, unavailable } from '../../../../../../_desktop/company';
 import { downloadTest } from '../../../../../../_desktop/staging';
 import { adminData } from '../../../../../_guard/admin-data';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = adminData('general', downloadTest, () => new Response(null, { status: 403 }));
+export const GET = adminData(
+  'general',
+  async (query, me) => {
+    const refusal = checkDownload(query, me);
+    if (refusal) {
+      return refusal;
+    }
+    const brand = await loadBrand();
+    if (brand.isUnread) {
+      return unavailable(403);
+    }
+    return downloadTest(brand.name, await desktopHome(me.organisationId));
+  },
+  () => unavailable(403),
+);

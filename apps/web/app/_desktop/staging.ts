@@ -2,6 +2,7 @@ import 'server-only';
 import { open, lstat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { Readable } from 'node:stream';
+import { attachment } from './company';
 import { release } from './release';
 
 export interface TestApp {
@@ -68,7 +69,7 @@ export async function testApp() {
   return (await settings())?.info ?? null;
 }
 
-export async function downloadTest() {
+export async function downloadTest(name: string | null = null, home: string | null = null) {
   const item = await settings();
   const missing = () => new Response(null, { status: 404 });
   if (!item) {
@@ -90,12 +91,9 @@ export async function downloadTest() {
   }
   const body = Readable.toWeb(handle.createReadStream()) as ReadableStream<Uint8Array>;
   return new Response(body, {
-    headers: {
-      'Content-Type': 'application/octet-stream',
-      'Content-Disposition': 'attachment; filename="LMS-Test-' + item.info.version + '.exe"',
-      'Content-Length': String(stat.size),
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
-    },
+    headers: attachment(name, home, {
+      name: 'LMS-Test-' + item.info.version + '.exe',
+      bytes: stat.size,
+    }),
   });
 }
