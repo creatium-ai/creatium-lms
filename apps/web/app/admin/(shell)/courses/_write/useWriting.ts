@@ -28,7 +28,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
+  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE).trimEnd();
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {

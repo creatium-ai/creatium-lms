@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_ITEM, type ItemValues } from '../../item-form';
+import { notAsAdded, notChanged } from '../change-copy';
 import { keepTyped } from '../keep-typed';
 
 const video = (changes: Partial<ItemValues> = {}): ItemValues => ({
@@ -18,9 +19,14 @@ describe('what was typed, on the item as it is now', () => {
     const empty = { ...EMPTY_ITEM, kind: 'link' } as const;
     const typed = { ...empty, url: 'https://mine.example.org/coach' };
     const now = { ...typed, url: 'https://other.example.org/coach', mayRecord: true };
-    expect(keepTyped(empty, typed, now).values).toMatchObject({ url: typed.url, mayRecord: false });
-    const sameSite = { ...now, url: 'https://mine.example.org/other' };
-    expect(keepTyped(empty, typed, sameSite).values.mayRecord).toBe(true);
+    const merged = keepTyped(empty, typed, now);
+    expect(merged.values).toMatchObject({ url: typed.url, mayRecord: false });
+    const notice = 'Microphone and camera access was turned off because the site changed.';
+    expect(notAsAdded(merged.clashes)).toContain(notice);
+    expect(notChanged({ kind: 'conflict' }, merged.clashes)).toContain(notice);
+    const sameSite = keepTyped(empty, typed, { ...now, url: 'https://mine.example.org/other' });
+    expect(sameSite.values.mayRecord).toBe(true);
+    expect(notAsAdded(sameSite.clashes)).not.toContain(notice);
   });
 
   it('keeps what the person changed and takes the rest as it now is', () => {

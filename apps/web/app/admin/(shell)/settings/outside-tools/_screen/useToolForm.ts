@@ -81,14 +81,22 @@ function answersOf(on: Heard) {
 /** The tool the form changes: the given one, or one that an earlier try to add had made. */
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
-  const [addKey] = useState(newId);
-  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, addKey };
+  const [addKey, setAddKey] = useState(newId);
+  const there = tool ?? met;
+  const seen = useSeenTool(tool, met);
+  const hearRefusal = (refused: Refused, values: ToolValues) => {
+    if (there === null && refused.reason === 'gone') {
+      setAddKey(newId());
+    }
+    seen.hear(refused, values);
+  };
+  return { there, seen, meet, addKey, hearRefusal };
 }
 
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet, addKey } = useThere(tool);
+  const { there, seen, meet, addKey, hearRefusal } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
@@ -100,7 +108,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     setState({ wrong: [], problem: moved.problem });
   };
   const onRefused = (refused: Refused) => {
-    seen.hear(refused, values);
+    hearRefusal(refused, values);
     setState({ wrong: [], problem: reasonText(refused.reason, refused.requestId) });
   };
   const hear = answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused });
