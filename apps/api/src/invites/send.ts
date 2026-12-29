@@ -13,6 +13,7 @@ import { type CompanyLook } from './company-look.js';
 import { companiesSignUp } from '../my-lms/settings.js';
 import { ensureAccounts, ensureForMail, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
+import { mayStartMail } from './mail-deadline.js';
 import { type ReadySetup } from './setup.js';
 
 export interface InviteDeps {
@@ -31,6 +32,7 @@ export interface Sender {
 }
 
 export interface ToSend {
+  sentAt: Date;
   inviteId: string;
   personId: string;
   email: string;
@@ -70,7 +72,7 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       inviterName: from.inviterName,
       recipientEmail: email,
       inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
-      logoUrl: from.company?.logoUrl,
+      logo: from.company?.logo,
       primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
       joining: { roles, secondStep, choosesPassword, hasAccount },
@@ -116,9 +118,16 @@ async function mailWithin(
   // A company closed while provisioning accounts must receive neither a mail nor a fallback link.
   await requireOpenCompany(deps.db, from.organisationId);
   const { personId, inviteId } = item;
+  if (!mayStartMail(item.sentAt, Date.now())) {
+    return skip(deps, item);
+  }
   if (!(await begins(deps, item))) {
     deps.log({ level: 'info', msg: 'invite mail left out', personId, inviteId });
     return GONE;
+  }
+  // Waiting for the database to record the start can itself take us past the deadline.
+  if (!mayStartMail(item.sentAt, Date.now())) {
+    return skip(deps, item);
   }
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<MailResult>((resolve) => {

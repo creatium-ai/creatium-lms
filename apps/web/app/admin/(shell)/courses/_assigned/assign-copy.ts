@@ -157,10 +157,14 @@ export function assignFailed(
   }
 }
 
-export const removeFailed = (failure: Failure): string =>
-  failure.kind === 'gone'
+export function removeFailed(failure: Failure | { kind: 'due_moved' }): string {
+  if (failure.kind === 'due_moved') {
+    return 'The due date changed. Review the assignment before removing it.';
+  }
+  return failure.kind === 'gone'
     ? 'It was taken away already, or the course was deleted.'
     : failureText(failure, MANY_CHANGES);
+}
 
 export function assignedProblem(problem: ListProblem): string {
   switch (problem.kind) {

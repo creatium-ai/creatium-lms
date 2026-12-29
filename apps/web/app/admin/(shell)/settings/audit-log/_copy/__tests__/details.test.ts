@@ -96,6 +96,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
+  'brand.icon_changed': ['organisation', {}],
+  'brand.icon_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
   'brand.background_removed': ['organisation', {}],
   'brand.sign_in_picture_changed': ['organisation', {}],
@@ -440,6 +442,7 @@ describe('the details of a record', () => {
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: organization name, sign-in, people, content',
     ]);
+    expect(linesOf({ changed: [] }, {}, 'organisation')).toEqual([]);
   });
 
   it('says what a rule for a sign-in group was before, for what changed only', () => {

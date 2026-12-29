@@ -1,9 +1,14 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditAbout, policy, seedActor } from '../../__tests__/people.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
-import { connectorApps } from '../../schema.js';
+import { connectorApps, connectorConnections } from '../../schema.js';
 import { saveApp, type SavedApp, type SeenApp } from '../apps.js';
 
 const PROVIDER = 'google_drive';
@@ -66,4 +71,46 @@ it('records an own app each time, as its secret may be a new one', async () => {
   await save({ ...OWN, sealedKey: 'two' });
   expect(await saved()).toMatchObject({ sealedKey: 'two' });
   expect(await records()).toBe(2);
+});
+
+describe('whoever connected through the app before', () => {
+  const connect = async (organisationId: string, provider = PROVIDER) => {
+    const userId = await seedPerson(t.db, organisationId, { status: 'active' });
+    const key = { sealedKey: 'sealed', sealedWith: 'k1' };
+    const [{ id }] = await t.db
+      .insert(connectorConnections)
+      .values({ organisationId, provider, userId, ...key })
+      .returning({ id: connectorConnections.id });
+    return async () => {
+      const [row] = await t.db
+        .select({ problem: connectorConnections.problem, next: connectorConnections.nextSyncAt })
+        .from(connectorConnections)
+        .where(eq(connectorConnections.id, id));
+      return { problem: row.problem, waits: row.next === null };
+    };
+  };
+  const ENDED = { problem: 'key_refused', waits: true };
+  const GOES_ON = { problem: null, waits: false };
+
+  it('stays connected when only the secret is new', async () => {
+    await save(OWN);
+    const person = await connect(admin.organisationId);
+    await save({ ...OWN, sealedKey: 'two' });
+    expect(await person()).toEqual(GOES_ON);
+  });
+
+  it.each([[undefined], [LONG_AGO]])(
+    'has to connect again when the company changes to another own app, seen %s',
+    async (seen) => {
+      await save(OWN);
+      await age();
+      const one = await connect(admin.organisationId);
+      const two = await connect(admin.organisationId);
+      const elsewhere = await connect(admin.organisationId, 'linear');
+      const others = await connect(await seedOrganisation(t.db));
+      expect(await save({ ...OWN, clientId: 'another' }, seen)).toBe('saved');
+      expect([await one(), await two()]).toEqual([ENDED, ENDED]);
+      expect([await elsewhere(), await others()]).toEqual([GOES_ON, GOES_ON]);
+    },
+  );
 });
