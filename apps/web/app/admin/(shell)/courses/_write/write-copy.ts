@@ -125,6 +125,7 @@ export const WRITE_COPY = {
   symbolCursor: 'Place the cursor in one paragraph or table cell to add a symbol.',
   undo: 'Undo',
   redo: 'Redo',
+  paint: 'Copy formatting',
   linkAddress: 'Link address',
   linkBad: 'Give a web address, such as https://example.com.',
   videoAddress: 'Video link',
@@ -182,5 +183,16 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   too_long: 'This page is too long to save.',
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
 };
+
+export const renamedText = (theirs: string): string =>
+  `Someone else renamed this page to “${theirs}”.`;
+
+/** For the screen itself, when its script does not come. */
+export const WRITER_COPY = {
+  title: 'The page editor did not open',
+  body: 'Your course is as you left it. Check your connection, then try again.',
+  again: 'Try again',
+  back: 'Go back',
+} as const;
 
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

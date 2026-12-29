@@ -631,6 +631,62 @@
       "when": 1798457098925,
       "tag": "0091_brand_icons",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798522703622,
+      "tag": "0092_own_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798532151880,
+      "tag": "0093_lti_deep_linking",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798546349948,
+      "tag": "0094_assessment_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798548790102,
+      "tag": "0095_desktop_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798549978853,
+      "tag": "0096_lesson_page_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798553456067,
+      "tag": "0097_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798554258729,
+      "tag": "0098_lesson_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798558324207,
+      "tag": "0099_own_field_values",
+      "breakpoints": true
     }
   ]
 }

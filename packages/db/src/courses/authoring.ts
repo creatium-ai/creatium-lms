@@ -12,7 +12,6 @@ import {
   type CourseSeen,
 } from './changed-meanwhile.js';
 import {
-  contentColumns,
   launchable,
   newContent,
   withLiveTool,
@@ -22,25 +21,15 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
+import { insertCourse, type NewCourse } from './insert.js';
 import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
-export { type CourseChanges };
+export { type CourseChanges, type NewCourse };
 
 const { courses } = schema;
-
-export interface NewCourse {
-  title: string;
-  description: string | null;
-  objectives?: string[];
-  category?: string | null;
-  content: CourseContentValues | null;
-  thumbnailUrl?: string | null;
-  coverPhoto?: string | null;
-  inOrder?: boolean;
-}
 
 const inOrganisation = (organisationId: string, id: string) =>
   and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted);
@@ -51,21 +40,12 @@ export function createCourse(
   actor: AuditActor,
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
-  const { content, ...sent } = values;
-  const { organisationId } = actor;
   return db.transaction(async (tx) => {
-    const [category] = await holdCategories(tx, organisationId, [sent.category]);
-    await requireRoom(tx, organisationId, [category]);
-    const held = content && (await withLiveTool(tx, organisationId, content));
-    if (content && !held) {
-      return undefined;
-    }
-    const [course] = await tx
-      .insert(courses)
-      .values({ ...sent, category, organisationId, ...(held ? contentColumns(held) : {}) })
-      .returning();
-    await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details: {} });
-    return course;
+    const [category] = await holdCategories(tx, actor.organisationId, [values.category]);
+    await requireRoom(tx, actor.organisationId, [category]);
+    const course = await insertCourse(tx, actor, { ...values, category });
+    // With no id given, none can be there already.
+    return typeof course === 'string' ? undefined : course;
   });
 }
 
@@ -142,16 +122,17 @@ export async function changeCourse(
 ): Promise<CourseChangeResult> {
   const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
-  // between this look at the attempts and the write.
+  // between this look at the attempts and the write. No key update: a package asks for the company
+  // next, and whoever adds a person holds that while the rules enrol them in this course.
   const [current] = await tx
     .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
-    .for('update');
+    .for('no key update');
   if (!current) {
     return { status: 'not_found' };
   }
-  const held = content && (await withLiveTool(tx, organisationId, content));
+  const held = content && (await withLiveTool(tx, organisationId, content, actor?.id, current));
   if (content && !held) {
     return { status: 'no_such_tool' };
   }

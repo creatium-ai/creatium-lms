@@ -122,7 +122,12 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     ['syncing', null, 'Reading', /The first read takes a minute or two/],
     ['failed', 'unavailable', 'Not up to date', /It is tried again by itself/],
     ['failed', 'app_refused', 'Not up to date', /not set up correctly here/],
-    ['needs_reconnecting', 'key_refused', 'Needs you', /no longer lets this app in/],
+    [
+      'needs_reconnecting',
+      'key_refused',
+      'Needs you',
+      /^Connect .+ again to keep it up to date\.$/,
+    ],
   ])('says what %s (%s) means, and can disconnect', (status, problem, state, text) => {
     show(connected({ status, problem }));
     // What needs the person shows at once. That all is well does not have to.

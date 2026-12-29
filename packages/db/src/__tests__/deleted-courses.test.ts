@@ -14,22 +14,39 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
+    'courses/file/lesson-files.ts lessonFilesOf',
     'courses/modules/lessons.ts addModules',
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
     'courses/modules/own-packages.ts haveAllPackages',
-    'courses/modules/packages.ts addItem',
-    'courses/modules/packages.ts changeItem',
+    'courses/modules/own-pages.ts replace',
+    'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/revision.ts nextRevision',
+    'courses/modules/room.ts roomIn',
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
+    'lesson-files/page-since.ts isWrittenSince',
     'lesson-pages/change.ts savePage',
+    'lesson-pages/versions.ts beforeSave',
+    'lesson-pages/versions.ts finishVersion',
     'lesson-pages/copy.ts copyHeld',
+    'videos/attach.ts attachToCourse',
+    'videos/held.ts contentHeld',
+    'videos/held.ts holdVideoOf',
+    'videos/held.ts newestPackage',
+    'videos/held.ts pageAsWritten',
+  ],
+  'ofOrganisation checks the page in the same query': [
+    'lesson-pages/versions.ts findPageVersion',
+    'lesson-pages/versions.ts pageVersions',
+  ],
+  'the caller holds the library item that is giving up the page': [
+    'library/own-page.ts withOwnPage',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
@@ -48,7 +65,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lti/launches.ts spendLtiStart',
   ],
   'part of a read of an enrolment, or after one': [
-    'courses/due.ts dueOfEnrolment',
+    'courses/due.ts dueOfEnrolmentAt',
+    // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
@@ -62,6 +80,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'learning-paths/standing.ts PROGRESS',
     'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
+    // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.
+    'videos/watchable.ts FILE_OF_ATTEMPT',
+    'videos/watchable.ts WAITS',
+    'videos/watchable.ts WATCHABLE',
+    'videos/watchable.ts watchableInItem',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
@@ -70,36 +93,54 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts packageBytes',
-    'courses/package-leftovers.ts packageLeftoversOf',
+    // Both the sweep and lost-answer cleanup must count references from restorable courses.
+    'courses/package-leftovers.ts unusedPackageFiles',
     'company-storage.ts replacedBytes',
-    'company-storage.ts videoBytes',
+    'lesson-files/in-use.ts NAMED',
+    'lesson-files/in-use.ts lessonFileBytes',
+    'lesson-files/sweep.ts claimLessonFileGarbage',
+    'lesson-files/sweep.ts forgetLessonFiles',
+    'lesson-files/sweep.ts noteUnused',
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts isOnNoPage',
     'lesson-pages/sweep.ts isUnnamed',
     'lesson-pages/sweep.ts unusedPages',
     'lesson-pages/sweep.ts unusedPictures',
-    'videos/sweep.ts claimVideoGarbage',
+    'videos/in-use.ts isInUse',
   ],
   'a category is counted for as long as a course of it can come back': [
     'courses/category-limit.ts countNew',
     'courses/category-limit.ts requireRoom',
     'courses/category-spelling.ts categoriesInUse',
   ],
-  'it is the condition for pages and pictures itself': [
+  'it is the condition for pages, pictures and files itself': [
+    'lesson-files/findable.ts isInCourse',
     'lesson-pages/findable.ts isInCourse',
     'lesson-pages/findable.ts isOnPage',
+    'lesson-pages/findable.ts shown',
+  ],
+  'an upload that no lesson names yet': [
+    'lesson-files/upload.ts dropLessonFile',
+    'lesson-files/upload.ts finishLessonFile',
+  ],
+  'the audit log says what a thing was called, also after it is gone': [
+    'audit-log/uploads.ts uploadsOf',
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
+    'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',
+    'lesson-pages/versions.ts prune',
+    'lesson-pages/versions.ts sweepVersions',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
+    'move/files.ts filesOf',
     'move/files.ts packageFiles',
     'move/files.ts titleOfMovedFile',
     // What happened to a person keeps its name in the file of their data.

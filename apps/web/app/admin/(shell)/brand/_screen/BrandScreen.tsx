@@ -33,7 +33,7 @@ export function BrandScreen({
   ownAddress,
   previewFonts,
 }: BrandScreenProps): JSX.Element {
-  const { brand, site } = useWebsite(useBrand(current, fallback, true));
+  const { brand, site } = useWebsite(useBrand(current, fallback, { waitForPictures: true }));
   return (
     <S.Column>
       <LiveState brand={brand} />

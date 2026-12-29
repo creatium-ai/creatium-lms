@@ -26,9 +26,6 @@ export async function loadModules({
   }
   // These are answers to a save, never to a read.
   const isOther =
-    answer.kind === 'modules_changed' ||
-    answer.kind === 'published_meanwhile' ||
-    answer.kind === 'not_in_library' ||
-    answer.kind === 'tools_off';
+    answer.kind === 'modules_changed' || answer.kind === 'published_meanwhile' || 'path' in answer;
   return { kind: 'problem', problem: isOther ? OTHER : problemOf(answer) };
 }

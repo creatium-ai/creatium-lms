@@ -1,10 +1,12 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
 import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
 
 const ON_PHONE = '[data-layout="phone"] &';
+
+const underWindowTop = (px: number): string => `calc(${WINDOW_TOP} + ${px}px)`;
 
 /** How far from the top the bar stands while the page scrolls. */
 const topsOf = (theme: Theme) => ({
@@ -21,7 +23,7 @@ const topsOf = (theme: Theme) => ({
 function scrollRoom(theme: Theme): CSSObject {
   const { wide, phone, short } = topsOf(theme);
   const room = (top: number) => ({
-    scrollPaddingTop: top + theme.maker.controlHeight.md * 2 + theme.maker.space.sm,
+    scrollPaddingTop: underWindowTop(top + theme.maker.controlHeight.md * 2 + theme.maker.space.sm),
   });
   return {
     'html:has(&)': room(wide),
@@ -35,9 +37,12 @@ function scrollRoom(theme: Theme): CSSObject {
 export const Place = styled('header')(({ theme }) => ({
   ...scrollRoom(theme),
   position: 'sticky',
-  top: topsOf(theme).wide,
+  top: underWindowTop(topsOf(theme).wide),
   zIndex: theme.zIndex.appBar - 2,
-  [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
+  [ON_PHONE]: {
+    top: underWindowTop(topsOf(theme).phone),
+    [SHORT_SCREEN]: { top: underWindowTop(topsOf(theme).short) },
+  },
   display: 'grid',
   gridTemplateColumns: '1fr auto auto',
   alignItems: 'center',
@@ -51,21 +56,21 @@ export const Place = styled('header')(({ theme }) => ({
     '[data-company-look] &': companyGround,
     '[data-company-photo] &': companyPhoto,
   },
-  marginBottom: theme.maker.controlHeight.md,
-  '& h1': {
+  marginBottom: 26,
+  marginTop: -2,
+  '&&& h1[data-page-title]': {
     color: theme.maker.rail.bg,
     lineHeight: 1.2,
-    '@media (min-width: 701px)': {
-      fontSize: theme.maker.controlHeight.md - theme.maker.focusRing.width,
-    },
+    fontWeight: 500,
+    letterSpacing: '-.04em',
+    fontSize: 38,
   },
-  '& p': { marginTop: 0, lineHeight: 1.5, fontWeight: 400 },
   '@media (max-width: 700px)': {
     gridTemplateColumns: '1fr auto',
-    gridTemplateRows: 'auto 18px',
-    marginBottom: theme.maker.space.lg,
-    '& > :first-child': { gridArea: '1 / 1' },
-    '& p': { display: 'none' },
+    marginBottom: 20,
+    marginTop: 2,
+    paddingBottom: 24,
+    '&&& h1[data-page-title]': { fontSize: 30 },
   },
 }));
 
@@ -75,16 +80,19 @@ export const Waiting = styled('span')(({ theme }) => ({
   whiteSpace: 'nowrap',
   marginRight: theme.maker.space.sm,
   '@media (max-width: 700px)': {
-    gridArea: '2 / 1',
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    fontSize: 14,
     marginRight: 0,
-    lineHeight: '18px',
+    lineHeight: '21px',
   },
 }));
 
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
-  gap: theme.maker.space.xs,
-  '@media (max-width: 700px)': { gridArea: '1 / 2 / 3' },
+  gap: theme.maker.corner.controlMd,
+  '@media (max-width: 700px)': { gridArea: '1 / 2' },
   '@media (max-width: 359.95px)': {
     gap: 0,
     '& > button': { paddingInline: theme.maker.space.xs },

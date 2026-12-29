@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner, LEARNER_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
+import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { markLearnerAction, unmarkLearnerAction } from '../../_actions/actions';
 import { LearnersSection } from '../../_learners/LearnersSection';
@@ -43,6 +44,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  forgetOldPage();
 });
 
 describe('a mark, from the list of learners', () => {
@@ -86,6 +88,25 @@ describe('a mark, from the list of learners', () => {
     await press('Mark as complete');
     await press('Cancel');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Mark as complete', false, 'Grace Mbeki is marked as complete.'],
+    ['Undo completion', true, 'The completion of Grace Mbeki is undone.'],
+  ] as const)('does not refresh an old page after %s', async (name, alreadyMarked, message) => {
+    vi.mocked(markLearnerAction).mockResolvedValue({ kind: 'done', completedAt: AT });
+    vi.mocked(unmarkLearnerAction).mockResolvedValue({ kind: 'done', completedAt: null });
+    show(alreadyMarked ? aLearner(MARKED) : aLearner());
+    await press('Grace Mbeki');
+    await press(name);
+    if (!alreadyMarked) {
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'On site' } });
+    }
+    markOld();
+    await press(name);
+
+    expect(screen.getByText(message)).toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
   });
 

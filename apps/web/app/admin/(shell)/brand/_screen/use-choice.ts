@@ -1,8 +1,13 @@
-'use client';
-
+import type { BrandLook } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
 import type { Choice } from './brand-parts';
+import { previewLook, type ColorEdits } from './palettes';
 import type { Say } from './use-pictures';
+
+function keepLive(choice: Choice, changes: ColorEdits) {
+  return choice.followLive?.filter((key) => changes[key] === undefined);
+}
 
 /** The colors and the theme chosen here. */
 export function useChoice(first: Choice, say: Say) {
@@ -15,7 +20,23 @@ export function useChoice(first: Choice, say: Say) {
   };
   const edit = (part: Partial<Choice>) => {
     say(null);
-    change({ ...now.current, ...part });
+    change({ ...now.current, ...(part.look && { followLive: undefined }), ...part });
   };
-  return { choice, now, change, edit };
+  const setLook = (look: BrandLook, edits?: ColorEdits) => {
+    const mainOnly = edits && edits.accentColor === undefined;
+    const explicitGold = mainOnly
+      ? now.current.explicitGold
+      : edits?.accentColor === STANDARD_LOOK.accentColor;
+    edit({ look, explicitGold, followLive: keepLive(now.current, edits ?? look) });
+  };
+  const suggestLook = (colors: Partial<BrandLook>, withdrawn: (keyof BrandLook)[]) => {
+    const current = now.current;
+    // Website pairs are already normalized. Restoring the live gold marker must keep auto tinting.
+    const look = colors.accentColor
+      ? { ...current.look, ...colors }
+      : previewLook(current.look, colors, current.explicitGold);
+    const followLive = [...(keepLive(current, colors) ?? []), ...withdrawn];
+    change({ ...current, look, followLive });
+  };
+  return { choice, now, change, edit, setLook, suggestLook };
 }

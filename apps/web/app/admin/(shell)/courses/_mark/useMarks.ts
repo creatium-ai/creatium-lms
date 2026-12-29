@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { markLearnerAction, unmarkLearnerAction } from '../_actions/actions';
 import type { MarkResult } from '../_actions/mark';
 import type { LearnerRow } from '../_learners/model';
@@ -41,7 +42,7 @@ export function useMarks(courseId: string, say: Say, opened: OpenedMarks) {
     say(said(result, name));
     setBusy(false);
     close();
-    router.refresh();
+    refreshAfterChange(router);
   };
 
   return {
@@ -52,7 +53,7 @@ export function useMarks(courseId: string, say: Say, opened: OpenedMarks) {
     onMarked: ({ name }: Markable) => {
       say({ ok: true, text: marked(name) });
       close();
-      router.refresh();
+      refreshAfterChange(router);
     },
     takeBack: () => (undoing && !busy ? takeBack(undoing) : Promise.resolve()),
   };

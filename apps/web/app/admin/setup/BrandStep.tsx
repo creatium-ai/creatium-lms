@@ -3,11 +3,13 @@
 import { TextField } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { Failure } from '../(shell)/brand/_screen/Outcome';
-import { ChooseButton, useDrop } from '../(shell)/brand/_screen/PictureButtons';
 import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
-import { BookMark } from '../../_brand/BookMark';
+import { useWebsite } from '../(shell)/brand/_screen/use-website';
+import { WebsitePreview } from '../(shell)/brand/_screen/WebsitePreview';
+import { manualLook } from '../(shell)/brand/_screen/website-edits';
 import { ChangePicture } from '../_brand/ChangePicture';
 import { ColorDots } from '../_brand/ColorDots';
+import { BrandLogo } from './BrandLogo';
 import * as B from './brand-styles';
 import { BRAND as C } from './copy';
 import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
@@ -17,41 +19,7 @@ import { StepFrame, type StepBase } from './StepFrame';
 import type { NameDraft } from './useName';
 import type { SetupBrand } from './useSetupBrand';
 
-function Logo({ brand }: { brand: BrandDraft }): JSX.Element {
-  const own = brand.pictures.logo;
-  const take = (file: File) => brand.pick('logo', file);
-  const drop = useDrop(take);
-  const label = own ? C.changeLogo : C.upload;
-  return (
-    <div>
-      <S.Label>{C.logo}</S.Label>
-      <ChooseButton
-        label={label}
-        onFile={take}
-        render={(choose, reading) => (
-          <B.LogoBox
-            type="button"
-            aria-label={label}
-            disabled={brand.busy || reading}
-            onClick={choose}
-            {...drop}
-          >
-            {own ? (
-              <img src={own} alt="" />
-            ) : (
-              <span>
-                <BookMark size={28} />
-                {C.upload}
-              </span>
-            )}
-          </B.LogoBox>
-        )}
-      />
-    </div>
-  );
-}
-
-function Color({ brand }: { brand: BrandDraft }): JSX.Element {
+function Color({ brand, onPreview }: { brand: BrandDraft; onPreview: (color?: string) => void }) {
   const id = useId();
   return (
     <div>
@@ -63,6 +31,7 @@ function Color({ brand }: { brand: BrandDraft }): JSX.Element {
           logo={brand.pictures.logo}
           disabled={brand.busy}
           onChange={brand.setColor}
+          onPreview={onPreview}
         />
       </B.Colors>
     </div>
@@ -88,13 +57,15 @@ function Name({ name, busy }: { name: NameDraft; busy: boolean }): JSX.Element {
 
 export interface BrandStepProps extends StepBase {
   brand: SetupBrand;
+  canReadWebsite: boolean;
   /** Only an install that was never told the company's name asks for it here. */
   name: NameDraft | null;
   preview: Pick<LmsPreviewProps, 'company' | 'person' | 'firstName'>;
   standard: string | null;
 }
 
-type PreviewProps = Pick<BrandStepProps, 'brand' | 'name' | 'preview' | 'standard'> & {
+type PreviewProps = Pick<BrandStepProps, 'name' | 'preview' | 'standard'> & {
+  brand: BrandDraft;
   busy: boolean;
 };
 
@@ -159,12 +130,19 @@ function useSave(brand: SetupBrand, name: NameDraft | null, onNext: () => void) 
   return { saving, save };
 }
 
-/** The logo and the color, with the company's own LMS next to them as they change. */
 export function BrandStep(props: BrandStepProps): JSX.Element {
-  const { brand, name, preview, standard, onNext, ...frame } = props;
+  const { brand, name, preview, standard, onNext, onSkip, canReadWebsite, ...frame } = props;
+  const { brand: draft, site } = useWebsite(brand, brand.websiteEdits);
   const { saving, save } = useSave(brand, name, onNext);
   const busy = saving || brand.busy || (name?.busy ?? false);
-  const gone = brand.lost.length > 0 ? C.lost(brand.lost) : null;
+  const [color, setColor] = useState<string>();
+  const look = color ? manualLook(color, draft, brand.websiteEdits.current) : draft.look;
+  const shown = { ...draft, busy, look };
+  const gone = brand.lost.length ? C.lost(brand.lost) : null;
+  const stopThen = (action: () => void) => () => {
+    site.stop();
+    action();
+  };
   return (
     <StepFrame
       {...frame}
@@ -173,18 +151,20 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       lead={C.lead}
       busy={busy}
       problem={whyNot(brand, name) ?? gone}
-      onSubmit={() => void save()}
+      onSubmit={stopThen(save)}
+      onSkip={stopThen(onSkip)}
       side={
         <S.Side>
-          <Preview {...{ brand, name, preview, standard, busy }} />
+          <Preview brand={shown} {...{ name, preview, standard, busy }} />
         </S.Side>
       }
     >
-      <S.Gap>
+      <B.BrandGap>
         {name ? <Name name={name} busy={busy} /> : null}
-        <Logo brand={brand} />
-        <Color brand={brand} />
-      </S.Gap>
+        {canReadWebsite ? <WebsitePreview site={site} disabled={busy} /> : null}
+        <BrandLogo brand={shown} />
+        <Color brand={shown} onPreview={setColor} />
+      </B.BrandGap>
     </StepFrame>
   );
 }

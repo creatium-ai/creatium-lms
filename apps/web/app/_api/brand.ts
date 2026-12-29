@@ -27,6 +27,8 @@ export type BrandView = {
   theme: LearnerThemeId | null;
   /** The API gave no usable answer, so nothing here says what was picked. */
   isUnread?: true;
+  /** On only after an admin has shared the app. */
+  desktopApp?: true;
 } & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
@@ -49,6 +51,7 @@ export const viewOf = (brand: Brand): BrandView => ({
   name: brand.name,
   look: brand.look,
   theme: brand.theme,
+  ...(brand.desktopApp ? { desktopApp: true as const } : {}),
   ...(brand.icon && { iconVersion: brand.icon.version }),
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });
@@ -78,7 +81,10 @@ export const loadBrand = cache(async (): Promise<BrandView> => {
 export const readBrandToEdit = (session?: ApiSession): Promise<AdminResult<Brand>> =>
   callAdminApi({ path: '/me/brand', shape: Brand }, session);
 
-export const saveLook = (body: BrandLook, session?: ApiSession): Promise<AdminResult<Brand>> =>
+export const saveLook = (
+  body: Partial<BrandLook>,
+  session?: ApiSession,
+): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/look', body, shape: Brand }, session);
 
 export const saveTheme = (

@@ -1,22 +1,25 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { changeEnrolment } from '../../../../../_api/courses';
+import { closeNotice, forgetOldPage, markOld } from '../../../../../_update/old-page';
+import { changeBulkDueAction } from '../../_actions/actions';
 import { abilitiesOf } from '../../_course/abilities';
 import { LearnersSection } from '../LearnersSection';
 import { toRow } from '../model';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+
   useRouter: () => router,
   usePathname: () => '/admin/courses/c1',
 }));
 vi.mock('../../../../../_api/courses', () => ({ changeEnrolment: vi.fn() }));
-vi.mock('../../_actions/actions', async () => ({
-  changeBulkDueAction: (await import('../../_actions/dates')).setBulkDue,
-}));
+vi.mock('../../_actions/actions', () => ({ changeBulkDueAction: vi.fn() }));
 
 const course = { id: '11111111-1111-4111-8111-111111111101', title: 'First aid' };
 const seen = '2990-02-01T23:59:59.000Z';
@@ -56,8 +59,11 @@ const change = 'Change due dates';
 const api = vi.mocked(changeEnrolment);
 const ok = { ok: true, data: {} as never } as const;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
+  forgetOldPage();
+  const { setBulkDue } = await import('../../_actions/dates');
+  vi.mocked(changeBulkDueAction).mockImplementation(setBulkDue);
   api.mockResolvedValue(ok);
 });
 afterEach(cleanup);
@@ -126,5 +132,48 @@ describe('changing individual due dates on the course list', () => {
     view.rerender(page(true, seen, 'next'));
     expect(check('Select Alex').checked).toBe(false);
     expect(screen.queryByRole('button', { name: change })).toBeNull();
+  });
+});
+
+describe('a save without an answer', () => {
+  const typed = () => screen.getByLabelText<HTMLInputElement>('Due date');
+  const save = async (failure: () => void) => {
+    vi.mocked(changeBulkDueAction).mockImplementation(async () => {
+      failure();
+      throw new Error('no answer');
+    });
+    fireEvent.click(button('Save'));
+    await waitFor(() => expect(changeBulkDueAction).toHaveBeenCalled());
+  };
+  const type = () => {
+    renderInTheme(page());
+    fireEvent.click(check('Select Alex'));
+    fireEvent.click(button(change));
+    fireEvent.change(typed(), { target: { value: '2990-06-01' } });
+  };
+
+  it('keeps the date that was typed when the page is from before an update', async () => {
+    type();
+    await save(() => {
+      markOld();
+      throw new UnrecognizedActionError('no such action');
+    });
+    await waitFor(() => expect(button('Save').getAttribute('aria-busy')).not.toBe('true'));
+    expect(typed().value).toBe('2990-06-01');
+    expect(screen.queryByText(/ saved$/)).toBeNull();
+    fireEvent.click(button('Cancel'));
+    expect(check('Select Alex').checked).toBe(true);
+  });
+
+  it.each([
+    ['on a page of today', () => undefined],
+    ['while an unrelated update notice is open', markOld],
+    ['on an old page, when it is the connection this time', () => (markOld(), closeNotice())],
+  ])('lists who is not known to be saved %s', async (_when, before) => {
+    before();
+    type();
+    await save(() => undefined);
+    expect(await screen.findByText('0 of 1 saved')).toBeTruthy();
+    expect(screen.queryByLabelText('Due date')).toBeNull();
   });
 });

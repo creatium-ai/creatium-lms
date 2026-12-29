@@ -41,19 +41,22 @@ export function asItIs(
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
- * `settleCourse` asks: a rule being applied takes the two in this order.
+ * `settleCourse` asks: a rule being applied takes the two in this order. A new rule names the
+ * course before it takes that lock, and this lets it: no key of the course changes here.
+ * Deleting it asks for `update`: only that makes a new enrolment wait, which names the course too.
  */
 export async function holdForItems(
   tx: Transaction,
   organisationId: string,
   courseId: string,
+  strength: 'no key update' | 'update' = 'no key update',
 ): Promise<CourseRow | undefined> {
   await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   const [course] = await tx
     .select()
     .from(courses)
     .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
-    .for('update');
+    .for(strength);
   return course;
 }
 

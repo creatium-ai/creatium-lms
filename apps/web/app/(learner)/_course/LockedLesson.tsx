@@ -5,7 +5,7 @@ import { ArrowRightIcon, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
-import { itemPath } from '../_ui/routes';
+import { useCalls } from './calls';
 import { openNext } from './outline-model';
 
 /** The link stands level with the two lines of words. */
@@ -22,6 +22,7 @@ export function LockedLesson({
   outline: MyOutline;
   after: string;
 }): JSX.Element {
+  const { itemPath } = useCalls();
   const next = openNext(outline);
   return (
     <Message

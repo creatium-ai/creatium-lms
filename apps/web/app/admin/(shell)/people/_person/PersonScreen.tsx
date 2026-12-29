@@ -17,7 +17,16 @@ import * as L from './layout';
 import type { PersonView } from './load';
 import type { PersonCoursesView } from './person-courses';
 import type { PersonGroupsView } from './person-groups';
-import { abilitiesFor, canChangeInvite, isWaiting, type Abilities, type Viewer } from './rules';
+import {
+  abilitiesFor,
+  canChangeInvite,
+  cannotBeGiven,
+  isWaiting,
+  type Abilities,
+  type Viewer,
+} from './rules';
+import { PersonSkills, usePersonSkills } from './PersonSkills';
+import type { JobView } from './JobTitle';
 import { PersonNumbers } from './PersonNumbers';
 import { SideCard } from './SideCard';
 import type { TeamRolesView } from './team-roles';
@@ -81,10 +90,19 @@ interface OnePersonProps {
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
   courses?: PersonCoursesView | null;
+  job?: JobView;
+}
+
+function hasMain({ person, courses, job }: OnePersonProps) {
+  return (
+    courses || isWaiting(person) || (job && job !== 'error' && (job.title || job.skills.length > 0))
+  );
 }
 
 function OnePerson(props: OnePersonProps): JSX.Element {
   const { person, viewer, added, teamRoles, groups, courses } = props;
+  const skills = usePersonSkills(person.id, cannotBeGiven(person) ? undefined : props.job);
+  const job = skills.job ?? props.job;
   const invites = useInviteActions();
   // A role or a deactivation ends the invite, and a new email its link.
   const changes = usePersonChanges(person, invites.forget);
@@ -94,7 +112,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
   if (changes.outcome?.result.kind === 'gone') {
     return <Missing title={GONE} />;
   }
-  const waiting = isWaiting(person);
+  const invite = { person, actions: invites, canManage: canChangeInvite(viewer, person) };
   return (
     <L.Page>
       <DetailsSection
@@ -105,16 +123,13 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         notes={<Notes added={added} stale={changes.stale} note={note} />}
       />
       {person.learning ? <PersonNumbers learning={person.learning} /> : null}
-      <L.Columns data-single={(!courses && !waiting) || undefined}>
+      <L.Columns data-single={!hasMain({ ...props, job: skills.job }) || undefined}>
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}
-          <InviteSection
-            person={person}
-            actions={invites}
-            canManage={canChangeInvite(viewer, person)}
-          />
+          <PersonSkills {...skills} />
+          <InviteSection {...invite} />
         </L.Main>
-        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups }} />
+        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups, job }} />
       </L.Columns>
     </L.Page>
   );
@@ -132,11 +147,12 @@ export interface PersonScreenProps {
   groups?: PersonGroupsView | null;
   /** The courses the person has; null or left out when the viewer may not see them. */
   courses?: PersonCoursesView | null;
+  job?: JobView;
 }
 
 /** One person's page: the person, or why there is none to show. */
 export function PersonScreen(props: PersonScreenProps): JSX.Element {
-  const { view, viewer, added, teamRoles, groups, courses } = props;
+  const { view, viewer, added, teamRoles, groups, courses, job } = props;
   // A person this page has shown and now cannot find was removed while it was open.
   const [shown, setShown] = useState(view.kind === 'person');
   if (view.kind === 'person' && !shown) {
@@ -153,6 +169,6 @@ export function PersonScreen(props: PersonScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  const shared = { viewer, added, teamRoles, groups, courses };
+  const shared = { viewer, added, teamRoles, groups, courses, job };
   return <OnePerson person={view.person} {...shared} />;
 }

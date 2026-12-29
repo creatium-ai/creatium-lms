@@ -9,6 +9,7 @@ import {
   uploadedLaunch,
 } from '../../../../test/learning';
 import { renewPlayback, sendProgress, type ClientResult } from '../../_client/learner-api';
+import { LEARNER_CALLS } from '../../_course/calls';
 import { startVideoSession, type SessionFlags } from '../video-session';
 
 vi.mock('../../_client/learner-api', async () => ({
@@ -42,6 +43,7 @@ async function open(launch: LaunchResponse = uploadedLaunch(), loads = true) {
   const player = fakeVideo();
   const flags: Partial<SessionFlags> = {};
   const session = startVideoSession(player.video, launch, {
+    calls: LEARNER_CALLS,
     show: () => undefined,
     flag: (changed) => Object.assign(flags, changed),
     serverTotal: async () => null,
@@ -205,6 +207,66 @@ describe('a file that was replaced', () => {
     await play(20);
     await session.dispose();
     expect(lastBody()).toMatchObject({ seen: [[0, 20]], watchedSeconds: 220 });
+  });
+
+  it('has its own id in each report, also in the one on leaving', async () => {
+    answers(next('second', { videoId: OTHER_FILE }));
+    const { play, breaks, loaded, session } = await open();
+    const ids = () => vi.mocked(sendProgress).mock.calls.map(([, body]) => body.videoId);
+    await play(200);
+    await breaks();
+    expect(new Set(ids())).toEqual(new Set([playback().videoId]));
+    const before = ids().length;
+    await loaded();
+    await play(40);
+    await session.dispose();
+    expect(new Set(ids().slice(before))).toEqual(new Set([OTHER_FILE]));
+    expect(lastPosition()).toBe(40);
+  });
+
+  it('plays on while its reports count for nothing any more, and moves with its address', async () => {
+    // The answer to a report about a file that is no longer there: the attempt as it is.
+    const { play, state, video } = await open();
+    answers(next('second', { videoId: OTHER_FILE }));
+    await play(200);
+    expect(state.paused).toBe(false);
+    expect(lastBody()).toMatchObject({ videoId: playback().videoId, watchedSeconds: 180 });
+    await play(HALF_HOUR - 200);
+    expect(video.src).toContain('second');
+  });
+
+  it('is told of without its id to an API from before that', async () => {
+    vi.mocked(sendProgress).mockImplementation(async (_id, body) =>
+      body.videoId === undefined
+        ? { ok: true, data: attemptProgress() }
+        : { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } },
+    );
+    const { play } = await open();
+    await play(61);
+    const bodies = vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+    expect(bodies.map(({ videoId }) => videoId)).toEqual([
+      playback().videoId,
+      undefined,
+      undefined,
+    ]);
+    expect(bodies.every(({ seen }) => seen !== undefined)).toBe(true);
+  });
+
+  it('is named again to an API that refused the id of the one before', async () => {
+    const refusedId = { code: 'validation_failed', status: 400, requestId: null };
+    vi.mocked(sendProgress).mockResolvedValueOnce({ ok: false, failure: refusedId });
+    answers(next('second', { videoId: OTHER_FILE }));
+    const { play, breaks, loaded } = await open();
+    const ids = () => vi.mocked(sendProgress).mock.calls.map(([, body]) => body.videoId);
+    await play(61);
+    expect(ids()).toEqual([playback().videoId, undefined, undefined]);
+    await breaks();
+    const before = ids().length;
+    await loaded();
+    // One instance is still old: only that report goes again without it.
+    vi.mocked(sendProgress).mockResolvedValueOnce({ ok: false, failure: refusedId });
+    await play(61);
+    expect(ids().slice(before)).toEqual([OTHER_FILE, undefined, OTHER_FILE]);
   });
 
   it('keeps its parts when only the address is new', async () => {

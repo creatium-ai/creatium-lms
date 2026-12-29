@@ -84,6 +84,11 @@ export const ConnectorAppState = z.object({
   people: z.number().int(),
   /** When anyone's account was last read; null when none was yet. */
   lastSyncedAt: z.iso.datetime().nullable(),
+  /**
+   * The provider refused the app itself, as for a secret that expired, and no read went well since.
+   * An API from before this one leaves it out.
+   */
+  refused: z.boolean().default(false),
 });
 export type ConnectorAppState = z.infer<typeof ConnectorAppState>;
 

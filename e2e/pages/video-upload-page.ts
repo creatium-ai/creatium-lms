@@ -32,6 +32,17 @@ export class VideoUploadPage {
     }).toPass();
   }
 
+  /** Goes on with an open upload, which asks for its file again. */
+  carryOn(fileName: string): Locator {
+    return this.openUploads.getByRole('button', { name: `Carry on: ${fileName}`, exact: true });
+  }
+
+  async goOn(fileName: string, path: string): Promise<void> {
+    const picker = this.page.waitForEvent('filechooser');
+    await this.carryOn(fileName).click();
+    await (await picker).setFiles(path);
+  }
+
   get bar(): Locator {
     return this.page.getByRole('progressbar');
   }
@@ -47,6 +58,11 @@ export class VideoUploadPage {
 
   get done(): Locator {
     return this.courses.main.getByRole('heading', { name: 'The video is in the course' });
+  }
+
+  /** All is sent, and the page asks whether it goes live. */
+  get waiting(): Locator {
+    return this.courses.main.getByRole('heading', { name: 'The video is not in the course yet' });
   }
 
   get openUploads(): Locator {

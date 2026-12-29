@@ -88,6 +88,14 @@ describe('GET /me/courses', () => {
     const [late, older, newer] = courseIds;
     const first = await learner.call('get', '/me/courses?limit=2');
     const second = await learner.call('get', `/me/courses?limit=2&cursor=${first.body.nextCursor}`);
+    const { asOf, ...oldKey } = JSON.parse(
+      Buffer.from(first.body.nextCursor, 'base64url').toString(),
+    );
+    expect(asOf).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+    const oldCursor = Buffer.from(JSON.stringify(oldKey)).toString('base64url');
+    const fromOld = await learner.call('get', `/me/courses?limit=2&cursor=${oldCursor}`);
+    expect(fromOld.status).toBe(200);
+    expect(fromOld.body.items).toEqual(second.body.items);
     const listed = [
       ...MyCourseList.parse(first.body).items,
       ...MyCourseList.parse(second.body).items,
@@ -109,12 +117,18 @@ describe('GET /me/courses', () => {
   });
 
   it.each([
-    ['a date that does not exist', '2026-02-30T00:00:00.000000Z'],
-    ['a time that is not one', 'yesterday'],
-  ])('answers 400 for a cursor holding %s', async (_, at) => {
+    ['an enrolment date that does not exist', { at: '2026-02-30T00:00:00.000000Z' }],
+    ['an enrolment time that is not one', { at: 'yesterday' }],
+    ['a sort clock date that does not exist', { asOf: '2026-02-30T00:00:00.000000Z' }],
+    ['a sort clock time that is not one', { asOf: 'yesterday' }],
+  ])('answers 400 for a cursor holding %s', async (_, invalid) => {
     const learner = await w.actor();
     const cursor = Buffer.from(
-      JSON.stringify({ at, id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01' }),
+      JSON.stringify({
+        at: '2026-01-01T00:00:00.000000Z',
+        id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01',
+        ...invalid,
+      }),
     ).toString('base64url');
     const res = await learner.call('get', `/me/courses?cursor=${cursor}`);
     expect(res.status).toBe(400);
@@ -133,6 +147,7 @@ describe('POST /me/courses/:courseId/launch', () => {
       content: { kind: 'video', url: 'https://example.test/video.mp4', durationSeconds: 600 },
       resumePositionSeconds: 0,
       reportEverySeconds: 30,
+      supportsReportSequence: true,
     });
   });
 
@@ -223,6 +238,26 @@ describe('POST /me/attempts/:attemptId/progress', () => {
     expect(AttemptProgress.parse(res.body)).toMatchObject({ timeSpentSeconds: 30, progress: 0.05 });
     const again = await launch(s);
     expect(again.body.resumePositionSeconds).toBe(42);
+  });
+
+  it('resumes at the latest seek when a pause arrives late with the same play time', async () => {
+    const s = await sitting(VIDEO_CONTENT);
+    await ageAttempt(w.db, s.attemptId, 60);
+    for (const [reportSequence, positionSeconds] of [
+      [2, 20],
+      [1, 300],
+    ]) {
+      const res = await s.learner.call('post', `/me/attempts/${s.attemptId}/progress`, {
+        launchId: s.launchId,
+        watchedSeconds: 60,
+        positionSeconds,
+        reportSequence,
+      });
+      expect(res.status).toBe(200);
+    }
+    const again = LaunchResponse.parse((await launch(s)).body);
+    expect(again.resumePositionSeconds).toBe(20);
+    expect(again.attempt.timeSpentSeconds).toBe(60);
   });
 
   it('does not credit a video claimed all at once', async () => {
