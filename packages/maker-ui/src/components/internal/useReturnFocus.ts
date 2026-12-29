@@ -14,6 +14,14 @@ function shouldReturn(onlyFrom: ReturnFocusOptions['onlyFrom']): boolean {
   return !root || root.contains(document.activeElement);
 }
 
+/** What has the focus. An item of a menu goes away with it, so there it is the menu's button. */
+function opener(): HTMLElement | null {
+  const { activeElement } = document;
+  const button = activeElement?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
+  const from = (button && document.getElementById(button)) || activeElement;
+  return from instanceof HTMLElement ? from : null;
+}
+
 /** Sends focus back to the trigger when an overlay closes or unmounts. */
 export function useReturnFocus({ active, target, onlyFrom }: ReturnFocusOptions): void {
   const options = useRef({ target, onlyFrom });
@@ -22,7 +30,7 @@ export function useReturnFocus({ active, target, onlyFrom }: ReturnFocusOptions)
     if (!active) {
       return undefined;
     }
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const before = opener();
     return () => {
       const { target: chosen, onlyFrom: within } = options.current;
       const back = chosen?.current ?? before;

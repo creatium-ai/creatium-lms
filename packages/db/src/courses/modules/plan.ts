@@ -16,6 +16,7 @@ export interface PlacedItem extends ItemValues {
   moduleId: string;
   position: number;
   libraryItemId?: string;
+  skillsChanged?: boolean;
 }
 
 interface Changes<Row> {
@@ -66,10 +67,14 @@ const ITEM_FIELDS = [
   'durationSeconds',
   'launchTargetId',
   'ltiToolId',
+  'ltiParams',
   'activity',
   'openIn',
   'mayRecord',
   'pageId',
+  'fileId',
+  'videoId',
+  'skillsChanged',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;
@@ -80,7 +85,10 @@ function placedNow(stored: readonly StoredModule[]) {
   stored.forEach(({ id, title, items: held }, position) => {
     modules.set(id, { id, title, position });
     held.forEach((item, place) => {
-      items.set(item.id, { ...itemValues(item), id: item.id, moduleId: id, position: place });
+      // Where it is stored, not where it comes: the two differ once an API that did not know a kind
+      // of lesson put another in its place, and a save then puts them right.
+      const { position = place } = item;
+      items.set(item.id, { ...itemValues(item), id: item.id, moduleId: id, position });
     });
   });
   return { modules, items };
@@ -146,6 +154,12 @@ export function planModules(
   ];
   if (unknown.length > 0) {
     return { unknown };
+  }
+  for (const { row, kept } of after.items) {
+    const original = before.items.get(row.id);
+    if (kept && (original?.skillIds ?? []).join() !== (row.skillIds ?? []).join()) {
+      row.skillsChanged = true;
+    }
   }
   return {
     modules: changesOf(before.modules, after.modules, MODULE_FIELDS),

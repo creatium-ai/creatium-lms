@@ -69,6 +69,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('draws the picture of an uploaded video from the file of that lesson', () => {
+  const source = changed(outline(), (item) =>
+    item.id === ITEMS.objections
+      ? { ...item, video: { uploaded: true, resumeAtSeconds: 0 } }
+      : item,
+  );
+  show(ITEMS.objections, source);
+  expect(document.querySelector('video')?.getAttribute('src')).toBe(
+    `/learner-api/media${COURSE}/items/${ITEMS.objections}/preview#t=10`,
+  );
+});
+
 describe('the list of a course', () => {
   it('names an untitled module by its place in the curriculum', () => {
     const source = outline();
@@ -306,6 +318,12 @@ describe('a course that changed', () => {
     show(ITEMS.game, grown);
     expect(screen.getByText(/was added later, and your course stays completed/)).toBeTruthy();
     expect(screen.queryByText('Course completed')).toBeNull();
+  });
+
+  it('says nothing of it to somebody whose course was marked, as the item was there before', () => {
+    const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
+    show(ITEMS.objections, { ...outline(), ...marked });
+    expect(screen.queryByText(/was added later/)).toBeNull();
   });
 
   it('says an item is gone, and leads back to the course', async () => {

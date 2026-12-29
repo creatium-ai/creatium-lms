@@ -45,6 +45,7 @@ export const ltiTools = pgTable(
     jwksUrl: text('jwks_url'),
     /** Public fields only: the reader drops anything else before it is stored. */
     publicJwk: jsonb('public_jwk').$type<Record<string, string>>(),
+    deepLinkUrl: text('deep_link_url'),
     targetLinkUri: text('target_link_uri').notNull(),
     custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
     allowedFields: text('allowed_fields', { enum: LTI_FIELDS }).array().notNull().default([]),
@@ -130,5 +131,42 @@ export const ltiSubjects = pgTable(
       columns: [t.userId, t.organisationId],
       foreignColumns: [users.id, users.organisationId],
     }).onDelete('cascade'),
+  ],
+);
+
+/** Kept apart from learner launches because there is no enrolment, attempt or grade. */
+export const ltiChoices = pgTable(
+  'lti_choices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    toolId: uuid('tool_id').notNull(),
+    startHash: text('start_hash').notNull(),
+    bindHash: text('bind_hash'),
+    targetLinkUri: text('target_link_uri').notNull(),
+    data: uuid('data').notNull().defaultRandom(),
+    authenticatedAt: timestamp('authenticated_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    nonce: text('nonce'),
+    outcome: text('outcome'),
+    title: text('title'),
+    url: text('url'),
+    params: text('params'),
+  },
+  (t) => [
+    foreignKey({
+      name: 'lti_choices_tool_fk',
+      columns: [t.toolId, t.organisationId],
+      foreignColumns: [ltiTools.id, ltiTools.organisationId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'lti_choices_user_fk',
+      columns: [t.userId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete('cascade'),
+    uniqueIndex('lti_choices_nonce').on(t.toolId, t.nonce),
+    index('lti_choices_expiry').on(t.organisationId, t.expiresAt),
+    index('lti_choices_user').on(t.userId),
   ],
 );

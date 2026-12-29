@@ -152,7 +152,10 @@ describe('copying a company from one LMS to another', () => {
       .from(videos)
       .where(eq(videos.state, 'ready'));
     const other = id.replace(/^./, (c) => (c === '0' ? '1' : '0'));
-    for (const wrong of [`videos/${other}/a`, `videos/${id}/../${other}/a`, 'a', `x/${id}/a`]) {
+    const places = [`videos/${other}/a`, `videos/${id}/../${other}/a`, 'a', `x/${id}/a`];
+    // The place of another kind is cleaned up with that kind.
+    const kinds = [`lesson-files/${id}/${videoId}0`, `scorm/${id}/a`, `cmi5/${id}/a`];
+    for (const wrong of [...places, ...kinds]) {
       await to.db.update(videos).set({ storageKey: wrong }).where(eq(videos.id, videoId));
       await expect(copyAll()).rejects.toThrow('outside the place');
       expect(store.keys()).not.toContain(wrong);

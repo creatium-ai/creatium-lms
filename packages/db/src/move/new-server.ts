@@ -7,10 +7,12 @@ import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { byWorkingKey, companyOfKey, type MoveKey } from './key.js';
 import {
+  closedForGood,
   endMove,
   goingOn,
   holdCompany,
   isPausedForMove,
+  letAssignmentsEnd,
   recordMove,
   type Move,
 } from './move-out.js';
@@ -96,9 +98,15 @@ export async function pauseForMove(
   key: MoveKey,
   from: FromNewLms,
 ): Promise<'paused' | 'unknown'> {
-  if ((await companyOfKey(db, key))?.paused) {
-    return 'paused';
+  const company = await companyOfKey(db, key);
+  const result = company?.paused ? 'paused' : await pause(db, key, from);
+  if (company && result === 'paused') {
+    await letAssignmentsEnd(db, company.organisationId);
   }
+  return result;
+}
+
+function pause(db: Database, key: MoveKey, from: FromNewLms): Promise<'paused' | 'unknown'> {
   return db.transaction(async (tx) => {
     const held = await heldMove(tx, byWorkingKey(key), from);
     if (!held) {
@@ -117,21 +125,6 @@ export async function pauseForMove(
     await recordMove(tx, maker, 'move_paused');
     return 'paused';
   });
-}
-
-/**
- * Finished, and the company is closed since that very moment. Once the operator opened it again,
- * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
- * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
- * nothing: the new LMS is still the one in use.
- */
-async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
-  const [found] = await tx
-    .select({ id: moves.id })
-    .from(moves)
-    .innerJoin(organisations, eq(organisations.id, moves.organisationId))
-    .where(and(eq(moves.keyHash, keyHash), eq(organisations.closedAt, moves.finishedAt)));
-  return found !== undefined;
 }
 
 /**

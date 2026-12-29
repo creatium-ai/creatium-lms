@@ -1,10 +1,12 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { SHORT_SCREEN } from '@open-lms/maker-ui';
-import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
+import { SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
+import { companyGround, paperGround } from '../../../_look/ground';
 
 const ON_PHONE = '[data-layout="phone"] &';
+
+const underWindowTop = (px: number): string => `calc(${WINDOW_TOP} + ${px}px)`;
 
 /** How far from the top the bar stands while the page scrolls. */
 const topsOf = (theme: Theme) => ({
@@ -21,7 +23,7 @@ const topsOf = (theme: Theme) => ({
 function scrollRoom(theme: Theme): CSSObject {
   const { wide, phone, short } = topsOf(theme);
   const room = (top: number) => ({
-    scrollPaddingTop: top + theme.maker.controlHeight.md * 2 + theme.maker.space.sm,
+    scrollPaddingTop: underWindowTop(top + theme.maker.controlHeight.md * 2 + theme.maker.space.sm),
   });
   return {
     'html:has(&)': room(wide),
@@ -35,9 +37,12 @@ function scrollRoom(theme: Theme): CSSObject {
 export const Place = styled('header')(({ theme }) => ({
   ...scrollRoom(theme),
   position: 'sticky',
-  top: topsOf(theme).wide,
+  top: underWindowTop(topsOf(theme).wide),
   zIndex: theme.zIndex.appBar - 2,
-  [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
+  [ON_PHONE]: {
+    top: underWindowTop(topsOf(theme).phone),
+    [SHORT_SCREEN]: { top: underWindowTop(topsOf(theme).short) },
+  },
   display: 'grid',
   gridTemplateColumns: '1fr auto auto',
   alignItems: 'center',
@@ -49,7 +54,6 @@ export const Place = styled('header')(({ theme }) => ({
     background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
     backgroundAttachment: 'fixed',
     '[data-company-look] &': companyGround,
-    '[data-company-photo] &': companyPhoto,
   },
   marginBottom: 26,
   marginTop: -2,

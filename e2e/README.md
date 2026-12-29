@@ -89,6 +89,7 @@ The workflow adds `real-install/company-sign-up.yml` to Compose to build the Key
 and catch mail in Mailpit. The last test creates a company at `/sign-up`, reads the emailed code,
 sets up the authenticator, which this workflow requires, and checks the new company's admin area. It disables screenshots
 and traces to keep the sign-up code, pass and authenticator setup out of the artifacts.
+The upload leaves out Playwright's `error-context.md`, the page as text after a failure.
 
 ## Signing in
 

@@ -9,20 +9,29 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 3. **Content.** Add modules, and choose **Add lesson** to fill them. Move them until the order is right.
 4. **Review and publish.** See it the way learners will, then choose **Publish** or **Save as draft**.
 
+## See it as a learner
+
+On the page of a course, and in the last step of a draft that is saved, choose **See it as a learner**. You go through the lessons in the look your learners get, also before the course is published. Nothing is saved: nobody is enrolled and no progress is counted. What you finish stays finished until you close or reload the tab.
+
+- In a course that goes in order, **Skip to** leads to the next lesson before its turn, and **Open it anyway** opens it. Learners have neither.
+- Coaches, roleplays and outside tools don't open in the preview, because they keep records of their own.
+- SCORM and cmi5 packages don't play in the preview yet.
+
 ## What can go in a module
 
-| Lesson                                  | What you give                                    |
-| --------------------------------------- | ------------------------------------------------ |
-| Page                                    | Write it here                                    |
-| Video                                   | Its link or embed code, and the length of a file |
-| Web page or PDF                         | Its link                                         |
-| SCORM or cmi5                           | The zip your course tool made                    |
-| Coach, roleplay, assessment, simulation | Its link or embed code                           |
-| From the library                        | Pick something you saved before                  |
+| Lesson                                  | What you give                                |
+| --------------------------------------- | -------------------------------------------- |
+| Page                                    | Write it here                                |
+| Video                                   | Its link or embed code, or a file you upload |
+| File                                    | A PDF, Word file (.docx) or slides (.pptx)   |
+| Web page                                | Its link                                     |
+| SCORM or cmi5                           | The zip your course tool made                |
+| Coach, roleplay, assessment, simulation | Its link or embed code                       |
+| From the library                        | Pick something you saved before              |
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 
-To upload a video of your own, open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address.
+To upload a video of your own, choose **Add lesson**, **Video**, then **Upload**. It becomes a lesson in that module. To assign a video on its own, open **Library**, choose **Add to library**, then **Upload a video**.
 
 ## Give it to people
 

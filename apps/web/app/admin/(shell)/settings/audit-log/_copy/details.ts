@@ -8,8 +8,10 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { OWN_FIELD_PARTS } from './own-field-parts';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
+import { VIDEO_REFUSED } from './video-refused';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -18,6 +20,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   userName: 'directory user name',
   externalId: 'directory id',
   invite: 'invitation',
+  ownFields: 'your own fields',
 };
 const UNIT_FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
@@ -61,6 +64,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   learning_path: PATH_FIELDS,
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
+  own_field: OWN_FIELD_PARTS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
@@ -80,6 +84,8 @@ const UNSAID: readonly string[] = [
   'name',
   'ruleId',
   'afterCourseId',
+  // Ids. The person's page says what each field is called.
+  'ownFields',
   'assignmentId',
   'videoId',
   'replacedVideoId',
@@ -89,13 +95,6 @@ const DUE: Readonly<Record<string, string>> = {
   none: 'No due date',
   fixed: 'Due on a fixed date',
   relative: 'Due a number of days after it starts',
-};
-const VIDEO_REFUSED: Readonly<Record<string, string>> = {
-  not_a_video: 'it is not an MP4 or WebM video',
-  codec: 'browsers cannot play it',
-  duration: 'its length cannot be read',
-  too_long: 'it is longer than a day',
-  unreadable: 'the file is damaged',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */

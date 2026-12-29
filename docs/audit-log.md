@@ -18,11 +18,15 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
+- The company's own fields: made, changed, put in another order and deleted, and who sees them. When a
+  person's value changes, the record says in which field, never what the value is. When a field or one of
+  its choices is deleted, the record says how many people had it, not who
 - Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
   A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
   lists the ids of the enrollment rules and learning paths the course was in
 - What a course asks for as feedback after it. The answers are not in the audit log
-- People enrolled in a course by hand, and enrollments taken back by hand
+- People enrolled in a course by hand or by a file, one record for each person and course, and enrollments
+  taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
@@ -49,9 +53,9 @@ old or the new name.
 
 There are four exceptions:
 
-- When a course, a learning path, a team or division, or a group is deleted, the record keeps the
-  name it had, so you can still see what it was. A person's name is never kept. What was deleted
-  before this was added stays without a name.
+- When a course, a learning path, a team or division, a group, or a field of your own is deleted, the
+  record keeps the name it had, so you can still see what it was. A person's name is never kept.
+  What was deleted before this was added stays without a name.
 - When somebody marks a course as completed by hand, the record keeps the day and the reason they
   wrote. Both stay in the log for good, also after the completion is undone.
 - A renamed course category keeps the old and the new name.
@@ -69,6 +73,16 @@ There are four exceptions:
   of [the file of a person's data](#the-file-of-a-persons-data)
 - Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
   person's data does
+
+## Earlier versions of a lesson page
+
+Authors who can manage courses can read and restore earlier versions. Saves by one author
+within 30 minutes of the first save count as one version. Restoring always starts another.
+The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their
+pictures. A deleted course hides them until it is restored. Once it is deleted for good
+nobody can open them, and the cleanup removes them with the page.
+Versions belong to the company and stay out of personal data exports. Deleting a writer's
+account removes their name from the history.
 
 ## Find a record
 

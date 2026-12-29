@@ -12,6 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
+import { forLms } from '../_lms/page-param';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 
 export type PictureKind = BrandPictureKind;
@@ -27,6 +28,8 @@ export type BrandView = {
   theme: LearnerThemeId | null;
   /** The API gave no usable answer, so nothing here says what was picked. */
   isUnread?: true;
+  /** On only after an admin has shared the app. */
+  desktopApp?: true;
 } & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
@@ -49,9 +52,20 @@ export const viewOf = (brand: Brand): BrandView => ({
   name: brand.name,
   look: brand.look,
   theme: brand.theme,
+  ...(brand.desktopApp ? { desktopApp: true as const } : {}),
   ...(brand.icon && { iconVersion: brand.icon.version }),
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });
+
+/** The same with every picture of that LMS, also while another one is open in this browser. */
+export function viewFor(brand: Brand, lms: string | null): BrandView {
+  const view = viewOf(brand);
+  const own = BRAND_PICTURE_KINDS.map((kind) => {
+    const address = view[kind];
+    return [kind, address && forLms(address, lms)];
+  });
+  return { ...view, ...Object.fromEntries(own) };
+}
 
 export const readBrand = (context?: ApiCallContext): Promise<ApiResult<Brand>> =>
   callApi({ method: 'GET', path: '/me/brand', shape: Brand }, context);
