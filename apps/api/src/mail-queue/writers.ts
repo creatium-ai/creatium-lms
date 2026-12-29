@@ -8,8 +8,8 @@ import { type MailQueue } from './send.js';
 
 /**
  * Who writes each kind of email of the queue. A feature that adds a kind adds its writer here.
- * Without its own web address the LMS cannot put a link in an email. For those that need one that
- * counts as no mail server, so what waits is not sent months later, when the address is there again.
+ * Without its own web address the LMS cannot put a link in an email. Those that need one wait for
+ * twelve hours, as without a mail server, and are not sent months later, when the address is there.
  */
 export function queueMail(
   mailer: Mailer,

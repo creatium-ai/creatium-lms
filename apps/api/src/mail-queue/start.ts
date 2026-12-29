@@ -1,4 +1,4 @@
-import { endOverdueEmails, endRestoredEmails, noteNoMailServer } from '@open-lms/db';
+import { endOverdueEmails, endRestoredEmails, noteLinks, noteNoMailServer } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { jobSchedule } from '../jobs/track.js';
 import { sendWaiting, type MailQueue } from './send.js';
@@ -23,9 +23,10 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
   let reminderFailures = 0;
   try {
-    if (!configured || queue.needLinks) {
+    if (!configured) {
       await noteNoMailServer(queue.db);
     }
+    await noteLinks(queue.db, { kinds: Object.keys(queue.writers), needLinks: queue.needLinks });
     await endOverdue(queue);
     if (configured) {
       reminderFailures = (await queue.fill?.(queue, stopping)) ?? 0;

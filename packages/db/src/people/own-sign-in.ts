@@ -69,7 +69,8 @@ export async function recordFirstPassword<T extends { ok: boolean }>(
 
 /**
  * Two-step sign-in is turned on at the sign-in server, so the LMS learns of it afterwards. True
- * the first time an authenticator set up at `since` is seen, however many pages ask at once.
+ * the first time an authenticator set up at `since` is seen in this company, however many pages ask
+ * at once. Each company of the account records it, and one email tells of it.
  */
 export function noteTwoStepOn(db: Database, actor: SignInActor, since: Date): Promise<boolean> {
   const action = 'person.two_step_on';

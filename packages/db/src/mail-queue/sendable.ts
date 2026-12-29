@@ -3,6 +3,9 @@ import { sql } from 'drizzle-orm';
 /** What a person is told of a change to their own sign-in, one email a change. */
 export const OWN_SIGN_IN = 'own_sign_in';
 
+/** Why an email waits that needs a link, while no server has a web address for it. */
+export const NO_WEB_ADDRESS = 'NO_WEB_ADDRESS';
+
 export const GIVE_UP_AFTER_HOURS = 12;
 
 export const GIVE_UP_AT = sql`coalesce(give_up_at, now() + make_interval(hours => ${GIVE_UP_AFTER_HOURS}))`;

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { type OwnSignInAction, type Transaction } from '../audit.js';
+import { sameAccount } from '../mail-queue/account.js';
 import { OWN_SIGN_IN, type TakenEmail } from '../mail-queue/index.js';
 import { mailQueue, organisations, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -20,8 +21,33 @@ export interface OwnSignInLetter {
 }
 
 /**
+ * One account at a time, until the change is stored: it can be somebody in several companies, whose
+ * changes would not see each other. Without an account it is the person.
+ */
+const lockAccount = (tx: Transaction, userId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(
+    'own_sign_in:' || coalesce(external_id, id::text), 0)) from users where id = ${userId}`);
+
+/** Whether an email is there of this change, of `since`, that was seen in another company first. */
+async function isToldOf(
+  tx: Transaction,
+  userId: string,
+  action: OwnSignInAction,
+  since: Date,
+): Promise<boolean> {
+  const told = and(
+    sql`${mailQueue.userId} = any (${sameAccount(sql`${userId}`)})`,
+    eq(mailQueue.kind, OWN_SIGN_IN),
+    sql`split_part(${mailQueue.key}, ' ', 1) = ${action}`,
+    gte(mailQueue.createdAt, since),
+  );
+  return (await tx.select({ id: mailQueue.id }).from(mailQueue).where(told).limit(1)).length > 0;
+}
+
+/**
  * Adds the email about a change to the queue, in the transaction of the change. `since` is when it
- * took place, if that was before now. The key is random: one request id can come with two changes.
+ * took place, if that was before now. Each company of the account may see such a change, and the
+ * first one tells of it. The key is random: one request id can come with two changes.
  * In a savepoint, so that a failure here undoes neither the change nor its record.
  */
 export async function queueSignInChange(
@@ -34,9 +60,14 @@ export async function queueSignInChange(
   // Not the start of the transaction: a change that waited for another one came after it.
   const createdAt = since ?? sql`clock_timestamp()`;
   try {
-    await tx.transaction((step) =>
-      step.insert(mailQueue).values({ organisationId, userId, kind: OWN_SIGN_IN, key, createdAt }),
-    );
+    await tx.transaction(async (step) => {
+      await lockAccount(step, userId);
+      if (since && (await isToldOf(step, userId, action, since))) {
+        return;
+      }
+      const row = { organisationId, userId, kind: OWN_SIGN_IN, key, createdAt };
+      await step.insert(mailQueue).values(row);
+    });
   } catch {
     noticeFailed?.(action);
   }

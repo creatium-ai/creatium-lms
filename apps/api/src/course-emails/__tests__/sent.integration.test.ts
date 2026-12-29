@@ -154,7 +154,7 @@ it('gives up when the LMS has no web address, instead of sending it all months l
   const without = { db: world.db, log: silentLog, ...queueMail(mailer, undefined) };
   await lookAtMailQueue(without, new AbortController().signal);
   const [row] = await world.db.select().from(mailQueue);
-  expect(row).toMatchObject({ state: 'waiting', failure: 'NO_MAIL_SERVER' });
+  expect(row).toMatchObject({ state: 'waiting', failure: 'NO_WEB_ADDRESS' });
   expect(row.giveUpAt).not.toBeNull();
   expect(catcher.mails).toEqual([]);
 });

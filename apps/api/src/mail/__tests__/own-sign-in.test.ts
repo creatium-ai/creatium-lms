@@ -75,10 +75,44 @@ it.each([
   'help@elsewhere.test',
   'mailto:elsewhere',
   '//elsewhere',
+  'elsewhere.co',
+  'elsewhere.рф',
+  'elsewhere.xn--p1ai',
+  'elsewhere｡test',
+  'ｅｌｓｅｗｈｅｒｅ．ｔｅｓｔ',
+  'elsewhere.test N.V.',
+  'elsewhere 10.0.0.1',
+  'elsewhere １０．０．０．１',
+  'Elsewhere www.a',
+  'Elsewhere http://a',
+  // Signs nobody sees, and marks on a letter, do not end an address.
+  'elsewhere.\u200Btest',
+  'elsewhere.t\u00ADest',
+  'elsewhere.t\u2060\u200Dest',
+  'elsewhere.\u3164test',
+  'elsewhere.\u0301test',
+  'elsewhere.t\u0334e\u0334st',
+  'elsewhere/\u200B/a',
 ])('keeps a link-like company name out of the whole message (%s)', (name) => {
   const { subject, html, text } = ownSignInMessage(letter('person.password_changed', name));
   expect(subject + html + text).not.toMatch(/elsewhere/i);
   expect(subject).toContain("your company's learning platform");
   expect(text).toContain("your company's learning platform");
   expect(html).toContain('>your company</strong>&#39;s learning platform');
+});
+
+it.each([
+  'Fiat S.p.A.',
+  'Philips N.V.',
+  'Acme Co., Ltd.',
+  'J.P. Morgan',
+  'U.S. Steel',
+  "St. Mary's / North",
+  'Åre A.\u030AB.',
+  'モーニング娘。',
+])('keeps a company name with dots that lead nowhere (%s)', (name) => {
+  const { subject, html, text } = ownSignInMessage(letter('person.password_changed', name));
+  expect(subject).toBe(`Your password was changed for the ${name} learning platform`);
+  expect(text).toContain(`the ${name} learning platform`);
+  expect(html).toContain(`>${name.replace("'", '&#39;')}</strong> learning platform`);
 });

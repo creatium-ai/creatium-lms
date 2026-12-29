@@ -11,8 +11,11 @@ There is no switch for these emails.
 
 - **What it says**: the change, the company where they made it, and when, in UTC. It has the logo and
   colors of the company when it has an address of its own. It holds no link, password or code. A
-  company whose name could become a link, as "acme.com", is "your company" in it.
-- **One email a change, in order.** The next one waits until it is known how the one before went.
+  company whose name could become a link, as "acme.com", is "your company" in it. A name such as
+  "Acme S.p.A." stays.
+- **One email a change, in order.** The next one waits until it is known how the one before went. So
+  do those of somebody who uses the same account in several companies, whatever company each change
+  was made in.
 - **It always goes to the owner of the account**, also when they are deactivated or the company is
   closed before it is sent. Otherwise somebody who takes over an account could keep them from
   hearing of it.
@@ -20,7 +23,8 @@ There is no switch for these emails.
   change stands, and the API logs `own sign-in: notice not queued`.
 - **Two-step sign-in** is turned on at the sign-in server. Where it is required of admins, the LMS
   sends the email when it first sees the new authenticator on the person's page, within a day. The
-  time in it is that of the setup.
+  time in it is that of the setup. For an account in several companies, only the first one that sees
+  it sends an email.
 
 ## For whoever runs the server
 
@@ -46,8 +50,10 @@ go out even when thousands of reminders are ahead of it.
 - **An email may not be sent yet**, as its course is not published or the person has no invite
   that works. It is back in line about a minute after it may be sent. Its 12 hours start then. A
   reminder more than 7 UTC days past its scheduled day is skipped.
-- **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
-  Those about a sign-in have no link, and go out without `LMS_WEB_URL`.
+- **There is no mail server.** The emails wait for 12 hours as well.
+- **There is no `LMS_WEB_URL` for the links.** Course emails and reminders wait for 12 hours and then
+  have failed, whatever else goes out meanwhile. Those about a sign-in have no link, and go out. While
+  one of several API servers has the address and can send, it sends them all, and none fails for this.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
   Then they have failed, so somebody who is activated again after months gets no old news. Those about
   a sign-in go out all the same.
@@ -64,16 +70,16 @@ An email that is over is removed from the table after 90 days.
 
 The API log says how each one went, by the person's id and never with an address or a text:
 
-| Log line                     | What it means                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `email sent`                 | The mail server took it                                                                                                            |
-| `email not sent yet`         | It is tried again. [What the reason means](deploy.md#test-it)                                                                      |
-| `email refused`              | The mail server refused the address or the email. The fifth time it has failed                                                     |
-| `email may not have arrived` | The connection or the API stopped halfway, or the LMS stood still or was put back from a backup (`RESTORED`). It is not sent again |
-| `emails paused`              | All sending waits for `minutes`, because of `reason`                                                                               |
-| `email given up`             | 12 hours went by without the mail server taking it, its company is closed (`CLOSED`), or its person is deactivated (`DEACTIVATED`) |
-| `email not written`          | A fault in the LMS. It is tried again                                                                                              |
-| `mail queue not looked at`   | The database did not answer. The next look is a minute later                                                                       |
+| Log line                     | What it means                                                                                                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email sent`                 | The mail server took it                                                                                                                                                                       |
+| `email not sent yet`         | It is tried again. [What the reason means](deploy.md#test-it)                                                                                                                                 |
+| `email refused`              | The mail server refused the address or the email. The fifth time it has failed                                                                                                                |
+| `email may not have arrived` | The connection or the API stopped halfway, or the LMS stood still or was put back from a backup (`RESTORED`). It is not sent again                                                            |
+| `emails paused`              | All sending waits for `minutes`, because of `reason`                                                                                                                                          |
+| `email given up`             | 12 hours went by without the mail server taking it, there was no `LMS_WEB_URL` for so long (`NO_WEB_ADDRESS`), its company is closed (`CLOSED`), or its person is deactivated (`DEACTIVATED`) |
+| `email not written`          | A fault in the LMS. It is tried again                                                                                                                                                         |
+| `mail queue not looked at`   | The database did not answer. The next look is a minute later                                                                                                                                  |
 
 [Due date reminders](due-reminders.md) have two lines of their own.
 
@@ -88,11 +94,12 @@ Then add a writer for the kind in the same file. It is called at the moment of
 sending, reads what is true then, and answers nothing when there is nothing left to say.
 
 All that waits for one person, and is of one kind, goes into one email, except changes to a sign-in:
-each has its own (`OWN_SIGN_IN`). Only what failed before waits
-for its own next try. While one is on its way, nothing else of that kind is taken for the same person:
-what the next one says can depend on how the first one went. The writer reads what it says through `readForEmail`, as `readCourseLetter`
-does. That first puts back what may not be sent any more since the email was taken, as its course is
-not published now. The writer finds the rest by `claim`, and nothing changes in between.
+each has its own (`OWN_SIGN_IN`), and they wait for each other by account and not by person. Only
+what failed before waits for its own next try. While one is on its way, nothing else of that kind is
+taken for the same person: what the next one says can depend on how the first one went. The writer
+reads what it says through `readForEmail`, as `readCourseLetter` does. That first puts back what may
+not be sent any more since the email was taken, as its course is not published now. The writer finds
+the rest by `claim`, and nothing changes in between.
 
 A row that is over stays for 90 days, so the table is mostly those. Read it through the index of what
 can be sent (`ended_at is null and not held`), and look up what else a row needs by its key, as `sendable` does. A

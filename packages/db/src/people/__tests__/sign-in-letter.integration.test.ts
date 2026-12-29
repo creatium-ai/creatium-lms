@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auditAbout, seedSignedIn } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { endGoogleLink, linkGoogle } from '../../google-accounts.js';
@@ -8,6 +8,7 @@ import { takeEmail } from '../../mail-queue/index.js';
 import { mailQueue, organisations, users } from '../../schema.js';
 import { changeOwnSignIn, noteTwoStepOn, recordFirstPassword } from '../own-sign-in.js';
 import { readOwnSignInLetter } from '../index.js';
+import { type SignInActor } from '../sign-in-letter.js';
 
 let t: OpenTestDb;
 let organisationId: string;
@@ -43,8 +44,10 @@ it('keeps a change per save, even for the same action and request id, with no ad
 it('is written from the change that was taken, in the company where it was made', async () => {
   // The same account in another company, with an address of its own there.
   const [{ externalId }] = await t.db.select().from(users).where(eq(users.id, id));
-  await t.db.update(users).set({ externalId: null }).where(eq(users.id, id));
-  await seedSignedIn(t.db, await seedOrganisation(t.db), { externalId, email: 'x@example.test' });
+  const elsewhere = await seedOrganisation(t.db);
+  const there = await seedSignedIn(t.db, elsewhere, { externalId, email: 'x@example.test' });
+  const account = await t.db.select().from(users).where(eq(users.externalId, externalId!));
+  expect(account.map((person) => person.id).sort()).toEqual([id, there].sort());
   const company = { name: 'Our school', slug: 'our-school' };
   await t.db.update(organisations).set(company).where(eq(organisations.id, organisationId));
   await password();
@@ -83,6 +86,42 @@ it('tells of it once when the clock of the sign-in server is ahead', async () =>
   const note = () => noteTwoStepOn(t.db, owner(), since);
   expect([await note(), await note()]).toEqual([true, false]);
   expect(await rows()).toHaveLength(1);
+});
+
+describe('for an account that is somebody in two companies', () => {
+  const since = new Date(Date.now() - 3_600_000);
+  let there: SignInActor;
+  beforeEach(async () => {
+    const elsewhere = await seedOrganisation(t.db);
+    const [{ externalId }] = await t.db.select().from(users).where(eq(users.id, id));
+    const other = await seedSignedIn(t.db, elsewhere, { externalId, email: 'x@example.test' });
+    there = { id: other, organisationId: elsewhere, requestId: 'another-request' };
+  });
+
+  it('tells of one authenticator once, and keeps the record in both', async () => {
+    expect(await noteTwoStepOn(t.db, owner(), since)).toBe(true);
+    expect(await noteTwoStepOn(t.db, there, since)).toBe(true);
+    expect(await rows()).toMatchObject([{ organisationId, createdAt: since }]);
+    for (const person of [id, there.id]) {
+      expect(await auditAbout(t.db, person)).toMatchObject([{ action: 'person.two_step_on' }]);
+    }
+  });
+
+  it('tells of the next authenticator, and of one on another account', async () => {
+    await noteTwoStepOn(t.db, owner(), since);
+    await noteTwoStepOn(t.db, there, new Date(since.getTime() + 1));
+    const other = await seedSignedIn(t.db, organisationId);
+    await noteTwoStepOn(t.db, { ...owner(), id: other }, since);
+    expect((await rows()).map(({ userId }) => userId).sort()).toEqual([id, there.id, other].sort());
+  });
+
+  it('still tells of it when the email of the first company could not be queued', async () => {
+    await noteTwoStepOn(t.db, owner(), since);
+    await t.db.delete(mailQueue);
+    await password();
+    await noteTwoStepOn(t.db, there, since);
+    expect((await rows()).map(({ userId }) => userId).sort()).toEqual([id, there.id].sort());
+  });
 });
 
 it('queues a Google disconnect only once', async () => {

@@ -20,7 +20,7 @@ export interface MailQueue {
   mailer: Mailer;
   /** Who writes each kind of email. The kinds not in here are left in the queue. */
   writers: Readonly<Record<string, WriteEmail>>;
-  /** Kinds that need a link, when the LMS has no web address. They wait as without a mail server. */
+  /** Kinds that need a link, when the LMS has no web address. They wait for it. */
   needLinks?: readonly string[];
   /** Adds due mail before sending, logging failures and returning their count. */
   fill?: (queue: Pick<MailQueue, 'db' | 'log'>, stopping: AbortSignal) => Promise<number | void>;

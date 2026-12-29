@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { sameAccount } from './account.js';
 import { lockTurn } from './pause.js';
 import { GIVE_UP_AT, mayBeTold, OWN_SIGN_IN, sendable } from './sendable.js';
 
@@ -49,13 +50,16 @@ function shuffled(kinds: readonly string[]): string[] {
 /**
  * Whether another email of that kind is on its way to the person of the row `q`. The next one waits
  * until it is known how that went, as what it says can depend on it. A change to a sign-in also
- * waits for each earlier one, so that they arrive in order. Right only under the lock of the turn.
+ * waits for each earlier one, so that they arrive in order. It is about the account, so those that
+ * were made in another company count too. Right only under the lock of the turn.
  * Looked up by the person, for the reason `sendable` gives.
  */
-const MUST_WAIT = sql`coalesce((select true from mail_queue m where m.user_id = q.user_id
-  and m.kind = q.kind and (m.state = 'sending' or (q.kind = ${OWN_SIGN_IN}
-    and m.ended_at is null and (m.created_at, m.id) < (q.created_at, q.id)))
-  limit 1), false)`;
+const MUST_WAIT = sql`coalesce(case when q.kind = ${OWN_SIGN_IN}
+  then (select true from mail_queue m where m.user_id = any (${sameAccount(sql`q.user_id`)})
+    and m.kind = q.kind and m.ended_at is null
+    and (m.state = 'sending' or (m.created_at, m.id) < (q.created_at, q.id)) limit 1)
+  else (select true from mail_queue m where m.user_id = q.user_id
+    and m.kind = q.kind and m.state = 'sending' limit 1) end, false)`;
 
 /**
  * Sort the turns first so the search can stop at the first match. Within each kind the index

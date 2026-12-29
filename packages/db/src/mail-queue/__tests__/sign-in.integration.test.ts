@@ -93,6 +93,33 @@ it('keeps a change behind an earlier one that is not due yet, and holds up nobod
   expect(await take()).toMatchObject({ userId: other });
 });
 
+it('keeps the changes to one account in order, also those made in another company', async () => {
+  const externalId = 'one-account';
+  const [here, there] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
+  const active = { status: 'active', externalId } as const;
+  const place = { organisationId: here, userId: await seedPerson(t.db, here, active) };
+  const elsewhere = { organisationId: there, userId: await seedPerson(t.db, there, active) };
+  await queue('first', { ...place, createdAt: new Date(1) });
+  await emailFailed(t.db, (await take())!, { is: 'later', failure: 'ETIMEDOUT' });
+  await queue('second', { ...elsewhere, createdAt: new Date(2) });
+  // Somebody who never signed in has no account to share.
+  await queue('other');
+  expect(await keys((await take())!)).toEqual(['other']);
+  expect(await take()).toBeUndefined();
+  // Only a change to the sign-in is about the account.
+  await queue('course', { ...elsewhere, kind: 'course_assigned' });
+  expect(await takeEmail(t.db, { kinds: ['course_assigned'] })).toBeDefined();
+  await t.db
+    .update(mailQueue)
+    .set({ sendAt: new Date(0) })
+    .where(eq(mailQueue.key, 'first'));
+  const retry = (await take())!;
+  expect(await keys(retry)).toEqual(['first']);
+  expect(await take()).toBeUndefined();
+  await emailSent(t.db, retry);
+  expect(await keys((await take())!)).toEqual(['second']);
+});
+
 // Else whoever takes over an account could keep its owner from hearing of it.
 it.each(['deactivated', 'closed'])(
   'still goes out when %s long ago, unlike others',

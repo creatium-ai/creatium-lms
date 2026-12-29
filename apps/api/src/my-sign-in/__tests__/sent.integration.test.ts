@@ -108,7 +108,7 @@ it('sends a password addition without a web address and leaves reminders waiting
   expect(mailer.sent[0].subject).toContain(w.orgName);
   expect(mailer.sent[0].html).not.toMatch(/<img|href=/i);
   const reminders = await rows().where(eq(mailQueue.kind, COURSE_DUE));
-  expect(reminders).toMatchObject([{ state: 'waiting', tries: 0, failure: 'NO_MAIL_SERVER' }]);
+  expect(reminders).toMatchObject([{ state: 'waiting', tries: 0, failure: 'NO_WEB_ADDRESS' }]);
 });
 
 it('still warns the owner who was deactivated before it went out', async () => {
