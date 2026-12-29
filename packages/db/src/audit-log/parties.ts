@@ -3,7 +3,9 @@ import { type Transaction } from '../audit.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import * as schema from '../schema.js';
 import { keptNames } from './kept-names.js';
-import { type AuditPartyRecord, type AuditPartyStatus } from './types.js';
+import { type Lookup, type Named } from './lookup.js';
+import { type AuditPartyRecord } from './types.js';
+import { uploadsOf } from './uploads.js';
 import { type PartyKey } from './within.js';
 
 const {
@@ -13,6 +15,7 @@ const {
   courses,
   groupRoleMappings,
   groups,
+  lessonFiles,
   jobRoles,
   libraryItems,
   ltiPlatformKeys,
@@ -26,16 +29,6 @@ const {
   users,
   videos,
 } = schema;
-
-interface Named {
-  name: string | null;
-  status: AuditPartyStatus;
-}
-type Lookup = (
-  tx: Transaction,
-  organisationId: string,
-  ids: string[],
-) => Promise<[string, Named][]>;
 
 const people: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
@@ -82,17 +75,6 @@ const titlesOf =
       .where(and(eq(owner, organisationId), inArray(id, ids)));
     return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
   };
-
-const videosNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: videos.id, fileName: videos.fileName, state: videos.state })
-    .from(videos)
-    .where(and(eq(videos.organisationId, organisationId), inArray(videos.id, ids)));
-  return rows.map((row) => [
-    row.id,
-    { name: row.fileName, status: row.state === 'deleting' ? 'deleted' : 'active' },
-  ]);
-};
 
 const tokens: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
@@ -169,7 +151,8 @@ const LOOKUPS = new Map<string, Lookup>([
   ['group_role_mapping', mappings],
   ['course', coursesNamed],
   ['learning_path', titlesOf(learningPaths)],
-  ['video', videosNamed],
+  ['video', uploadsOf(videos)],
+  ['lesson_file', uploadsOf(lessonFiles)],
   ['library_item', titlesOf(libraryItems)],
   ['scim_token', tokens],
   ['lti_tool', tools],

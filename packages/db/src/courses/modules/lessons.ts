@@ -5,7 +5,8 @@ import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
-import { itemsWhere, itemTitle, type PlaceRefusal, uploaded } from './packages.js';
+import { itemTitle, type PlaceRefusal, uploaded } from './packages.js';
+import { itemsWhere } from './room.js';
 import { holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 

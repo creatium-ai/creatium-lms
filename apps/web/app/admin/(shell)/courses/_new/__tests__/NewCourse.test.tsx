@@ -7,7 +7,7 @@ import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
 import { aCourse, anAddedPackage } from '../../../../../../test/courses';
 import { seenFormOf } from '../../_form/seen-form';
-import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
+import { aFilm, anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
   changeCourseAction,
@@ -24,7 +24,7 @@ import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
-import { NEW_EDIT } from '../../_modules/edit';
+import { editOf, NEW_EDIT, withChange } from '../../_modules/edit';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
@@ -51,6 +51,12 @@ vi.mock('next/navigation', () => ({
         () => window.location.search,
       ),
     ),
+}));
+const PAGE_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
+vi.mock('../../_write/pages-client', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../_write/pages-client')),
+  PAGE_CALLS: calls,
 }));
 const wait = vi.hoisted(() => ({ ms: 0 }));
 vi.mock('../../../../_ui/double-tap', () => ({
@@ -150,7 +156,7 @@ const openDialog = async (tile: RegExp) => {
 };
 
 async function addPage(address = PAGE): Promise<void> {
-  await openDialog(/^Web page or PDF/);
+  await openDialog(/^Web page/);
   fill('Link', address);
   await press(ADD_LABEL.link);
   await press(EDITOR_COPY.done);
@@ -331,7 +337,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(11);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {
@@ -346,14 +352,29 @@ describe('a new course with nothing in it', () => {
 
   it('has focus on its first card after a page that was left without a word', async () => {
     await toContent();
-    await press(/^Web page/);
-    await userEvent.click(inDialog(ADD_COPY.back));
-    await userEvent.click(inDialog(/^Page/));
+    await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(title()).toBe(FIRST_COPY.title);
     expect(document.activeElement).toBe(button(/^Video/));
+  }, 60_000);
+
+  it('starts with a page that is written at once, and saves it with the course', async () => {
+    calls.add.mockResolvedValue({ ok: true, data: { id: PAGE_ID, revision: 1 } });
+    await toContent();
+    await press(FIRST_COPY.write);
+    const writer = { name: WRITE_COPY.screen };
+    await screen.findByRole('dialog', writer, { timeout: 30_000 });
+    const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
+    await userEvent.type(name, 'Before the call');
+    await press(WRITE_COPY.done);
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(title()).toBe('Price talk');
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };
+    expect(saved()).toMatchObject([{ modules: [{ items: [item] }] }]);
   }, 60_000);
 
   it('shows its modules once a lesson is in, with the dialog open for the next', async () => {
@@ -623,6 +644,29 @@ describe('saving a new course', () => {
     expect(again).toBe(first);
     expect(findUnansweredAction).not.toHaveBeenCalled();
     expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('can be made again after someone deleted the draft, and says which videos went with it', async () => {
+    const items = [anItem(1, 'Why price comes up'), anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const edit = withChange(editOf(theModules({ courseId: ID, modules })), {
+      do: 'rename_module',
+      key: moduleId(1),
+      title: 'First steps',
+    });
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID });
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    const sent = saved().at(-1) as SaveModulesBody;
+    expect(sent.modules).toMatchObject([
+      { title: 'First steps', items: [{ title: 'Why price comes up' }] },
+    ]);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 

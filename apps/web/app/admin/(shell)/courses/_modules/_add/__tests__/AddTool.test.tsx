@@ -27,7 +27,7 @@ const QUIZ = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const LINK = 'https://coach.example.org/call';
 const OTHER_LINK = 'https://quiz.example.org/prices';
 const SETTINGS = '/admin/settings/outside-tools';
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 let latest: Draft = [];
 
 function Held({ start, inOrder }: { start: Draft; inOrder?: boolean }) {

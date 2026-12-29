@@ -27,6 +27,7 @@ export * from './courses/index.js';
 export * from './db-fault.js';
 export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
+export * from './lesson-files/index.js';
 export * from './lesson-search/index.js';
 export * from './videos/index.js';
 export * from './first-admin.js';
@@ -145,3 +146,4 @@ export async function ping(db: Db): Promise<boolean> {
 }
 export * from './lti/index.js';
 export * from './overview/index.js';
+export * from './background-jobs/index.js';

@@ -3,6 +3,7 @@ import { Role, ROLES } from './access.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { PersonInvite } from './invites.js';
+import { OwnValue, OwnValueChanges, OwnValuesSeen } from './own-values.js';
 import { searchText } from './search-text.js';
 
 export const PERSON_STATUSES = ['invited', 'active', 'deactivated'] as const;
@@ -51,12 +52,20 @@ export const PersonChangesBody = z
   .strictObject({
     email: Email.optional(),
     displayName: DisplayName.optional(),
-    /** The email the sender saw. A change is refused (409) when someone else gave another since. */
-    was: z.strictObject({ email: z.string().trim().toLowerCase().optional() }).optional(),
+    /** Values of the company's own fields. A field that is left out keeps what it has. */
+    ownFields: OwnValueChanges.optional(),
+    /** What the sender saw. A change is refused (409) when someone else gave another since. */
+    was: z
+      .strictObject({
+        email: z.string().trim().toLowerCase().optional(),
+        ownFields: OwnValuesSeen.optional(),
+      })
+      .optional(),
   })
-  .refine((changes) => changes.email !== undefined || changes.displayName !== undefined, {
-    message: 'Give a display name or an email to change',
-  });
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Give something to change',
+  );
 export type PersonChangesBody = z.infer<typeof PersonChangesBody>;
 
 /** What a person may change about themselves. Strict, so an id, an email or a role is refused. */
@@ -145,6 +154,11 @@ export const Person = z.object({
   learning: PersonLearning.nullable().optional(),
   /** Where one person is read. Left out of the answer to a change, and by an older API. */
   teams: PersonTeams.optional(),
+  /**
+   * What they have in the company's own fields, where one person is read or changed. Left out when
+   * there is no field the caller may see, and by an older API.
+   */
+  ownFields: z.array(OwnValue).optional(),
 });
 export type Person = z.infer<typeof Person>;
 

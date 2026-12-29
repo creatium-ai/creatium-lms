@@ -11,6 +11,7 @@ import {
   valuesOf,
   type FieldErrors,
   type FormCheck,
+  type FormRules,
   type FormValues,
 } from '../_form/course-form';
 import type { ShownContent } from '../../../../_api/course-shape';
@@ -24,7 +25,7 @@ import {
   type LinkValues,
 } from '../_form/link-shown';
 import { pageError } from '../_form/video-page';
-import { changedTo, oneLine, type DraftItem } from './draft';
+import { changedTo, isUploadedVideo, oneLine, type DraftItem } from './draft';
 import { ITEM_ERRORS } from './editor-copy';
 
 export type ItemCheck = { ok: true; item: DraftItem } | { ok: false; errors: FieldErrors };
@@ -49,6 +50,13 @@ export const itemValues = (item: DraftItem | null): ItemValues => ({
 /** Whether the form can change what the item opens. A package or a file changes by an upload. */
 export const hasAddress = ({ content }: DraftItem): boolean =>
   content.kind === 'link' || (content.kind === 'video' && content.url !== null);
+
+/**
+ * Whether it plays an uploaded video, of which the form asks how much is to be watched. One just
+ * picked from the library is copied as it is there, so it is asked once that is saved.
+ */
+export const hasFile = ({ content, libraryItemId }: DraftItem): boolean =>
+  isUploadedVideo(content) && libraryItemId === undefined;
 
 /** Its title, or its address where none is given and it has one. */
 function titleOf({ title, url }: FormValues, hasNone: boolean): string {
@@ -84,13 +92,26 @@ function errorsOf(checked: FormCheck, values: ItemValues, was: DraftItem | null)
 }
 
 /** What the form asks for: a page or a video. Nothing where that is not part of it. */
-function typedIn({ content }: CreateCourseBody, values: ItemValues): ShownContent | undefined {
+function typedIn(
+  { content }: CreateCourseBody,
+  values: ItemValues,
+  was: DraftItem | null,
+): ShownContent | undefined {
   if (content?.kind === 'video') {
+    if (was && isUploadedVideo(was.content)) {
+      return { ...was.content, completionPercent: content.completionPercent };
+    }
     return { ...content, url: content.url ?? null, file: null };
   }
   return content?.kind === 'link'
     ? { ...content, ...linkShownOf(values), completionRule: ruleOf(values) }
     : undefined;
+}
+
+/** Of an uploaded video only the share to watch is asked, and of a package or a page nothing. */
+function rulesOf(was: DraftItem | null): FormRules {
+  const keepsFile = was !== null && hasFile(was);
+  return { keepsFile, contentFixed: was !== null && !hasAddress(was) && !keepsFile };
 }
 
 /** An item as typed: a new one, or what an item becomes. */
@@ -99,9 +120,9 @@ export function checkItem(values: ItemValues, was: DraftItem | null, key: string
   const title = titleOf(values, isFixed(was));
   const { activity: _activity, openIn: _openIn, mayRecord: _mayRecord, ...form } = values;
   const course = { ...form, title, description: '', objectives: '', category: '' };
-  const checked = checkForm(course, { contentFixed: isFixed(was) });
+  const checked = checkForm(course, rulesOf(was));
   const errors = errorsOf(checked, values, was);
-  const content = checked.ok ? (typedIn(checked.body, values) ?? was?.content) : null;
+  const content = checked.ok ? (typedIn(checked.body, values, was) ?? was?.content) : null;
   if (!content || Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }

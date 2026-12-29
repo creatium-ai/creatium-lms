@@ -1,12 +1,52 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 
-/**
- * Who may watch, written once for granting, for every range request and for the captions. A finished
- * attempt may watch again: rewatching is allowed, only reports stop counting.
- */
-export const WATCHABLE = sql`e.removed_at is null and ${stillOpen()}
-  and c.id = e.course_id and c.published and c.kind = 'video'
+// Written once for granting, for every range request and for the captions. A finished attempt may
+// watch again: rewatching is allowed, only reports stop counting.
+const MAY_LEARN = sql`e.removed_at is null and ${stillOpen()}
+  and c.id = e.course_id and c.published
   and u.id = e.user_id and u.organisation_id = e.organisation_id and u.status = 'active'
   and exists (select 1 from organisations o where o.id = e.organisation_id and o.closed_at is null)
-  and v.id = c.video_id and v.state = 'ready'`;
+  and v.state = 'ready'`;
+
+/**
+ * Whether lesson `i` of course `c` still waits for another: the rule of `opensAfterIn`, held to the
+ * same table of cases. What was started stays open; else no lesson before it may be left to do.
+ */
+const WAITS = sql`(c.in_order
+  and not exists (select 1 from attempts mine where mine.enrolment_id = e.id and mine.item_id = i.id)
+  and exists (select 1 from course_items b
+    join course_modules bm on bm.id = b.module_id
+    join course_modules im on im.id = i.module_id
+    where b.course_id = c.id and b.removed_at is null
+      and (bm.position, b.position) < (im.position, i.position)
+      and not exists (select 1 from attempts done where done.enrolment_id = e.id
+        and done.item_id = b.id and done.completed_at is not null)))`;
+
+/**
+ * The one file that attempt `a` plays: its item's while that is in the course, or its course's when
+ * it is at the course. What was started stays open, so no order is asked for.
+ */
+export const FILE_OF_ATTEMPT = sql`(case when a.item_id is null then c.video_id
+  else (select i.video_id from course_items i
+    where i.id = a.item_id and i.course_id = c.id and i.removed_at is null) end)`;
+
+/** Who may watch video `v` by their attempt. */
+export const WATCHABLE_IN_ATTEMPT = sql`${MAY_LEARN} and v.id = ${FILE_OF_ATTEMPT}`;
+
+/** Who may watch video `v` as the whole of course `c`. */
+export const WATCHABLE_IN_COURSE = sql`${MAY_LEARN} and v.id = c.video_id`;
+
+/**
+ * Who may watch video `v` in an item, once that is open to them. A course without modules is one
+ * item under its own id.
+ */
+export const watchableInItem = (itemId: SQL): SQL => sql`${MAY_LEARN}
+  and v.id = (case when c.has_modules then (select i.video_id from course_items i
+      where i.id = ${itemId} and i.course_id = c.id and i.removed_at is null and not ${WAITS})
+    when c.id = ${itemId} then c.video_id end)`;
+
+/** Who may watch video `v` anywhere in course `c`, for what belongs to the file itself. */
+export const WATCHABLE = sql`${MAY_LEARN} and (v.id = c.video_id or exists (
+  select 1 from course_items i
+  where i.course_id = c.id and i.video_id = v.id and i.removed_at is null and not ${WAITS}))`;
