@@ -18,7 +18,7 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
-import { toLinkShown } from './link-shown.js';
+import { toLinkShown, toolContent } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -81,10 +81,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null };
-
-const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
-  toolId ? { kind: 'lti', toolId, url } : null;
+  LinkShown & { pageId?: string | null; skillIds?: string[] };
 
 const launchedContent = (
   kind: 'coach' | 'roleplay',
@@ -98,7 +95,7 @@ function contentAt(
   course: ContentColumns,
 ): CourseContent | null {
   if (kind === 'lti') {
-    return toolContent(course.ltiToolId, url);
+    return toolContent(course, url);
   }
   if (kind !== 'link') {
     return launchedContent(kind, course.launchTargetId, url);

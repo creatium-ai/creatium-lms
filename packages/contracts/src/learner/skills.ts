@@ -18,8 +18,19 @@ export const SkillNameBody = z.strictObject({
     .refine((name) => !/[\p{Cc}\u2028\u2029]/u.test(name))
     .refine(canBeSeen, NOT_SEEN),
 });
+export const AssessmentSkillList = z.object({
+  items: z.array(Skill.pick({ id: true, name: true })),
+  nextCursor: z.string().nullable(),
+});
+export type AssessmentSkillList = z.infer<typeof AssessmentSkillList>;
+
 export const SkillList = z.object({
-  items: z.array(Skill.extend({ titleCount: z.number().int().nonnegative() })),
+  items: z.array(
+    Skill.extend({
+      titleCount: z.number().int().nonnegative(),
+      assessmentCount: z.number().int().nonnegative(),
+    }),
+  ),
   nextCursor: z.string().nullable(),
 });
 export type SkillList = z.infer<typeof SkillList>;

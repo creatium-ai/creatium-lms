@@ -113,6 +113,7 @@ async function changeItem(tx: Transaction, place: PackagePlace, itemId: string):
     .update(courseItems)
     .set({ ...uploaded(kind), pageId, libraryItemId: null })
     .where(mine);
+  await tx.delete(schema.assessmentSkills).where(eq(schema.assessmentSkills.courseItemId, itemId));
   return itemId;
 }
 

@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
 import { notInLibrary, toolRefused, toolsOff } from '../../_copy/reasons';
+import { contentFailure } from '../../_modules/content-copy';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -36,6 +37,16 @@ describe('saving the modules', () => {
     expect(saveModules).not.toHaveBeenCalled();
   });
 
+  it('asks the author to check skills when a selected skill was removed', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['skillIds'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'no_such_skill');
+    expect(contentFailure(result, false)).toBe(
+      'A skill was removed. Check the skills and save again.',
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it('names the item that the library no longer offers', async () => {
     const path = 'modules.0.items.1.libraryItemId';
     vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_in_library', path });
@@ -45,7 +56,9 @@ describe('saving the modules', () => {
     expect(result).toEqual({ kind: 'not_in_library', title: 'Old talk' });
     expect(notInLibrary('Old talk')).toContain('“Old talk” is no longer in the library');
   });
+});
 
+describe('saving lessons that open outside tools', () => {
   it.each([
     ['content.toolId', { content: { kind: 'lti', toolId: COURSE_ID } }],
     ['content.url', { content: { kind: 'lti', toolId: COURSE_ID, url: 'http://t.example/' } }],
@@ -76,7 +89,9 @@ describe('saving the modules', () => {
     });
     expect(toolsOff('First call')).toContain('“First call”');
   });
+});
 
+describe('saving after someone else changed the course', () => {
   it.each(['modules_changed', 'published_meanwhile'] as const)(
     'passes on %s, and drops nothing',
     async (kind) => {

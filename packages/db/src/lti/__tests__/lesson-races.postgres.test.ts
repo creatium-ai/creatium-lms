@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { finishedAt, hideItem, saveItems } from '../../__tests__/course-item-seeds.js';
 import {
@@ -9,10 +9,17 @@ import {
 } from '../../__tests__/lti-lesson-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
-import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
+import { seedOrganisation, seedSkill, type TestDb } from '../../__tests__/test-db.js';
 import { launchItem } from '../../courses/items/launch.js';
 import { confirmCompletion } from '../../courses/progress.js';
-import { attempts, ltiResults } from '../../schema.js';
+import {
+  assessmentSkills,
+  attempts,
+  courseItems,
+  learnerSkillLevels,
+  ltiResults,
+  skills,
+} from '../../schema.js';
 import { recordLtiScore, type ScoreRecord } from '../scores.js';
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
@@ -130,5 +137,43 @@ describe.skipIf(!url)('a score of a lesson at the same moment', { timeout: 120_0
     expect(await sent).toBe('no_line_item');
     const [row] = await db.select().from(attempts).where(eq(attempts.id, started.attemptId));
     expect(row.completedAt).toBeNull();
+  });
+
+  it('waits for a skill that is being deleted, then keeps the score and the other level', async () => {
+    const learner = await seedToolLessons(db, org);
+    const [courseItemId] = learner.items;
+    const going = await seedSkill(db, org);
+    const staying = await seedSkill(db, org);
+    await db
+      .update(courseItems)
+      .set({ activity: 'assessment' })
+      .where(inArray(courseItems.id, learner.items));
+    await db
+      .insert(assessmentSkills)
+      .values([going, staying].map((skillId) => ({ organisationId: org, courseItemId, skillId })));
+    const started = await startedLesson(db, learner, courseItemId);
+    let sent: Promise<string> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.delete(skills).where(eq(skills.id, going));
+      sent = send(learner, scoreFor(started));
+      // Awaited after the commit: until then a refusal has nobody to tell.
+      sent.catch(() => undefined);
+      await expect
+        .poll(async () => {
+          const waiting = await pg.pool.query(
+            "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+          );
+          return waiting.rowCount;
+        })
+        .toBe(1);
+    });
+    expect(await sent).toBe('recorded');
+    const kept = await db.select().from(ltiResults).where(eq(ltiResults.userId, learner.userId));
+    expect(kept).toHaveLength(1);
+    const levels = await db
+      .select({ skillId: learnerSkillLevels.skillId })
+      .from(learnerSkillLevels)
+      .where(eq(learnerSkillLevels.userId, learner.userId));
+    expect(levels).toEqual([{ skillId: staying }]);
   });
 });

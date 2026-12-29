@@ -7,7 +7,7 @@ import { ltiTools } from './lti-tools.js';
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
 export const LINK_OPENINGS = ['tab', 'frame'] as const;
 
-/** Only a link that is an item has these. Without an activity it is a web page. */
+/** A tool may be an assessment. A link without an activity is a web page. */
 export const linkShownColumns = () => ({
   activity: text('activity', { enum: LINK_ACTIVITIES }),
   openIn: text('open_in', { enum: LINK_OPENINGS }).notNull().default('tab'),
@@ -96,7 +96,8 @@ export const contentChecks = (table: string, t: ContentColumns) => [
   ),
   check(
     `${table}_activity_fits_kind`,
-    sql`${t.activity} is null or (${t.kind} = 'link'
+    sql`${t.activity} is null or (${t.kind} = 'lti' and ${t.activity} = 'assessment')
+      or (${t.kind} = 'link'
       and ${t.activity} in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))`,
   ),
   check(
