@@ -1,0 +1,19 @@
+import { expect, it } from 'vitest';
+import { JobPage, SaveJobTargets, SetJobTitle } from '../job-targets.js';
+const skillId = crypto.randomUUID();
+const target = { skillId, targetLevel: 3 };
+it('requires a unique bounded snapshot and replacement', () => {
+  const parse = (targets: unknown) => SaveJobTargets.safeParse({ targets, expected: [] }).success;
+  expect(parse([])).toBe(true);
+  expect(parse([target])).toBe(true);
+  for (const targetLevel of [0, 6, 1.5, '3']) {
+    expect(parse([{ skillId, targetLevel }])).toBe(false);
+  }
+  expect(parse([target, { ...target, skillId: skillId.toUpperCase() }])).toBe(false);
+  expect(
+    parse(Array.from({ length: 101 }, () => ({ ...target, skillId: crypto.randomUUID() }))),
+  ).toBe(false);
+  expect(SaveJobTargets.safeParse({ targets: [] }).success).toBe(false);
+  expect(SetJobTitle.safeParse({ jobRoleId: null, level: 4 }).success).toBe(false);
+  expect(JobPage.safeParse({ limit: 101 }).success).toBe(false);
+});

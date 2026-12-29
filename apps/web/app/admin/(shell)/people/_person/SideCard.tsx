@@ -3,6 +3,7 @@
 import type { Person } from '@open-lms/contracts';
 import { useState, type JSX } from 'react';
 import { AccountCard, StatusSection } from './AccountSection';
+import { JobTitle, type JobView } from './JobTitle';
 import { GroupsSection } from './GroupsSection';
 import * as L from './layout';
 import type { PersonGroupsView } from './person-groups';
@@ -20,6 +21,7 @@ export interface SideCardProps {
   changes: PersonChanges;
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
+  job?: JobView;
 }
 
 /** Whether the role switches are open, and whether the last answer came while they were not. */
@@ -41,6 +43,13 @@ export function SideCard(props: SideCardProps): JSX.Element {
   return (
     <L.SideColumn>
       <L.Side>
+        {props.job && (
+          <JobTitle
+            id={person.id}
+            job={props.job}
+            manage={viewer.permissions.includes('org.manage')}
+          />
+        )}
         <RolesSection
           {...{ person, changes, unseen, teamRoles }}
           onChange={canManage ? show : null}

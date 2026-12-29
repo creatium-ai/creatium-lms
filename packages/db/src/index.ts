@@ -54,6 +54,8 @@ export * from './scim-tokens.js';
 export * from './setup.js';
 export * from './org-tree-change.js';
 export * from './job-roles.js';
+export * from './job-read.js';
+export * from './job-write.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first
 // asks whether the actor may change the person. The unchecked functions stay in the package.
 export {

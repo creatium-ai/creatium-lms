@@ -6,8 +6,8 @@ import { PageStack } from '../../../_ui/parts';
 import { INTRO } from '../_copy/org-tree';
 import type { Answer } from '../_data/answer';
 import type { UnitPage } from '../_data/unit-page';
-import { JobRoles } from '../_parts/JobRoles';
-import { Skills } from '../_parts/Skills';
+import { usePathname } from 'next/navigation';
+import { TeamTabs } from '../_parts/TeamTabs';
 import { AddUnit } from '../_unit/AddUnit';
 import { UnitLoading } from '../_unit/UnitLoading';
 import { Page, Panes } from './styles';
@@ -27,9 +27,8 @@ function Panels({ header, children }: PanelsProps): JSX.Element {
       <div data-part="tree">
         <PageStack>
           {header}
+          {canManage && <TeamTabs current="teams" />}
           <TreePanel />
-          {canManage && <JobRoles />}
-          {canManage && <Skills />}
         </PageStack>
       </div>
       <div data-part="unit">{opening ? <UnitLoading /> : children}</div>
@@ -47,6 +46,9 @@ interface OrgScreenProps {
 
 /** The Teams section: the list of divisions and teams, or the page of the one chosen. */
 export function OrgScreen({ title, first, canManage, children }: OrgScreenProps): JSX.Element {
+  if (usePathname()?.startsWith('/admin/organisation/')) {
+    return <>{children}</>;
+  }
   return (
     <TreeProvider first={first} canManage={canManage}>
       <Page>

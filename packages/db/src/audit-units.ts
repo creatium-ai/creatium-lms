@@ -9,6 +9,8 @@ type InUnit = { unitId: string };
 export interface UnitAuditDetails {
   'job_role.created': Record<string, never>;
   'job_role.renamed': Record<string, never>;
+  'job_role.targets_updated': Record<string, never>;
+  'person.job_title_changed': Record<string, never>;
   'unit.created': Record<string, never>;
   'unit.updated': UnitChange;
   'unit.deleted': Deleted;
@@ -25,6 +27,8 @@ export const UNIT_DETAILS: {
 } = {
   'job_role.created': none,
   'job_role.renamed': none,
+  'job_role.targets_updated': none,
+  'person.job_title_changed': none,
   'unit.created': none,
   'unit.updated': (given) => ({
     changed: given.changed.map((field) => oneOf(UNIT_FIELDS, field, 'a changed field')),
@@ -37,6 +41,8 @@ export const UNIT_DETAILS: {
 export const UNIT_TARGETS: Record<keyof UnitAuditDetails, string> = {
   'job_role.created': 'job_role',
   'job_role.renamed': 'job_role',
+  'job_role.targets_updated': 'job_role',
+  'person.job_title_changed': 'person',
   'unit.created': 'unit',
   'unit.updated': 'unit',
   'unit.deleted': 'unit',
