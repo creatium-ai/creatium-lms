@@ -9,6 +9,7 @@ import { readPersonData } from '../../person-data/read.js';
 import { changeOwnField, createOwnField } from '../change.js';
 import { deleteOwnField } from '../delete.js';
 import { type OwnFieldRow, type OwnFieldRules } from '../types.js';
+import { holdersOf, useOfField } from '../use.js';
 import { ownValuesOf } from '../values-read.js';
 import { newField } from './seeds.js';
 
@@ -193,23 +194,44 @@ describe.skipIf(!url)(`${PEOPLE} people with 20 fields each`, { timeout: 240_000
     expect(read).toBe(PEOPLE * RULES.limit);
   });
 
-  it('changes a field that everybody has', async () => {
+  it('counts, renames a choice and deletes for everybody', async () => {
+    const { organisationId } = person;
     const list = fields.find(({ kind }) => kind === 'choice') as OwnFieldRow;
+    const use = await timed('people with a value counted, by choice', LIMIT_MS.all, () =>
+      useOfField(db, organisationId, list.id),
+    );
+    expect(use?.people).toBe(PEOPLE);
+    expect(use?.options.map(({ people }) => people)).toEqual(Array(5).fill(PEOPLE / 5));
     const [first, ...rest] = list.options;
     const options = [{ ...first, name: 'Field sales' }, ...rest];
     const renamed = await timed('a choice renamed', LIMIT_MS.one, () =>
       changeOwnField(db, actor, list.id, { revision: 0, options }, RULES),
     );
     expect(renamed).toMatchObject({ ok: true });
-    const kept = await timed('a deletion refused', LIMIT_MS.one, () =>
-      deleteOwnField(db, actor, list.id, 1),
+    const asked = { revision: 1, options: options.slice(1) };
+    const refused = await timed(`asked who has a choice, ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
+      changeOwnField(db, actor, list.id, asked, RULES),
     );
-    expect(kept).toMatchObject({ refused: 'in_use', inUse: [{ people: PEOPLE }] });
+    const seenPeopleHash = refused.ok ? undefined : (refused.lost?.peopleHash ?? undefined);
+    const without = { ...asked, seenPeopleHash };
+    const taken = await timed(`a choice taken from ${PEOPLE / 5} people`, LIMIT_MS.all, () =>
+      changeOwnField(db, actor, list.id, without, RULES),
+    );
+    expect(taken).toMatchObject({ ok: true });
     const off = { revision: 0, isUnique: false } as const;
     const open = await timed('a field no longer unique', LIMIT_MS.all, () =>
       changeOwnField(db, actor, fields[0].id, off, RULES),
     );
     expect(open).toMatchObject({ ok: true });
+    const held = await timed(`what stands for ${PEOPLE} people`, LIMIT_MS.all, () =>
+      holdersOf(db, fields[0].id),
+    );
+    expect(held.people).toBe(PEOPLE);
+    const seen = { revision: 1, peopleHash: held.peopleHash ?? undefined };
+    const gone = await timed('a field deleted with its values', LIMIT_MS.all, () =>
+      deleteOwnField(db, actor, fields[0].id, seen),
+    );
+    expect(gone).toEqual({ ok: true });
   });
 
   // Every index costs room and time with each save, so one that nothing reads would have to go.
