@@ -8,7 +8,7 @@ import { findReminderSettings } from '../settings.js';
 afterAll(removeMigrationFolders);
 
 it('keeps learner reminders on without opting existing companies into manager emails', async () => {
-  const { db, close } = await openTestDb(migrationsUpTo('0095_desktop_app'));
+  const { db, close } = await openTestDb(migrationsUpTo('0096_lesson_page_versions'));
   try {
     const org = await seedOrganisation(db);
     await db.execute(sql`insert into due_reminder_settings

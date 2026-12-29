@@ -37,17 +37,22 @@ export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
  * the database's clock, while it is not completed and the person could still complete it. For a
  * read of `enrolments`; a removed one has none.
  */
-export const dueOfEnrolment = sql<DueJson>`(
+const dueOfEnrolmentAt = (clock: SQL): SQL<DueJson> => sql<DueJson>`(
   select jsonb_build_object('at', ${timeText(sql`due.at`)}, 'overdue',
-    due.at < now() and ${enrolments.completedAt} is null
+    due.at < ${clock} and ${enrolments.completedAt} is null
       and exists (select 1 from courses dc join users du on du.organisation_id = dc.organisation_id
         where dc.id = ${enrolments.courseId} and dc.published
           and du.id = ${enrolments.userId} and du.status <> 'deactivated'))
   from (select ${dueAtOfEnrolment} as at) due
   where due.at is not null and ${enrolments.removedAt} is null)`;
 
-/** Whether it is late, for sorting. For a read of `enrolments`. */
-export const isLate = sql<boolean>`coalesce((${dueOfEnrolment} ->> 'overdue')::boolean, false)`;
+export const dueOfEnrolment = dueOfEnrolmentAt(sql`now()`);
+
+/** Whether it is late for sorting at the clock of a page. For a read of `enrolments`. */
+export const isLateAt = (clock: SQL): SQL<boolean> =>
+  sql<boolean>`coalesce((${dueOfEnrolmentAt(clock)} ->> 'overdue')::boolean, false)`;
+
+export const isLate = isLateAt(sql`now()`);
 
 /** Each course of each learning path, with the day by which the person has to complete the path. */
 const PATH_DAYS = sql`learning_path_learners l

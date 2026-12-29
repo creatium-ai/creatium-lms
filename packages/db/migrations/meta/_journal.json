@@ -663,8 +663,15 @@
     {
       "idx": 96,
       "version": "7",
-      "when": 1798550164369,
-      "tag": "0096_manager_emails",
+      "when": 1798549978853,
+      "tag": "0096_lesson_page_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798554614167,
+      "tag": "0097_manager_emails",
       "breakpoints": true
     }
   ]
