@@ -32,6 +32,18 @@ describe('a form of a tool that someone else saved meanwhile', () => {
     });
   });
 
+  it('names an address the other admin cleared while this admin edited it', () => {
+    const withPicker = { ...opened, deepLinkUrl: A };
+    const typed = { ...valuesOf(withPicker), deepLinkUrl: B };
+    const now = { ...opened, deepLinkUrl: null };
+    const { values, theirs } = keptOver(typed, now, { ...before, opened: withPicker });
+
+    expect(values.deepLinkUrl).toBe(B);
+    expect(theirs.clashes).toEqual([
+      { label: 'Content picker address (optional)', theirs: 'empty' },
+    ]);
+  });
+
   it('distinguishes one comma-containing address from two separately stored addresses', () => {
     const typed = { ...valuesOf(opened), redirectUris: `${A},${B}` };
     const now = { ...opened, redirectUris: [B, A] };

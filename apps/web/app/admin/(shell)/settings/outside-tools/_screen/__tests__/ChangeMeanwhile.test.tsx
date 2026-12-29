@@ -21,6 +21,8 @@ vi.mock('../../_actions/actions', () => ({
 
 const HOME = 'https://tool.example.org/launch';
 const [MINE, THEIRS] = [`${HOME}/mine`, `${HOME}/theirs`];
+const PICKER = 'https://tool.example.org/picker';
+const NEXT_PICKER = `${PICKER}/next`;
 const ENTRY: ShellEntry = {
   key: 'outside-tools',
   label: 'Outside tools',
@@ -34,6 +36,8 @@ const THERE = aTool({ name: 'Sales coach', redirectUris: [HOME, THEIRS] });
 const actor = userEvent.setup();
 const dialog = () => within(screen.getByRole('dialog'));
 const lines = () => dialog().getByRole<HTMLInputElement>('textbox', { name: 'Redirect addresses' });
+const picker = () =>
+  dialog().getByRole<HTMLInputElement>('textbox', { name: 'Content picker address (optional)' });
 const save = () => actor.click(dialog().getByRole('button', { name: 'Save' }));
 const sent = () => vi.mocked(changeToolAction).mock.calls;
 
@@ -88,6 +92,51 @@ describe('saving a tool that someone else saved meanwhile', () => {
       redirectUris: [HOME, THEIRS, MINE],
       was: { redirectUris: [HOME, THEIRS] },
     });
+  });
+
+  it.each([
+    ['changing', NEXT_PICKER, NEXT_PICKER],
+    ['clearing', '', null],
+  ])(
+    'keeps the content picker when %s it during a redirect conflict',
+    async (_, typed, expected) => {
+      vi.mocked(changeToolAction)
+        .mockResolvedValueOnce({ kind: 'meanwhile', now: { ...THERE, deepLinkUrl: PICKER } })
+        .mockResolvedValue({ kind: 'changed' });
+      await edit(MINE, { ...OPENED, deepLinkUrl: PICKER });
+      await actor.clear(picker());
+      if (typed) {
+        await actor.paste(typed);
+      }
+
+      await save();
+      expect((await dialog().findByRole('alert')).textContent).toContain('redirect addresses');
+      expect(picker().value).toBe(typed);
+      await save();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sent()[1]?.[1]).toEqual({
+        deepLinkUrl: expected,
+        redirectUris: [MINE],
+        was: { redirectUris: [HOME, THEIRS] },
+      });
+    },
+  );
+
+  it('sends the latest content picker again when its own redirect save got no answer', async () => {
+    vi.mocked(changeToolAction)
+      .mockResolvedValueOnce({ kind: 'refused', reason: 'unreachable', requestId: null })
+      .mockResolvedValueOnce({ kind: 'meanwhile', now: { ...OPENED, redirectUris: [MINE] } })
+      .mockResolvedValue({ kind: 'changed' });
+    await edit(MINE);
+    await save();
+    await dialog().findByRole('alert');
+    await actor.click(picker());
+    await actor.paste(NEXT_PICKER);
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2]?.[1]).toEqual({ deepLinkUrl: NEXT_PICKER });
   });
 
   it('does not retry over two addresses that look like one earlier comma-containing address', async () => {

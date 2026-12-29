@@ -10,7 +10,7 @@ import type { LtiField } from '@open-lms/contracts';
 
 const inWords = (lines: readonly string[]): string => lines.join(', ') || LISTS.empty;
 
-const plain = (field: 'name' | 'loginUrl' | 'targetLinkUri'): Part<ToolValues> => ({
+const plain = (field: 'name' | 'loginUrl' | 'targetLinkUri' | 'deepLinkUrl'): Part<ToolValues> => ({
   label: C.FIELDS[field].label,
   fields: [field],
   say: (values) => values[field],
@@ -31,6 +31,7 @@ const PARTS: readonly Part<ToolValues>[] = [
   plain('name'),
   plain('loginUrl'),
   plain('targetLinkUri'),
+  { ...plain('deepLinkUrl'), say: (values) => values.deepLinkUrl || LISTS.empty },
   {
     label: LISTS.redirectUris,
     fields: ['redirectUris'],
