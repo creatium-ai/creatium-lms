@@ -40,7 +40,10 @@ async function restore(page: Page, version: Version, doc: PageDoc): Promise<Resu
   }
   const read = await PAGE_CALLS.read(saved.data.id);
   // The write was confirmed. A lost read must not cause a second restore.
-  return read.ok ? read.data : { ...saved.data, doc };
+  if (!read.ok) {
+    return { ...saved.data, doc };
+  }
+  return read.data.revision === saved.data.revision ? read.data : 'changed';
 }
 
 function useReturnFocus(open: Open | null) {
@@ -108,7 +111,7 @@ export function useHistory(props: WritingScreenProps, editor: Editor | null) {
     }
     const next = placed(result === 'copy' ? doc : result.doc, packing?.has === true);
     if (result === 'copy') {
-      writing.saver.startCopy();
+      writing.history.startCopy(open.page);
     }
     editor.commands.setContent(next.content.length ? next : '', { emitUpdate: result === 'copy' });
     if (result !== 'copy') {

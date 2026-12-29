@@ -112,9 +112,14 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
   );
 
 function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
+  // The versions stay with the page that was opened until the course takes over a copy of it.
   const current = () => {
-    const saved = saver.saved ?? original;
-    return saved && { ...saved, doc: now.current.doc, isCopy: !saver.saved };
+    const page = original ?? saver.saved;
+    if (!page) {
+      return null;
+    }
+    const isCopy = saver.saved?.id !== page.id;
+    return { ...page, ...(!isCopy && saver.saved), doc: now.current.doc, isCopy };
   };
   const restored = ({ id, revision, doc }: LessonPage) => {
     saver.restored({ id, revision });
@@ -122,7 +127,13 @@ function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage |
     now.current.pageId = id;
     tell();
   };
-  return { current, restored, hasPage: Boolean(saver.saved ?? original) };
+  // A copy made while writing is written on. Only the page itself is left alone.
+  const startCopy = ({ isCopy }: { isCopy: boolean }) => {
+    if (!isCopy) {
+      saver.startCopy();
+    }
+  };
+  return { current, restored, startCopy, hasPage: Boolean(saver.saved ?? original) };
 }
 
 /** The title and the words while they are written, and keeping them. */
