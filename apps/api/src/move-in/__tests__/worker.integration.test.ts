@@ -8,6 +8,10 @@ import {
   cancelArrival,
   claimArrival,
   countMovedRows,
+  finishJob,
+  readJobs,
+  requestRetry,
+  startJob,
   openWithoutOldLms,
   readArrival,
   saveArrival,
@@ -116,6 +120,70 @@ describe('a whole move from one LMS to another', () => {
     once.mockRestore();
     await look();
     expect(await isOpenHere()).toBe(true);
+  });
+
+  it('does not count an interrupted import as a success, but counts its resumed completion', async () => {
+    const previous = new Date('2000-01-01T00:00:00.000Z');
+    const job = 'company-import';
+    const previousRun = await startJob(deps.db, job);
+    if (!previousRun) {
+      throw new Error('Could not start the previous import run');
+    }
+    await finishJob(deps.db, job, previousRun, { outcome: 'worked', failures: 0 });
+    await deps.db
+      .update(schema.backgroundJobs)
+      .set({ lastSuccess: previous })
+      .where(eq(schema.backgroundJobs.name, job));
+    const readImport = async () => {
+      const run = (await readJobs(deps.db)).find(({ name }) => name === job);
+      if (!run) {
+        throw new Error('Import job row is missing');
+      }
+      return run;
+    };
+
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const put = deps.store.put.bind(deps.store);
+    const held = vi.spyOn(deps.store, 'put').mockImplementationOnce(async (...args) => {
+      await put(...args);
+      reached.resolve();
+      await release.promise;
+    });
+    const stop = startMovingIn(deps);
+    let running;
+    try {
+      await reached.promise;
+      running = await readImport();
+    } finally {
+      const stopped = stop();
+      release.resolve();
+      await stopped;
+      held.mockRestore();
+    }
+    const interrupted = await readImport();
+    const pending = await arrival();
+
+    const stopResumed = startMovingIn(deps);
+    let resumed;
+    try {
+      resumed = await vi.waitFor(async () => {
+        const run = await readImport();
+        expect(run.runId).not.toBe(interrupted.runId);
+        expect(run.outcome).toBe('worked');
+        return run;
+      }, 30_000);
+    } finally {
+      await stopResumed();
+    }
+    expect(running).toMatchObject({ outcome: 'running', lastSuccess: previous });
+    expect(pending).toMatchObject({ step: 'copying', worker: null, trouble: null });
+    expect(pending?.copiedRows).toBeGreaterThan(0);
+    expect(await isOpenHere()).toBe(true);
+    expect(await lmses.isClosed()).toBe(true);
+    expect(await arrival()).toBeUndefined();
+    expect(resumed.lastSuccess?.getTime()).toBeGreaterThan(previous.getTime());
+    expect(interrupted).toMatchObject({ outcome: 'failed', failures: 1, lastSuccess: previous });
   });
 
   it('opens here even when the yes of the old LMS was lost', async () => {
@@ -499,5 +567,128 @@ describe('a whole move from one LMS to another', () => {
     const stop = startMovingIn(deps);
     await vi.waitFor(async () => expect(await isOpenHere()).toBe(true), 30_000);
     await stop();
+  });
+
+  it('retains an import failure and its retry request through an idle poll', async () => {
+    otherVersion(lmses);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const stop = startMovingIn(deps);
+    try {
+      const failure = await vi.waitFor(async () => {
+        const [run] = await readJobs(deps.db);
+        expect(run).toMatchObject({ outcome: 'failed', failures: 1 });
+        return run;
+      });
+      expect(await requestRetry(deps.db, 'company-import', failure.runId)).toBe('requested');
+      await vi.advanceTimersByTimeAsync(5_000);
+      await stop();
+      expect(await readJobs(deps.db)).toMatchObject([
+        { runId: failure.runId, outcome: 'failed', retryRunId: failure.runId },
+      ]);
+      expect(await arrival()).toMatchObject({ trouble: 'other_version' });
+    } finally {
+      await stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts and heartbeats an import claimed between idle polls', async () => {
+    expect(await claimArrival(deps.db, randomUUID())).toBeDefined();
+    const put = deps.store.put.bind(deps.store);
+    const release = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const copy = vi.spyOn(deps.store, 'put').mockImplementation(async (...args) => {
+      reached.resolve();
+      await release.promise;
+      await put(...args);
+    });
+    const updates = vi.spyOn(lmses.to.db, 'update');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const stop = startMovingIn(deps);
+    try {
+      await vi.waitFor(() => expect(updates).toHaveBeenCalledWith(schema.companyArrivals));
+      await arrival();
+      await lmses.to.db.update(schema.companyArrivals).set({ worker: null, workerUntil: null });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await reached.promise;
+      const [started] = await readJobs(deps.db);
+      expect(started).toMatchObject({ outcome: 'running', finishedAt: null });
+      const claims = updates.mock.calls.filter(
+        ([table]) => table === schema.companyArrivals,
+      ).length;
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(updates.mock.calls.filter(([table]) => table === schema.companyArrivals)).toHaveLength(
+        claims,
+      );
+      await vi.advanceTimersByTimeAsync(25_000);
+      await vi.waitFor(async () => {
+        const [current] = await readJobs(deps.db);
+        expect(current.runId).toBe(started.runId);
+        expect(current.heartbeatAt.getTime()).toBeGreaterThan(started.heartbeatAt.getTime());
+      });
+      expect(copy).toHaveBeenCalledTimes(1);
+      release.resolve();
+      await vi.waitFor(async () => expect(await isOpenHere()).toBe(true));
+    } finally {
+      release.resolve();
+      await stop();
+      vi.useRealTimers();
+    }
+    expect(await readJobs(deps.db)).toMatchObject([{ outcome: 'worked' }]);
+  }, 30_000);
+
+  it('does not strand a move when another server already owns the job retry', async () => {
+    const failed = await startJob(deps.db, 'company-import');
+    if (!failed) {
+      throw new Error('Expected initial run');
+    }
+    await finishJob(deps.db, 'company-import', failed, { outcome: 'failed', failures: 1 });
+    expect(await requestRetry(deps.db, 'company-import', failed)).toBe('requested');
+    const retry = await startJob(deps.db, 'company-import', true);
+    expect(retry).toEqual(expect.any(String));
+    const stop = startMovingIn(deps);
+    try {
+      await vi.waitFor(async () => expect(await isOpenHere()).toBe(true), 15_000);
+      expect(await arrival()).toBeUndefined();
+      expect(await readJobs(deps.db)).toMatchObject([{ runId: retry, outcome: 'running' }]);
+    } finally {
+      await stop();
+    }
+  });
+
+  it('completes the claimed move once even if writing its status fails', async () => {
+    vi.spyOn(deps.db, 'insert').mockImplementationOnce(() => {
+      throw new Error('tracking unavailable');
+    });
+    const stop = startMovingIn(deps);
+    try {
+      await vi.waitFor(async () => expect(await isOpenHere()).toBe(true), 15_000);
+      expect(await arrival()).toBeUndefined();
+      expect(lines.filter(({ msg }) => msg === 'a company moved in')).toHaveLength(1);
+      expect(lines).toContainEqual({ level: 'warn', msg: 'background job tracking unavailable' });
+    } finally {
+      await stop();
+    }
+  });
+
+  it('records a failed arrival claim without swallowing the warning', async () => {
+    vi.spyOn(deps.db, 'update').mockImplementationOnce(() => {
+      throw new Error('arrival claim unavailable');
+    });
+    const stop = startMovingIn(deps);
+    try {
+      await vi.waitFor(async () => {
+        expect(await readJobs(deps.db)).toMatchObject([{ outcome: 'failed', failures: 1 }]);
+      });
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          level: 'error',
+          msg: 'could not look for a move',
+        }),
+      );
+      expect(await arrival()).toMatchObject({ worker: null, trouble: null });
+    } finally {
+      await stop();
+    }
   });
 });

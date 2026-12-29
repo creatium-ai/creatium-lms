@@ -99,6 +99,7 @@ The long versions, with every setting and command.
 
 - [The library](library.md) and [due dates](course-due-dates.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
+- [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)

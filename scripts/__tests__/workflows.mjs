@@ -27,7 +27,9 @@ gh() {
 `;
 
 export const workflowNames = () => readdirSync(DIR).map((file) => file.replace('.yml', ''));
-export const readWorkflow = (name) => readFileSync(join(DIR, `${name}.yml`), 'utf8');
+/** Its text, with `\n` line ends also in a checkout on Windows. */
+export const readWorkflow = (name) =>
+  readFileSync(join(DIR, `${name}.yml`), 'utf8').replaceAll('\r\n', '\n');
 export const titleOf = (workflow) => workflow.match(/^name: (.*)$/m)[1];
 
 /** The text of each job, by its name. */

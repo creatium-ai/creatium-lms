@@ -86,14 +86,19 @@ async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$infer
   });
 }
 
-async function seedOwnField(db: TestDb, organisationId: string): Promise<void> {
+async function seedOwnField(db: TestDb, organisationId: string, userId: string): Promise<void> {
   const [field] = await db
     .insert(schema.ownFields)
     .values({ organisationId, about: 'person', name: 'Real field', kind: 'choice', position: 0 })
     .returning();
-  await db
+  const { id: fieldId, kind, isUnique } = field;
+  const [option] = await db
     .insert(schema.ownFieldOptions)
-    .values({ organisationId, fieldId: field.id, name: 'Real choice', position: 0 });
+    .values({ organisationId, fieldId, name: 'Real choice', position: 0 })
+    .returning();
+  await db
+    .insert(schema.personFieldValues)
+    .values({ organisationId, userId, fieldId, kind, isUnique, optionId: option.id });
 }
 
 /** An organisation with at least one row in every table that belongs to one. */
@@ -212,7 +217,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
-  await seedOwnField(db, org);
+  await seedOwnField(db, org, lead);
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)
@@ -282,6 +287,18 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.dueReminderSettings)
     .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });
   // One for the whole server, so they are there already when a second company is seeded.
+  const now = new Date();
+  await db
+    .insert(schema.backgroundJobs)
+    .values({
+      name: 'mail',
+      runId: randomUUID(),
+      startedAt: now,
+      heartbeatAt: now,
+      outcome: 'running',
+      failures: 0,
+    })
+    .onConflictDoNothing();
   await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
     .insert(schema.mailQueueLook)

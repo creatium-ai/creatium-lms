@@ -35,6 +35,8 @@ export const MODULE_COURSES = {
   filmed: course('9'),
   /** A PDF, a Word file and slides. */
   files: course('10'),
+  /** A page written as a book. */
+  book: course('11'),
 } as const;
 
 const NUMBER = {
@@ -48,6 +50,7 @@ const NUMBER = {
   wholeTool: 8,
   filmed: 9,
   files: 10,
+  book: 11,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -297,6 +300,15 @@ const wholeTool = (): MockEnrolment => {
   const about = { title: 'Hard conversations', description: null, content: call('whole') };
   return enrolled({ id: MODULE_COURSES.wholeTool, published: true, ...about }, null);
 };
+
+export const bookCourses = (): MockEnrolment[] => [
+  made('book', { title: 'Field guide' }, [
+    {
+      title: 'Reading',
+      items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
 
 export const linkedCourses = (): MockEnrolment[] => [linked(), withTool(), wholeTool()];
 
