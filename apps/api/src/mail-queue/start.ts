@@ -21,18 +21,20 @@ async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
 /** One round: says what nobody will send any more, and sends what it is time for. */
 export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
+  let reminderFailures = 0;
   try {
     if (!configured) {
       await noteNoMailServer(queue.db);
     }
     await endOverdue(queue);
     if (configured) {
-      await queue.fill?.(queue, stopping);
-      return await sendWaiting(queue, stopping);
+      reminderFailures = (await queue.fill?.(queue, stopping)) ?? 0;
+      const sent = await sendWaiting(queue, stopping);
+      return { succeeded: sent.succeeded, failed: sent.failed + reminderFailures };
     }
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
-    return { succeeded: 0, failed: 1 };
+    return { succeeded: 0, failed: reminderFailures + 1 };
   }
 }
 

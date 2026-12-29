@@ -20,7 +20,6 @@ interface TrackingStore {
 }
 
 type Work = () => Promise<Counts | void>;
-type Track = ReturnType<typeof tracker>;
 const HEARTBEAT_MS = 30_000;
 
 function outcome(counts: Counts | void): JobResult {
@@ -31,7 +30,7 @@ function outcome(counts: Counts | void): JobResult {
   return { outcome: counts?.succeeded ? 'partly' : 'failed', failures };
 }
 
-export function tracker(store: TrackingStore, log: Log) {
+export function tracker(store: TrackingStore, log: Log, alreadyClaimed = false) {
   const protect = async <T>(save: () => Promise<T>): Promise<T | undefined> => {
     try {
       return await save();
@@ -40,10 +39,10 @@ export function tracker(store: TrackingStore, log: Log) {
       return undefined;
     }
   };
-  return async (work: Work, retry = false): Promise<void> => {
+  return async (work: Work, retry = false): Promise<boolean> => {
     const run = await protect(() => store.start(retry));
-    if (run === null || (!run && retry)) {
-      return;
+    if ((run === null && !alreadyClaimed) || (!run && retry)) {
+      return false;
     }
     const heartbeat = run
       ? setInterval(() => void protect(() => store.beat(run)), HEARTBEAT_MS)
@@ -58,10 +57,11 @@ export function tracker(store: TrackingStore, log: Log) {
         await protect(() => store.finish(run, result));
       }
     }
+    return true;
   };
 }
 
-export const trackJob = (db: Database, name: JobName, log: Log) =>
+export const trackJob = (db: Database, name: JobName, log: Log, alreadyClaimed = false) =>
   tracker(
     {
       start: (retry) => startJob(db, name, retry),
@@ -69,46 +69,8 @@ export const trackJob = (db: Database, name: JobName, log: Log) =>
       finish: (run, result) => finishJob(db, name, run, result),
     },
     log,
+    alreadyClaimed,
   );
-
-/** Poll a quiet queue without writing a status row every few seconds. */
-function coalesced(track: Track, work: Work, every: number): Track {
-  let last = 0;
-  let previous: JobResult['outcome'] | undefined;
-  return async (_work, retry) => {
-    const run = async () => {
-      try {
-        const counts = await work();
-        previous = outcome(counts).outcome;
-        return counts;
-      } catch (error) {
-        previous = 'failed';
-        throw error;
-      }
-    };
-    if (retry || Date.now() - last >= every) {
-      last = Date.now();
-      await track(run, retry);
-      return;
-    }
-    const before = previous;
-    try {
-      const counts = await run();
-      if (before !== previous) {
-        last = Date.now();
-        await track(async () => counts);
-      }
-    } catch (error) {
-      if (before !== previous) {
-        last = Date.now();
-        await track(async () => {
-          throw error;
-        });
-      }
-      throw error;
-    }
-  };
-}
 
 interface JobSchedule {
   db: Database;
@@ -117,34 +79,61 @@ interface JobSchedule {
   work: Work;
   everyMs: number;
   immediate?: boolean;
-  observeEveryMs?: number;
+}
+
+export function jobSchedule(plan: JobSchedule) {
+  const { db, name, log, work, everyMs } = plan;
+  const track = trackJob(db, name, log);
+  return pollJob({
+    ...plan,
+    work: (retry) => track(work, retry),
+    retryEveryMs: everyMs > 60_000 ? 60_000 : undefined,
+  });
+}
+
+interface JobPoll extends Pick<JobSchedule, 'name' | 'log' | 'everyMs' | 'immediate'> {
+  work: (retry: boolean) => Promise<boolean | void>;
+  retryEveryMs?: number;
 }
 
 /** The same local slot serves a scheduled round and an operator retry. */
-export function jobSchedule(plan: JobSchedule) {
-  const { db, name, log, work, everyMs, immediate = true, observeEveryMs } = plan;
-  const tracking = trackJob(db, name, log);
-  const track = observeEveryMs ? coalesced(tracking, work, observeEveryMs) : tracking;
+export function pollJob({ name, log, work, everyMs, immediate = true, retryEveryMs }: JobPoll) {
   let running: Promise<void> | undefined;
+  let checkingRetry = false;
+  let scheduled = false;
   const tick = (retry: boolean) => {
-    running ??= track(work, retry)
+    if (running) {
+      scheduled ||= checkingRetry && !retry;
+      return;
+    }
+    checkingRetry = retry;
+    running = work(retry)
+      .then(async (ran) => {
+        if (retry && ran === false && scheduled) {
+          checkingRetry = false;
+          await work(false);
+        }
+      })
       .catch(() => {
         log({ level: 'error', msg: 'background job did not finish', job: name });
       })
       .finally(() => {
         running = undefined;
+        scheduled = false;
+        checkingRetry = false;
       });
   };
   if (immediate) {
     tick(false);
   }
   const timer = setInterval(() => tick(false), everyMs);
-  const retry = everyMs > 60_000 ? setInterval(() => tick(true), 60_000) : undefined;
+  const retry = retryEveryMs ? setInterval(() => tick(true), retryEveryMs) : undefined;
   timer.unref();
   retry?.unref();
   return () => {
     clearInterval(timer);
     clearInterval(retry);
+    scheduled = false;
     return running;
   };
 }
