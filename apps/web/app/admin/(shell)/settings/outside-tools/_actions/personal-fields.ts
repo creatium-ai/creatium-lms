@@ -32,5 +32,6 @@ export const changeWithMyTicks = (
       return now;
     }
     const allowedFields = withMyTicks(now, was, change.allowedFields);
-    return changeLtiTool(toolId, { ...change, allowedFields, was: { allowedFields: now } });
+    const seen = { ...change.was, allowedFields: now };
+    return changeLtiTool(toolId, { ...change, allowedFields, was: seen });
   });
