@@ -48,7 +48,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.imported': ['person', { added: '2', updated: '3', existing: '1' }],
   'person.updated': [
     'person',
-    { changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] },
+    {
+      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      ownFields: [ID],
+    },
   ],
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],

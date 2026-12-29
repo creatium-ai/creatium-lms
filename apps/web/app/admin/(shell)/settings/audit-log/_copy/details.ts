@@ -8,6 +8,7 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { OWN_FIELD_PARTS } from './own-field-parts';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { VIDEO_REFUSED } from './video-refused';
@@ -19,6 +20,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   userName: 'directory user name',
   externalId: 'directory id',
   invite: 'invitation',
+  ownFields: 'your own fields',
 };
 const UNIT_FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
@@ -54,12 +56,6 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachLink: 'link',
   coachPicture: 'picture',
 };
-const OWN_FIELD_PARTS: Readonly<Record<string, string>> = {
-  name: 'name',
-  options: 'choices',
-  managersSee: 'whether team managers see it',
-  isUnique: 'whether two people can have the same value',
-};
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
@@ -88,6 +84,8 @@ const UNSAID: readonly string[] = [
   'name',
   'ruleId',
   'afterCourseId',
+  // Ids. The person's page says what each field is called.
+  'ownFields',
   'assignmentId',
   'videoId',
   'replacedVideoId',
