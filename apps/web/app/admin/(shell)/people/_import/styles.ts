@@ -135,6 +135,8 @@ export const LineNumber = styled('span')(({ theme }) => ({
 
 export const Who = styled('span')(({ theme }) => ({
   display: 'grid',
+  // Beside a longer cell, a name and its email stay together.
+  alignContent: 'start',
   minWidth: 0,
   '& b': { fontWeight: theme.typography.fontWeightMedium, color: theme.maker.text.primary },
   '& > span': { color: theme.maker.text.secondary },
