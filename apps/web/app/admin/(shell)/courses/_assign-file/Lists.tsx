@@ -50,9 +50,11 @@ function Who({ person, typed }: AssignFileRow): JSX.Element {
 function What({ row }: { row: AssignFileRow }): JSX.Element {
   const course = row.courseTitle ?? row.typed.course;
   if (row.outcome === 'refused') {
+    const dates = L.typedDatesText(row);
     return (
       <S.Who>
         <b>{L.reasonText(row)}</b>
+        {dates ? <span>{dates}</span> : null}
         {course ? <span>{course}</span> : null}
       </S.Who>
     );

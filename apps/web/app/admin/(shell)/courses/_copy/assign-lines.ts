@@ -2,6 +2,7 @@ import type { AssignFileNote, AssignFileReason, AssignFileRow } from '@open-lms/
 import { lineLabel, number } from '../../people/_copy/import';
 import { readableDate } from '../_course/model';
 import { dueOn } from '../_due/due-copy';
+import { quoted } from '../_form/their-changes';
 
 /** The days a line gives, in words, so that a day and a month in the wrong order are seen. */
 export const daysText = ({ due, ends }: Pick<AssignFileRow, 'due' | 'ends'>): string =>
@@ -52,6 +53,24 @@ export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
   }
   return reason ? REASONS[reason] : '';
 };
+
+/** Which of its dates a reason is about. */
+const ABOUT_DATES: Readonly<Partial<Record<AssignFileReason, readonly ('due' | 'ends')[]>>> = {
+  bad_due: ['due'],
+  bad_end: ['ends'],
+  unclear_date: ['due', 'ends'],
+  due_passed: ['due'],
+  end_passed: ['ends'],
+  due_after_end: ['due', 'ends'],
+};
+const DATE_NAMES = { due: 'due date', ends: 'access ends' } as const;
+/** The dates that stop a line, as they were typed, to find the cell by. Empty for another reason. */
+export function typedDatesText({ reason, typed }: AssignFileRow): string {
+  const dates = ((reason && ABOUT_DATES[reason]) ?? [])
+    .filter((date) => typed[date] !== '')
+    .map((date) => `${DATE_NAMES[date]} ${quoted(typed[date])}`);
+  return dates.length > 0 ? `In your file: ${dates.join(', ')}` : '';
+}
 
 /** In a few words, for a count of each. */
 const REASONS_IN_SHORT: Readonly<Record<AssignFileReason, string>> = {

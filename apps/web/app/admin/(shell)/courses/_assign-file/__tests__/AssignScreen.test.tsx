@@ -156,6 +156,28 @@ describe('what the check says', () => {
     expect(screen.getByText(C.MARKED)).toBeTruthy();
   });
 
+  it.each([
+    ['bad_due', 'soon', '', 'In your file: due date \u201csoon\u201d'],
+    ['bad_end', '2027-03-04', '31.13.2027', 'In your file: access ends \u201c31.13.2027\u201d'],
+    [
+      'unclear_date',
+      '3/4/2027',
+      '5/6/2027',
+      'In your file: due date \u201c3/4/2027\u201d, access ends \u201c5/6/2027\u201d',
+    ],
+  ] as const)('shows the date as it was typed when it cannot be used: %s', async (...given) => {
+    const [reason, due, ends, words] = given;
+    const typed = { email: 'ana@example.com', course: 'Fire safety', due, ends };
+    await checked(checkOf([row(2, { outcome: 'refused', reason, typed })]));
+    expect(lines(C.REFUSED_TITLE)[0]).toContain(words);
+  });
+
+  it('says nothing of the dates when something else is wrong with the line', async () => {
+    const typed = { email: 'x@example.com', course: 'Fire safety', due: '2027-03-04', ends: '' };
+    await checked(checkOf([row(2, { outcome: 'refused', reason: 'unknown_person', typed })]));
+    expect(lines(C.REFUSED_TITLE)[0]).not.toContain('In your file');
+  });
+
   it('does not hand on half a title when a comma cut it in two', async () => {
     const typed = { email: 'ana@example.com', course: 'Safety', due: 'part 1', ends: '' };
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'extra_cells', typed })]));
