@@ -255,7 +255,10 @@ describe('what another program has colored', () => {
     ['#e5e7eb', 'gray'],
     ['#f3f3f3', 'gray'],
   ])('tells a soft color from a gray: a cell in %s is %s', (color, name) => {
-    const [table] = pasted(`<table><tr><td style="background-color:${color}">A</td></tr></table>`);
+    const [table] = pasted(
+      `<table><tr><td style="background-color:${color}">A</td><td>B</td></tr>
+       <tr><td>C</td><td>D</td></tr></table>`,
+    );
     const row = table?.type === 'table' ? table.content[0] : undefined;
     expect(row?.content[0]?.attrs?.color).toBe(name);
   });
