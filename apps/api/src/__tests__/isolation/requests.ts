@@ -1,16 +1,115 @@
+import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { at } from './request-fixtures.js';
-import { accountRequests, setupRequests } from './account-requests.js';
-import { courseRequests } from './course-requests.js';
-import { learningRequests } from './learning-requests.js';
-import { activityRequests } from './activity-requests.js';
+import { DELETION, type Things } from './things.js';
+
+type With = Ask['with'];
+
+const at =
+  (path: (ids: Things) => string, body?: (ids: Things) => object, type?: string): With =>
+  (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
+
+const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
+const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
+const versionedIconPath = ({ iconVersion }: Things) =>
+  '/admin/brand/v2/icon?version=' + iconVersion;
+const ICON = {
+  contentType: 'image/png',
+  data: 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAO0lEQVRIiWMQCIyiKWIYtSBwNIiiRlORwGhGixotKgRGS9PA0QpHYLTKDBxtVUSNNrwCR5uOUYO6dQ0ArcrsHzo3N5EAAAAASUVORK5CYII=',
+};
+const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
+const pageWith = (pictureId: string) => ({
+  type: 'doc',
+  content: [{ type: 'image', attrs: { pictureId, alt: '' } }],
+});
+const DUE = { kind: 'none' };
+/** A name that can never exist, so nothing is asked of anybody. */
+const NO_WEBSITE = () => ({ address: 'website.invalid' });
+const CSV = Buffer.from('email,name\nnew@example.test,New\n');
+const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
+const FILE = Buffer.from('not a zip');
+const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
+const TOOL = {
+  name: 'Tool',
+  loginUrl: 'https://tool.example.test/login',
+  redirectUris: ['https://tool.example.test/launch'],
+  targetLinkUri: 'https://tool.example.test/launch',
+  key: { kind: 'jwks_url', url: 'https://tool.example.test/jwks' },
+};
+// Only ever compared with the one on the attempt.
+const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
+const PROVIDER = '/admin/ai-provider/openai';
+const APP = '/admin/connector-apps/google_drive';
 
 /**
  * Every route of the API with a session. A new route fails the test until it is here, with each
  * id it takes: in the path, the query or the body.
  */
-const requests: Record<string, Ask['with'] | Ask['with'][]> = {
-  ...accountRequests,
+const requests: Record<string, With | With[]> = {
+  'GET /me': at(() => '/me'),
+  'GET /me/lms': at(() => '/me/lms'),
+  'POST /me/lms': at(
+    () => '/me/lms',
+    () => ({ name: 'New LMS', slug: 'new-lms' }),
+  ),
+  'GET /me/profile': at(() => '/me/profile'),
+  'GET /me/name': at(() => '/me/name'),
+  'PUT /me/name': at(
+    () => '/me/name',
+    () => ({ displayName: 'New name' }),
+  ),
+  'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'POST /me/calendar-link': at(() => '/me/calendar-link'),
+  'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/sign-in': at(() => '/me/sign-in'),
+  'PUT /me/password': at(
+    () => '/me/password',
+    () => ({ password: 'a made-up password' }),
+  ),
+  'PUT /me/two-step': at(() => '/me/two-step'),
+  'DELETE /me/two-step': at(() => '/me/two-step'),
+  'DELETE /me/google': at(() => '/me/google'),
+  'GET /me/consents': at(() => '/me/consents'),
+  'PUT /me/consents/:source': at(
+    () => '/me/consents/crm',
+    () => ({ granted: false, noticeVersion: 'v2' }),
+  ),
+  'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
+  'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
+  'GET /roles/export': at(() => '/roles/export'),
+  'GET /people/:id': at((a) => `/people/${a.person}`),
+  'GET /people/:id/data-export': at((a) => `/people/${a.person}/data-export`),
+  'GET /me/data-export': at(() => '/me/data-export'),
+  'POST /people': at(
+    () => '/people',
+    () => ({ email: 'new@example.test', displayName: 'New' }),
+  ),
+  'PATCH /people/:id': at(
+    (a) => `/people/${a.person}`,
+    () => ({ displayName: 'New' }),
+  ),
+  'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
+  'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
+  'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
+  'DELETE /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
+  'GET /people/:id/unit-roles': at((a) => `/people/${a.person}/unit-roles`),
+  'POST /people/import/check': at(
+    () => '/people/import/check',
+    () => CSV,
+    'text/csv',
+  ),
+  'POST /people/import': at(
+    () => '/people/import',
+    () => CSV,
+    'text/csv',
+  ),
+  'POST /invites': at(
+    () => '/invites',
+    (a) => ({ emails: ['new@example.test'], role: 'manager', unitId: a.unit }),
+  ),
+  'POST /people/:id/invite/resend': at((a) => `/people/${a.person}/invite/resend`),
+  'POST /people/:id/invite/cancel': at((a) => `/people/${a.person}/invite/cancel`),
+
   'GET /groups': at(() => '/groups'),
   'GET /groups/:id': at((a) => `/groups/${a.group}`),
   'POST /groups': at(
@@ -95,10 +194,549 @@ const requests: Record<string, Ask['with'] | Ask['with'][]> = {
   'DELETE /org-units/:id/roles/:role/people/:userId': at(
     (a) => `/org-units/${a.unit}/roles/manager/people/${a.person}`,
   ),
-  ...setupRequests,
-  ...courseRequests,
-  ...learningRequests,
-  ...activityRequests,
+
+  'GET /admin/setup': at(() => '/admin/setup'),
+  'PUT /admin/setup': at(
+    () => '/admin/setup',
+    () => ({
+      name: 'New name',
+      choices: { signIn: 'password', people: 'csv', content: 'empty' },
+      version: 0,
+    }),
+  ),
+  'GET /me/brand': at(() => '/me/brand'),
+  'GET /me/brand/logo': at(() => '/me/brand/logo'),
+  'GET /me/brand/background': at(() => '/me/brand/background'),
+  'PUT /admin/brand/logo': at(
+    () => '/admin/brand/logo',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/logo': at(() => '/admin/brand/logo'),
+  'PUT /admin/brand/background': at(
+    () => '/admin/brand/background',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/background': at(() => '/admin/brand/background'),
+  'GET /me/brand/sign-in': at(() => '/me/brand/sign-in'),
+  'PUT /admin/brand/sign-in': at(
+    () => '/admin/brand/sign-in',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/icon': at(() => '/me/brand/icon'),
+  'PUT /admin/brand/icon': at(iconPath, () => ICON),
+  'DELETE /admin/brand/icon': at(iconPath),
+  'PUT /admin/brand/v2/icon': at(versionedIconPath, () => ICON),
+  'DELETE /admin/brand/v2/icon': at(versionedIconPath),
+  'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
+  'PUT /admin/brand/admin-home': at(
+    () => '/admin/brand/admin-home',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/admin-home': at(() => '/admin/brand/admin-home'),
+  'PUT /admin/brand/look': at(
+    () => '/admin/brand/look',
+    () => ({ mainColor: '#123456', accentColor: '#654321' }),
+  ),
+  'PUT /admin/brand/theme': at(
+    () => '/admin/brand/theme',
+    () => ({ theme: 'paper' }),
+  ),
+  'POST /admin/brand/website': at(() => '/admin/brand/website', NO_WEBSITE),
+  'POST /admin/brand/website/pictures': at(() => '/admin/brand/website/pictures', NO_WEBSITE),
+  'GET /me/ai-coach': at(() => '/me/ai-coach'),
+  'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
+  'PUT /admin/ai-coach': at(
+    () => '/admin/ai-coach',
+    () => ({ isOn: false, name: 'New', url: null }),
+  ),
+  'PUT /admin/ai-coach/picture': at(
+    () => '/admin/ai-coach/picture',
+    () => PICTURE,
+  ),
+  'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
+
+  'POST /courses/sample': at(() => '/courses/sample'),
+  'POST /courses/spreadsheet/check': at(
+    () => '/courses/spreadsheet/check',
+    () => COURSES,
+    'text/csv',
+  ),
+  'POST /courses/spreadsheet': at(
+    () => `/courses/spreadsheet?send=${crypto.randomUUID()}&seen=${seenKey(COURSES, [])}`,
+    () => COURSES,
+    'text/csv',
+  ),
+  'POST /courses': [
+    at(
+      () => '/courses',
+      () => ({ title: 'New', content: LINK }),
+    ),
+    at(
+      () => '/courses',
+      (a) => ({ title: 'New', content: { kind: 'lti', toolId: a.ltiTool } }),
+    ),
+  ],
+  'GET /courses': at(() => '/courses'),
+  'GET /course-categories': at(() => '/course-categories'),
+  'PATCH /course-categories': at(
+    () => '/course-categories',
+    () => ({ from: 'Theirs', to: 'New' }),
+  ),
+  'GET /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'PATCH /courses/:courseId': [
+    at(
+      (a) => `/courses/${a.course}`,
+      () => ({ title: 'New' }),
+    ),
+    at(
+      (a) => `/courses/${a.ltiCourse}`,
+      (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
+    ),
+  ],
+  'GET /courses/:courseId/export': at((a) => `/courses/${a.course}/export`),
+  'POST /courses/import': at(
+    () => '/courses/import',
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
+  'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
+  'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
+  'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /deleted-courses': [
+    at(() => '/deleted-courses'),
+    at(() => '/deleted-courses?search=course'),
+  ],
+  'POST /deleted-courses/:courseId/restore': at(
+    (a) => `/deleted-courses/${a.deletedCourse}/restore`,
+  ),
+  'DELETE /deleted-courses/:courseId': at(
+    (a) => `/deleted-courses/${a.deletedCourse}?deletion=${DELETION}`,
+  ),
+  'GET /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
+  'PUT /courses/:courseId/picture': at(
+    (a) => `/courses/${a.course}/picture`,
+    () => PICTURE,
+  ),
+  'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
+  'GET /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  // Its own company has a key that does not open here, so nothing is asked of a provider.
+  'POST /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  'GET /admin/course-picture-settings': at(() => '/admin/course-picture-settings'),
+  'PUT /admin/course-picture-settings': at(
+    () => '/admin/course-picture-settings',
+    () => ({ forNewCourses: true }),
+  ),
+  'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
+  'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
+  'GET /courses/:courseId/preview/outline': at(
+    (a) => `/courses/${a.dividedCourse}/preview/outline`,
+  ),
+  'POST /courses/:courseId/preview/items/:itemId/open': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
+  'PUT /courses/:courseId/modules': [
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [{ id: a.module, title: 'New', items: [{ id: a.item, ...NEW_ITEM }] }],
+      }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [{ title: 'New', items: [{ libraryItemId: a.libraryItem }] }],
+      }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [
+          { title: 'New', items: [{ title: 'New', content: { kind: 'page', pageId: a.page } }] },
+        ],
+      }),
+    ),
+  ],
+  'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
+  'PUT /courses/:courseId/survey': at(
+    (a) => `/courses/${a.course}/survey`,
+    () => ({ enabled: false, withNames: false, questions: [] }),
+  ),
+  // A question is only looked for in the survey of the course.
+  'GET /courses/:courseId/survey/questions/:questionId/texts': at(
+    (a) => `/courses/${a.course}/survey/questions/${LAUNCH}/texts`,
+  ),
+  'PUT /courses/:courseId/scorm-package': at(
+    (a) => `/courses/${a.course}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/scorm-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/items/:itemId/scorm-package': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.item}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/cmi5-package': at(
+    (a) => `/courses/${a.course}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/cmi5-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/items/:itemId/cmi5-package': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.item}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'GET /page-draft': at(() => '/page-draft'),
+  'POST /page-draft': at(
+    () => '/page-draft',
+    () => ({ topic: 'Clouds' }),
+  ),
+  'POST /lesson-pages': [
+    at(
+      () => '/lesson-pages',
+      () => ({ doc: { type: 'doc', content: [] } }),
+    ),
+    at(
+      () => '/lesson-pages',
+      (a) => ({ doc: pageWith(a.pagePicture) }),
+    ),
+  ],
+  'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
+  'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
+  'PUT /lesson-pages/:pageId': [
+    at(
+      (a) => `/lesson-pages/${a.page}`,
+      () => ({ revision: 1, doc: { type: 'doc', content: [] } }),
+    ),
+    at(
+      (a) => `/lesson-pages/${a.page}`,
+      (a) => ({ revision: 1, doc: pageWith(a.pagePicture) }),
+    ),
+  ],
+  'POST /lesson-pictures': at(
+    () => '/lesson-pictures',
+    () => PICTURE,
+  ),
+  'GET /lesson-pictures/:pictureId': at((a) => `/lesson-pictures/${a.pagePicture}`),
+
+  'GET /library-items': [at(() => '/library-items'), at(() => '/library-items?forCourse=true')],
+  'POST /library-items': at(
+    () => '/library-items',
+    () => NEW_ITEM,
+  ),
+  'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
+  'PATCH /library-items/:libraryItemId': [
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      () => ({ title: 'New' }),
+    ),
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      (a) => ({ content: { kind: 'page', pageId: a.page } }),
+    ),
+  ],
+  'POST /library-items/:libraryItemId/archive': at(
+    (a) => `/library-items/${a.libraryItem}/archive`,
+  ),
+  'POST /library-items/:libraryItemId/restore': at(
+    (a) => `/library-items/${a.libraryItem}/restore`,
+  ),
+
+  'PUT /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+  ),
+  'PATCH /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+  ),
+  'PUT /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+    () => ({ day: '2026-01-05', reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+  ),
+  'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
+  'POST /courses/:courseId/enrolment-rules/dry-run': [
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      () => ({ target: { kind: 'organisation' } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
+  ],
+  'POST /courses/:courseId/enrolment-rules': [
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true } }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/enrolment-rules`,
+      () => ({ target: { kind: 'organisation' } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
+  ],
+  'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
+    (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
+  'DELETE /courses/:courseId/enrolment-rules/:ruleId': at(
+    (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
+  ),
+  'POST /learning-paths': at(
+    () => '/learning-paths',
+    () => ({ title: 'New' }),
+  ),
+  'GET /learning-paths': at(() => '/learning-paths'),
+  'GET /learning-paths/:pathId': at((a) => `/learning-paths/${a.path}`),
+  'PATCH /learning-paths/:pathId': at(
+    (a) => `/learning-paths/${a.path}`,
+    () => ({ title: 'New' }),
+  ),
+  'DELETE /learning-paths/:pathId': at((a) => `/learning-paths/${a.path}`),
+  'PUT /learning-paths/:pathId/courses': at(
+    (a) => `/learning-paths/${a.path}/courses`,
+    (a) => ({ courseIds: [a.course, a.dividedCourse] }),
+  ),
+  'GET /learning-paths/:pathId/assignments': at((a) => `/learning-paths/${a.path}/assignments`),
+  'POST /learning-paths/:pathId/assignments': [
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'person', userId: a.person }, due: DUE }),
+    ),
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'group', groupId: a.group }, due: DUE }),
+    ),
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true }, due: DUE }),
+    ),
+  ],
+  'PATCH /learning-paths/:pathId/assignments/:assignmentId': at(
+    (a) => `/learning-paths/${a.path}/assignments/${a.assignment}`,
+    () => ({ due: { kind: 'relative', days: 9 } }),
+  ),
+  'DELETE /learning-paths/:pathId/assignments/:assignmentId': at(
+    (a) => `/learning-paths/${a.path}/assignments/${a.assignment}`,
+  ),
+
+  'GET /me/courses': at(() => '/me/courses'),
+  'PUT /me/active-course': at(
+    () => '/me/active-course',
+    (a) => ({ courseId: a.course }),
+  ),
+  'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/video-preview': at(
+    (a) => `/me/courses/${a.playedCourse}/video-preview`,
+  ),
+  'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
+  'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
+  'POST /me/courses/:courseId/survey': at(
+    (a) => `/me/courses/${a.course}/survey`,
+    () => ({ withNames: true, answers: [{ questionId: LAUNCH, stars: 5 }] }),
+  ),
+  'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
+  'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
+  'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/page': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
+  ),
+  'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,
+  ),
+  'POST /me/courses/:courseId/items/:itemId/launch': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.item}/launch`,
+  ),
+  'POST /me/courses/:courseId/context-launch': at((a) => `/me/courses/${a.course}/context-launch`),
+  'POST /me/launches/:launchId/result': at(
+    (a) => `/me/launches/${a.launch}/result`,
+    () => ({ score: 0.5 }),
+  ),
+  'GET /me/learning-paths': at(() => '/me/learning-paths'),
+  'GET /me/learning-paths/:pathId': at((a) => `/me/learning-paths/${a.path}`),
+  'GET /me/progress': [at(() => '/me/progress'), at((a) => `/me/progress?courseId=${a.course}`)],
+  'GET /me/progress/summary': at(() => '/me/progress/summary'),
+  'POST /me/attempts/:attemptId/progress': at(
+    (a) => `/me/attempts/${a.attempt}/progress`,
+    () => ({ launchId: LAUNCH, positionSeconds: 1, watchedSeconds: 1 }),
+  ),
+  'POST /me/attempts/:attemptId/complete': at((a) => `/me/attempts/${a.attempt}/complete`),
+  'POST /me/attempts/:attemptId/playback': at(
+    (a) => `/me/attempts/${a.attempt}/playback`,
+    () => ({ launchId: LAUNCH }),
+  ),
+  'POST /courses/:courseId/video-uploads': at(
+    (a) => `/courses/${a.videoCourse}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'GET /courses/:courseId/video-uploads': at((a) => `/courses/${a.videoCourse}/video-uploads`),
+  'GET /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+  'PUT /video-uploads/:uploadId/parts/:partNumber': at(
+    (a) => `/video-uploads/${a.video}/parts/1`,
+    () => FILE,
+    'application/octet-stream',
+  ),
+  'POST /video-uploads/:uploadId/complete': at((a) => `/video-uploads/${a.video}/complete`),
+  'DELETE /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+  'GET /videos/:videoId/captions': at((a) => `/videos/${a.playedVideo}/captions`),
+  'PUT /videos/:videoId/captions/:language': at(
+    (a) => `/videos/${a.playedVideo}/captions/de`,
+    () => CAPTIONS,
+    'application/octet-stream',
+  ),
+  'DELETE /videos/:videoId/captions/:language': at((a) => `/videos/${a.playedVideo}/captions/en`),
+  'GET /me/videos/:videoId/captions/:language': at(
+    (a) => `/me/videos/${a.playedVideo}/captions/en`,
+  ),
+
+  'GET /admin/overview': at(() => '/admin/overview'),
+  'GET /audit-events': [
+    at(() => '/audit-events'),
+    at((a) => `/audit-events?subjectType=person&subjectId=${a.lead}`),
+    at((a) => `/audit-events?actorType=person&actorId=${a.lead}`),
+  ],
+  'GET /audit-events/export': [
+    at(() => '/audit-events/export'),
+    at((a) => `/audit-events/export?subjectType=person&subjectId=${a.lead}`),
+  ],
+  'GET /progress/courses': [
+    at(() => '/progress/courses'),
+    at((a) => `/progress/courses?unit=${a.unit}`),
+  ],
+  'GET /progress/courses/:courseId/lessons': [
+    at((a) => `/progress/courses/${a.course}/lessons`),
+    at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
+  ],
+  'GET /progress/courses/:courseId/learners': [
+    at((a) => `/progress/courses/${a.course}/learners`),
+    at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
+    at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
+  ],
+  'GET /progress/courses/:courseId/learners/:userId/lessons': at(
+    (a) => `/progress/courses/${a.dividedCourse}/learners/${a.lead}/lessons`,
+  ),
+  'GET /progress/courses/:courseId/learners/export': [
+    at((a) => `/progress/courses/${a.course}/learners/export`),
+    at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners/export?groupId=${a.group}`),
+  ],
+  'GET /progress/learners/export': [
+    at(() => '/progress/learners/export'),
+    at((a) => `/progress/learners/export?unit=${a.unit}`),
+  ],
+  'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
+  'GET /progress/summary': [
+    at(() => '/progress/summary'),
+    at((a) => `/progress/summary?unit=${a.unit}`),
+  ],
+  'GET /progress/units': [
+    at(() => '/progress/units'),
+    at((a) => `/progress/units?parentId=${a.unit}`),
+  ],
+  'GET /progress/learning-paths': at(() => '/progress/learning-paths'),
+  'GET /progress/learning-paths/:pathId': at((a) => `/progress/learning-paths/${a.path}`),
+  'GET /progress/learning-paths/:pathId/learners': at(
+    (a) => `/progress/learning-paths/${a.path}/learners`,
+  ),
+
+  'GET /me/mcp-connection': at(() => '/me/mcp-connection'),
+  'GET /admin/mcp': at(() => '/admin/mcp'),
+  'PATCH /admin/mcp': at(
+    () => '/admin/mcp',
+    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+  ),
+  'GET /admin/course-emails': at(() => '/admin/course-emails'),
+  'PUT /admin/course-emails': at(
+    () => '/admin/course-emails',
+    () => ({ enabled: false }),
+  ),
+  'GET /admin/reminders': at(() => '/admin/reminders'),
+  'PUT /admin/reminders': at(
+    () => '/admin/reminders',
+    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+  ),
+  'POST /admin/scim/tokens': at(
+    () => '/admin/scim/tokens',
+    () => ({ label: 'New' }),
+  ),
+  'GET /admin/scim/tokens': at(() => '/admin/scim/tokens'),
+  'DELETE /admin/scim/tokens/:id': at((a) => `/admin/scim/tokens/${a.scimToken}`),
+  'POST /admin/lti/tools': at(
+    () => '/admin/lti/tools',
+    () => TOOL,
+  ),
+  'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
+  'GET /lti-tools': at(() => '/lti-tools'),
+  'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
+  'PATCH /admin/lti/tools/:toolId': at(
+    (a) => `/admin/lti/tools/${a.ltiTool}`,
+    () => ({ name: 'New' }),
+  ),
+  'DELETE /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
+  'POST /admin/lti/tools/:toolId/test': at((a) => `/admin/lti/tools/${a.ltiTool}/test`),
+  'GET /admin/items/:itemId/context-policy': at((a) => `/admin/items/${a.course}/context-policy`),
+  'PUT /admin/items/:itemId/context-policy': at(
+    (a) => `/admin/items/${a.course}/context-policy`,
+    () => ({ allowedFields: ['role'] }),
+  ),
+  'GET /admin/ai-provider': at(() => '/admin/ai-provider'),
+  'PUT /admin/ai-provider/:provider': at(
+    () => PROVIDER,
+    () => ({ model: 'm2', key: 'a-made-up-key-0002' }),
+  ),
+  'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
+  'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
+  'PUT /admin/connector-apps/:provider': at(
+    () => APP,
+    () => ({ clientId: 'new', clientSecret: 'made-up' }),
+  ),
+  'PUT /admin/connector-apps/:provider/ready-made': at(() => `${APP}/ready-made`),
+  'DELETE /admin/connector-apps/:provider': at(() => APP),
+  'GET /me/connectors': at(() => '/me/connectors'),
+  'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
+  'PUT /me/connectors/:provider/coaches': at(
+    () => '/me/connectors/google_drive/coaches',
+    () => ({ allowed: true }),
+  ),
 };
 
 /** One entry for each request, some routes having several. */

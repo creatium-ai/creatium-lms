@@ -12,6 +12,9 @@ export interface SmtpMailer extends Mailer {
 /** All the time one mail gets, the wait for a free connection included. */
 export const SEND_DEADLINE_MS = 10_000;
 
+// Of RFC 3834.
+const BY_ITSELF = { 'Auto-Submitted': 'auto-generated' };
+
 const CODE = /^[A-Z_]{1,40}$/;
 
 // What Node.js says of a certificate it does not trust, or of a server that does not speak TLS.
@@ -72,7 +75,7 @@ export function smtpMailer(settings: SmtpSettings, deadlineMs = SEND_DEADLINE_MS
   const wasHandedOver = watchHandedOver(transport);
   return {
     configured: true,
-    send(message): Promise<MailResult> {
+    send({ automatic, ...message }): Promise<MailResult> {
       const givenUp = new AbortController();
       const { signal } = givenUp;
       const failed = (reason: string, answer = false): MailResult => ({
@@ -80,10 +83,12 @@ export function smtpMailer(settings: SmtpSettings, deadlineMs = SEND_DEADLINE_MS
         reason,
         ...(!answer && wasHandedOver(signal) && { unsure: true }),
       });
-      const sending = transport.sendMail({ from, ...message, signal }).then(
-        (): MailResult => ({ outcome: 'sent' }),
-        (err: unknown) => failed(reasonOf(err), answered(err)),
-      );
+      const sending = transport
+        .sendMail({ from, ...message, headers: automatic && BY_ITSELF, signal })
+        .then(
+          (): MailResult => ({ outcome: 'sent' }),
+          (err: unknown) => failed(reasonOf(err), answered(err)),
+        );
       // Aborting takes this mail off the queue, or closes the one connection that holds it.
       return withDeadline(sending, deadlineMs, () => {
         givenUp.abort();

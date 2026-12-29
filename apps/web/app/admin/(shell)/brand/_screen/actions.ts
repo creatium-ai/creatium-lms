@@ -3,8 +3,11 @@
 import { changeLook, changePicture, changeTheme, type BrandResult } from './change';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs.
-export async function changeLookAction(input: unknown): Promise<BrandResult> {
-  return changeLook(input);
+export async function changeLookAction(
+  input: unknown,
+  expectedOther?: string,
+): Promise<BrandResult> {
+  return changeLook(input, expectedOther);
 }
 
 export async function changePictureAction(
