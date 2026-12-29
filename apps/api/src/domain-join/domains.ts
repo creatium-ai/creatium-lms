@@ -12,7 +12,6 @@ const PUBLIC_MAIL = new Set(
   qq.com foxmail.com 163.com 126.com yeah.net sina.com sohu.com naver.com daum.net hanmail.net
   seznam.cz orange.fr free.fr laposte.net libero.it mailinator.com yopmail.com guerrillamail.com
   sharklasers.com trashmail.com tempmail.com maildrop.cc dispostable.com 10minutemail.com
-  comcast.net cox.net verizon.net att.net sbcglobal.net bellsouth.net btinternet.com
   blueyonder.co.uk ntlworld.com virginmedia.com sky.com t-online.de freenet.de email.com
   inbox.com hushmail.com mailfence.com tutanota.de tutamail.com keemail.me`.split(/\s+/),
 );
