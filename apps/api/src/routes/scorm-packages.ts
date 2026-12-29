@@ -50,6 +50,15 @@ export const refuseSeveral = (count: number): never =>
     `The package has ${count} lessons, and there is place for one here. Add it to a module of a course, where each lesson becomes an item.`,
   );
 
+export function checkScormLessonFiles(count: number, fileCount: number): void {
+  if (count * fileCount > MAX_LISTED_FILES) {
+    refuse(
+      'too_many_lessons',
+      `The package has ${count} lessons and ${fileCount} files, which is too much for one upload. Split it into smaller packages.`,
+    );
+  }
+}
+
 /** Several lessons need a module, where each becomes an item. */
 function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { target }: Place): void {
   const count = 1 + (launch.otherLaunchFiles?.length ?? 0);
@@ -59,12 +68,7 @@ function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { targ
   if (!target || !('moduleId' in target)) {
     refuseSeveral(count);
   }
-  if (count * fileCount > MAX_LISTED_FILES) {
-    refuse(
-      'too_many_lessons',
-      `The package has ${count} lessons and ${fileCount} files, which is too much for one upload. Split it into smaller packages.`,
-    );
-  }
+  checkScormLessonFiles(count, fileCount);
 }
 
 const added = (
