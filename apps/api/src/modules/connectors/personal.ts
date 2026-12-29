@@ -106,6 +106,15 @@ export async function openOwn(
     : 'key_refused';
 }
 
+// Sealed with the verifier, so that a sign-in is only finished with the app it began with.
+const startOf = (verifier: string, { clientId }: ProviderApp): string => `${verifier} ${clientId}`;
+
+/** The verifier, or undefined when the sign-in began with another app. */
+function verifierOf(start: string | undefined, app?: ProviderApp): string | undefined {
+  const verifier = start?.split(' ', 1)[0];
+  return app && verifier && start === startOf(verifier, app) ? verifier : undefined;
+}
+
 /** The address a person signs in at, or undefined when their organisation has no usable app. */
 export async function beginSignIn(
   db: Database,
@@ -120,7 +129,7 @@ export async function beginSignIn(
   const { app, readyMadeClientId } = used;
   const state = randomWord();
   const verifier = randomWord();
-  const sealed = connectors.box.seal(verifier, {
+  const sealed = connectors.box.seal(startOf(verifier, app), {
     ...person,
     provider: provider.id,
     use: 'sign_in',
@@ -166,8 +175,8 @@ export async function resumeSignIn(
     return undefined;
   }
   const owner = { ...person, provider: provider.id, use: 'sign_in' } as const;
-  const verifier = connectors.box.open(taken, owner);
   const used = await appFor(db, connectors, person.organisationId, provider.id);
+  const verifier = verifierOf(connectors.box.open(taken, owner), used?.app);
   const { readyMadeClientId, coachesMayUse, beganAt } = taken;
   if (!verifier || !used || used.readyMadeClientId !== readyMadeClientId) {
     return undefined;
