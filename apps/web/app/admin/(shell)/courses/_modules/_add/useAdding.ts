@@ -23,7 +23,10 @@ function limitOf(draft: Draft, module: DraftModule): string | null {
 }
 
 /** The upload of a package. Its module may have no id before it. */
-function useNewPackage(props: AddDialogProps): PackageUpload {
+function useNewPackage(
+  props: AddDialogProps,
+  wentIn: (titles: readonly string[]) => void,
+): PackageUpload {
   const { draft, module, packages, onInto, onUploaded, onClose } = props;
   return usePackageItem({
     host: packages,
@@ -36,6 +39,7 @@ function useNewPackage(props: AddDialogProps): PackageUpload {
       const item = home?.items.find(({ id }) => id === itemId);
       if (item && home) {
         onUploaded(item, calledIn(saved, home), itemIds.length);
+        wentIn(itemIds.map(() => item.title));
       }
     },
     onClose,
@@ -77,10 +81,10 @@ function movesOf({ form, steps, upload, onWrite }: MovesProps) {
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
   const formId = useId();
-  const upload = useNewPackage(props);
-  const closing = useClosing(upload, props.onClose);
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
+  const upload = useNewPackage(props, form.wentIn);
+  const closing = useClosing(upload, props.onClose);
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const steps = useSteps(start);
