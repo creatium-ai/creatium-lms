@@ -96,7 +96,7 @@ function switched(t) {
   const home = newSite('https://learn.example/first');
   const homeId = newSite(address).partition;
   const other = newSite(address).partition;
-  writeFileSync(file, JSON.stringify({ sites: [{ ...home, homeId, id: other }] }));
+  writeFileSync(file, JSON.stringify({ version: 1, sites: [{ ...home, homeId, id: other }] }));
   const bg = start();
   bg.launch();
   const site = bg.active();

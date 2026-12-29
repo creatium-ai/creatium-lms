@@ -49,11 +49,33 @@ export function windowsHome(executable, portable, take = readInstaller) {
     return downloadAddress(win32.basename(portable), 'exe');
   }
   try {
-    const file = win32.join(win32.dirname(executable), 'lms-install.txt');
-    return downloadAddress(take(file), 'exe');
+    return downloadAddress(take(installerFile(executable)), 'exe');
   } catch {
     return null;
   }
+}
+
+function installerFile(executable) {
+  return win32.join(win32.dirname(executable), 'lms-install.txt');
+}
+
+export function windowsLaunch(executable, portable) {
+  const address = windowsHome(executable, portable);
+  if (!address || portable) {
+    return address;
+  }
+  return {
+    address,
+    used() {
+      try {
+        if (windowsHome(executable, undefined) === address) {
+          unlinkSync(installerFile(executable));
+        }
+      } catch {
+        // The installer file may already be gone.
+      }
+    },
+  };
 }
 
 function readInstaller(file) {
@@ -61,9 +83,7 @@ function readInstaller(file) {
   if (!info.isFile() || info.size > 510 || info.size % 2) {
     return null;
   }
-  const name = readFileSync(file, 'utf16le');
-  unlinkSync(file);
-  return name;
+  return readFileSync(file, 'utf16le');
 }
 
 // hdiutil emits XML. Keep the dictionary boundaries so that a mount can never
@@ -134,7 +154,7 @@ function mountedMac({ platform, checkedDisk, saved }) {
   return platform === 'darwin' && !saved && !checkedDisk;
 }
 
-export async function initialHome(options, mac = macHome, windows = windowsHome) {
+export async function initialHome(options, mac = macHome, windows = windowsLaunch) {
   const { packaged, platform, saved, executable, portable, build, environment } = options;
   if (shortcut(options.args)) {
     return null;

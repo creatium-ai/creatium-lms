@@ -93,7 +93,7 @@ async function membership(origin, address, id) {
   }
   const list = new DOMParser().parseFromString(await response.text(), 'text/html');
   const matches = [...list.querySelectorAll('a[href]')].filter(
-    (link) => link.querySelector('[data-address]')?.textContent === address,
+    (link) => link.querySelector('[data-address]')?.textContent.toLowerCase() === address,
   );
   if (
     matches.length === 1 &&
@@ -123,7 +123,7 @@ export async function confirmedHome(page, data, id) {
     return;
   }
   const path = decodeURIComponent(pathname).replace(/\/$/, '');
-  const args = JSON.stringify([origin, host + path, id]);
+  const args = JSON.stringify([origin, (host + path).toLowerCase(), id]);
   const code = '(' + membership.toString() + ')(...' + args + ')';
   const match = await page.executeJavaScriptInIsolatedWorld(1001, [{ code }]);
   if (match?.id === id) {

@@ -159,8 +159,22 @@ function restoreSize(saved, data) {
     }
   }
 }
+
+const version = 1;
+
+export function upgrade(saved) {
+  if (!Array.isArray(saved?.sites) || saved.version === version) {
+    return saved;
+  }
+  for (const site of saved.sites) {
+    delete site?.homeId;
+  }
+  return { ...saved, version };
+}
+
 export function restore(saved) {
   const data = fields(saved, { pause: timestamp, explained: boolean, checkedDisk: boolean });
+  data.version = version;
   restoreSize(saved, data);
   data.sites = [];
   const addresses = new Set();

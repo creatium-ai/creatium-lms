@@ -98,14 +98,27 @@ function panels(t) {
   };
 }
 
-test('tray Today closes on blur and Escape', (t) => {
+test('Today closes on blur or Escape after the reminder dialog closes', async (t) => {
   panels(t);
   const { site } = fixture();
   today(site, { width: 20 });
   site.today.emit('blur');
   assert.equal(site.today, undefined);
   today(site, { width: 20 });
+  const dialog = { open: true, addEventListener() {} };
+  const window = { close: () => site.today.close(), onkeydown: undefined };
+  const document = { querySelector: () => dialog };
+  class ResizeObserver {
+    observe() {}
+  }
+  Object.assign(globalThis, { window, document, ResizeObserver });
+  t.after(() => ['window', 'document', 'ResizeObserver'].forEach((key) => delete globalThis[key]));
+  await import('../../today/size.js');
   site.today.webContents.emit('before-input-event', {}, { type: 'keyDown', key: 'Escape' });
+  window.onkeydown({ key: 'Escape' });
+  assert.ok(site.today);
+  dialog.open = false;
+  window.onkeydown({ key: 'Escape' });
   assert.equal(site.today, undefined);
 });
 

@@ -12,6 +12,17 @@ import { restore } from '../restore.mjs';
 
 const origin = 'https://learn.example';
 
+test('membership matches mixed-case company addresses', async () => {
+  const { site, state } = fixture();
+  const data = { address: origin + '/FiRst/' };
+  state.memberships = [membership(home, 'Learn.Example/FIRST')];
+  assert.deepEqual(await confirmedHome(site.window.webContents, data, home), {
+    name: 'First school',
+  });
+  state.memberships.push(membership(other, 'learn.example/first'));
+  assert.equal(await confirmedHome(site.window.webContents, data, home), undefined);
+});
+
 function routes(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const { name } = entry;
@@ -66,18 +77,23 @@ test('restoring an older signed-out profile cannot establish its company', () =>
   assert.equal(restore({ sites: [site] }).sites[0].homeId, undefined);
 });
 
-test('an older profile keeps reminders paused until its own company is verified', async (t) => {
-  const { file, start } = desktop(t);
+test('company settings survive an upgrade and restart', async (t) => {
+  const { file, start, saved: settings } = desktop(t);
   for (const id of [home, other]) {
     const { site, state } = fixture();
     const data = {
       ...newSite(site.data.address),
       options: site.data.options,
       name: 'Old school',
+      homeId: id,
       id,
     };
-    writeFileSync(file, JSON.stringify({ sites: [data] }));
-    const saved = start().active();
+    writeFileSync(file, JSON.stringify({ sites: [data], pause: 42 }));
+    const bg = start();
+    const saved = bg.active();
+    assert.equal(bg.store.backup, undefined);
+    assert.equal(bg.data.pause, 42);
+    assert.equal(saved.data.partition, data.partition);
     assert.equal(saved.data.id, undefined);
     assert.equal(saved.data.name, undefined);
     assert.equal(saved.data.paused.id, id);
@@ -90,6 +106,8 @@ test('an older profile keeps reminders paused until its own company is verified'
     assert.equal((await saved.monitor.refresh()).id, home);
     assert.equal(state.lookups.length, 1);
     assert.equal(saved.data.options.enabled, id === home);
+    assert.equal(settings().version, 1);
+    assert.equal(start().active().data.homeId, home);
   }
 });
 

@@ -10,3 +10,6 @@ a4068201781818778a574aee2011b856953601d5:apps/desktop/__tests__/schedule.test.mj
 
 # A made-up client secret in a test, for a Keycloak client that exists only there.
 58ba1b24237c541f9204df17c4d30b315e4004cd:scripts/__tests__/invite-client.test.mjs:generic-api-key:20
+
+# A made-up row id named "key" in the test of the Today window.
+d9c5f43b2838c4ed669be8f33140ed6b1734179a:apps/desktop/background/__tests__/panels.test.mjs:generic-api-key:77
