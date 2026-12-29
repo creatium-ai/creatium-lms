@@ -2,11 +2,13 @@ import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
 import type { BrandFailure, ChangeFailure } from './change';
+import type { Message } from './Outcome';
 
 export const COPY = {
   title: 'Brand',
   publish: 'Publish',
   publishing: 'Publishing…',
+  publishAgain: 'Your changes are ready to review. Select Publish to try again.',
   published: 'Published. People see it from the next page they open.',
   leaving: {
     title: 'Leave without publishing?',
@@ -30,7 +32,7 @@ export const COPY = {
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
   website: 'Start from your website',
-  yourLogo: 'Your logo',
+  yourLogo: 'Logo',
   icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',
@@ -90,3 +92,11 @@ export function wordsFor(failure: BrandFailure, someSaved = false): string {
   }
   return failure.kind === 'company_changed' && someSaved ? PARTLY_SAVED : failureOf(failure.kind);
 }
+
+/** What the page says when publishing did not work. */
+export const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
+  tone: 'failed',
+  text: wordsFor(failure, someSaved),
+  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
+  unsure: failure.kind === 'unreachable',
+});

@@ -133,17 +133,21 @@ describe('adding a course', () => {
     expect(await addCourse({ ...VALUES, extra: 1 })).toMatchObject({ kind: 'failed' });
   });
 
-  it('puts the API refusals on the fields they name', async () => {
-    vi.mocked(createCourse).mockResolvedValue({
-      ok: false,
-      kind: 'invalid',
-      paths: ['body.title'],
-    });
-    expect(await addCourse(VALUES)).toEqual({
-      kind: 'invalid',
-      errors: { title: FIELD_ERRORS.title },
-    });
-  });
+  it.each(['title', 'description'] as const)(
+    'puts the API refusal on the %s field',
+    async (field) => {
+      vi.mocked(createCourse).mockResolvedValue({
+        ok: false,
+        kind: 'invalid',
+        paths: [`body.${field}`],
+      });
+      expect(await addCourse({ ...VALUES, description: 'How to talk about price.' })).toEqual({
+        kind: 'invalid',
+        errors: { [field]: FIELD_ERRORS[field] },
+      });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 
   it('says a role taken away is a refusal, and no answer may have saved it', async () => {
     vi.mocked(createCourse).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });

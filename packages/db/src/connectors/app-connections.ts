@@ -2,23 +2,56 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { connectorConnections } from '../schema.js';
 
+interface AppChange {
+  provider: string;
+  /** Of the app in use from now on, and of the one before it. Null for the ready-made one. */
+  clientId: string | null;
+  before: string | null | undefined;
+}
+
+// Which own app a connection was made through is not kept, so another one ends them all.
+function madeThroughAnother({ clientId, before }: AppChange) {
+  const { readyMadeClientId } = connectorConnections;
+  if (clientId === null) {
+    return isNull(readyMadeClientId);
+  }
+  return before && before !== clientId ? undefined : isNotNull(readyMadeClientId);
+}
+
+/** The app a person signed in through: one of these two is set. */
+export interface MadeThrough {
+  /** The client id of the organisation's own app. */
+  ownClientId: string | null;
+  readyMadeClientId?: string | null;
+}
+
+/**
+ * Why a new connection cannot be used with the app there is now, if it cannot. The admin may have
+ * removed or changed that one while the person was at the provider.
+ */
+export function whyNotThrough(
+  app: { clientId: string | null } | undefined,
+  { ownClientId, readyMadeClientId }: MadeThrough,
+): 'no_app' | 'other_app' | undefined {
+  if (!app) {
+    return 'no_app';
+  }
+  const isSame = app.clientId === null ? Boolean(readyMadeClientId) : app.clientId === ownClientId;
+  return isSame ? undefined : 'other_app';
+}
+
 // A token works only with the app it was made through, so these people have to connect again. They
 // are told at once, not after the next read failed.
-export async function endOthers(
-  tx: Transaction,
-  organisationId: string,
-  { provider, clientId }: { provider: string; clientId: string | null },
-) {
-  const { readyMadeClientId } = connectorConnections;
+export async function endOthers(tx: Transaction, organisationId: string, change: AppChange) {
   await tx
     .update(connectorConnections)
     .set({ problem: 'key_refused', nextSyncAt: null, syncClaim: null })
     .where(
       and(
         eq(connectorConnections.organisationId, organisationId),
-        eq(connectorConnections.provider, provider),
+        eq(connectorConnections.provider, change.provider),
         isNotNull(connectorConnections.userId),
-        clientId === null ? isNull(readyMadeClientId) : isNotNull(readyMadeClientId),
+        madeThroughAnother(change),
       ),
     );
 }
