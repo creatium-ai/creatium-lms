@@ -1,7 +1,39 @@
-import { LibraryContent, type LibraryItem, type LibraryListQuery } from '@open-lms/contracts';
-import { type LibraryItemRecord, type UploadedVideo } from '@open-lms/db';
+import {
+  LibraryContent,
+  type LibraryContentInput,
+  type LibraryItem,
+  type LibraryListQuery,
+} from '@open-lms/contracts';
+import {
+  type LibraryContentValues,
+  type LibraryItemRecord,
+  type UploadedVideo,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { iso, isoOrNull, toContent } from './course-shapes.js';
+import { iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { toFileValues } from './file-values.js';
+import { linkShown } from './link-shown.js';
+import { toPageValues } from './page-values.js';
+
+export function libraryValues(content: LibraryContentInput): LibraryContentValues {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
+  }
+  const { kind, url: contentUrl } = content;
+  if (kind === 'coach' || kind === 'roleplay') {
+    return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
+  }
+  // A tool without an address takes that of the tool.
+  return {
+    ...toContentValues(content),
+    ...linkShown(content),
+    kind,
+    contentUrl: contentUrl ?? '',
+  };
+}
 
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
   id: item.id,

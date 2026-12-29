@@ -68,6 +68,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('confirms a live save when the new course is already published', () => {
+    show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
+    expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
+    expect(screen.queryByText(/saved as a draft/)).toBeNull();
+  });
+
   it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
     show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
     openTab(tabName);

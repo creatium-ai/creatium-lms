@@ -21,7 +21,7 @@ export const OPEN_SETUP = ['setup', 'new'] as const;
 export const openLmsPath = (
   which:
     | { id: string; to?: string }
-    | { address: string; course?: string; item?: string }
+    | { address: string; to?: string; course?: string; item?: string }
     | { address: string; desktop: 'admin' | '1' },
   { setup = false } = {},
 ): string => {

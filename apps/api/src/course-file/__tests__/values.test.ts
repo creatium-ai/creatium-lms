@@ -90,6 +90,20 @@ describe('a course file holds what the editor can', () => {
     return { ...courseOf({ kind: 'page', page: 'pages/1.json' }), modules: all };
   };
 
+  it.each(['course', 'module', 'lesson'] as const)(
+    'refuses an invisible %s title when reading a course file for import',
+    async (kind) => {
+      const course = courseOf({ kind: 'page', page: 'pages/1.json' });
+      const [module] = course.modules!;
+      const [lesson] = module.lessons;
+      const entry = { course, module, lesson }[kind];
+      entry.title = '\u200b';
+      const files = await filesOf('course.json', course);
+
+      await expect(readCourse(files)).rejects.toMatchObject({ code: 'package_refused' });
+    },
+  );
+
   it('takes as many lessons as a course holds, and refuses one more', async () => {
     const most = await filesOf('course.json', withLessons(MAX_COURSE_ITEMS));
     await expect(readCourse(most)).resolves.toBeDefined();

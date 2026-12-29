@@ -7,12 +7,14 @@ import { isWrittenSince } from '../lesson-files/page-since.js';
 import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { withOwnPage } from './own-page.js';
 import { findLibraryItem, held } from './read.js';
 import {
   type LibraryContentValues,
   type LibraryItemChanges,
+  type LibraryKindName,
   type LibraryItemRecord,
   type LibraryItemRow,
 } from './types.js';
@@ -129,11 +131,11 @@ export const updateLibraryItem = (
   db: Database,
   actor: AuditActor,
   id: string,
-  sent: LibraryItemChanges,
+  { kinds, ...sent }: LibraryItemChanges & { kinds?: readonly LibraryKindName[] },
   seenUpdatedAt?: Date,
 ): Promise<LibraryItemRecord | 'changed_elsewhere' | Missing | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
+    const item = await held(tx, actor, id, kinds);
     if (!item) {
       return undefined;
     }
@@ -156,6 +158,7 @@ export const updateLibraryItem = (
       if (isLate) {
         return 'changed_elsewhere';
       }
+      requireSeen('title', changes.title, item.title);
       if (!(await writeChanges(tx, actor, item, changes, changed))) {
         return 'no_such_page';
       }
@@ -176,10 +179,14 @@ export const setLibraryItemArchived = (
   actor: AuditActor,
   id: string,
   archived: boolean,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | 'no_such_tool' | undefined> =>
   db.transaction(async (tx) => {
-    const item = await held(tx, actor, id);
-    if (item && (item.archivedAt !== null) !== archived) {
+    const item = await held(tx, actor, id, kinds);
+    if (!item) {
+      return undefined;
+    }
+    if ((item.archivedAt !== null) !== archived) {
       if (!archived && !(await hasItsTool(tx, item))) {
         return 'no_such_tool';
       }

@@ -12,15 +12,16 @@ export function keepSeen(
   met: SeenForm,
   updatedAt = met.course.updatedAt,
 ): void {
-  const coverVersion =
-    course.values.coverPhoto && !course.picturePending ? null : met.course.coverVersion;
+  const chosePhoto = course.values.coverPhoto !== met.initial.coverPhoto && !course.picturePending;
+  const coverVersion = chosePhoto && course.values.coverPhoto ? null : met.course.coverVersion;
   const seen = { ...met.course, updatedAt, coverVersion };
   course.met.current = { ...met, course: seen, initial: course.values };
 }
 
 /** What is sent of the details: only what was typed, for a course that somebody else changed. */
 export function detailsOf({ values, picturePending }: CourseToSave, met: SeenForm | null) {
-  const typed = picturePending ? { ...values, coverPhoto: '' } : values;
+  const keepsCover = picturePending || values.coverPhoto === met?.initial.coverPhoto;
+  const typed = keepsCover ? { ...values, coverPhoto: '' } : values;
   return met
     ? { ...changeOfMet(typed, met), rules: RULES }
     : { values: picturePending ? typed : withPhoto(typed, typed.title), rules: RULES };

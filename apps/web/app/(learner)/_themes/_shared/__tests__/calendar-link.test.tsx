@@ -111,7 +111,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
 
   it('later says only since when it is on: nobody can read the link again', () => {
     open(SINCE);
-    expect(card().getByText(/^On since/).textContent).toMatch(/^On since 5 Dec/);
+    expect(card().getByText(/^On since/).textContent).toMatch(/^On since Dec 5/);
     expect(field()).toBeNull();
     expect(button('Copy link')).toBeNull();
     expect(button('Make a link')).toBeNull();
@@ -211,7 +211,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
       comeBack();
       await waitFor(() => expect(field()).toBeNull());
       await says(/^A calendar link was made meanwhile/);
-      expect(card().getByText(/^On since/).textContent).toMatch(/^On since 20 Dec/);
+      expect(card().getByText(/^On since/).textContent).toMatch(/^On since Dec 20/);
     });
 
     it('shows that it was turned off', async () => {

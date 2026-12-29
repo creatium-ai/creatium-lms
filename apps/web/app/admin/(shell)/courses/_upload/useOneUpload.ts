@@ -22,6 +22,8 @@ export interface OneUpload {
   /** What just happened, when nothing else on the page says it. */
   said: string;
   choose: (file: File) => void;
+  /** Another file was chosen that is not sent, so why the last one was refused is over. */
+  forget: () => void;
   /** Sends the same file again, from its start. */
   retry: () => void;
   cancel: () => void;
@@ -60,6 +62,7 @@ export function useOneUpload<State>({ start, run, words }: OneUploadOptions<Stat
     setState(start);
     setSaid(words.next);
   };
-  const upload: OneUpload = { said, choose, retry, cancel, again };
+  const forget = () => setState(start);
+  const upload: OneUpload = { said, choose, forget, retry, cancel, again };
   return { state, ...upload };
 }

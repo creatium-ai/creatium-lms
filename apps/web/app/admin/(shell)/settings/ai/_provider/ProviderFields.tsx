@@ -56,7 +56,7 @@ export function SavedKeyRow({
           <span>{C.LOST_KEY}</span>
         ) : (
           <span>
-            Changed <LocalDate iso={key.changedAt} /> {C.changedByText(key)}
+            Changed <LocalDate iso={key.changedAt} dayFirst /> {C.changedByText(key)}
           </span>
         )}
       </SavedKey>

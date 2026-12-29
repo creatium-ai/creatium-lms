@@ -16,11 +16,11 @@ import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
 import { type StoredPackage } from './package-import.js';
 import { type Place } from './package-place.js';
-import { registerPackageUpload } from './package-upload.js';
+import { registerPackageUpload, uploadedCourseId } from './package-upload.js';
 
 const toPackage = (row: ScormPackageRow): ScormPackage => ({
   id: row.id,
-  courseId: row.courseId,
+  courseId: uploadedCourseId(row),
   version: row.version,
   scormVersion: row.scormVersion,
   title: row.title,
