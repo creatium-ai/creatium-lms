@@ -142,6 +142,47 @@ it('replays the same cmi5 key even when a retry has a new upload prefix', async 
   });
 });
 
+it.skipIf(!process.env.TEST_POSTGRES_URL)(
+  'replays concurrent retries across every unique index on Postgres',
+  async () => {
+    const actor = await actorIn();
+    for (let round = 0; round < 50; round++) {
+      const key = randomUUID();
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          storeLibraryPackage(db, actor, upload(actor.organisationId), key),
+        ),
+      );
+      expect(results.filter((result) => result.kind === 'stored')).toHaveLength(1);
+      expect(results.filter((result) => result.kind === 'replayed')).toHaveLength(9);
+    }
+  },
+  60_000,
+);
+
+it('isolates a directory token from a person with the same ID and rejects changed ownership', async () => {
+  const actor = await actorIn();
+  const coworker = await actorIn(actor.organisationId);
+  const key = randomUUID();
+  const token = { ...actor, type: 'scim_token' } as const;
+  const first = await storeLibraryPackage(db, actor, upload(actor.organisationId), key);
+  if (first.kind !== 'stored') {
+    throw new Error('Upload was not stored');
+  }
+  expect(await storeLibraryPackage(db, token, upload(actor.organisationId), key)).toMatchObject({
+    kind: 'stored',
+    item: { addedBy: null },
+  });
+  await db
+    .update(libraryItems)
+    .set({ addedBy: coworker.id })
+    .where(eq(libraryItems.id, first.item.id));
+  expect(await findLibraryPackageUpload(db, actor, key)).toBeUndefined();
+  expect(await storeLibraryPackage(db, actor, upload(actor.organisationId), key)).toEqual({
+    kind: 'conflict',
+  });
+});
+
 it('keeps no-key uploads independent and returns item rows', async () => {
   const actor = await actorIn();
   const first = await storeLibraryPackage(db, actor, upload(actor.organisationId));

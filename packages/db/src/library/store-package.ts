@@ -99,7 +99,8 @@ async function insertUpload(tx: Transaction, actor: AuditActor, upload: LibraryU
       completionRule: 'content_reports',
       addedBy: addedBy(actor),
     })
-    .onConflictDoNothing({ target: libraryItems.id })
+    // A concurrent retry can meet either composite unique index before the primary key.
+    .onConflictDoNothing()
     .returning();
   if (!item) {
     return undefined;
