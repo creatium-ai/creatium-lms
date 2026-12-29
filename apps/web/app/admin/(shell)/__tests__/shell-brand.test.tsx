@@ -13,8 +13,8 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/brand', async (actual) => ({
-  ...(await actual<typeof import('../../../_api/brand')>()),
+vi.mock('../../../_api/brand', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../../_api/brand')),
   loadBrand: vi.fn(),
 }));
 vi.mock('../../_ui/maker-ground.webp', () => ({ default: { src: '/maker-ground.webp' } }));
