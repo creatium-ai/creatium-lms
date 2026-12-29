@@ -1,3 +1,4 @@
+import { networkOf } from '../http/network-of.js';
 import { ScimError } from './protocol.js';
 
 const WINDOW_MS = 60_000;
@@ -73,18 +74,19 @@ export function scimLimits(
   return {
     before(address, id) {
       if (id === undefined) {
-        wrongFrom.refuseOver(address);
+        wrongFrom.refuseOver(networkOf(address));
       } else {
         requests.refuseOver(id);
       }
     },
     refused(address, id) {
-      wrongFrom.refuseOver(address);
+      const network = networkOf(address);
+      wrongFrom.refuseOver(network);
       if (id !== undefined) {
         wrongFor.refuseOver(id);
         wrongFor.add(id);
       }
-      wrongFrom.add(address);
+      wrongFrom.add(network);
     },
     accepted(id) {
       // Again, for requests that arrived together.

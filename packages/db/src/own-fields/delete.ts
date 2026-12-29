@@ -3,18 +3,18 @@ import { ownFields } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changingFields, refused } from './hold.js';
 import { isField } from './read.js';
-import { type OwnFieldDeletion } from './types.js';
-import { peopleWith } from './use.js';
+import { type OwnFieldDeletion, type OwnFieldSeenBefore } from './types.js';
+import { areAsSeen, counted, holdersOf } from './use.js';
 
 /**
- * Deletes a field with its choices, as long as nobody has a value in it. Whoever is giving somebody
- * one is waited for. `seen` is the revision the sender saw.
+ * Deletes a field with its choices and whatever people have in it, when they are the people the sender
+ * saw. Whoever is giving somebody a value in it is waited for, and counted.
  */
 export const deleteOwnField = (
   db: Database,
   actor: AuditActor,
   id: string,
-  seen: number,
+  seen: OwnFieldSeenBefore,
 ): Promise<OwnFieldDeletion> =>
   changingFields<OwnFieldDeletion>(db, actor.organisationId, async (tx) => {
     const mine = isField(actor.organisationId, id);
@@ -22,15 +22,16 @@ export const deleteOwnField = (
     if (!field) {
       return refused('not_found');
     }
-    if (seen !== field.revision) {
+    if (seen.revision !== field.revision) {
       return refused('changed');
     }
     const { name } = field;
-    const people = await peopleWith(tx, id);
-    if (people > 0) {
-      return refused('in_use', [{ name, people }]);
+    const held = await holdersOf(tx, id);
+    if (!areAsSeen(held, seen.peopleHash)) {
+      return refused('in_use', { ...held, inUse: [{ name, people: held.people }] });
     }
     await tx.delete(ownFields).where(mine);
-    await recordAudit(tx, actor, { action: 'own_field.deleted', targetId: id, details: { name } });
+    const details = { name, ...counted(held) };
+    await recordAudit(tx, actor, { action: 'own_field.deleted', targetId: id, details });
     return { ok: true };
   });

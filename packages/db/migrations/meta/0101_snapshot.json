@@ -1,6 +1,6 @@
 {
-  "id": "fc0c215a-27b3-422a-8319-dad774e32711",
-  "prevId": "406053ff-3477-4ce4-b90f-4178ff228b1d",
+  "id": "04c7aafa-9dd2-40fa-af54-ee9c38fa354e",
+  "prevId": "90eb5126-97dc-4f21-9cc9-2eae06f62360",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -213,13 +213,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "write": {
-          "name": "write",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "groups_off": {
           "name": "groups_off",
@@ -2463,12 +2456,6 @@
           "notNull": true,
           "default": "'person'"
         },
-        "via": {
-          "name": "via",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "action": {
           "name": "action",
           "type": "text",
@@ -2697,10 +2684,6 @@
         "audit_events_actor_type": {
           "name": "audit_events_actor_type",
           "value": "\"audit_events\".\"actor_type\" in ('person', 'scim_token')"
-        },
-        "audit_events_via": {
-          "name": "audit_events_via",
-          "value": "\"audit_events\".\"via\" in ('claude', 'chatgpt')"
         }
       },
       "isRLSEnabled": false
@@ -14391,6 +14374,79 @@
           "value": "cardinality(\"due_reminder_settings\".\"days_before\") + cardinality(\"due_reminder_settings\".\"days_after\") > 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.background_jobs": {
+      "name": "background_jobs",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "heartbeat_at": {
+          "name": "heartbeat_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failures": {
+          "name": "failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_success": {
+          "name": "last_success",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retry_run_id": {
+          "name": "retry_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

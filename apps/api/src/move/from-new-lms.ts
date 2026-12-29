@@ -1,5 +1,6 @@
 import { type MoveKey, type NotSent } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { networkOf } from '../http/network-of.js';
 import { attemptCap, MOST_STRANGERS } from '../invites/attempts.js';
 import { hashOf } from '../invites/link.js';
 import { movePauseHours } from './settings.js';
@@ -39,7 +40,7 @@ export type SlowDown = (address: string) => void;
 export function limitTries(most: number): SlowDown {
   const tries = attemptCap({ most, windowMs: WINDOW_MS, keys: MOST_STRANGERS });
   return (address) => {
-    if (!tries.take(address)) {
+    if (!tries.take(networkOf(address))) {
       throw new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
     }
   };

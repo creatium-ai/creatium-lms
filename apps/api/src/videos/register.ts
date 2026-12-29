@@ -1,5 +1,6 @@
-import { type Database, type UploadLimits } from '@open-lms/db';
+import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { registerPreviewVideoRoutes } from '../routes/course-preview-video.js';
 import { registerLessonFileRoutes, type LessonFileOptions } from '../routes/lesson-files.js';
 import { registerPlaybackRoutes } from '../routes/playback.js';
 import { registerVideoCaptionRoutes } from '../routes/video-captions.js';
@@ -31,6 +32,7 @@ function registerVideoRoutes(
   registerVideoUploadRoutes(api, video);
   registerPlaybackRoutes(api, video);
   registerVideoCaptionRoutes(api, db);
+  registerPreviewVideoRoutes(api, { read: readOnly(db), store });
 }
 
 /** Everything an author uploads for a lesson: videos, and PDFs, Word files and slide decks. */
