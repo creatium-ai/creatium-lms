@@ -14,6 +14,14 @@ it('requires a unique bounded snapshot and replacement', () => {
     parse(Array.from({ length: 101 }, () => ({ ...target, skillId: crypto.randomUUID() }))),
   ).toBe(false);
   expect(SaveJobTargets.safeParse({ targets: [] }).success).toBe(false);
-  expect(SetJobTitle.safeParse({ jobRoleId: null, level: 4 }).success).toBe(false);
+  expect(
+    SetJobTitle.safeParse({ expectedJobRoleId: null, jobRoleId: null, level: 4 }).success,
+  ).toBe(false);
   expect(JobPage.safeParse({ limit: 101 }).success).toBe(false);
+});
+
+it('requires the title on screen even when either title is empty', () => {
+  expect(SetJobTitle.safeParse({ jobRoleId: skillId }).success).toBe(false);
+  expect(SetJobTitle.safeParse({ jobRoleId: skillId, expectedJobRoleId: null }).success).toBe(true);
+  expect(SetJobTitle.safeParse({ jobRoleId: null, expectedJobRoleId: skillId }).success).toBe(true);
 });

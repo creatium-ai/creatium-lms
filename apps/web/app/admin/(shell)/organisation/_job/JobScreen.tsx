@@ -8,7 +8,7 @@ import { saveTargets } from '../_actions/jobs';
 import { JobEditor } from '../_parts/JobRoles';
 import { Header, TITLES } from '../_parts/TeamTabs';
 import { JobPeople } from './JobPeople';
-import { Save, SaveRoom } from './styles';
+import { Save, SaveRoom, Synced } from './styles';
 import { Targets } from './Targets';
 import { useChange } from './useChange';
 
@@ -34,8 +34,21 @@ function useTargets(id: string, initial: Rows) {
   return { rows, change, busy, dirty, error, save };
 }
 type Draft = ReturnType<typeof useTargets>;
-function Heading({ initial, draft }: { initial: JobRole; draft: Draft }) {
-  const [job, setJob] = useState<JobRole>(initial);
+interface HeadingProps {
+  job: JobRole;
+  draft: Draft;
+  setJob: (value: JobRole) => void;
+}
+function jobName(job: JobRole) {
+  return job.manual ? (
+    job.name
+  ) : (
+    <>
+      {job.name} <Synced>Synced</Synced>
+    </>
+  );
+}
+function Heading({ job, draft, setJob }: HeadingProps) {
   const [open, show] = useState(false);
   const { busy, dirty, save } = draft;
   const saved = (value: JobRole) => {
@@ -59,7 +72,7 @@ function Heading({ initial, draft }: { initial: JobRole; draft: Draft }) {
   return (
     <>
       <Header
-        title={job.name}
+        title={jobName(job)}
         breadcrumbs={<BackTo label="Job titles" href={TITLES} />}
         actions={actions}
       />
@@ -69,11 +82,12 @@ function Heading({ initial, draft }: { initial: JobRole; draft: Draft }) {
   );
 }
 export function JobScreen({ initial }: { initial: JobDetail }) {
+  const [job, setJob] = useState<JobRole>(initial);
   const draft = useTargets(initial.id, initial.targets);
   const { dirty, error } = draft;
   return (
     <L.Page>
-      <Heading initial={initial} draft={draft} />
+      <Heading {...{ job, setJob, draft }} />
       {dirty && error && (
         <Notice role="alert" tone="warning">
           {error}
@@ -81,7 +95,7 @@ export function JobScreen({ initial }: { initial: JobDetail }) {
       )}
       <L.Columns>
         <Targets {...draft} />
-        <JobPeople initial={initial} />
+        <JobPeople initial={{ ...initial, ...job }} />
       </L.Columns>
       {dirty && <SaveRoom aria-hidden />}
     </L.Page>

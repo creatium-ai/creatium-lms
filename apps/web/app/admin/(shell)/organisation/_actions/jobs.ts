@@ -35,8 +35,12 @@ export async function saveTargets(id: string, input: SaveJobTargets) {
     shape: JobSaved,
   });
 }
-export async function assignTitle(id: string, jobRoleId: string | null) {
-  const body = SetJobTitle.safeParse({ jobRoleId });
+export async function assignTitle(
+  id: string,
+  jobRoleId: string | null,
+  expectedJobRoleId: string | null,
+) {
+  const body = SetJobTitle.safeParse({ jobRoleId, expectedJobRoleId });
   if (!OrgUnitParams.safeParse({ id }).success || !body.success) {
     return invalid;
   }

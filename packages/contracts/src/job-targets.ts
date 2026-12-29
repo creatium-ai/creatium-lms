@@ -14,7 +14,10 @@ const targets = z
   );
 export const SaveJobTargets = z.strictObject({ expected: targets, targets });
 export type SaveJobTargets = z.infer<typeof SaveJobTargets>;
-export const SetJobTitle = z.strictObject({ jobRoleId: Id.nullable() });
+export const SetJobTitle = z.strictObject({
+  jobRoleId: Id.nullable(),
+  expectedJobRoleId: Id.nullable(),
+});
 export const JobPage = z.strictObject({
   offset: z.coerce.number().int().min(0).max(2147483647).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(25),

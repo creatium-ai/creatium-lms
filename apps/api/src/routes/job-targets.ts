@@ -18,13 +18,20 @@ const access = 'org.manage';
 const params = OrgUnitParams;
 const person = '/people/:id/job-title';
 
-function saved(answer: Awaited<ReturnType<typeof saveJobTargets>>) {
+function saved(answer: Awaited<ReturnType<typeof saveJobTargets>>, field: 'title' | 'targets') {
   switch (answer) {
     case 'saved':
       return { saved: true as const };
     case 'synced':
-      throw new ApiError('conflict', 'A sync manages this job title');
+      throw new ApiError('conflict', 'A sync manages this job title', [
+        { path: 'body.jobRoleId', message: 'Synced title' },
+      ]);
     case 'changed':
+      if (field === 'title') {
+        throw new ApiError('conflict', 'The job title has changed', [
+          { path: 'body.expectedJobRoleId', message: 'Read the current job title' },
+        ]);
+      }
       throw new ApiError('conflict', 'Skills needed have changed. Reload before saving.', [
         { path: 'body.expected', message: 'Read the current targets' },
       ]);
@@ -44,13 +51,22 @@ function registerPersonJob(api: Api, db: UseDb) {
     query: JobPage,
     response: PersonJob,
     handler: async ({ principal, params, query }) => {
-      const result = await readPersonJob(db(), principal.organisationId, params.id, query);
+      const result = await readPersonJob(
+        db(),
+        principal.organisationId,
+        params.id,
+        query,
+        principal.permissions.includes(access),
+      );
       if (!result) {
         throw new ApiError('not_found', 'Person not found');
       }
       return result;
     },
   });
+}
+
+function registerAssignment(api: Api, db: UseDb) {
   api.route({
     method: 'put',
     path: person,
@@ -59,12 +75,22 @@ function registerPersonJob(api: Api, db: UseDb) {
     body: SetJobTitle,
     response: JobSaved,
     handler: async ({ principal, requestId, params, body }) =>
-      saved(await setJobTitle(db(), actorOf(principal, requestId), params.id, body.jobRoleId)),
+      saved(
+        await setJobTitle(
+          db(),
+          actorOf(principal, requestId),
+          params.id,
+          body.jobRoleId,
+          body.expectedJobRoleId,
+        ),
+        'title',
+      ),
   });
 }
 
 export function registerJobTargets(api: Api, db: UseDb): void {
   registerPersonJob(api, db);
+  registerAssignment(api, db);
   api.route({
     method: 'get',
     path: '/job-roles/:id',
@@ -97,6 +123,6 @@ export function registerJobTargets(api: Api, db: UseDb): void {
     body: SaveJobTargets,
     response: JobSaved,
     handler: async ({ principal, requestId, params, body }) =>
-      saved(await saveJobTargets(db(), actorOf(principal, requestId), params.id, body)),
+      saved(await saveJobTargets(db(), actorOf(principal, requestId), params.id, body), 'targets'),
   });
 }

@@ -29,7 +29,7 @@ function ChooseTitle({ id, title, close }: Props) {
   ];
   const save = () =>
     change.run(
-      () => assignTitle(id, value === 'none' ? null : value),
+      () => assignTitle(id, value === 'none' ? null : value, title?.id ?? null),
       () => {
         close();
         router.refresh();

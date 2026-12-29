@@ -2,6 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { AdminTheme } from '../../../../_look/AdminTheme';
 import { saveTargets } from '../../_actions/jobs';
 import { JobScreen } from '../JobScreen';
 
@@ -37,7 +38,7 @@ it('lets a keyboard user change a synced target and undo it, with no rename or a
     group.compareDocumentPosition(screen.getByText('5 people')) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByText('Person 4')).toBeNull();
-  await user.click(button('Show everyone')!);
+  await user.click(button('Show more')!);
   expect(screen.getByText('Person 4')).toBeTruthy();
   screen.getByRole('radio', { name: 'Editing, level 3' }).focus();
   await user.keyboard('{ArrowRight}');
@@ -77,4 +78,39 @@ it('adds a skill, saves once and hides save', async () => {
     targets: [{ skillId: skill.id, targetLevel: 5 }],
   });
   expect(save()).toBeNull();
+});
+
+it('marks a synced heading and keeps room above the first person', () => {
+  renderInTheme(<JobScreen initial={job} />);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Synced');
+  const heading = screen.getByText('5 people').parentElement!;
+  expect(getComputedStyle(heading).minHeight).toBe('44px');
+});
+
+it('uses the action color and aligns skill controls with a full touch target', () => {
+  renderInTheme(
+    <AdminTheme look={null}>
+      <JobScreen initial={job} />
+    </AdminTheme>,
+  );
+  const filled = screen.getByRole('radio', { checked: true }).parentElement!;
+  expect(getComputedStyle(filled).backgroundColor).toBe('rgb(16, 81, 90)');
+  expect(getComputedStyle(button('Add skill')!).marginInlineEnd).toBe('-11px');
+  const remove = button('Remove Editing')!;
+  expect(getComputedStyle(remove)).toMatchObject({
+    minWidth: '44px',
+    minHeight: '44px',
+    justifySelf: 'end',
+    marginInlineEnd: '-14px',
+  });
+  expect(remove.querySelector('svg')?.getAttribute('width')).toBe('16');
+});
+
+it('offers a retry for a conflict without a sync reason', async () => {
+  const user = userEvent.setup();
+  vi.mocked(saveTargets).mockResolvedValue({ ok: false, kind: 'conflict' });
+  renderInTheme(<JobScreen initial={job} />);
+  await user.click(button('Remove Editing')!);
+  await user.click(save()!);
+  expect(screen.getByRole('alert').textContent).toContain('Try again');
 });

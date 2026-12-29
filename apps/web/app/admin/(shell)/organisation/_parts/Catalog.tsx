@@ -11,13 +11,13 @@ import {
 } from '@open-lms/maker-ui';
 import { useRef, useState } from 'react';
 import { CalmTable, LastFact, Opener, OpenerLink } from '../../../_ui/calm-list';
-import { Card, PageStack } from '../../../_ui/parts';
+import { Card } from '../../../_ui/parts';
 import { notYetIn } from '../../../../_ui/not-yet-in';
 import { usePages } from '../_data/usePages';
 import { JobEditor } from './JobRoles';
 import { SkillEditor } from './Skills';
 import { ListEnd } from './ListEnd';
-import { Header, TeamTabs, TITLES } from './TeamTabs';
+import { Header, TeamsPage, TeamTabs, TITLES } from './TeamTabs';
 
 type Job = JobRoleList['items'][number];
 type Row = Job | SkillList['items'][number];
@@ -133,7 +133,7 @@ export function Catalog({ view }: { view: View }) {
   const label = jobs ? 'Job titles' : 'Skills';
   const name = label.toLowerCase();
   return (
-    <PageStack>
+    <TeamsPage>
       <CatalogHead view={view} add={() => edit(null)} />
       <CatalogRows {...{ items, jobs, label, list }} rename={edit} />
       {!items.length && <Empty name={name} status={pages.status} />}
@@ -142,7 +142,7 @@ export function Catalog({ view }: { view: View }) {
       {!jobs && editing !== undefined && (
         <SkillEditor skill={editing} close={close} saved={updated} />
       )}
-    </PageStack>
+    </TeamsPage>
   );
 }
 

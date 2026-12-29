@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   jobRoles as jobs,
   learnerProfiles as profiles,
@@ -54,13 +54,25 @@ export async function readJob(
   return { ...asTitle(job), targets, people, peopleCount: await db.$count(profiles, own) };
 }
 
-export async function readPersonJob(db: Database, org: string, id: string, page: Page) {
+export async function readPersonJob(
+  db: Database,
+  org: string,
+  id: string,
+  page: Page,
+  canManage = false,
+) {
   const [person] = await db
     .select({ id: users.id, title })
     .from(users)
     .leftJoin(profiles, and(eq(profiles.userId, users.id), eq(profiles.organisationId, org)))
     .leftJoin(jobs, and(eq(jobs.id, profiles.jobRoleId), eq(jobs.organisationId, org)))
-    .where(and(eq(users.id, id), eq(users.organisationId, org)));
+    .where(
+      and(
+        eq(users.id, id),
+        eq(users.organisationId, org),
+        canManage ? undefined : ne(users.status, 'deactivated'),
+      ),
+    );
   if (!person) {
     return null;
   }

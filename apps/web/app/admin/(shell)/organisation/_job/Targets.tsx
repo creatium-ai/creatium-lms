@@ -88,6 +88,7 @@ export function Targets({ rows, change, busy }: Props) {
         <L.SideTitle>Skills needed</L.SideTitle>
         <Button
           variant="tertiary"
+          edge="end"
           startIcon={<PlusIcon size={16} />}
           disabled={busy || rows.length >= JOB_TARGET_LIMIT}
           onClick={() => show(true)}

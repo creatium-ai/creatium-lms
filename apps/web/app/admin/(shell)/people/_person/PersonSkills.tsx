@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { personJob } from '../../organisation/_actions/jobs';
 import { Action, LEVELS, Panel, Scale, SkillRow } from '../../organisation/_job/styles';
 import { useChange } from '../../organisation/_job/useChange';
+import type { JobView } from './JobTitle';
 import * as L from './layout';
 import { Small } from './styles';
 
@@ -39,18 +40,40 @@ function Standing({ skill }: { skill: Skill }) {
   );
 }
 
-export function PersonSkills({ id, job }: { id: string; job: PersonJob }) {
-  const [extra, setExtra] = useState<PersonJob>();
+async function moreSkills(id: string, job: PersonJob) {
+  const next = await personJob(id, job.skills.length);
+  if (!next.ok) {
+    return next;
+  }
+  if (next.data.title?.id !== job.title?.id) {
+    return personJob(id, 0);
+  }
+  return {
+    ok: true as const,
+    data: { ...next.data, skills: [...job.skills, ...next.data.skills] },
+  };
+}
+
+export function usePersonSkills(id: string, initial?: JobView) {
+  const [extra, setExtra] = useState<{ initial: JobView; data: PersonJob }>();
   const { busy, run, error } = useChange();
-  const { skills, more } = extra ?? job;
-  if (!job.title && !skills.length) {
+  const job = extra && extra.initial === initial ? extra.data : initial;
+  const load = () => {
+    if (initial && job && job !== 'error') {
+      void run(
+        () => moreSkills(id, job),
+        (data) => setExtra({ initial, data }),
+      );
+    }
+  };
+  return { job, busy, load, error };
+}
+
+export function PersonSkills({ job, busy, load, error }: ReturnType<typeof usePersonSkills>) {
+  if (!job || job === 'error' || (!job.title && !job.skills.length)) {
     return null;
   }
-  const load = () =>
-    run(
-      () => personJob(id, skills.length),
-      (next) => setExtra({ ...next, skills: [...skills, ...next.skills] }),
-    );
+  const { skills, more } = job;
   return (
     <L.Block>
       <L.BlockTitle>Skills</L.BlockTitle>
@@ -60,7 +83,7 @@ export function PersonSkills({ id, job }: { id: string; job: PersonJob }) {
         ))}
         {!skills.length && <Small>None yet</Small>}
         {more && (
-          <Action variant="tertiary" loading={busy} onClick={() => void load()}>
+          <Action variant="tertiary" loading={busy} onClick={load}>
             Show more skills
           </Action>
         )}

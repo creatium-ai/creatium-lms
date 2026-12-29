@@ -5,14 +5,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../../test/me';
 import { aPerson } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
-import { assignTitle } from '../../../organisation/_actions/jobs';
+import { assignTitle, personJob } from '../../../organisation/_actions/jobs';
 import { PersonScreen } from '../PersonScreen';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../../organisation/_actions/jobs', () => ({ assignTitle: vi.fn() }));
+vi.mock('../../../organisation/_actions/jobs', () => ({
+  assignTitle: vi.fn(),
+  personJob: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -73,5 +76,33 @@ it('can clear a title without setting a level', async () => {
   await user.click(screen.getByRole('combobox'));
   await user.click(await screen.findByRole('option', { name: 'None' }));
   await user.click(screen.getByRole('button', { name: 'Save' }));
-  expect(assignTitle).toHaveBeenCalledWith(person.id, null);
+  expect(assignTitle).toHaveBeenCalledWith(person.id, null, title.id);
+});
+
+it('starts on page one when a title changes between skill pages', async () => {
+  const user = userEvent.setup();
+  const old = skill(2, 3);
+  const skipped = skill(3, 4);
+  const first = skill(4, 5);
+  const next = { id: crypto.randomUUID(), name: 'Reviewer', manual: true };
+  vi.mocked(personJob)
+    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [skipped], more: false } })
+    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [first], more: true } })
+    .mockResolvedValueOnce({ ok: true, data: { title: next, skills: [skipped], more: false } });
+  show({ title, more: true, skills: [old] });
+  const more = () => screen.getByRole('button', { name: 'Show more skills' });
+  await user.click(more());
+  expect(personJob).toHaveBeenLastCalledWith(person.id, 0);
+  expect(screen.queryByText(old.name)).toBeNull();
+  expect(screen.queryByText(skipped.name)).toBeNull();
+  expect(screen.getByText(next.name)).toBeTruthy();
+  await user.click(more());
+  expect(screen.getByText(first.name)).toBeTruthy();
+  expect(screen.getByText(skipped.name)).toBeTruthy();
+});
+
+it('uses the action color for filled levels on the person page', () => {
+  show({ title, more: false, skills: [skill(2, 3)] });
+  const scale = screen.getByRole('img', { name: 'Level 2, target 3' });
+  expect(getComputedStyle(scale.firstElementChild!).backgroundColor).toBe('rgb(16, 81, 90)');
 });

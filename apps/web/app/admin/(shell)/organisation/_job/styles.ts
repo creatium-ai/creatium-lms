@@ -59,7 +59,6 @@ export const SkillRow = styled('div')(({ theme }) => ({
     '&&': { gridTemplateColumns: 'minmax(0,1fr) auto', gap: 10, paddingBlock: 14 },
     '& > div': { gridArea: '2 / 1 / 3 / -1' },
     '& > :last-child': { gridArea: '1 / 2' },
-    '& > button': { width: 44, height: 44, margin: '-8px -10px -8px 0' },
   },
 }));
 export const Scale = styled('div')(({ theme: { maker, typography } }) => ({
@@ -78,10 +77,10 @@ export const Scale = styled('div')(({ theme: { maker, typography } }) => ({
     color: maker.text.secondary,
     [phone]: { height: 44 },
   },
-  '& [data-filled]': { background: maker.scale.teal['700'], color: maker.scale.paper.white },
+  '& [data-filled]': { background: maker.input.color.rangeFill, color: maker.text.onAction },
   '& [data-needed]': {
     background: maker.scale.paper.white,
-    boxShadow: 'inset 0 0 0 1.5px ' + maker.scale.teal['700'],
+    boxShadow: 'inset 0 0 0 1.5px ' + maker.input.color.rangeFill,
   },
   '& input': {
     position: 'absolute',
@@ -94,13 +93,28 @@ export const Scale = styled('div')(({ theme: { maker, typography } }) => ({
   },
   '& label:has(:focus-visible)': { outline: '2px solid ' + maker.border.focused, outlineOffset: 2 },
 }));
-export const Remove = styled(Button)({ '&&': { padding: 0, minWidth: 32 } });
+export const Remove = styled(Button)({
+  '&&': {
+    justifySelf: 'end',
+    padding: 0,
+    minWidth: 44,
+    minHeight: 44,
+    marginInlineEnd: -14,
+    [phone]: { marginBlock: -8 },
+  },
+});
+export const Synced = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  marginInlineStart: 12,
+  verticalAlign: 'middle',
+}));
 export const Member = styled('div')({
   display: 'flex',
   alignItems: 'center',
   gap: 12,
   minHeight: 50,
   overflowWrap: 'anywhere',
-  '& > span:first-of-type': { flex: 'none', height: 32, width: 32, fontSize: 12 },
+  '& > span:first-of-type': { flex: 'none', height: 32, width: 32, fontSize: 13 },
 });
 export const LEVELS = [1, 2, 3, 4, 5];
