@@ -15,13 +15,14 @@ import { Small } from './styles';
 interface Props {
   id: string;
   title: PersonJob['title'];
+  clearOnly: boolean;
   close: () => void;
 }
-function ChooseTitle({ id, title, close }: Props) {
+function ChooseTitle({ id, title, clearOnly, close }: Props) {
   const router = useRouter();
   const [value, pick] = useState(title?.id ?? 'none');
   const change = useChange();
-  const pages = usePages<JobRole>({ view: 'jobs' });
+  const pages = usePages<JobRole>(clearOnly ? null : { view: 'jobs' });
   const rows = pages.items.filter((job) => job.manual && job.id !== title?.id);
   const options = [
     { value: 'none', label: 'None' },
@@ -29,7 +30,7 @@ function ChooseTitle({ id, title, close }: Props) {
   ];
   const save = () =>
     change.run(
-      () => assignTitle(id, value === 'none' ? null : value, title?.id ?? null),
+      () => assignTitle(id, clearOnly || value === 'none' ? null : value, title?.id ?? null),
       () => {
         close();
         router.refresh();
@@ -51,8 +52,20 @@ function ChooseTitle({ id, title, close }: Props) {
 }
 
 export type JobView = PersonJob | 'error';
-export function JobTitle({ id, job, manage }: { id: string; job: JobView; manage: boolean }) {
+interface TitleProps {
+  id: string;
+  job: JobView;
+  manage: boolean;
+  clearOnly: boolean;
+}
+function canClear(job: JobView, manage: boolean) {
+  return manage && job !== 'error' && job.title?.manual;
+}
+export function JobTitle({ id, job, manage, clearOnly }: TitleProps) {
   const [open, show] = useState(false);
+  if (clearOnly && !canClear(job, manage)) {
+    return null;
+  }
   if (job === 'error') {
     return <Small role="alert">Could not load job title or skills.</Small>;
   }
@@ -72,7 +85,7 @@ export function JobTitle({ id, job, manage }: { id: string; job: JobView; manage
           )
         )}
       </L.BlockHead>
-      {open && <ChooseTitle id={id} title={title} close={() => show(false)} />}
+      {open && <ChooseTitle {...{ id, title, clearOnly }} close={() => show(false)} />}
     </L.SideBlock>
   );
 }

@@ -9,7 +9,7 @@ import * as L from './layout';
 import type { PersonGroupsView } from './person-groups';
 import { RolesDialog } from './RolesDialog';
 import { RolesSection } from './RolesSection';
-import type { Abilities, Viewer } from './rules';
+import { cannotBeGiven, type Abilities, type Viewer } from './rules';
 import type { TeamRolesView } from './team-roles';
 import { TeamsSection } from './TeamsSection';
 import type { Outcome, PersonChanges } from './usePersonChanges';
@@ -45,8 +45,10 @@ export function SideCard(props: SideCardProps): JSX.Element {
       <L.Side>
         {props.job && (
           <JobTitle
+            key={person.status}
             id={person.id}
             job={props.job}
+            clearOnly={cannotBeGiven(person)}
             manage={viewer.permissions.includes('org.manage')}
           />
         )}

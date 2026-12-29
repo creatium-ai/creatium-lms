@@ -99,10 +99,22 @@ function page(start: number, peopleCount: number, nextCursor: string | null) {
   return { ...job, people, peopleCount, nextCursor };
 }
 
+it('checks the count even when the first page after adding someone is the last', async () => {
+  const user = await pick(null);
+  vi.mocked(assignTitle).mockResolvedValue({ ok: true, data: { saved: true } });
+  vi.mocked(jobPage)
+    .mockResolvedValueOnce({ ok: true, data: page(1, 2, null) })
+    .mockResolvedValueOnce({ ok: true, data: page(0, 2, null) });
+  await user.click(submit());
+  expect(jobPage).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Member 0')).toBeTruthy();
+});
+
 it.each([
   ['the count drops', 12, 10],
   ['the count rises', 16, 10],
   ['a person repeats', 15, 9],
+  ['the last page leaves a gap', 15, 11],
 ] as const)('reloads all requested pages when %s', async (_, count, start) => {
   const user = userEvent.setup();
   const next = count > 15 ? 'more' : null;
@@ -128,4 +140,21 @@ it.each([
     expect(screen.getByText(member.name)).toBeTruthy();
   }
   expect(Boolean(screen.queryByText('Show more'))).toBe(Boolean(next));
+});
+
+it('shows each fresh member once if the list changes again during reload', async () => {
+  const user = userEvent.setup();
+  vi.mocked(jobPage)
+    .mockResolvedValueOnce({ ok: true, data: page(4, 10, null) })
+    .mockResolvedValueOnce({ ok: true, data: page(1, 10, 'fresh') })
+    .mockResolvedValueOnce({ ok: true, data: page(5, 10, null) });
+  renderInTheme(<JobPeople initial={page(0, 10, 'second')} />);
+  await user.click(screen.getByText('Show more'));
+  await user.click(screen.getByText('Show more'));
+  expect(jobPage).toHaveBeenCalledTimes(3);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('Member 0')).toBeNull();
+  expect(screen.getByText('Member 5')).toBeTruthy();
+  expect(screen.getByText('Member 9')).toBeTruthy();
+  expect(screen.queryByText('Show more')).toBeNull();
 });

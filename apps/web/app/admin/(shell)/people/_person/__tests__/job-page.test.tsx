@@ -1,9 +1,10 @@
 import { cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../../test/me';
 import { aPerson } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
-import { personJob } from '../../../organisation/_actions/jobs';
+import { assignTitle, personJob } from '../../../organisation/_actions/jobs';
 import Page from '../../[id]/page';
 import { loadPersonView } from '../load';
 
@@ -21,8 +22,36 @@ vi.mock('../load', () => ({ loadPersonView: vi.fn() }));
 vi.mock('../team-roles', () => ({ loadTeamRoles: () => null }));
 vi.mock('../person-groups', () => ({ loadPersonGroups: () => null }));
 vi.mock('../person-courses', () => ({ loadPersonCourses: () => null }));
-vi.mock('../../../organisation/_actions/jobs', () => ({ personJob: vi.fn() }));
-afterEach(cleanup);
+vi.mock('../../../organisation/_actions/jobs', () => ({
+  personJob: vi.fn(),
+  assignTitle: vi.fn(),
+}));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('lets an admin clear but not replace a manual title after deactivation', async () => {
+  const user = userEvent.setup();
+  const person = aPerson({ status: 'deactivated', deactivatedAt: new Date().toISOString() });
+  const title = { id: crypto.randomUUID(), name: 'Writer', manual: true };
+  vi.mocked(loadPersonView).mockResolvedValue({ kind: 'person', person });
+  vi.mocked(personJob).mockResolvedValue({
+    ok: true,
+    data: { title, skills: [], nextCursor: null },
+  });
+  vi.mocked(assignTitle).mockResolvedValue({ ok: true, data: { saved: true } });
+  vi.stubGlobal('fetch', vi.fn());
+  renderInTheme(<>{await Page({ params: Promise.resolve({ id: person.id }) })}</>);
+  expect(screen.queryByText('Skills')).toBeNull();
+  await user.click(screen.getByText('Change'));
+  await user.click(screen.getByRole('combobox'));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('option')).toHaveLength(2);
+  await user.click(screen.getByRole('option', { name: 'None' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(assignTitle).toHaveBeenCalledWith(person.id, null, title.id);
+});
 
 it.each(['not_found', 'available'] as const)(
   'hides job details for a deactivated person (%s)',

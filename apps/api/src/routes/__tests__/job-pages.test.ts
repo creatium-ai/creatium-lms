@@ -109,8 +109,13 @@ it('keeps the name and people usable, pages large target lists and refuses a par
 
 it('rejects malformed positions and offsets', async () => {
   const { admin, path, id } = await setup();
-  for (const query of ['cursor=bad', 'targetCursor=bad', 'offset=1']) {
-    await admin.get(path + '?' + query).expect(400);
+  for (const field of ['cursor', 'targetCursor']) {
+    const { body } = await admin
+      .get(path)
+      .query({ [field]: 'bad' })
+      .expect(400);
+    expect(body.error.details).toMatchObject([{ path: 'query.' + field }]);
   }
+  await admin.get(path + '?offset=1').expect(400);
   await admin.get('/people/' + id + '/job-title?cursor=bad').expect(400);
 });

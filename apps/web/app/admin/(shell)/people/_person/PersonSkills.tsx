@@ -2,6 +2,7 @@
 import type { PersonJob } from '@open-lms/contracts';
 import { useState } from 'react';
 import { personJob } from '../../organisation/_actions/jobs';
+import { loadPages, type Loaded } from '../../organisation/_job/loadPages';
 import { Action, LEVELS, Panel, Scale, SkillRow } from '../../organisation/_job/styles';
 import { useChange } from '../../organisation/_job/useChange';
 import type { JobView } from './JobTitle';
@@ -40,28 +41,16 @@ function Standing({ skill }: { skill: Skill }) {
   );
 }
 
-async function moreSkills(id: string, job: PersonJob) {
-  const next = await personJob(id, job.nextCursor ?? undefined);
-  if (!next.ok) {
-    return next;
-  }
-  if (next.data.title?.id !== job.title?.id) {
-    return personJob(id);
-  }
-  return {
-    ok: true as const,
-    data: { ...next.data, skills: [...job.skills, ...next.data.skills] },
-  };
-}
-
 export function usePersonSkills(id: string, initial?: JobView) {
-  const [extra, setExtra] = useState<{ initial: JobView; data: PersonJob }>();
+  const [extra, setExtra] = useState<{ initial: JobView; data: Loaded<PersonJob> }>();
   const { busy, run, error } = useChange();
-  const job = extra && extra.initial === initial ? extra.data : initial;
+  const current = extra && extra.initial === initial ? extra.data : undefined;
+  const job = current?.page ?? initial;
+  const read = (cursor?: string) => (cursor ? personJob(id, cursor) : personJob(id));
   const load = () => {
     if (initial && job && job !== 'error') {
       void run(
-        () => moreSkills(id, job),
+        () => loadPages('skills', read, current ?? { page: job, pages: 1 }),
         (data) => setExtra({ initial, data }),
       );
     }

@@ -17,7 +17,14 @@ import * as L from './layout';
 import type { PersonView } from './load';
 import type { PersonCoursesView } from './person-courses';
 import type { PersonGroupsView } from './person-groups';
-import { abilitiesFor, canChangeInvite, isWaiting, type Abilities, type Viewer } from './rules';
+import {
+  abilitiesFor,
+  canChangeInvite,
+  cannotBeGiven,
+  isWaiting,
+  type Abilities,
+  type Viewer,
+} from './rules';
 import { PersonSkills, usePersonSkills } from './PersonSkills';
 import type { JobView } from './JobTitle';
 import { PersonNumbers } from './PersonNumbers';
@@ -94,8 +101,8 @@ function hasMain({ person, courses, job }: OnePersonProps) {
 
 function OnePerson(props: OnePersonProps): JSX.Element {
   const { person, viewer, added, teamRoles, groups, courses } = props;
-  const skills = usePersonSkills(person.id, props.job);
-  const { job } = skills;
+  const skills = usePersonSkills(person.id, cannotBeGiven(person) ? undefined : props.job);
+  const job = skills.job ?? props.job;
   const invites = useInviteActions();
   // A role or a deactivation ends the invite, and a new email its link.
   const changes = usePersonChanges(person, invites.forget);
@@ -116,7 +123,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         notes={<Notes added={added} stale={changes.stale} note={note} />}
       />
       {person.learning ? <PersonNumbers learning={person.learning} /> : null}
-      <L.Columns data-single={!hasMain({ ...props, job }) || undefined}>
+      <L.Columns data-single={!hasMain({ ...props, job: skills.job }) || undefined}>
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}
           <PersonSkills {...skills} />

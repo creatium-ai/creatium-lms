@@ -8,6 +8,7 @@ import { jobPage, saveTargets } from '../_actions/jobs';
 import { JobEditor } from '../_parts/JobRoles';
 import { Header, TITLES } from '../_parts/TeamTabs';
 import { JobPeople } from './JobPeople';
+import { loadPages } from './loadPages';
 import { Save, SaveRoom, Synced } from './styles';
 import { Targets } from './Targets';
 import { useChange } from './useChange';
@@ -19,11 +20,13 @@ function snapshot(rows: Rows) {
     .sort((a, b) => a.skillId.localeCompare(b.skillId));
 }
 
-function useTargets({ id, targets: initial, nextTargetCursor }: JobDetail) {
-  const [cursor, setCursor] = useState(nextTargetCursor);
-  const limited = nextTargetCursor !== null;
-  const [rows, change] = useState(initial);
-  const [expected, remember] = useState(() => snapshot(initial));
+function useTargets(initial: JobDetail) {
+  const { id } = initial;
+  const [loaded, setLoaded] = useState({ page: initial, pages: 1 });
+  const limited = initial.nextTargetCursor !== null;
+  const [draft, change] = useState(initial.targets);
+  const rows = limited ? loaded.page.targets : draft;
+  const [expected, remember] = useState(() => snapshot(initial.targets));
   const targets = limited ? expected : snapshot(rows);
   const dirty = !limited && JSON.stringify(targets) !== JSON.stringify(expected);
   const { busy, error, run } = useChange();
@@ -33,15 +36,10 @@ function useTargets({ id, targets: initial, nextTargetCursor }: JobDetail) {
       () => remember(targets),
     );
 
-  const more = cursor
-    ? () =>
-        run(
-          () => jobPage(id, { targetCursor: cursor }),
-          (data) => {
-            change([...rows, ...data.targets]);
-            setCursor(data.nextTargetCursor);
-          },
-        )
+  const read = (targetCursor?: string) =>
+    targetCursor ? jobPage(id, { targetCursor }) : jobPage(id);
+  const more = loaded.page.nextTargetCursor
+    ? () => run(() => loadPages('targets', read, loaded), setLoaded)
     : null;
   return { rows, change, busy, dirty, error, save, limited, more };
 }

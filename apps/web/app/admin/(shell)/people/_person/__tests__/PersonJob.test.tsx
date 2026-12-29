@@ -108,6 +108,28 @@ it('starts on page one when a title changes between skill pages', async () => {
   expect(screen.getByText(skipped.name)).toBeTruthy();
 });
 
+it('replays repeated skills once using fresh cursors and shows each skill once', async () => {
+  const user = userEvent.setup();
+  const old = skill(1, 2);
+  const first = skill(2, 3);
+  const last = skill(3, 4);
+  const page = (skills: PersonJob['skills'], nextCursor: string | null) =>
+    ({ ok: true, data: { title, skills, nextCursor } }) as const;
+  vi.mocked(personJob)
+    .mockClear()
+    .mockResolvedValueOnce(page([old], null))
+    .mockResolvedValueOnce(page([first], 'fresh'))
+    .mockResolvedValueOnce(page([first, last], null));
+  show({ title, nextCursor: 'next', skills: [old] });
+  await user.click(screen.getByText('Show more skills'));
+  expect(personJob).toHaveBeenCalledTimes(3);
+  expect(personJob).toHaveBeenLastCalledWith(person.id, 'fresh');
+  expect(screen.queryByText(old.name)).toBeNull();
+  expect(screen.getByText(first.name)).toBeTruthy();
+  expect(screen.getByText(last.name)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('uses the action color for filled levels on the person page', () => {
   show({ title, nextCursor: null, skills: [skill(2, 3)] });
   const scale = screen.getByRole('img', { name: 'Level 2, target 3' });

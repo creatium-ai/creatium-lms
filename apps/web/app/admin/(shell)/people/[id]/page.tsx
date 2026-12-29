@@ -43,7 +43,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       teamRoles={teamRoles}
       groups={groups}
       courses={courses}
-      job={view.kind === 'person' && view.person.status !== 'deactivated' ? job : undefined}
+      job={view.kind === 'person' ? job : undefined}
     />
   );
 });

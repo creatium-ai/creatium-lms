@@ -114,7 +114,7 @@ function registerDetail(api: Api, db: UseDb) {
         {
           limit: query.limit ?? ORG_UNIT_PAGE_DEFAULT,
           after: decodeCursor(PersonCursor, query.cursor),
-          afterTarget: decodeCursor(UnitCursor, query.targetCursor),
+          afterTarget: decodeCursor(UnitCursor, query.targetCursor, 'targetCursor'),
         },
         query.limit ?? JOB_TARGET_LIMIT,
       );

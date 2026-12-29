@@ -15,7 +15,10 @@ const invalid = { ok: false as const, kind: 'invalid' as const, paths: [] };
 type Cursors = { cursor?: string; targetCursor?: string };
 export async function jobPage(id: string, positions: Cursors = {}) {
   const query = JobPage.safeParse(positions);
-  if (!OrgUnitParams.safeParse({ id }).success || !query.success) {
+  if (!query.success) {
+    return { ...invalid, paths: query.error.issues.map(({ path }) => 'query.' + path.join('.')) };
+  }
+  if (!OrgUnitParams.safeParse({ id }).success) {
     return invalid;
   }
   const params = new URLSearchParams();
@@ -30,10 +33,10 @@ export async function jobPage(id: string, positions: Cursors = {}) {
   return callAdminApi({ path, shape: JobDetail });
 }
 export async function personJob(id: string, cursor?: string) {
-  if (
-    !OrgUnitParams.safeParse({ id }).success ||
-    !ListJobRolesQuery.safeParse({ cursor }).success
-  ) {
+  if (!ListJobRolesQuery.safeParse({ cursor }).success) {
+    return { ...invalid, paths: ['query.cursor'] };
+  }
+  if (!OrgUnitParams.safeParse({ id }).success) {
     return invalid;
   }
   const query = cursor ? '?cursor=' + encodeURIComponent(cursor) : '';

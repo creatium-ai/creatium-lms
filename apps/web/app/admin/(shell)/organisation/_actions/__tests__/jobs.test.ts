@@ -30,7 +30,15 @@ it('forwards each cursor to the correct list', async () => {
 });
 
 it('rejects invalid cursors before sending a request', async () => {
-  expect((await jobPage(id, { targetCursor: '' })).ok).toBe(false);
-  expect((await personJob(id, 'x'.repeat(4097))).ok).toBe(false);
+  for (const field of ['cursor', 'targetCursor']) {
+    expect(await jobPage(id, { [field]: '' })).toMatchObject({
+      ok: false,
+      paths: ['query.' + field],
+    });
+  }
+  expect(await personJob(id, 'x'.repeat(4097))).toMatchObject({
+    ok: false,
+    paths: ['query.cursor'],
+  });
   expect(callAdminApi).not.toHaveBeenCalled();
 });

@@ -10,7 +10,7 @@ vi.mock('../../_actions/jobs', () => ({ jobPage: vi.fn(), saveTargets: vi.fn() }
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 const target = { skillId: crypto.randomUUID(), targetLevel: 3 };
 const people = Array.from({ length: 5 }, (_, n) => ({
@@ -150,6 +150,28 @@ it('gives Add skill a phone height of at least 44px', () => {
         parseFloat(rule.style.height) >= 44,
     ),
   ).toBe(true);
+});
+
+it('replays repeated targets once and keeps the fresh list read only', async () => {
+  const user = userEvent.setup();
+  const first = { ...target, skillId: crypto.randomUUID(), name: 'Writing' };
+  const last = { ...target, skillId: crypto.randomUUID(), name: 'Speaking' };
+  vi.mocked(jobPage)
+    .mockResolvedValueOnce({ ok: true, data: job })
+    .mockResolvedValueOnce({
+      ok: true,
+      data: { ...job, targets: [first], nextTargetCursor: 'fresh' },
+    })
+    .mockResolvedValueOnce({ ok: true, data: { ...job, targets: [first, last] } });
+  renderInTheme(<JobScreen initial={{ ...job, nextTargetCursor: 'next' }} />);
+  await user.click(button('Show more skills')!);
+  expect(jobPage).toHaveBeenCalledTimes(3);
+  expect(jobPage).toHaveBeenLastCalledWith(job.id, { targetCursor: 'fresh' });
+  expect(screen.queryByText('Editing')).toBeNull();
+  expect(screen.getByText('Writing')).toBeTruthy();
+  expect(screen.getByText('Speaking')).toBeTruthy();
+  expect(button('Remove Speaking')?.hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('pages oversized targets without offering a partial save or blocking title and people changes', async () => {

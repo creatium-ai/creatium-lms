@@ -1,7 +1,7 @@
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { PageRefused } from '../../../../_ui/pages';
 import { BackTo } from '../../../people/_person/BackTo';
-import { jobPage } from '../../_actions/jobs';
+import { loadMembers } from '../../_job/loadPages';
 import { JobScreen } from '../../_job/JobScreen';
 
 export const generateMetadata = adminTitle('organisation');
@@ -12,7 +12,7 @@ export default adminPage('organisation', async ({ me }, props: Props | undefined
   if (!me.permissions.includes('org.manage')) {
     return <PageRefused label="Job titles" />;
   }
-  const job = await jobPage((await props?.params)?.id ?? '');
+  const job = await loadMembers((await props?.params)?.id ?? '');
   if (!job.ok) {
     return (
       <>
@@ -21,5 +21,5 @@ export default adminPage('organisation', async ({ me }, props: Props | undefined
       </>
     );
   }
-  return <JobScreen key={job.data.id} initial={job.data} />;
+  return <JobScreen key={job.data.page.id} initial={job.data.page} />;
 });
