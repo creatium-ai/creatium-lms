@@ -1,5 +1,6 @@
 import { endOverdueEmails, endRestoredEmails, noteNoMailServer } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
+import { jobSchedule } from '../jobs/track.js';
 import { sendWaiting, type MailQueue } from './send.js';
 
 const EVERY_MS = 60_000;
@@ -18,19 +19,22 @@ async function endOverdue({ db, log, writers, needLinks = [] }: MailQueue): Prom
 }
 
 /** One round: says what nobody will send any more, and sends what it is time for. */
-export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): Promise<void> {
+export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
+  let reminderFailures = 0;
   try {
     if (!configured || queue.needLinks) {
       await noteNoMailServer(queue.db);
     }
     await endOverdue(queue);
     if (configured) {
-      await queue.fill?.(queue, stopping);
-      await sendWaiting(queue, stopping);
+      reminderFailures = (await queue.fill?.(queue, stopping)) ?? 0;
+      const sent = await sendWaiting(queue, stopping);
+      return { succeeded: sent.succeeded, failed: sent.failed + reminderFailures };
     }
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
+    return { succeeded: 0, failed: reminderFailures + 1 };
   }
 }
 
@@ -40,18 +44,15 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): 
  */
 export function startMailQueue(queue: MailQueue): () => Promise<void> {
   const stopping = new AbortController();
-  let round: Promise<void> | undefined;
-  const look = (): void => {
-    round ??= lookAtMailQueue(queue, stopping.signal).finally(() => {
-      round = undefined;
-    });
-  };
-  look();
-  const timer = setInterval(look, EVERY_MS);
-  timer.unref();
+  const stop = jobSchedule({
+    db: queue.db,
+    name: 'mail',
+    log: queue.log,
+    work: () => lookAtMailQueue(queue, stopping.signal),
+    everyMs: EVERY_MS,
+  });
   return async () => {
-    clearInterval(timer);
     stopping.abort();
-    await round;
+    await stop();
   };
 }

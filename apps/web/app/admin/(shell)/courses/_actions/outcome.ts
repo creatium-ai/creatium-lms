@@ -16,6 +16,10 @@ export type Failure =
   | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
+  | { kind: 'file_gone'; title: string | null }
+  /** Someone wrote on the page after the file that would replace it was uploaded. */
+  | { kind: 'page_changed'; title: string | null }
   /** What the author chose in the tool's own window can no longer be saved. */
   | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
@@ -35,22 +39,27 @@ export type Failure =
   | { kind: 'unreachable'; requestId?: string | null }
   | { kind: 'failed'; requestId: string | null };
 
-/** Every reason but those that only a save of the modules, of a tool, or of the picture, has. */
-export function failureOf(failure: ApiFailure): Exclude<
-  Failure,
-  {
-    kind:
-      | 'published_meanwhile'
-      | 'no_such_skill'
-      | 'not_in_library'
-      | 'choice_expired'
-      | 'tool_refused'
-      | 'tools_off'
-      | 'no_picture'
-      | 'category_moved'
-      | 'changed_meanwhile';
-  }
-> {
+type OfOneScreen =
+  | 'published_meanwhile'
+  | 'no_such_skill'
+  | 'not_in_library'
+  | 'file_gone'
+  | 'page_changed'
+  | 'choice_expired'
+  | 'tool_refused'
+  | 'tools_off'
+  | 'no_picture'
+  | 'category_moved'
+  | 'changed_meanwhile';
+
+/** The path of the uploaded file the API no longer has, when that is why a save was refused. */
+export const goneFile = (failure: ApiFailure): string | undefined =>
+  failure.kind === 'not_found'
+    ? failure.paths?.find((path) => path.endsWith('content.fileId'))
+    : undefined;
+
+/** Every reason but those that only a save of some content, of a tool, or of the picture, has. */
+export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneScreen }> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':

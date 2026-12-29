@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
+import { LessonFile } from './lesson-file.js';
 
 export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
@@ -150,6 +151,9 @@ export type CourseContentInput = z.infer<typeof CourseContentInput>;
 /** A page written in the LMS. `pageId` is that of a `LessonPage`. */
 export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.guid() });
 
+/** An uploaded PDF, Word file or slide deck. `fileId` is that of a `LessonFile`. */
+export const FileInput = z.strictObject({ kind: z.literal('file'), fileId: z.guid() });
+
 /**
  * For an item that already has an uploaded SCORM package: the page around it. The package itself
  * only comes from an upload.
@@ -159,8 +163,10 @@ export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), page
 /** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
-  VideoInput,
+  // Without an address the item keeps its uploaded file, as a course does.
+  CourseVideoInput,
   PageInput,
+  FileInput,
   PackagedPageInput,
   LtiInput,
 ]);
@@ -169,6 +175,9 @@ export type ItemContentInput = z.infer<typeof ItemContentInput>;
 /** A coach or roleplay runs on its own server: `url` is that server, `targetId` its id there. */
 const launchedContent = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.object({ kind: z.literal(kind), url: z.string(), targetId: z.string().min(1) });
+
+/** Only an item can be one. It is done when the learner says so. */
+export const FileContent = z.object({ kind: z.literal('file'), file: LessonFile });
 
 export const CourseContent = z.discriminatedUnion('kind', [
   z.object({
@@ -193,5 +202,6 @@ export const CourseContent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),
+  FileContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

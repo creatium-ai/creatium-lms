@@ -28,6 +28,8 @@ export interface ObjectStore {
   put(key: string, body: Readable, options: PutOptions): Promise<void>;
   /** Undefined when there is no such object. A range past the end is served from its start. */
   get(key: string, range?: ByteRange, signal?: AbortSignal): Promise<StoredObject | undefined>;
+  /** Removes this one object. One that is not there is no error. */
+  delete(key: string): Promise<void>;
   /**
    * Removes every object whose key starts with `prefix`. Keys of other prefixes stay. `mayGoOn` is
    * asked before each request that removes something, and throws to leave the rest.

@@ -10,15 +10,18 @@ type Fill = NonNullable<MailQueue['fill']>;
  * waits already.
  */
 export const fillReminders: Fill = async ({ db, log }, stopping) => {
-  const failed = (err: unknown, about = {}): void =>
+  let failures = 0;
+  const failed = (err: unknown, about = {}): void => {
+    failures += 1;
     log({ level: 'error', msg: 'due dates not looked at', ...about, error: reasonOf(err) });
+  };
   const companies = await companiesToRemind(db).catch((err: unknown) => {
     failed(err);
     return [];
   });
   for (const organisationId of companies) {
     if (stopping.aborted) {
-      return;
+      break;
     }
     try {
       const reminders = await queueReminders(db, organisationId);
@@ -29,4 +32,5 @@ export const fillReminders: Fill = async ({ db, log }, stopping) => {
       failed(err, { organisationId });
     }
   }
+  return failures;
 };

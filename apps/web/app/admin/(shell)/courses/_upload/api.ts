@@ -1,7 +1,8 @@
-import { VideoUpload, type CreateVideoUploadBody } from '@open-lms/contracts';
+import { VideoUpload, VideoUploadList, type CreateVideoUploadBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { UploadRefusal } from '../../../../_api/upload-refusal';
-import { Course } from '../../../../_api/course-shape';
+import { CompletedUpload } from '../../../../_api/course-shape';
+import type { VideoPlace } from './place';
 import { putFile } from './put-file';
 
 /**
@@ -11,13 +12,15 @@ import { putFile } from './put-file';
 export interface UploadProblem {
   code: string;
   limit?: number;
+  /** Nothing was started: the same file can be tried again as it is. */
+  canRetry?: boolean;
 }
 export type Answer<T> = { ok: true; data: T } | ({ ok: false } & UploadProblem);
 
 export interface UploadApi {
   read: (uploadId: string) => Promise<Answer<VideoUpload>>;
   /** `wasPublished`: whether the page showed a published course. */
-  complete: (uploadId: string, wasPublished?: boolean) => Promise<Answer<Course>>;
+  complete: (uploadId: string, wasPublished?: boolean) => Promise<Answer<CompletedUpload>>;
   /** Sends one part. `onSent` hears how many of its bytes have left so far. */
   send: (
     part: PartToSend,
@@ -34,8 +37,16 @@ export interface PartToSend {
 
 const ROOT = '/admin-api';
 const uploadPath = (id: string): string => `${ROOT}/video-uploads/${encodeURIComponent(id)}`;
-const coursePath = (id: string): string =>
-  `${ROOT}/courses/${encodeURIComponent(id)}/video-uploads`;
+
+function pathOf({ courseId, moduleId, itemId }: VideoPlace): string {
+  const course = `${ROOT}/courses/${encodeURIComponent(courseId)}`;
+  if (moduleId !== undefined) {
+    return `${course}/modules/${encodeURIComponent(moduleId)}/video-uploads`;
+  }
+  return itemId === undefined
+    ? `${course}/video-uploads`
+    : `${course}/items/${encodeURIComponent(itemId)}/video-uploads`;
+}
 
 /** The course was a draft on the page. The video goes in once the person knows that it is live. */
 export const PUBLISHED_MEANWHILE = 'published_meanwhile';
@@ -84,9 +95,13 @@ async function call<T>(
 }
 
 export const startUpload = (
-  courseId: string,
+  place: VideoPlace,
   body: CreateVideoUploadBody,
-): Promise<Answer<VideoUpload>> => call('POST', coursePath(courseId), VideoUpload, body);
+): Promise<Answer<VideoUpload>> => call('POST', pathOf(place), VideoUpload, body);
+
+/** Every upload still open for a course, its modules and its lessons. */
+export const openUploads = (courseId: string): Promise<Answer<VideoUploadList>> =>
+  call('GET', pathOf({ courseId }), VideoUploadList);
 
 export const cancelUpload = (uploadId: string): Promise<Answer<unknown>> =>
   call('DELETE', uploadPath(uploadId), z.unknown());
@@ -110,7 +125,7 @@ export const browserApi: UploadApi = {
   read: (id) => call('GET', uploadPath(id), VideoUpload),
   complete: (id, wasPublished) => {
     const seen = wasPublished === undefined ? '' : `?wasPublished=${wasPublished}`;
-    return call('POST', `${uploadPath(id)}/complete${seen}`, Course);
+    return call('POST', `${uploadPath(id)}/complete${seen}`, CompletedUpload);
   },
   send,
 };
