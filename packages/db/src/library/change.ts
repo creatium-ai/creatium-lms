@@ -13,61 +13,28 @@ import {
   type LibraryItemChanges,
   type LibraryItemRecord,
   type LibraryItemRow,
-  type NewLibraryItem,
 } from './types.js';
 
-type Missing = 'no_such_tool' | 'no_such_page' | 'no_such_skill';
+export type Missing = 'no_such_tool' | 'no_such_page' | 'no_such_skill';
 
-function columnsOf(content: LibraryContentValues) {
+export function columnsOf(content: LibraryContentValues) {
   // The library has no uploaded videos, and its table has no column for one.
   const { videoId: _file, ...columns } = placedColumns(content);
   const { kind, contentUrl, pageId = null } = content;
   return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
 }
 
-async function checkedContent(tx: Transaction, organisationId: string, sent: LibraryContentValues) {
+export async function checkedContent(
+  tx: Transaction,
+  organisationId: string,
+  sent: LibraryContentValues,
+) {
   const content = await withLiveTool(tx, organisationId, sent);
   if (!content) {
     return 'no_such_tool' as const;
   }
   return (await haveSkills(tx, organisationId, [content])) ? content : ('no_such_skill' as const);
 }
-
-/**
- * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_page`: the page
- * it names is gone.
- */
-export const addLibraryItem = (
-  db: Database,
-  actor: AuditActor,
-  { content: sent, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | Missing> =>
-  db.transaction(async (tx) => {
-    const opened = await checkedContent(tx, actor.organisationId, sent);
-    if (typeof opened === 'string') {
-      return opened;
-    }
-    const content = await withOwnPage(tx, opened, null);
-    if (!content) {
-      return 'no_such_page';
-    }
-    const [item] = await tx
-      .insert(libraryItems)
-      .values({
-        ...values,
-        ...columnsOf(content),
-        organisationId: actor.organisationId,
-        addedBy: actor.type === 'scim_token' ? null : actor.id,
-      })
-      .returning();
-    await setLibrarySkills(tx, actor.organisationId, item.id, content);
-    await recordAudit(tx, actor, {
-      action: 'library_item.created',
-      targetId: item.id,
-      details: {},
-    });
-    return { ...item, usedInCourses: 0, skillIds: selected(content) };
-  });
 
 function differentContent(item: LibraryItemRow & Selection, content: LibraryContentValues) {
   if (selected(content).join() !== item.skillIds?.join()) {

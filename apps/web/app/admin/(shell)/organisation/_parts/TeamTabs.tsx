@@ -2,7 +2,9 @@
 import { styled } from '@mui/material/styles';
 import { PageHeader } from '@open-lms/maker-ui';
 import { LinkTabs } from '../../../_ui/LinkTabs';
+import { PageStack } from '../../../_ui/parts';
 
+export const TeamsPage = styled(PageStack)({ gap: 24 });
 export const TITLES = '/admin/organisation/job-titles';
 const tabs = [
   { key: 'teams', label: 'Teams', path: '/admin/organisation' },
@@ -36,6 +38,6 @@ export const Header = styled(PageHeader)(({ theme }) => ({
     '& > div:has([data-page-title]) > div:last-child:not(:first-of-type)': { flex: 'none' },
     '& [data-page-title]': { fontSize: 28 },
     '&&& button > span > svg, &&& button > svg': { display: 'block' },
-    '&& > div > div > button': { minHeight: 44 },
+    '&&& > div > div > button': { minHeight: 44, height: 44 },
   },
 }));

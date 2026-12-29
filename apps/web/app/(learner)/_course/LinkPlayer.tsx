@@ -7,7 +7,8 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { confirmFinished, isTransient, type ClientResult } from '../_client/learner-api';
+import { isTransient, type ClientResult } from '../_client/learner-api';
+import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
@@ -115,6 +116,7 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
 /** "I have finished": one confirmation at a time; the completion is the server's answer. */
 export function useFinish(live: LivePlayable): Finish {
   const [status, setStatus] = useState<Finish['status']>('idle');
+  const { confirmFinished } = useCalls();
   const busy = useRef(false);
   const attemptId = live.course.attempt?.attemptId;
   const settled = useSettled(live);
@@ -129,7 +131,7 @@ export function useFinish(live: LivePlayable): Finish {
       busy.current = false;
       setStatus(isSettled ? 'idle' : 'failed');
     });
-  }, [attemptId, settled]);
+  }, [confirmFinished, attemptId, settled]);
   return { status, run };
 }
 
@@ -139,11 +141,12 @@ function OpenForm(props: {
   onSubmit: (event: FormEvent) => void;
 }) {
   const { live, primary, onSubmit } = props;
+  const { openAddress } = useCalls();
   const again = live.course.state !== 'not_started';
   // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
   const [lms, setLms] = useState<string | null>(null);
   useEffect(() => setLms(pageLms()), []);
-  const address = forLms(`/learner-api/me/courses/${live.at}/open`, lms);
+  const address = forLms(openAddress(live.at), lms);
   return (
     <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
       <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>

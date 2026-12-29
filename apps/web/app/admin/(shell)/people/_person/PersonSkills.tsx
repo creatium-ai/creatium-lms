@@ -2,8 +2,11 @@
 import type { PersonJob } from '@open-lms/contracts';
 import { useState } from 'react';
 import { personJob } from '../../organisation/_actions/jobs';
+import { loadPages, type Loaded } from '../../organisation/_job/loadPages';
 import { Action, LEVELS, Panel, Scale, SkillRow } from '../../organisation/_job/styles';
 import { useChange } from '../../organisation/_job/useChange';
+import { useNextFocus } from '../../organisation/_job/useNextFocus';
+import type { JobView } from './JobTitle';
 import * as L from './layout';
 import { Small } from './styles';
 
@@ -23,7 +26,7 @@ function Standing({ skill }: { skill: Skill }) {
   const label =
     (level ? 'Level ' + level : 'Not checked yet') + (target ? ', target ' + target : '');
   return (
-    <SkillRow data-standing>
+    <SkillRow data-standing data-more-row tabIndex={-1}>
       <strong>{name}</strong>
       <Scale role="img" aria-label={label}>
         {LEVELS.map((n) => (
@@ -39,28 +42,43 @@ function Standing({ skill }: { skill: Skill }) {
   );
 }
 
-export function PersonSkills({ id, job }: { id: string; job: PersonJob }) {
-  const [extra, setExtra] = useState<PersonJob>();
+export function usePersonSkills(id: string, initial?: JobView) {
+  const [extra, setExtra] = useState<{ initial: JobView; data: Loaded<PersonJob> }>();
   const { busy, run, error } = useChange();
-  const { skills, more } = extra ?? job;
-  if (!job.title && !skills.length) {
+  const current = extra && extra.initial === initial ? extra.data : undefined;
+  const job = current?.page ?? initial;
+  const read = (cursor?: string) => (cursor ? personJob(id, cursor) : personJob(id));
+  const load = () => {
+    if (initial && job && job !== 'error') {
+      void run(
+        () => loadPages('skills', read, current ?? { page: job, pages: 1 }),
+        (data) => setExtra({ initial, data }),
+      );
+    }
+  };
+  return { job, busy, load, error };
+}
+
+export function PersonSkills({ job, busy, load, error }: ReturnType<typeof usePersonSkills>) {
+  const { list, remember } = useNextFocus(job && job !== 'error' ? job.skills.length : 0);
+  if (!job || job === 'error' || (!job.title && !job.skills.length)) {
     return null;
   }
-  const load = () =>
-    run(
-      () => personJob(id, skills.length),
-      (next) => setExtra({ ...next, skills: [...skills, ...next.skills] }),
-    );
+  const { skills, nextCursor } = job;
+  const more = () => {
+    remember();
+    load();
+  };
   return (
     <L.Block>
       <L.BlockTitle>Skills</L.BlockTitle>
-      <Panel data-levels>
+      <Panel data-levels ref={list}>
         {skills.map((skill) => (
           <Standing key={skill.skillId} skill={skill} />
         ))}
         {!skills.length && <Small>None yet</Small>}
-        {more && (
-          <Action variant="tertiary" loading={busy} onClick={() => void load()}>
+        {nextCursor && (
+          <Action variant="tertiary" loading={busy} onClick={more}>
             Show more skills
           </Action>
         )}

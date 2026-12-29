@@ -1,13 +1,11 @@
 'use client';
 
-import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
-import { PageStack } from '../../../_ui/parts';
 import { INTRO } from '../_copy/org-tree';
 import type { Answer } from '../_data/answer';
 import type { UnitPage } from '../_data/unit-page';
 import { usePathname } from 'next/navigation';
-import { TeamTabs } from '../_parts/TeamTabs';
+import { Header, TeamsPage, TeamTabs } from '../_parts/TeamTabs';
 import { AddUnit } from '../_unit/AddUnit';
 import { UnitLoading } from '../_unit/UnitLoading';
 import { Page, Panes } from './styles';
@@ -21,15 +19,14 @@ interface PanelsProps {
 }
 
 function Panels({ header, children }: PanelsProps): JSX.Element {
-  const { selected, opening, canManage } = useOrgTree();
+  const { selected, opening } = useOrgTree();
   return (
     <Panes data-showing={selected === null ? 'tree' : 'unit'}>
       <div data-part="tree">
-        <PageStack>
+        <TeamsPage>
           {header}
-          {canManage && <TeamTabs current="teams" />}
           <TreePanel />
-        </PageStack>
+        </TeamsPage>
       </div>
       <div data-part="unit">{opening ? <UnitLoading /> : children}</div>
     </Panes>
@@ -54,9 +51,10 @@ export function OrgScreen({ title, first, canManage, children }: OrgScreenProps)
       <Page>
         <Panels
           header={
-            <PageHeader
+            <Header
               title={title}
               description={INTRO}
+              tabs={canManage && <TeamTabs current="teams" />}
               actions={canManage ? <AddUnit /> : undefined}
             />
           }

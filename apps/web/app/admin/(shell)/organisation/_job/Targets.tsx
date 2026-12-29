@@ -1,12 +1,14 @@
 import { JOB_TARGET_LIMIT, type JobDetail, type Skill } from '@open-lms/contracts';
-import { Button, CloseIcon, PlusIcon, Select } from '@open-lms/maker-ui';
-import { useState } from 'react';
+import { CloseIcon, PlusIcon, Select } from '@open-lms/maker-ui';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { TouchButton } from '../../../_ui/TouchButton';
 import * as L from '../../people/_person/layout';
 import { Small } from '../../people/_person/styles';
 import { usePages } from '../_data/usePages';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { ListEnd } from '../_parts/ListEnd';
-import { Panel, SkillRow, Scale, Remove, LEVELS } from './styles';
+import { Action, Panel, SkillRow, Scale, Remove, LEVELS } from './styles';
+import { useNextFocus } from './useNextFocus';
 
 type Rows = JobDetail['targets'];
 interface Props {
@@ -76,36 +78,78 @@ function Level({
   );
 }
 
-export function Targets({ rows, change, busy }: Props) {
+interface TargetList extends Props {
+  limited: boolean;
+  more: (() => Promise<void>) | null;
+}
+
+function useRemoval(rows: Rows, change: Props['change']) {
+  const { list: panel, remember } = useNextFocus(rows.length);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const removed = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const index = removed.current;
+    if (index === null) {
+      return;
+    }
+    removed.current = null;
+    const buttons = panel.current?.querySelectorAll<HTMLButtonElement>('[data-remove-skill]');
+    (buttons?.[index] ?? buttons?.[index - 1] ?? addButton.current)?.focus();
+  }, [panel, rows]);
+  const remove = (row: Rows[number]) => {
+    removed.current = rows.indexOf(row);
+    change(rows.filter((item) => item !== row));
+  };
+  return { panel, addButton, remove, remember };
+}
+
+export function Targets({ rows, change, busy, limited, more }: TargetList) {
   const [open, show] = useState(false);
+  const { panel, addButton, remove, remember } = useRemoval(rows, change);
   const add = (skill: Skill) => {
     change([...rows, { skillId: skill.id, name: skill.name, targetLevel: 1 }]);
     show(false);
   };
+  const showMore = () => {
+    remember();
+    void more?.();
+  };
   return (
-    <Panel>
+    <Panel ref={panel}>
       <L.BlockHead>
         <L.SideTitle>Skills needed</L.SideTitle>
-        <Button
+        <TouchButton
+          ref={addButton}
           variant="tertiary"
+          edge="end"
           startIcon={<PlusIcon size={16} />}
-          disabled={busy || rows.length >= JOB_TARGET_LIMIT}
+          disabled={limited || busy || rows.length >= JOB_TARGET_LIMIT}
           onClick={() => show(true)}
         >
           Add skill
-        </Button>
+        </TouchButton>
       </L.BlockHead>
+      {limited && <Small>With more than {JOB_TARGET_LIMIT} skills, this list is read-only.</Small>}
       {!rows.length && <Small>None yet</Small>}
       {rows.map((row) => (
-        <TargetRow key={row.skillId} {...{ row, rows, busy, change }} />
+        <TargetRow key={row.skillId} {...{ row, rows, change, remove }} busy={limited || busy} />
       ))}
+      {more && (
+        <Action variant="tertiary" loading={busy} onClick={showMore}>
+          Show more skills
+        </Action>
+      )}
       {open && <SkillPicker rows={rows} add={add} close={() => show(false)} />}
     </Panel>
   );
 }
-function TargetRow({ row, rows, change, busy }: Props & { row: Rows[number] }) {
+interface RowProps extends Props {
+  row: Rows[number];
+  remove: (row: Rows[number]) => void;
+}
+function TargetRow({ row, rows, change, busy, remove }: RowProps) {
   return (
-    <SkillRow>
+    <SkillRow data-more-row tabIndex={-1}>
       <strong>{row.name}</strong>
       <Level
         row={row}
@@ -115,10 +159,11 @@ function TargetRow({ row, rows, change, busy }: Props & { row: Rows[number] }) {
         }
       />
       <Remove
+        data-remove-skill
         variant="tertiary"
         disabled={busy}
         aria-label={'Remove ' + row.name}
-        onClick={() => change(rows.filter((item) => item !== row))}
+        onClick={() => remove(row)}
       >
         <CloseIcon size={16} />
       </Remove>

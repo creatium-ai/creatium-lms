@@ -2,6 +2,7 @@
 
 import type { MadePicture, MadePictureProblem, PictureBody } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { isPageOld } from '../../../../_update/old-page';
 import { askPictureAction, makePictureAction } from '../_actions/actions';
 import type { MakingAnswer } from '../_actions/made-picture';
 
@@ -23,6 +24,14 @@ export interface Making {
 type State = Pick<Making, 'isMaking' | 'answer'> & { orderId?: string; requesting?: boolean };
 const expectsPreview = (state: State) => Boolean(state.requesting || state.orderId);
 const LOST = { kind: 'making' } as const;
+
+function scheduleAsk(ask: () => Promise<void>) {
+  return setTimeout(() => {
+    if (!isPageOld()) {
+      void ask();
+    }
+  }, ASK_EVERY_MS);
+}
 
 /** Asks how the picture is going, until there is something to say. */
 function useAsking(
@@ -54,10 +63,10 @@ function useAsking(
       } else if (asks >= MOST_ASKS) {
         end.current({ kind: 'noPreview' });
       } else {
-        timer = setTimeout(() => void ask(), ASK_EVERY_MS);
+        timer = scheduleAsk(ask);
       }
     };
-    timer = setTimeout(() => void ask(), ASK_EVERY_MS);
+    timer = scheduleAsk(ask);
     return () => {
       isOver = true;
       clearTimeout(timer);

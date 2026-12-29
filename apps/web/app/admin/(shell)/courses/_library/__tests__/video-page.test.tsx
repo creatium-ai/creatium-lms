@@ -77,6 +77,7 @@ describe('a video page added to the library as a video', () => {
       expect.objectContaining({
         ...{ kind: 'link', url: WATCH, title: 'Talk', activity: 'video', openIn: 'frame' },
       }),
+      [],
     );
   });
 
@@ -86,6 +87,7 @@ describe('a video page added to the library as a video', () => {
     await press('Add to library');
     expect(add.addItemAction).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'video', url: FILE }),
+      [],
     );
   });
 });

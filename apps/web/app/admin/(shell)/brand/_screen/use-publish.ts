@@ -1,8 +1,7 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { sendAll, type OnSaved, type Part } from './brand-parts';
-import type { BrandFailure } from './change';
-import { COPY, wordsFor } from './copy';
+import { COPY, messageOf } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
 import type { usePictures } from './use-pictures';
@@ -16,13 +15,6 @@ interface Options {
   beforeSend: ((parts: readonly Part[]) => Promise<boolean> | undefined) | undefined;
 }
 
-const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
-  tone: 'failed',
-  text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
-  unsure: failure.kind === 'unreachable',
-});
-
 /** Publishes a snapshot and preserves edits made while its writes are in flight. */
 export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Options) {
   const leaveStale = useFreshAfterLeaving();
@@ -33,11 +25,17 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Option
     let someSaved = false;
     const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
-      setUnsure(null);
+      // Font uploads return a version only. They cannot confirm what is live.
+      if (part.of !== 'font') {
+        setUnsure(null);
+      }
       setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand, sent);
     });
     if (result?.kind === 'done') {
+      if (unsure && parts.every(({ of }) => of === 'font')) {
+        return false;
+      }
       setMessage((before) => before ?? { tone: 'done', text: COPY.published });
       return partsNow().length === 0;
     }
@@ -51,15 +49,9 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Option
     }
     return result === null;
   };
-  const { busy, publish } = useSubmission(
-    partsNow,
-    send,
-    beforeSend,
-    () => {
-      setMessage(null);
-    },
-    () => setOnWay([]),
-  );
+  const start = () => setMessage(null);
+  const finish = () => setOnWay([]);
+  const { busy, publish } = useSubmission(partsNow, send, beforeSend, start, finish);
   return { busy, onWay, unsure, publish };
 }
 

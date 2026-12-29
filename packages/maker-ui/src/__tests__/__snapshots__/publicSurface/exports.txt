@@ -128,6 +128,8 @@ TrendUpIcon
 TruncatedText
 UploadIcon
 UsersIcon
+WINDOW_HEIGHT
+WINDOW_TOP
 appShellExamples
 ariaSort
 avatarExamples

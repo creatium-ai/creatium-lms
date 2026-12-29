@@ -3,6 +3,7 @@ import {
   JobDetail,
   JobPage,
   JobSaved,
+  ListJobRolesQuery,
   OrgUnitParams,
   PersonJob,
   SaveJobTargets,
@@ -11,17 +12,35 @@ import {
 import { callAdminApi } from '../../../../_api/admin-call';
 
 const invalid = { ok: false as const, kind: 'invalid' as const, paths: [] };
-export async function jobPage(id: string, offset = 0) {
-  if (!OrgUnitParams.safeParse({ id }).success || !JobPage.safeParse({ offset }).success) {
+type Cursors = { cursor?: string; targetCursor?: string };
+export async function jobPage(id: string, positions: Cursors = {}) {
+  const query = JobPage.safeParse(positions);
+  if (!query.success) {
+    return { ...invalid, paths: query.error.issues.map(({ path }) => 'query.' + path.join('.')) };
+  }
+  if (!OrgUnitParams.safeParse({ id }).success) {
     return invalid;
   }
-  return callAdminApi({ path: '/job-roles/' + id + '?offset=' + offset, shape: JobDetail });
+  const params = new URLSearchParams();
+  const { cursor, targetCursor } = query.data;
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  if (targetCursor) {
+    params.set('targetCursor', targetCursor);
+  }
+  const path = '/job-roles/' + id + (params.size ? '?' + params.toString() : '');
+  return callAdminApi({ path, shape: JobDetail });
 }
-export async function personJob(id: string, offset = 0) {
-  if (!OrgUnitParams.safeParse({ id }).success || !JobPage.safeParse({ offset }).success) {
+export async function personJob(id: string, cursor?: string) {
+  if (!ListJobRolesQuery.safeParse({ cursor }).success) {
+    return { ...invalid, paths: ['query.cursor'] };
+  }
+  if (!OrgUnitParams.safeParse({ id }).success) {
     return invalid;
   }
-  return callAdminApi({ path: '/people/' + id + '/job-title?offset=' + offset, shape: PersonJob });
+  const query = cursor ? '?cursor=' + encodeURIComponent(cursor) : '';
+  return callAdminApi({ path: '/people/' + id + '/job-title' + query, shape: PersonJob });
 }
 export async function saveTargets(id: string, input: SaveJobTargets) {
   const body = SaveJobTargets.safeParse(input);
@@ -35,8 +54,12 @@ export async function saveTargets(id: string, input: SaveJobTargets) {
     shape: JobSaved,
   });
 }
-export async function assignTitle(id: string, jobRoleId: string | null) {
-  const body = SetJobTitle.safeParse({ jobRoleId });
+export async function assignTitle(
+  id: string,
+  jobRoleId: string | null,
+  expectedJobRoleId: string | null,
+) {
+  const body = SetJobTitle.safeParse({ jobRoleId, expectedJobRoleId });
   if (!OrgUnitParams.safeParse({ id }).success || !body.success) {
     return invalid;
   }

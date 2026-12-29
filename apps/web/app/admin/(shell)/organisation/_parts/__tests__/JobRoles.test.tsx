@@ -73,7 +73,18 @@ it('retries a failed read and keeps a rejected name', async () => {
 });
 it('renames from the title page by keyboard and retains a stale edit', async () => {
   const user = userEvent.setup();
-  renderInTheme(<JobScreen initial={{ ...job, peopleCount: 0, people: [], targets: [] }} />);
+  renderInTheme(
+    <JobScreen
+      initial={{
+        ...job,
+        peopleCount: 0,
+        people: [],
+        targets: [],
+        nextCursor: null,
+        nextTargetCursor: null,
+      }}
+    />,
+  );
   vi.mocked(saveJobRoleAction)
     .mockResolvedValueOnce({ ok: false, kind: 'conflict', paths: ['body.expectedName'] })
     .mockResolvedValueOnce({ ok: true, data: { ...job, name: 'Author' } });
@@ -90,4 +101,46 @@ it('renames from the title page by keyboard and retains a stale edit', async () 
   });
   await user.click(button('Save name'));
   await screen.findByRole('heading', { name: 'Author' });
+});
+
+function phoneStyles(element: Element) {
+  const sheets = Array.from(document.styleSheets);
+  const media = sheets
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter(
+      (rule): rule is CSSMediaRule =>
+        rule instanceof CSSMediaRule && rule.conditionText.includes('max-width'),
+    );
+  const rules = media.flatMap((rule) => Array.from(rule.cssRules));
+  return rules
+    .filter(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule &&
+        rule.selectorText.includes('button') &&
+        element.matches(rule.selectorText),
+    )
+    .map((rule) => rule.style);
+}
+
+it('keeps all three tab bars inside the same header with 24px below', async () => {
+  show([]);
+  const header = () =>
+    screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!.parentElement!;
+  const shared = header().className;
+  expect(header().contains(screen.getByRole('tablist'))).toBe(true);
+  expect(getComputedStyle(header().parentElement!).gap).toBe('24px');
+  const add = button('Add team');
+  expect(phoneStyles(add).some((style) => style.height === '44px')).toBe(true);
+  expect(phoneStyles(add.querySelector('svg')!).some((style) => style.display === 'block')).toBe(
+    true,
+  );
+  for (const view of ['jobs', 'skills'] as const) {
+    cleanup();
+    vi.stubGlobal('fetch', async () => page([]));
+    renderInTheme(<Catalog view={view} />);
+    await screen.findByText(/No .* yet/);
+    expect(header().className).toBe(shared);
+    expect(header().contains(screen.getByRole('tablist'))).toBe(true);
+    expect(getComputedStyle(header().parentElement!).gap).toBe('24px');
+  }
 });

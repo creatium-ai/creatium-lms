@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SkillLevel } from './learner/skills.js';
-import { JobRole } from './org-units.js';
+import { JobRole, ListJobRolesQuery } from './org-units.js';
 
 const Id = z.guid().toLowerCase();
 export const JOB_TARGET_LIMIT = 100;
@@ -14,13 +14,19 @@ const targets = z
   );
 export const SaveJobTargets = z.strictObject({ expected: targets, targets });
 export type SaveJobTargets = z.infer<typeof SaveJobTargets>;
-export const SetJobTitle = z.strictObject({ jobRoleId: Id.nullable() });
-export const JobPage = z.strictObject({
-  offset: z.coerce.number().int().min(0).max(2147483647).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+export const SetJobTitle = z.strictObject({
+  jobRoleId: Id.nullable(),
+  expectedJobRoleId: Id.nullable(),
+});
+export const JobPage = ListJobRolesQuery.extend({
+  // An explicit size applies to both lists. They have different defaults.
+  limit: ListJobRolesQuery.shape.limit.removeDefault().optional(),
+  targetCursor: ListJobRolesQuery.shape.cursor,
 });
 export const JobDetail = JobRole.extend({
   targets: z.array(Target.extend({ name: z.string() })).max(JOB_TARGET_LIMIT),
+  nextTargetCursor: z.string().nullable(),
+  nextCursor: z.string().nullable(),
   peopleCount: z.number().int().nonnegative(),
   people: z.array(z.object({ id: z.guid(), name: z.string() })).max(100),
 });
@@ -37,7 +43,7 @@ export const PersonJob = z.object({
       }),
     )
     .max(100),
-  more: z.boolean(),
+  nextCursor: z.string().nullable(),
 });
 export type PersonJob = z.infer<typeof PersonJob>;
 export const JobSaved = z.object({ saved: z.literal(true) });

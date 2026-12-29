@@ -118,7 +118,7 @@ const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): 
 });
 
 /** The site an address is on, or null while it is not one. */
-function siteOf(typed: string): string | null {
+export function siteOf(typed: string): string | null {
   const url = withScheme(typed).trim();
   return URL.canParse(url) ? new URL(url).origin : null;
 }

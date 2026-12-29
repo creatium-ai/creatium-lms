@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import {
   jobRoles as jobs,
@@ -58,7 +58,7 @@ export function saveJobTargets(db: Database, actor: AuditActor, jobRoleId: strin
     if (!same(rows, expected)) {
       return 'changed';
     }
-    await replaceTargets(tx, organisationId, jobRoleId, targets);
+    await applyTargets(tx, organisationId, jobRoleId, change);
     await recordAudit(tx, actor, {
       action: 'job_role.targets_updated',
       targetId: jobRoleId,
@@ -68,23 +68,55 @@ export function saveJobTargets(db: Database, actor: AuditActor, jobRoleId: strin
   });
 }
 
-async function replaceTargets(
+async function removeTargets(tx: Transaction, org: string, job: string, ids: string[]) {
+  const removed = await tx
+    .delete(goals)
+    .where(
+      and(eq(goals.organisationId, org), eq(goals.jobRoleId, job), inArray(goals.skillId, ids)),
+    )
+    .returning({ updatedAt: goals.updatedAt });
+  // Keep the latest change visible to learners even after the last target is gone.
+  const latest = new Date(Math.max(...removed.map((row) => row.updatedAt.getTime())));
+  const updatedAt = sql`greatest(clock_timestamp(), ${jobs.updatedAt}, ${latest.toISOString()}::timestamptz)`;
+  await tx
+    .update(jobs)
+    .set({ updatedAt })
+    .where(and(eq(jobs.organisationId, org), eq(jobs.id, job)));
+}
+
+async function applyTargets(
   tx: Transaction,
   organisationId: string,
   jobRoleId: string,
-  targets: Target[],
+  { expected, targets }: Change,
 ) {
-  await tx
-    .delete(goals)
-    .where(and(eq(goals.organisationId, organisationId), eq(goals.jobRoleId, jobRoleId)));
-  if (targets.length) {
-    const rows = targets.map(({ skillId, targetLevel }) => ({
-      organisationId,
-      jobRoleId,
-      skillId,
-      targetLevel,
-    }));
-    await tx.insert(goals).values(rows);
+  const own = and(eq(goals.organisationId, organisationId), eq(goals.jobRoleId, jobRoleId));
+  const before = new Map(expected.map((row) => [row.skillId, row.targetLevel]));
+  const after = new Set(targets.map((row) => row.skillId));
+  const removed = [...before.keys()].filter((id) => !after.has(id));
+  if (removed.length) {
+    await removeTargets(tx, organisationId, jobRoleId, removed);
+  }
+  const changed = targets.filter(
+    (row) => before.has(row.skillId) && before.get(row.skillId) !== row.targetLevel,
+  );
+  for (const targetLevel of new Set(changed.map((row) => row.targetLevel))) {
+    const ids = changed.filter((row) => row.targetLevel === targetLevel).map((row) => row.skillId);
+    await tx
+      .update(goals)
+      .set({ targetLevel })
+      .where(and(own, inArray(goals.skillId, ids)));
+  }
+  const added = targets.filter((row) => !before.has(row.skillId));
+  if (added.length) {
+    await tx.insert(goals).values(
+      added.map(({ skillId, targetLevel }) => ({
+        organisationId,
+        jobRoleId,
+        skillId,
+        targetLevel,
+      })),
+    );
   }
 }
 
@@ -110,25 +142,34 @@ async function manualTitles(
   return rows.every((row) => row.source === 'manual') ? 'saved' : 'synced';
 }
 
+async function lockPerson(tx: Transaction, organisationId: string, userId: string) {
+  const [person] = await tx
+    .select({ status: users.status })
+    .from(users)
+    .where(and(eq(users.organisationId, organisationId), eq(users.id, userId)))
+    .for('update');
+  return person;
+}
+
 export function setJobTitle(
   db: Database,
   actor: AuditActor,
   userId: string,
   jobRoleId: string | null,
+  expectedJobRoleId: string | null,
 ) {
   const { organisationId } = actor;
   return db.transaction<Result>(async (tx) => {
-    const [person] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.organisationId, organisationId), eq(users.id, userId)))
-      .for('update');
-    if (!person) {
+    const person = await lockPerson(tx, organisationId, userId);
+    if (!person || (jobRoleId !== null && person.status === 'deactivated')) {
       return 'not_found';
     }
     const own = and(eq(profiles.organisationId, organisationId), eq(profiles.userId, userId));
     const [profile] = await tx.select().from(profiles).where(own).for('update');
     const current = profile?.jobRoleId ?? null;
+    if (current !== expectedJobRoleId) {
+      return 'changed';
+    }
     const allowed = await manualTitles(tx, organisationId, current, jobRoleId);
     if (allowed !== 'saved' || current === jobRoleId) {
       return allowed;
