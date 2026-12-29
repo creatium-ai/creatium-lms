@@ -85,6 +85,17 @@ it('saves a lesson that is written in a course with its page', async () => {
   });
 });
 
+it('never calls a page saved that the course does not have yet', async () => {
+  await openWriter();
+  const writer = within(screen.getByRole('dialog', { name: W.screen }));
+  await press(W.plus);
+  await userEvent.click(screen.getByRole('option', { name: W.line }));
+  await waitFor(() => expect(writer.getByText('Kept when you save the course')).toBeTruthy(), {
+    timeout: 5000,
+  });
+  expect(writer.queryByText('Saved')).toBeNull();
+});
+
 it('keeps the first words of a lesson when the course is left right after them', async () => {
   const { unmount } = await openWriter();
   await press(W.plus);

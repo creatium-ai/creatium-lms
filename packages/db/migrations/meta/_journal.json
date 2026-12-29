@@ -698,8 +698,22 @@
     {
       "idx": 101,
       "version": "7",
-      "when": 1798568100200,
-      "tag": "0101_manager_emails",
+      "when": 1798565526520,
+      "tag": "0101_library_packages",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798573442094,
+      "tag": "0102_lesson_page_versions_organisation",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798575180727,
+      "tag": "0103_manager_emails",
       "breakpoints": true
     }
   ]

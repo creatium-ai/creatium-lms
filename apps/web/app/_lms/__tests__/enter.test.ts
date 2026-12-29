@@ -99,6 +99,7 @@ it.each([
   ['a course', 'course=c/1', '/courses/c%2F1'],
   ['an item in a course', 'course=c/1&item=i/2', '/courses/c%2F1/items/i%2F2'],
   ['no course', '', '/admin'],
+  ['their learning', 'to=/learner', '/learner'],
   ['an item alone', 'item=i/2', '/admin'],
 ])('goes on to what a link to a company names: %s', async (_what, query, to) => {
   api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));

@@ -1,5 +1,5 @@
 {
-  "id": "35a8e83d-8bfb-4abe-ae8a-bcfbab021398",
+  "id": "b0c75f35-7d01-414d-ad13-b935dd9d5f5a",
   "prevId": "90eb5126-97dc-4f21-9cc9-2eae06f62360",
   "version": "7",
   "dialect": "postgresql",
@@ -4997,6 +4997,15 @@
             "id",
             "organisation_id"
           ]
+        },
+        "library_items_package_owner_unique": {
+          "name": "library_items_package_owner_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "organisation_id",
+            "kind"
+          ]
         }
       },
       "policies": {},
@@ -5011,7 +5020,7 @@
         },
         "library_items_kind_known": {
           "name": "library_items_kind_known",
-          "value": "\"library_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti')"
+          "value": "\"library_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti', 'scorm', 'cmi5')"
         },
         "library_items_content_url_http": {
           "name": "library_items_content_url_http",
@@ -8028,7 +8037,19 @@
           "name": "course_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "library_item_id": {
+          "name": "library_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_kind": {
+          "name": "library_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "item_id": {
           "name": "item_id",
@@ -8106,6 +8127,28 @@
         }
       },
       "indexes": {
+        "scorm_packages_library_entry": {
+          "name": "scorm_packages_library_entry",
+          "columns": [
+            {
+              "expression": "library_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"scorm_packages\".\"library_item_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "scorm_packages_course_version": {
           "name": "scorm_packages_course_version",
           "columns": [
@@ -8208,6 +8251,23 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "scorm_packages_library_owner_fk": {
+          "name": "scorm_packages_library_owner_fk",
+          "tableFrom": "scorm_packages",
+          "tableTo": "library_items",
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id",
+            "library_kind"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id",
+            "kind"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "scorm_packages_item_organisation_fk": {
           "name": "scorm_packages_item_organisation_fk",
           "tableFrom": "scorm_packages",
@@ -8252,6 +8312,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "scorm_packages_one_owner": {
+          "name": "scorm_packages_one_owner",
+          "value": "(\"scorm_packages\".\"course_id\" is null) <> (\"scorm_packages\".\"library_item_id\" is null)\n      and (\"scorm_packages\".\"library_item_id\" is null or \"scorm_packages\".\"item_id\" is null)"
+        },
+        "scorm_packages_library_kind": {
+          "name": "scorm_packages_library_kind",
+          "value": "\"scorm_packages\".\"library_kind\" is not distinct from\n      (case when \"scorm_packages\".\"library_item_id\" is not null then 'scorm' end)"
+        },
         "scorm_packages_version_positive": {
           "name": "scorm_packages_version_positive",
           "value": "\"scorm_packages\".\"version\" >= 1"
@@ -8454,7 +8522,19 @@
           "name": "course_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "library_item_id": {
+          "name": "library_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_kind": {
+          "name": "library_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "item_id": {
           "name": "item_id",
@@ -8520,6 +8600,28 @@
         }
       },
       "indexes": {
+        "cmi5_packages_library_entry": {
+          "name": "cmi5_packages_library_entry",
+          "columns": [
+            {
+              "expression": "library_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cmi5_packages\".\"library_item_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "cmi5_packages_course_version": {
           "name": "cmi5_packages_course_version",
           "columns": [
@@ -8622,6 +8724,23 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "cmi5_packages_library_owner_fk": {
+          "name": "cmi5_packages_library_owner_fk",
+          "tableFrom": "cmi5_packages",
+          "tableTo": "library_items",
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id",
+            "library_kind"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id",
+            "kind"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "cmi5_packages_item_organisation_fk": {
           "name": "cmi5_packages_item_organisation_fk",
           "tableFrom": "cmi5_packages",
@@ -8666,6 +8785,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "cmi5_packages_one_owner": {
+          "name": "cmi5_packages_one_owner",
+          "value": "(\"cmi5_packages\".\"course_id\" is null) <> (\"cmi5_packages\".\"library_item_id\" is null)\n      and (\"cmi5_packages\".\"library_item_id\" is null or \"cmi5_packages\".\"item_id\" is null)"
+        },
+        "cmi5_packages_library_kind": {
+          "name": "cmi5_packages_library_kind",
+          "value": "\"cmi5_packages\".\"library_kind\" is not distinct from\n      (case when \"cmi5_packages\".\"library_item_id\" is not null then 'cmi5' end)"
+        },
         "cmi5_packages_version_positive": {
           "name": "cmi5_packages_version_positive",
           "value": "\"cmi5_packages\".\"version\" >= 1"
@@ -14238,12 +14365,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "managers_since": {
-          "name": "managers_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "days_before": {
           "name": "days_before",

@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { hasPackage } from '@open-lms/contracts';
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type JSX, type ReactNode } from 'react';
 import { namesHere, type AddName } from './add-choices';
 import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
@@ -16,6 +16,7 @@ import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
 import { useAddMenu } from './useAddMenu';
+import { useDeskKeys } from './useDeskKeys';
 import type { Pictures } from './usePageEditor';
 import * as S from './write-styles';
 
@@ -64,6 +65,7 @@ const readPacked = ({ editor }: { editor: Editor }): boolean =>
 /** Leave a selected equation or footnote so its edit panel does not hide the requested tool. */
 function usePanel(editor: Editor) {
   const [panel, showPanel] = useState<Panel | null>(null);
+  const [times, setTimes] = useState(0);
   const setPanel = (next: Panel | null) => {
     if (
       (next === 'math' || next === 'footnote' || next === 'accessibility') &&
@@ -72,15 +74,16 @@ function usePanel(editor: Editor) {
       editor.commands.setTextSelection(editor.state.selection.to);
     }
     showPanel(next);
+    setTimes((before) => before + 1);
   };
-  return { panel, setPanel };
+  return { panel, setPanel, times };
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
 export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
-  const { panel, setPanel } = usePanel(editor);
+  const { panel, setPanel, times } = usePanel(editor);
   const { picker, pick } = usePicturePicker({ editor, pictures });
-  useFindKey(editor, () => setPanel('find'));
+  useDeskKeys(editor, setPanel);
   const put = (name: AddName): void => {
     switch (name) {
       case 'package':
@@ -114,17 +117,20 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
   const isPacked = useEditorState({ editor, selector: readPacked });
   const choices = namesHere(onPackage !== null && !isPacked);
   const menu = useAddMenu(editor, choices, put);
-  return { editor, panel, setPanel, picker, menu, choices, put, isAdding: pictures.isAdding };
+  const { isAdding } = pictures;
+  return { editor, panel, setPanel, times, picker, menu, choices, put, isAdding };
 }
 type DeskState = ReturnType<typeof useDesk>;
 
 interface AskedProps {
   editor: Editor;
   panel: Panel | null;
+  /** How often a tool was asked for. */
+  times: number;
   onClose: () => void;
 }
 
-function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
+function Asked({ panel, times, ...rest }: AskedProps): JSX.Element | null {
   switch (panel) {
     case null:
       return null;
@@ -142,35 +148,9 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
     case 'math':
       return <MathPanel {...rest} />;
     default:
-      return <AddressPanel key={panel} panel={panel} {...rest} />;
+      // Asked for again, it is about the words that are chosen now.
+      return <AddressPanel key={`${panel} ${times}`} panel={panel} {...rest} />;
   }
-}
-
-/** Ctrl+H, as in other editors. Ctrl+F stays the browser's own. */
-function useFindKey(editor: Editor, open: () => void): void {
-  const latest = useRef(open);
-  useEffect(() => {
-    latest.current = open;
-  });
-  useEffect(() => {
-    const { dom } = editor.view;
-    const press = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
-        event.preventDefault();
-        const input = dom
-          .closest('[role="dialog"]')
-          ?.querySelector<HTMLInputElement>('[data-find-input]');
-        if (input) {
-          input.focus();
-          input.select();
-        } else {
-          latest.current();
-        }
-      }
-    };
-    dom.addEventListener('keydown', press);
-    return () => dom.removeEventListener('keydown', press);
-  }, [editor]);
 }
 
 /** The toolbar, and what one of its tools asks for. */
@@ -178,6 +158,7 @@ export function Desk({
   editor,
   panel,
   setPanel,
+  times,
   picker,
   children,
 }: DeskState & { children: ReactNode }): JSX.Element {
@@ -190,6 +171,7 @@ export function Desk({
         key={chosen?.at}
         editor={editor}
         panel={chosen?.name ?? panel}
+        times={times}
         onClose={() => setPanel(null)}
       />
       {picker}

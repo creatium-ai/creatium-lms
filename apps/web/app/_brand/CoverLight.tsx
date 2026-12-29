@@ -2,7 +2,6 @@
 
 import GlobalStyles from '@mui/material/GlobalStyles';
 import type { BrandLook } from '@open-lms/contracts';
-import { hexToRgb } from '@open-lms/maker-ui/colors';
 import { useId, type JSX } from 'react';
 import { DEFAULT_PICTURES } from '../admin/(shell)/courses/_cover/defaults';
 import { hasCompanyLook } from './palette';
@@ -16,10 +15,14 @@ const sharedPictures = [
   '[data-home-banner]:not([data-own])::before',
 ].join(', ');
 
+/** Gray that is as light as the photograph, a little cool. */
+const CHARCOAL =
+  '0.235 0.79 0.08 0 0.029  0.242 0.814 0.082 0 0.03  0.252 0.847 0.086 0 0.031  0 0 0 1 0';
+/** Seen only where the photograph is teal, the more the stronger the teal is. */
+const WHERE_TEAL = '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -6 3.6 2.4 0 0';
+
 /** What the light does to a photograph, for a filter in sRGB. Admin > Brand shows it as well. */
-export function CoverLightSteps({ mainColor }: Pick<BrandLook, 'mainColor'>): JSX.Element {
-  const [r, g, b] = hexToRgb(mainColor).map((channel) => channel / 255);
-  const matrix = `0 0 0 0 ${r}  0 0 0 0 ${g}  0 0 0 0 ${b}  -5 3 2 0 0.02`;
+export function CoverLightSteps(): JSX.Element {
   return (
     <>
       <feComponentTransfer result="cool">
@@ -28,14 +31,17 @@ export function CoverLightSteps({ mainColor }: Pick<BrandLook, 'mainColor'>): JS
         <feFuncB type="gamma" amplitude="1.04" exponent="0.82" offset="0.048" />
       </feComponentTransfer>
       <feColorMatrix in="cool" type="saturate" values="0.78" result="lit" />
-      <feColorMatrix in="SourceGraphic" type="matrix" values={matrix} result="tint" />
-      <feBlend mode="screen" in="tint" in2="lit" result="colored" />
-      <feComposite in="colored" in2="SourceAlpha" operator="in" />
+      <feColorMatrix in="SourceGraphic" type="matrix" values={CHARCOAL} result="charcoal" />
+      <feColorMatrix in="SourceGraphic" type="matrix" values={WHERE_TEAL} result="teal" />
+      <feComposite in="charcoal" in2="teal" operator="in" result="clothes" />
+      <feComposite in="clothes" in2="lit" operator="over" result="calm" />
+      <feComposite in="calm" in2="SourceAlpha" operator="in" />
     </>
   );
 }
 
-/** Cool the shared photographs and tint the teal areas with the company's main color.
+/** Cool the shared photographs and turn their teal clothes charcoal, which suits every brand. In a
+ * company's main color they looked painted: a red one made them pink.
  * The original files, personal uploads and remote thumbnails stay untouched. */
 export function CoverLight({ look }: { look: BrandLook | null }): JSX.Element | null {
   const id = useId();
@@ -58,7 +64,7 @@ export function CoverLight({ look }: { look: BrandLook | null }): JSX.Element | 
       >
         <defs>
           <filter id={id} colorInterpolationFilters="sRGB">
-            <CoverLightSteps mainColor={look.mainColor} />
+            <CoverLightSteps />
           </filter>
         </defs>
       </svg>

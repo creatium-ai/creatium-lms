@@ -1,6 +1,16 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { backgroundJobs } from '../../schema/background-jobs.js';
+import type { Database } from '../../sign-in.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
-import { finishJob, readJobs, requestRetry, startJob } from '../index.js';
+import {
+  finishJob,
+  heartbeatJob,
+  readJobs,
+  requestRetry,
+  startJob,
+  type JobName,
+} from '../index.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 let pg: RealPostgres;
@@ -52,3 +62,117 @@ it.skipIf(!url)('a scheduled start and a retry poll launch only one pending retr
     }),
   );
 });
+
+async function staleRetry(name: JobName) {
+  const run = await startJob(pg.db, name);
+  if (!run) {
+    throw new Error('Scheduled job did not start');
+  }
+  await pg.db
+    .update(backgroundJobs)
+    .set({ heartbeatAt: sql`clock_timestamp() - interval '3 minutes'` })
+    .where(eq(backgroundJobs.name, name));
+  expect(await requestRetry(pg.db, name, run)).toBe('requested');
+  return run;
+}
+
+// Keep the first write uncommitted until PostgreSQL confirms the second connection is blocked by it.
+async function firstWhileBlocked<T, U>(
+  first: (db: Database) => Promise<T>,
+  second: () => Promise<U>,
+) {
+  let waiting: Promise<U> | undefined;
+  try {
+    const value = await pg.db.transaction(async (tx) => {
+      const pid = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      const result = await first(tx as unknown as Database);
+      waiting = second();
+      void waiting.catch(() => undefined);
+      await vi.waitFor(
+        async () => {
+          const blocked = await pg.pool.query(
+            'select pid from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+            [pid.rows[0].pid],
+          );
+          expect(blocked.rowCount).toBe(1);
+        },
+        { timeout: 10_000 },
+      );
+      return result;
+    });
+    return { first: value, second: await waiting };
+  } finally {
+    await waiting?.catch(() => undefined);
+  }
+}
+
+async function heartbeatOf(db: Database, name: JobName) {
+  const [row] = await db
+    .select({ heartbeat: sql<string>`${backgroundJobs.heartbeatAt}::text` })
+    .from(backgroundJobs)
+    .where(eq(backgroundJobs.name, name));
+  return row?.heartbeat;
+}
+
+const recoveries = [
+  {
+    recovery: 'heartbeat',
+    recoveryJob: 'company-import',
+    claimJob: 'next-courses',
+    outcome: 'running',
+    recover: heartbeatJob,
+  },
+  {
+    recovery: 'finish',
+    recoveryJob: 'connector-sync',
+    claimJob: 'overdue-moves',
+    outcome: 'worked',
+    recover: (db: Database, name: JobName, run: string) =>
+      finishJob(db, name, run, { outcome: 'worked', failures: 0 }),
+  },
+] as const;
+
+it.skipIf(!url).each(recoveries)(
+  'a $recovery that wins the row cancels the waiting claim',
+  async ({ recoveryJob: name, outcome, recover }) => {
+    const run = await staleRetry(name);
+    await expect(
+      firstWhileBlocked(
+        (db) => recover(db, name, run),
+        () => startJob(pg.db, name, true),
+      ),
+    ).resolves.toMatchObject({ second: null });
+    expect(await readJobs(pg.db)).toContainEqual(
+      expect.objectContaining({ name, runId: run, retryRunId: null, outcome, stopped: false }),
+    );
+  },
+);
+
+it.skipIf(!url).each(recoveries)(
+  'a retry claim that wins the row survives the waiting $recovery',
+  async ({ claimJob: name, recover }) => {
+    const original = await staleRetry(name);
+    const { first: claim } = await firstWhileBlocked(
+      async (db) => {
+        const runId = await startJob(db, name, true);
+        return { runId, heartbeat: await heartbeatOf(db, name) };
+      },
+      () => recover(pg.db, name, original),
+    );
+    expect(claim.runId).toEqual(expect.any(String));
+    expect(claim.heartbeat).toEqual(expect.any(String));
+    expect(claim.runId).not.toBe(original);
+    expect(await readJobs(pg.db)).toContainEqual(
+      expect.objectContaining({
+        name,
+        runId: claim.runId,
+        retryRunId: original,
+        outcome: 'running',
+        finishedAt: null,
+        stopped: false,
+      }),
+    );
+    expect(await heartbeatOf(pg.db, name)).toBe(claim.heartbeat);
+    expect(await startJob(pg.db, name, true)).toBeNull();
+  },
+);

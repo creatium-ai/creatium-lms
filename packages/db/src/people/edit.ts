@@ -8,6 +8,7 @@ import { ownValuesRefusal } from '../own-fields/values-write.js';
 import { expireLiveInvite } from '../invites/end.js';
 import { movedFields } from '../moved-since.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { changePerson, openScene, refused, type AccountScene, type Step } from './change.js';
 import { withOwnValues } from './own-values-step.js';
@@ -136,6 +137,7 @@ function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Ref
 // The email decides who gets the account at first sign-in. After it the sign-in provider owns it.
 export function editStep(given: PersonChanges | ScimAttributes): Step<AccountScene> {
   return async ({ tx }, { row }) => {
+    requireSeen('displayName', given.displayName, row.displayName);
     const changed: PersonField[] = [];
     const email = given.email?.toLowerCase();
     if (given.displayName !== undefined && given.displayName !== row.displayName) {
