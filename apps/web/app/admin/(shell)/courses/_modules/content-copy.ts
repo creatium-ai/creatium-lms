@@ -1,3 +1,4 @@
+import { CHOICE_EXPIRED } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import {
   notInLibrary,
@@ -85,6 +86,8 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
       return conflictText(isLive);
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
+    case 'choice_expired':
+      return CHOICE_EXPIRED;
     case 'tool_refused':
       return `${toolRefused(failure.title)} Nothing was saved. Change the lesson, then save again.`;
     case 'tools_off':

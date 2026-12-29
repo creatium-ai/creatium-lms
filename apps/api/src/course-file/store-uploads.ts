@@ -84,7 +84,7 @@ async function storePackages(
 /** Read from storage as an upload is, so what is looked at is what will be played. */
 async function storeVideo(
   store: ObjectStore,
-  { files, video }: Required<CheckedFile>,
+  { files, video }: Required<Pick<CheckedFile, 'files' | 'video'>>,
   { storageKey }: NonNullable<Places['video']>,
 ): Promise<ProbedVideo> {
   const { size, content } = video;

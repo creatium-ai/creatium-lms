@@ -76,6 +76,12 @@ describe('adding a course that opens an outside tool', () => {
   });
 
   it('tells a tool that is gone from a field that is wrong', async () => {
+    refuse(['content.url']);
+    const link = { kind: 'lti', toolId: TOOL_ID, url: 'http://tool.example.org/' };
+    expect(await addToolCourse(VALUES, link)).toEqual({
+      kind: 'invalid',
+      errors: { url: 'Enter a full web address that starts with https://.' },
+    });
     refuse(['content.toolId']);
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'conflict' });
     refuse(['body.title']);

@@ -118,6 +118,8 @@ const VideoInput = z.strictObject({
 
 const CourseTool = z.strictObject({
   kind: z.literal('lti'),
+  /** Reference to the verified selection, bound to this author, tool and address. */
+  choiceId: z.guid().optional(),
   /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
   /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */

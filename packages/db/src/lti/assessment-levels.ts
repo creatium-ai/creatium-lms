@@ -33,7 +33,10 @@ export function assessmentLevel({ gradingProgress, scoreGiven, scoreMaximum }: G
   return 1;
 }
 
-/** Scores from different lessons can race. Take locks in skill order and compare tool times in SQL. */
+/**
+ * Scores from different lessons can race. Take locks in skill order and compare tool times in SQL.
+ * The skills are held first: one that is being deleted is waited for and left out.
+ */
 export async function setAssessmentLevels(
   tx: Transaction,
   scope: ToolScope,
@@ -53,9 +56,11 @@ export async function setAssessmentLevels(
     join course_items i on i.id = li.item_id and i.removed_at is null and i.lti_tool_id = li.tool_id
     join courses c on c.id = i.course_id and ${notDeletedIn('c')}
     join assessment_skills link on link.course_item_id = i.id and link.organisation_id = li.organisation_id
+    join skills s on s.id = link.skill_id and s.organisation_id = link.organisation_id
     where li.id = ${record.lineItemId} and li.organisation_id = ${scope.organisationId}
       and li.tool_id = ${scope.toolId} and i.activity = 'assessment'
     order by link.skill_id
+    for key share of s
     on conflict (user_id, skill_id) do update set
       level = excluded.level, source = excluded.source, scored_at = excluded.scored_at, updated_at = now()
     where current_level.scored_at is null or excluded.scored_at > current_level.scored_at`);

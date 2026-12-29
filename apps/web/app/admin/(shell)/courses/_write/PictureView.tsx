@@ -93,7 +93,7 @@ export function PictureView(view: ReactNodeViewProps): JSX.Element {
         data-size={size}
         draggable={false}
       />
-      {caption && !view.selected ? <Caption>{caption}</Caption> : null}
+      {caption ? <Caption hidden={view.selected}>{caption}</Caption> : null}
     </Frame>
   );
 }

@@ -11,6 +11,7 @@ export function ButtonView(view: ReactNodeViewProps): JSX.Element {
   return (
     <Frame
       view={view}
+      printName={`${label} (${String(view.node.attrs.url)})`}
       field={
         <>
           <NodeField view={view} name="label" />

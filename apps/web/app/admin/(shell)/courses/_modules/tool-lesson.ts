@@ -6,6 +6,7 @@ import { changedTo, oneLine, type DraftItem } from './draft';
 
 /** What is typed about a lesson that opens an outside tool. */
 export interface ToolValues {
+  choiceId?: string;
   toolId: string | null;
   assessment?: boolean;
   skillIds?: string[];
@@ -27,6 +28,7 @@ export const toolValuesOf = ({ title, content }: DraftItem): ToolValues =>
   content.kind === 'lti'
     ? {
         toolId: content.toolId,
+        ...(content.choiceId && { choiceId: content.choiceId }),
         title,
         url: content.url,
         ...(content.activity === 'assessment' && { assessment: true, skillIds: content.skillIds }),
@@ -66,6 +68,7 @@ export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
   const read = LtiInput.safeParse({
     kind: 'lti',
     toolId: values.toolId,
+    ...(values.choiceId && { choiceId: values.choiceId }),
     url: url || undefined,
     ...assessmentOf(values),
   });

@@ -4,7 +4,7 @@ import {
   CoursePictureBody,
   CoverPhoto,
   LinkCompletionRule,
-  LtiToolParams,
+  LtiInput,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -20,9 +20,10 @@ import { coursePath } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
 import { checkForm, FORM_KINDS, type FormValues } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { CHANGE_COPY } from '../_tool/change-copy';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
-import { failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 import { atFields, type AtFields } from './refused-save';
 
 export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
@@ -99,7 +100,9 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
 export async function addToolCourse(input: unknown, tool: unknown): Promise<SaveResult> {
   const values = Values.safeParse(input);
-  const params = LtiToolParams.safeParse({ toolId: tool });
+  const params = LtiInput.safeParse(
+    typeof tool === 'string' ? { kind: 'lti', toolId: tool } : tool,
+  );
   if (!values.success || !params.success) {
     return BROKEN;
   }
@@ -107,7 +110,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const content = { kind: 'lti', toolId: params.data.toolId } as const;
+  const content = params.data;
   const answer = await createToolCourse({
     ...checked.body,
     content,
@@ -118,6 +121,16 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   }
   if (answer.kind === 'tools_off') {
     return { kind: answer.kind, title: null };
+  }
+  return refusedCreation(answer);
+}
+
+function refusedCreation(answer: Parameters<typeof failureOf>[0]): SaveResult {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
+  if (answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('content.url'))) {
+    return { kind: 'invalid', errors: { url: CHANGE_COPY.urlWrong } };
   }
   return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }

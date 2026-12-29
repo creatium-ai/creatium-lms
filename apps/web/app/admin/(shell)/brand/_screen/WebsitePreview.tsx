@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, type JSX } from 'react';
 import { COPY } from './copy';
 import type { Website } from './use-website';
 import { Form, SetupRow, ReadLabel, Result, Detail } from './website-styles';
+import { whyUnread } from './website-summary';
 
 interface PreviewProps {
   site: Website;
@@ -20,7 +21,8 @@ export function WebsitePreview({ site, disabled }: PreviewProps): JSX.Element {
     editing.current = true;
     site.edit(site.address);
   };
-  if (site.found) {
+  const problem = whyUnread(site.found);
+  if (site.found && !problem) {
     return <SearchResult site={site} change={change} />;
   }
   return (
@@ -32,7 +34,12 @@ export function WebsitePreview({ site, disabled }: PreviewProps): JSX.Element {
         void site.find();
       }}
     >
-      <Address site={site} editing={editing} disabled={disabled} />
+      <Address
+        site={site}
+        editing={editing}
+        disabled={disabled}
+        problem={site.loading ? undefined : problem}
+      />
       <Button
         variant="secondary"
         type="submit"
@@ -119,7 +126,8 @@ function Address({
   id,
   editing,
   disabled,
-}: PreviewProps & { id?: string; editing?: React.RefObject<boolean> }) {
+  problem,
+}: PreviewProps & { id?: string; editing?: React.RefObject<boolean>; problem?: string }) {
   return (
     <TextField
       id={id}
@@ -138,6 +146,7 @@ function Address({
       autoCapitalize="none"
       value={site.address}
       maxLength={300}
+      error={problem && <span role="alert">{problem}</span>}
       ref={(input) => {
         if (input && editing?.current) {
           input.focus();

@@ -26,10 +26,11 @@ export function columnsOf(content: LibraryContentValues) {
 
 export async function checkedContent(
   tx: Transaction,
-  organisationId: string,
+  { organisationId, id }: AuditActor,
   sent: LibraryContentValues,
+  previous?: LibraryItemRow,
 ) {
-  const content = await withLiveTool(tx, organisationId, sent);
+  const content = await withLiveTool(tx, organisationId, sent, id, previous);
   if (!content) {
     return 'no_such_tool' as const;
   }
@@ -122,8 +123,7 @@ export const updateLibraryItem = (
       return undefined;
     }
     const content =
-      sent.content &&
-      (await checkedContent(tx, actor.organisationId, keepSelection(item, sent.content)));
+      sent.content && (await checkedContent(tx, actor, keepSelection(item, sent.content), item));
     if (typeof content === 'string') {
       return content;
     }

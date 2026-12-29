@@ -67,6 +67,7 @@ const ITEM_FIELDS = [
   'durationSeconds',
   'launchTargetId',
   'ltiToolId',
+  'ltiParams',
   'activity',
   'openIn',
   'mayRecord',

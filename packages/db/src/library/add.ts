@@ -80,7 +80,7 @@ export const addLibraryItem = (
 ): Promise<LibraryItemRecord | Missing> =>
   db.transaction(async (tx) => {
     const id = key === undefined ? undefined : idOfTry('library-item', actor, key);
-    const content = await checkedContent(tx, actor.organisationId, sent);
+    const content = await checkedContent(tx, actor, sent);
     if (typeof content === 'string') {
       // A retry can name a skill that was deleted after the original add.
       return id && content === 'no_such_skill'

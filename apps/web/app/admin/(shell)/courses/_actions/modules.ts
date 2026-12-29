@@ -14,7 +14,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { fetchCourses } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { COURSES_PATH } from '../_list/list-state';
-import { failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 
 export type ModulesAnswer =
   | { kind: 'modules'; modules: CourseModules }
@@ -62,6 +62,9 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   }
   if (missingSkill(result)) {
     return { kind: 'no_such_skill' };
+  }
+  if (expiredChoice(result)) {
+    return { kind: 'choice_expired' };
   }
   const refused = result.kind === 'invalid' ? refusedTool(result, sent) : null;
   return refused ?? failureOf(result);

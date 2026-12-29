@@ -97,6 +97,7 @@ export interface ItemValues extends Selection {
   launchTargetId: string | null;
   /** Only a tool has one: the tool its address belongs to. */
   ltiToolId: string | null;
+  ltiParams?: string | null;
   /** What someone does at a link or an assessment tool. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
