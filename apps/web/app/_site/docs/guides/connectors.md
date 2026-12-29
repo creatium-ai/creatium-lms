@@ -27,11 +27,10 @@ openssl rand -base64 32
 
 2. Add these settings, then start the API again.
 
-| Setting                 | What it is                                             |
-| ----------------------- | ------------------------------------------------------ |
-| `CONNECTORS_ENABLED`    | `true`                                                 |
-| `CONNECTOR_SECRETS_KEY` | The key from step 1                                    |
-| `CONNECTOR_RETURN_URL`  | Your LMS address with `/connections/return` at the end |
+| Setting                 | What it is          |
+| ----------------------- | ------------------- |
+| `CONNECTORS_ENABLED`    | `true`              |
+| `CONNECTOR_SECRETS_KEY` | The key from step 1 |
 
 ## Offer a tool
 

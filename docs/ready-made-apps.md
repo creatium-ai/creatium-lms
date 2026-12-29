@@ -9,8 +9,9 @@ This is optional. Without any of these settings, each company
 
 ## Set one up
 
-1. Turn connectors on and set `CONNECTOR_RETURN_URL`, as in [connectors](connectors.md).
-2. Make an app at the service, with that address as its return address. See the notes below.
+1. Turn connectors on, as in [connectors](connectors.md).
+2. Make an app at the service. Its return address is `https://lms.example.com/connections/return`,
+   with the address of your own LMS. See the notes below.
 3. Set the app's client ID and client secret on the API, and restart it. For Linear:
 
    ```bash
