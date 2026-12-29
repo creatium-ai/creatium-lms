@@ -52,8 +52,8 @@ People sign in through an app at each provider. It is one of these two:
 The LMS project itself has no app at any provider, so sign-ins and tokens never pass through it.
 
 People come back from the provider to the return page of the web app: `LMS_WEB_URL` with
-`/connections/return` at the end. Set `CONNECTOR_RETURN_URL` only when it has another address. It
-must be https, except on localhost.
+`/connections/return` at the end. Set `CONNECTOR_RETURN_URL` only when it has another address, and
+enter that one at the provider. One of the two must be set, and it must be https, except on localhost.
 
 For a company's own app, make the app at the provider, and add it as an admin of the LMS, in the
 admin area under **Settings > Connections > Connectors**: choose **Connect** on the provider's card,

@@ -32,6 +32,8 @@ openssl rand -base64 32
 | `CONNECTORS_ENABLED`    | `true`              |
 | `CONNECTOR_SECRETS_KEY` | The key from step 1 |
 
+The API also needs the web address of your LMS in `LMS_WEB_URL`, starting with https. People come back to it after they connect. Set `CONNECTOR_RETURN_URL` only if they should come back to another address. Without either one, admins see no tools to connect.
+
 ## Offer a tool
 
 1. Create your company's own app at the provider. The steps for each one are in `docs/connectors.md`.
