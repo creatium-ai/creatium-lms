@@ -44,6 +44,38 @@ const kept = async (pageId: string) => {
 };
 
 describe('a part of a page that an assistant writes anew', () => {
+  it('round trips duplicate pictures with escaped alt in the first part', async () => {
+    const { courseId, pageId, pictureId } = await w.draft();
+    const image: PageBlock = { type: 'image', attrs: { pictureId, alt: 'See [exit] \\ route' } };
+    const content = [words('Before rewrite'), image, image, words(LONG), words(LONG)];
+    const doc = PageDocInput.parse({ type: 'doc', content });
+    await w.db.update(lessonPages).set({ doc }).where(eq(lessonPages.id, pageId));
+
+    const first = await author.call('get_lesson_page', { pageId });
+    expect(first.failed).toBe(false);
+    expect(first.body).toMatchObject({ revision: 1, nextBlock: 4 });
+    const picture = String.raw`![See \[exit\] \\ route](picture:${pictureId})`;
+    expect(first.body.markdown).toBe(['Before rewrite', picture, picture, LONG].join('\n\n'));
+    const markdown = String(first.body.markdown).replace('Before rewrite', 'After rewrite');
+    const { failed, body } = await author.call('update_page_lesson', {
+      courseId,
+      pageId,
+      pageRevision: first.body.revision,
+      from: 0,
+      nextBlock: first.body.nextBlock,
+      markdown,
+    });
+    expect(failed, JSON.stringify(body)).toBe(false);
+    const after = await author.call('get_lesson_page', { pageId });
+    expect(after.body).toMatchObject({ revision: 2, markdown, nextBlock: 4 });
+    const rest = await author.call('get_lesson_page', { pageId, from: after.body.nextBlock });
+    expect(rest.body).toMatchObject({ revision: 2, markdown: LONG, nextBlock: null });
+    expect(await kept(pageId)).toEqual({
+      content: [words('After rewrite'), ...content.slice(1)],
+      revision: 2,
+    });
+  });
+
   it('refuses to drop a picture from a draft and leaves its revision and stored page alone', async () => {
     const { courseId, pageId } = await w.draft();
     const before = await kept(pageId);
