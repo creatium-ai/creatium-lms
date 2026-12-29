@@ -1,30 +1,22 @@
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { sendAll, type OnSaved, type Part } from './brand-parts';
-import type { BrandFailure } from './change';
-import { COPY, wordsFor } from './copy';
+import { COPY, messageOf } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
-import type { usePictures } from './use-pictures';
+import type { Say as SetMessage, usePictures } from './use-pictures';
 
-type SetMessage = Dispatch<SetStateAction<Message>>;
 type ReadFiles = ReturnType<typeof usePictures>['pendingReads'];
 interface Options {
   setMessage: SetMessage;
   partsNow: () => readonly Part[];
   onSaved: OnSaved;
+  onIconChanged?: () => void;
   beforeSend: ((parts: readonly Part[]) => Promise<boolean> | undefined) | undefined;
 }
 
-const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
-  tone: 'failed',
-  text: wordsFor(failure, someSaved),
-  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
-  unsure: failure.kind === 'unreachable',
-});
-
-/** Publishes a snapshot and preserves edits made while its writes are in flight. */
-export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Options) {
+/** Publishes a snapshot and preserves later edits. Font uploads cannot confirm what is live. */
+export function usePublish({ setMessage, partsNow, onSaved, beforeSend, onIconChanged }: Options) {
   const leaveStale = useFreshAfterLeaving();
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
   const [unsure, setUnsure] = useState<Message>(null);
@@ -33,15 +25,23 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Option
     let someSaved = false;
     const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
-      setUnsure(null);
+      if (part.of !== 'font') {
+        setUnsure(null);
+      }
       setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand, sent);
     });
     if (result?.kind === 'done') {
+      if (unsure && parts.every(({ of }) => of === 'font')) {
+        return false;
+      }
       setMessage((before) => before ?? { tone: 'done', text: COPY.published });
       return partsNow().length === 0;
     }
     if (result) {
+      if (result.kind === 'icon_changed') {
+        onIconChanged?.();
+      }
       const failed = messageOf(result, someSaved);
       setMessage(failed);
       if (failed.unsure) {
@@ -51,16 +51,9 @@ export function usePublish({ setMessage, partsNow, onSaved, beforeSend }: Option
     }
     return result === null;
   };
-  const { busy, publish } = useSubmission(
-    partsNow,
-    send,
-    beforeSend,
-    () => {
-      setMessage(null);
-    },
-    () => setOnWay([]),
-  );
-  return { busy, onWay, unsure, publish };
+  const start = () => setMessage(null);
+  const finish = () => setOnWay([]);
+  return { onWay, unsure, ...useSubmission(partsNow, send, beforeSend, start, finish) };
 }
 
 function useSubmission(
@@ -113,7 +106,7 @@ export function usePublishEdits(setMessage: SetMessage) {
       note();
       return apply(...args);
     };
-  const say = (message: Message) => {
+  const say: SetMessage = (message) => {
     if (!message) {
       note();
     }

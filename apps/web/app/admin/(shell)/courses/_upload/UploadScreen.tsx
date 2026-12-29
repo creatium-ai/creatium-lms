@@ -1,14 +1,7 @@
 'use client';
 
 import type { VideoUpload } from '@open-lms/contracts';
-import {
-  Breadcrumbs,
-  ConfirmDialog,
-  FileDrop,
-  Notice,
-  PageHeader,
-  Spinner,
-} from '@open-lms/maker-ui';
+import { Breadcrumbs, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
@@ -16,15 +9,19 @@ import { coursePath } from '../_course/model';
 import { StorageText } from '../_deleted/StorageText';
 import { Page } from '../_form/styles';
 import { COURSES_PATH } from '../_list/list-state';
-import { percentOf } from './amounts';
+import { startUpload } from './api';
+import { AskLive } from './AskLive';
 import { useCloseWarning, useHeldBack, useHeldLinks, useScreenOn } from './browser';
-import type { DeskState, Stage, UploadDesk } from './desk';
+import { CancelQuestion } from './CancelQuestion';
+import { Choosing, saidOf } from './Choosing';
+import type { DeskState, UploadDesk } from './desk';
+import { canCancel, uploadAt } from './desk-state';
 import { Done } from './Done';
 import { OpenUploads } from './OpenUploads';
 import { Sending } from './Sending';
-import * as S from './styles';
 import { UPLOAD_COPY as C } from './upload-copy';
 import { useDesk } from './useDesk';
+import { useSameFile } from './useSameFile';
 
 export interface UploadScreenProps {
   course: { id: string; title: string; published: boolean };
@@ -34,9 +31,6 @@ export interface UploadScreenProps {
   hasCaptions?: boolean;
   open: readonly VideoUpload[];
 }
-
-// Anything a file picker calls a video, so that a .mov is explained and not just greyed out.
-const ACCEPT = 'video/*,.mp4,.m4v,.webm';
 
 function Header({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   const title = has === 'video' ? C.replace : C.upload;
@@ -54,57 +48,8 @@ function Header({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   );
 }
 
-function Choosing({ desk, state }: { desk: UploadDesk; state: DeskState }): JSX.Element {
-  const { stage, problem } = state;
-  if (stage.kind === 'starting') {
-    return (
-      <S.Body>
-        <S.FileName>{stage.fileName}</S.FileName>
-        <S.Buttons>
-          <Spinner aria-hidden="true" />
-          <S.Soft>{C.starting}</S.Soft>
-        </S.Buttons>
-      </S.Body>
-    );
-  }
-  return (
-    <S.Body>
-      <FileDrop
-        label={C.file}
-        hint={C.hint}
-        dropText={C.drop}
-        buttonLabel={C.choose}
-        accept={ACCEPT}
-        error={problem === null ? undefined : <StorageText>{problem}</StorageText>}
-        value={null}
-        onChange={(file) => (file ? void desk.choose(file) : undefined)}
-      />
-      {state.open.length > 0 ? <S.Soft>{C.lastWins}</S.Soft> : null}
-    </S.Body>
-  );
-}
-
-const TENTH = 10;
-/** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
-function saidOf({ stage, said }: DeskState): string {
-  if (stage.kind === 'starting') {
-    return C.starting;
-  }
-  if (stage.kind === 'paused') {
-    return C.paused;
-  }
-  if (stage.kind !== 'sending') {
-    return stage.kind === 'done' ? C.doneTitle : said;
-  }
-  const { phase, waiting } = stage.progress;
-  if (waiting !== null) {
-    return C[waiting];
-  }
-  const percent = percentOf(stage.progress);
-  return phase === 'checking' ? C.checkingTitle : `${percent - (percent % TENTH)}% sent`;
-}
-
-function useQuestions(desk: UploadDesk, stage: Stage) {
+function useQuestions(desk: UploadDesk, state: DeskState) {
+  const { stage } = state;
   const router = useRouter();
   const [leaving, setLeaving] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -126,18 +71,10 @@ function useQuestions(desk: UploadDesk, stage: Stage) {
         onClose={() => setLeaving(null)}
         onConfirm={() => router.push(leaving ?? COURSES_PATH)}
       />
-      <ConfirmDialog
-        open={cancelling !== null}
-        tone="danger"
-        title={C.cancelTitle}
-        message={C.cancelBody}
-        confirmLabel={C.cancel}
-        cancelLabel={C.keep}
+      <CancelQuestion
+        uploadId={canCancel(state, cancelling) ? cancelling : null}
+        onCancel={(id) => void desk.cancel(id)}
         onClose={() => setCancelling(null)}
-        onConfirm={() => {
-          void desk.cancel(cancelling ?? '');
-          setCancelling(null);
-        }}
       />
     </>
   );
@@ -169,8 +106,19 @@ function Current(props: {
   if (stage.kind === 'done') {
     return <Done course={stage.course} />;
   }
+  if (stage.kind === 'asking') {
+    return (
+      <AskLive
+        upload={stage.upload}
+        onPutIn={() => void desk.resume()}
+        onCancel={() => onCancel(stage.upload.uploadId)}
+      />
+    );
+  }
   if (stage.kind !== 'sending' && stage.kind !== 'paused') {
-    return <Choosing desk={desk} state={state} />;
+    return (
+      <Choosing desk={desk} state={state} note={state.open.length > 0 ? C.lastWins : undefined} />
+    );
   }
   return (
     <Sending
@@ -184,16 +132,23 @@ function Current(props: {
 
 /** Uploads a video into a course, or a new file in place of the one it has. */
 export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenProps): JSX.Element {
-  const { desk, state } = useDesk(course.id, open);
+  const { desk, state } = useDesk(
+    { start: (body) => startUpload({ courseId: course.id }, body) },
+    open,
+    course,
+  );
   const { stage, problem } = state;
-  const { questions, askCancel } = useQuestions(desk, stage);
-  const running = stage.kind === 'sending' || stage.kind === 'paused' ? stage : null;
-  const others = state.open.filter((upload) => upload.uploadId !== running?.upload.uploadId);
+  const { questions, askCancel } = useQuestions(desk, state);
+  const at = uploadAt(stage);
+  const picker = useSameFile(desk);
+  const isBusy = at !== null || stage.kind === 'starting';
+  const others = state.open.filter(({ uploadId }) => uploadId !== at?.uploadId);
+  const known = { ...course, published: course.published || state.live === true };
   return (
     <Page>
       <Header course={course} has={has} />
-      {stage.kind === 'done' ? null : <Ahead {...{ course, has, hasCaptions }} />}
-      {problem !== null && running ? (
+      {stage.kind === 'done' ? null : <Ahead course={known} has={has} hasCaptions={hasCaptions} />}
+      {problem !== null && at ? (
         <div role="alert">
           <Notice tone="warning">
             <StorageText>{problem}</StorageText>
@@ -201,7 +156,13 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
         </div>
       ) : null}
       <Current desk={desk} state={state} onCancel={askCancel} />
-      <OpenUploads uploads={others} onCancel={askCancel} />
+      <OpenUploads
+        uploads={others}
+        onGoOn={picker.ask}
+        canGoOn={() => !isBusy}
+        onCancel={askCancel}
+      />
+      {picker.input}
       <VisuallyHidden role="status">{saidOf(state)}</VisuallyHidden>
       {questions}
     </Page>

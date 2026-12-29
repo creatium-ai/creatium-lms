@@ -12,6 +12,7 @@ export const LIBRARY_KINDS = [
   'coach',
   'roleplay',
   'page',
+  'file',
   'lti',
   'scorm',
   'cmi5',
@@ -34,11 +35,14 @@ export const libraryItems = pgTable(
     /** Null for a page: that is written here. */
     contentUrl: text('content_url'),
     pageId: uuid('page_id'),
+    /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
+    fileId: uuid('file_id'),
     durationSeconds: integer('duration_seconds'),
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
     completionPercent: integer('completion_percent'),
     launchTargetId: text('launch_target_id'),
     ltiToolId: uuid('lti_tool_id'),
+    ltiParams: text('lti_params'),
     ...linkShownColumns(),
     /** A picture on another site, as for a course. The LMS never requests it itself. */
     thumbnailUrl: text('thumbnail_url'),
@@ -66,7 +70,7 @@ export const libraryItems = pgTable(
     check('library_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'library_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page', 'lti', 'scorm', 'cmi5')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti', 'scorm', 'cmi5')`,
     ),
     check('library_items_content_url_http', httpAddress(t.contentUrl)),
     check('library_items_thumbnail_url_http', httpAddress(t.thumbnailUrl)),

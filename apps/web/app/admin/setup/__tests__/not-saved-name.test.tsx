@@ -106,7 +106,10 @@ it('saves the name on the last page, and the color with it', async () => {
     version: finished.version,
     finish: false,
   });
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(INK);
+  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
+    { mainColor: INK.mainColor },
+    INK.accentColor,
+  );
   expect(heading()).toBe(document.activeElement);
   // The tab is cleared just after the page is drawn, which a busy machine lets the test see.
   await waitFor(() => expect(Object.values({ ...sessionStorage })).toEqual([]));

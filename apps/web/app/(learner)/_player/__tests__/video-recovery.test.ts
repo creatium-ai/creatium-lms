@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fakeVideo } from '../../../../test/fake-video';
 import { attemptProgress, launchAnswer } from '../../../../test/learning';
 import { sendProgress } from '../../_client/learner-api';
+import { LEARNER_CALLS } from '../../_course/calls';
 import type { ReporterView } from '../reporter';
 import { startVideoSession, type SessionFlags, type VideoSession } from '../video-session';
 
@@ -27,6 +28,7 @@ function open(changes: Partial<LaunchResponse> = {}, cached = false) {
     player.state.readyState = 1;
   }
   const session = startVideoSession(player.video, launchAnswer(changes), {
+    calls: LEARNER_CALLS,
     flag: (next) => Object.assign(flags, next),
     show: (view) => views.push(view),
     serverTotal,

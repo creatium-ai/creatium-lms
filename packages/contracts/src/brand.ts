@@ -41,6 +41,12 @@ export const BrandColor = z
 export const BrandLook = z.strictObject({ mainColor: BrandColor, accentColor: BrandColor });
 export type BrandLook = z.infer<typeof BrandLook>;
 
+/** Older clients send both colors. A missing color keeps its current value. */
+export const BrandLookChange = BrandLook.partial().refine(
+  ({ mainColor, accentColor }) => mainColor !== undefined || accentColor !== undefined,
+  'Choose at least one color',
+);
+
 /** The looks the learner app can have. The first one is the default. */
 export const LEARNER_THEMES = ['atlas', 'paper', 'studio'] as const;
 export const LearnerThemeId = z.enum(LEARNER_THEMES);
@@ -52,8 +58,17 @@ export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 
 const PictureVersion = z.object({ version: z.uuid() });
 
+/** Whether learners may see the desktop downloads page. */
+export const DesktopChoice = z.strictObject({ visible: z.boolean() });
+
+/** The only choice is which settings page to open. The API supplies both addresses. */
+export const DesktopLinkChoice = z.strictObject({ admin: z.boolean() });
+export const DesktopLinkAccess = z.object({ admin: z.boolean(), learner: z.boolean() });
+export const DesktopLinkResult = z.object({ sent: z.boolean() });
+
 /** How the organisation looks. `version` is new each time a picture changes. */
 export const Brand = z.object({
+  desktopApp: z.literal(true).optional(),
   /** Null: nobody has named it yet. */
   name: z.string().nullable().default(null),
   /** Null: never chosen, so the standard look. */

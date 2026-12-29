@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
-import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedCourse, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
 import { launchScorm } from '../../__tests__/scorm-seeds.js';
 import {
@@ -72,7 +72,7 @@ it.each([
           entries: [{ ...entry, structure: { id: 'https://example.test/course' } }],
         },
   );
-  const copies = [];
+  const copies: { enrolment: SeededEnrolment; itemId: string }[] = [];
   for (const { id: moduleId, courseId } of modules) {
     const attached = await attachLibraryPackage(db(), actor, {
       libraryItemId: item.id,

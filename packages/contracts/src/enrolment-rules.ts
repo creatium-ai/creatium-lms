@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
-import { ChangeDueBody, DueDate } from './due-date.js';
+import { ChangeDueBody, DeleteAssignmentDueQuery, DueDate } from './due-date.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation', 'course'] as const;
 
@@ -47,6 +47,8 @@ export type CourseRulesParams = z.infer<typeof CourseRulesParams>;
 
 export const EnrolmentRuleParams = z.object({ courseId: Id, ruleId: Id });
 export type EnrolmentRuleParams = z.infer<typeof EnrolmentRuleParams>;
+
+export const DeleteEnrolmentRuleQuery = DeleteAssignmentDueQuery;
 
 export const EnrolmentRulesQuery = PageQuery;
 export type EnrolmentRulesQuery = z.infer<typeof EnrolmentRulesQuery>;

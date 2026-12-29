@@ -59,7 +59,12 @@ it('retains course-owned packages through upgrade', async () => {
   const { db, close } = await openTestDb(migrationsUpTo('0091_brand_icons'));
   try {
     const org = await seedOrganisation(db);
-    const course = await seedCourse(db, org);
+    const course = randomUUID();
+    // Seed only the course columns available in 0091.
+    await db.execute(sql`
+      insert into courses (id, organisation_id, title, published, kind, content_url, completion_rule)
+      values (${course}, ${org}, 'Safety', true, 'link', 'https://example.test/safety', 'on_confirm')
+    `);
     const packageId = randomUUID();
     await db.execute(sql`
       insert into scorm_packages

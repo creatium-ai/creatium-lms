@@ -1,5 +1,5 @@
 import 'server-only';
-import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
+import { cutText, MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { fetchReportCourses } from '../../../../_api/courses';
 
 /**
@@ -10,7 +10,7 @@ export async function loadReportTitle(id: string, hint: unknown): Promise<string
   if (typeof hint !== 'string' || hint.trim() === '') {
     return null;
   }
-  const search = hint.slice(0, MAX_SEARCH_LENGTH);
+  const search = cutText(hint, MAX_SEARCH_LENGTH);
   const answer = await fetchReportCourses(new URLSearchParams({ search, limit: '100' }).toString());
   return answer.ok ? (answer.data.items.find((course) => course.id === id)?.title ?? null) : null;
 }

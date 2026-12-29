@@ -37,7 +37,7 @@ export async function seedInModules(
 export const hideItem = (db: Database, itemId: string) =>
   db
     .update(courseItems)
-    .set({ removedAt: sql`now()`, moduleId: null })
+    .set({ removedAt: sql`now()`, moduleId: null, videoId: null })
     .where(eq(courseItems.id, itemId));
 
 /** Changes a course's items as a save does: the locks in its order, then everyone is settled. */

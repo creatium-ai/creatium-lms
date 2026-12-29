@@ -29,6 +29,28 @@ const asLargeAsPage = (picture: Locator): Promise<void> =>
     document.body.append(large);
   });
 
+for (const [theme, accentColor, fill] of [
+  ['atlas', '#707070', 'rgb(112, 112, 112)'],
+  ['studio', '#777777', 'rgb(119, 119, 119)'],
+] as const) {
+  test(`Continue keeps its solid fill on hover in ${theme}`, async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const look = { mainColor: '#000000', accentColor };
+    await openSampleHome({ page, request, signInAs, theme, look });
+    if (theme === 'studio') {
+      await page.goto('/courses');
+    }
+    const active = page.getByRole('region', { name: 'Active course' });
+    const link = active.getByRole('link', { name: /^Continue / });
+    await expect(link).toHaveCSS('background-color', fill);
+    await link.hover();
+    await expect(link).toHaveCSS('background-color', fill);
+  });
+}
+
 for (const { name, theme } of LOOKS) {
   for (const look of [undefined, OWN]) {
     const colors = look ? 'a color of their own' : 'the standard colors';

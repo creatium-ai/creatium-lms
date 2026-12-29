@@ -1,17 +1,8 @@
 import { z } from 'zod';
+import { ltiAssessment } from './assessment.js';
+import { LessonFile } from './lesson-file.js';
 
-export const COURSE_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'lti',
-  'page',
-] as const;
-export const CourseKind = z.enum(COURSE_KINDS);
-export type CourseKind = z.infer<typeof CourseKind>;
+export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
 export const MAX_URL_LENGTH = 2048;
 export const MAX_VIDEO_SECONDS = 86_400;
@@ -96,6 +87,7 @@ export type VideoFile = z.infer<typeof VideoFile>;
 const LinkInput = z.strictObject({
   kind: z.literal('link'),
   url: ContentUrl,
+  skillIds: z.never().optional(),
   completionRule: LinkCompletionRule.default('on_confirm'),
 });
 
@@ -125,13 +117,20 @@ const VideoInput = z.strictObject({
   completionPercent: Percent.default(DEFAULT_WATCHED_PERCENT),
 });
 
-export const LtiInput = z.strictObject({
+const CourseTool = z.strictObject({
   kind: z.literal('lti'),
+  /** Reference to the verified selection, bound to this author, tool and address. */
+  choiceId: z.guid().optional(),
   /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
   /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */
   url: ContentUrl.optional(),
 });
+
+export const LtiInput = CourseTool.extend(ltiAssessment).refine(
+  ({ activity, skillIds }) => skillIds === undefined || activity === 'assessment',
+  { path: ['skillIds'], message: 'Only assessments can check skills' },
+);
 
 const CourseVideoInput = VideoInput.extend({
   /** Left out to keep the course's uploaded file, and change only the share to watch. */
@@ -145,12 +144,15 @@ const CourseVideoInput = VideoInput.extend({
 export const CourseContentInput = z.discriminatedUnion('kind', [
   LinkInput,
   CourseVideoInput,
-  LtiInput,
+  CourseTool,
 ]);
 export type CourseContentInput = z.infer<typeof CourseContentInput>;
 
 /** A page written in the LMS. `pageId` is that of a `LessonPage`. */
 export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.guid() });
+
+/** An uploaded PDF, Word file or slide deck. `fileId` is that of a `LessonFile`. */
+export const FileInput = z.strictObject({ kind: z.literal('file'), fileId: z.guid() });
 
 /**
  * For an item that already has an uploaded SCORM package: the page around it. The package itself
@@ -161,8 +163,10 @@ export const PackagedPageInput = z.strictObject({ kind: z.literal('scorm'), page
 /** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
-  VideoInput,
+  // Without an address the item keeps its uploaded file, as a course does.
+  CourseVideoInput,
   PageInput,
+  FileInput,
   PackagedPageInput,
   LtiInput,
 ]);
@@ -171,6 +175,9 @@ export type ItemContentInput = z.infer<typeof ItemContentInput>;
 /** A coach or roleplay runs on its own server: `url` is that server, `targetId` its id there. */
 const launchedContent = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.object({ kind: z.literal(kind), url: z.string(), targetId: z.string().min(1) });
+
+/** Only an item can be one. It is done when the learner says so. */
+export const FileContent = z.object({ kind: z.literal('file'), file: LessonFile });
 
 export const CourseContent = z.discriminatedUnion('kind', [
   z.object({
@@ -189,11 +196,12 @@ export const CourseContent = z.discriminatedUnion('kind', [
   }),
   launchedContent('coach'),
   launchedContent('roleplay'),
-  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
+  z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string(), ...ltiAssessment }),
   /** An item can have a page around its package. */
   z.object({ kind: z.literal('scorm'), pageId: z.guid().optional() }),
   z.object({ kind: z.literal('cmi5') }),
   /** Only an item can be one. What is written in it comes with a launch. */
   z.object({ kind: z.literal('page'), pageId: z.guid() }),
+  FileContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;
