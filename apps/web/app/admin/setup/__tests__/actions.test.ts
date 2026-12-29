@@ -259,6 +259,11 @@ describe('the course of setup', () => {
     expect(await invite(invited(1, 'invited'))).toMatchObject({ course: { published: false } });
   });
 
+  it('is not called a draft when that could not be read', async () => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await invite(invited(1, 'invited'))).toMatchObject({ course: { published: true } });
+  });
+
   it('is given to nobody without a course, or in another company', async () => {
     vi.mocked(invitePeople).mockResolvedValue({ kind: 'sent', results: [invited(1, 'invited')] });
     for (const course of [undefined, null, '../../evil']) {

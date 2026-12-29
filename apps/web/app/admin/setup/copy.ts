@@ -106,6 +106,7 @@ export const PEOPLE = {
   lead: 'They get an email with a link to join.',
   noMail: 'You get a link to copy for each person.',
   course: (title: string) => `They also get the course “${title}”.`,
+  forGood: 'Once someone has it, you can unpublish it but not delete it.',
   field: 'Emails',
   hint: 'Separate emails with commas.',
   example: 'noah@company.com, priya@company.com',

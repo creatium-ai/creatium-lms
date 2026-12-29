@@ -122,8 +122,17 @@ export interface PeopleStepProps extends Omit<StepBase, 'onSkip' | 'onNext'> {
   finish: Finish;
 }
 
-const leadOf = (mailReady: boolean, course: Course | null): string =>
-  [mailReady ? C.lead : C.noMail, course ? C.course(course.title) : ''].join(' ').trim();
+function aboutCourse(course: Course | null, sent: SentToTeam | null): string[] {
+  if (course === null) {
+    return [];
+  }
+  if (sent === null) {
+    return [C.course(course.title), C.forGood];
+  }
+  // Another course may have been picked after the invites went out. That one was given to nobody.
+  const isGiven = sent.course?.id === course.id && sent.course.left.length === 0;
+  return isGiven ? [C.course(course.title)] : [];
+}
 
 /** The last step. Skip finishes setup as well as Send does. */
 export function PeopleStep(props: PeopleStepProps): JSX.Element {
@@ -145,7 +154,7 @@ export function PeopleStep(props: PeopleStepProps): JSX.Element {
       onSkip={onNext}
       step="people"
       title={C.title}
-      lead={leadOf(mailReady, course)}
+      lead={[mailReady ? C.lead : C.noMail, ...aboutCourse(course, sent)].join(' ')}
       next={sent ? COPY.continue : C.send}
       busy={busy || finish.busy}
       busyLabel={finish.busy ? COPY.saving : C.sending}

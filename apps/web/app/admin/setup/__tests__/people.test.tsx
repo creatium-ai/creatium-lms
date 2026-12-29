@@ -146,6 +146,34 @@ it('says which course the people invited get, and sends it along', async () => {
   expect(screen.queryByRole('link', { name: 'Publish the course' })).toBeNull();
 });
 
+it('says before the invites go out that the course cannot be deleted after them', () => {
+  openWizard(`people&course=${COURSE}`, { courseTitle: 'A short welcome' });
+  expect(screen.getByText(/you can unpublish it but not delete it/)).toBeTruthy();
+});
+
+it.each([
+  ['with the course', { course: { id: COURSE, published: true, left: [] } }, true],
+  ['before the course was picked', {}, false],
+  [
+    'and somebody could not get the course',
+    { course: { id: COURSE, published: true, left: ['jo@example.org'] } },
+    false,
+  ],
+])('tells what was given once the invites went out %s', async (_how, more, isSaid) => {
+  vi.mocked(inviteTeamAction).mockResolvedValue({
+    kind: 'sent',
+    makesAccounts: true,
+    results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'failed' }],
+    ...more,
+  });
+  openWizard(`people&course=${COURSE}`, { courseTitle: 'A short welcome' });
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(button('Continue')).toBeTruthy());
+  expect(screen.queryByText(new RegExp(GETS)) !== null).toBe(isSaid);
+  expect(screen.queryByText(/not delete it/)).toBeNull();
+});
+
 it.each([
   ['no course was picked', '', {}],
   ['its name is not known', `&course=${COURSE}`, {}],
