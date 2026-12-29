@@ -103,6 +103,38 @@ async function named(table: 'group' | 'unit', id: string): Promise<string> {
   return row.name;
 }
 
+it.each([
+  [{ kind: 'none' } as const, { kind: 'relative', days: 10 } as const],
+  [{ kind: 'relative', days: 7 } as const, { kind: 'none' } as const],
+])('retains a group assignment when its due date changed from %j to %j', async (dueWas, due) => {
+  const group = await seedGroup(t.db, org);
+  const member = await inGroup(group);
+  const created = await createEnrolmentRule(t.db, actor, {
+    courseId: course,
+    target: groupTarget(group),
+    due: dueWas,
+  });
+  if (!('rule' in created)) {
+    throw new Error('Expected the group rule to be created');
+  }
+  const ruleId = created.rule.id;
+  const colleague = { ...actor, id: crypto.randomUUID() };
+  expect(await changeRuleDue(t.db, colleague, { courseId: course, ruleId, due })).toMatchObject({
+    status: 'changed',
+    rule: { due },
+  });
+  const audit = await recorded();
+  const request = { courseId: course, ruleId, dueWas };
+  const result = await deleteEnrolmentRule(t.db, actor, request);
+  expect({
+    result,
+    count: await ruleCount(),
+    members: await standing(t.db, course),
+    audit: await recorded(),
+  }).toEqual({ result: 'due_moved', count: 1, members: [member], audit });
+  expect(await deleteEnrolmentRule(t.db, actor, { ...request, dueWas: due })).toBe('deleted');
+});
+
 describe('creating a rule', () => {
   it('saves a group rule, answers it with the group name, and enrols the group', async () => {
     const group = await seedGroup(t.db, org);
