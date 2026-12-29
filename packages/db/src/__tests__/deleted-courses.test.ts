@@ -57,6 +57,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
   ],
+  'the join to the newest package, `currentPackage`, has the condition': [
+    'lesson-search/searched.ts withRules',
+  ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
