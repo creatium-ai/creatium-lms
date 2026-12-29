@@ -48,7 +48,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lti/launches.ts spendLtiStart',
   ],
   'part of a read of an enrolment, or after one': [
-    'courses/due.ts dueOfEnrolment',
+    'courses/due.ts dueOfEnrolmentAt',
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
