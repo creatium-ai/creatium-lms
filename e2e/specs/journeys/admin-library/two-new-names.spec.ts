@@ -19,12 +19,29 @@ const renamedTo = (name: string) => `Someone else renamed this page to “${name
 test.skip(noMockApi, 'signs in through the mock API');
 
 /** A page in use cannot be edited in place. Let the editor create its replacement through the API. */
-async function requireReplacement(page: Page): Promise<void> {
-  await page.route('**/admin-api/lesson-pages/**', (route) =>
-    route.request().method() === 'PUT'
-      ? route.fulfill({ status: 409, json: { error: { code: 'conflict' } } })
-      : route.fallback(),
+async function requireReplacement(page: Page, problems: string[]): Promise<() => void> {
+  const origin = new URL(page.url()).origin;
+  const conflicts: string[] = [];
+  await page.route(
+    (url) => url.origin === origin && /^\/admin-api\/lesson-pages\/[^/]+$/.test(url.pathname),
+    (route) => {
+      const request = route.request();
+      if (request.method() !== 'PUT') {
+        return route.fallback();
+      }
+      conflicts.push(request.url());
+      return route.fulfill({ status: 409, json: { error: { code: 'conflict' } } });
+    },
   );
+  return () => {
+    expect(conflicts, 'one in-place edit was refused').toHaveLength(1);
+    expect([...problems].sort()).toEqual(
+      [
+        `HTTP 409: ${conflicts[0]}`,
+        'console error: Failed to load resource: the server responded with a status of 409 (Conflict)',
+      ].sort(),
+    );
+  };
 }
 
 async function writeFirst(page: Page): Promise<void> {
@@ -106,20 +123,22 @@ test.describe('two people give a page of the library a new name', () => {
   }
 
   test('asks before replacing words saved after the rename warning', async ({
-    page,
     context,
     signInAs,
   }) => {
     test.setTimeout(LONG);
     await signInAs('admin');
+    const page = await context.newPage();
     const second = await context.newPage();
+    const problems = collectPageProblems(page);
+    const otherProblems = collectPageProblems(second);
     const mine = await bothRename(page, second, THEIRS);
     const otherLibrary = new LibraryPage(second);
     const theirs = new PageWriter(second);
     const theirWords = 'Start with the new handbook.';
     const myWords = 'Start by meeting your mentor.';
-    await requireReplacement(page);
-    await requireReplacement(second);
+    const checkMine = await requireReplacement(page, problems);
+    const checkTheirs = await requireReplacement(second, otherProblems);
 
     await otherLibrary.chooseAction(THEIRS, 'Edit');
     await expect(theirs.words).toContainText(WORDS);
@@ -141,6 +160,8 @@ test.describe('two people give a page of the library a new name', () => {
     await second.reload();
     await otherLibrary.chooseAction(MINE, 'Edit');
     await expect(theirs.words).toContainText(myWords);
+    checkMine();
+    checkTheirs();
   });
 
   test('a long name from the other one leaves the tools and Done where they are', async ({
