@@ -6,6 +6,6 @@ export const GET = adminRoute<unknown, { courseId: string }>(({ params }) =>
 );
 
 export const POST = adminRoute<unknown, { courseId: string }>(
-  ({ params, body }) => startVideoUpload(params.courseId, body),
+  ({ params, body }) => startVideoUpload(params, body),
   { body: true },
 );

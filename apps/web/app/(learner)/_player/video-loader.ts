@@ -1,4 +1,5 @@
 import type { LaunchResponse, Playback } from '@open-lms/contracts';
+import type { PlayerReading } from './report-figures';
 import { resumeAt } from './resume-at';
 import type { SessionFlags, VideoCalls } from './session-types';
 import { keepUploadedVideo, type UploadedVideo } from './uploaded-video';
@@ -32,6 +33,8 @@ export interface LoaderHooks {
 export class VideoLoader {
   /** Null while the address is the author's own, which stays the same. */
   readonly uploaded: UploadedVideo | null;
+  /** The uploaded file that is in the player. A report is about this one, also once it was replaced. */
+  videoId: string | undefined;
   private cancelSlow: () => void = () => undefined;
   private everLoaded = false;
   private loading = true;
@@ -48,6 +51,7 @@ export class VideoLoader {
     private readonly hooks: LoaderHooks,
   ) {
     this.uploaded = this.keepUploaded();
+    this.videoId = launch.playback?.videoId;
     this.watchLoading();
   }
 
@@ -58,6 +62,15 @@ export class VideoLoader {
 
   playing(): boolean {
     return !this.video.paused && !this.video.ended;
+  }
+
+  /** What a report says of the file in the player. */
+  reading(): Pick<PlayerReading, 'positionSeconds' | 'videoId' | 'playing'> {
+    return {
+      positionSeconds: this.positionSeconds(),
+      videoId: this.videoId,
+      playing: this.playing(),
+    };
   }
 
   /** The browser knows the video now: go to the place, and play if it was playing. */
@@ -165,6 +178,7 @@ export class VideoLoader {
     this.holdPlace();
     if (another) {
       this.hooks.replaced(next);
+      this.videoId = next.videoId;
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });

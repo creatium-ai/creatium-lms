@@ -1,12 +1,13 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { holdCompanyStorage } from '../company-storage.js';
+import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
-import { notDeleted } from '../courses/not-deleted.js';
-import { isCourseStarted } from '../courses/started.js';
+import { type PackageTarget, placeInModules } from '../courses/modules/packages.js';
+import { itemColumns } from '../courses/modules/values.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { changesKind } from './started.js';
+import { givingWay, holdCompanyLast, holdCourseOfUpload, holdItemsOfUpload } from './give-way.js';
+import { changedSince } from './held.js';
+import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
 import { type VideoRow } from './uploads.js';
 
 const { courses, videos } = schema;
@@ -21,13 +22,22 @@ export interface ProbedVideo {
 }
 
 /**
- * `has_modules`: it was divided into modules while the file came in. `published_meanwhile`: it was a
- * draft when the caller saw it.
+ * `has_modules`: it was divided into modules while the file came in. `no_place`: the module or the
+ * item it was for is no longer in the course. `item_changed`: the item holds something else than
+ * when the upload began, such as a newer upload. `published_meanwhile`: the course was a draft when
+ * the caller saw it.
  */
 export type AttachRefusal =
-  'not_found' | 'kind_in_use' | 'has_modules' | 'not_completing' | 'published_meanwhile';
+  'not_found' | 'not_completing' | 'item_changed' | 'published_meanwhile' | UploadPlaceRefusal;
 export type AttachResult =
-  | { status: 'attached'; course: CourseRow; video: VideoRow; replacedVideoId: string | null }
+  | {
+      status: 'attached';
+      course: CourseRow;
+      video: VideoRow;
+      replacedVideoId: string | null;
+      /** The item that plays it. Null for an upload to the course itself. */
+      itemId: string | null;
+    }
   | { status: AttachRefusal };
 
 /** What the caller saw before it sent the video. Left out: it does not say. */
@@ -36,47 +46,54 @@ export interface CourseSeenToAttach {
 }
 
 async function lockedFor(tx: Transaction, organisationId: string, videoId: string) {
+  const mine = and(eq(videos.id, videoId), eq(videos.organisationId, organisationId));
   // The course first, as deleting a course does: the other way round the two could deadlock.
   // A launch takes a share of this row, so no launch sees half a swap.
-  const [course] = await tx
-    .select()
-    .from(courses)
-    .where(
-      and(
-        eq(courses.organisationId, organisationId),
-        notDeleted,
-        inArray(
-          courses.id,
-          tx.select({ id: videos.courseId }).from(videos).where(eq(videos.id, videoId)),
-        ),
-      ),
-    )
-    .for('update');
+  const [upload] = await tx.select().from(videos).where(mine);
+  // Only a change of its items moves on how far people are, which wants the rules held too.
+  const holdIt = upload && targetOf(upload) ? holdItemsOfUpload : holdCourseOfUpload;
+  const course = upload?.courseId ? await holdIt(tx, organisationId, upload.courseId) : undefined;
   const [video] = await tx
     .select()
     .from(videos)
-    .where(
-      and(
-        eq(videos.id, videoId),
-        eq(videos.organisationId, organisationId),
-        eq(videos.state, 'completing'),
-      ),
-    )
+    .where(and(mine, eq(videos.state, 'completing')))
     .for('update');
   return { video, course };
 }
 
-async function swapIn(tx: Transaction, course: CourseRow, videoId: string, probed: ProbedVideo) {
-  const [video] = await tx
+async function makeReady(
+  tx: Transaction,
+  { id }: VideoRow,
+  probed: ProbedVideo,
+  place: { moduleId?: null; itemId?: string } = {},
+): Promise<VideoRow> {
+  const [ready] = await tx
     .update(videos)
-    .set({ ...probed, state: 'ready', readyAt: sql`now()` })
-    .where(eq(videos.id, videoId))
+    .set({ ...probed, ...place, state: 'ready', readyAt: sql`now()` })
+    .where(eq(videos.id, id))
     .returning();
+  return ready;
+}
+
+interface Attached {
+  course: CourseRow;
+  video: VideoRow;
+  replacedVideoId: string | null;
+  itemId: string | null;
+}
+
+async function attachToCourse(
+  tx: Transaction,
+  course: CourseRow,
+  upload: VideoRow,
+  probed: ProbedVideo,
+): Promise<Attached> {
+  const video = await makeReady(tx, upload, probed);
   const [swapped] = await tx
     .update(courses)
     .set({
       kind: 'video',
-      videoId,
+      videoId: video.id,
       contentUrl: null,
       launchTargetId: null,
       ltiToolId: null,
@@ -90,11 +107,62 @@ async function swapIn(tx: Transaction, course: CourseRow, videoId: string, probe
     })
     .where(eq(courses.id, course.id))
     .returning();
-  return { video, course: swapped };
+  return { video, course: swapped, replacedVideoId: course.videoId, itemId: upload.itemId };
 }
 
+const EXTENSION = /\.[a-z][a-z0-9]{0,4}$/i;
+
+/** Puts the file in the item it was sent to, or in a new one at the end of the module. */
+async function attachToItem(
+  tx: Transaction,
+  course: CourseRow,
+  upload: VideoRow,
+  target: PackageTarget,
+  { durationSeconds, ...probed }: ProbedVideo,
+): Promise<Attached | { status: AttachRefusal }> {
+  const placed = await placeInModules(tx, course, target, {
+    kind: 'video',
+    title: upload.fileName.replace(EXTENSION, ''),
+    columns: (held) =>
+      itemColumns({
+        kind: 'video',
+        contentUrl: null,
+        videoId: upload.id,
+        durationSeconds,
+        completionRule: 'watched_share',
+        completionPercent: held?.kind === 'video' ? held.completionPercent : DEFAULT_PERCENT,
+      }),
+  });
+  if (placed.status !== 'placed') {
+    return placed;
+  }
+  const { itemId, replacedVideoId } = placed;
+  // A new item is written down here, so that a completion asked for again finds it.
+  const place = { moduleId: null, itemId };
+  const video = await makeReady(tx, upload, { ...probed, durationSeconds }, place);
+  return { course: placed.course, video, replacedVideoId, itemId };
+}
+
+const recordAttached = (
+  tx: Transaction,
+  actor: AuditActor,
+  { contentType }: ProbedVideo,
+  { course, video, replacedVideoId, itemId }: Attached,
+): Promise<void> =>
+  recordAudit(tx, actor, {
+    action: 'course.video_attached',
+    targetId: course.id,
+    details: {
+      videoId: video.id,
+      contentType,
+      ...(itemId !== null && { itemId }),
+      ...(replacedVideoId !== null && { replacedVideoId }),
+    },
+  });
+
 /**
- * Makes a completed upload the course's video, in place of an address or an earlier file.
+ * Makes a completed upload what its course, or an item of it, plays, in place of an address or an
+ * earlier file. The place is looked at again: it never goes anywhere but where it was sent.
  * Attempts are left as they are: completion stays, credited time stays, progress only grows.
  */
 export function attachVideo(
@@ -104,7 +172,7 @@ export function attachVideo(
   probed: ProbedVideo,
   { wasPublished }: CourseSeenToAttach = {},
 ): Promise<AttachResult> {
-  return db.transaction(async (tx) => {
+  return givingWay(db, async (tx) => {
     const { video, course } = await lockedFor(tx, actor.organisationId, videoId);
     if (!video) {
       return { status: 'not_completing' };
@@ -112,62 +180,26 @@ export function attachVideo(
     if (!course) {
       return { status: 'not_found' };
     }
-    if (course.hasModules) {
-      return { status: 'has_modules' };
-    }
-    if (changesKind(course.kind) && (await isCourseStarted(tx, course.id))) {
-      return { status: 'kind_in_use' };
+    const target = targetOf(video);
+    const refused =
+      (await refusalOfPlace(tx, course, target)) ?? (await changedSince(tx, course, video));
+    if (refused) {
+      return { status: refused };
     }
     // Last, as the file is kept for a second try: no such try helps against the others.
     if (wasPublished === false && course.published) {
       return { status: 'published_meanwhile' };
     }
-    const swapped = await swapIn(tx, course, videoId, probed);
+    const attached =
+      !target || isForCourse(course, target)
+        ? await attachToCourse(tx, course, video, probed)
+        : await attachToItem(tx, course, video, target, probed);
+    if ('status' in attached) {
+      return attached;
+    }
     // The reservation is now a ready file. Count the resulting course exactly once.
-    await holdCompanyStorage(tx, actor.organisationId, 0);
-    const replacedVideoId = course.videoId;
-    await recordAudit(tx, actor, {
-      action: 'course.video_attached',
-      targetId: course.id,
-      details: {
-        videoId: video.id,
-        contentType: probed.contentType,
-        ...(replacedVideoId !== null && { replacedVideoId }),
-      },
-    });
-    return { status: 'attached', ...swapped, replacedVideoId };
+    await holdCompanyLast(tx, actor.organisationId, 0);
+    await recordAttached(tx, actor, probed, attached);
+    return { status: 'attached', ...attached };
   });
-}
-
-/** The files of these courses, by id, for answers that describe a course. */
-export async function videoFiles(
-  db: Database,
-  organisationId: string,
-  ids: readonly string[],
-): Promise<Map<string, VideoRow>> {
-  if (ids.length === 0) {
-    return new Map();
-  }
-  const rows = await db
-    .select()
-    .from(videos)
-    .where(and(eq(videos.organisationId, organisationId), inArray(videos.id, [...ids])));
-  return new Map(rows.map((row) => [row.id, row]));
-}
-
-/**
- * The course this file was uploaded to, while it plays it, to answer a completion that is asked for
- * again. A copy of that course plays the same file.
- */
-export async function findAttachedCourse(
-  db: Database,
-  organisationId: string,
-  videoId: string,
-): Promise<CourseRow | undefined> {
-  const [found] = await db
-    .select({ course: courses })
-    .from(courses)
-    .innerJoin(videos, and(eq(videos.id, courses.videoId), eq(videos.courseId, courses.id)))
-    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId), notDeleted));
-  return found?.course;
 }

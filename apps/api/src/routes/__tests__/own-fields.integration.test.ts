@@ -156,12 +156,11 @@ describe('what is refused', () => {
   });
 });
 
-it('is only for those who manage the organization', () => {
-  expect(api.routes).toHaveLength(5);
-  for (const { access } of api.routes) {
-    expect(allows(access, { ...PERSON, permissions: ['people.manage', 'people.read'] })).toBe(
-      false,
-    );
-    expect(allows(access, { ...PERSON, permissions: ['org.manage'] })).toBe(true);
-  }
+it('is only for those who manage the organization, but for the list of fields', () => {
+  expect(api.routes).toHaveLength(6);
+  const admin = { ...PERSON, permissions: ['org.manage' as const] };
+  expect(api.routes.every(({ access }) => allows(access, admin))).toBe(true);
+  const reader = { ...PERSON, permissions: ['people.manage' as const, 'people.read' as const] };
+  const open = api.routes.filter(({ access }) => allows(access, reader));
+  expect(open.map(({ method, path }) => `${method} ${path}`)).toEqual(['get /own-fields']);
 });

@@ -38,13 +38,13 @@ export const Outline = styled('nav')(({ theme }) => ({
     },
   },
   [WIDE]: {
-    gridColumn: 1,
+    gridColumn: 3,
     gridRow: 1,
     alignSelf: 'start',
     position: 'sticky',
     top: 152,
     maxWidth: 260,
-    marginRight: 14,
+    marginLeft: 14,
     maxHeight: 'calc(100dvh - 180px)',
   },
 }));

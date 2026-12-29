@@ -23,12 +23,24 @@ export const Tiles = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   '&[data-across="3"]': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+  '&[data-across="5"]': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
   [theme.breakpoints.down('sm')]: {
     gap: 10,
-    '&, &[data-across="3"]': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-    // The last of three has the row to itself.
-    '&[data-across="3"] > :last-child': { gridColumn: '1 / -1' },
+    '&, &[data-across="3"], &[data-across="5"]': {
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    },
+    // The last of an odd number has the row to itself.
+    '&:is([data-across="3"], [data-across="5"]) > :last-child': { gridColumn: '1 / -1' },
   },
+}));
+
+/** What is made or uploaded here, side by side. A phone has them under each other. */
+export const Pair = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gap: 12,
+  '& span > span': { display: 'block' },
+  [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 },
 }));
 
 export const Tile = styled('button')(({ theme }) => {

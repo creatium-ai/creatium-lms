@@ -1,4 +1,9 @@
-import { type CourseContents, type StoredFiles } from '@open-lms/db';
+import {
+  type CourseContents,
+  type FileOfLesson,
+  type FileOfVideo,
+  type StoredFiles,
+} from '@open-lms/db';
 
 const PICTURE_ENDS = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' } as const;
 export type PictureType = keyof typeof PICTURE_ENDS;
@@ -20,9 +25,29 @@ export const pageName = (number: number) => `pages/${number}.json`;
 export const pictureName = (number: number, type: PictureType) =>
   `pictures/${number}.${PICTURE_ENDS[type]}`;
 export const packageFolder = (number: number) => `packages/${number}`;
-/** A course has one uploaded video at most. */
-export const videoName = (type: keyof typeof VIDEO_ENDS) => `videos/1.${VIDEO_ENDS[type]}`;
-export const captionsName = (language: string) => `videos/1.${language}.vtt`;
+
+/** Each uploaded video and its captions, with the names they have in the file. */
+export const namedVideos = (videos: readonly FileOfVideo[]) =>
+  videos.map((video, at) => ({
+    ...video,
+    file: `videos/${at + 1}.${VIDEO_ENDS[video.contentType]}`,
+    captions: video.captions.map((one) => ({
+      ...one,
+      file: `videos/${at + 1}.${one.language}.vtt`,
+    })),
+  }));
+export type NamedVideo = ReturnType<typeof namedVideos>[number];
+
+const FILE_ENDS = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+} as const satisfies Record<FileOfLesson['contentType'], string>;
+
+/** Each PDF, Word file and slide deck, with the name it has in the file. */
+export const namedFiles = (files: readonly FileOfLesson[]) =>
+  files.map((one, at) => ({ ...one, file: `files/${at + 1}.${FILE_ENDS[one.contentType]}` }));
+export type NamedFile = ReturnType<typeof namedFiles>[number];
 
 /** The type of a picture by its name in the file, which its bytes must bear out. */
 export const pictureTypeOf = (name: string): PictureType =>
