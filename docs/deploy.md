@@ -412,9 +412,10 @@ has no role unless you enable the Session Manager terminal.
 [server script](../deploy/one-click/server.sh) as Google Cloud. If a step fails, its reason is in the
 stack's events.
 
-**The setup link** in Outputs ends in `/admin#setup=`. Only the server has the code. Follow
-[Create your admin account](../apps/web/app/_site/docs/guides/aws.md#create-your-admin-account)
-to append it privately and turn off terminal access. The code stops working after setup.
+**The setup link** ends in a code that the server makes itself. It is in the stack's outputs, where
+everyone with `cloudformation:DescribeStacks` in the account can read it, and in no parameter or
+user data. It has no use once the admin account is there. See
+[Create it in the browser](#create-it-in-the-browser).
 
 **To publish the template,** AWS needs it at an S3 address that everyone can read. After a merge to
 main, wait until the images of that commit are published, run `bash deploy/aws/pin.sh >open-lms.yaml`
@@ -477,16 +478,9 @@ These actions follow the template and have not been verified in a live account.
   `ec2:CreateTags`, `ec2:DescribeTags` and `ec2:DeleteTags`.
 - For daily copies, allow `dlm:CreateLifecyclePolicy`, `dlm:GetLifecyclePolicy`,
   `dlm:DeleteLifecyclePolicy`, `dlm:ListTagsForResource`, `dlm:TagResource` and `dlm:UntagResource`.
-- For the stack roles, allow `iam:CreateRole`, `iam:GetRole`, `iam:TagRole`, `iam:ListRolePolicies`,
+- For the daily copy role, allow `iam:CreateRole`, `iam:GetRole`, `iam:TagRole`, `iam:ListRolePolicies`,
   `iam:ListAttachedRolePolicies`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`
-  and `iam:DeleteRole`. Limit `iam:PassRole` to the daily copy role for `dlm.amazonaws.com` and,
-  when enabled, the terminal role for `ec2.amazonaws.com`.
-- With the terminal enabled, also allow `iam:CreateInstanceProfile`, `iam:GetInstanceProfile`,
-  `iam:AddRoleToInstanceProfile`, `iam:RemoveRoleFromInstanceProfile` and `iam:DeleteInstanceProfile`.
-  To read the code, the operator needs `ssm:DescribeInstanceInformation`, `ssm:GetConnectionStatus`,
-  `ssm:StartSession`, `ssmmessages:OpenDataChannel` and `ssm:TerminateSession`. Turning the terminal
-  off uses `cloudformation:UpdateStack`, `ec2:DescribeIamInstanceProfileAssociations` and
-  `ec2:DisassociateIamInstanceProfile`.
+  and `iam:DeleteRole`. Limit `iam:PassRole` to the daily copy role for `dlm.amazonaws.com`.
 
 Deleting the stack leaves snapshots behind. Only the separate cleanup step needs `ec2:DeleteSnapshot`.
 

@@ -183,7 +183,7 @@ function lab({ address = '203.0.113.7', copy = '', edit = (data) => data } = {})
 }
 const code = (server) => text(server.at('disk/files/setup-code'));
 
-test('a new server installs the LMS, and only the disk completes the setup link', () => {
+test('a new server installs the LMS, and the stack shows the link with its code', () => {
   const server = lab();
   const r = server.first();
   assert.equal(r.status, 0, r.log);
@@ -193,10 +193,7 @@ test('a new server installs the LMS, and only the disk completes the setup link'
   );
   assert.match(code(server), /^[0-9a-f]{32}$/);
   const { SetupLink, WebAddress } = server.outputs();
-  assert.equal(
-    SetupLink.Value + code(server),
-    `https://learn.203-0-113-7.sslip.io/admin#setup=${code(server)}`,
-  );
+  assert.equal(SetupLink.Value, `https://learn.203-0-113-7.sslip.io/admin#setup=${code(server)}`);
   assert.equal(WebAddress.Value, 'https://learn.203-0-113-7.sslip.io');
   assert.equal(server.env('SETUP_CODE'), code(server));
   // Asked last, so the stack is not complete before the setup page answers.
@@ -205,33 +202,40 @@ test('a new server installs the LMS, and only the disk completes the setup link'
   assert.match(asked[1], /^https:\/\/signal\.example\/arn%3Aaws\?Expires=1&Signature=ab%2Bc%3D$/);
 });
 
-test('the code stays off the stack and out of logs and user data', () => {
+test('the code stays out of logs, user data, events and all outputs except SetupLink', () => {
   const server = lab();
   const r = server.first();
   assert.ok(!r.log.includes(code(server)));
   assert.ok(!server.userData().includes(code(server)));
-  assert.ok(!JSON.stringify(server.signals()).includes(code(server)));
-  assert.ok(!JSON.stringify(server.outputs()).includes(code(server)));
+  const signals = server.signals();
+  assert.equal(signals.length, 1);
+  const [{ Data, ...event }] = signals;
+  assert.equal(Data, `learn.203-0-113-7.sslip.io ${code(server)}`);
+  assert.ok(!JSON.stringify(event).includes(code(server)));
+  const { SetupLink, ...others } = server.outputs();
+  assert.ok(SetupLink.Value.endsWith(`#setup=${code(server)}`));
+  assert.ok(!JSON.stringify(others).includes(code(server)));
   assert.equal(statSync(server.at('disk/files/setup-code')).mode & 0o777, 0o600);
 });
 
-test('the readiness signal carries only the hostname, even with a setup code', () => {
+test('the readiness signal carries the hostname and code for the complete setup link', () => {
   const web = 'https://learn.203-0-113-7.sslip.io';
+  const setupCode = '0123456789abcdef0123456789abcdef';
   const send = start.match(/^\s*tell SUCCESS .+$/m)[0];
   const result = spawnSync('bash', [], {
     input: `set -eu
 web=${web}
-SETUP_CODE=0123456789abcdef
+SETUP_CODE=${setupCode}
 tell() { printf '%s' "$3"; }
 ${send}`,
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, new URL(web).hostname);
+  assert.equal(result.stdout, `${new URL(web).hostname} ${setupCode}`);
   const outputs = evaluate(template, template.Outputs, {
     'LmsIsReady.Data': JSON.stringify({ lms: result.stdout }),
   });
-  assert.equal(outputs.SetupLink.Value, `${web}/admin#setup=`);
+  assert.equal(outputs.SetupLink.Value, `${web}/admin#setup=${setupCode}`);
   assert.equal(outputs.WebAddress.Value, web);
 });
 
@@ -331,7 +335,10 @@ test('without sslip.io the link has the other name', () => {
   const server = lab();
   server.set('no-certificate', 'https://learn.203-0-113-7.sslip.io\n');
   assert.equal(server.first().status, 0);
-  assert.equal(server.outputs().SetupLink.Value, 'https://learn.203-0-113-7.nip.io/admin#setup=');
+  assert.equal(
+    server.outputs().SetupLink.Value,
+    `https://learn.203-0-113-7.nip.io/admin#setup=${code(server)}`,
+  );
 });
 
 test('an install that a power cut stopped goes on at the next start', () => {

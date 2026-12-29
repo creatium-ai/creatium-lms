@@ -151,6 +151,6 @@ CONF
   local web=${said#ready }
   curl -fsS -m 20 --retry 12 --retry-delay 5 --retry-all-errors -o /dev/null ${CURL_CA:+--cacert "$CURL_CA"} \
     --resolve "${web#https://}:443:127.0.0.1" "$web/admin" || fail 'The LMS runs, but its setup page does not answer.'
-  tell SUCCESS 'The LMS is ready.' "${web#https://}"
+  tell SUCCESS 'The LMS is ready.' "${web#https://} $SETUP_CODE"
 }
 main

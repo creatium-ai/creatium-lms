@@ -29,7 +29,7 @@ Never ask me to paste a password or key into this chat.
 4. Create secrets on the machine with `openssl rand -hex 24`. Write them to the settings file or the platform's secret store. Never print them.
 5. If a service already exists, stop and read the upgrade guide. Never delete a database, disk or volume.
 6. After the install, run every check in `after-install.md` and report each result as it is.
-7. Leave the first sign-in, passwords and authenticator codes to the person. On Render and Railway, tell them to create the admin account as soon as the install is live. Until then, anyone who finds the address can. On Google Cloud, they open the link the install shows at the end. On AWS, they [finish the link privately](aws.md#create-your-admin-account). Never read the setup code for them.
+7. Leave the first sign-in, passwords and authenticator codes to the person. On Render and Railway, tell them to create the admin account as soon as the install is live. Until then, anyone who finds the address can. On Google Cloud and AWS, they open the link the install shows at the end.
 
 ## Connect your platform
 

@@ -4,7 +4,7 @@ One page of settings installs the LMS on one server in your own AWS account, wit
 
 ## Before you start
 
-- An AWS account where you can create the stack and open a private Session Manager terminal on the server
+- An AWS account where you can create a stack, a server and a role
 - Know which plan you have at AWS, the free plan or the paid plan. In most new accounts, click the name at the top right: on the free plan it shows **Free plan status**
 - Money or credit for the server, until you delete it
 
@@ -26,18 +26,15 @@ On the paid plan, AWS Settings also lets you set a **spend limit**. When it is r
 
 1. Sign in to AWS and open the [filled-in page](https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
 2. If you see a region at the top right, choose one close to your learners. The LMS goes there and cannot move later. If the page is empty after that, open the link again. If you see none, your account has one fixed region and there is nothing to choose. [AWS Settings](https://settings.aws.com) shows it under **Additional info** of your project. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
-3. Choose **Free plan** or **Paid plan**, as in your AWS account. For a new LMS, set **Open a terminal on the server from AWS** to **Yes** so you can read the setup code. Leave the rest as it is.
-4. Check the box about IAM resources at the bottom. One role makes the daily copies. The other lets the server connect to Session Manager.
+3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
+4. Check the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
 5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
 
 ## Create your admin account
 
-1. In CloudFormation, open the **Outputs** tab and copy `SetupLink`, including the final `#setup=`. It needs a private code before you open it.
-2. In EC2, select the server named after your stack. Choose **Connect**, **Session Manager**, then **Connect**. In a private session without session logging, run `sudo cat /srv/open-lms/setup-code`. Copy just the 32 letters and digits and end the session.
-3. Paste the address into your browser and add the code immediately after the equals sign. Open the complete link and enter your name, email address and a password. The [setup wizard](after-install.md#finish-the-setup) opens.
-4. In CloudFormation, [update the stack](#change-the-server) and set **Open a terminal on the server from AWS** back to **No**.
+Open the **Outputs** tab and then the link next to `SetupLink`. Enter your name, your email address and a password of your own. The [setup wizard](after-install.md#finish-the-setup) opens.
 
-Keep the complete link private. It stops working once you create the account. The page is open for four hours. To open it again, choose the server in EC2, then **Instance state** and **Reboot instance**.
+Only your AWS account can access the outputs, and the one-time code expires when you create the first admin. The page is open for four hours. To open it again, choose the server in EC2, then **Instance state** and **Reboot instance**.
 
 ## If it fails
 
