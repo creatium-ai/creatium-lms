@@ -14,7 +14,8 @@ interface Props {
   name: string;
   choose: () => void;
   take: (file: File) => Promise<void>;
-  reading: boolean;
+  reset?: () => void;
+  resetLabel: string;
 }
 
 function WebsiteLogoImage({ src }: { src: string }) {
@@ -62,10 +63,13 @@ function Gallery({
     </S.Gallery>
   );
 }
-function Picker({ items, logo, name, address, choose, take, open, close, trigger }: Options) {
-  const [selected, select] = useState(0);
-  const initial = useRef<HTMLInputElement>(null);
-  const noun = logo ? 'logo' : 'picture';
+interface ActionProps {
+  options: Options;
+  selected: number;
+  noun: string;
+}
+function Actions({ options, selected, noun }: ActionProps) {
+  const { items, close, take, choose, reset, resetLabel } = options;
   function confirm() {
     const item = items[selected];
     if (item) {
@@ -77,14 +81,32 @@ function Picker({ items, logo, name, address, choose, take, open, close, trigger
     close();
     choose();
   };
-  const actions = (
+  return (
     <>
-      <Button variant="secondary" onClick={upload}>
+      <Button variant={items.length ? 'secondary' : 'primary'} onClick={upload}>
         Upload a {noun}
       </Button>
-      <Button onClick={confirm}>Use {noun}</Button>
+      {!!items.length && <Button onClick={confirm}>Use {noun}</Button>}
+      {reset && (
+        <Button
+          variant="tertiary"
+          aria-label={resetLabel}
+          onClick={() => {
+            close();
+            reset();
+          }}
+        >
+          Reset
+        </Button>
+      )}
     </>
   );
+}
+export function PictureOptions(options: Options): JSX.Element {
+  const { items, logo, name, address, open, close, trigger } = options;
+  const [selected, select] = useState(0);
+  const initial = useRef<HTMLInputElement>(null);
+  const noun = logo ? 'logo' : 'picture';
   const about = logo ? '' : ' Pick only pictures your company may use.';
   return (
     <S.Picker
@@ -94,30 +116,15 @@ function Picker({ items, logo, name, address, choose, take, open, close, trigger
       phone="sheet"
       returnFocus={trigger}
       initialFocus={initial}
-      title={logo ? 'Logo' : name + ' picture'}
-      description={'From ' + address.trim() + '.' + about}
-      actions={actions}
+      title={name}
+      description={items.length ? 'From ' + address.trim() + '.' + about : undefined}
+      actions={<Actions {...{ options, selected, noun }} />}
     >
-      <Gallery {...{ items, logo, noun, selected, select, initial }} />
+      {items.length ? (
+        <Gallery {...{ items, logo, noun, selected, select, initial }} />
+      ) : (
+        <span>Upload a replacement or reset to the original.</span>
+      )}
     </S.Picker>
-  );
-}
-export function PictureOptions(props: Props): JSX.Element {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button
-        ref={trigger}
-        variant="secondary"
-        loading={props.reading}
-        aria-label={'Change ' + props.name}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        Change
-      </Button>
-      <Picker {...props} open={open} close={() => setOpen(false)} trigger={trigger} />
-    </>
   );
 }

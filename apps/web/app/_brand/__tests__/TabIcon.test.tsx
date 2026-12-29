@@ -63,3 +63,60 @@ it('keeps the default if the new logo fails and the previous request finishes la
   expect(draw).not.toHaveBeenCalled();
   expect(icons()).toEqual(['/maker-icon.svg']);
 });
+
+it('restores the installation icon on reset even when the logo fails to decode', async () => {
+  vi.stubGlobal(
+    'Image',
+    class extends Image {
+      override decode = () =>
+        this.src.endsWith('/logo') ? Promise.reject(new Error('broken')) : Promise.resolve();
+    },
+  );
+  const shell = (icon: string | null) => (
+    <TabIcon install="/site">
+      <OrganizationIcon logo="/logo" icon={icon} />
+    </TabIcon>
+  );
+  const view = render(shell('/own'));
+  await act(async () => {});
+  expect(icons()).toEqual(['/own']);
+  await act(async () => view.rerender(shell(null)));
+  expect(icons()).toEqual(['/site']);
+});
+
+it('prefers a decoded company icon, ignores a late install and falls back on failure', async () => {
+  const install = Promise.withResolvers<void>();
+  vi.stubGlobal(
+    'Image',
+    class extends Image {
+      override decode = () => {
+        if (this.src.endsWith('/site')) {
+          return install.promise;
+        }
+        return this.src.endsWith('/bad') ? Promise.reject(new Error('broken')) : Promise.resolve();
+      };
+    },
+  );
+  const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+  const shell = (icon: string) => (
+    <TabIcon install="/site">
+      <OrganizationIcon logo="/wide" icon={icon} />
+    </TabIcon>
+  );
+  const view = render(shell('/own'));
+  await act(async () => install.resolve());
+  expect(icons()).toEqual(['/own']);
+  expect(draw).not.toHaveBeenCalled();
+  await act(async () => view.rerender(shell('/bad')));
+  expect(icons()).toEqual(['/own']);
+  await act(async () => view.rerender(<TabIcon install="/site">{null}</TabIcon>));
+  expect(icons()).toEqual(['/site']);
+  await act(async () =>
+    view.rerender(
+      <TabIcon key="another" install="/bad">
+        {null}
+      </TabIcon>,
+    ),
+  );
+  expect(icons()).toEqual(['/maker-icon.svg']);
+});
