@@ -360,6 +360,28 @@ describe('the rest of the menu', () => {
 });
 
 describe('adding a tool after an answer that was lost', () => {
+  it('offers a new registration with the same details when the tool was removed', async () => {
+    vi.mocked(addToolAction)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ kind: 'refused', reason: 'gone', requestId: null })
+      .mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await press('Add tool');
+    await press('Add tool');
+
+    expect(dialog().getByRole('alert').textContent).toMatch(/removed.*Add tool.*again/);
+    expect(addToolAction).toHaveBeenCalledTimes(2);
+    await press('Add tool');
+    const [first, retry, fresh] = vi
+      .mocked(addToolAction)
+      .mock.calls.map(([body]) => body as { addKey: string });
+    expect(retry).toEqual(first);
+    expect(fresh?.addKey).toMatch(/^[\da-f-]{36}$/);
+    expect(fresh?.addKey).not.toBe(first?.addKey);
+    expect(fresh).toEqual({ ...first, addKey: fresh?.addKey });
+  });
+
   it('sends it again under the same key', async () => {
     vi.mocked(addToolAction)
       .mockRejectedValueOnce(new Error('offline'))

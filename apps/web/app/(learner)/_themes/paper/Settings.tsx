@@ -38,7 +38,7 @@ export function Settings({
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
-          <GoogleSignIn linked={Boolean(google)} />
+          <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
           {desktopApp ? <DesktopLink /> : null}
