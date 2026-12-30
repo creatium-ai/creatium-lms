@@ -46,4 +46,9 @@ export const makerAdditiveTokens = {
   extraStep,
 } as const;
 
-export type MakerAdditiveTokens = typeof makerAdditiveTokens;
+export type MakerAdditiveTokens = typeof makerAdditiveTokens & {
+  readonly overlay: {
+    /** Optional ink for the resting close control on a custom overlay surface. */
+    readonly closeColor?: string;
+  };
+};

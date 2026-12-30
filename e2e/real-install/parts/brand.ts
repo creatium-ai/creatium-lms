@@ -72,7 +72,7 @@ export async function changeEverything(page: Page): Promise<void> {
   await fileOf(page, 'Logo').setInputFiles(logo);
   await expect(page.locator('[data-kind="logo"] img[src^="data:"]')).toBeVisible();
   const picture = { name: 'room.png', mimeType: 'image/png', buffer: await room(page) };
-  await fileOf(page, 'Learner home').setInputFiles(picture);
+  await fileOf(page, 'Background').setInputFiles(picture);
   await expect(page.locator('img[data-kind="background"][src^="data:"]')).toBeVisible();
   await publish(page);
 }
@@ -89,13 +89,13 @@ export async function goBackToStandard(page: Page): Promise<void> {
   await page.getByRole('radio', { name: 'Teal' }).check();
   await button(page, 'Change Logo').click();
   await reset(page, 'logo').click();
-  await button(page, 'Change learner home picture').click();
-  await reset(page, 'Learner home').click();
+  await button(page, 'Change background picture').click();
+  await reset(page, 'Background').click();
   await publish(page);
   await openBrand(page);
   await expect(page.getByRole('radio', { name: 'Teal' })).toBeChecked();
   await expect(reset(page, 'logo')).toHaveCount(0);
-  await expect(reset(page, 'Learner home')).toHaveCount(0);
+  await expect(reset(page, 'Background')).toHaveCount(0);
   await bothSizes(page, 'brand-standard-again');
 }
 
