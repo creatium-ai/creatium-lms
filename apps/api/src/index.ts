@@ -165,7 +165,8 @@ http.server.requestTimeout = 60 * 60 * 1000;
 http.server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
-const stopSync = connectors.on && startConnectorSync(db, connectors.on, logTo(logger));
+const sync = connectors.on;
+const stopSync = sync && startConnectorSync(db, sync, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
 const stopNotifications = startNotificationSweep(db, logTo(logger), push);
 const stopMail = startMailQueue({
@@ -175,7 +176,7 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  const stopped = stopApi({
+  void stopApi({
     http,
     running,
     stopMovingIn,
@@ -183,8 +184,7 @@ process.once('SIGTERM', () => {
     stopMail,
     stopNotifications,
     mailer,
-  });
-  void stopped.then(() => logger.info('api stopped'));
+  }).then(() => logger.info('api stopped'));
 });
 
 startPageSweep(db, logTo(logger));
