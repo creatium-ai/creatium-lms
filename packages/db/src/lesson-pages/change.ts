@@ -125,7 +125,7 @@ async function rewrite(tx: Transaction, id: string, page: WrittenPage): Promise<
 export const savePage = (
   db: Database,
   organisationId: string,
-  { id, revision }: SavedPageRow,
+  { id, revision, keepPrevious }: SavedPageRow & { keepPrevious?: boolean },
   change: WrittenPage | Restore,
   authorId: string | null = null,
 ): Promise<SavePageResult> =>
@@ -156,6 +156,6 @@ export const savePage = (
     if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
       return { status: 'no_such_picture' };
     }
-    await beforeSave(tx, organisationId, id, authorId, 'versionId' in change);
+    await beforeSave(tx, organisationId, id, authorId, keepPrevious || 'versionId' in change);
     return { status: 'saved', page: await rewrite(tx, held.id, page) };
   });
