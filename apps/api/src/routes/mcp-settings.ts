@@ -10,6 +10,7 @@ import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import type { AssistantAccess } from '../mcp/access.js';
 import { groupsWith } from '../mcp/catalog.js';
+import { needsWriting } from '../mcp/tools.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 
@@ -49,8 +50,8 @@ const describer =
     serverWrites: server?.writes ?? false,
     url: server?.resource ?? null,
     groups: withSwitch(
-      // One that writes has a switch of its own, and stands here once that is on.
-      api.tools.filter(({ mcp }) => !mcp.writes || (server?.writes && settings.write)),
+      // Those for writing have a switch of its own, and stand here once that is on.
+      api.tools.filter(({ mcp }) => !needsWriting(mcp) || (server?.writes && settings.write)),
       groupsOff,
     ),
   });

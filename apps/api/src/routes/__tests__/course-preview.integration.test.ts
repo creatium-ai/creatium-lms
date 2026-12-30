@@ -6,6 +6,7 @@ import {
   type CourseKind,
   ErrorBody,
   ItemLaunchResponse,
+  ItemPage,
   MyOutline,
 } from '@open-lms/contracts';
 import { deleteCourse, schema } from '@open-lms/db';
@@ -78,18 +79,19 @@ const pageItem = async (): Promise<NewItem> => {
 };
 
 // Every kind is named here: a new one fails this file until someone says what the preview does.
+// This server plays no packages. One that does is in scorm/preview.
 const fileItem = async () => ({ ...FILE_ITEM, fileId: await seedLessonFile(w.db, w.org) });
 
-const KINDS: Record<CourseKind, { opens: boolean; item: () => Promise<NewItem> }> = {
-  link: { opens: true, item: async () => LINK },
-  page: { opens: true, item: pageItem },
-  video: { opens: true, item: async () => VIDEO_ITEM },
-  scorm: { opens: false, item: async () => ({ ...PACKAGE, kind: 'scorm', title: 'Play' }) },
-  cmi5: { opens: false, item: async () => ({ ...PACKAGE, kind: 'cmi5', title: 'Play' }) },
-  lti: { opens: false, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
-  coach: { opens: false, item: async () => COACH_ITEM },
-  roleplay: { opens: false, item: async () => ROLEPLAY_ITEM },
-  file: { opens: false, item: fileItem },
+const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }> = {
+  link: { answer: 200, item: async () => LINK },
+  page: { answer: 200, item: pageItem },
+  video: { answer: 200, item: async () => VIDEO_ITEM },
+  scorm: { answer: 503, item: async () => ({ ...PACKAGE, kind: 'scorm', title: 'Play' }) },
+  cmi5: { answer: 409, item: async () => ({ ...PACKAGE, kind: 'cmi5', title: 'Play' }) },
+  lti: { answer: 409, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
+  coach: { answer: 409, item: async () => COACH_ITEM },
+  roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
+  file: { answer: 409, item: fileItem },
 };
 
 describe('the outline of a course in the preview', () => {
@@ -137,6 +139,25 @@ describe('the outline of a course in the preview', () => {
     });
   });
 
+  it('says which package Creatium made, to the author and not to a learner', async () => {
+    const packed = await KINDS.scorm.item();
+    const { courseId, items } = await draftOf([packed, packed, packed], { published: true });
+    const [made, uploaded, replaced] = items.map((itemId) => ({ target: { itemId } }));
+    await seedScormPackage(w.db, w.org, courseId, { ...made, mayRecord: true });
+    await seedScormPackage(w.db, w.org, courseId, uploaded);
+    await seedScormPackage(w.db, w.org, courseId, { ...replaced, mayRecord: true });
+    await seedScormPackage(w.db, w.org, courseId, replaced);
+    await enrol(author, courseId);
+
+    const seen = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    const mine = await author.call('get', `/me/courses/${courseId}/outline`);
+
+    expect(seen.map(({ atCreatium }) => atCreatium)).toEqual([true, undefined, undefined]);
+    expect(mine.status).toBe(200);
+    expect(MyOutline.parse(mine.body).itemCounts.total).toBe(3);
+    expect(JSON.stringify(mine.body)).not.toContain('atCreatium');
+  });
+
   it('says which lessons wait for another one', async () => {
     const { courseId, items } = await draftOf([LINK, LINK], { inOrder: true });
 
@@ -171,7 +192,7 @@ describe('the outline of a course in the preview', () => {
 
 describe('a lesson in the preview', () => {
   it.each(COURSE_KINDS)('of kind %s writes nothing at all', async (kind) => {
-    const { opens, item } = KINDS[kind];
+    const { answer, item } = KINDS[kind];
     const { courseId, items } = await draftOf([await item()]);
     const before = await everyRow(w);
 
@@ -181,8 +202,8 @@ describe('a lesson in the preview', () => {
     expect(changedIn(before, await everyRow(w))).toEqual([]);
     expect(seen.status).toBe(200);
     expect(MyOutline.parse(seen.body).modules[0].items).toMatchObject([{ id: items[0], kind }]);
-    expect(res.status).toBe(opens ? 200 : 409);
-    if (opens) {
+    expect(res.status).toBe(answer);
+    if (answer === 200) {
       const opened = ItemLaunchResponse.parse(res.body);
       expect(opened).toMatchObject({ content: { kind }, item: { id: items[0] } });
       expect(opened).toMatchObject({ playback: null, scorm: null, cmi5: null });
@@ -207,6 +228,22 @@ describe('a lesson in the preview', () => {
     const opened = ItemLaunchResponse.parse((await open(courseId, items[0])).body);
 
     expect(opened.page?.content[0]).toEqual(pageDoc('Mind the step').content[0]);
+  });
+
+  it('has the words around a package before it is started', async () => {
+    const { pageId } = await seedPage(w.db, w.org, 'Mind the step');
+    const { courseId, items } = await draftOf([
+      { ...PACKAGE, kind: 'scorm', title: 'Play', pageId },
+      LINK,
+    ]);
+    const [packed, plain] = await Promise.all(
+      items.map((id) => author.call('get', `/courses/${courseId}/preview/items/${id}/page`)),
+    );
+
+    expect(ItemPage.parse(packed.body).page.content[0]).toEqual(
+      pageDoc('Mind the step').content[0],
+    );
+    expect(plain.status).toBe(404);
   });
 
   it('is done by opening it where a learner would be', async () => {

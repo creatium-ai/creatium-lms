@@ -50,7 +50,7 @@ export function ReminderPreview(): JSX.Element {
   return (
     <Footer>
       <Button type="button" variant="tertiary" edge="start" onClick={() => setOpen(true)}>
-        See the email
+        See the learner email
       </Button>
       <Dialog
         open={open}

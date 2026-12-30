@@ -22,6 +22,7 @@ const learnerMissing = async () => LearnerLayout({ children: await MissingPage({
 
 interface PageProps {
   params: Promise<{ company: string }>;
+  searchParams?: Promise<{ to?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: PageProps) {
@@ -36,9 +37,13 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 /** Where someone who is not signed out goes from a company's address. */
-async function wayOn(who: MeResult, company: string): Promise<string> {
+async function wayOn(who: MeResult, company: string, to: unknown): Promise<string> {
   if (who.kind !== 'ok') {
     return LEARNER_HOME;
+  }
+  // Check membership even with one LMS, so a link never shows another company's figures.
+  if (to === 'analytics') {
+    return openLmsPath({ address: company, to });
   }
   if (await isAnotherOfMine(who.me, company)) {
     return openLmsPath({ address: company });
@@ -50,7 +55,7 @@ async function wayOn(who: MeResult, company: string): Promise<string> {
  * A company address changes sign-in, and opens the LMS for an account that belongs to it. Anyone
  * else who is signed in goes to their own home.
  */
-export default async function CompanyPage({ params }: PageProps) {
+export default async function CompanyPage({ params, searchParams }: PageProps) {
   if (!companyAddresses()) {
     return learnerMissing();
   }
@@ -67,7 +72,7 @@ export default async function CompanyPage({ params }: PageProps) {
     notFound();
   }
   if (who.kind !== 'signed_out') {
-    redirect(await wayOn(who, company));
+    redirect(await wayOn(who, company, (await searchParams)?.to));
   }
   const { ownSignIn } = result.data;
   return signInPage(true, companyBrand(company, result.data), { ownSignIn });

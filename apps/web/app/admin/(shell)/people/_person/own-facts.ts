@@ -21,7 +21,7 @@ export interface OwnFacts {
 }
 
 /** A value in words. Undefined for a choice that was deleted a moment ago. */
-function textOf({ kind, options }: OwnField, value: OwnValue['value']): string | undefined {
+export function ownText({ kind, options }: OwnField, value: OwnValue['value']): string | undefined {
   if (kind === 'choice') {
     return options.find(({ id }) => id === value)?.name;
   }
@@ -34,7 +34,7 @@ export function ownFacts(fields: readonly OwnField[], values: readonly OwnValue[
   for (const field of fields) {
     const { id, name } = field;
     const held = values.find((one) => one.id === id);
-    const text = held && textOf(field, held.value);
+    const text = held && ownText(field, held.value);
     if (text === undefined) {
       facts.empty.push(name);
     } else {

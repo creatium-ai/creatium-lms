@@ -40,7 +40,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - The brand: its look, logo, pictures and learner theme
 - The AI coach, and the AI provider and model. Never the key
 - Connectors, and the apps people connect through. Never a key or a secret
-- The mail server, course emails, and due date reminders
+- The mail server, course emails, due date reminders, and weekly emails to team managers
 - The organization itself: created, renamed, closed, reopened, and moved to or from another server
 - The sign-in service that opens the organization, set or removed by whoever runs the server. The record
   does not name the service

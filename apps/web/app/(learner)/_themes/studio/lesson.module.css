@@ -172,6 +172,7 @@
   gap: 12px;
   align-items: center;
   justify-content: center;
+  justify-self: stretch;
 }
 
 .finish > div {
@@ -233,6 +234,10 @@
 
     grid-template-rows: 0 minmax(0, var(--tall)) 1fr;
     padding-top: 12px;
+  }
+
+  .player:has([data-package]) {
+    padding-block: 12px;
   }
 }
 

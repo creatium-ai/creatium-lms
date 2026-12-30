@@ -1,11 +1,11 @@
 import type { AddResult } from '../groups/_actions/members';
 import { ADD_PROBLEM, outcomeText } from './copy';
-import { canRetry, type Enrolled } from '../../courses/_enrol/rounds';
+import { canRetry, isUnconfirmed, type Enrolled } from '../../courses/_enrol/rounds';
 
 /** What became of one person. `again`: sending them once more can end differently. */
 export interface Answer {
   id: string;
-  kind: 'done' | 'already' | 'failed';
+  kind: 'done' | 'already' | 'failed' | 'unconfirmed';
   why?: string;
   again?: boolean;
 }
@@ -55,12 +55,20 @@ export function summaryOf(answers: readonly Answer[], words: Words, place: strin
   if (failed > 0) {
     said.push((name) => `${failed} ${words.failed(name)}`);
   }
+  const unconfirmed = count('unconfirmed');
+  if (unconfirmed > 0) {
+    const noun = unconfirmed === 1 ? 'enrollment' : 'enrollments';
+    said.push((name) => `${unconfirmed} ${noun}${after('in', name)} not confirmed`);
+  }
   return `${said.map((part, at) => part(at === 0 ? place : '')).join(', ')}.`;
 }
 
 function enrolledAnswer({ userId, outcome, already }: Enrolled): Answer {
   if (outcome === 'enrolled') {
     return { id: userId, kind: already ? 'already' : 'done' };
+  }
+  if (isUnconfirmed(outcome)) {
+    return { id: userId, kind: 'unconfirmed', why: outcomeText(outcome) };
   }
   const again = canRetry({ userId, outcome });
   return { id: userId, kind: 'failed', why: outcomeText(outcome), again };

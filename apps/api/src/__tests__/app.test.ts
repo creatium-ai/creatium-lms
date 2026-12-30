@@ -175,7 +175,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads and the draft course as MCP tools', () => {
+  it('offer only these tools through MCP', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -200,6 +200,11 @@ describe('the routes', () => {
       'get_person_progress get /progress/people/:id/courses',
       'get_progress_summary get /progress/summary',
       'list_team_progress get /progress/units',
+      'get_creatium_options get /creatium/options',
+      'list_creatium_courses get /creatium/courses',
+      'estimate_creatium_course get /creatium/cost',
+      'create_creatium_course post /creatium/courses',
+      'remix_creatium_course post /creatium/courses/remix',
     ]);
   });
 
@@ -347,6 +352,11 @@ describe('the routes', () => {
       'put /admin/creatium': 'platform.manage',
       'delete /admin/creatium': 'platform.manage',
       'post /admin/creatium/check': 'platform.manage',
+      'get /creatium/options': 'courses.manage',
+      'get /creatium/courses': 'courses.manage',
+      'get /creatium/cost': 'courses.manage',
+      'post /creatium/courses': 'courses.manage',
+      'post /creatium/courses/remix': 'courses.manage',
       'patch /admin/mcp': 'platform.manage',
       'get /admin/scim/tokens': 'platform.manage',
       'post /admin/scim/tokens': 'platform.manage',
@@ -429,6 +439,7 @@ describe('the routes', () => {
       'get /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/preview/outline': 'courses.manage',
       'post /courses/:courseId/preview/items/:itemId/open': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/page': 'courses.manage',
       'get /courses/:courseId/preview/items/:itemId/video': 'courses.manage',
       'get /courses/:courseId/preview/items/:itemId/captions/:language': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',

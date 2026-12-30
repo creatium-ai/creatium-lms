@@ -50,6 +50,7 @@ export * from './schema/course-surveys.js';
 export * from './schema/connectors.js';
 export * from './schema/ai-provider.js';
 export * from './schema/creatium.js';
+export * from './schema/creatium-courses.js';
 export * from './schema/learning-paths.js';
 export * from './schema/learning-path-assignments.js';
 export * from './schema/mail-queue.js';

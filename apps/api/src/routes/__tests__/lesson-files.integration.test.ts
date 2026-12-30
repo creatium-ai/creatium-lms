@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  COMPANY_HEADERS,
   CourseModules,
   LaunchResponse,
   LessonFile,
@@ -160,6 +161,20 @@ describe('uploading a file for a lesson', () => {
 
   it('is only for those who make courses', async () => {
     expect((await upload(pdf(), 'a.pdf', await w.actor(['learner']))).status).toBe(403);
+  });
+
+  it('keeps no file when an upload from an old tab is signed in to another company', async () => {
+    const before = await left();
+    const bytes = pdf('x'.repeat(128 * 1024));
+    const res = await request(w.server)
+      .post('/lesson-files?fileName=test.pdf')
+      .set('authorization', `Bearer ${stranger.token}`)
+      .set(COMPANY_HEADERS.page, w.org)
+      .set('content-type', 'application/octet-stream')
+      .send(bytes);
+
+    expect([res.status, codeOf(res)]).toEqual([409, 'company_changed']);
+    expect(await left()).toEqual(before);
   });
 
   it.each(['put', 'get'] as const)(

@@ -30,6 +30,8 @@ export const MyItem = z.object({
   completion: LearnerCompletion,
   /** It has words around its package. They come with `ItemPage`, and reading them starts nothing. */
   hasPage: z.boolean().optional(),
+  /** Only in the preview of a course: Creatium made its package, which plays from there. */
+  atCreatium: z.boolean().optional(),
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,

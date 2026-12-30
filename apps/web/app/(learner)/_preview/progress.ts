@@ -95,7 +95,9 @@ export class PreviewProgress {
   opened(answer: ItemLaunchResponse): ItemLaunchResponse {
     const { id } = answer.item;
     const held = this.kept.get(id);
-    const before = held?.attempt ?? begun(id);
+    // The end of what was opened is counted from here, by the server's clock.
+    const { lastActivityAt } = answer.attempt;
+    const before = { ...(held?.attempt ?? begun(id)), lastActivityAt };
     const attempt = answer.attempt.completedAt === null ? before : finished(before);
     const next = goingOn(held, answer);
     this.kept.set(id, { attempt, ...next });
@@ -182,14 +184,23 @@ export class PreviewProgress {
     return { ...item, attempt, state: attempt.completedAt ? 'completed' : 'in_progress' } as MyItem;
   }
 
+  /**
+   * A rule from a package asks for a result, which nobody keeps here. It is met once every lesson
+   * it waits for is done in this tab. With none to wait for, the lesson is closed for good.
+   */
+  private ruleLeft(rule: NonNullable<MyItem['opensAfter']>): MyItem['opensAfter'] {
+    const lessons = rule.alternatives ?? [rule.id];
+    const isDone = (id: string) => Boolean(this.kept.get(id)?.attempt.completedAt);
+    return lessons.length > 0 && lessons.every(isDone) ? undefined : rule;
+  }
+
   /** The server says which lessons have an order: in it, all but the first one wait at the start. */
   private withTurn(item: MyItem, waiting: ReturnType<typeof opensAfterIn>): MyItem {
     if (!item.opensAfter) {
       return item;
     }
     const { opensAfter: before, ...open } = item;
-    // No package plays in a preview, so nothing done in this tab can meet the rule of a package.
-    const turn = before.condition ? before : waiting.get(item.id);
+    const turn = before.condition ? this.ruleLeft(before) : waiting.get(item.id);
     const after = this.openedAnyway.has(item.id) ? undefined : turn;
     return (after ? { ...open, opensAfter: after } : open) as MyItem;
   }
