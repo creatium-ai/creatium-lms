@@ -88,6 +88,15 @@ it('keeps the draft on a later page while the list is down and retries only the 
   expect(navigation.refresh).not.toHaveBeenCalled();
 });
 
+it('keeps the warning after leaving the editor until the list is back', async () => {
+  vi.mocked(listAction).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(latest);
+  await sendDraft(new Error());
+  await userEvent.click(screen.getByRole('link', { name: heading }));
+  expect(screen.queryByText(scheduled.title)).toBeNull();
+  await userEvent.click(button('Try again'));
+  expect(await screen.findByText(scheduled.title)).toBeTruthy();
+});
+
 it('focuses the editor back link when the canceled row disappears', async () => {
   vi.mocked(listAction).mockResolvedValueOnce(latest);
   vi.mocked(cancelAction).mockResolvedValueOnce(true);

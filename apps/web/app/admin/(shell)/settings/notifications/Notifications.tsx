@@ -178,15 +178,17 @@ function List({ view, show }: ListProps) {
       {dialog}
     </>
   );
+  const retry = <RetryButton onRetry={latest.reload} />;
+  // An old list could hide that a message was sent, and it would be sent twice.
+  const shown = latest.failed ? (
+    <Notice tone="warning" action={retry}>
+      Could not load notifications.
+    </Notice>
+  ) : (
+    list
+  );
   if (writing) {
-    const retry = <RetryButton onRetry={latest.reload} />;
-    const problem = (
-      <Notice tone="warning" action={retry}>
-        Could not load notifications.
-      </Notice>
-    );
-    const review = composer.review && !latest.refreshing && (latest.failed ? problem : list);
-    return <Composer {...composer}>{review}</Composer>;
+    return <Composer {...composer}>{composer.review && !latest.refreshing && shown}</Composer>;
   }
   const button = (
     <Button id="new-notice" ref={opener} onClick={compose}>
@@ -196,7 +198,7 @@ function List({ view, show }: ListProps) {
   return (
     <Stack>
       <PageHeader breadcrumbs={back} title={heading} actions={button} />
-      {list}
+      {shown}
     </Stack>
   );
 }

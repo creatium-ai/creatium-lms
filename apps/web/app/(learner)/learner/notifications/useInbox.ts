@@ -47,6 +47,9 @@ function useRequest(first: InboxPage) {
   return { page, setPage, firstAdded, setFirstAdded, pending, status, run };
 }
 
+const asRead = (items: LearnerNotification[], one?: LearnerNotification) =>
+  items.map((row) => (!one || one.id === row.id ? { ...row, opened: true } : row));
+
 export function useInbox(first: InboxPage) {
   const router = useRouter();
   const unread = useUnread();
@@ -56,14 +59,14 @@ export function useInbox(first: InboxPage) {
     run(async (current) => {
       if (!item?.opened) {
         const result = await markRead(item?.id);
-        if (!current() || !result.ok) {
+        if (!result.ok) {
           return;
         }
-        const items = page.items.map((row) =>
-          !item || item.id === row.id ? { ...row, opened: true } : row,
-        );
         markStale();
-        setPage({ ...page, items });
+        if (!current()) {
+          return;
+        }
+        setPage({ ...page, items: asRead(page.items, item) });
         unread.opened(!item);
         onRead?.();
       }

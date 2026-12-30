@@ -101,6 +101,13 @@
   font-size: 14px;
 }
 
+.open {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
 @media (hover: hover) {
   .card:not([aria-disabled='true']):hover,
   .back:hover,

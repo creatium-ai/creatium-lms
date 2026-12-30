@@ -69,6 +69,13 @@ it('reads the newest notifications without reloading the page, even after an out
   expect(revalidatePath).not.toHaveBeenCalled();
 });
 
+it('reads the list again when a message went out before it was canceled', async () => {
+  const failure = { code: 'not_found', status: 404, requestId: null } as const;
+  api.mockResolvedValue({ ok: false, failure });
+  expect(await cancelAction(id)).toBe(false);
+  expect(revalidatePath).toHaveBeenCalledWith(path);
+});
+
 it('uses the daily limit code and refreshes the list only on success', async () => {
   api
     .mockResolvedValueOnce({

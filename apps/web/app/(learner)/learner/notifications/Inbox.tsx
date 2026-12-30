@@ -57,7 +57,7 @@ function Row({ item, actions, now }: RowProps) {
       </span>
       <span className={styles.message}>{item.message}</span>
       <time dateTime={item.when}>{now ? whenText(item.when, now) : item.when.slice(0, 10)}</time>
-      {item.courseId && <VisuallyHidden>Open course</VisuallyHidden>}
+      {item.courseId && <span className={styles.open}>Open course</span>}
     </>
   );
   return (
