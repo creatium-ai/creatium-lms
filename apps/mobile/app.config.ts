@@ -5,6 +5,38 @@ const { APP_NAME, APP_ICON, APP_ID, GOOGLE_SERVICES_JSON } = process.env;
 const firebase = GOOGLE_SERVICES_JSON?.trim();
 const id = APP_ID || 'org.openlms.yourlms';
 
+// The packages ask for these on their own. Nothing in the app uses them.
+const unused = [
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
+  'android.permission.READ_APP_BADGE',
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+];
+const forAlerts = [
+  'android.permission.VIBRATE',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.WAKE_LOCK',
+  'com.google.android.c2dm.permission.RECEIVE',
+];
+
 export default {
   name: APP_NAME || 'Your LMS',
   slug: 'your-lms',
@@ -18,11 +50,7 @@ export default {
     package: id,
     ...(firebase && { googleServicesFile: firebase }),
     allowBackup: false,
-    blockedPermissions: [
-      'android.permission.READ_EXTERNAL_STORAGE',
-      'android.permission.SYSTEM_ALERT_WINDOW',
-      ...(firebase ? [] : ['android.permission.VIBRATE', 'android.permission.POST_NOTIFICATIONS']),
-    ],
+    blockedPermissions: firebase ? unused : [...unused, ...forAlerts],
   },
   plugins: [
     ['./withWebView.cjs'],

@@ -12,11 +12,16 @@ test('alerts and the Android permission require the Firebase file', async () => 
   assert.equal(off.extra?.alerts, undefined);
   assert.equal(off.android.googleServicesFile, undefined);
   assert.ok(off.android.blockedPermissions.includes(permission));
+  assert.ok(off.android.blockedPermissions.includes('com.google.android.c2dm.permission.RECEIVE'));
   process.env.GOOGLE_SERVICES_JSON = './harbor/google-services.json';
   const { default: on } = await import('../app.config.ts?on');
   assert.equal(on.android.googleServicesFile, process.env.GOOGLE_SERVICES_JSON);
   assert.equal(on.extra.alerts, true);
   assert.ok(!on.android.blockedPermissions.includes(permission));
+  // The alert packages ask for these, and no part of the app uses them.
+  for (const extra of ['android.permission.USE_BIOMETRIC', 'android.permission.READ_APP_BADGE']) {
+    assert.ok(on.android.blockedPermissions.includes(extra));
+  }
   delete process.env.GOOGLE_SERVICES_JSON;
 });
 
