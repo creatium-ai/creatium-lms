@@ -1,6 +1,10 @@
 'use server';
 
-import { CreateNotificationBody, NotificationParams } from '@open-lms/contracts';
+import {
+  CreateNotificationBody,
+  NotificationParams,
+  NotificationsQuery,
+} from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import {
   cancelNotification,
@@ -9,8 +13,12 @@ import {
 } from '../../../../_api/notifications';
 import { path } from './copy';
 
-export async function listAction() {
-  const answer = await listNotifications();
+export async function listAction(cursor?: string) {
+  const parsed = NotificationsQuery.shape.cursor.safeParse(cursor);
+  if (!parsed.success) {
+    return null;
+  }
+  const answer = await listNotifications(parsed.data);
   return answer.ok ? answer.data : null;
 }
 

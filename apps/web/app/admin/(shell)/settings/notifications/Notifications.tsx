@@ -65,6 +65,8 @@ function Results({ view, ask }: { view: View; ask: (row: AdminNotification) => v
   );
 }
 
+const cancelFailed =
+  'Could not cancel this notification for sure. Check below if it is still scheduled.';
 function useCancel(say: (value: Outcome) => void, reload: () => void) {
   const [item, ask] = useState<AdminNotification | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,10 +86,7 @@ function useCancel(say: (value: Outcome) => void, reload: () => void) {
     } else {
       // It may be canceled or sent already: only the list knows.
       reload();
-      say({
-        text: 'Could not cancel this notification for sure. Check below if it is still scheduled.',
-        error: true,
-      });
+      say({ text: cancelFailed, error: true });
     }
   }
   const dialog = (
@@ -144,7 +143,7 @@ function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof use
   function finish(outcome?: SendOutcome) {
     if (outcome === 'uncertain') {
       setEditor({ review: true });
-      reload();
+      reload(null);
       return;
     }
     setEditor(null);

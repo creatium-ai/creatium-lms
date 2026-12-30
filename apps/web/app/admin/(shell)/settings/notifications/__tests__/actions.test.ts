@@ -79,6 +79,13 @@ it('refreshes the list if the API loses the reminder response', async () => {
   expect(revalidatePath).toHaveBeenCalledWith(path);
 });
 
+it('passes the current page cursor to the notification list', async () => {
+  const cursor = 'page+2';
+  api.mockResolvedValueOnce({ ok: true, data: { items: [], nextCursor: null } });
+  await listAction(cursor);
+  expect(api.mock.calls[0]?.[0]).toMatchObject({ path: admin, query: { cursor } });
+});
+
 it('reads the list again when a message went out before it was canceled', async () => {
   const failure = { code: 'not_found', status: 404, requestId: null } as const;
   api.mockResolvedValue({ ok: false, failure });

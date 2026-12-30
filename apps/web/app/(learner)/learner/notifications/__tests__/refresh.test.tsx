@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { navigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
+import { Bell, NotificationStatus } from '../Bell';
 import { Inbox } from '../Inbox';
 
 vi.mock(
@@ -20,11 +21,12 @@ const item = {
 const fresh = { ...item, id: '44444444-3333-4444-8555-666666666666', title: 'First aid' };
 const all = 'Mark all as read';
 const more = 'Show more';
+const fetchKey = 'fetch';
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 function start() {
   const reply = Promise.withResolvers<Response>();
-  vi.stubGlobal('fetch', vi.fn().mockReturnValue(reply.promise));
+  vi.stubGlobal(fetchKey, vi.fn().mockReturnValue(reply.promise));
   const { rerender, unmount } = renderInTheme(
     <Inbox first={{ items: [item], nextCursor: 'older' }} />,
   );
@@ -40,6 +42,40 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+function withBell(items: (typeof item)[], nextCursor: string | null = null) {
+  return (
+    <NotificationStatus signedIn>
+      <Bell />
+      <Inbox first={{ items, nextCursor }} />
+    </NotificationStatus>
+  );
+}
+
+it('refreshes an empty inbox once and keeps unseen messages safe until they arrive', async () => {
+  vi.stubGlobal(fetchKey, vi.fn().mockResolvedValue(Response.json({ count: 1 })));
+  const { rerender } = renderInTheme(withBell([]));
+  await screen.findByLabelText(/1 unread/);
+  expect(screen.queryByText(all)).toBeNull();
+  expect(navigation.refresh).toHaveBeenCalledOnce();
+  rerender(withBell([]));
+  expect(navigation.refresh).toHaveBeenCalledOnce();
+  rerender(withBell([fresh]));
+  expect(screen.getByText(fresh.title)).toBeTruthy();
+  expect(button(all)).toBeTruthy();
+});
+
+it('waits for a real count and a complete list before checking unread rows', async () => {
+  const reply = Promise.withResolvers<Response>();
+  vi.stubGlobal(fetchKey, vi.fn().mockReturnValue(reply.promise));
+  const { rerender } = renderInTheme(withBell([item]));
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  rerender(withBell([item], 'older'));
+  await act(async () => reply.resolve(Response.json({ count: 0 })));
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  rerender(withBell([item]));
+  await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
 });
 
 it('shows fresh messages and read states and ignores an older page', async () => {

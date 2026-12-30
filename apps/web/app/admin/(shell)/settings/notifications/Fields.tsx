@@ -89,6 +89,7 @@ function Target({ draft, set, disabled, pick }: WithPicker) {
   return draft.kind === course ? (
     <CoursePicker
       label="Course"
+      distinguishTitles
       disabled={disabled}
       picked={draft.course}
       onPick={(picked) => set({ course: picked })}
@@ -116,6 +117,7 @@ export function Choices(fields: WithPicker) {
       {draft.linking && (
         <CoursePicker
           label="Linked course"
+          distinguishTitles
           disabled={disabled}
           picked={draft.link}
           onPick={(link) => set({ link })}
