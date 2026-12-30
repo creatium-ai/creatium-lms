@@ -46,14 +46,23 @@ it('shows a correction to zero as a final grade', async () => {
   expect(await report()).toMatchObject([{ raw: 0, scaled: 0, final: true }]);
 });
 
-it('removes a withdrawn grade while the work is regraded and keeps the completion date', async () => {
+it('keeps a withdrawn grade hidden until a newer correction without moving completion', async () => {
   const { send, report, course } = await gradebook();
   expect((await send(1, points)).status).toBe(204);
   expect(await report()).toMatchObject([{ raw: 7, final: true }]);
   const { completedAt } = await course();
   expect(completedAt).not.toBeNull();
-  expect((await send(2, { gradingProgress: 'PendingManual' })).status).toBe(204);
+  expect((await send(3, { gradingProgress: 'PendingManual' })).status).toBe(204);
   expect(await report()).toEqual([]);
+  expect((await course()).completedAt).toBe(completedAt);
+
+  for (const second of [2, 3]) {
+    expect((await send(second, points)).status).toBe(204);
+    expect(await report()).toEqual([]);
+  }
+
+  expect((await send(4, { ...points, scoreGiven: 9 })).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 9, scaled: 0.9, final: true }]);
   expect((await course()).completedAt).toBe(completedAt);
 });
 
