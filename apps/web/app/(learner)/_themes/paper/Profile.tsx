@@ -53,10 +53,15 @@ function Known({ own, email, download = <DownloadMyData /> }: KnownProps): JSX.E
 }
 
 interface ProfileSlots {
+  download?: ReactNode;
   Details?: ComponentType<{ name: string; email?: string; editing: boolean; children: ReactNode }>;
 }
 
-function Card({ person, Details }: ProfileSlots & { person: LearnerPerson }): JSX.Element {
+function Card({
+  person,
+  Details,
+  download,
+}: ProfileSlots & { person: LearnerPerson }): JSX.Element {
   const email = useAccount()?.email;
   const own = useOwnName(person.name, email);
   const onKeyDown = ({ key }: KeyboardEvent): void => {
@@ -76,7 +81,7 @@ function Card({ person, Details }: ProfileSlots & { person: LearnerPerson }): JS
         {initialsOf(own.name)}
       </span>
       {/* Someone without a name goes by their email, which then shows once. */}
-      <Known own={own} email={address ?? null} download={Details ? null : undefined} />
+      <Known own={own} email={address ?? null} download={Details ? null : download} />
       <VisuallyHidden role="status">{own.said}</VisuallyHidden>
     </section>
   );

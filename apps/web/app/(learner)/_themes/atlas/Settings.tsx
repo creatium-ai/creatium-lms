@@ -47,7 +47,12 @@ function Details({ name, email, editing, children }: DetailsProps): JSX.Element 
   );
 }
 
-function AccountLinks(): JSX.Element | null {
+interface LinksProps {
+  download: ReactNode;
+  hasMessage: boolean;
+}
+
+function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null {
   const person = useSelf();
   const path = useContext(SignOutPath);
   if (!person) {
@@ -56,8 +61,8 @@ function AccountLinks(): JSX.Element | null {
   return (
     <>
       <div className={styles.links}>
-        <Disclosure label="Your data">
-          <DownloadMyData />
+        <Disclosure label="Your data" initiallyOpen={hasMessage}>
+          {download}
         </Disclosure>
         {person.hasAdminAccess && <ShellLink href={ADMIN_HOME}>Admin area</ShellLink>}
         {person.manyLms && <ShellLink href={MY_LMS_PATH}>{MY_LMS_TITLE}</ShellLink>}
@@ -130,14 +135,20 @@ export function Settings(props: SettingsProps): JSX.Element {
       ) : (
         <h1 className={ui.title}>{SETTINGS_TITLE}</h1>
       )}
-      <div className={`${paper.columns} ${styles.columns}`}>
-        <div className={`${paper.own} ${styles.own}`}>
-          <Profile Details={phone ? Details : undefined} />
-          <Services {...props} phone={phone} />
-        </div>
-        {apps && <Apps {...props} phone={phone} />}
-      </div>
-      {phone && <AccountLinks />}
+      <DownloadMyData>
+        {(download, hasMessage) => (
+          <>
+            <div className={`${paper.columns} ${styles.columns}`}>
+              <div className={`${paper.own} ${styles.own}`}>
+                <Profile Details={phone ? Details : undefined} download={download} />
+                <Services {...props} phone={phone} />
+              </div>
+              {apps && <Apps {...props} phone={phone} />}
+            </div>
+            {phone && <AccountLinks download={download} hasMessage={hasMessage} />}
+          </>
+        )}
+      </DownloadMyData>
       <RememberEmpty screen="settings" isEmpty={!apps} />
     </div>
   );

@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { SetPanelOpen } from '../_shared/reveal-panel';
 import styles from './disclosure.module.css';
 
 interface Props {
@@ -35,7 +36,7 @@ export function Disclosure({
         </button>
       )}
       <div key="panel" id={id} hidden={!inline && !open}>
-        {children}
+        <SetPanelOpen value={setOpen}>{children}</SetPanelOpen>
       </div>
     </div>
   );

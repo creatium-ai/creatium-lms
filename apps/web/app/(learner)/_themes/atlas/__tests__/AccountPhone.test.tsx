@@ -1,15 +1,14 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { connected } from '../../../../../test/connections';
+import { connected, connection } from '../../../../../test/connections';
 import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { readConnectors } from '../../../_client/my-settings';
-import { disconnect, saveMyName } from '../../../_client/learner-api';
+import { disconnect, saveMyName, startSignIn } from '../../../_client/learner-api';
+import { leaveFor } from '../../../_connections/away';
 import { connectorOf } from '../../../_connections/connection-copy';
-import type { SettingsProps } from '../../types';
 import { PHONE } from '../CourseSearch';
-import { Frame } from '../Frame';
-import { Settings } from '../Settings';
+import { EMAIL, LMS, NAME, page } from './account-page';
 
 vi.mock(
   'next/navigation',
@@ -19,41 +18,28 @@ vi.mock('../../../_client/learner-api', async (original) => ({
   ...(await original<object>()),
   saveMyName: vi.fn(),
   disconnect: vi.fn(),
+  startSignIn: vi.fn(),
 }));
 
 vi.mock('../../../_client/my-settings', () => ({ readConnectors: vi.fn() }));
 
-const EMAIL = 'ines@example.org';
-const NAME = 'Ines Moreau';
 const DETAILS = 'Your details';
 const DATA = 'Your data';
+const DOWNLOAD = 'Download my data';
 const EDIT = 'Edit your name';
 const SIGN_OUT = 'Sign out';
 const AT = '2026-12-08T09:00:00.000Z';
 const DRAFT = 'Ines Reed';
 const APPS = /Connected apps/;
+const notes = connectorOf(connection({ provider: 'notes', name: 'Lake notes' }));
 const media = Object.assign(new EventTarget(), { matches: true, media: PHONE });
 const main = () => within(screen.getByRole('main'));
 const link = (name: string | RegExp) => main().getByRole('link', { name });
 const BUTTON = 'button';
 const button = (name: string | RegExp) => main().getByRole(BUTTON, { name });
+const expanded = () => button(APPS).getAttribute('aria-expanded') === 'true';
 const press = (name: string | RegExp) => fireEvent.click(button(name));
 const field = () => main().getByRole<HTMLInputElement>('textbox', { name: 'Your name' });
-
-function page(props: Partial<SettingsProps> = {}, canChangeName = true) {
-  return (
-    <Frame
-      person={{ name: NAME, hasAdminAccess: canChangeName }}
-      account={{ email: EMAIL, canChangeName }}
-      brand={{ logo: 'Lake', owner: 'Lake', picture: null }}
-      background={null}
-      look={null}
-      signOutPath={canChangeName ? '/exit' : null}
-    >
-      <Settings connectors={[]} {...props} />
-    </Frame>
-  );
-}
 
 function resize(phone: boolean) {
   media.matches = phone;
@@ -103,7 +89,26 @@ it('offers only available sections and keeps directory names read-only', () => {
   press(DETAILS);
   expect(main().queryByRole(BUTTON, { name: EDIT })).toBeNull();
   press(DATA);
-  expect(button('Download my data')).toBeTruthy();
+  expect(button(DOWNLOAD)).toBeTruthy();
+});
+
+it('keeps one export in flight and its error across rotations', async () => {
+  const response = Promise.withResolvers<Response>();
+  const send = vi.fn(() => response.promise);
+  vi.stubGlobal('fetch', send);
+  renderInTheme(page());
+  press(DATA);
+  press(DOWNLOAD);
+  resize(false);
+  expect(button(DOWNLOAD).getAttribute('aria-disabled')).toBe('true');
+  press(DOWNLOAD);
+  expect(send).toHaveBeenCalledTimes(1);
+  await act(async () => response.resolve(new Response(null, { status: 500 })));
+  const error = /The file could not be made/;
+  expect(main().getByText(error)).toBeTruthy();
+  resize(true);
+  const message = main().getByRole('status', { name: 'Download' });
+  expect(message.textContent).toMatch(error);
 });
 
 it('keeps a draft across toggles and rotation and reports a saved name', async () => {
@@ -129,6 +134,30 @@ it('keeps a draft across toggles and rotation and reports a saved name', async (
   expect(button(EDIT)).toBe(document.activeElement);
 });
 
+it('shows the warning after an unfinished sign-in and lets the learner close it', () => {
+  leaveFor(notes);
+  renderInTheme(page({ connectors: [notes] }));
+  expect(expanded()).toBe(true);
+  expect(main().getByRole('alert').textContent).toMatch(/Lake notes was not connected/);
+  press(APPS);
+  expect(expanded()).toBe(false);
+});
+
+it('reopens the row if connecting fails after the learner closes it', async () => {
+  vi.mocked(startSignIn).mockResolvedValue({
+    ok: false,
+    failure: { code: 'internal', status: 500, requestId: null },
+  });
+  renderInTheme(page({ connectors: [notes] }));
+  press(APPS);
+  press('Connect Lake notes');
+  press(APPS);
+  expect(expanded()).toBe(false);
+  const warning = await main().findByRole('alert');
+  expect(warning.textContent).toMatch(/Lake notes could not be opened/);
+  expect(expanded()).toBe(true);
+});
+
 it('keeps the receipt and updates the count after a disconnect', async () => {
   vi.mocked(disconnect).mockResolvedValue({ ok: true, data: null });
   vi.mocked(readConnectors).mockResolvedValue({ ok: true, data: { items: [] } });
@@ -136,7 +165,7 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   const props = { connectors: [app], justConnected: app.name };
   const { rerender } = renderInTheme(page(props));
   expect(button(APPS).textContent).toContain('1');
-  expect(button(APPS).getAttribute('aria-expanded')).toBe('true');
+  expect(expanded()).toBe(true);
   rerender(page({ connectors: props.connectors }));
   expect(main().getByText('Lake notes is connected.')).toBeTruthy();
   press('Disconnect Lake notes');
@@ -149,19 +178,8 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
 });
 
 it('keeps calendar recovery, sign-in, LMS switching and the desktop download', () => {
-  const lms = [
-    {
-      name: 'Brook',
-      id: 'lake',
-      role: 'Reader',
-      open: true,
-      runs: false,
-      logo: null,
-      address: null,
-    },
-  ];
   const { rerender } = renderInTheme(
-    page({ calendar: 'failed', google: AT, desktopApp: true, lms }),
+    page({ calendar: 'failed', google: AT, desktopApp: true, lms: LMS }),
   );
   expect(button('Try again')).toBeTruthy();
   expect(link('Desktop app')).toBeTruthy();
