@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createSign } from 'node:crypto';
+import { URLSearchParams } from 'node:url';
 
 const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 const HOUR = 3600;
@@ -58,11 +59,11 @@ export async function connect({ key, appId, at = GOOGLE, now = Math.floor(Date.n
     grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion: signedRequest(key, now),
   });
-  const { access_token: token } = await answerOf(await fetch(at.token, { method: 'POST', body }));
+  const { access_token: token } = await answerOf(await globalThis.fetch(at.token, { method: 'POST', body }));
   const app = `androidpublisher/v3/applications/${encodeURIComponent(appId)}/edits`;
   const send = async (url, method, content, type) =>
     answerOf(
-      await fetch(url, {
+      await globalThis.fetch(url, {
         method,
         headers: { authorization: `Bearer ${token}`, ...(type && { 'content-type': type }) },
         body: content,

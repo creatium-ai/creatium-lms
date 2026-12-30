@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { URLSearchParams } from 'node:url';
 import { saveDraft } from '../store/google.mjs';
 import { connect, readKey } from '../store/google-client.mjs';
 import { readPage } from '../store/page.mjs';
