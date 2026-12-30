@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
 import { notYetIn } from '../../_ui/not-yet-in';
 import { fetchCourses } from '../_client/learner-api';
@@ -42,26 +42,42 @@ function append(pages: CoursePages, page: MyCourseList, hasFocus: boolean): Cour
   };
 }
 
+/** A pagination request belongs to the first page that was current when it started. */
+function usePendingPage(first: MyCourseList) {
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current = null;
+    },
+    [first],
+  );
+  return pending;
+}
+
 /** The courses shown so far, and "show more": one page at a time, by the API's cursor. */
 export function useCoursePages(first: MyCourseList) {
   const router = useRouter();
   const [pages, setPages] = useState(() => start(first));
-  const busy = useRef(false);
+  const pending = usePendingPage(first);
   if (pages.source !== first) {
     setPages(start(first));
   }
   const { source, cursor } = pages;
   const more = useCallback(
     (button: HTMLButtonElement) => {
-      if (busy.current || cursor === null) {
+      if (pending.current !== null || cursor === null) {
         return;
       }
-      busy.current = true;
+      const request = Symbol();
+      pending.current = request;
       const set = (next: (now: CoursePages) => CoursePages) =>
         setPages((now) => (now.source === source ? next(now) : now));
       set((now) => ({ ...now, status: 'loading' }));
       void fetchCourses(cursor).then((result) => {
-        busy.current = false;
+        if (pending.current !== request) {
+          return;
+        }
+        pending.current = null;
         if (result.ok) {
           const hasFocus = document.activeElement === button;
           return set((now) => append(now, result.data, hasFocus));
@@ -73,7 +89,7 @@ export function useCoursePages(first: MyCourseList) {
         return set((now) => ({ ...now, status: 'failed' }));
       });
     },
-    [cursor, router, source],
+    [cursor, pending, router, source],
   );
   return { pages, more };
 }

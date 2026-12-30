@@ -117,7 +117,7 @@ function expressRoutes(server: Express): string[] {
 }
 
 describe('the routes', () => {
-  const server = app();
+  const server = createApp({ pushEnabled: true });
   const declared = server.locals.routes as RouteInfo[];
 
   it('are all declared through the route helper, so each one states who may call it', () => {
@@ -127,7 +127,10 @@ describe('the routes', () => {
 
   // A router or static folder mounted with `app.use` would serve paths with no access rule.
   it('are the only thing mounted besides the known middleware', () => {
-    const logging = createApp({ logger: createLogger({ service: 'api', level: 'silent' }) });
+    const logging = createApp({
+      pushEnabled: true,
+      logger: createLogger({ service: 'api', level: 'silent' }),
+    });
     const others = layersOf(logging).filter((layer) => !layer.route);
     expect(others.map((layer) => layer.name)).toEqual([
       'assignRequestId',
@@ -331,6 +334,8 @@ describe('the routes', () => {
       'get /admin/notifications': 'platform.manage',
       'post /admin/notifications': 'platform.manage',
       'delete /admin/notifications/:id': 'platform.manage',
+      'put /me/devices': 'signed-in',
+      'delete /me/devices': 'signed-in',
       'get /me/notifications': 'signed-in',
       'get /me/notifications/unopened': 'signed-in',
       'put /me/notifications/:id/opened': 'signed-in',

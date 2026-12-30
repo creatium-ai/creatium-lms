@@ -7,6 +7,7 @@ export interface CoursePick {
   id: string;
   title: string;
   published: boolean;
+  createdAt?: string;
 }
 
 const CourseSearch = CourseListQuery.shape.search.unwrap();
@@ -31,6 +32,11 @@ export async function findCourses(text: unknown, after: unknown): Promise<Found<
   if (!answer.ok) {
     return { kind: 'failed' };
   }
-  const items = answer.data.items.map(({ id, title, published }) => ({ id, title, published }));
+  const items = answer.data.items.map(({ id, title, published, createdAt }) => ({
+    id,
+    title,
+    published,
+    createdAt,
+  }));
   return { kind: 'found', items, next: answer.data.nextCursor };
 }

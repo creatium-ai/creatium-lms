@@ -20,7 +20,9 @@ export function SendResult({ answers, words, place, chosen }: SendResultProps): 
   const text = summaryOf(answers, words, place);
   useEffect(() => summary.current?.focus(), [text]);
   const unfinished = answers.filter(({ kind }) => kind === 'failed' || kind === 'unconfirmed');
-  const label = unfinished.some(({ kind }) => kind === 'unconfirmed') ? C.results : C.failures;
+  const label = unfinished.some(({ kind }) => kind === 'unconfirmed')
+    ? words.reviewLabel
+    : C.failures;
   return (
     <S.Stack>
       <S.Summary ref={summary} tabIndex={-1}>

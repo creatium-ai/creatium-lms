@@ -1,6 +1,7 @@
 import { ACTIVE_COURSE } from '../_courses/active-course';
 
 export const LEARNER_HOME = '/learner';
+export const INBOX_PATH = '/learner/notifications';
 export const MY_COURSES_PATH = '/courses';
 export const MY_COURSES_TITLE = 'My courses';
 export const SETTINGS_PATH = '/settings';

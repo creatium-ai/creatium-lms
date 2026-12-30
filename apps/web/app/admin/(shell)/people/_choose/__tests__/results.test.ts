@@ -61,9 +61,18 @@ describe('what became of each person', () => {
       },
     });
     expect(answers.map(({ kind }) => kind)).toEqual(['done', 'already', 'failed']);
-    const lost = groupAnswers(['a'], { kind: 'refused', reason: 'unreachable', requestId: null });
-    expect(lost).toMatchObject([{ id: 'a', kind: 'failed', again: true }]);
+    const failed = groupAnswers(['a'], { kind: 'refused', reason: 'failed', requestId: null });
+    expect(failed).toMatchObject([{ id: 'a', kind: 'failed', again: true }]);
   });
+
+  it.each(['unconfirmed', 'unreachable'] as const)(
+    'does not retry a group write whose result is %s',
+    (reason) => {
+      const answers = groupAnswers(['a', 'b'], { kind: 'refused', reason, requestId: null });
+      expect(summaryOf(answers, ADDED, 'Sales')).toBe('2 memberships in Sales not confirmed.');
+      expect(retryIds(answers)).toEqual([]);
+    },
+  );
 
   it('separates uncertain enrollments from refusals and excludes them from retry', () => {
     const answers = enrolledAnswers([
