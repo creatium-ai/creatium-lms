@@ -38,7 +38,7 @@ export function VideoDialog(props: VideoDialogProps): JSX.Element {
     <>
       {place.kind === 'item' ? <Notice tone="warning">{C.startAgain}</Notice> : null}
       {only ? <U.Soft>{C.sameFile(only.fileName)}</U.Soft> : null}
-      {packages.note ? <U.Soft>{packages.note}</U.Soft> : null}
+      {video.note ? <U.Soft>{video.note}</U.Soft> : null}
     </>
   );
   return (

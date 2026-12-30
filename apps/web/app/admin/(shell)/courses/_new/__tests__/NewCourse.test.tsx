@@ -777,6 +777,20 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 
+  it('says which videos went with a draft that a try sent again finds deleted', async () => {
+    const items = [anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const sent = { key: ID, tries: [values] };
+    const edit = editOf(theModules({ courseId: ID, modules }));
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID, sent });
+    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
+  });
+
   it('starts a new try when the course of the lost one was deleted since', async () => {
     vi.mocked(addCourseAction)
       .mockResolvedValueOnce({ kind: 'unreachable' })

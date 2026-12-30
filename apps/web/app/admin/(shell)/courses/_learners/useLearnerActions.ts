@@ -7,6 +7,7 @@ import { useFocusKept } from '../../../_ui/useFocusKept';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { outcomeText } from '../_enrol/enrol-copy';
+import { isUnconfirmed } from '../_enrol/rounds';
 import { useMarks, type Markable } from '../_mark/useMarks';
 import { LEARNERS_COPY } from './learners-copy';
 import type { LearnerRow } from './model';
@@ -37,6 +38,9 @@ async function removed(courseId: string, row: LearnerRow): Promise<LearnerMessag
 async function enrolledAgain(courseId: string, row: LearnerRow): Promise<LearnerMessage> {
   const [answer] = await enrolRoundAction(courseId, [row.userId]);
   const outcome = answer?.outcome ?? 'failed';
+  if (isUnconfirmed(outcome)) {
+    return { ok: false, text: `Enrollment not confirmed for ${row.name}: ${outcomeText(outcome)}` };
+  }
   return outcome === 'enrolled'
     ? { ok: true, text: `${row.name} is enrolled again, with the progress they had.` }
     : { ok: false, text: `${row.name} was not enrolled: ${outcomeText(outcome)}` };

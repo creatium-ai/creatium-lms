@@ -127,7 +127,27 @@ describe('a video for a draft that somebody else published', () => {
   });
 });
 
+describe('an upload to cancel that the LMS does not know any more', () => {
+  it('is only asked about as for a draft, so nothing goes into a published course', async () => {
+    const gone = { ok: false, code: 'not_found' } as const;
+    const { desk, seen, tools } = aDesk([PUBLISHED, gone], { isPublished: () => true });
+    await desk.choose(FILE);
+    tools.cancel = async () => gone;
+    await desk.cancel(UPLOAD.uploadId);
+    expect(seen).toEqual([true, false]);
+  });
+});
+
 describe('what the page showed', () => {
+  it('counts less than what an upload learned: the next file is not asked about', async () => {
+    const { desk, seen } = aDesk([PUBLISHED]);
+    await desk.choose(FILE);
+    await desk.cancel(UPLOAD.uploadId);
+    await desk.choose(FILE);
+    expect(seen).toEqual([false, true]);
+    expect(desk.state().stage.kind).toBe('done');
+  });
+
   it('is what it showed when the file was chosen, also when it changes while that is sent', async () => {
     let published = false;
     const { desk, seen, send } = aDesk([PUBLISHED], { isPublished: () => published });

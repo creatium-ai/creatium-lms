@@ -2,6 +2,7 @@ import {
   chaptersOf,
   MAX_PAGE_EMBEDS,
   PageDocInput,
+  type LessonPage,
   type PageDoc,
   type SavedPage,
 } from '@open-lms/contracts';
@@ -40,22 +41,51 @@ export class Saver {
   private isDropped = false;
   /** Sent, and no answer came. The page may have been kept as one of these. */
   private unanswered: string[] = [];
+  private onRead?: (page: LessonPage) => void;
 
   constructor(private readonly options: SaverOptions) {
     this.page = options.page;
   }
 
+  get saved(): SavedPage | null {
+    return this.page;
+  }
+
+  rememberUnanswered(doc: PageDoc, onRead?: (page: LessonPage) => void): void {
+    this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+    if (onRead) {
+      this.onRead = onRead;
+      this.options.onState('uncertain');
+    }
+  }
+
+  /** The restore route already confirmed the source is live. Never write back to it. */
+  startCopy(): void {
+    this.onRead = undefined;
+    this.page = null;
+    this.unanswered = [];
+  }
+
+  /** A confirmed restore already wrote this revision on the server. */
+  restored(page: SavedPage): void {
+    this.onRead = undefined;
+    this.page = page;
+    this.unanswered = [];
+    this.options.onState('saved');
+  }
+
   /** Whether something written is not kept yet. */
   get isDue(): boolean {
-    return this.waiting !== null || this.running !== null;
+    return this.waiting !== null || this.running !== null || !!this.onRead;
   }
 
   /** Whether something written is not kept, and the last try to keep it did not work. */
   get isStuck(): boolean {
-    return this.waiting !== null && this.trouble !== null;
+    return !!this.onRead || (this.waiting !== null && this.trouble !== null);
   }
 
   write(doc: PageDoc): void {
+    this.onRead = undefined;
     this.waiting = doc;
     if (missingTitle(doc)) {
       clearTimeout(this.timer);
@@ -71,6 +101,13 @@ export class Saver {
   async flush(): Promise<boolean> {
     clearTimeout(this.timer);
     await this.running;
+    // With no new typing, check the restore without writing the old words back.
+    if (this.onRead && this.page) {
+      const read = await this.options.calls.read(this.page.id);
+      if (read.ok) {
+        this.onRead?.(read.data);
+      }
+    }
     if (this.waiting) {
       this.running = this.run().finally(() => (this.running = null));
       await this.running;
@@ -101,6 +138,7 @@ export class Saver {
 
   /** What is still waiting is not wanted, such as when what someone else saved is. */
   drop(): void {
+    this.onRead = undefined;
     clearTimeout(this.timer);
     this.isDropped = true;
     this.waiting = null;
@@ -179,7 +217,7 @@ export class Saver {
     if (answer.ok) {
       this.unanswered = [];
     } else if (answer.passes) {
-      this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+      this.rememberUnanswered(doc);
     }
     return answer;
   }

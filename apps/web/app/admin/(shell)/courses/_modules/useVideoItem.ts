@@ -1,7 +1,7 @@
 'use client';
 
 import type { CreateVideoUploadBody, VideoUpload } from '@open-lms/contracts';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { CompletedUpload } from '../../../../_api/course-shape';
 import type { StoredItem } from '../_package/send';
 import { openUploads, startUpload, type Answer } from '../_upload/api';
@@ -9,7 +9,7 @@ import type { DeskState, UploadDesk } from '../_upload/desk';
 import { isSamePlace, type VideoPlace } from '../_upload/place';
 import { canBeFileOf, uploadOf } from '../_upload/same-file';
 import { useDesk } from '../_upload/useDesk';
-import { VIDEO_WORDS } from './editor-copy';
+import { EDITOR_COPY, VIDEO_WORDS } from './editor-copy';
 import type { PackageHost, Place } from './usePackageItem';
 
 export interface VideoItemOptions {
@@ -28,6 +28,8 @@ export interface VideoItemOptions {
 export interface VideoItem {
   desk: UploadDesk;
   state: DeskState;
+  /** What happens before the file is sent and who sees it then, as far as is known by now. */
+  note: string | null;
   cancel: (uploadId: string) => Promise<void>;
   /** On closing: shows on the page what was left open here, or is no longer. */
   settle: () => void;
@@ -96,6 +98,12 @@ export function useVideoItem(options: VideoItemOptions): VideoItem {
   useEffect(() => {
     latest.current = options;
   });
+  const { isLive, note } = options.host;
+  // The same one until that changes: a new one would tell the desk that the page read a draft again.
+  const course = useMemo(
+    () => (isLive === undefined ? undefined : { published: isLive }),
+    [isLive],
+  );
   const { desk, state } = useDesk(
     {
       start: (body, file, open) => startIn(latest.current, body, file, open),
@@ -103,6 +111,7 @@ export function useVideoItem(options: VideoItemOptions): VideoItem {
       words: VIDEO_WORDS,
     },
     options.only ? [options.only] : [],
+    course,
   );
   const hasCancelled = useRef(false);
   const { stage } = state;
@@ -123,5 +132,5 @@ export function useVideoItem(options: VideoItemOptions): VideoItem {
       options.host.refresh();
     }
   };
-  return { desk, state, cancel, settle };
+  return { desk, state, note: state.live ? EDITOR_COPY.uploadLive : note, cancel, settle };
 }

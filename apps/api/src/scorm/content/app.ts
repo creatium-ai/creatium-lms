@@ -1,6 +1,7 @@
 import express, { type Express, type Request, type RequestHandler } from 'express';
 import { type Database, findScormAttemptId, findScormFile, readOnly } from '@open-lms/db';
 import { mountCmi5 } from '../../cmi5/content/routes.js';
+import { mountCmi5Preview } from '../../cmi5/preview/routes.js';
 import { errorHandler, notFound } from '../../http/error-handler.js';
 import { assignRequestId, type Log } from '../../http/request-context.js';
 import { type SecretBox } from '../../modules/secrets/secret-box.js';
@@ -80,8 +81,10 @@ export function createContentApp(options: ContentAppOptions): Express {
   app.post('/s/:token/session', logSaves, openSession(sessions));
   app.post('/s/:token/commit', logSaves, commitSession(sessions));
   app.get('/s/:token/f/*path', serveFile(options, findScormFile));
-  mountPreview(app, { read: readOnly(() => db), box, settings, store, html, logSaves });
+  const preview = { read: readOnly(() => db), box, settings, store };
+  mountPreview(app, { ...preview, html, logSaves });
   mountCmi5(app, options);
+  mountCmi5Preview(app, { ...preview, log });
   app.use(notFound);
   app.use(errorHandler(log));
   return app;
