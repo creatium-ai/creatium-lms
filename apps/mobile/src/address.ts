@@ -45,12 +45,15 @@ function plainHost(url: URL, authority: string) {
   );
 }
 
+/** The home of a site with one company, as its code says it. */
+const LEARNER = '/learner';
+
 export function setupAddress(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048 || /[?#@]/.test(value)) {
     return null;
   }
   const parts = /^https:\/\/([^/]+)(.*)$/i.exec(value);
-  if (!parts || (parts[2].length > 1 && !companySlug(parts[2]))) {
+  if (!parts || (parts[2].length > 1 && parts[2] !== LEARNER && !companySlug(parts[2]))) {
     return null;
   }
   const url = webUrl(value);

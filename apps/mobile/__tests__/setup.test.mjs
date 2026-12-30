@@ -103,6 +103,15 @@ test('setup and restore accept only LMS homes', () => {
   }
 });
 
+test('the learner page of a site with one company is a home of its own', () => {
+  const learner = 'https://learn.example/learner';
+  assert.equal(scanAddress(learner), learner);
+  assert.equal(restoreSite(JSON.stringify({ address: learner })).address, learner);
+  for (const path of ['/', '/courses', '?a=1']) {
+    assert.equal(scanAddress(learner + path), null, path);
+  }
+});
+
 test('camera accepts a strict invite or HTTPS home, launch only accepts an invite', () => {
   assert.equal(scanAddress(home), home);
   assert.equal(scanAddress(invite(home)), home);
