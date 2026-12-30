@@ -196,6 +196,43 @@ describe('enrolling people', () => {
     expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p1'], undefined);
   });
 
+  it('does not resend an uncertain dated enrollment when another person can be retried', async () => {
+    vi.mocked(enrolRoundAction).mockImplementationOnce(async () => {
+      return [{ userId: 'p2', outcome: 'deactivated' }];
+    });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    const retry = await dialog.findByRole('button', { name: 'Try again' });
+    expect(dialog.getByText(/Grace Mbeki:.*Check the learners list/i)).toBeTruthy();
+    expect(dialog.getByText(/1 not confirmed/)).toBeTruthy();
+    vi.mocked(enrolRoundAction).mockResolvedValueOnce([{ userId: 'p2', outcome: 'enrolled' }]);
+    fireEvent.click(retry);
+    await dialog.findByText(/1 enrolled\. 1 not confirmed/);
+    expect(enrolRoundAction).toHaveBeenCalledTimes(2);
+    expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p2'], {
+      kind: 'fixed',
+      at: '2999-01-12T23:59:59.000Z',
+    });
+  });
+
+  it.each([true, false])('asks for review after a lost reply (dated: %s)', async (dated) => {
+    vi.mocked(enrolRoundAction).mockRejectedValueOnce(new Error('Connection lost'));
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));
+    if (dated) {
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+      fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    }
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 1 person' }));
+    await dialog.findByText(/Grace Mbeki:.*Check the learners list/i);
+    expect(dialog.getByText('Enrollment not confirmed.')).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(enrolRoundAction).toHaveBeenCalledOnce();
+  });
+
   it('never chooses people of an earlier search after a search failed', async () => {
     vi.mocked(searchPeopleAction).mockResolvedValueOnce({
       kind: 'people',

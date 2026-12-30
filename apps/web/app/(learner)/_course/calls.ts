@@ -61,6 +61,10 @@ export interface LessonCalls {
   noteOn?: (place: Place) => ReactNode;
   /** In place of the usual words of a message. */
   words?: Partial<Record<MessageKind, string>>;
+  /** In place of what the players say, by their usual words. */
+  instead?: ReadonlyMap<string, string>;
+  /** Hears that the person closed a package. */
+  closed?: (lesson: Playable['course']) => void;
 }
 
 /** Of a learner, in a course of their own. */

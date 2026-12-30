@@ -17,7 +17,7 @@ afterAll(() => t.close());
 
 it('gives each kind a turn in a company even when the other has waited longer', async () => {
   const organisationId = await seedOrganisation(t.db);
-  const kinds = ['course_assigned', 'course_due'];
+  const kinds = ['course_assigned', 'course_due', 'team_late'];
   for (const kind of kinds) {
     const sendAt = new Date(kind === 'course_due' ? 0 : 1);
     for (let n = 0; n < 2; n += 1) {
@@ -30,9 +30,11 @@ it('gives each kind a turn in a company even when the other has waited longer', 
   try {
     random.mockReturnValue(0.1);
     const first = await take();
-    random.mockReturnValue(0.9);
+    random.mockReturnValue(0.4);
     const second = await take();
-    expect([first?.kind, second?.kind].sort()).toEqual(kinds);
+    random.mockReturnValue(0.9);
+    const third = await take();
+    expect([first?.kind, second?.kind, third?.kind].sort()).toEqual(kinds);
   } finally {
     random.mockRestore();
   }

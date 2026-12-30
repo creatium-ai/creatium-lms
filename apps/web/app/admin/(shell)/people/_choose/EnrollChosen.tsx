@@ -29,6 +29,7 @@ export function EnrollChosen({ chosen, onClose }: ChosenDialogProps): JSX.Elemen
       ids,
       (round) => enrolRoundAction(id, round, sent),
       onProgress,
+      sent !== undefined,
     );
     return results && enrolledAnswers(results);
   });

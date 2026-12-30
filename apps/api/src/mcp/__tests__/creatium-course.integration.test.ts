@@ -200,6 +200,17 @@ describe('asking for a course', () => {
     expect(sent('/lessons')).toHaveLength(1);
   });
 
+  it('takes the newest description while the course is being made', async () => {
+    const { use, sent, work, drafts } = await world();
+    await use('create_creatium_course', { ...ASKED, description: 'Old words' });
+    await use('create_creatium_course', { ...ASKED, description: 'New words' });
+    // Not saying it again is no wish to take it away.
+    await use('create_creatium_course', ASKED);
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await drafts()).toMatchObject([{ title: 'Ladders', description: 'New words' }]);
+  });
+
   it('stops at three at once for one organization', async () => {
     const { use, sent } = await world();
     for (const title of ['A', 'B', 'C']) {
@@ -558,6 +569,23 @@ describe('following a course', () => {
       expect(await drafts()).toMatchObject([{ title: 'Ladders at work', kind: 'scorm' }]);
     });
 
+    it('takes the newest description into a draft that nobody touched', async () => {
+      const { use, work, drafts, draft } = await waiting();
+      await use('create_creatium_course', { ...ASKED, description: 'New words' });
+      await work();
+      expect(await drafts()).toMatchObject([
+        { id: draft.id, description: 'New words', kind: 'scorm' },
+      ]);
+    });
+
+    it('leaves the description of a draft that somebody worked on', async () => {
+      const { use, work, drafts, edit } = await waiting();
+      await edit({ description: 'By hand' });
+      await use('create_creatium_course', { ...ASKED, description: 'New words' });
+      await work();
+      expect(await drafts()).toMatchObject([{ description: 'By hand', kind: 'scorm' }]);
+    });
+
     it('deletes the draft on giving up only when nobody touched it', async () => {
       const { answers, work, drafts, rows, edit } = await waiting();
       await edit({ title: 'Ladders at work' });
@@ -646,6 +674,17 @@ describe('starting from a course that Creatium made', () => {
     await remix();
     await remix();
     expect(sent('/lessons/lesson-1/remix')).toHaveLength(1);
+  });
+
+  it('takes the newest description while the remix is being made', async () => {
+    const { first, use, sent, work, drafts } = await withCourse();
+    const asked = { courseId: first.id, ...CHANGES };
+    await use('remix_creatium_course', { ...asked, description: 'Old words' });
+    await use('remix_creatium_course', { ...asked, description: 'New words' });
+    await work();
+    expect(sent('/lessons/lesson-1/remix')).toHaveLength(1);
+    const made = (await drafts()).find(({ id }) => id !== first.id);
+    expect(made?.description).toBe('New words');
   });
 
   it('says so when the lesson to start from is not in the Creatium account', async () => {

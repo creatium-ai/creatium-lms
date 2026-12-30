@@ -19,6 +19,9 @@ whole organisation, with no due date, a fixed one, or a number of days.
 - **Turning an account off and on again** keeps the start of what the person already had. A path
   assigned while the account was off starts on the day it is turned on.
 
+A path can put a course on a [team manager's weekly list](due-reminders.md#weekly-emails-to-team-managers)
+even when the course has no due date of its own. Learner reminders still need a course due date.
+
 ## Why does somebody have no due date?
 
 Someone who joins after a fixed due date has passed gets no due date from that assignment, because

@@ -49,11 +49,13 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
 - **The lesson also gets a link at Creatium that anyone who has it can open.** Creatium makes a SCORM
   package only of a published lesson. Do not put confidential material in one.
 - **Learners play it from Creatium.** The package opens the lesson there, so their browser has to
-  reach Creatium.
+  reach Creatium. The preview of a course plays it from there too, and Creatium may keep a record.
 - **Change the key when no course is being made.** A course that is being made waits for a key of the
   same Creatium user. With another user's key it cannot be fetched, but its lesson stays in Creatium.
 - **Spoken practice works.** The browser asks the learner before it lets a lesson use the microphone.
   Only lessons fetched from Creatium may ask: a package that somebody uploads never can.
+- **Asking for the same again** while a course is being made does not make, or charge for, a second
+  one. A new description is taken over, unless somebody has already worked on the draft.
 - Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
   that Creatium did finish stays in your Creatium account.
 

@@ -23,6 +23,7 @@ import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
+import { saveOwnValues, withoutOwnValues } from './own-values.ts';
 import { newAdmin, seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
@@ -212,6 +213,29 @@ async function list(call: Call): Promise<Answer> {
 }
 
 const MANAGE: Permission = 'people.manage';
+
+/** The name, the email and the values of the company's own fields, all of it or nothing. */
+function change(call: Call, id: string): Answer {
+  const { rest, own } = withoutOwnValues(call.body);
+  const person = call.state.people.find((candidate) => candidate.id === id);
+  const before = person && structuredClone(person);
+  const save = (given: { email?: string; displayName?: string }): Answer =>
+    answerOf(updatePerson(sceneOf(call, MANAGE), id, given));
+  const isOnlyOwn = own.ownFields !== undefined && Object.keys(rest).length === 0;
+  const saved = isOnlyOwn
+    ? save({})
+    : unlessMoved(person, rest, (sent) => withBody(readChanges(sent), save));
+  if (saved.status !== 200) {
+    return saved;
+  }
+  const refused = saveOwnValues(call.state, id, own);
+  if (refused) {
+    Object.assign(person ?? {}, before);
+    return refused;
+  }
+  return { status: 200, body: { ...(saved.body as Person), ...ownValuesOf(call, id) } };
+}
+
 const READ: Permission = 'people.read';
 const MANAGE_ROLES: Permission = 'roles.manage';
 const ONE = String.raw`\/people\/([^/]+)`;
@@ -248,17 +272,7 @@ const ROUTES: Route[] = [
     method: 'PATCH',
     pattern: new RegExp(`^${ONE}$`),
     access: MANAGE,
-    run: (call, parts) =>
-      withId(parts, (id) =>
-        unlessMoved(
-          call.state.people.find((person) => person.id === id),
-          call.body,
-          (sent) =>
-            withBody(readChanges(sent), (given) =>
-              answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
-            ),
-        ),
-      ),
+    run: (call, parts) => withId(parts, (id) => change(call, id)),
   },
   {
     method: 'POST',

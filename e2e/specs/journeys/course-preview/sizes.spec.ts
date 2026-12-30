@@ -76,6 +76,25 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
   });
 }
 
+test('studio leaves room for a package on a phone on its side', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const learner = new LearnerModulesPage(page);
+  await pickTheme(request, await signInAs('it-admin'), 'studio');
+  await signInAs('author');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await learner.open(LOCKED);
+  await learner.start('Start the lesson');
+  await learner.inLesson('Finish the lesson').click();
+  await expect(learner.main.getByText(/^You have finished in the lesson\./)).toBeVisible();
+  const note = learner.main.getByText(NOTHING_SAVED, { exact: true });
+  await expectLevel(page, note, learner.link('Back to the course'));
+  const lesson = await learner.main.locator('iframe').boundingBox();
+  expect(lesson!.height, 'height of the package').toBeGreaterThanOrEqual(100);
+});
+
 test('the buttons of a course stay in one row beside its picture', async ({ page, signInAs }) => {
   await signInAs('author');
   await page.goto(`/admin/courses/${COURSES.divided}`);

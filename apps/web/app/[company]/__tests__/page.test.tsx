@@ -1,7 +1,7 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../test/next-navigation';
-import { signedInAs } from '../../../test/me';
+import { managerOfATeam, signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { COMPANY, send, VERSION } from './company-fixture';
 import { TabIcon } from '../../_brand/TabIcon';
@@ -17,7 +17,8 @@ const redirect = 'NEXT_REDIRECT /north-1';
 const missing = 'This page does not exist';
 const heading = 'heading';
 const button = 'button';
-const page = (company = slug) => CompanyPage({ params: Promise.resolve({ company }) });
+const page = (company = slug, to?: string) =>
+  CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
 
 const unknownCompany = () =>
   send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
@@ -157,6 +158,32 @@ describe('company sign-in redirects and access', () => {
   it('sends an admin to the admin area', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
     await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
+  });
+
+  it('keeps the manager link through sign-in, then checks the team manager’s company', async () => {
+    const link = '/north-1?to=analytics';
+    window.history.replaceState(null, '', link);
+    try {
+      await act(async () => {
+        renderInTheme(await page(slug, 'analytics'));
+      });
+      for (const name of ['Continue', 'SSO']) {
+        const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
+        fireEvent.submit(form!);
+        expect(new FormData(form!).get('returnTo')).toBe(link);
+      }
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: managerOfATeam() });
+    await expect(page(slug, 'analytics')).rejects.toThrow(
+      /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
+    );
+  });
+
+  it('ignores unknown destinations', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+    await expect(page(slug, '//other.example')).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
   });
 
   it.each([undefined, 'false', '1'])(
