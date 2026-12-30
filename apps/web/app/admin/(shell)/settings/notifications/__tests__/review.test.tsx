@@ -97,6 +97,28 @@ it('keeps the warning after leaving the editor until the list is back', async ()
   expect(await screen.findByText(scheduled.title)).toBeTruthy();
 });
 
+it('hides the old list until the new one is here, also outside the editor', async () => {
+  const answer = Promise.withResolvers<typeof latest>();
+  vi.mocked(listAction).mockReturnValueOnce(answer.promise);
+  await sendDraft(new Error());
+  await userEvent.click(screen.getByRole('link', { name: heading }));
+  expect(screen.queryByText(scheduled.title)).toBeNull();
+  expect(screen.getByText('Loading notifications')).toBeTruthy();
+  answer.resolve(latest);
+  expect(await screen.findByText(scheduled.title)).toBeTruthy();
+});
+
+it('reads the list again when the answer to a cancellation is lost', async () => {
+  vi.mocked(cancelAction).mockRejectedValueOnce(new Error());
+  vi.mocked(listAction).mockResolvedValueOnce({ items: [], nextCursor: null });
+  renderInTheme(<Notifications view={{ ...empty, rows: [scheduled] }} />);
+  await userEvent.click(screen.getByText(scheduled.title));
+  await confirm(cancel);
+  expect(await screen.findByText(/Could not cancel/)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(scheduled.title)).toBeNull());
+  expect(document.activeElement).toBe(button(write));
+});
+
 it('focuses the editor back link when the canceled row disappears', async () => {
   vi.mocked(listAction).mockResolvedValueOnce(latest);
   vi.mocked(cancelAction).mockResolvedValueOnce(true);
@@ -116,7 +138,7 @@ it.each([
   'shows the cancellation result in the editor when it returns %s',
   async (ok, text, kind) => {
     vi.mocked(cancelAction).mockResolvedValueOnce(ok);
-    vi.mocked(listAction).mockResolvedValueOnce(latest);
+    vi.mocked(listAction).mockResolvedValue(latest);
     await sendDraft(new Error());
     await userEvent.click(screen.getByText(scheduled.title));
     await confirm(cancel);
