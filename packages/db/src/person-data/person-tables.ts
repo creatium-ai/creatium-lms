@@ -170,7 +170,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('kind state created_at ended_at'),
     leaves: columns(
       `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
-       failure`,
+       last_delivery failure`,
     ),
     reads: { course: courseTitle(sql`course_id`) },
     whose: own,

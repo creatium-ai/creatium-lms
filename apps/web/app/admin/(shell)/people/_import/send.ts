@@ -57,6 +57,7 @@ export const sender =
   };
 
 const UPDATE = 'updateExisting=true';
+type Keys = Pick<ImportCheckResponse, 'changesKey' | 'columnsKey'>;
 /** Asks what the file would do. With `update`, also to people who are here already. */
 export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
   sender(`/admin-api/people/import/check${update ? `?${UPDATE}` : ''}`, ImportCheckResponse)(
@@ -64,8 +65,11 @@ export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
     signal,
   );
 /** Sends the file again. With the key of the changes the check showed, those are made too. */
-export const sendImport = (bytes: Blob, signal: AbortSignal, changesKey?: string) =>
-  sender(
-    `/admin-api/people/import${changesKey ? `?${UPDATE}&changes=${changesKey}` : ''}`,
-    ImportResponse,
-  )(bytes, signal);
+export const sendImport = (bytes: Blob, signal: AbortSignal, { changesKey, columnsKey }: Keys) => {
+  const asked = [
+    ...(changesKey ? [UPDATE, `changes=${changesKey}`] : []),
+    ...(columnsKey ? [`columns=${columnsKey}`] : []),
+  ];
+  const query = asked.length > 0 ? `?${asked.join('&')}` : '';
+  return sender(`/admin-api/people/import${query}`, ImportResponse)(bytes, signal);
+};

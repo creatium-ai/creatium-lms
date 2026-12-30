@@ -45,6 +45,15 @@ describe('reading a day', () => {
     expect(readDay(typed, 'first')).toBe('bad');
   });
 
+  it('takes the years that whoever reads allows', () => {
+    const years = { first: 1000, last: 9999 };
+    expect(readDay('1 Mar 1998', undefined)).toBe('bad');
+    expect(readDay('1 Mar 1998', undefined, years)).toEqual({ day: '1998-03-01' });
+    expect(readDay('0999-12-31', undefined, years)).toBe('bad');
+    expect(dayPlaceIn(['3/14/1998'])).toBeUndefined();
+    expect(dayPlaceIn(['3/14/1998'], years)).toBe('second');
+  });
+
   it('knows a leap year', () => {
     expect(readDay('2028-02-29', undefined)).toEqual({ day: '2028-02-29' });
     expect(readDay('2027-02-29', undefined)).toBe('bad');

@@ -178,6 +178,12 @@ export const OwnFieldList = z.object({
 });
 export type OwnFieldList = z.infer<typeof OwnFieldList>;
 
+/**
+ * How the file of the lines that were left out names its first two columns. No field of a company
+ * can have such a name, so the import never reads them.
+ */
+export const LEFT_OUT_COLUMNS = ['left out line', 'left out reason'] as const;
+
 // What the LMS keeps about a person by itself, and what a file of people calls it. A second place
 // for one of these would soon say something else than the first.
 const RESERVED: Readonly<Record<OwnFieldAbout, ReadonlySet<string>>> = {
@@ -187,6 +193,7 @@ const RESERVED: Readonly<Record<OwnFieldAbout, ReadonlySet<string>>> = {
     ...['status', 'role', 'roles', 'manager', 'managers'],
     ...['team', 'teams', 'division', 'divisions', 'group', 'groups'],
     ...['job title', 'job titles', 'job role', 'job roles'],
+    ...LEFT_OUT_COLUMNS,
   ]),
 };
 

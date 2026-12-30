@@ -1,20 +1,34 @@
 import { type ImportReason } from '@open-lms/contracts';
-import { type ImportedChange, type PersonHere } from '@open-lms/db';
+import {
+  type ImportedChange,
+  type OwnValueChange,
+  type OwnValueRow,
+  type PersonHere,
+} from '@open-lms/db';
 import { isAdmin, readCells, type Cells, type Known } from './cells.js';
 import { type ImportLine } from './lines.js';
+import { type OwnFault } from './own-cells.js';
 
 /** Only what differs from what they have. A role read here is one they do not hold. */
 function changeOf(
   before: PersonHere,
   { displayName, role, unitId }: Cells,
+  ownFields: readonly OwnValueChange[],
 ): ImportedChange | undefined {
   const change: Omit<ImportedChange, 'before'> = {
     ...(displayName !== null && { displayName }),
     ...(role && { role }),
     ...(unitId && !before.unitIds.includes(unitId) && { unitId }),
+    ...(ownFields.length > 0 && { ownFields }),
   };
   return Object.keys(change).length > 0 ? { before, ...change } : undefined;
 }
+
+/** The values that are not what they have, each with what they have. */
+const newValues = (id: string, values: readonly OwnValueRow[], { ownValues }: Known) =>
+  values
+    .map((given): OwnValueChange => ({ ...given, was: ownValues.get(id)?.get(given.id) ?? null }))
+    .filter(({ value, was }) => value !== was);
 
 /** Why a file does not make this change, though a person may still be able to by hand. */
 function refusal(change: ImportedChange, known: Known): ImportReason | undefined {
@@ -45,7 +59,7 @@ export function judgeHere(
   line: ImportLine,
   before: PersonHere,
   known: Known,
-): ImportedChange | ImportReason | undefined {
+): ImportedChange | ImportReason | OwnFault | undefined {
   // Also when nothing would change: whoever sent the file takes them to be back.
   if (before.status === 'deactivated') {
     return 'deactivated';
@@ -54,6 +68,10 @@ export function judgeHere(
   if (typeof cells === 'string') {
     return cells;
   }
-  const change = changeOf(before, cells);
+  const own = known.ownCells(line);
+  if ('reason' in own) {
+    return own;
+  }
+  const change = changeOf(before, cells, newValues(before.id, own.values, known));
   return change && (refusal(change, known) ?? change);
 }

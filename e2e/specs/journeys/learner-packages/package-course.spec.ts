@@ -119,7 +119,7 @@ test.describe('a course that is a package', () => {
     await expect(learner.completed).toBeVisible();
   });
 
-  test('cmi5 in a tab of its own: completed by the time the learner is back', async ({
+  test('cmi5 in a tab of its own: reopens an unfinished lesson and shows completion', async ({
     page,
     signInAs,
   }) => {
@@ -137,9 +137,26 @@ test.describe('a course that is a package', () => {
     const tab = await opening;
     await expect(learner.message('The course is open in another tab')).toBeVisible();
     await expect(link).toHaveCount(0);
-    await tab.getByRole('button', { name: 'Finish the lesson' }).click();
-    await expect(tab.getByRole('status')).toHaveText('Page 11 of 11');
+    const saved = tab.waitForResponse(
+      (response) => response.request().method() === 'POST' && /\/save$/.test(response.url()),
+    );
+    await tab.getByRole('button', { name: 'Read on and save' }).click();
+    expect((await saved).ok()).toBe(true);
+    const original = new URL(tab.url()).pathname;
+    expect(original).toMatch(/^\/__packages\/[^/]+\/cmi5$/);
     await tab.close();
+
+    await learner.button('Open it again').click();
+    const reopening = page.waitForEvent('popup');
+    await link.click();
+    const resumed = await reopening;
+    await expect(resumed.getByRole('status')).toHaveText('Page 2 of 11');
+    const reopened = new URL(resumed.url()).pathname;
+    expect(reopened).toMatch(/^\/__packages\/[^/]+\/cmi5$/);
+    expect(reopened).not.toBe(original);
+    await resumed.getByRole('button', { name: 'Finish the lesson' }).click();
+    await expect(resumed.getByRole('status')).toHaveText('Page 11 of 11');
+    await resumed.close();
     await learner.comeBack();
     await expect(learner.completed).toBeVisible();
     await expectNoA11yViolations(page);

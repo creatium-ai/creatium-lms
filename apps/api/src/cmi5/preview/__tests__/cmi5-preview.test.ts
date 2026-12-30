@@ -155,6 +155,48 @@ describe('a cmi5 lesson in the preview', () => {
     expect((await au.send('get', STATE, { query: other })).status).toBe(403);
   });
 
+  it('refuses a write that a learner’s first launch refuses, and takes the others', async () => {
+    const at = await seat(w);
+    const wrong = { languagePreference: 'en', audioPreference: 'loud' };
+    const right = { ...wrong, audioPreference: 'off' };
+    const seen = { 'if-match': `"${'0'.repeat(40)}"` };
+    const isNew = { 'if-none-match': '*' };
+    const answersTo = async (au: Au) => {
+      const preferences = au.profile('cmi5LearnerPreferences');
+      const query = au.state('bookmark');
+      const writes = [
+        au.send('put', PROFILE, { query: preferences, body: wrong }),
+        au.send('post', PROFILE, { query: preferences, body: { audioPreference: 'on' } }),
+        au.send('put', STATE, { query, body: {}, headers: seen }),
+        au.send('post', STATE, { query, body: {}, headers: seen }),
+        au.send('delete', STATE, { query, headers: seen }),
+        au.send('put', STATE, { query: au.state('LMS.LaunchData'), body: {}, headers: isNew }),
+        au.send('delete', STATE, { query: au.state('LMS.LaunchData') }),
+        au.send('delete', STATE, { query }),
+        au.send('post', STATE, { query: au.state('text'), body: 'page 3', headers: asText }),
+        au.send('put', STATE, { query, body: {}, headers: isNew }),
+        au.send('put', PROFILE, { query: preferences, body: right }),
+      ];
+      const answers = [];
+      for (const write of writes) {
+        const { status, body } = await write;
+        answers.push(status === 204 ? status : [status, codeOf({ body })]);
+      }
+      return answers;
+    };
+    const before = await everyRow(w);
+    const inPreview = await answersTo(await startOn(w, await preview(at.courseId)));
+
+    expect(changedIn(before, await everyRow(w))).toEqual([]);
+    expect(inPreview).toEqual([
+      ...[400, 400].map((status) => [status, 'validation_failed']),
+      ...[412, 412, 412].map((status) => [status, 'precondition_failed']),
+      ...[403, 403].map((status) => [status, 'forbidden']),
+      ...[204, 204, 204, 204],
+    ]);
+    expect(inPreview).toEqual(await answersTo(await start(w, at)));
+  });
+
   it('tells content on a site of its own where its records go, and not where files are', async () => {
     const opened = await preview(await draft({ url: 'https://elsewhere.example.org/lesson' }));
     expect(opened.url.origin).toBe('https://elsewhere.example.org');
@@ -242,4 +284,66 @@ it('is over at once when the right to change courses is taken away', async () =>
   expect((await askToken(w, opened)).body).toMatchObject({ 'error-code': '1' });
   const refused = await au.send('put', STATE, { query, body: 'x', headers: asText });
   expect([refused.status, codeOf(refused)]).toEqual([401, 'unauthenticated']);
+});
+
+it('keeps the author’s active learner bookmark and result separate from preview', async () => {
+  const courseId = await draft({ attributes: 'moveOn="CompletedAndPassed"' });
+  expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const learner = w.author;
+  await w.db.insert(schema.enrolments).values({
+    organisationId: w.org,
+    userId: learner.id,
+    courseId,
+  });
+  const manager = await w.actor(['admin']);
+  const progress = async () => {
+    const outline = await learner.call('get', `/me/courses/${courseId}/outline`);
+    const report = await manager.call('get', `/progress/courses/${courseId}/learners`);
+    expect([outline.status, report.status]).toEqual([200, 200]);
+    const { state, attempt, itemCounts, completedAt } = MyOutline.parse(outline.body);
+    return { state, attempt, itemCounts, completedAt, rows: report.body.items };
+  };
+  const active = await start(w, { courseId, learner });
+  expect((await active.post(active.says('initialized'))).status).toBe(200);
+  const bookmark = (au: Au) => ({ query: au.state('bookmark'), headers: asText });
+  const save = (au: Au, body: string) => au.send('put', STATE, { ...bookmark(au), body });
+  const read = (au: Au) => au.send('get', STATE, bookmark(au));
+  expect((await save(active, 'Learner page 3')).status).toBe(204);
+  const before = await progress();
+  expect(before).toMatchObject({ state: 'in_progress', completedAt: null });
+  expect(before.rows).toMatchObject([{ userId: learner.id, completedAt: null, scores: [] }]);
+  const rows = await everyRow(w);
+
+  const showing = await startOn(w, await preview(courseId));
+  expect(showing.opened.attemptId).not.toBe(active.opened.attemptId);
+  expect((await read(showing)).status).toBe(404);
+  expect((await save(showing, 'Preview page 7')).status).toBe(204);
+  const finish = (au: Au, scaled: number) =>
+    au.post(
+      au.says('completed', COMPLETED),
+      au.says('passed', { ...TIMED, success: true, score: { scaled } }),
+      au.says('terminated', TIMED),
+    );
+  expect((await showing.post(showing.says('initialized'))).status).toBe(200);
+  expect((await finish(showing, 0.99)).status).toBe(200);
+  expect((await read(await startOn(w, await preview(courseId)))).status).toBe(404);
+
+  const learnerState = await read(active);
+  expect(learnerState.status).toBe(200);
+  expect(learnerState.text).toBe('Learner page 3');
+  const afterPreview = await everyRow(w);
+  expect(changedIn(rows, afterPreview)).toEqual([]);
+  expect(await progress()).toEqual(before);
+  expect(changedIn(afterPreview, await everyRow(w))).toEqual([]);
+
+  const finished = await finish(active, 0.91);
+  expect(finished.status, finished.status === 400 ? codeOf(finished) : undefined).toBe(200);
+  const after = await progress();
+  expect(after.rows).toMatchObject([
+    {
+      userId: learner.id,
+      completedAt: expect.any(String),
+      scores: [{ scaled: 0.91, final: true }],
+    },
+  ]);
 });

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +80,26 @@ describe('passing the file of a lesson on to the API', () => {
       'content-type': 'application/octet-stream',
       'content-length': String(LARGE),
     });
+  });
+
+  it('forwards a validated upload key while preserving the file stream', async () => {
+    const key = randomUUID();
+    const file = upload(CHUNK, '?fileName=Safety+%26+training.pdf&key=' + key);
+    const { seen, context } = await api(file.given);
+    expect(await forwardLessonFile(file.request, context)).toMatchObject({ ok: true });
+    expect(seen.url).toBe('/lesson-files?fileName=Safety+%26+training.pdf&key=' + key);
+    expect(seen.bytes).toBe(CHUNK);
+  });
+
+  it('refuses an invalid upload key before sending any bytes', async () => {
+    const file = upload(CHUNK, '?fileName=Safety.pdf&key=not-a-uuid');
+    const { seen, context } = await api(file.given);
+    expect(await forwardLessonFile(file.request, context)).toMatchObject({
+      ok: false,
+      failure: { code: 'validation_failed', status: 400, paths: ['query.key'] },
+    });
+    expect(seen.url).toBe('');
+    expect(seen.bytes).toBe(0);
   });
 
   it('gives the code of a refusal, and none of its text', async () => {
