@@ -46,7 +46,12 @@ const REASONS: Readonly<Record<AssignFileReason, string>> = {
   end_passed: 'The day access ends has passed. Write a later day, or leave it empty.',
   due_after_end: 'The due date is after the day access ends. Write an earlier due date.',
 };
-export const reasonText = ({ reason, otherLine }: AssignFileRow): string => {
+const endsAlready = (day: string): string =>
+  `Their access already ends on ${readableDate(day)}, before this due date. Write an earlier one, or first change that day on the People tab of the course.`;
+export const reasonText = ({ reason, otherLine, endsNow }: AssignFileRow): string => {
+  if (endsNow) {
+    return endsAlready(endsNow);
+  }
   if (reason === 'duplicate' && otherLine) {
     const other = lineLabel(otherLine).toLowerCase();
     return `This person and course are on ${other} too. Only ${other} counts, so you can delete this one.`;
@@ -65,8 +70,10 @@ const ABOUT_DATES: Readonly<Partial<Record<AssignFileReason, readonly ('due' | '
 };
 const DATE_NAMES = { due: 'due date', ends: 'access ends' } as const;
 /** The dates that stop a line, as they were typed, to find the cell by. Empty for another reason. */
-export function typedDatesText({ reason, typed }: AssignFileRow): string {
-  const dates = ((reason && ABOUT_DATES[reason]) ?? [])
+export function typedDatesText({ reason, typed, endsNow }: AssignFileRow): string {
+  // The end in the file is not the one that is in the way then.
+  const about = endsNow ? (['due'] as const) : ((reason && ABOUT_DATES[reason]) ?? []);
+  const dates = about
     .filter((date) => typed[date] !== '')
     .map((date) => `${DATE_NAMES[date]} ${quoted(typed[date])}`);
   return dates.length > 0 ? `In your file: ${dates.join(', ')}` : '';

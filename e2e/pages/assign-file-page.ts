@@ -41,14 +41,18 @@ export class AssignFilePage {
 
   /**
    * The file a person would pick in the browser's own window. The page starts to react a moment after
-   * the shell around it, and a file that is picked before that is not seen.
+   * the shell around it, and a file that is picked before that is not seen. One that is refused leads
+   * back to where files are chosen, with an alert.
    */
   async choose(lines: readonly string[], name = 'assign.csv'): Promise<void> {
     const buffer = Buffer.from(['email,course,due date,access ends', ...lines].join('\r\n'));
     const input = this.main.locator('input[type="file"]');
     await expect(async () => {
       await input.setInputFiles({ name, mimeType: 'text/csv', buffer }, { timeout: 5_000 });
-      await expect(this.heading('Choose your file')).toHaveCount(0, { timeout: 1_000 });
+      const isSeen = async (): Promise<boolean> =>
+        (await this.heading('Choose your file').count()) === 0 ||
+        (await this.main.getByRole('alert').count()) > 0;
+      await expect.poll(isSeen, { timeout: 1_000 }).toBe(true);
     }).toPass();
   }
 

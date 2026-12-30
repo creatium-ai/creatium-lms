@@ -42,6 +42,12 @@ describe('LineChartCard', () => {
     ]);
   });
 
+  it('cuts a surface that is still as wide as the card was before', () => {
+    const { container } = renderMaker(card());
+    const surface = container.querySelector('.recharts-wrapper')!;
+    expect(getComputedStyle(surface.parentElement!).overflowX).toBe('clip');
+  });
+
   it('dashes a line, and its legend, when its colour looks like the one before', () => {
     const [first, second] = MINUTES_SERIES;
     const series = [

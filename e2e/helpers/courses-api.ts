@@ -105,6 +105,19 @@ export async function redateElsewhere(
   expect(response.ok(), 'mock API saved the due date').toBe(true);
 }
 
+/** Someone else sets the day a person's access to a course ends, where none was set. */
+export async function endAccessElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, person, endsAt }: { course: string; person: string; endsAt: string },
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/courses/${course}/enrolments/${person}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { endsAt, endsAtWas: null },
+  });
+  expect(response.ok(), 'mock API saved the end').toBe(true);
+}
+
 /** Someone else marks a course as completed for a person, whatever is there. */
 export async function markElsewhere(
   request: APIRequestContext,

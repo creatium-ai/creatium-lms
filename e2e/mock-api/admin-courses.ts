@@ -678,7 +678,10 @@ const fileCall = (call: Call): FileCall => ({
   courseEmails: false,
   people: peopleNow(call.token),
   courses: call.state.courses,
-  rowOf: (course, userId) => rowOf(call, course, userId),
+  rowOf: (course, userId) => {
+    const row = rowOf(call, course, userId);
+    return row && shown(call, row);
+  },
 });
 
 /** Null when the answer is to be lost: the courses are assigned all the same. */
