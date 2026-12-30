@@ -68,6 +68,17 @@ it('counts half an hour from the first save, keeping the last words of each writ
   });
 });
 
+it('can keep the last words of the same session when replacing a draft', async () => {
+  await save(1);
+  const target = { id, revision: 2, keepPrevious: true };
+  await savePage(t.db, org, target, words('Published'), writer);
+  const kept = await history();
+  expect(kept).toHaveLength(1);
+  expect(await read(kept[0].id)).toEqual(pageDoc('2'));
+  await save(3);
+  expect(await history()).toEqual(kept);
+});
+
 it('keeps the words when a writer is deleted, without a name', async () => {
   await save(1, other);
   await t.db.delete(users).where(eq(users.id, writer));

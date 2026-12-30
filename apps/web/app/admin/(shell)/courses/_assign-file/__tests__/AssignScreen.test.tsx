@@ -69,6 +69,11 @@ function choose(text = 'email,course\nana@example.com,Fire safety'): void {
 }
 const heading = (name: string) => screen.findByRole('heading', { name });
 const button = (name: string) => screen.getByRole('button', { name });
+/** The page focuses this heading, and may refresh, only just after it shows. */
+async function savedAs(name: string): Promise<void> {
+  const title = await heading(name);
+  await waitFor(() => expect(document.activeElement).toBe(title));
+}
 /** The list with this title, whatever its count. */
 const lines = (title: string) =>
   within(screen.getByRole('list', { name: (name) => name.replace(/ \(.*\)$/, '') === title }))
@@ -211,6 +216,17 @@ describe('what the check says', () => {
     expect(ofTheFile).toContain('access ends \u201c2027-12-31\u201d');
   });
 
+  it('asks for no earlier due date when their access has ended', async () => {
+    const typed = { email: 'ana@example.com', course: 'Fire', due: '2027-06-01', ends: '' };
+    const ended = { endsNow: '2026-03-01', notes: ['access_ended' as const] };
+    const refused = { outcome: 'refused', reason: 'due_after_end', typed } as const;
+    await checked(checkOf([row(2, { ...refused, ...ended })]));
+    const [line] = lines(C.REFUSED_TITLE);
+    expect(line).toContain('Their access ended on 1 Mar 2026');
+    expect(line).toContain('People tab');
+    expect(line).not.toContain('earlier');
+  });
+
   it('says nothing of the dates when something else is wrong with the line', async () => {
     const typed = { email: 'x@example.com', course: 'Fire safety', due: '2027-03-04', ends: '' };
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'unknown_person', typed })]));
@@ -331,7 +347,7 @@ it('keeps what is typed on a page that is older than the LMS: it does not read t
   try {
     await checked(checkOf([row(2)]));
     fireEvent.click(button('Save 1 assignment'));
-    await heading('1 assignment saved');
+    await savedAs('1 assignment saved');
     expect(router.refresh).not.toHaveBeenCalled();
   } finally {
     forgetOldPage();
@@ -350,8 +366,7 @@ describe('saving', () => {
       press.click();
       press.click();
     });
-    const done = await heading('1 assignment saved');
-    expect(document.activeElement).toBe(done);
+    await savedAs('1 assignment saved');
     expect(screen.getByText('2 were assigned already. 1 line left out.')).toBeTruthy();
     expect(sendAssign).toHaveBeenCalledTimes(1);
     expect(vi.mocked(sendAssign).mock.calls[0]?.[1]).toBe(SEEN);

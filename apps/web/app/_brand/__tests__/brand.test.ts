@@ -157,6 +157,23 @@ describe('a look', () => {
     expect(toHsl(gray).s).toBeLessThan(0.1);
   });
 
+  it.each([
+    ['#7B2CBF', '#000000', '#FFFFFF', '#FFFFFF'],
+    ['#B3202E', '#1B1B22', '#FFFFFF', '#FFFFFF'],
+    ['#2563C9', '#F2B01E', undefined, undefined],
+    ['#1F7A5C', '#C9D645', undefined, undefined],
+    ['#1070D8', '#161618', undefined, '#FFFFFF'],
+  ])('on a card in %s with %s: a gray button is white, %s, and a gray ring, %s', (...row) => {
+    const [main, accent, white, ring] = row;
+    const style = learnerStyle(own([main, accent]));
+    expect(style['--go-on-teal']).toBe(white);
+    expect(style['--done-on-teal']).toBe(ring);
+    const button = white ?? style['--gold-on-teal']!;
+    const words = style['--on-go-on-teal'] ?? style['--on-gold-on-teal']!;
+    expect(contrastRatio(button, style['--teal-mid']!)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(words, button)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('gives the menu and buttons the main color, darkened only when it is too pale', () => {
     const { rail, action } = paletteOf(own(['#7A1F2B', '#C2410C']));
     expect([rail, action]).toEqual(['#7A1F2B', '#7A1F2B']);

@@ -52,7 +52,7 @@ export const THEME_LINES: Readonly<Record<LearnerThemeId, string>> = {
 /** What each picture is called, beside it. */
 export const PICTURE_NAMES = {
   signIn: 'Sign-in page',
-  background: 'Learner home',
+  background: 'Background',
   adminHome: 'Admin home',
 } as const;
 

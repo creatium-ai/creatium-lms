@@ -26,6 +26,7 @@ const FIELDS = [
   field(3, 'Start date', { kind: 'date', managersSee: true }),
   field(4, 'Weekly hours', { kind: 'number' }),
 ];
+const TAKEN = 'E-7';
 const LONG_NAME = 'Name of the person to call when something happens at work 12';
 const LONG_VALUE = 'Donaudampfschifffahrtsgesellschaft'.repeat(6).slice(0, 200);
 
@@ -35,6 +36,7 @@ const setFields = (request: APIRequestContext, token: string, fields = FIELDS) =
     op: 'ownFields',
     fields,
     values: {
+      [FIXTURES.invited]: [{ id: id(1), value: TAKEN }],
       [FIXTURES.plain]: [
         { id: id(1), value: '00123' },
         { id: id(2), value: LISBON.id },
@@ -88,4 +90,62 @@ test('a manager sees only the fields that an admin opened to them', async ({
   await people.openPerson(FIXTURES.plain);
   await expect(people.section('Details').getByRole('term')).toHaveText(['Office', 'Start date']);
   await expect(people.main.getByText(/Employee number|Weekly hours|Empty/)).toHaveCount(0);
+});
+
+test('an admin changes them with the name, in one save', async ({ page, request, signInAs }) => {
+  const people = new PeoplePage(page);
+  const details = people.section('Details');
+  const input = (name: string) => people.main.getByRole('textbox', { name, exact: true });
+  const office = people.main.getByRole('combobox', { name: 'Office' });
+  const token = await signInAs('admin');
+  await setFields(request, token);
+  await people.openPerson(FIXTURES.plain);
+  await people.button('Edit details').click();
+
+  await test.step('the form fits every size, and says who sees what', async () => {
+    await expect(people.main.getByText(/can also see Office and Start date\./)).toBeVisible();
+    await atEverySize(page, async () => {
+      await expect(input('Weekly hours')).toBeVisible();
+    });
+  });
+
+  await test.step('what is no number is refused at its field, before it is sent', async () => {
+    await input('Weekly hours').fill('forty');
+    await people.button('Save').click();
+    await expect(people.main.getByText(/^Enter a number, such as/)).toBeVisible();
+    await expect(input('Weekly hours')).toBeFocused();
+  });
+
+  await test.step('a number somebody else has is refused at its field, and names nobody', async () => {
+    await input('Weekly hours').fill('37.5');
+    await input('Employee number').fill(TAKEN.toLowerCase());
+    await people.button('Save').click();
+    await expect(people.main.getByText(/^Somebody already has this/)).toBeVisible();
+    await expect(input('Employee number')).toBeFocused();
+    await expect(input('Weekly hours')).toHaveValue('37.5');
+  });
+
+  await test.step('all of it is saved together, and shown', async () => {
+    await input('Employee number').fill('E-8');
+    await people.field('Name').fill('Grace M');
+    await office.click();
+    await page.getByRole('option', { name: 'None' }).click();
+    await people.button('Save').click();
+    await expect(people.heading('Grace M')).toBeVisible();
+    await expect(details.getByRole('definition')).toHaveText(['E-8', '3 Mar 2025', '37.5']);
+    await expect(details.getByText('Empty: Office')).toBeVisible();
+    await expect(people.button('Edit details')).toBeFocused();
+  });
+
+  await test.step('what another admin saved first is shown beside what was typed', async () => {
+    await people.button('Edit details').click();
+    await input('Employee number').fill('E-9');
+    await setFields(request, token);
+    await people.button('Save').click();
+    await expect(people.main.getByText('Employee number is now \u201c00123\u201d.')).toBeVisible();
+    await expect(input('Employee number')).toHaveValue('E-9');
+    await expect(office).toContainText('Lisbon');
+    await people.button('Save').click();
+    await expect(details.getByRole('definition')).toHaveText(['E-9', 'Lisbon', '3 Mar 2025']);
+  });
 });

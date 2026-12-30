@@ -19,15 +19,16 @@ export function SendResult({ answers, words, place, chosen }: SendResultProps): 
   const summary = useRef<HTMLParagraphElement>(null);
   const text = summaryOf(answers, words, place);
   useEffect(() => summary.current?.focus(), [text]);
-  const failed = answers.filter(({ kind }) => kind === 'failed');
+  const unfinished = answers.filter(({ kind }) => kind === 'failed' || kind === 'unconfirmed');
+  const label = unfinished.some(({ kind }) => kind === 'unconfirmed') ? C.results : C.failures;
   return (
     <S.Stack>
       <S.Summary ref={summary} tabIndex={-1}>
         {text}
       </S.Summary>
-      {failed.length === 0 ? null : (
-        <S.Reasons aria-label={C.failures}>
-          {failed.map(({ id, why }) => (
+      {unfinished.length === 0 ? null : (
+        <S.Reasons aria-label={label}>
+          {unfinished.map(({ id, why }) => (
             <li key={id}>
               {chosen.get(id)}: {why}
             </li>

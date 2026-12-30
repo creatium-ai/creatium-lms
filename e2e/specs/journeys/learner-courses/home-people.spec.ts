@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { change } from '../../../helpers/learning';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { LearnerPage } from '../../../pages/learner-page';
@@ -72,6 +74,34 @@ test.describe('the home, for each kind of learner', () => {
     await atEverySize(page, () =>
       expect(learner.link(/^Your first day Not started/)).toBeVisible(),
     );
+  });
+
+  test('on a phone a module nobody has started says so, and shows no number', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    await pickTheme(request, await signInAs('it-admin'), 'paper');
+    await signInAs('modules-learner');
+    await page.goto('/learner');
+    const card = page
+      .getByRole('main')
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('link', { name: 'Practice', exact: true }),
+      });
+    const words = card.getByText('Not started', { exact: true });
+    const number = card.getByText('2', { exact: true });
+    for (const width of [360, 390, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(number).toBeHidden();
+      // Words for a screen reader alone are in the page too, but only 1 px wide.
+      expect((await words.boundingBox())!.width).toBeGreaterThan(50);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(words).toBeVisible();
+    await expect(number).toBeVisible();
   });
 
   test('courses that do not load leave the home open, and can be tried again', async ({

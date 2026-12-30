@@ -32,7 +32,7 @@ export async function unpackLibraryPackage(
     );
     return {
       kind,
-      title: launch.title,
+      title: launch.packageTitle || launch.title,
       storagePrefix,
       files: listedFiles(files),
       entries: lessonsIn(launch).map(({ title, launchHref, settings, lessonOrder }) => ({

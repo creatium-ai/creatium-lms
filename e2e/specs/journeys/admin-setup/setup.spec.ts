@@ -30,7 +30,7 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expect(page).toHaveURL('/admin/setup');
   // The server sends the browser on, so Home is never drawn for a moment.
   expect(first?.request().redirectedFrom()?.url()).toMatch(/\/admin$/);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL('/admin');
   const open = page.getByRole('link', { name: 'Open setup' });
   await open.click();
