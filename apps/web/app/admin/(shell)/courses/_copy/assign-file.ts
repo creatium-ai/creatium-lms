@@ -6,7 +6,13 @@ import {
   type ImportFileProblem,
 } from '@open-lms/contracts';
 import { number, TOO_BIG } from '../../people/_copy/import';
-import { ANY_FILE, ANY_PROBLEM, known, UNKNOWN } from '../../people/_copy/import-refusal';
+import {
+  ANY_FILE,
+  ANY_PROBLEM,
+  known,
+  problemText,
+  UNKNOWN,
+} from '../../people/_copy/import-refusal';
 import type { Refused } from '../../people/_import/send';
 
 export {
@@ -197,10 +203,9 @@ const CHANGED_SINCE =
   'Someone or something in this file was changed after the check, so nothing was saved. Check the file again to see what it would do now.';
 
 /** Why a file was not checked or saved, in words of our own. */
-export function refusalText({ code, problems }: Refused): string {
+export function refusalText({ code, problems, line }: Refused): string {
   if (problems.includes(IMPORT_CHANGED_SINCE)) {
     return CHANGED_SINCE;
   }
-  const said = problems.map((problem) => known(PROBLEMS, problem)).find(Boolean);
-  return said ?? known(ANSWERS, code) ?? UNKNOWN;
+  return problemText(PROBLEMS, { problems, line }) ?? known(ANSWERS, code) ?? UNKNOWN;
 }

@@ -89,6 +89,22 @@ afterEach(() => {
 });
 
 describe('choosing a file of assignments', () => {
+  it.each([
+    [12, 'A quote that opens on line 12 is never closed.'],
+    [undefined, 'A quote in it is opened and never closed.'],
+  ])(
+    'says where a quote is opened and never closed, when that is known (%s)',
+    async (line, words) => {
+      vi.mocked(sendCheck).mockResolvedValue({
+        ...refusal('validation_failed', ['file.quotes']),
+        line,
+      });
+      renderInTheme(<AssignScreen />);
+      choose();
+      expect((await screen.findByRole('alert')).textContent).toContain(words);
+    },
+  );
+
   it('says what the file needs and gives an example whose days are still to come', () => {
     renderInTheme(<AssignScreen />);
     expect(screen.getAllByRole('term').map(({ textContent }) => textContent)).toEqual([
@@ -170,6 +186,29 @@ describe('what the check says', () => {
     const typed = { email: 'ana@example.com', course: 'Fire safety', due, ends };
     await checked(checkOf([row(2, { outcome: 'refused', reason, typed })]));
     expect(lines(C.REFUSED_TITLE)[0]).toContain(words);
+  });
+
+  it('names the day their access ends already, when the due date is after that one', async () => {
+    const typed = {
+      email: 'ana@example.com',
+      course: 'Fire',
+      due: '2027-06-01',
+      ends: '2027-12-31',
+    };
+    const reason = 'due_after_end' as const;
+    await checked(
+      checkOf([
+        row(2, { outcome: 'refused', reason, typed, endsNow: '2027-03-01' }),
+        row(3, { outcome: 'refused', reason, typed }),
+      ]),
+    );
+    const [theirs, ofTheFile] = lines(C.REFUSED_TITLE);
+    expect(theirs).toContain('Their access already ends on 1 Mar 2027');
+    expect(theirs).toContain('In your file: due date \u201c2027-06-01\u201d');
+    // Of no use here, and it would look as if nothing was wrong.
+    expect(theirs).not.toContain('2027-12-31');
+    expect(ofTheFile).toContain('The due date is after the day access ends');
+    expect(ofTheFile).toContain('access ends \u201c2027-12-31\u201d');
   });
 
   it('says nothing of the dates when something else is wrong with the line', async () => {
