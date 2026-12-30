@@ -61,8 +61,9 @@ test.describe('the home on a phone', () => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
     await learner.open('/learner');
-    // Next.js can keep a hidden copy outside the main part while the page fills in.
-    await expect(learner.main.getByText('You don’t have any courses yet.')).toBeVisible();
+    const empty = page.getByText('You don’t have any courses yet.', { exact: true });
+    await expect(learner.main.locator(empty)).toBeVisible();
+    await expect(empty.filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Search courses' })).toBeHidden();
   });
 

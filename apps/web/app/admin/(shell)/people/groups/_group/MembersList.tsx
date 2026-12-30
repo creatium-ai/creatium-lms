@@ -110,7 +110,7 @@ export function MembersList(props: MembersListProps): JSX.Element {
   const hrefOf = (asked: NumberedSearch): string => membersHref(group.id, asked);
   const { pending, go } = useListNavigation(state, hrefOf);
   const paging = usePaging(view, go, pending);
-  const removal = useRemoveMember({ group, changes, list: paging.results, shown: view });
+  const removal = useRemoveMember({ group, abilities, changes, list: paging.results, shown: view });
   return (
     <L.ListStack>
       {searchable(view) ? <MemberSearch query={state.q} change={paging.change} /> : null}
