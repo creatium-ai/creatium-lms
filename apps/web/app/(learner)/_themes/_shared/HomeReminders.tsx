@@ -7,14 +7,14 @@ import { useContext, useEffect, useState } from 'react';
 import { nextChange, remindersFor, type Reminder } from '../../_home/due-reminders';
 import { FrameTheme } from '../same-theme';
 
-/** As wide as what stands above it: `.pane` in the `ui.module.css` of each look. */
+/** As wide as the cards above it: `.pane` in Paper's `ui.module.css`. Atlas has the same width. */
 const HOME_WIDTH = 1200;
-const ROOM_WIDTH = 1125;
 
 const Section = styled('section')(({ theme }) => ({
   width: '100%',
   maxWidth: HOME_WIDTH,
-  '&[data-dark]': { maxWidth: ROOM_WIDTH },
+  // The panel of Room is in the middle, and as wide as its cards need.
+  '&[data-dark]': { maxWidth: theme.breakpoints.values.sm },
   alignSelf: 'center',
   marginTop: theme.maker.space.xl,
   '& h2': {
