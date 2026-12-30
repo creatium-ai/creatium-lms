@@ -130,7 +130,7 @@ function Editor(props: EditorProps) {
         open={!!ready}
         title={ready?.retry ? 'Check the list first. Send again?' : ready?.question}
         message={ready?.body.title}
-        confirmLabel="Send"
+        confirmLabel={ready?.body.sendAt ? 'Schedule' : 'Send'}
         loading={fields.disabled}
         onConfirm={confirm}
         onClose={dismiss}

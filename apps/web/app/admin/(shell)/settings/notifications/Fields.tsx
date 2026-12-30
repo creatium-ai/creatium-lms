@@ -180,7 +180,7 @@ function Footer({ draft, set, disabled }: Fields) {
         {draft.linking ? 'Remove link' : 'Link a course'}
       </Button>
       <Button type="submit" disabled={disabled || (draft.kind === group && !draft.group)}>
-        Send
+        {draft.later ? 'Schedule' : 'Send'}
       </Button>
     </S.Buttons>
   );

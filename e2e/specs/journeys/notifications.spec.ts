@@ -21,10 +21,10 @@ async function write(page: Page, title: string): Promise<void> {
   await page.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
 }
 
-async function send(page: Page): Promise<void> {
-  const action = { name: 'Send', exact: true };
+async function send(page: Page, word = 'Send', to = 'to'): Promise<void> {
+  const action = { name: word, exact: true };
   await page.getByRole(MAIN).getByRole(BUTTON, action).click();
-  const prompt = page.getByRole('alertdialog', { name: 'Send to everyone?' });
+  const prompt = page.getByRole('alertdialog', { name: `${word} ${to} everyone?` });
   await prompt.getByRole(BUTTON, action).click();
 }
 
@@ -77,7 +77,7 @@ test('a message for later does not reach a learner, and can be canceled', async 
   await page.getByRole('combobox', { name: 'When' }).click();
   await page.getByRole('option', { name: 'Schedule' }).click();
   await page.getByLabel('Date and time').fill(await localIn(page, 7));
-  await send(page);
+  await send(page, 'Schedule', 'for');
   await expect(page.getByText('Notification scheduled.')).toBeVisible();
 
   await signInAs('learner');

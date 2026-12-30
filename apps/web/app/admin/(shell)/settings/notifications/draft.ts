@@ -109,5 +109,6 @@ export function prepare(draft: Draft): Ready | string {
     }
     body.sendAt = time;
   }
-  return { body, question: `Send to ${target.name}?` };
+  const act = body.sendAt ? 'Schedule for' : 'Send to';
+  return { body, question: `${act} ${target.name}?` };
 }

@@ -27,7 +27,7 @@ it('uses the local wall clock and separates course recipients from the linked co
   const sendAt = new Date(2026, 11, 31, 14, 30).toISOString();
   const values = { ...blank, title, message, later: true, local, course: selected };
   expect(prepare({ ...values, kind: course })).toEqual({
-    question: 'Send to people on Fire safety?',
+    question: 'Schedule for people on Fire safety?',
     body: { title, message, audience: { kind: course, id }, sendAt },
   });
   expect(prepare({ ...values, later: false })).toMatchObject({ body: draft });
