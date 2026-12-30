@@ -67,6 +67,16 @@ it('drops the cached unread row when leaving for the course', async () => {
   expect(navigation.refresh).toHaveBeenCalledOnce();
 });
 
+it('drops the cached unread row when the answer comes after leaving', async () => {
+  const { finish, unmount } = start();
+  fireEvent.click(button(/Open course/));
+  unmount();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  await finish(null);
+  expect(navigation.refresh).toHaveBeenCalledOnce();
+  expect(navigation.push).not.toHaveBeenCalled();
+});
+
 it('ignores a course read that finishes after the refresh', async () => {
   const { refresh, finish } = start();
   fireEvent.click(button(/Fire safety/));

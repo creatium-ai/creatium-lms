@@ -36,7 +36,8 @@ export async function cancelAction(id: unknown) {
     return false;
   }
   const result = await cancelNotification(parsed.data.id);
-  if (result.ok) {
+  // Not found means it went out already, so the list is old then too.
+  if (result.ok || result.kind === 'not_found') {
     revalidatePath(path);
   }
   return result.ok;
