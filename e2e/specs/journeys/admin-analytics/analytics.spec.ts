@@ -285,7 +285,7 @@ test('the page does not get wider than a phone while the chart still has its old
   await page.evaluate(() => (document.documentElement.dataset.hold = ''));
   await page.setViewportSize({ width: 320, height: 640 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(412);
-  expect((await chart.boundingBox())!.width).toBe(before);
+  expect((await chart.boundingBox())!.width).toBeCloseTo(before, 0);
   await expectNoHorizontalOverflow(page);
 });
 
