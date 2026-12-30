@@ -104,7 +104,10 @@ async function whyNotOpened(
   if (isElsewhere || !fitsKinds(item, request.kinds)) {
     return 'wrong_kind';
   }
-  return course.inOrder && (await opensLater(tx, request)) ? 'opens_after' : undefined;
+  return (course.inOrder || item.kind === 'scorm') &&
+    (await opensLater(tx, request, course.inOrder))
+    ? 'opens_after'
+    : undefined;
 }
 
 // The item is said last: someone with no standing learns only what any other launch tells them.
@@ -151,12 +154,13 @@ export async function launchItem(
       refused = 'item_not_found';
       return undefined;
     }
-    // Before anything is written: a lesson refused here leaves the course as not begun.
+    const enrolmentId = await holdEnrolment(tx, request);
+    // The course attempt serialises commits with launches. A negative rule can close as
+    // another lesson finishes, so check it under that lock and undo the write on refusal.
     refused = await whyNotOpened(tx, request, { course, item });
     if (refused) {
-      return undefined;
+      tx.rollback();
     }
-    const enrolmentId = await holdEnrolment(tx, request);
     // Asked again and held, as the item's row is written by a second statement. A change that
     // came first takes back the course's own row too. The enrolment is held after the attempts'
     // rows, as every writer does, so the check cannot come before the first write.

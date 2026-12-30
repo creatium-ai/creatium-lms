@@ -7,7 +7,10 @@ import { insertPackage } from './insert.js';
 import { type NewScormPackage, type ScormPackageRow } from './packages.js';
 
 /** What one lesson of a package has of its own. */
-export type NewScormLesson = Pick<NewScormPackage, 'title' | 'launchHref' | 'settings'>;
+export type NewScormLesson = Pick<
+  NewScormPackage,
+  'title' | 'launchHref' | 'settings' | 'lessonOrder'
+>;
 
 export interface NewScormLessons extends Omit<NewScormPackage, keyof NewScormLesson | 'target'> {
   moduleId: string;
@@ -40,10 +43,12 @@ export async function addScormLessons(
     await holdCompanyStorage(tx, organisationId, shared.totalBytes);
     const [first, ...others] = groups.flatMap(({ lessons }) => lessons);
     const [firstItem, ...otherItems] = placed.itemIds;
+    const warnings = shared.warnings;
+    shared.warnings = warnings.filter((note) => !note.startsWith('prerequisite:'));
     const row = await insertPackage(tx, actor, { ...shared, ...first, id }, firstItem);
     for (const [at, lesson] of others.entries()) {
       await insertPackage(tx, actor, { ...shared, ...lesson, id: randomUUID() }, otherItems[at]);
     }
-    return { status: 'added', package: row, itemIds: placed.itemIds };
+    return { status: 'added', package: { ...row, warnings }, itemIds: placed.itemIds };
   });
 }

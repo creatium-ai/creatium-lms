@@ -84,6 +84,6 @@ export async function findMyLessonPicture(
     return undefined;
   }
   const { isInOrder, ...found } = row;
-  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
+  const waits = await db.transaction((tx) => opensLater(tx, request, isInOrder));
   return waits ? undefined : found;
 }

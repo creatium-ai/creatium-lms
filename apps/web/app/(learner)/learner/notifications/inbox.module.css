@@ -41,6 +41,15 @@
     inset: auto;
   }
 
+  /* It has a place of its own in a bar without the bell. */
+  .actions > [data-bar-phone][data-bar-phone] {
+    position: static;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
   :global([data-learner-theme='studio']) .actions {
     top: 0;
   }

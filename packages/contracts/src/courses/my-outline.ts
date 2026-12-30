@@ -33,8 +33,16 @@ export const MyItem = z.object({
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,
-  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
-  opensAfter: z.object({ id: z.guid(), title: z.string() }).optional(),
+  hasPrerequisites: z.boolean().optional(),
+  /** An empty list means completion already excludes the learner. */
+  opensAfter: z
+    .object({
+      id: z.guid(),
+      title: z.string(),
+      condition: z.string().optional(),
+      alternatives: z.array(z.guid()).optional(),
+    })
+    .optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
 });

@@ -7,7 +7,7 @@ People who make courses can also have it read the courses of their company, draf
 admin turns that on, people who can view others, such as admins, managers and auditors, can have it
 find people, groups and teams, and read how their learning goes.
 
-The tools are not written separately. They are the API's own read routes, flagged with one line.
+The tools are not written separately. They are the API's own routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
 sign-in or an access rule.
 
@@ -28,7 +28,7 @@ sign-in or an access rule.
         ├─ tools/list → flagged routes the caller's access allows, less the groups that are off
         │
         └─ tools/call → the route's own steps, run as the caller:
-                 verified learner → access rule → params/query (zod) → handler → response shape
+                 verified learner → access rule → params/query/body (zod) → handler → response shape
                         │
                         ├─ ok    → the response JSON as text content
                         └─ error → tool error: { error: { code, message, details?, requestId } }
@@ -51,9 +51,9 @@ flag in `apps/api/src/http/route.ts` and `http/mcp-flag.ts`.
   A JSON array (a JSON-RPC batch) gets 400 with `-32600` Invalid Request before the SDK sees
   it: the current MCP spec dropped batching, and one POST must not fan out into many calls.
 - **Server:** the SDK's `McpServer`. Each request registers only the tools its caller may call,
-  each with its route's `params` and `query` zod schemas as one input schema.
+  each with its route's `params`, `query` and `body` zod schemas as one input schema.
 - **Tool calls:** a call's arguments fill the route's path params (by name) and its query (the
-  rest). The SDK checks them with the route's schemas, then the route checks them again as it
+  rest), or its body when the tool writes. The SDK checks them with the route's schemas, then the route checks them again as it
   checks any request.
 - **Errors:** a refusal or failure from the route comes back as an MCP tool error carrying the
   API's error code and the request id. It never carries a stack trace or SQL. An unknown tool,
@@ -148,6 +148,12 @@ auditors, and the manager of a team for that team and those below it.
 | `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name (or email without one), status, dates, progress, time spent and scores of each person  |
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
+
+One more adds something. It is in the group `courses`, and listed only when [all four sides agree](#letting-assistants-write):
+
+| Tool                  | Route                  | What it does                                                             |
+| --------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `create_draft_course` | `POST /courses/drafts` | Adds an empty, unpublished course: a title, a description and objectives |
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
@@ -261,7 +267,8 @@ manual verification.
 
 ## Adding a tool
 
-Add `mcp` to a read route, and a line for people to `mcp/catalog.ts`:
+Add `mcp` to a read route, and a line for people to `mcp/catalog.ts`. For one that writes, see
+[Letting assistants write](#letting-assistants-write).
 
 ```ts
 api.route({
@@ -290,12 +297,13 @@ api.route({
 - The line in the catalog has its group and a label that says what it does, such as `reads('courses', 'Read a written lesson')`.
   A flagged route without one fails `mcp/__tests__/catalog.test.ts`.
 - The app refuses to start when a flag breaks a rule:
-  - only `get` routes may carry `mcp`;
+  - only `get` routes may carry `mcp`, and `post` routes whose flag says `writes: true`;
+  - a route that writes must need a permission, not just sign-in;
   - `access` must not be `public`;
   - a path with an ID is allowed only when it is in the short list in `http/mcp-flag.ts`, with the
     access and the ID schema written there, and no query field that could shadow the ID;
   - tool names match `^[a-z][a-z0-9_]{2,63}$` and are unique;
-  - with MCP on, `params` and `query` are `z.object`s.
+  - with MCP on, `params`, `query` and `body` are `z.object`s.
 - `apps/api/src/__tests__/app.test.ts` lists the tools, so adding one is a deliberate change there too.
 
 Course and protocol integration tests live in `apps/api/src/mcp/__tests__/` alongside the shared MCP client.
@@ -318,6 +326,34 @@ staying ready (200). With good settings, or with MCP off, `/ready` does not list
 `Origin`. Add an origin only for a browser-based client the install trusts; connectors and
 command-line clients send none.
 
+## Letting assistants write
+
+An assistant acts on what it reads, and what it reads may be written by someone else. So it may
+only add things that wait for a person: it never publishes, assigns, changes or deletes. A tool that
+writes is offered, and can be called, only when all four of these agree:
+
+| Who decides      | How                                                             | Starts    |
+| ---------------- | --------------------------------------------------------------- | --------- |
+| The installation | `MCP_WRITE_ENABLED=true` on the API                             | Off       |
+| The organization | **Create drafts** in **Settings → Connections → MCP**           | Off       |
+| The person       | Agrees to "Create draft courses for me" when they connect       | Not asked |
+| Their role       | The route's own permission, `courses.manage` for a draft course | By role   |
+
+- The person's agreement is the `mcp:write` scope in the assistant's token. It counts only beside
+  `mcp:read`, and only while the installation's switch is on. A normal web route refuses a token
+  that has it.
+- The organization's switch and the person's role are read again on every request, so turning
+  either off stops tokens already given out.
+- Someone who connected before the switch was turned on agreed to reading only. They connect again
+  to be asked about drafts.
+- The audit log says which assistant a change was made through, beside the person who asked for it.
+- The tools say that they are not read-only, so an assistant that asks before it acts will ask.
+
+**Before turning `MCP_WRITE_ENABLED` on, run the [registration command](#connector-setup) again for
+each assistant.** It adds the new scope to a client registered earlier and changes nothing else.
+Keycloak refuses a whole sign-in that asks for a scope its client lacks, so without this nobody can
+connect.
+
 ## Organization access
 
 The installation switch is the upper limit. A missing organization policy preserves the
@@ -327,7 +363,7 @@ the server is off or its configuration is invalid, no organization can enable th
 | Route                    | Caller             | Behavior                                                                                                                                                |
 | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403.          |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `write`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403. |
 | `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
@@ -493,8 +529,8 @@ no connector configuration.
 ## Out of scope
 
 - Directory listings.
-- Write tools. Only reads are allowed; a write from an assistant's chat needs its own design
-  for consent and audit first.
+- Tools that publish, assign, change or delete. [What an assistant may add](#letting-assistants-write)
+  waits for a person.
 - Hiding the `address` and `phone` scopes from the realm's advertised metadata
   (`include.in.openid.provider.metadata=false`), so ChatGPT cannot ask for scopes the
   assistant clients lack. The realm file leaves both to Keycloak's built-in scopes, so the

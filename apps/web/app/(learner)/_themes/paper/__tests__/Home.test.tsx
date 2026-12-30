@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import type { CourseCard, HomeCourse, HomeModule, LearnerHome } from '../../../_home/model';
 import { Home } from '../Home';
@@ -57,6 +58,32 @@ const homeOf = (over: Partial<LearnerHome> = {}): LearnerHome => ({
   ...over,
 });
 const show = (over?: Partial<LearnerHome>) => renderInTheme(<Home home={homeOf(over)} />);
+describe('the other courses', () => {
+  it('stand in a row below the open one, four at most', () => {
+    const more = ['Data privacy', 'First call', 'Safe lifting', 'Good notes'];
+    const courses = [FIRE, AID, ...more.map((title, at) => card(`m${at}`, title))];
+    show({ courses });
+    const row = within(screen.getByRole('list', { name: 'Your other courses' }));
+    const names = row.getAllByRole('heading').map(({ textContent }) => textContent);
+    expect(names).toEqual(['First aid', 'Data privacy', 'First call', 'Safe lifting']);
+    expect(row.getByRole('link', { name: 'First aid' }).getAttribute('href')).toBe('/courses/b');
+    expect(screen.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/courses');
+  });
+
+  it('keep the course that is open when the list of all is opened', () => {
+    navigation.search = '?course=a';
+    show({ hasMore: true });
+    const all = screen.getByRole('link', { name: 'See all' });
+    expect(all.getAttribute('href')).toBe('/courses?course=a');
+    resetNavigation('/');
+  });
+
+  it('are left out for someone with one course', () => {
+    show({ courses: [FIRE] });
+    expect(screen.queryByText('Your other courses')).toBeNull();
+  });
+});
+
 const course = () => within(screen.getByRole('region', { name: 'Active course' }));
 const opener = () => screen.getByRole('button', { name: 'Change course' });
 const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
@@ -79,7 +106,7 @@ describe('the active course', () => {
 
   it('changes to another course from the arrow, which Escape closes again', () => {
     show();
-    expect(screen.queryByRole('link', { name: /First aid/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^First aid Not started/ })).toBeNull();
     fireEvent.click(opener());
     expect(hrefOf('First aid Not started')).toBe('/learner?course=b');
     const now = screen.getByRole('link', { name: 'Fire safety 40% done' });

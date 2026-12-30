@@ -70,4 +70,5 @@ export const actorOf = (principal: Principal, requestId: string): PeopleActor =>
   id: principal.id,
   organisationId: principal.organisationId,
   requestId,
+  ...(principal.assistant && { via: principal.assistant.client }),
 });

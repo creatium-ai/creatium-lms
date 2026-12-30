@@ -41,7 +41,14 @@ export async function insertPackage(
   await recordAudit(tx, actor, {
     action: 'course.scorm_package_added',
     targetId: values.courseId,
-    details: { version: String(row.version), scormVersion: row.scormVersion, ...ofItem(itemId) },
+    details: {
+      ...(row.lessonOrder?.note && {
+        prerequisite: row.lessonOrder.rule ? 'followed' : 'unsupported',
+      }),
+      version: String(row.version),
+      scormVersion: row.scormVersion,
+      ...ofItem(itemId),
+    },
   });
   return row;
 }

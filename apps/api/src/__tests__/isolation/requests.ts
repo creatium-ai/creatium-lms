@@ -44,6 +44,7 @@ const TOOL = {
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
+const CREATIUM = '/admin/creatium';
 const notifications = '/admin/notifications';
 const notice = { title: 'Notice', message: 'Hello' };
 const inbox = '/me/notifications';
@@ -306,6 +307,10 @@ const requests: Record<string, With | With[]> = {
     () => `/courses/spreadsheet?send=${crypto.randomUUID()}&seen=${seenKey(COURSES, [])}`,
     () => COURSES,
     'text/csv',
+  ),
+  'POST /courses/drafts': at(
+    () => '/courses/drafts',
+    () => ({ title: 'New' }),
   ),
   'POST /courses': [
     at(
@@ -786,7 +791,7 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/mcp': at(() => '/admin/mcp'),
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
-    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+    () => ({ enabled: false, chatgpt: false, claude: false, write: false, version: 1 }),
   ),
   'GET /admin/course-emails': at(() => '/admin/course-emails'),
   'PUT /admin/course-emails': at(
@@ -851,6 +856,12 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
   'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/creatium': at(() => CREATIUM),
+  'PUT /admin/creatium': at(
+    () => CREATIUM,
+    () => ({ key: 'sk_live_made-up-0002' }),
+  ),
+  'DELETE /admin/creatium': at(() => CREATIUM),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
@@ -907,6 +918,7 @@ export const leftOut: Record<string, string> = {
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
+  'POST /admin/creatium/check': 'calls Creatium with the key it is given',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
   'POST /me/connectors/:provider/sync': 'calls the provider for the caller',
