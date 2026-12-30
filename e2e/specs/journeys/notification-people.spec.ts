@@ -29,7 +29,8 @@ test('choose people, save a group and see only totals', async ({ page, signInAs 
   await button('Use 1 person').click();
   await button('Send').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Send' }).click();
-  await page.getByText(title, { exact: true }).click();
+  await expect(page.getByText('Notification sent.')).toBeVisible();
+  await page.locator('summary').filter({ hasText: title }).click();
   await button('How it went').click();
   await expect(page.getByText('1 has not opened it')).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
