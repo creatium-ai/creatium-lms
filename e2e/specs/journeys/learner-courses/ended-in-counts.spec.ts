@@ -7,7 +7,7 @@ import { MODULE_COURSES } from '../../../mock-api/module-courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 const PASSED = '2026-01-14T23:59:59.000Z';
-const ENDED = 'Your access ended on 14 Jan 2026';
+const ENDED = 'Your access ended on Jan 14, 2026';
 
 test.skip(noMockApi, 'signs in through the mock API');
 

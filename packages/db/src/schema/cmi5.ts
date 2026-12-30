@@ -19,6 +19,7 @@ import { attempts } from './attempts.js';
 import { courseItems } from './course-modules.js';
 import { courses } from './courses.js';
 import { organisations } from './organisations.js';
+import { packageOwner } from './package-owner.js';
 import { users } from './people.js';
 
 /** One uploaded cmi5 package. New attempts play the highest version, others the one they began. */
@@ -30,7 +31,9 @@ export const cmi5Packages = pgTable(
     organisationId: uuid('organisation_id')
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
-    courseId: uuid('course_id').notNull(),
+    courseId: uuid('course_id'),
+    libraryItemId: uuid('library_item_id'),
+    libraryKind: text('library_kind'),
     /** The item that plays it. Empty for the content of a course without modules. */
     itemId: uuid('item_id'),
     /** Counted for the item, or for the course when there is none. */
@@ -47,6 +50,7 @@ export const cmi5Packages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    ...packageOwner('cmi5_packages', 'cmi5', t),
     uniqueIndex('cmi5_packages_course_version')
       .on(t.courseId, t.version)
       .where(sql`${t.itemId} is null`),

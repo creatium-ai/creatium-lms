@@ -25,6 +25,7 @@ import { FileDrop } from '@open-lms/maker-ui';
 | `value`         | `File \| null`                 | none                 | controlled                                                    |
 | `defaultValue`  | `File \| null`                 | `null`               | uncontrolled                                                  |
 | `onChange`      | `(file: File \| null) => void` | none                 | accepted files only; null after Remove                        |
+| `onReject`      | `() => void`                   | none                 | a file was refused here, for its type or size                 |
 | `accept`        | `string`                       | none                 | native syntax: `.png`, `image/*`, `application/pdf`           |
 | `maxBytes`      | `number`                       | none                 |                                                               |
 | `messages`      | `{ type?, size? }`             | built-in             | override the error texts                                      |

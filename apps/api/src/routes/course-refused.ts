@@ -12,6 +12,11 @@ export const REFUSED: Record<Refusal, string> = {
   has_modules: 'This course is made of modules, so its content is changed there',
 };
 
+export const publishedMeanwhile = () =>
+  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
+    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
+  ]);
+
 export function refusedChange(status: Exclude<CourseChangeResult['status'], 'updated'>): ApiError {
   if (status === 'no_such_tool') {
     return noSuchTool();

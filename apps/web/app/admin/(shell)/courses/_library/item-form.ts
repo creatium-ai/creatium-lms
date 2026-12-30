@@ -1,4 +1,4 @@
-import { AddLibraryItemBody } from '@open-lms/contracts';
+import { AddLibraryItemBody, Title } from '@open-lms/contracts';
 import { isTooLongAddress } from '../_form/course-form';
 import { FIELD_ERRORS } from '../_form/form-copy';
 import { lengthOf } from '../_form/length';
@@ -75,9 +75,12 @@ const wordsFor = (field: ItemField, kind: FormKind): string =>
 const errorsAt = (paths: readonly (readonly PropertyKey[])[], kind: FormKind): ItemErrors =>
   Object.fromEntries(paths.map(fieldOf).map((field) => [field, wordsFor(field, kind)]));
 
+// The API's own shape, but for a name nobody can see: only the API knows whether it was there before.
+const Body = AddLibraryItemBody.extend({ title: Title });
+
 /** The form as the API's body, checked by the API's own shape. */
 export function checkItem(values: ItemValues): ItemCheck {
-  const parsed = AddLibraryItemBody.safeParse({
+  const parsed = Body.safeParse({
     title: values.title,
     description: values.description.trim() || null,
     content: contentOf(values),

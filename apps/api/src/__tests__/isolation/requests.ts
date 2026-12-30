@@ -45,6 +45,9 @@ const TOOL = {
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
 const CREATIUM = '/admin/creatium';
+const notifications = '/admin/notifications';
+const notice = { title: 'Notice', message: 'Hello' };
+const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -191,6 +194,7 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',
@@ -790,6 +794,26 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/course-emails',
     () => ({ enabled: false }),
   ),
+  'GET /admin/notifications': at(() => notifications),
+  'POST /admin/notifications': [
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'team', id: a.unit } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'course', id: a.course } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+  ],
+  'DELETE /admin/notifications/:id': at((a) => notifications + '/' + a.scheduled),
+  'GET /me/notifications': at(() => inbox),
+  'GET /me/notifications/unopened': at(() => inbox + '/unopened'),
+  'PUT /me/notifications/:id/opened': at((a) => inbox + '/' + a.notification + '/opened'),
+  'PUT /me/notifications/opened': at(() => inbox + '/opened'),
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',

@@ -1,6 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { answerWith, askerOf, type AskedWithCookies } from './answer-with';
-import { sendPreview, sendVideo, type Previewed, type VideoSource } from './send-video';
+import {
+  sendLesson,
+  sendPreview,
+  sendVideo,
+  type LessonVideo,
+  type Previewed,
+  type VideoSource,
+} from './send-video';
 
 /** Answers the player of a launch: the token in the address is enough. */
 export const answerVideo = (
@@ -18,3 +25,11 @@ export const answerPreview = (
   source?: VideoSource,
 ): Promise<void> =>
   answerWith(req, res, (asked) => sendPreview(asked, previewed, askerOf(req), source));
+
+/** Answers an author's player: the sign-in is asked for with every part, as no token is in it. */
+export const answerLesson = (
+  req: AskedWithCookies,
+  res: ServerResponse,
+  at: LessonVideo,
+  source?: VideoSource,
+): Promise<void> => answerWith(req, res, (asked) => sendLesson(asked, at, askerOf(req), source));

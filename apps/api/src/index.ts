@@ -31,6 +31,7 @@ import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
 import { startMailQueue } from './mail-queue/start.js';
 import { startMailSweep } from './mail-queue/sweep.js';
+import { startNotificationSweep } from './notifications/sweep.js';
 import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
@@ -174,6 +175,7 @@ server.listen(port, process.env.LMS_API_BIND_HOST, () => {
 const { on: enabled } = connectors;
 const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
+const stopNotifications = startNotificationSweep(db, logTo(logger));
 const stopMail = startMailQueue({
   db,
   ...queueMail(mailer, invites.webOrigin),
@@ -181,7 +183,15 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  const stopped = stopApi({ http, running, stopMovingIn, stopSync, stopMail, mailer });
+  const stopped = stopApi({
+    http,
+    running,
+    stopMovingIn,
+    stopSync,
+    stopMail,
+    stopNotifications,
+    mailer,
+  });
   void stopped.then(() => logger.info('api stopped'));
 });
 

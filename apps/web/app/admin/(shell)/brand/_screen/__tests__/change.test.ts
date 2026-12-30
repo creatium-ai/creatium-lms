@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { request, resetRequest } from '../../../../../../test/next-headers';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import {
   readBrandToEdit,
@@ -12,6 +14,10 @@ import {
 import { changeLook, changePicture, changeTheme } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock(
+  'next/headers',
+  async () => (await import('../../../../../../test/next-headers')).headersMock,
+);
 vi.mock('../../../../../_api/brand', async (load) => ({
   ...(await load<object>()),
   readBrandToEdit: vi.fn(),
@@ -31,7 +37,10 @@ const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 const PICTURELESS = { logo: null, background: null, signIn: null, icon: null, adminHome: null };
 const NONE = { name: null, look: null, theme: null, ...PICTURELESS };
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  resetRequest();
+});
 
 describe('changing the brand', () => {
   it.each([
@@ -52,6 +61,15 @@ describe('changing the brand', () => {
     expect(await changePicture(kind, BODY, version)).toEqual({ kind: 'done', brand });
     expect(savePicture).toHaveBeenCalledWith(kind, BODY, undefined, version);
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('gives the new picture an address that names the LMS of the page', async () => {
+    const lms = '9b2f6c1e-1d7a-4a39-8a44-6f6f3a2b7c22';
+    request.headers[COMPANY_HEADERS.page] = lms;
+    const data = { ...NONE, logo: { version: VERSION } };
+    vi.mocked(savePicture).mockResolvedValue({ ok: true, data });
+    const logo = `/learner-api/me/logo?v=${VERSION}&lms=${lms}`;
+    expect(await changePicture('logo', BODY)).toMatchObject({ kind: 'done', brand: { logo } });
   });
 
   it('asks an older editor to reload when it sends no icon version', async () => {

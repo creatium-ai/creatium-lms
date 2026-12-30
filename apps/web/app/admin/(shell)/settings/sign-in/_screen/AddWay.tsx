@@ -1,6 +1,5 @@
 'use client';
 
-import { PlusIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { SignInWays } from '../../../../../_auth/sign-in-ways';
 import { Fold } from '../../../../_ui/Fold';
@@ -13,7 +12,7 @@ import * as S from './styles';
 export function AddWay({ ways }: { ways: SignInWays }): JSX.Element {
   const shown = waysToShow(ways);
   return (
-    <Fold title={C.ADD_TITLE} icon={<PlusIcon size={22} />}>
+    <Fold title={C.ADD_TITLE}>
       <S.Prose>
         <p>{C.WHERE}</p>
         <p>{C.ALSO_THERE}</p>

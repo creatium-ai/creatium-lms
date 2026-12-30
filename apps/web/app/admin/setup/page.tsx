@@ -5,6 +5,7 @@ import { currentTheme } from '../../(learner)/_themes/current';
 import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
+import { fetchCourse } from '../../_api/courses';
 import { fetchMailStatus } from '../../_api/invites';
 import { loadMe, type Me, type MeResult } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
@@ -13,6 +14,7 @@ import { LmsTab } from '../../_lms/LmsTab';
 import { openLmsPath } from '../../_lms/paths';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
+import { abilitiesOf } from '../(shell)/courses/_course/abilities';
 import { ownerOf } from '../(shell)/courses/_new/kept-course';
 import { decideShell } from '../_guard/decide';
 import { mailSettingsFor } from '../_guard/mail';
@@ -23,7 +25,7 @@ import { StateMain } from '../_ui/StateCard.styles';
 import { SetupWizard } from './SetupWizard';
 import { COPY } from './copy';
 import { photoOfTheme } from './picture';
-import { newLmsIn } from './steps';
+import { keptFrom, newLmsIn } from './steps';
 
 function noAccess() {
   return (
@@ -91,6 +93,13 @@ interface PageProps {
   searchParams?: Promise<Params>;
 }
 
+/** The name of the course that an earlier step added. The address has only its id. */
+async function titleIn(asked: PageProps['searchParams']): Promise<string | undefined> {
+  const { course } = keptFrom({ getAll: valuesIn(await asked) });
+  const found = course ? await fetchCourse(course) : null;
+  return found?.ok ? found.data.title : undefined;
+}
+
 /** Setup of a new LMS never shows another one, also when that was opened in a second tab. */
 async function openItsOwn(asked: PageProps['searchParams'], who: MeResult): Promise<void> {
   const made = newLmsIn({ getAll: valuesIn(await asked) });
@@ -137,6 +146,8 @@ export default async function Setup({ searchParams }: PageProps = {}) {
         // A status that could not be read is no reason to say mail is off.
         mailReady={mail.ok ? mail.data.configured : true}
         mail={ownMail}
+        courseTitle={await titleIn(searchParams)}
+        canEnrol={abilitiesOf(permissions).enrol}
       />
     </>
   );

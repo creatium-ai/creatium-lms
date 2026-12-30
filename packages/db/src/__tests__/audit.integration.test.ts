@@ -151,7 +151,7 @@ describe('recordAudit', () => {
     expect(await eventsAbout(person)).toEqual([]);
   });
 
-  it('keeps a name only when a course, a learning path, a unit or a group is deleted', () => {
+  it('keeps only deletion names and notification titles', () => {
     const name = 'Ada Lovelace';
     const role = 'manager';
     const zeros = ['added', 'existing', 'people', 'members', ...MODULE_COUNTS].map((key) => [
@@ -172,7 +172,9 @@ describe('recordAudit', () => {
       JSON.stringify(storedDetails(action, everything)).includes(name),
     );
     const deletions = [...KEEPS_NAME].map((type) => `${type}.deleted`);
-    expect(holding.sort()).toEqual([...deletions, 'course.deleted_for_good'].sort());
+    expect(holding.sort()).toEqual(
+      [...deletions, 'course.deleted_for_good', 'notification.created'].sort(),
+    );
     expect(storedDetails('unit.role_given', everything)).not.toEqual({});
   });
 
