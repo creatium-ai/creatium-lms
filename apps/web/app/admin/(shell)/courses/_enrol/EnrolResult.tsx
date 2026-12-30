@@ -16,13 +16,14 @@ export function EnrolResult({ results, chosen }: EnrolResultProps): JSX.Element 
   const summary = useRef<HTMLParagraphElement>(null);
   useEffect(() => summary.current?.focus(), []);
   const refused = results.filter(({ outcome }) => outcome !== 'enrolled');
+  const uncertain = refused.filter(({ outcome }) => outcome === 'due_unconfirmed').length;
   return (
     <S.Stack>
       <S.Summary ref={summary} tabIndex={-1}>
-        {doneText(results.length - refused.length, results.length)}
+        {doneText(results.length - refused.length, results.length, uncertain)}
       </S.Summary>
       {refused.length === 0 ? null : (
-        <S.Reasons aria-label={C.resultTitle}>
+        <S.Reasons aria-label={uncertain > 0 ? C.reviewTitle : C.resultTitle}>
           {refused.map(({ userId, outcome }) => (
             <li key={userId}>
               {chosen.get(userId)?.name}: {outcomeText(outcome)}

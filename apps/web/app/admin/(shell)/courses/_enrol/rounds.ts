@@ -13,6 +13,8 @@ export type EnrolOutcome =
   | 'forbidden'
   | 'signed_out'
   | 'not_enrolled'
+  /** The date may have been saved; repeating it could undo someone else's changes. */
+  | 'due_unconfirmed'
   | 'unreachable'
   | 'failed';
 
@@ -48,10 +50,16 @@ function roundsOf(userIds: readonly string[]): string[][] {
 const allWith = (userIds: readonly string[], outcome: EnrolOutcome): Enrolled[] =>
   userIds.map((userId) => ({ userId, outcome }));
 
-async function answersFor(round: string[], send: SendRound): Promise<Enrolled[] | null> {
-  const answers = await unlessOld(send(round), allWith(round, 'unreachable'));
+async function answersFor(
+  round: string[],
+  send: SendRound,
+  dated: boolean,
+): Promise<Enrolled[] | null> {
+  const lost = dated ? 'due_unconfirmed' : 'unreachable';
+  const missing = dated ? 'due_unconfirmed' : 'failed';
+  const answers = await unlessOld(send(round), allWith(round, lost));
   const byId = new Map(answers?.map((answer) => [answer.userId, answer]));
-  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: 'failed' });
+  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: missing });
 }
 
 /**
@@ -63,11 +71,14 @@ export async function enrolInRounds(
   userIds: readonly string[],
   send: SendRound,
   onProgress: (done: number) => void,
+  dated = false,
 ): Promise<Enrolled[] | null> {
   const results: Enrolled[] = [];
   for (const round of roundsOf(userIds)) {
     const stopped = results.find(({ outcome }) => STOPS.has(outcome));
-    const answers = stopped ? allWith(round, stopped.outcome) : await answersFor(round, send);
+    const answers = stopped
+      ? allWith(round, stopped.outcome)
+      : await answersFor(round, send, dated);
     if (answers === null) {
       const left = allWith(userIds.slice(results.length), 'not_enrolled');
       return results.length === 0 ? null : [...results, ...left];

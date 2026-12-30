@@ -72,6 +72,24 @@ describe('enrolling a round of people', () => {
   });
 
   it.each([
+    [{ ok: false, kind: 'unavailable', reason: 'network' }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'unreadable', requestId: null }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'error', requestId: null }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'unavailable', reason: 'auth' }, 'unreachable'],
+    [{ ok: false, kind: 'forbidden' }, 'forbidden'],
+  ] as const)(
+    'distinguishes ambiguous dated results from clear refusals (%j)',
+    async (failure, outcome) => {
+      vi.mocked(enrolPerson).mockResolvedValue(failure);
+      const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+      expect(await enrolRound(COURSE_ID, [LEARNER_ID], due)).toEqual([
+        { userId: LEARNER_ID, outcome },
+      ]);
+      expect(enrolPerson).toHaveBeenCalledExactlyOnceWith(COURSE_ID, LEARNER_ID, due);
+    },
+  );
+
+  it.each([
     ['not_found', 'gone'],
     ['forbidden', 'forbidden'],
     ['signed_out', 'signed_out'],

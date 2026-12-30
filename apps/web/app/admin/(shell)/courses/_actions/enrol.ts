@@ -65,7 +65,15 @@ export async function searchPeople(input: unknown): Promise<SearchResult> {
     : failureOf(answer);
 }
 
-function outcomeOf(failure: ApiFailure): EnrolOutcome {
+const couldHaveSaved = (failure: ApiFailure): boolean =>
+  failure.kind === 'unreadable' ||
+  failure.kind === 'error' ||
+  (failure.kind === 'unavailable' && failure.reason === 'network');
+
+function outcomeOf(failure: ApiFailure, dated: boolean): EnrolOutcome {
+  if (dated && couldHaveSaved(failure)) {
+    return 'due_unconfirmed';
+  }
   // The page let only a day to come be chosen, so a refused one is past their end.
   if (failure.kind === 'invalid' && failure.paths.includes('body.due.at')) {
     return 'ends_before';
@@ -76,8 +84,8 @@ function outcomeOf(failure: ApiFailure): EnrolOutcome {
 }
 
 /**
- * Enrols up to one round of people at once, one answer each. A round is safe to send again:
- * enrolling a person who is already enrolled changes nothing.
+ * Enrols up to one round of people at once, one answer each. An uncertain dated enrollment must
+ * be checked before sending its date again, in case someone else has changed it meanwhile.
  */
 export async function enrolRound(
   courseId: unknown,
@@ -94,7 +102,7 @@ export async function enrolRound(
     round.data.map(async (userId): Promise<Enrolled> => {
       const answer = await enrolPerson(course.data.courseId, userId, due.data);
       if (!answer.ok) {
-        return { userId, outcome: outcomeOf(answer) };
+        return { userId, outcome: outcomeOf(answer, due.data !== undefined) };
       }
       const already = answer.data.changed === false ? ({ already: true } as const) : {};
       return { userId, outcome: 'enrolled', ...already };

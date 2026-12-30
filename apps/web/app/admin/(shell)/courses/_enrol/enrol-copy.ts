@@ -19,6 +19,7 @@ export const ENROL_COPY = {
   cancel: 'Cancel',
   retry: 'Try again',
   resultTitle: 'Not enrolled',
+  reviewTitle: 'Enrollment results',
 } as const;
 
 export const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
@@ -30,10 +31,18 @@ export const enrolLabel = (count: number): string =>
   count === 0 ? 'Enroll' : `Enroll ${people(count)}`;
 export const runningText = (done: number, total: number): string =>
   `Enrolling: ${done} of ${total} done. Keep this window open.`;
-export const doneText = (enrolled: number, total: number): string =>
-  enrolled === total
+export function doneText(enrolled: number, total: number, uncertain = 0): string {
+  const refused = total - enrolled - uncertain;
+  if (uncertain > 0) {
+    if (uncertain === total) {
+      return 'Enrollment not confirmed.';
+    }
+    return `${enrolled} enrolled. ${uncertain} not confirmed.${refused > 0 ? ` ${refused} not enrolled.` : ''}`;
+  }
+  return enrolled === total
     ? `${people(total)} enrolled.`
-    : `${enrolled} of ${people(total)} enrolled. ${total - enrolled} not enrolled.`;
+    : `${enrolled} of ${people(total)} enrolled. ${refused} not enrolled.`;
+}
 
 /** Why people could not be listed. Nothing was being saved, so it does not talk about saving. */
 export function searchFailed(failure: Failure): string {
@@ -57,6 +66,7 @@ const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   forbidden: 'you can no longer enroll people. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',
   not_enrolled: 'not enrolled because the LMS was updated.',
+  due_unconfirmed: 'the due date may have been saved. Check the learners list before changing it.',
   unreachable: 'the LMS could not be reached, so this may not have been saved.',
   failed: 'something went wrong on our side.',
 };
