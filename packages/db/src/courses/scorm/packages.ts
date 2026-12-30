@@ -32,6 +32,7 @@ export interface NewScormPackage {
   settings: Record<string, unknown>;
   lessonOrder?: ScormOrder;
   warnings: string[];
+  mayRecord?: boolean;
   totalBytes: number;
   storagePrefix: string;
   files: readonly NewScormFile[];
