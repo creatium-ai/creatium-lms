@@ -71,21 +71,25 @@ async function fillPage(google, edit, page) {
   }
 }
 
-/** The version people have stays. An older draft makes room for the new one, which keeps its notes. */
+/** The version people have stays. An older draft makes room for the new one, which keeps its notes and priority. */
 async function addDraft(google, edit, { tracks, track, versionCode, name }) {
   const before = tracks.find((one) => one.track === track)?.releases ?? [];
   const kept = before.filter(({ status }) => status !== DRAFT);
-  const releaseNotes = before.find((one) => one.status === DRAFT)?.releaseNotes;
+  const { releaseNotes, inAppUpdatePriority } = before.find((one) => one.status === DRAFT) ?? {};
   const draft = {
     name,
     status: DRAFT,
     versionCodes: [String(versionCode)],
     ...(releaseNotes && { releaseNotes }),
+    ...(inAppUpdatePriority && { inAppUpdatePriority }),
   };
   await google.json('PUT', `${edit}/tracks/${track}`, { track, releases: [draft, ...kept] });
 }
 
-/** Without the hold, only an app that nobody has yet is safe: Google keeps that one a draft. */
+/**
+ * Google refuses the hold for an app that was never released: saving does not send that one for
+ * review. For an app people have, a refusal means the opposite, so nothing is saved.
+ */
 async function save(google, edit, hasPeople) {
   const commit = `${edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`;
   try {

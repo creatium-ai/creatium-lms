@@ -47,6 +47,10 @@ test('only the signed bundle is saved for seven days before the draft upload', (
   assert.match(steps[save], /retention-days: 7$/m);
   assert.match(steps[save], /if-no-files-found: error$/m);
 
+  if (spawnSync('bash', ['-c', 'command -v zip']).status !== 0) {
+    t.skip('zip is not installed, so the old signature cannot be removed here');
+    return;
+  }
   const cwd = mkdtempSync(join(tmpdir(), 'store-sign-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const result = spawnSync('bash', ['-e'], {
@@ -60,8 +64,6 @@ test('only the signed bundle is saved for seven days before the draft upload', (
       keytool -genkeypair -keystore debug.p12 -storepass:env UPLOAD_KEY_PASSWORD \\
         -alias debug -keyalg RSA -dname CN=Debug
       jarsigner -keystore debug.p12 -storepass:env UPLOAD_KEY_PASSWORD "$APP_BUNDLE" debug
-      # Systems without zip make the same bundle again instead of removing the old signature.
-      command -v zip >/dev/null || zip() { jar --create --file "$3" --no-manifest classes.dex; }
       keytool -genkeypair -keystore company.p12 -storepass:env UPLOAD_KEY_PASSWORD \\
         -alias upload -keyalg RSA -dname CN=Test
       UPLOAD_KEYSTORE=$(base64 < company.p12)

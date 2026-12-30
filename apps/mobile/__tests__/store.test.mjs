@@ -129,15 +129,16 @@ test('keeps the version people have, and replaces an older draft', async (t) => 
   assert.deepEqual(releases, [next, current]);
 });
 
-test('the new draft keeps the notes somebody wrote for the old one', async (t) => {
+test('the new draft keeps the notes and the update priority somebody chose for the old one', async (t) => {
   const releaseNotes = [{ language: 'en-US', text: 'Lessons open faster.' }];
-  const old = { status: 'draft', versionCodes: ['9'], releaseNotes };
+  const chosen = { releaseNotes, inAppUpdatePriority: 4 };
+  const old = { status: 'draft', versionCodes: ['9'], ...chosen };
   const { google, calls } = await pretend(t, {
     tracks: [{ track: 'production', releases: [current, old] }],
   });
   await draft(google);
   const { releases } = JSON.parse(calls.at(-2).body);
-  assert.deepEqual(releases, [{ ...next, releaseNotes }, current]);
+  assert.deepEqual(releases, [{ ...next, ...chosen }, current]);
 });
 
 test('an app nobody has yet is saved without the hold when Google does not take it', async (t) => {
