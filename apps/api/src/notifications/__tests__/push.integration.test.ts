@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { registerDevice, schema } from '@open-lms/db';
+import { claimPhoneAlerts, registerDevice, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { pushAlerts } from '../push.js';
 import { google } from './google.js';
@@ -12,6 +12,7 @@ const tokyo = 'Asia/Tokyo';
 const active = { status: 'active' } as const;
 const title = 'New lesson';
 const name = 'orchid';
+const key = 'A'.repeat(43);
 const log = vi.fn();
 const ok = { succeeded: 1, failed: 0 };
 let t: OpenTestDb;
@@ -52,14 +53,14 @@ async function receive(userId: string, sentAt = at, openedAt?: Date) {
 async function learner(token: string, timeZone = 'America/Chicago') {
   const id = await seedPerson(t.db, org, active);
   const person = { organisationId: org, id };
-  await registerDevice(t.db, person, { token, timeZone, platform: 'android' });
+  await registerDevice(t.db, person, { token, key, timeZone, platform: 'android' });
   await receive(id);
   return person;
 }
 
 it('delivers at 9 in Chicago and waits from 23 until 9 in Tokyo', async () => {
   const person = await learner(name);
-  await registerDevice(t.db, person, { token: 'quiet', timeZone: tokyo, platform: 'ios' });
+  await registerDevice(t.db, person, { token: 'quiet', key, timeZone: tokyo, platform: 'ios' });
   await learner('east', tokyo);
   const fake = google();
   expect(await run(fake)).toEqual(ok);
@@ -92,6 +93,15 @@ it('groups only recent unread receipts and waits exactly 20 minutes', async () =
   expect(fake.assertions).toHaveLength(1);
 });
 
+it('skips a claimed alert when it reaches 24 hours on a later pass', async () => {
+  await learner(name);
+  const remaining = await claimPhoneAlerts(t.db, at);
+  expect(remaining).toHaveLength(1);
+  const fake = google();
+  await pushAlerts(t.db, log, fake.authorize, minutes(1440), remaining);
+  expect(fake.messages).toEqual([]);
+});
+
 it('skips removed or inactive people, missing devices and closed companies', async () => {
   await learner('closed');
   await t.db.update(organisations).set({ closedAt: at }).where(eq(organisations.id, org));
@@ -121,7 +131,7 @@ it('removes only refused tokens and keeps a device that changed hands', async ()
   const id = await seedPerson(t.db, org, active);
   const fake = google(async ({ token }) => {
     if (token === transferred) {
-      const device = { token, platform: 'ios', timeZone: tokyo } as const;
+      const device = { token, key, platform: 'ios', timeZone: tokyo } as const;
       await registerDevice(t.db, { organisationId: org, id }, device);
     }
     const bad = 'INVALID_ARGUMENT';

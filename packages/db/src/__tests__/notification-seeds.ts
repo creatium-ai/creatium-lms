@@ -7,6 +7,7 @@ async function seedPhone(db: TestDb, organisationId: string, userId: string, cre
     organisationId,
     userId,
     token: 'phone-' + userId,
+    keyHash: 'a'.repeat(64),
     platform: 'ios',
     timeZone: 'Asia/Tokyo',
     createdAt,

@@ -12,6 +12,7 @@ it('starts immediately and waits for delivery on shutdown', async () => {
       organisationId,
       userId,
       token: 'orchid',
+      keyHash: 'a'.repeat(64),
       platform: 'ios',
       timeZone: 'UTC',
     });

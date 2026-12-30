@@ -3,8 +3,8 @@ import { openOrganisation } from '../company-access.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import type { Database } from '../sign-in.js';
 
-const waiting = (at: SQL) => sql`r.pushed_at is null and r.opened_at is null
-  and r.sent_at > ${at} - interval '24 hours' and r.sent_at <= ${at}`;
+const recent = (at: SQL) => sql`r.sent_at > ${at} - interval '24 hours' and r.sent_at <= ${at}`;
+const waiting = (at: SQL) => sql`r.pushed_at is null and r.opened_at is null and ${recent(at)}`;
 const rested = (at: SQL) => sql`not exists (select 1 from notification_receipts last_push
   where last_push.user_id=r.user_id and last_push.organisation_id=r.organisation_id
   and last_push.pushed_at > ${at} - interval '20 minutes')`;
@@ -83,7 +83,7 @@ export async function currentPhoneAlert(db: Database, alert: PhoneAlert, now?: D
     where d.id=${alert.deviceId} and d.user_id=${alert.userId}
       and d.organisation_id=${alert.organisationId} and ${openOrganisation(sql`d.organisation_id`)}
       and u.status='active' and u.scim_deleted_at is null
-      and r.pushed_at=${alert.pushedAt}::timestamptz and r.opened_at is null
+      and r.pushed_at=${alert.pushedAt}::timestamptz and r.opened_at is null and ${recent(at)}
     group by d.id`,
   );
   return row;

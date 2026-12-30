@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -10,7 +11,8 @@ import { createApp } from '../../app.js';
 
 const path = '/me/devices';
 const token = 'made-up-phone';
-const phone = { token, platform: 'ios', timeZone: 'UTC' };
+const key = 'A'.repeat(43);
+const phone = { token, key, platform: 'ios', timeZone: 'UTC' };
 const devices = schema.pushDevices;
 let t: OpenTestDb;
 let org: string;
@@ -60,14 +62,35 @@ it('never accepts an owner or company from the body', async () => {
   expect(await rows(me.id)).toEqual([]);
 });
 
-it('refreshes, transfers across companies, and removes only my device', async () => {
+it('keeps the registration when another person uses a different key', async () => {
+  const me = await learner();
+  const device = { ...phone, token: 'blue' };
+  await me.put(device).expect(204);
+  const [first] = await rows(me.id);
+  expect(first.keyHash).toBe(createHash('sha256').update(key).digest('hex'));
+  const rotated = { ...device, key: 'w'.repeat(43) };
+  await me.put(rotated).expect(204);
+  const [current] = await rows(me.id);
+  expect(current.keyHash).toBe(createHash('sha256').update(rotated.key).digest('hex'));
+  for (const person of [await learner(), await learner(other)]) {
+    await person.put({ ...device, platform: 'android' }).expect(204, '');
+    expect(await rows(person.id)).toEqual([]);
+    expect(await rows(me.id)).toEqual([current]);
+  }
+  const next = await learner(other);
+  await next.put(rotated).expect(204);
+  expect(await rows(next.id)).toMatchObject([{ token: device.token }]);
+  expect(await rows(me.id)).toEqual([]);
+});
+
+it('the same phone can change account', async () => {
   const me = await learner();
   const peer = await learner();
   const next = await learner(other);
   await me.put(phone).expect(204).expect('Cache-Control', 'no-store');
   const [first] = await rows(me.id);
-  const changed = { ...phone, platform: 'android', timeZone: 'Asia/Tokyo' };
-  await me.put(changed).expect(204);
+  const changed = { token, platform: 'android', timeZone: 'Asia/Tokyo' };
+  await me.put({ ...changed, key }).expect(204);
   expect(await rows(me.id)).toMatchObject([
     { ...changed, id: first.id, createdAt: first.createdAt },
   ]);

@@ -112,6 +112,7 @@ export const pushDevices = pgTable(
     organisationId: company(),
     userId: uuid('user_id').notNull(),
     token: text('token').notNull(),
+    keyHash: text('key_hash').notNull(),
     platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
     timeZone: text('time_zone').notNull(),
     createdAt: at('created_at').notNull().defaultNow(),

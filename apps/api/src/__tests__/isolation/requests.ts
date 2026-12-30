@@ -72,7 +72,7 @@ const requests: Record<string, With | With[]> = {
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
   'PUT /me/devices': at(
     () => devices,
-    () => ({ ...phone, platform: 'android', timeZone: 'UTC' }),
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'UTC' }),
   ),
   'DELETE /me/devices': at(
     () => devices,

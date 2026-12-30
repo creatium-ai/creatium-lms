@@ -21,6 +21,7 @@ const token = z
 export const RemoveDeviceBody = z.strictObject({ token });
 export const RegisterDeviceBody = z.strictObject({
   token,
+  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   platform: z.enum(['android', 'ios']),
   timeZone: z.string().max(128).refine(namedZone, 'Use an IANA time zone'),
 });

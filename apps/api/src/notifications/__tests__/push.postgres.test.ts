@@ -13,7 +13,7 @@ import { google } from './google.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const now = new Date('2026-06-18T14:30:00Z');
-const device = { token: 'lilac', platform: 'ios', timeZone: 'UTC' } as const;
+const device = { token: 'lilac', key: 'A'.repeat(43), platform: 'ios', timeZone: 'UTC' } as const;
 const { notificationReceipts, notifications, organisations, pushDevices } = schema;
 const title = 'News';
 const skipped = { succeeded: 0, failed: 0 };

@@ -1432,6 +1432,11 @@ Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `clien
 the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
 Leave the setting unset to disable sending and both `/me/devices` routes.
 
+For each install, generate 32 random bytes with a secure random number generator. Encode
+them as 43 base64url characters without padding. Store this key securely on the phone.
+Send it as `key` with `token`, `platform` and `timeZone` on every `PUT /me/devices`.
+Keep the same key when switching accounts. The server stores only its SHA-256 hash.
+
 A phone may show the notification title on its lock screen. Keep sensitive details in the
 message. Several unread notifications produce one count. The API skips phones from 11 PM
 until 9 AM local time and waits 20 minutes between alerts for a person. It only considers

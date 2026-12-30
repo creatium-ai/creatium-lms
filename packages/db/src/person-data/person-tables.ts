@@ -158,7 +158,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     as: 'devices',
     why: 'where they asked for phone alerts',
     gives: columns('platform created_at'),
-    leaves: columns('id organisation_id user_id token time_zone seen_at'),
+    leaves: columns('id organisation_id user_id token key_hash time_zone seen_at'),
     whose: own,
   },
   {

@@ -14,7 +14,7 @@ import { claimPhoneAlerts, registerDevice } from '../index.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const at = new Date('2026-06-18T12:00:00Z');
-const device = { platform: 'ios', timeZone: 'UTC' } as const;
+const device = { key: 'A'.repeat(43), platform: 'ios', timeZone: 'UTC' } as const;
 let real: RealPostgres;
 let db: TestDb;
 
@@ -56,9 +56,14 @@ describe.skipIf(!url)('phone alerts on two connections', () => {
   it('rejects a device that names a person in a different company', async () => {
     const { id: userId } = await owner();
     const organisationId = await seedOrganisation(db);
-    const insert = db
-      .insert(pushDevices)
-      .values({ ...device, token: 'wrong', organisationId, userId });
+    const insert = db.insert(pushDevices).values({
+      platform: device.platform,
+      timeZone: device.timeZone,
+      token: 'wrong',
+      keyHash: 'a'.repeat(64),
+      organisationId,
+      userId,
+    });
     expect(await sqlStateOf(insert)).toBe(SQLSTATE.foreignKey);
   });
 

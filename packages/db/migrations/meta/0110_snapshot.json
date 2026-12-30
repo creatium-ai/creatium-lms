@@ -15255,6 +15255,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "platform": {
           "name": "platform",
           "type": "text",

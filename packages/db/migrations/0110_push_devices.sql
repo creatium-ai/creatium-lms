@@ -4,6 +4,7 @@ CREATE TABLE "push_devices" (
 	"organisation_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"token" text NOT NULL,
+	"key_hash" text NOT NULL,
 	"platform" text NOT NULL,
 	"time_zone" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
