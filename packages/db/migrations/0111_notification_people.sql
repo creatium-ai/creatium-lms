@@ -36,5 +36,5 @@ ALTER TABLE "notification_people" ADD CONSTRAINT "notice_notification_user_fk" F
 CREATE INDEX "notice_group_user" ON "notification_group_members" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "notification_groups_name" ON "notification_groups" USING btree ("organisation_id",lower("name"));--> statement-breakpoint
 CREATE INDEX "notice_notification_user" ON "notification_people" USING btree ("user_id");--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_audience" CHECK ("notifications"."audience" in ('everyone','team','course','people','group'));--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_audience" CHECK ("notifications"."audience" in ('everyone','team','course','people','group')) NOT VALID;--> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

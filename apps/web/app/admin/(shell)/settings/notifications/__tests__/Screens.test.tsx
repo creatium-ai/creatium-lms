@@ -140,7 +140,7 @@ async function openResult() {
 }
 
 it('refreshes the list if the reminder action loses its response', async () => {
-  vi.mocked(resultAction).mockResolvedValue({ ...row, teams: [], reminder: 'ready' });
+  vi.mocked(resultAction).mockResolvedValue({ ...row, waiting: 7, teams: [], reminder: 'ready' });
   vi.mocked(remindAction).mockRejectedValue(new Error());
   await openResult();
   await screen.findByText(remind);
@@ -150,7 +150,7 @@ it('refreshes the list if the reminder action loses its response', async () => {
 });
 
 it('shows that another admin sent the reminder first', async () => {
-  const answer = { ...row, teams: [] };
+  const answer = { ...row, waiting: 7, teams: [] };
   vi.mocked(resultAction)
     .mockResolvedValueOnce({ ...answer, reminder: 'ready' })
     .mockResolvedValueOnce({ ...answer, reminder: 'sent' });
@@ -166,6 +166,8 @@ it('shows that another admin sent the reminder first', async () => {
 it('reads only totals, sends one reminder and returns to the same row by keyboard', async () => {
   vi.mocked(resultAction).mockResolvedValue({
     ...row,
+    // One of the seven has left the company.
+    waiting: 6,
     started: 12,
     teams: [
       { name: 'Sales', path: 'North', percent: 79 },
@@ -180,7 +182,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   expect((await screen.findByText('North / Sales')).parentElement?.textContent).toContain('79%');
   expect(screen.getByText('South / Sales').parentElement?.textContent).toContain('25%');
   expect(screen.getByText('Started the course')).toBeTruthy();
-  expect(screen.getByText('7 have not opened it')).toBeTruthy();
+  expect(screen.getByText('6 have not opened it')).toBeTruthy();
   expect(screen.queryByText(person.name)).toBeNull();
   await press(button(remind));
   await focus(await screen.findByText('Reminder sent.'));

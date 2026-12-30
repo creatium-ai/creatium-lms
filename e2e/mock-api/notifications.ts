@@ -109,7 +109,16 @@ function report(list: Kept[], id: string | undefined, action: string): Answer {
   const audience = row.ids ?? directory.slice(0, RECIPIENTS).map((p) => p.id);
   if (action === 'result') {
     const teams = openedByTeam(audience, row.opened);
-    return ok({ title, opened, recipients, teams, reminder, ...(row.courseId && { started: 0 }) });
+    const waiting = recipients - opened;
+    return ok({
+      title,
+      opened,
+      recipients,
+      waiting,
+      teams,
+      reminder,
+      ...(row.courseId && { started: 0 }),
+    });
   }
   if (reminder !== 'ready') {
     return failure('conflict');

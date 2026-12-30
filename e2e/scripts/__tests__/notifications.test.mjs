@@ -66,6 +66,7 @@ test('saved groups keep their audience after deletion and results hide small tea
     title: 'Practice',
     recipients: 1,
     opened: 0,
+    waiting: 1,
     teams: [],
     reminder: 'early',
   });

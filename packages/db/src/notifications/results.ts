@@ -14,13 +14,14 @@ interface Result {
   title: string;
   recipients: number;
   opened: number;
+  waiting: number;
   started: number | null;
-  teams: { name: string; path: UnitStep[]; percent: number }[];
+  teams: { id: string; name: string; path: UnitStep[]; percent: number }[];
   reminder: 'none' | 'ready' | 'early' | 'sent';
 }
 const early = sql`n.sent_at>now()-interval '24 hours'`;
 const teamShares = (org: string) => sql`(select coalesce(jsonb_agg(
- jsonb_build_object('name',name,'path',path,'percent',percent)
+ jsonb_build_object('id',id,'name',name,'path',path,'percent',percent)
  order by name,id),'[]'::jsonb) from (
  select org_units.id,org_units.name,${pathOf(wholeOrganisation(org))} as path,
  round(100.0*count(distinct r.user_id) filter(where r.opened_at is not null)
@@ -32,12 +33,25 @@ const starts = sql`(select min(a.started_at) from enrolments e join attempts a
  on a.enrolment_id=e.id and a.organisation_id=e.organisation_id and a.item_id is null
  where e.user_id=r.user_id and e.organisation_id=r.organisation_id and e.course_id=n.course_id)`;
 
+/** Synced teams may share a name and a place. Those get a short ID, so their rows differ. */
+function labelled(teams: Result['teams']) {
+  const rows = teams.map(({ id, name, percent, path }) => ({
+    short: ` (${id.slice(0, 8)})`,
+    row: { name, percent, path: path.map((step) => step.name).join(' / ') },
+  }));
+  return rows.map(({ short, row }) => {
+    const same = rows.filter((one) => one.row.name === row.name && one.row.path === row.path);
+    return same.length > 1 ? { ...row, name: row.name + short } : row;
+  });
+}
+
 export async function notificationResult(db: Database, org: string, id: string) {
   const [row] = await rowsOf<Result>(
     db,
     sql`
  with received as (select * from notification_receipts where organisation_id=${org} and notification_id=${id})
  select n.title,count(r.user_id)::int as recipients,count(r.opened_at)::int as opened,
+ count(*) filter(where r.opened_at is null and ${active})::int as waiting,
  case when n.course_id is not null then count(*) filter(where ${starts}>n.sent_at)::int end as started,
  ${teamShares(org)} as teams,
  case when n.reminded then 'sent'
@@ -51,11 +65,7 @@ export async function notificationResult(db: Database, org: string, id: string) 
     return;
   }
   const { started, teams, ...rest } = row;
-  const shares = teams.map(({ path, ...team }) => ({
-    ...team,
-    path: path.map((step) => step.name).join(' / '),
-  }));
-  return { ...rest, teams: shares, ...(started === null ? {} : { started }) };
+  return { ...rest, teams: labelled(teams), ...(started === null ? {} : { started }) };
 }
 
 // Claim the original and copy only unopened receipts in the same statement.

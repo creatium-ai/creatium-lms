@@ -159,6 +159,39 @@ it('keeps opening rates with the right division for teams with the same name', a
   );
 });
 
+it('tells teams with the same name and place apart', async () => {
+  const { organisationId, ids, send } = await setup();
+  const name = 'Sales';
+  const units: string[] = [];
+  for (const sourceId of ['one', 'two']) {
+    const orgUnitId = await seedUnit(db, organisationId, { name, source: 'scim', sourceId });
+    units.push(orgUnitId);
+    await db
+      .insert(orgUnitMembers)
+      .values(ids.map((userId) => ({ organisationId, orgUnitId, userId })));
+  }
+  const row = requireRow(await send(ids));
+  const result = await notificationResult(db, organisationId, row.id);
+  expect(result?.teams.map((team) => team.name).sort()).toEqual(
+    units.map((unit) => `Sales (${unit.slice(0, 8)})`).sort(),
+  );
+});
+
+it('counts as waiting only people who can still get a reminder', async () => {
+  const { organisationId, actor, ids, send } = await setup();
+  const row = requireRow(await send(ids));
+  await openNotification(db, actor, row.id);
+  await db
+    .update(users)
+    .set({ status: 'deactivated', deactivatedAt: new Date() })
+    .where(eq(users.id, ids[1]));
+  expect(await notificationResult(db, organisationId, row.id)).toMatchObject({
+    recipients: 3,
+    opened: 1,
+    waiting: 1,
+  });
+});
+
 async function enrolledTeam() {
   const { organisationId: org, actor, ids, send } = await setup();
   const courseId = await seedCourse(db, org);
@@ -198,6 +231,7 @@ it('filters by progress and counts first starts after delivery without naming pe
   }
   expect(await notificationResult(db, org, result.id)).toEqual({
     title: draft.title,
+    waiting: 2,
     recipients: 3,
     opened: 1,
     started: 1,

@@ -121,6 +121,8 @@ export const NotificationResult = z.object({
   title,
   recipients: count,
   opened: count,
+  /** Have not opened it and would get a reminder: people who left are not among them. */
+  waiting: count,
   started: count.optional(),
   teams: z.array(z.object({ name: z.string(), path: z.string(), percent: count.max(100) })),
   reminder: z.enum(['ready', 'early', 'sent', 'none']),

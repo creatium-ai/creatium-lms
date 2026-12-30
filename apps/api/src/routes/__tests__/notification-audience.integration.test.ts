@@ -106,6 +106,7 @@ it('saves, renames and removes a group and gives only totals for the send', asyn
     title: draft.title,
     recipients: 1,
     opened: 0,
+    waiting: 1,
     teams: [],
     reminder: 'early',
   });

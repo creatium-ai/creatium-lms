@@ -33,7 +33,7 @@ function useReminder({ id, data, reload }: ReportProps) {
   const [done, mark] = useState(false);
   const sent = done || data.reminder === 'sent';
   const [error, say] = useState('');
-  const count = data.recipients - data.opened;
+  const count = data.waiting;
   const status = useRef<HTMLSpanElement>(null);
   async function send() {
     if (busy) {
