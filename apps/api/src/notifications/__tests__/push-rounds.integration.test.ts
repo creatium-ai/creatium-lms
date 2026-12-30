@@ -40,7 +40,7 @@ it('stops after a round that Google refused, so the others are not lost with it'
 it('starts no new round once the server is told to stop', async () => {
   const fake = google();
   const stopping = () => fake.messages.length > 0;
-  const counts = await pushAlerts(t.db, vi.fn(), fake.authorize, at, [], stopping);
+  const counts = await pushAlerts(t.db, vi.fn(), fake.authorize, at, { stopping });
   expect(counts).toEqual({ succeeded: perRound, failed: 0 });
 });
 

@@ -98,14 +98,19 @@ async function sendRound(db: Database, { authorize, deadline, now, remaining }: 
   return counts;
 }
 
+interface Sweep {
+  /** What the last pass could not try, for the next one. */
+  remaining?: PhoneAlert[];
+  stopping?: () => boolean;
+}
+
 /** One round takes 40 people. It goes on while alerts get through, so a big company does not wait. */
 export async function pushAlerts(
   db: Database,
   log: Log,
   authorize: Authorize,
   now?: Date,
-  remaining: PhoneAlert[] = [],
-  stopping: () => boolean = () => false,
+  { remaining = [], stopping = () => false }: Sweep = {},
 ) {
   const total = { succeeded: 0, failed: 0 };
   const round = { authorize, deadline: performance.now() + 60_000, now, remaining };

@@ -32,7 +32,10 @@ export function startNotificationSweep(db: Database, log: Log, settings?: PushSe
     work: async () => {
       const counts = await sweep(db, log);
       if (authorize && !phones) {
-        phones = pushAlerts(db, log, authorize, undefined, remaining, () => stopping).then(() => {
+        phones = pushAlerts(db, log, authorize, undefined, {
+          remaining,
+          stopping: () => stopping,
+        }).then(() => {
           phones = undefined;
         });
       }
