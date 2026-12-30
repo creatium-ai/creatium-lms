@@ -4,7 +4,8 @@ import { DueDate, LocalDate } from '../../_courses/LocalDate';
 import type { CourseCard } from '../../_home/model';
 import type { Access } from '../../_courses/access';
 import { AccessLine } from '../../_courses/AccessLine';
-import styles from './board-courses.module.css';
+import card from './card.module.css';
+import styles from './state.module.css';
 import { Cover } from '../paper/Cover';
 import { StateBadge, type Tone } from './StateBadge';
 
@@ -50,7 +51,12 @@ function Fact({ course }: { course: CardCourse }): JSX.Element | null {
     );
   }
   return percent === null || added || course.state === 'completed' ? null : (
-    <span className={styles.fact}>{percent}%</span>
+    <>
+      <span className={styles.bar} aria-hidden="true">
+        <i style={{ width: `${percent}%` }} />
+      </span>
+      <span className={styles.fact}>{percent}%</span>
+    </>
   );
 }
 
@@ -72,12 +78,12 @@ export function BoardCard(props: BoardCardProps): JSX.Element {
   const { title, cover, href, due } = course;
   const tone = toneOf(course);
   return (
-    <li className={styles.card} data-course={id} aria-current={isActive || undefined}>
+    <li className={card.card} data-course={id} aria-current={isActive || undefined}>
       <Cover title={title} picture={cover} />
       <h3>{href === null ? <span>{title}</span> : <ShellLink href={href}>{title}</ShellLink>}</h3>
-      {href === null ? <p className={styles.gone}>no longer available</p> : null}
+      {href === null ? <p className={card.gone}>no longer available</p> : null}
       {course.access ? (
-        <p className={styles.gone}>
+        <p className={card.gone}>
           <AccessLine access={course.access} />
         </p>
       ) : null}
