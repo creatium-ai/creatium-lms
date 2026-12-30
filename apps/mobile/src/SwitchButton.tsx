@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styles as s } from './tokens';
 
-type Props = { onPress: () => void; beside?: boolean };
+type Props = { onPress: () => void; right?: number };
 
 function Arrow({ back }: { back?: boolean }) {
   return (
@@ -14,15 +14,17 @@ function Arrow({ back }: { back?: boolean }) {
 }
 
 /** Opens the way to another LMS. The one in use stays until another one opens. */
-export function SwitchButton({ onPress, beside }: Props) {
-  const { top } = useSafeAreaInsets();
+export function SwitchButton({ onPress, right }: Props) {
+  const { top, right: inset } = useSafeAreaInsets();
+  // Phone controls center 34 to 36 points below the safe area.
+  const offset = { top: top + (right ? 15 : 12), right: inset + (right ?? 16) };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Switch LMS"
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [s.switch, { top: top + 12 }, beside && s.beside, pressed && s.held]}
+      style={({ pressed }) => [s.switch, offset, pressed && s.held]}
     >
       <Arrow />
       <Arrow back />

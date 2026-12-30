@@ -35,12 +35,13 @@ type Status = {
   title: string;
   icon?: string | null;
   retry?: () => void;
+  signOut?: () => void;
   /** Back to the LMS that is still open under this one. */
   leave?: () => void;
   change?: () => void;
 };
 
-export function StatusScreen({ title, icon, retry, leave, change }: Status) {
+export function StatusScreen({ title, icon, retry, signOut, leave, change }: Status) {
   const [failed, setFailed] = useState<string>();
   const { words } = useBrand();
   const remote = icon && icon !== failed ? icon : undefined;
@@ -59,16 +60,24 @@ export function StatusScreen({ title, icon, retry, leave, change }: Status) {
                 {title}
               </Text>
             </View>
-            {retry && (
-              <View style={s.end}>
-                <Button label="Try again" onPress={retry} />
-                {leave && <Button label="Go back" secondary onPress={leave} />}
-              </View>
-            )}
+            <StatusActions retry={retry} signOut={signOut} leave={leave} />
           </ScrollView>
         </SafeAreaView>
       </Ground>
       {change && <SwitchButton onPress={change} />}
+    </View>
+  );
+}
+
+function StatusActions({ retry, signOut, leave }: Pick<Status, 'retry' | 'signOut' | 'leave'>) {
+  if (!retry && !signOut) {
+    return null;
+  }
+  return (
+    <View style={s.end}>
+      {signOut && <Button label="Use another account" onPress={signOut} />}
+      {retry && <Button label="Try again" onPress={retry} />}
+      {leave && <Button label="Go back" secondary onPress={leave} />}
     </View>
   );
 }

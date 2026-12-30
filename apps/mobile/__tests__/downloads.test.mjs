@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import * as company from '../src/company.ts';
 import { downloads } from './android.mjs';
 import { load } from './render.mjs';
 import * as visibility from '../src/visibility.ts';
@@ -11,7 +13,9 @@ const first = 'lms-window:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const second = 'lms-window:bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 const nativeView = 'WebView';
 
-function learner() {
+const android = 'android';
+
+function learner(view, os = android) {
   let tabs = [];
   function useState(initial) {
     if (Array.isArray(initial)) {
@@ -22,19 +26,21 @@ function learner() {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     react: { useState },
-    'react-native': { Platform: { OS: 'android' } },
+    'react-native': { Platform: { OS: os } },
+    './company': company,
     'react/jsx-runtime': { jsx, jsxs: jsx },
     './tabNavigation': tabNavigation,
     './visibility': visibility,
     './tokens': { styles: {} },
     './switch': { switchPlace: () => undefined },
     './usePage': {
-      usePage: () => ({ guard: { origin } }),
+      usePage: () => ({ guard: { origin }, view, loaded() {} }),
       useHistory: () => ({}),
       useLoadLimit: () => {},
     },
     'react-native-webview': { WebView: nativeView },
   };
+  modules['./webView'] = load('webView.ts', modules);
   modules['./Tab'] = load('Tab.tsx', modules);
   const { Learner } = load('Learner.tsx', modules);
   return (under = false) => Learner({ site, under }).props.children;
@@ -66,6 +72,56 @@ test('two presses on the same file reach the Android download handler', async ()
     return view.source;
   });
   assert.deepEqual(requests, [file, file]);
+});
+
+function handlers(os, at = origin) {
+  const listeners = {};
+  const document = {
+    addEventListener(name, callback, capture) {
+      assert.equal(capture, true);
+      listeners[name] = callback;
+    },
+  };
+  const injectJavaScript = (script) =>
+    runInNewContext(script, { document, location: { origin: at } });
+  const [page] = learner({ current: { injectJavaScript } }, os)();
+  webView(page).onLoad({ nativeEvent: { url: at + '/learner' } });
+  return listeners;
+}
+
+test('learner and admin sign-out posts keep the saved learner address on both platforms', () => {
+  const action = origin + '/auth/sign-out';
+  for (const os of ['ios', android]) {
+    const { formdata } = handlers(os);
+    for (const value of [undefined, '/learner']) {
+      const key = 'returnTo';
+      const formData = new Map([[key, value]]);
+      const target = { action, method: 'post' };
+      formdata({ target, formData });
+      assert.equal(formData.get(key), '/harbor/learner');
+      formData.clear();
+      formdata({ target: { ...target, action: origin + '/auth/sign-in' }, formData });
+      assert.equal(formData.size, 0);
+    }
+    assert.deepEqual(handlers(os, 'https://login.example'), {});
+  }
+});
+
+test('Android stops the export before the web handler can claim it started', (t) => {
+  const { click } = handlers(android);
+  const status = { matches: (selector) => selector === '[role="status"][aria-label="Download"]' };
+  const button = { nextElementSibling: status, textContent: 'Download my data' };
+  const target = { closest: (selector) => selector === 'button' && button };
+  const stop = t.mock.fn();
+  click({ target, preventDefault: stop, stopImmediatePropagation: stop });
+  assert.equal(stop.mock.callCount(), 2);
+  assert.equal(
+    status.textContent,
+    'This download is not available in the app. Open it in your browser.',
+  );
+  button.nextElementSibling = null;
+  click({ target, preventDefault: assert.fail, stopImmediatePropagation: assert.fail });
+  assert.equal(handlers('ios').click, undefined);
 });
 
 function covered({ props }, hidden) {

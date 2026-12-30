@@ -137,7 +137,7 @@ test('a page title and repeated loads cannot confirm a company without its publi
   assert.equal(confirmed.site.name, name);
 });
 
-test('an address without a company needs only a page load', () => {
+test('a confirmed page opens a single company without a public look', () => {
   const site = { address: 'https://work.example/' };
   const trial = { site, opened: false };
   assert.equal(update(trial, site, true).opened, true);

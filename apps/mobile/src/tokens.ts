@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { switchSize } from './switch';
 
 // Desktop background/tokens.css imports desktop/tokens.css. The title,
 // photos, spacing and logo measurements come from the phone drawing.
@@ -16,6 +17,8 @@ export const colors = {
   white: '#FFFFFF',
 };
 export const space = { md: 12, lg: 24, brand: 20 };
+const absolute = 'absolute';
+const center = 'center';
 const body = { fontSize: 17, lineHeight: 25, letterSpacing: -0.17 };
 const icon = 20;
 const stroke = (1.8 * icon) / 24;
@@ -24,7 +27,7 @@ const corner = {
   width: edge + stroke,
   height: edge + stroke,
   borderColor: colors.paper,
-  position: 'absolute',
+  position: absolute,
 } as const;
 
 /** The photo of the first screen, as high as the phone leaves room for. */
@@ -37,14 +40,14 @@ export const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flexGrow: 1 },
   paper: { flex: 1, backgroundColor: colors.paper },
-  tabBack: { alignSelf: 'flex-start', paddingHorizontal: 20, height: 64, justifyContent: 'center' },
+  tabBack: { alignSelf: 'flex-start', paddingHorizontal: 20, height: 64, justifyContent: center },
   home: { flex: 1, backgroundColor: colors.home },
   cover: { ...StyleSheet.absoluteFill, backgroundColor: colors.paper },
 
   layer: { ...StyleSheet.absoluteFill },
   office: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   page: { flexGrow: 1, padding: space.lg },
-  center: { alignItems: 'center', marginVertical: 'auto', gap: space.brand },
+  center: { alignItems: center, marginVertical: 'auto', gap: space.brand },
   logo: { width: 88, height: 88, borderRadius: 22 },
   title: {
     fontSize: 36,
@@ -54,9 +57,9 @@ export const styles = StyleSheet.create({
     color: colors.heading,
   },
   small: { fontSize: 28, lineHeight: 34, letterSpacing: -0.84 },
-  centered: { textAlign: 'center' },
+  centered: { textAlign: center },
   copy: { ...body, color: colors.secondary, marginTop: space.md },
-  photo: { position: 'absolute', top: 0 },
+  photo: { position: absolute, top: 0 },
   low: { marginTop: 'auto' },
   end: { marginTop: space.lg + space.md, gap: space.md },
   button: {
@@ -65,8 +68,8 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.action,
     backgroundImage: 'linear-gradient(180deg, #1C636B, #10454B)',
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: center,
+    justifyContent: center,
     gap: space.md,
   },
   secondary: {
@@ -76,30 +79,27 @@ export const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pressed: { backgroundColor: colors.pressed, backgroundImage: 'none' },
-  dim: { opacity: 0.85 },
   label: { ...body, fontWeight: '500', color: colors.paper },
   alt: { color: colors.action },
   switch: {
-    position: 'absolute',
-    right: 16,
-    width: 40,
-    height: 40,
+    position: absolute,
+    width: switchSize,
+    height: switchSize,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: center,
+    justifyContent: center,
     gap: 4,
   },
-  // The site's round account button is 36 wide and 20 from the edge.
-  beside: { right: 66 },
+  switchRow: { height: switchSize + 16 },
   held: { backgroundColor: colors.border },
-  arrow: { width: 18, height: 6, justifyContent: 'center' },
+  arrow: { width: 18, height: 6, justifyContent: center },
   back: { transform: [{ rotate: '180deg' }] },
   shaft: { height: stroke, borderRadius: stroke, backgroundColor: colors.text },
   head: {
-    position: 'absolute',
+    position: absolute,
     right: 1,
     width: 6,
     height: 6,
@@ -108,7 +108,7 @@ export const styles = StyleSheet.create({
     borderColor: colors.text,
     transform: [{ rotate: '45deg' }],
   },
-  scan: { width: icon, height: icon, justifyContent: 'center', alignItems: 'center' },
+  scan: { width: icon, height: icon, justifyContent: center, alignItems: center },
   line: {
     width: icon - 2 * edge + stroke,
     height: stroke,

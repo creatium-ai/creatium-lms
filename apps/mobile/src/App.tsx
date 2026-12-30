@@ -7,7 +7,7 @@ import { useNetworkState } from 'expo-network';
 import { cancel, checked, choose, decide, empty, retrySetup, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import type { Site } from './company';
-import { lookFailed, rechecked, restoreHome, savedHome } from './saved';
+import { lookFailed, rechecked, requireCheck, restoreHome, savedHome } from './saved';
 import { Brand } from './brand';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
@@ -117,6 +117,9 @@ function useApp() {
   function checkActive(slug?: string) {
     setHome((last) => (last?.checking ? checked(last, slug, work, offline) : last));
   }
+  function onSignIn(address: string) {
+    setHome((last) => last && requireCheck(last, address));
+  }
   function checkSaved(match: boolean, slug?: string) {
     setHome((last) => last && rechecked(last, match, slug));
   }
@@ -135,16 +138,17 @@ function useApp() {
           retry: () => setHome((last) => last && retrySetup(last)),
         }
       : undefined;
-  return { home, setHome, site, offline, save, open, setup, checkActive, recheck };
+  return { home, setHome, site, offline, save, open, setup, checkActive, recheck, onSignIn };
 }
 
 function pages(app: ReturnType<typeof useApp>) {
   const { home, setHome, site, offline, save, open, setup, checkActive } = app;
-  const { slot = 0, pending, checking, opened, restoring } = home ?? {};
+  const { slot = 0, pending, checking, opened, restoring, previous, previousRecheck } = home ?? {};
   const leave =
     setup && !opened && !restoring ? () => setHome((last) => last && cancel(last)) : undefined;
+  // A saved page with a pending check gets a fresh load when it returns.
   const layers = [
-    [home?.previous, home?.previousEntry, slot - 1],
+    [previousRecheck ? undefined : previous, home?.previousEntry, slot - 1],
     [site, home?.entry, slot],
   ] as const;
   return layers.map(
@@ -154,10 +158,12 @@ function pages(app: ReturnType<typeof useApp>) {
           <Brand value={each.color}>
             <Current
               site={each}
+              previous={previous}
               entry={entry}
               setup={each === site ? setup : undefined}
               under={each !== site || !!pending}
               checkActive={checking && each === site ? checkActive : undefined}
+              onSignIn={app.onSignIn}
               recheck={each === site ? app.recheck : undefined}
               leave={leave}
               save={each === site ? save : () => {}}
@@ -175,7 +181,9 @@ export function App() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
-      {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
+      {home?.site === null && !home.pending && (
+        <FindScreen work={work} open={open} offline={app.offline} />
+      )}
       {/* The LMS in use stays as it is under a new one, until that one opens. */}
       {pages(app)}
       {home?.pending && (

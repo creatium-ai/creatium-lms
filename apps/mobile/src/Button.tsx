@@ -17,7 +17,7 @@ function ScanIcon() {
 type Action = { label: string; onPress: () => void; secondary?: boolean; scan?: boolean };
 
 export function Button({ label, onPress, secondary, scan }: Action) {
-  const { fill, words } = useBrand();
+  const { fill, pressed: down, words } = useBrand();
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,7 +25,7 @@ export function Button({ label, onPress, secondary, scan }: Action) {
       style={({ pressed }) => [
         s.button,
         secondary ? s.secondary : fill,
-        pressed && (fill && !secondary ? s.dim : s.pressed),
+        pressed && ((!secondary && down) || s.pressed),
       ]}
     >
       {({ pressed }) => (
