@@ -4,6 +4,7 @@ import type { RemovedItem } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { restoreLessonAction } from './actions';
+import type { RestoreLessonResult } from './change';
 import { answerText } from './copy';
 import type { RemovedView } from './load';
 
@@ -14,6 +15,8 @@ export interface RestoringOf {
 }
 
 interface Restores extends RestoringOf {
+  /** The removed list that came with this server view of the course. */
+  view: RemovedView;
   /** The lesson is not among the removed ones any more, whoever restored it. */
   onGone: (id: string) => void;
   /** The list was read again. */
@@ -22,14 +25,25 @@ interface Restores extends RestoringOf {
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
-/** Restores one lesson at a time, and says what came of it. */
-export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
-  const [publishedMeanwhile, setPublishedMeanwhile] = useState(false);
-  const published = isLive || publishedMeanwhile;
-  const [said, setSaid] = useState<SectionMessage | null>(null);
-  /** The id of the lesson that is on its way back. */
-  const [busy, setBusy] = useState<string | null>(null);
-  const sending = useRef(false);
+type RestoreMessage = SectionMessage & { result: RestoreLessonResult['kind'] };
+
+/** The server can report publication ahead of the course view that is on screen. */
+function usePublished(isLive: boolean, view: RemovedView) {
+  const [publicationHint, setPublicationHint] = useState<RemovedView | null>(null);
+  if (publicationHint !== null && (isLive || publicationHint !== view)) {
+    setPublicationHint(null);
+  }
+  return {
+    published: isLive || publicationHint === view,
+    remember: () => setPublicationHint(view),
+  };
+}
+
+function useRestoreMessage(published: boolean) {
+  const [said, setSaid] = useState<RestoreMessage | null>(null);
+  if (!published && said?.result === 'restore_needs_confirmation') {
+    setSaid(null);
+  }
   const message = useRef<HTMLDivElement>(null);
   // The row goes, and its button with it: what is said about it has the focus instead.
   useEffect(() => {
@@ -37,6 +51,16 @@ export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
       message.current?.focus();
     }
   }, [said]);
+  return { said, message, setSaid, clear: () => setSaid(null) };
+}
+
+/** Restores one lesson at a time, and says what came of it. */
+export function useRestoring({ courseId, isLive, view, onGone, onRead }: Restores) {
+  const { published, remember } = usePublished(isLive, view);
+  const { said, message, clear, setSaid } = useRestoreMessage(published);
+  /** The id of the lesson that is on its way back. */
+  const [busy, setBusy] = useState<string | null>(null);
+  const sending = useRef(false);
 
   const restore = async ({ id, title, removal }: RemovedItem): Promise<void> => {
     if (sending.current) {
@@ -54,14 +78,18 @@ export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
       onGone(id);
     }
     if (result.kind === 'restore_needs_confirmation') {
-      setPublishedMeanwhile(true);
+      remember();
     }
     if ('list' in result && result.list.kind === 'read') {
       onRead(result.list.page);
     }
-    setSaid({ ok: result.kind === 'restored', text: answerText(title, result, published) });
+    setSaid({
+      result: result.kind,
+      ok: result.kind === 'restored',
+      text: answerText(title, result),
+    });
   };
-  return { said, busy, message, restore, published, clear: () => setSaid(null) };
+  return { said, busy, message, restore, published, clear };
 }
 
 export type Restoring = ReturnType<typeof useRestoring>;

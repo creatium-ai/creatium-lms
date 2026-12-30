@@ -130,7 +130,7 @@ test('publishing elsewhere requires a fresh restore confirmation', async ({
   await expect(courses.dialog.getByRole('alert')).toContainText('was published');
   await expect(courses.dialog.getByRole('listitem')).toHaveCount(1);
   await courses.dialogButton(`Restore to published course: ${D.welcome}`).click();
-  await expect(courses.dialog.getByRole('status')).toContainText('Learners see it now.');
+  await expect(courses.dialog.getByRole('status')).toContainText(`“${D.welcome}” is back`);
   await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
 });
 

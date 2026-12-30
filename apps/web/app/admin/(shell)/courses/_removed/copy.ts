@@ -46,17 +46,17 @@ const IN_THE_WAY: Readonly<Record<InTheWay, string>> = {
 
 const CONFLICT = 'This lesson does not fit in the course as it is now. Reload to see the course.';
 
-const isBack = (lesson: string, module: string, isLive: boolean): string =>
-  `“${lesson}” is back${module ? `, at the end of “${module}”` : ''}.${isLive ? ' Learners see it now.' : ''}`;
+const isBack = (lesson: string, module: string): string =>
+  `“${lesson}” is back${module ? `, at the end of “${module}”` : ''}.`;
 
 const listNow = (list: PageResult): string =>
   list.kind === 'read' ? 'The list is up to date now.' : listFailed(list, 'removed lessons');
 
 /** What came of it, in a few sentences. */
-export function answerText(lesson: string, result: RestoreLessonResult, isLive: boolean): string {
+export function answerText(lesson: string, result: RestoreLessonResult): string {
   switch (result.kind) {
     case 'restored':
-      return isBack(lesson, result.module, isLive);
+      return isBack(lesson, result.module);
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
     case 'restore_needs_confirmation':

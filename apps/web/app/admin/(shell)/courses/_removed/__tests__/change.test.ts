@@ -60,7 +60,7 @@ describe('a lesson that is restored', () => {
     refusing({ kind: 'conflict', paths: [path] });
     const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
     expect(result).toEqual({ kind: 'in_the_way', why });
-    const told = answerText('Ladders', result, true);
+    const told = answerText('Ladders', result);
     expect(told).toMatch(text);
     expect(told).toContain('“Ladders” was not restored.');
     expect(drawnAgain()).toEqual([]);
@@ -91,14 +91,14 @@ describe('a lesson that is restored', () => {
   it('leaves the list when it is not there any more', async () => {
     refusing({ kind: 'not_found' });
     const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
-    expect(answerText('Ladders', result, false)).toContain('“Ladders” is no longer here');
+    expect(answerText('Ladders', result)).toContain('“Ladders” is no longer here');
     expect(drawnAgain()).toEqual(PAGES);
   });
 
   it('is refused in plain words for a reason this page does not know', async () => {
     refusing({ kind: 'conflict' });
     const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
-    expect(answerText('Ladders', result, false)).toContain('does not fit');
+    expect(answerText('Ladders', result)).toContain('does not fit');
   });
 
   it.each([
@@ -122,14 +122,14 @@ describe('a lesson that was restored and removed again since it was seen', () =>
     const page = { lessons: [], next: 'more' };
     expect(result).toEqual({ kind: 'removed_again', list: { kind: 'read', page } });
     expect(fetchRemovedItems).toHaveBeenCalledWith(COURSE_ID, undefined);
-    expect(answerText('Ladders', result, true)).toBe(`${TOLD} The list is up to date now.`);
+    expect(answerText('Ladders', result)).toBe(`${TOLD} The list is up to date now.`);
   });
 
   it('does not say that the list is up to date when it could not be read', async () => {
     const failure = { kind: 'unavailable', reason: 'network' } as const;
     vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: false, ...failure });
     const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
-    expect(answerText('Ladders', result, true)).toBe(
+    expect(answerText('Ladders', result)).toBe(
       `${TOLD} The removed lessons could not be loaded. Check your connection, then try again.`,
     );
   });

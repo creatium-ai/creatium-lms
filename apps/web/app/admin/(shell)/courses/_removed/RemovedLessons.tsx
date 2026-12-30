@@ -80,6 +80,7 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
   const removed = useRemovedList(of.courseId, view);
   const { clear, ...restoring } = useRestoring({
     ...of,
+    view,
     onGone: removed.drop,
     onRead: removed.show,
   });
