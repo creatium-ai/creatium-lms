@@ -155,14 +155,15 @@ it('leaves out the empty line that is there to go on writing after a package', a
   expect(isLeftOut(last([{ type: 'package' }, words('See you tomorrow.')]))).toBe(false);
 });
 
+const hasNoSpace = (block: Element | null): boolean =>
+  printRules().some(
+    ({ style, selectorText }) =>
+      parseFloat(style?.getPropertyValue('margin-bottom') ?? '') === 0 &&
+      block?.matches(selectorText),
+  );
+
 it('leaves no space under the last block, which could take a page of its own', async () => {
   const { body, editor } = await openEditor();
-  const hasNoSpace = (block: Element | null) =>
-    printRules().some(
-      ({ style, selectorText }) =>
-        parseFloat(style?.getPropertyValue('margin-bottom') ?? '') === 0 &&
-        block?.matches(selectorText),
-    );
   const words = { type: 'paragraph', content: [{ type: 'text', text: 'That is all.' }] };
   act(
     () => void editor.commands.setContent({ type: 'doc', content: [words, { type: 'package' }] }),
@@ -173,6 +174,22 @@ it('leaves no space under the last block, which could take a page of its own', a
   act(() => void editor.commands.setContent({ type: 'doc', content: [words, words] }));
   expect(hasNoSpace(body.lastElementChild)).toBe(true);
   expect(hasNoSpace(body.firstElementChild)).toBe(false);
+});
+
+it.each([
+  ['a quote', '<blockquote><p>One</p><p>Two</p></blockquote>'],
+  ['a list', '<ul><li>One</li><li>Two</li></ul>'],
+])('keeps the space inside %s at the end of a page', async (_, html) => {
+  const { body, editor } = await openEditor();
+  // With an empty line after it, and as the last block.
+  for (const content of [`${html}<p></p>`, html]) {
+    act(() => void editor.commands.setContent(content));
+    const block = body.querySelector(':scope > :is(blockquote, ul)')!;
+    expect(block.children).toHaveLength(2);
+    expect(hasNoSpace(block)).toBe(true);
+    expect(hasNoSpace(block.lastElementChild)).toBe(true);
+    expect(hasNoSpace(block.firstElementChild)).toBe(false);
+  }
 });
 
 it('suppresses the caret, gap cursor and space for the background-only note icon', async () => {
