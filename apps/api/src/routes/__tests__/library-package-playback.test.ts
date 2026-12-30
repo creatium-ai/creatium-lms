@@ -3,11 +3,23 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   ItemLaunchResponse,
   LibraryItem,
+  RestorableCourseList,
   UploadedCmi5Item,
+  UploadedLibraryPackage,
   UploadedScormItem,
 } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
-import { seedLibraryItem, seedModule } from '@open-lms/db/testing';
+import { attachLibraryPackage, schema } from '@open-lms/db';
+import {
+  openRealPostgres,
+  seedLibraryItem,
+  seedModule,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
+import { POSTGRES_URL } from '../../__tests__/at-once.js';
+import { localRequest } from '../../__tests__/local-request.js';
+import { seedPrincipal } from '../../__tests__/people.js';
+import { signedInAs, testApp } from '../../__tests__/test-app.js';
+import { type Actor } from '../../__tests__/world.js';
 import { cmi5Zip, COMPLETED, start } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
@@ -17,11 +29,14 @@ import {
   sessionOf,
   type PlayerWorld,
 } from '../../scorm/__tests__/player-world.js';
+import { registerLibraryPackageUploadRoute } from '../library-package-upload.js';
 
 type Kind = 'scorm' | 'cmi5';
 let world: PlayerWorld;
 beforeAll(async () => {
-  world = await openPlayerWorld();
+  const real = POSTGRES_URL ? await openRealPostgres(POSTGRES_URL, 'library_playback') : undefined;
+  const on = real && (real as unknown as OpenTestDb);
+  world = await openPlayerWorld(undefined, undefined, { on });
 });
 afterAll(() => world.close());
 
@@ -51,8 +66,12 @@ async function attached(kind: Kind) {
   return { courseId, itemId, libraryItemId };
 }
 
-async function begin(kind: Kind, { courseId, itemId }: Awaited<ReturnType<typeof attached>>) {
-  const learner = await world.actor();
+async function begin(
+  kind: Kind,
+  { courseId, itemId }: { courseId: string; itemId: string },
+  existing?: Actor,
+) {
+  const learner = existing ?? (await world.actor());
   await world.db
     .insert(schema.enrolments)
     .values({ organisationId: world.org, userId: learner.id, courseId });
@@ -99,5 +118,136 @@ it.each(['scorm', 'cmi5'] as const)(
       expect(outline.status).toBe(200);
       expect(outline.body).toMatchObject({ itemCounts: { completed } });
     }
+  },
+);
+
+async function uploadShared(kind: Kind) {
+  const { org, db, store } = world;
+  const principal = await seedPrincipal(world, org, 'author');
+  const { app } = testApp(
+    (api) => registerLibraryPackageUploadRoute(api, () => db, store),
+    signedInAs(principal),
+  );
+  const bytes = kind === 'scorm' ? packageZip() : cmi5Zip();
+  const response = await localRequest(
+    app,
+    'post',
+    `/library-items/packages/${kind}?key=${crypto.randomUUID()}`,
+    bytes,
+    { 'content-type': 'application/zip', 'content-length': String(bytes.length) },
+  );
+  expect(response.status).toBe(201);
+  return UploadedLibraryPackage.parse(response.body).id;
+}
+
+async function copyForCourse(libraryItemId: string) {
+  const { author, db, org } = world;
+  const courseId = await newCourse(world);
+  const { id: moduleId } = await seedModule(db, { courseId, organisationId: org });
+  const actor = { organisationId: org, id: author.id, requestId: null };
+  const result = await attachLibraryPackage(db, actor, {
+    libraryItemId,
+    courseId,
+    moduleId,
+    revision: 0,
+    wasPublished: false,
+  });
+  if (result.status !== 'attached') {
+    throw new Error(`Could not attach library package: ${result.status}`);
+  }
+  return { courseId, itemId: result.itemIds[0] };
+}
+
+async function trash(courseId: string) {
+  const { author } = world;
+  expect((await author.call('delete', `/courses/${courseId}`)).status).toBe(200);
+  const list = await author.call('get', '/deleted-courses');
+  const entry = RestorableCourseList.parse(list.body).items.find(({ id }) => id === courseId);
+  if (!entry) {
+    throw new Error('The trashed course was not listed');
+  }
+  return entry.deletion;
+}
+
+async function playing(
+  kind: Kind,
+  course: Awaited<ReturnType<typeof copyForCourse>>,
+  learner: Actor,
+) {
+  const { courseId, itemId } = course;
+  expect((await world.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const session = await begin(kind, course, learner);
+  const { attempts } = schema;
+  const result = async (completed: number) => {
+    const response = await session.learner.call('get', `/me/courses/${courseId}/outline`);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ itemCounts: { completed } });
+    const rows = await world.db
+      .select({
+        id: attempts.id,
+        enrolmentId: attempts.enrolmentId,
+        progress: attempts.progress,
+        completedAt: attempts.completedAt,
+      })
+      .from(attempts)
+      .where(eq(attempts.itemId, itemId));
+    expect(rows).toHaveLength(1);
+    return rows[0];
+  };
+  return { ...session, result };
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'keeps separate %s results through trash, restore and purge of a shared copy',
+  async (kind) => {
+    const libraryItemId = await uploadShared(kind);
+    const first = await copyForCourse(libraryItemId);
+    const second = await copyForCourse(libraryItemId);
+    const unused = await copyForCourse(libraryItemId);
+    const learner = await world.actor();
+    const left = await playing(kind, first, learner);
+    const right = await playing(kind, second, learner);
+    expect((await left.finish()).status).toBe(200);
+    const leftResult = await left.result(1);
+    await right.result(0);
+    const refused = await world.author.call('delete', `/courses/${first.courseId}`);
+    expect(refused.status).toBe(409);
+    expect(await left.result(1)).toEqual(leftResult);
+    expect((await right.finish()).status).toBe(200);
+    const rightResult = await right.result(1);
+    expect(leftResult).toMatchObject({ completedAt: expect.any(Date) });
+    expect(rightResult).toMatchObject({ completedAt: expect.any(Date) });
+    expect(leftResult.id).not.toBe(rightResult.id);
+    expect(leftResult.enrolmentId).not.toBe(rightResult.enrolmentId);
+
+    const table = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
+    const [source] = await world.db
+      .select({ storagePrefix: table.storagePrefix })
+      .from(table)
+      .where(eq(table.libraryItemId, libraryItemId));
+    const objectKeys = () =>
+      [...world.store.objects.keys()].filter((key) => key.startsWith(source.storagePrefix));
+    const sharedObjects = objectKeys();
+    expect(sharedObjects.length).toBeGreaterThan(0);
+    const unusedCopies = () => world.db.$count(table, eq(table.courseId, unused.courseId));
+    await trash(unused.courseId);
+    expect(await unusedCopies()).toBe(1);
+    expect(await left.result(1)).toEqual(leftResult);
+    expect(await right.result(1)).toEqual(rightResult);
+    const path = `/deleted-courses/${unused.courseId}`;
+    const restored = await world.author.call('post', `${path}/restore`);
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ course: { id: unused.courseId, published: false } });
+    expect(await unusedCopies()).toBe(1);
+    expect(await left.result(1)).toEqual(leftResult);
+    expect(await right.result(1)).toEqual(rightResult);
+
+    const deletion = await trash(unused.courseId);
+    const purged = await world.author.call('delete', `${path}?deletion=${deletion}`);
+    expect(purged.status).toBe(200);
+    expect(await unusedCopies()).toBe(0);
+    expect(objectKeys()).toEqual(sharedObjects);
+    expect(await left.result(1)).toEqual(leftResult);
+    expect(await right.result(1)).toEqual(rightResult);
   },
 );

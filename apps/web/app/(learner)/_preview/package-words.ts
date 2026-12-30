@@ -1,6 +1,8 @@
 import { MAYBE_LOST } from '../_course/midway';
 import {
   CLOSE_QUESTION,
+  COME_BACK,
+  COMES_WITH_YOU,
   COVER_NOTE,
   HOW_IT_COUNTS,
   STAGE_NOTE,
@@ -25,6 +27,11 @@ export const PACKAGE_WORDS: ReadonlyMap<string, string> = new Map([
   [
     COVER_NOTE.refused.text,
     'The course was closed because this LMS could not take what it sent. Learners would lose their latest work in it.',
+  ],
+  [COME_BACK, 'This is a preview, so nothing is saved here.'],
+  [
+    COMES_WITH_YOU,
+    'Learners are done when the course says so. In this preview it is done once you opened it.',
   ],
   [MAYBE_LOST, ''],
   [CLOSE_QUESTION.waiting, NOTHING_KEPT],

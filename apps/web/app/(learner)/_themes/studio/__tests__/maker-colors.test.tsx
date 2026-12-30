@@ -1,6 +1,6 @@
 import Card from '@mui/material/Card';
 import { ThemeProvider } from '@mui/material/styles';
-import { createMakerTheme } from '@open-lms/maker-ui';
+import { createMakerTheme, Dialog, MakerProvider } from '@open-lms/maker-ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { MakerColors } from '../maker-colors';
@@ -26,4 +26,17 @@ it("changes a card's colors and keeps the shape every other card has", () => {
   expect(getComputedStyle(screen.getByText('A card')).backgroundColor).toBe(
     'rgba(255, 255, 255, 0.12)',
   );
+});
+
+it.each([
+  ['Room', MakerColors, 'rgba(255, 255, 255, 0.82)'],
+  ['light', MakerProvider, 'rgb(61, 70, 68)'],
+] as const)('uses the close icon color for %s', (_name, Theme, color) => {
+  render(
+    <Theme>
+      <Dialog open title="Certificate" onClose={() => {}} />
+    </Theme>,
+  );
+
+  expect(getComputedStyle(screen.getByRole('button', { name: 'Close' })).color).toBe(color);
 });

@@ -48,6 +48,11 @@ export class VideoLessonPage {
     return this.dialog.getByRole('heading', { name: 'The video is in the course' });
   }
 
+  /** All of it is sent, and it asks whether it goes into a course that is published by now. */
+  get waiting(): Locator {
+    return this.dialog.getByRole('heading', { name: 'The video is not in the course yet' });
+  }
+
   async close(): Promise<void> {
     await this.button('Done').click();
     await expect(this.dialog).toHaveCount(0);

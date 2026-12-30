@@ -78,6 +78,8 @@ There are four exceptions:
 
 Authors who can manage courses can read and restore earlier versions. Saves by one author
 within 30 minutes of the first save count as one version. Restoring always starts another.
+When a draft has its own page, history shows versions of both pages. Restoring from the
+published page keeps the previous draft so you can restore it in turn.
 When a save gives a lesson or a library item a new page, as in a published course, it always
 keeps a version, so 50 quick saves of that kind replace every older one.
 The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their

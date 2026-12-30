@@ -26,8 +26,10 @@ async function openLate(page: Page, request: APIRequestContext, learner: string)
 const edges = (block: Locator) =>
   block.evaluate((element) => {
     let above = element.previousElementSibling;
+    // Skips words only for a screen reader, and looks inside a group that has no box of its own.
     while (above && above.getBoundingClientRect().width < 2) {
-      above = above.previousElementSibling;
+      const isGroup = getComputedStyle(above).display === 'contents';
+      above = isGroup ? above.lastElementChild : above.previousElementSibling;
     }
     return [element, above].map((one) => {
       const box = one?.getBoundingClientRect();

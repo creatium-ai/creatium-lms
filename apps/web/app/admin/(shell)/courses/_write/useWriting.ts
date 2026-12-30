@@ -31,6 +31,7 @@ export interface WritingOptions {
   title: string;
   /** The page as it is now. Null: the first words make one. */
   page: LessonPage | null;
+  savedPageId?: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy: boolean;
   onWritten: (written: Written) => void;
@@ -113,6 +114,38 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
     [saver, now, tell],
   );
 
+function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
+  const [fromLibrary] = useState(original !== null && !saver.saved);
+  // A restore can replace the chapter and remount its editor.
+  const [note, setNote] = useState<string | null>(null);
+  const returnFocus = useRef(false);
+  const current = () => {
+    const page = saver.saved ?? original;
+    if (!page) {
+      return null;
+    }
+    const { doc, options } = now.current;
+    const source = options.savedPageId ?? original?.id;
+    const sourcePageId = source === page.id ? null : source;
+    const savedPageId = fromLibrary && !options.savedPageId ? null : sourcePageId;
+    return { ...page, doc, isCopy: !saver.saved, sourcePageId, savedPageId };
+  };
+  const restored = ({ id, revision, doc }: LessonPage) => {
+    saver.restored({ id, revision });
+    now.current.doc = doc;
+    now.current.pageId = id;
+    tell();
+  };
+  return {
+    current,
+    restored,
+    note,
+    setNote,
+    returnFocus,
+    hasPage: Boolean(saver.saved ?? original),
+  };
+}
+
 /** The title and the words while they are written, and keeping them. */
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
@@ -145,8 +178,10 @@ export function useWriting(options: WritingOptions) {
     [saver, now],
   );
   const keep = useKeep(saver, { now, tell });
+  const history = useHistoryPage(saver, { now, tell }, page);
   const part = useBook(page?.doc ?? EMPTY_DOC, write);
-  return { title, setTitle, state, saver, keep, isClosing, setClosing, ...part };
+  const closing = { isClosing, setClosing };
+  return { title, setTitle, state, saver, keep, ...closing, history, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

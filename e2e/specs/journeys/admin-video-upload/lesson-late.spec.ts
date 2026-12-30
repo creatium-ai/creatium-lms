@@ -108,7 +108,7 @@ test('a video that was replaced again meanwhile keeps the newer file', async ({
   };
 
   // Every part is there, and only the check is still to come.
-  await page.route(/\/complete$/, async (route) => {
+  await page.route(/\/complete(\?|$)/, async (route) => {
     const other = new VideoLessonPage(await context.newPage());
     await replace(other, 'newer.mp4');
     await expect(other.done).toBeVisible();

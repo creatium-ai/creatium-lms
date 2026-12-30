@@ -80,6 +80,12 @@ export const LAUNCH_PROBLEM: Readonly<Record<LaunchProblem, string>> = {
   no_key: 'Packages can’t be played in the preview until this LMS has an encryption key.',
 };
 
+/** Of content in a tab of its own. */
+export const COME_BACK =
+  'Keep this page open and come back to it when you are done. It shows how far you are.';
+export const COMES_WITH_YOU =
+  'Your progress here is brought up to date when you come back to this page.';
+
 export const LOADING = 'The course is loading.';
 
 export const STAGE_NOTE = {
