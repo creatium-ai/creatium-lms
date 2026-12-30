@@ -13,13 +13,16 @@ vi.mock('../../_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
 
 const targetName = 'Sales';
 const group = (name: string): Audience => ({ kind: 'group', id: anId(), name, memberCount: 1 });
-const team = (name: string): Audience => ({
+const unit = (name: string, unitKind: 'team' | 'division'): Audience => ({
   kind: 'unit',
   id: anId(),
   name,
-  unitKind: 'team',
+  unitKind,
   path: '',
 });
+const team = (name: string) => unit(name, 'team');
+const division = (name: string) => unit(name, 'division');
+const request = () => ({ query: '', pageSize: 20, signal: new AbortController().signal });
 const action = vi.mocked(findAudiencesAction);
 const PICKER = { button: /^Group or team/, search: 'Search groups and teams', find: action };
 
@@ -76,22 +79,31 @@ describe('picking a group or team', () => {
 });
 
 it('skips a page of divisions only for the notification picker', async () => {
-  const division = (name: string): Audience => ({
-    kind: 'unit',
-    id: anId(),
-    name,
-    unitKind: 'division',
-    path: '',
-  });
   const divisions = namesBefore(targetName, 20).map(division);
   serve([], [...divisions, team(targetName)]);
-  const request = { query: '', page: 1, pageSize: 20, signal: new AbortController().signal };
+  const first = { ...request(), page: 1 };
   const units = renderHook(() => useAudiencePages({ groups: false })).result.current;
   const teams = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
-  expect((await units.loadPage(request)).options).toHaveLength(20);
-  const result = await teams.loadPage(request);
+  expect((await units.loadPage(first)).options).toHaveLength(20);
+  const result = await teams.loadPage(first);
   expect(result.options.map(({ label }) => label)).toEqual([targetName]);
   expect(result.hasMore).toBe(false);
+});
+
+it.each([false, true])('offers Next only if a team follows the divisions (%s)', async (later) => {
+  const first = namesBefore(targetName, 20).map(team);
+  const divisions = namesBefore('West', 40).map(division);
+  serve([], [...first, ...divisions, ...(later ? [team(targetName)] : [])]);
+  const { loadPage } = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const asked = request();
+  const page = await loadPage({ ...asked, page: 1 });
+  expect(page.options).toHaveLength(first.length);
+  expect(page.hasMore).toBe(later);
+  if (later) {
+    const next = await loadPage({ ...asked, page: 2 });
+    expect(next.options.map(({ label }) => label)).toEqual([targetName]);
+    expect(next.hasMore).toBe(false);
+  }
 });
 
 describe('groups and teams page by page', () => {
@@ -124,7 +136,7 @@ describe('groups and teams page by page', () => {
   it('reads a page again after it failed', async () => {
     serve(names.slice(0, 30).map(group), []);
     const { loadPage } = renderHook(() => useAudiencePages()).result.current;
-    const asked = { query: '', pageSize: 20, signal: new AbortController().signal };
+    const asked = request();
     await loadPage({ ...asked, page: 1 });
     action.mockResolvedValueOnce({ kind: 'failed' });
     await expect(loadPage({ ...asked, page: 2 })).rejects.toThrow();

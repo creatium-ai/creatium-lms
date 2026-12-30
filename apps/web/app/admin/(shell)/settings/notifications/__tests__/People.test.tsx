@@ -108,7 +108,7 @@ const message = 'Meet at noon.';
 async function compose() {
   vi.mocked(peopleAction).mockResolvedValue({ items, nextCursor: null });
   renderInTheme(
-    <Composer blocked={false} review={false} finish={vi.fn()}>
+    <Composer backLink={{ current: null }} blocked={false} review={false} finish={vi.fn()}>
       {null}
     </Composer>,
   );

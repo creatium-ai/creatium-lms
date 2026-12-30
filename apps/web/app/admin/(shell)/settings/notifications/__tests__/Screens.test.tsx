@@ -4,17 +4,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { Notifications } from '../Notifications';
 import { peopleAction, groupAction, resultAction, remindAction } from '../audience-actions';
-import { sendAction } from '../actions';
+import { listAction, sendAction } from '../actions';
 import { choose, how, save, write } from '../copy';
-vi.mock(
-  'next/navigation',
-  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
-);
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  ...(await import('../../../../../../test/next-navigation')).navigationMock,
+}));
 vi.mock('../../../courses/_actions/actions', () => ({
   findAudiencesAction: vi.fn(),
   findCoursesAction: vi.fn(),
 }));
-vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn() }));
+vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn(), listAction: vi.fn() }));
 vi.mock('../audience-actions', () => ({
   peopleAction: vi.fn(),
   groupAction: vi.fn(),
@@ -140,6 +140,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
 
 it('keeps the message while the admin checks a result after a lost answer', async () => {
   vi.mocked(sendAction).mockRejectedValueOnce(new Error());
+  vi.mocked(listAction).mockResolvedValue({ items: [row], nextCursor: null });
   vi.mocked(resultAction).mockReturnValue(new Promise(() => {}));
   show();
   await press(button(write));

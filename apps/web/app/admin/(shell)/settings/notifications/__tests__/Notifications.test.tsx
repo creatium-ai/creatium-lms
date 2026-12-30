@@ -5,20 +5,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { findAudiencesAction, findCoursesAction } from '../../../courses/_actions/actions';
-import { sendAction, cancelAction } from '../actions';
+import { sendAction, cancelAction, listAction } from '../actions';
 import { Notifications } from '../Notifications';
 import { path, write } from '../copy';
-
-vi.mock(
-  'next/navigation',
-  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
-);
+vi.hoisted(() => vi.resetModules());
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  ...(await import('../../../../../../test/next-navigation')).navigationMock,
+}));
 vi.mock('../../../courses/_actions/actions', () => ({
   findAudiencesAction: vi.fn(),
   findCoursesAction: vi.fn(),
 }));
-vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn() }));
-
+vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn(), listAction: vi.fn() }));
 const id = '11111111-1111-4111-8111-111111111111';
 const title = 'Fire safety';
 const message = 'Finish this week.';
@@ -130,9 +129,10 @@ it('asks once with the title and sends only once on a double press', async () =>
 
 it('keeps the draft but refreshes the list only after a lost answer', async () => {
   vi.mocked(sendAction).mockResolvedValueOnce({ kind: 'limit' }).mockRejectedValueOnce(new Error());
+  vi.mocked(listAction).mockResolvedValueOnce({ items: [row], nextCursor: null });
   writeOne();
   for (const words of [/20 notifications.*midnight UTC/, /Check the list/]) {
-    expect(navigation.refresh).not.toHaveBeenCalled();
+    expect(listAction).not.toHaveBeenCalled();
     await userEvent.click(button(send));
     await accept();
     await closed();
@@ -140,8 +140,8 @@ it('keeps the draft but refreshes the list only after a lost answer', async () =
     expect(screen.getByDisplayValue(message)).toBeTruthy();
     expect(screen.getByDisplayValue(title)).toBeTruthy();
   }
-  expect(navigation.refresh).toHaveBeenCalledOnce();
-  expect(screen.getByText('No notifications yet')).toBeTruthy();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  expect(await screen.findByText(/of 12 opened/)).toBeTruthy();
   await userEvent.click(button(send));
   await accept('Send to everyone?');
   expect(sendAction).toHaveBeenCalledTimes(2);

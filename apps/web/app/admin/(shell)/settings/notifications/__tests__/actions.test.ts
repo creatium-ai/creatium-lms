@@ -1,7 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { afterEach, expect, it, vi } from 'vitest';
 import { callApi } from '../../../../../_api/call';
-import { cancelAction, sendAction } from '../actions';
+import { cancelAction, listAction, sendAction } from '../actions';
 import { blank, prepare, schedule, course } from '../draft';
 import { path } from '../copy';
 
@@ -53,6 +53,20 @@ it('passes on the positions of people the server refused', async () => {
   api.mockResolvedValue({ ok: false, failure: { code, status: 404, requestId: null, paths } });
   const audience = { kind: 'people', ids: [id] };
   expect(await sendAction({ ...draft, audience })).toEqual({ kind: code, paths });
+});
+
+it('reads the newest notifications without reloading the page, even after an outage', async () => {
+  const page = { items: [], nextCursor: null };
+  api
+    .mockResolvedValueOnce({
+      ok: false,
+      failure: { code: 'unreachable', status: 0, requestId: null },
+    })
+    .mockResolvedValueOnce({ ok: true, data: page });
+  expect(await listAction()).toBeNull();
+  expect(await listAction()).toEqual(page);
+  expect(api.mock.calls[1]?.[0]).toMatchObject({ method: 'GET', path: admin });
+  expect(revalidatePath).not.toHaveBeenCalled();
 });
 
 it('uses the daily limit code and refreshes the list only on success', async () => {

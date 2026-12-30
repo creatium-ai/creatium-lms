@@ -20,28 +20,33 @@ const optionOf = (audience: Audience): SelectOption => ({
 
 const isTeam = (item: Audience) => item.kind === 'unit' && item.unitKind === 'team';
 
-async function readPage(
-  start: PageStart,
-  request: RemotePageRequest,
-  teamsOnly: boolean,
-): Promise<ReturnType<typeof takePage>> {
-  const { query, pageSize, signal } = request;
+async function readMore(start: PageStart, { query, pageSize, signal }: RemotePageRequest) {
+  signal.throwIfAborted();
   const asked = placesFor(start, pageSize);
   const answer = await findAudiencesAction(query, asked);
   if (answer.kind === 'failed') {
     throw new Error('search failed');
   }
-  const page = takePage(withAnswer(start, asked, answer), pageSize);
+  return withAnswer(start, asked, answer);
+}
+
+// Keep the next batch of teams so Next never opens a page of just divisions.
+async function findTeams(start: PageStart, request: RemotePageRequest) {
+  let next = start;
+  while (!next.units.waiting.length && next.units.at !== 'skip') {
+    const { groups, units } = await readMore(next, request);
+    next = { groups, units: { ...units, waiting: units.waiting.filter(isTeam) } };
+  }
+  return next;
+}
+
+async function readPage(start: PageStart, request: RemotePageRequest, teamsOnly: boolean) {
   if (!teamsOnly) {
-    return page;
+    return takePage(await readMore(start, request), request.pageSize);
   }
-  const items = page.items.filter(isTeam);
-  // A page of divisions can hide teams farther down the list.
-  if (!items.length && page.hasMore) {
-    signal.throwIfAborted();
-    return readPage(page.rest, request, teamsOnly);
-  }
-  return { ...page, items };
+  const page = takePage(await findTeams(start, request), request.pageSize);
+  const rest = await findTeams(page.rest, request);
+  return { items: page.items, rest, hasMore: rest.units.waiting.length > 0 };
 }
 
 /** Hiding groups still allows divisions unless the picker asks for teams only. */

@@ -1,5 +1,6 @@
 import { ChevronLeftIcon, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
@@ -17,6 +18,7 @@ interface ComposerProps {
   finish: (outcome?: SendOutcome) => void;
   review: boolean;
   blocked: boolean;
+  backLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }
 
@@ -61,7 +63,7 @@ function useSend({ finish, review, blocked }: ComposerProps) {
   async function send(body: Ready['body']) {
     sending.current = true;
     lock(true);
-    const result = await sendAction(body).catch(() => null);
+    const result = await unlessOld(sendAction(body), { kind: 'unavailable' });
     if (result?.kind === 'sent' || result?.kind === 'scheduled') {
       finish(result.kind);
       return;
@@ -69,7 +71,10 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     sending.current = false;
     lock(false);
     ask(null);
-    const message = result && errors[result.kind];
+    if (result === null) {
+      return;
+    }
+    const message = errors[result.kind];
     if (!message) {
       finish('uncertain');
     }
@@ -105,7 +110,7 @@ type EditorProps = ComposerProps & ReturnType<typeof useSend> & { pick: () => vo
 
 function Editor(props: EditorProps) {
   const { fields, error, ready, submit, confirm, dismiss, pick } = props;
-  const back = <WayBack disabled={fields.disabled} close={() => props.finish()} />;
+  const back = <WayBack {...props} disabled={fields.disabled} />;
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={back} />
@@ -134,14 +139,15 @@ function Editor(props: EditorProps) {
   );
 }
 
-function WayBack({ disabled, close }: { disabled: boolean; close: () => void }) {
+function WayBack({ disabled, finish, backLink }: ComposerProps & { disabled: boolean }) {
   return (
     <Back
+      ref={backLink}
       href={path}
       onClick={(event) => {
         event.preventDefault();
         if (!disabled) {
-          close();
+          finish();
         }
       }}
     >

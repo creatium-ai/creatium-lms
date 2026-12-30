@@ -2,8 +2,17 @@
 
 import { CreateNotificationBody, NotificationParams } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import { cancelNotification, createNotification } from '../../../../_api/notifications';
+import {
+  cancelNotification,
+  createNotification,
+  listNotifications,
+} from '../../../../_api/notifications';
 import { path } from './copy';
+
+export async function listAction() {
+  const answer = await listNotifications();
+  return answer.ok ? answer.data : null;
+}
 
 export async function sendAction(input: unknown) {
   const draft = CreateNotificationBody.safeParse(input);
