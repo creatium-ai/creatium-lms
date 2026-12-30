@@ -359,9 +359,11 @@ describe('a new course with nothing in it', () => {
     await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe(FIRST_COPY.title);
-    expect(document.activeElement).toBe(button(/^Video/));
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe(FIRST_COPY.title);
+      expect(document.activeElement).toBe(button(/^Video/));
+    });
   }, 60_000);
 
   it('starts with a page that is written at once, and saves it with the course', async () => {
@@ -373,8 +375,10 @@ describe('a new course with nothing in it', () => {
     const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
     await userEvent.type(name, 'Before the call');
     await press(WRITE_COPY.done);
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe('Price talk');
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe('Price talk');
+    });
     // "Done" made the draft, with the page in it.
     expect(addCourseAction).toHaveBeenCalledOnce();
     expect(saved()).toHaveLength(1);
@@ -533,7 +537,15 @@ describe('saving a new course', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'The details were saved, but the lessons were not.',
     );
-    expect(screen.getByText('Published', { exact: true })).toBeTruthy();
+    const published = screen.getByText('Published', { exact: true });
+    expect(
+      within(screen.getByRole('alert')).getByRole('heading', { name: 'Published', level: 2 }),
+    ).toBe(published);
+    expect(
+      within(screen.getByRole('group', { name: 'Course details' })).queryByText('Status', {
+        exact: true,
+      }),
+    ).toBeNull();
     expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
@@ -823,6 +835,10 @@ describe('saving a new course', () => {
     await press(/^Save/);
 
     expect(screen.getByRole('alert').textContent).toContain(NEW_COPY.publishedSinceAdded);
+    const published = screen.getByText('Published', { exact: true });
+    expect(
+      within(screen.getByRole('alert')).getByRole('heading', { name: 'Published', level: 2 }),
+    ).toBe(published);
     expect(screen.queryByText(NEW_COPY.halfSaved)).toBeNull();
     expect(screen.getByText(NEW_COPY.restored)).toBeTruthy();
     expect(screen.getByRole('link', { name: NEW_COPY.viewCourses }).getAttribute('href')).toBe(
@@ -830,7 +846,19 @@ describe('saving a new course', () => {
     );
     expect(button(NEW_COPY.startAgain)).toHaveProperty('disabled', false);
     expect(changeCourseAction).not.toHaveBeenCalled();
+
+    let finish: () => void = () => undefined;
+    vi.mocked(changeCourseAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ kind: 'saved', id: ID });
+      }),
+    );
     await press(NEW_COPY.saveLive);
+    const details = screen.getByRole('group', { name: 'Course details' });
+    expect(within(details).getByText('Published', { exact: true })).toBe(
+      screen.getByText('Published', { exact: true }),
+    );
+    await act(async () => finish());
     expect(changeCourseAction).toHaveBeenCalledOnce();
   });
 

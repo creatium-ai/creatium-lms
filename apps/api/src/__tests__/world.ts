@@ -29,6 +29,11 @@ export interface Actor {
   ) => Promise<request.Response>;
 }
 
+export interface SignedInActor extends Actor {
+  /** Issues a token for the same person without changing their roles or company. */
+  signInAgain: () => Promise<SignedInActor>;
+}
+
 export interface World {
   server: Express;
   db: OpenTestDb['db'];
@@ -37,7 +42,7 @@ export interface World {
   /** Every line the app has logged so far. */
   logLines: () => Record<string, unknown>[];
   /** A person who has signed in, with the given organisation-wide roles. */
-  actor: (roles?: Role[], organisationId?: string) => Promise<Actor>;
+  actor: (roles?: Role[], organisationId?: string) => Promise<SignedInActor>;
   close: () => Promise<void>;
 }
 
@@ -75,31 +80,34 @@ export async function openWorld({
     ...options,
   });
 
-  const actor = async (roles: Role[] = [], organisationId = org): Promise<Actor> => {
+  const actor = async (roles: Role[] = [], organisationId = org): Promise<SignedInActor> => {
     subjects += 1;
     const subject = `subject-${subjects}`;
     const id = await seedPerson(t.db, organisationId, { externalId: subject, status: 'active' });
     for (const role of roles) {
       await t.db.insert(schema.roleAssignments).values({ organisationId, userId: id, role });
     }
-    const token = await idp.token({ sub: subject }, { expiresIn: tokenLasts });
-    const call: Actor['call'] = (method, path, body) => {
-      const sent = request(server)[method](path).set('authorization', `Bearer ${token}`);
-      return body === undefined ? sent : sent.send(body);
+    const signInAgain = async (): Promise<SignedInActor> => {
+      const token = await idp.token({ sub: subject }, { expiresIn: tokenLasts });
+      const call: Actor['call'] = (method, path, body) => {
+        const sent = request(server)[method](path).set('authorization', `Bearer ${token}`);
+        return body === undefined ? sent : sent.send(body);
+      };
+      const upload: Actor['upload'] = (
+        path,
+        bytes,
+        contentType = 'application/zip',
+        method = 'put',
+      ) => {
+        const sent = request(server)[method](path);
+        return sent
+          .set('authorization', `Bearer ${token}`)
+          .set('content-type', contentType)
+          .send(bytes);
+      };
+      return { id, organisationId, call, upload, token, signInAgain };
     };
-    const upload: Actor['upload'] = (
-      path,
-      bytes,
-      contentType = 'application/zip',
-      method = 'put',
-    ) => {
-      const sent = request(server)[method](path);
-      return sent
-        .set('authorization', `Bearer ${token}`)
-        .set('content-type', contentType)
-        .send(bytes);
-    };
-    return { id, organisationId, call, upload, token };
+    return signInAgain();
   };
 
   const close = async (): Promise<void> => {

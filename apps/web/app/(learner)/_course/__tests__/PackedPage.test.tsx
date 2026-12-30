@@ -5,6 +5,7 @@ import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import { launchItem, readItemPage, readOutline } from '../../_client/learner-api';
+import { CallsFrom, LEARNER_CALLS } from '../calls';
 import { ItemView } from '../ItemView';
 
 vi.mock('next/navigation', async () => {
@@ -76,11 +77,14 @@ it('can be opened again when no answer came', async () => {
   const failure = { code: 'internal', status: 500, requestId: null };
   vi.mocked(readItemPage).mockResolvedValueOnce({ ok: false, failure });
   await show();
-  answers(says('Here now'));
+  answers(says('Here now'), { type: 'package' });
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   });
-  expect(await screen.findByText('Here now')).toBeTruthy();
+  expect(
+    follows(await screen.findByText('Here now'), screen.getByRole('button', { name: START })),
+  ).toBe(true);
+  expect(launchItem).not.toHaveBeenCalled();
 });
 
 const packaged = (hasPage: boolean) =>
@@ -132,15 +136,62 @@ it('refreshes the outline after a stale page 404 before showing a package withou
   expect(launchItem).not.toHaveBeenCalled();
 });
 
-it('keeps the retry message and offers no launch if reading the words fails', async () => {
+it('keeps the retry message and offers an explicit launch during a page outage', async () => {
   vi.mocked(readItemPage).mockResolvedValue({
     ok: false,
     failure: { code: 'internal', status: 503, requestId: null },
   });
   await show();
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: START })).toBeNull();
+  expect(screen.getByText('Lesson notes could not be loaded.')).toBeTruthy();
+  const start = screen.getByRole('button', { name: START });
   expect(launchItem).not.toHaveBeenCalled();
+  const item = { id: ITEMS.game, title: 'Pricing game' };
+  vi.mocked(launchItem).mockResolvedValue({ ok: true, data: { ...scormAnswer(), item } });
+  fireEvent.click(start);
+  await waitFor(() => expect(document.querySelector('iframe')).not.toBeNull(), { timeout: 5000 });
+  const frame = document.querySelector('iframe');
+
+  answers(says('Recovered words'), { type: 'package' });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  const recovered = await screen.findByText('Recovered words');
+  expect(document.querySelectorAll('iframe')).toHaveLength(1);
+  expect(document.querySelector('iframe')).toBe(frame);
+  expect(follows(frame!, recovered)).toBe(true);
+  expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
+  expect(launchItem).toHaveBeenCalledOnce();
+});
+
+it('removes the fallback start when retry returns 404 after an unsuccessful launch', async () => {
+  const unavailable = { code: 'internal', status: 503, requestId: null };
+  const missing = { code: 'not_found', status: 404, requestId: null };
+  vi.mocked(readItemPage)
+    .mockResolvedValueOnce({ ok: false, failure: unavailable })
+    .mockResolvedValue({ ok: false, failure: missing });
+  vi.mocked(readOutline).mockResolvedValue({ ok: true, data: packaged(true) });
+  vi.mocked(launchItem).mockResolvedValue({ ok: false, failure: unavailable });
+  await show();
+  fireEvent.click(await screen.findByRole('button', { name: START }));
+  await waitFor(() => expect(launchItem).toHaveBeenCalledOnce(), { timeout: 5000 });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(readOutline).toHaveBeenCalledOnce());
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: START })).toBeNull();
+});
+
+it('keeps the existing preview behavior on a page outage', async () => {
+  const { startWithoutPage: _learnerOnly, ...calls } = LEARNER_CALLS;
+  vi.mocked(readItemPage).mockResolvedValue({
+    ok: false,
+    failure: { code: 'internal', status: 503, requestId: null },
+  });
+  renderInTheme(
+    <CallsFrom value={calls}>
+      <ItemView outline={packaged(true)} itemId={ITEMS.game} paths={paths} />
+    </CallsFrom>,
+  );
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: START })).toBeNull();
 });
 
 it('shows the lock after a page 404 when the refreshed lesson is locked', async () => {
@@ -179,6 +230,7 @@ it('offers a manual retry if the refreshed outline still has words', async () =>
   await show();
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
   expect(readItemPage).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: START })).toBeNull();
   expect(readOutline).toHaveBeenCalledOnce();
   expect(launchItem).not.toHaveBeenCalled();
 });
