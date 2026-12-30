@@ -11,6 +11,7 @@ export function load(name, modules) {
   const exports = {};
   const require = (id) => modules[id] ?? {};
   runInNewContext(outputText, {
+    process: { env: {} },
     exports,
     require,
     URL,

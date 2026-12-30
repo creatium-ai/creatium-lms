@@ -156,6 +156,7 @@ function pages(app: ReturnType<typeof useApp>) {
         <View key={index + ':' + (entry ?? each.address)} style={s.layer}>
           <Current
             site={each}
+            previous={previous}
             entry={entry}
             setup={each === site ? setup : undefined}
             under={each !== site || !!pending}
@@ -177,7 +178,9 @@ export function App() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
-      {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
+      {home?.site === null && !home.pending && (
+        <FindScreen work={work} open={open} offline={app.offline} />
+      )}
       {/* The LMS in use stays as it is under a new one, until that one opens. */}
       {pages(app)}
       {home?.pending && (

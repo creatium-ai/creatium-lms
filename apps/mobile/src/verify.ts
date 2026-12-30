@@ -1,29 +1,37 @@
 import { companySlug, pageSlug } from './address.ts';
-import { pageCompany, type Site } from './company.ts';
+import { cleanName, learnerAddress, pageCompany, type Site } from './company.ts';
 
 // Read the signed-in account in this WebView. Only the active row has aria-current.
-// Return its slug through a canceled navigation, without exposing a JS bridge to frames.
+// Return the slug and label through a canceled navigation, without a JS bridge to frames.
 export function accountCheck(origin: string, reply: string, learner = false) {
   return `
     if (location.origin === ${JSON.stringify(origin)}) {
-      const ready = !${learner} || (document.querySelector('main#learner-main') &&
-        !document.querySelector('[data-message]'));
-      const account = ready
+      const main = !${learner} || document.querySelector('main#learner-main');
+      const message = ${learner} && document.querySelector('[data-message]');
+      const warning = main && message?.querySelector?.('form[action="/auth/sign-out"][method="post"]');
+      const account = main && !message
         ? fetch('/account/lms', { cache: 'no-store', redirect: 'error', mode: 'same-origin' })
         : Promise.resolve({ ok: false });
       account
         .then(response => response.ok ? response.text() : '')
         .then(html => {
+          if (warning) {
+            return 'warning?' + encodeURIComponent(message.querySelector('h1')?.textContent || '');
+          }
           if (!html) {
             return '';
           }
           const doc = new DOMParser().parseFromString(html, 'text/html');
           const row = doc.querySelector('a[aria-current="true"][href^="/account/lms/open?"] [data-address]');
           const address = row?.textContent?.trim() || '';
-          return address.startsWith(location.host + '/') ? address.slice(location.host.length) : '';
+          if (!address.startsWith(location.host + '/')) {
+            return '';
+          }
+          const name = row.previousElementSibling?.textContent || '';
+          return encodeURIComponent(address.slice(location.host.length)) + '?' + encodeURIComponent(name);
         })
         .catch(() => '')
-        .then(path => location.replace(${JSON.stringify(reply)} + encodeURIComponent(path)));
+        .then(path => location.replace(${JSON.stringify(reply)} + path));
     }
     true;
   `;
@@ -44,24 +52,83 @@ function signInCheck(page: URL, reply: string, slug: string) {
   `;
 }
 
-/** A verified form identifies the requested company until sign-in opens the shared home. */
-export function afterSignIn(confirmed: string | undefined, url: string) {
-  if (!confirmed) {
-    return false;
-  }
-  const form = new URL(confirmed);
-  const page = new URL(url);
-  return !!pageSlug(form.pathname) && page.origin === form.origin && page.pathname === '/learner';
+export function signOut(site: Site) {
+  const { origin, pathname } = new URL(learnerAddress(site.address));
+  return `
+    if (location.origin === ${JSON.stringify(origin)}) {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = location.origin + '/auth/sign-out';
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'returnTo';
+      field.value = ${JSON.stringify(pathname)};
+      form.append(field);
+      document.body.append(form);
+      form.submit();
+    }
+    true;
+  `;
 }
 
-type Result = (match: boolean, slug?: string) => void;
+function replyName(value: string) {
+  try {
+    return cleanName(decodeURIComponent(value));
+  } catch {
+    return undefined;
+  }
+}
+
+function accountName(name: string | undefined, previous: Site | undefined, address: string) {
+  const known = previous && learnerAddress(previous.address) === learnerAddress(address);
+  return name || (known && cleanName(previous.name)) || 'another LMS';
+}
+
+function result(site: Site, previous: Site | undefined, reply: string, done: Result) {
+  const [path, text = ''] = reply.split('?');
+  const name = replyName(text);
+  if (path === 'warning') {
+    done(false, undefined, name || 'This account cannot open this LMS');
+    return;
+  }
+  const slug = companySlug(path.replace(/^%2F/i, '/'));
+  const { origin } = new URL(site.address);
+  const match = !!slug && pageCompany(site, origin, slug);
+  if (!match && slug) {
+    const active = accountName(name, previous, `${origin}/${slug}`);
+    done(false, slug, 'You are signed in to ' + active);
+    return;
+  }
+  done(match, slug);
+}
+
+function signInTracker(site: Site) {
+  const { origin, pathname } = new URL(site.address);
+  let signingIn = false;
+  return (url: string, reset = false) => {
+    if (reset) {
+      signingIn = false;
+    }
+    const page = new URL(url);
+    if (page.origin !== origin || !companySlug(pathname)) {
+      return false;
+    }
+    if (pageSlug(page.pathname) || /^\/auth\/(sign-in|callback|sign-out)$/.test(page.pathname)) {
+      signingIn = true;
+    }
+    return signingIn && page.pathname === '/learner';
+  };
+}
+
+type Result = (match: boolean, slug?: string, notice?: string) => void;
 type Inject = (script: string) => void;
 
-export function verification(site: Site) {
+export function verification(site: Site, previous?: Site) {
   const { origin } = new URL(site.address);
   let pending: string | undefined;
   let sequence = 0;
   let checking: string;
+  const returning = signInTracker(site);
   function read(url: string, inject: Inject, page?: URL) {
     checking = url;
     pending = `lms-check://account/${++sequence}/`;
@@ -86,11 +153,11 @@ export function verification(site: Site) {
     if (!pending || !url.startsWith(pending)) {
       return false;
     }
-    const path = url.slice(pending.length).replace(/^%2F/i, '/');
+    const reply = current === checking ? url.slice(pending.length) : '';
     pending = undefined;
-    const slug = current === checking ? companySlug(path) : undefined;
-    done(!!slug && pageCompany(site, origin, slug), slug);
+    returning(current, true);
+    result(site, previous, reply, done);
     return true;
   }
-  return { start, read, answer };
+  return { start, read, answer, returning };
 }

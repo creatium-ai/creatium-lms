@@ -1,5 +1,5 @@
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
@@ -13,8 +13,8 @@ import { windowToken } from './tabNavigation';
 import { browser, settings } from './webView';
 import { SwitchButton } from './SwitchButton';
 import { visibility } from './visibility';
-import { switchPlace } from './switch';
 
+const inside = 'inside';
 type Page = ReturnType<typeof usePage>;
 type OpenTab = (url: string) => void;
 
@@ -22,14 +22,17 @@ function links(page: Page, openTab: OpenTab): WebViewProps {
   const { guard } = page;
   return {
     onShouldStartLoadWithRequest: ({ url, isTopFrame, mainDocumentURL }) => {
-      if (isTopFrame && page.answer(url)) {
+      if (isTopFrame && (page.headerAnswer(url) || page.answer(url))) {
         return false;
       }
       const route = guard.visit(url, isTopFrame, Date.now(), mainDocumentURL);
+      if (isTopFrame && route === inside) {
+        page.checkReturn(url);
+      }
       if (route === 'browser') {
         browser(url);
       }
-      return route === 'inside';
+      return route === inside;
     },
     onOpenWindow: ({ nativeEvent: { targetUrl } }) => openTab(targetUrl),
   };
@@ -39,20 +42,22 @@ function events(page: Page, openTab: OpenTab): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
     ...links(page, openTab),
-    onNavigationStateChange: ({ canGoBack, url }) => {
+    onNavigationStateChange: ({ canGoBack }) => {
       history.current = canGoBack;
-      page.setShown(url);
     },
-    onLoadStart: ({ nativeEvent: { url } }) => {
+    onLoadStart: ({ nativeEvent }) => {
+      const { url, loading } = nativeEvent;
       // Also check history changes and native loads of the initial source.
       const route = guard.started(url);
-      if (route !== 'inside') {
+      if (route !== inside) {
         view.current?.stopLoading();
         if (route === 'browser') {
           browser(url);
         }
         return;
       }
+      // Android reports in-page history changes as starts with no load to finish.
+      page.setShown(Platform.OS === 'android' && loading === false ? nativeEvent : undefined);
       page.checkReturn(url);
       current.current = url;
     },
@@ -83,9 +88,9 @@ function Refresh({ page, children, top }: { page: Page; children: ReactElement; 
   );
 }
 
-type LmsProps = Props & { openTab: OpenTab; corner?: (page: Page) => ReactNode };
+type LmsProps = Props & { openTab: OpenTab };
 
-function LmsPage({ openTab, corner, ...props }: LmsProps) {
+function LmsPage({ openTab, ...props }: LmsProps) {
   const page = usePage(props);
   const { site, change, leave } = props;
   const { problem } = page;
@@ -96,26 +101,36 @@ function LmsPage({ openTab, corner, ...props }: LmsProps) {
   return (
     <>
       <View style={s.fill} {...visibility(page.loading)}>
-        <Content page={page} openTab={openTab} corner={corner} />
+        <Content page={page} openTab={openTab} change={change} site={site} />
       </View>
-      {page.loading && (
-        <StatusScreen
-          color={props.recheck ? site.color : undefined}
-          icon={openingIcon(site)}
-          title={site.name || new URL(site.address).host}
-        />
-      )}
+      {page.loading &&
+        (page.account?.notice ? (
+          <StatusScreen title={page.account.notice} signOut={page.changeAccount} leave={leave} />
+        ) : (
+          <StatusScreen
+            color={props.recheck ? site.color : undefined}
+            icon={openingIcon(site)}
+            title={site.name || new URL(site.address).host}
+          />
+        ))}
     </>
   );
 }
 
-type ContentProps = Pick<LmsProps, 'openTab' | 'corner'> & { page: Page };
+type ContentProps = Pick<LmsProps, 'openTab' | 'change' | 'site'> & { page: Page };
 
-function Content({ page, openTab, corner }: ContentProps) {
+function homeStyle(position: Page['position'], color?: string) {
+  const backgroundColor = position?.color ?? (position?.row && color);
+  return backgroundColor ? [s.home, { backgroundColor }] : s.home;
+}
+
+function Content({ page, openTab, change, site }: ContentProps) {
   const [top, setTop] = useState(true);
+  const { position } = page;
   return (
     <>
-      <SafeAreaView style={s.home}>
+      <SafeAreaView style={homeStyle(position, site.color)}>
+        {position?.row && <View style={s.switchRow} />}
         <Refresh page={page} top={top}>
           <WebView<object>
             {...settings}
@@ -133,7 +148,9 @@ function Content({ page, openTab, corner }: ContentProps) {
           />
         </Refresh>
       </SafeAreaView>
-      {top && corner?.(page)}
+      {position && change && (top || position.row) && (
+        <SwitchButton onPress={change} right={position.right} />
+      )}
     </>
   );
 }
@@ -146,16 +163,12 @@ export function Learner(props: Props) {
     }
   }
   const close = (key: string) => setTabs((stack) => stack.filter((id) => id !== key));
-  const { site, change, offline } = props;
+  const { site, offline } = props;
   const under = props.under || tabs.length > 0;
-  function corner(page: Page) {
-    const place = switchPlace(page.shown, site.address, page.title);
-    return place && change && <SwitchButton onPress={change} beside={place === 'beside'} />;
-  }
   return (
     <>
       <View style={s.fill} {...visibility(under)}>
-        <LmsPage {...props} under={under} openTab={openTab} corner={corner} />
+        <LmsPage {...props} under={under} openTab={openTab} />
       </View>
       {tabs.map((token, index) => (
         <Tab

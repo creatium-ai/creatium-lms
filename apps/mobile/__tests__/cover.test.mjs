@@ -1,58 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as company from '../src/company.ts';
 import * as navigation from '../src/navigation.ts';
-import * as verify from '../src/verify.ts';
 import { rechecked, requireCheck, restoreHome, savedHome } from '../src/saved.ts';
-import { load } from './render.mjs';
+import { mountPage } from './page.mjs';
 
 const origin = 'https://learn.example';
 const site = { address: origin + '/harbor' };
 const learner = '/learner';
 const url = origin + learner;
 const entry = site.address + learner;
+const mount = (props) => mountPage(site, props);
 const active = 'harbor';
 const other = 'bay';
 const replyPrefix = /lms-check:\/\/account\/\d+\//;
 
 function mockTimers(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-}
-
-function hooks() {
-  const slots = [];
-  let index;
-  function useState(initial) {
-    const key = index++;
-    if (!(key in slots)) {
-      slots[key] = typeof initial === 'function' ? initial() : initial;
-    }
-    return [slots[key], (value) => (slots[key] = value)];
-  }
-  function useEffect(effect, deps) {
-    const key = index++;
-    const last = slots[key];
-    if (!last || deps.some((dep, i) => dep !== last.deps[i])) {
-      last?.cleanup?.();
-      slots[key] = { deps, cleanup: effect() };
-    }
-  }
-  const useRef = (current) => useState({ current })[0];
-  return { useState, useRef, useEffect, reset: () => (index = 0) };
-}
-
-function mount(props) {
-  const react = hooks();
-  const { usePage } = load('usePage.ts', {
-    react,
-    './company': company,
-    './navigation': navigation,
-    './verify': verify,
-  });
-  return function render(offline = false) {
-    react.reset();
-    return usePage({ site, under: true, save: assert.fail, ...props, offline });
-  };
 }
 
 function restore(t) {
@@ -146,6 +109,35 @@ test('a matching account after sign-in uncovers the page and ends the check', (t
   assert.equal(saved(), JSON.stringify(site));
   render().loaded({ url });
   assert.equal(scripts.length, 2);
+});
+
+test('a second sign-in covers the shared home and checks the new account', (t) => {
+  const { render, answer, scripts, saved } = signIn(t);
+  render().loaded({ url });
+  assert.equal(answer(active), true);
+  render().loaded({ url: origin + '/auth/sign-out' });
+  render().loaded({ url: site.address });
+  render().loaded({ url: origin + '/auth/sign-in' });
+  render().checkReturn(url);
+  assert.equal(render().loading, true);
+  render().loaded({ url });
+  assert.equal(scripts.length, 3);
+  assert.equal(answer(other), true);
+  assert.equal(saved(), null);
+});
+
+test('a warning after sign-in offers a way out without failing the saved check', (t) => {
+  const { render, scripts, saved } = signIn(t);
+  render().loaded({ url });
+  const prefix = scripts.at(-1).match(replyPrefix)[0];
+  const notice = 'Your account is turned off';
+  assert.equal(render().answer(prefix + 'warning?' + encodeURIComponent(notice)), true);
+  assert.equal(render().account.notice, notice);
+  t.mock.timers.tick(30000);
+  assert.equal(render().problem, undefined);
+  assert.equal(saved(), JSON.stringify(site));
+  render().changeAccount();
+  assert.match(scripts.at(-1), /auth\/sign-out/);
 });
 
 test('a saved company stays covered until an unanswered check offers retry', (t) => {

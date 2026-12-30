@@ -4,7 +4,7 @@ export type Site = { address: string; name?: string; icon?: string | null; color
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
-function cleanName(value: unknown) {
+export function cleanName(value: unknown) {
   if (!isText(value)) {
     return;
   }
