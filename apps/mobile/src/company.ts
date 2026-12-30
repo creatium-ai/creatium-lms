@@ -4,7 +4,7 @@ export type Site = { address: string; name?: string; icon?: string | null; color
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
-function cleanName(value: unknown) {
+export function cleanName(value: unknown) {
   if (!isText(value)) {
     return;
   }
@@ -23,7 +23,8 @@ export function companyBase(address: string) {
 }
 
 export function learnerAddress(address: string) {
-  return companyBase(address) ? address.replace(/\/$/, '') + '/learner' : address;
+  const path = '/learner';
+  return new URL(address).pathname.endsWith(path) ? address : address.replace(/\/$/, '') + path;
 }
 
 export function openingIcon(site: Site) {

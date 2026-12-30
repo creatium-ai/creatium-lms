@@ -5,7 +5,7 @@ import { WebView, type WebViewProps } from 'react-native-webview';
 import { back, failure, type Route } from './navigation';
 import { useHistory, useLoadLimit } from './usePage';
 import { tabNavigation } from './tabNavigation';
-import { browser, settings } from './webView';
+import { browser, pageActions, settings } from './webView';
 import { visibility } from './visibility';
 import { CloseButton } from './CloseButton';
 import { StatusScreen } from './Screens';
@@ -60,6 +60,7 @@ function events(tab: ReturnType<typeof useTab>, props: Props): WebViewProps {
       }
     },
     onLoad: ({ nativeEvent: { url } }) => {
+      view.current?.injectJavaScript(pageActions(props.address));
       tab.setWaiting(false);
       if (guard.signedIn(url)) {
         props.close();

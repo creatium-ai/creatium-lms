@@ -1,5 +1,5 @@
 import { companyHome, companySlug, setupChoice } from './address.ts';
-import { companyBase, type Site } from './company.ts';
+import { companyBase, learnerAddress, type Site } from './company.ts';
 
 export type Home = {
   site: Site | null;
@@ -14,6 +14,7 @@ export type Home = {
   slot?: number;
   entry?: string;
   previousEntry?: string;
+  previousRecheck?: boolean;
   attempt?: number;
   failed?: boolean;
   /** What the pages of a trial said about their company. */
@@ -23,17 +24,24 @@ export type Home = {
 };
 export const empty: Home = { site: null, opened: false };
 
-function trial(home: Home, entry: string): Home {
-  const address = companyHome(entry);
+function previousHome(home: Home) {
   const previous = (home.opened && home.site) || home.previous;
   const previousEntry = home.opened ? home.entry : home.previousEntry;
+  return {
+    ...(previous && { previous }),
+    ...((home.recheck || home.previousRecheck) && { previousRecheck: true }),
+    ...(previousEntry && { previousEntry }),
+  };
+}
+
+function trial(home: Home, entry: string): Home {
+  const address = companyHome(entry);
   const slot = (home.slot ?? 0) + Number(home.opened);
   return {
     site: { address },
     opened: false,
     ...(entry !== address && { entry }),
-    ...(previous && { previous }),
-    ...(previousEntry && { previousEntry }),
+    ...previousHome(home),
     ...(slot && { slot }),
     ...(home.active && { active: home.active }),
   };
@@ -52,12 +60,13 @@ export function retrySetup(home: Home): Home {
   return { ...next, attempt: (home.attempt ?? 0) + 1 };
 }
 
-function resume({ previous, previousEntry, slot }: Home): Home {
+function resume({ previous, previousEntry, previousRecheck, slot }: Home): Home {
   if (!previous) {
     return empty;
   }
   return {
     site: previous,
+    ...(previousRecheck && { recheck: true }),
     opened: true,
     ...(previousEntry && { entry: previousEntry }),
     ...(slot && slot > 1 && { slot: slot - 1 }),
@@ -76,7 +85,7 @@ function needsAccountCheck(home: Home, address: string) {
 /** Both views share the cookie. Reopen the old company before showing its page. */
 export function cancel(home: Home): Home {
   const old = resume(home);
-  if (!old.site || !home.site) {
+  if (!old.site || !home.site || old.recheck) {
     return old;
   }
   if (!home.active) {
@@ -94,8 +103,12 @@ export function cancel(home: Home): Home {
   };
 }
 
+function sameHome(site: Site | null | undefined, address: string) {
+  return site && learnerAddress(site.address) === learnerAddress(address);
+}
+
 function select(home: Home, address: string, work: string | null, current?: string) {
-  const choice = setupChoice(current, address, work);
+  const choice = setupChoice(current && learnerAddress(current), learnerAddress(address), work);
   if (choice === 'keep') {
     return home;
   }
@@ -115,13 +128,13 @@ export function choose(
   if (!address || switching(home, offline)) {
     return home;
   }
-  if (address === (home.previousEntry ?? home.previous?.address)) {
+  if (sameHome(home.previous, address)) {
     return cancel(home);
   }
   if (needsAccountCheck(home, address)) {
     return { ...home, checking: address };
   }
-  return select(home, address, work, home.entry ?? home.site?.address);
+  return select(home, address, work, home.site?.address);
 }
 
 export function checked(
@@ -134,7 +147,7 @@ export function checked(
     return home;
   }
   const saved = companySlug(new URL(home.site.address).pathname);
-  if (slug && slug === saved && checking === (home.entry ?? home.site.address)) {
+  if (slug && slug === saved && sameHome(home.site, checking)) {
     return home;
   }
   return select({ ...home, active: slug }, checking, work);
@@ -148,16 +161,21 @@ export function decide({ pending, ...home }: Home, open: boolean, offline = fals
   return home.opened ? current : home;
 }
 
-function settle({ previous, previousEntry, active, ...home }: Home): Home {
-  return home.opened || !previous ? home : { ...home, previous, previousEntry, active };
+function settle({ previous, previousEntry, previousRecheck, active, ...home }: Home): Home {
+  return home.opened || !previous
+    ? home
+    : { ...home, previous, previousEntry, previousRecheck, active };
 }
 
-function companyTrial(home: Home, next: Site, page: boolean, offline?: boolean): Home {
+function openTrial(home: Home, next: Site, page: boolean, offline?: boolean): Home {
   if (offline || home.failed) {
     return home;
   }
   if (home.restoring) {
     return page ? resume(home) : home;
+  }
+  if (!companyBase(next.address)) {
+    return settle({ ...home, site: next, opened: page });
   }
   // Only the public look can supply a trial's name. A missing page also has a title.
   const site = page ? home.site : next;
@@ -171,9 +189,7 @@ export function update(home: Home, next: Site, page = false, offline?: boolean):
     return home;
   }
   if (!home.opened) {
-    return companyBase(next.address)
-      ? companyTrial(home, next, page, offline)
-      : settle({ ...home, site: next, opened: !!page });
+    return openTrial(home, next, page, offline);
   }
   if (page && (!next.name || home.site.name)) {
     return home;
