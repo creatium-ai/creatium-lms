@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { downloads } from './android.mjs';
 import { load } from './render.mjs';
 import * as visibility from '../src/visibility.ts';
 import * as tabNavigation from '../src/tabNavigation.ts';
@@ -21,7 +22,7 @@ function learner() {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     react: { useState },
-    'react-native': { Platform: { OS: 'ios' } },
+    'react-native': { Platform: { OS: 'android' } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     './tabNavigation': tabNavigation,
     './visibility': visibility,
@@ -53,27 +54,17 @@ function webView({ type, props }) {
     .find(Boolean);
 }
 
-test('two presses on the same file send two requests to child WebViews', () => {
+test('two presses on the same file reach the Android download handler', async () => {
   const render = learner();
   const file = origin + '/media/notes.pdf?v=2#page=1';
-  const pending = new Map();
-  const requests = [];
-  function press(token) {
-    pending.set(token, file);
+  const requests = await downloads(file, (targetUrl) => {
     const [page] = render();
-    webView(page).onOpenWindow({ nativeEvent: { targetUrl: token } });
+    webView(page).onOpenWindow({ nativeEvent: { targetUrl } });
     const [, children] = render();
-    for (const child of children) {
-      const view = webView(child);
-      const url = pending.get(view.source.uri);
-      if (url && view.onShouldStartLoadWithRequest({ url, isTopFrame: true })) {
-        requests.push(url);
-        pending.delete(view.source.uri);
-      }
-    }
-  }
-  press(first);
-  press(second);
+    const view = webView(children.at(-1));
+    assert.equal(view.onShouldStartLoadWithRequest({ url: file, isTopFrame: true }), true);
+    return view.source;
+  });
   assert.deepEqual(requests, [file, file]);
 });
 
