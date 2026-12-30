@@ -1,7 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { openTestDb, reasonOf, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
+import {
+  asWritten,
+  openTestDb,
+  reasonOf,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from './test-db.js';
 import {
   recordAudit,
   RECORDED_ACTIONS,
@@ -53,7 +60,7 @@ afterAll(async () => {
 const record = (event: AuditEvent, by: AuditActor = actor) =>
   t.db.transaction((tx) => recordAudit(tx, by, event));
 const eventsAbout = (targetId: string) =>
-  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId));
+  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId)).orderBy(asWritten);
 
 describe('recordAudit', () => {
   it('writes who did what to whom, in which organisation and request, and when', async () => {
@@ -151,7 +158,7 @@ describe('recordAudit', () => {
     expect(await eventsAbout(person)).toEqual([]);
   });
 
-  it('keeps a name only when a course, a learning path, a unit or a group is deleted', () => {
+  it('keeps only deletion names and notification titles', () => {
     const name = 'Ada Lovelace';
     const role = 'manager';
     const zeros = ['added', 'existing', 'people', 'members', ...MODULE_COUNTS].map((key) => [
@@ -172,7 +179,9 @@ describe('recordAudit', () => {
       JSON.stringify(storedDetails(action, everything)).includes(name),
     );
     const deletions = [...KEEPS_NAME].map((type) => `${type}.deleted`);
-    expect(holding.sort()).toEqual([...deletions, 'course.deleted_for_good'].sort());
+    expect(holding.sort()).toEqual(
+      [...deletions, 'course.deleted_for_good', 'notification.created'].sort(),
+    );
     expect(storedDetails('unit.role_given', everything)).not.toEqual({});
   });
 

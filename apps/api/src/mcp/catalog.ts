@@ -10,6 +10,12 @@ const reads = (group: McpToolGroup, label: string): CatalogEntry => ({
   does: 'reads',
 });
 
+const changes = (group: McpToolGroup, label: string): CatalogEntry => ({
+  group,
+  label,
+  does: 'changes',
+});
+
 /**
  * Every tool by its name, for the people who decide which of them an assistant gets. `label` says
  * what it does in their words. A tool without an entry here fails a test.
@@ -34,6 +40,7 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   list_course_learners: reads('progress', 'Learners of a course'),
   get_person_progress: reads('progress', 'Progress of a person'),
   list_team_progress: reads('progress', 'Progress by team'),
+  create_draft_course: changes('courses', 'Create an empty draft course'),
 };
 
 export const groupOf = (name: string): McpToolGroup | undefined =>

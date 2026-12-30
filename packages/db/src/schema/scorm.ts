@@ -17,6 +17,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { type ScormOrder } from '../courses/scorm/order.js';
 import { attempts } from './attempts.js';
 import { courseItems } from './course-modules.js';
 import { courses } from './courses.js';
@@ -49,6 +50,7 @@ export const scormPackages = pgTable(
     launchHref: text('launch_href').notNull(),
     /** What the manifest's item gives every session, in the standards library's terms. */
     settings: json('settings').$type<Record<string, unknown>>().notNull(),
+    lessonOrder: json('lesson_order').$type<ScormOrder>(),
     warnings: jsonb('warnings').$type<string[]>().notNull().default([]),
     fileCount: integer('file_count').notNull(),
     totalBytes: bigint('total_bytes', { mode: 'number' }).notNull(),

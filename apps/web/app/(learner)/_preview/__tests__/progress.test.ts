@@ -1,7 +1,7 @@
 import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
-import { changed, inOrder, itemAnswer, ITEMS } from '../../../../test/outline';
+import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
 import { itemsOf } from '../../_course/outline-model';
 import { PreviewProgress } from '../progress';
@@ -63,6 +63,24 @@ describe('how far an author is in a preview', () => {
     const progress = new PreviewProgress();
     progress.openAnyway(game);
     expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
+  });
+
+  it('keeps the rule of a package, which only learners can meet', () => {
+    const rule = {
+      ...{ id: objections, title: 'Price objections', alternatives: [objections] },
+      condition: 'you pass or complete "Price objections"',
+    };
+    const ruled = fresh(
+      changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: rule } : item)),
+    );
+    const progress = new PreviewProgress();
+    const ruleOf = () => itemsOf(progress.over(ruled)).find(({ id }) => id === game)?.opensAfter;
+    expect(ruleOf()).toEqual(rule);
+    progress.opened(answer(pricing, link()));
+    progress.finish(pricing);
+    expect(ruleOf()).toEqual(rule);
+    progress.openAnyway(game);
+    expect(ruleOf()).toBeUndefined();
   });
 
   it('keeps a lesson done when it is opened again', () => {

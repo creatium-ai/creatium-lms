@@ -21,6 +21,8 @@ export type Start = (typeof STARTS)[number];
 export interface Kept {
   start: Start;
   course: string | null;
+  /** Its name, once it is known that the people invited can be given it. Not in the address. */
+  title?: string;
 }
 export const NOTHING_KEPT: Kept = { start: 'sample', course: null };
 

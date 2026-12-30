@@ -25,6 +25,27 @@ const TOO_FAR_BACK = Date.UTC(2001, 0, 1);
 const TOO_LONG_TO_COUNT = Date.UTC(2003, 0, 1);
 
 const EXPORT_PATH = '/audit-events/export';
+export const AUDIT_CUT_OFF = '~audit-cut-off-';
+const CUT_OFF_RUN = new RegExp(`${AUDIT_CUT_OFF}([0-9a-f-]{36})$`);
+const interrupted = new Set<string>();
+
+function interruptOnce(req: IncomingMessage): boolean {
+  const run = CUT_OFF_RUN.exec(req.headers.authorization ?? '')?.[1];
+  if (!run || interrupted.has(run)) {
+    return false;
+  }
+  interrupted.add(run);
+  return true;
+}
+
+function sendPartialCsv(res: ServerResponse, body: string): void {
+  res.writeHead(200, {
+    'content-type': 'text/csv; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+  });
+  const firstLine = body.slice(0, body.indexOf('\r\n') + 2);
+  res.write(firstLine, () => setTimeout(() => res.destroy(), 100));
+}
 
 interface Answer {
   status: number;
@@ -134,6 +155,10 @@ export const isAuditPath = (pathname: string): boolean =>
 /** Answers one read of the audit log. */
 export function answerAudit(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const { status, body } = answerFor(req, url);
+  if (status === 200 && typeof body === 'string' && interruptOnce(req)) {
+    sendPartialCsv(res, body);
+    return;
+  }
   res.writeHead(status, {
     'content-type': typeof body === 'string' ? 'text/csv; charset=utf-8' : 'application/json',
     'x-request-id': BROKEN_REQUEST_ID,

@@ -37,6 +37,7 @@ export { MoreIcon } from './MoreIcon';
 export { PaletteIcon } from './PaletteIcon';
 export { PencilIcon } from './PencilIcon';
 export { PersonIcon } from './PersonIcon';
+export { PhoneIcon } from './PhoneIcon';
 export { PlayIcon } from './PlayIcon';
 export { PlusIcon } from './PlusIcon';
 export { RefreshIcon } from './RefreshIcon';

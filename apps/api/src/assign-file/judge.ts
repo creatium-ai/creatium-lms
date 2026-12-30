@@ -23,10 +23,12 @@ export interface Placed {
 export interface Judged extends Placed, Days {
   outcome: AssignFileOutcome;
   otherLine?: number;
-  /** The end that a rule's course has, and that stays. */
+  /** The end that a rule's course has, and that stays. A refused line can be refused for it. */
   keptEnd: Date | null;
   /** The due date that counts in place of `due`, when a rule or a learning path has an earlier one. */
   earlierDue: string | null;
+  /** The last time the course was taken from them, when it is not theirs by hand. */
+  lastRemoval: string | null;
   notes: AssignFileNote[];
 }
 
@@ -97,6 +99,7 @@ const refused = (placed: Placed, reason: AssignFileReason, otherLine?: number): 
   ends: null,
   keptEnd: null,
   earlierDue: null,
+  lastRemoval: null,
   notes: [],
 });
 
@@ -107,7 +110,7 @@ function judge(placed: Placed & Found, known: Known): Judged {
   // Nothing is written for what they have, so days that passed since it was given do not matter.
   const reason = outcome === 'existing' ? undefined : daysRefused(placed.line, held, known);
   if (reason) {
-    return refused(placed, reason);
+    return { ...refused(placed, reason), keptEnd: endKept(held) };
   }
   const asked = daysOf(placed.line, known.dayPlace);
   const due = outcome === 'existing' ? null : asked.due;
@@ -116,6 +119,7 @@ function judge(placed: Placed & Found, known: Known): Judged {
     ends: outcome === 'existing' || endKept(held) ? null : asked.ends,
     keptEnd: endKept(held),
     earlierDue: earlierDue(held, due),
+    lastRemoval: held?.lastRemoval ?? null,
     notes: notesOf(placed, held, { asked, now: known.now }),
   };
 }

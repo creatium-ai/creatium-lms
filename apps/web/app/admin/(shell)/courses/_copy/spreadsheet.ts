@@ -8,7 +8,13 @@ import {
   type SpreadsheetFault,
 } from '@open-lms/contracts';
 import { lineLabel, number } from '../../people/_copy/import';
-import { ANY_FILE, ANY_PROBLEM, known, UNKNOWN } from '../../people/_copy/import-refusal';
+import {
+  ANY_FILE,
+  ANY_PROBLEM,
+  known,
+  problemText,
+  UNKNOWN,
+} from '../../people/_copy/import-refusal';
 
 export {
   CHECK_AGAIN,
@@ -148,10 +154,12 @@ const CHANGED_SINCE =
 export function refusalText({
   code,
   problems,
+  line,
   limit,
 }: {
   code: string;
   problems: string[];
+  line?: number;
   limit?: number;
 }): string {
   if (code === TOO_MANY_CATEGORIES && limit) {
@@ -160,6 +168,5 @@ export function refusalText({
   if (problems.includes(IMPORT_CHANGED_SINCE)) {
     return CHANGED_SINCE;
   }
-  const said = problems.map((problem) => known(PROBLEMS, problem)).find(Boolean);
-  return said ?? known(ANSWERS, code) ?? UNKNOWN;
+  return problemText(PROBLEMS, { problems, line }) ?? known(ANSWERS, code) ?? UNKNOWN;
 }

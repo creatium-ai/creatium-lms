@@ -141,10 +141,14 @@ export const AUDIT_ACTIONS = [
   'ai_provider.removed',
   'ai_provider.chosen',
   'ai_provider.new_course_pictures_set',
+  'creatium.key_saved',
+  'creatium.key_removed',
   'mail_settings.saved',
   'mail_settings.removed',
   'course_emails.changed',
   'reminders.changed',
+  'notification.created',
+  'notification.deleted',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;
