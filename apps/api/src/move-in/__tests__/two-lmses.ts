@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { bootstrapFirstAdmin, readMovedFiles, schema, type MovedFile } from '@open-lms/db';
 import { openTestDb, seedEveryTable, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
@@ -23,8 +23,14 @@ async function fillStore({ db }: OpenTestDb, id: string, store: MemoryMediaStore
     const place = { storageKey: `videos/${id}/${video.id}`, byteSize: PART * 3 + 5 };
     await db.update(videos).set(place).where(eq(videos.id, video.id));
   }
-  await db.update(scormPackages).set({ storagePrefix: `scorm/${id}/course/package/` });
-  await db.update(cmi5Packages).set({ storagePrefix: `cmi5/${id}/course/package/` });
+  await db
+    .update(scormPackages)
+    .set({ storagePrefix: `scorm/${id}/course/package/` })
+    .where(isNull(scormPackages.libraryItemId));
+  await db
+    .update(cmi5Packages)
+    .set({ storagePrefix: `cmi5/${id}/course/package/` })
+    .where(isNull(cmi5Packages.libraryItemId));
   const { files } = await readMovedFiles(db, id);
   for (const file of files) {
     const { size: length, contentType } = file;
@@ -59,10 +65,17 @@ async function newLms({ db }: OpenTestDb) {
  * Two whole LMSs, each with a database of its own, and a real connection to the old one. The
  * company has something in every table. A new LMS has used its code, unless `codeUsed` is false.
  */
-export async function twoLmses({ codeUsed = true } = {}) {
+export async function twoLmses({
+  codeUsed = true,
+  prepareSource,
+}: {
+  codeUsed?: boolean;
+  prepareSource?: (db: OpenTestDb['db'], organisationId: string) => Promise<void>;
+} = {}) {
   const [from, to] = [await openTestDb(), await openTestDb()];
   const oldStore = memoryMediaStore();
   const id = await seedEveryTable(from.db);
+  await prepareSource?.(from.db, id);
   const personId = await seedAdmin(from, id);
   const files = await fillStore(from, id, oldStore);
   const { value: key, hash: keyHash } = newLinkSecret();
