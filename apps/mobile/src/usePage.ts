@@ -165,8 +165,7 @@ export function usePage(props: Props) {
     if (state.account?.hosted) {
       state.setAccount({});
     }
-    const switching = props.alerts && url.startsWith(guard.origin + '/account/lms/open?');
-    if (!recheck && (switching || returning(url))) {
+    if (!recheck && returning(url)) {
       props.onSignIn?.(site.address);
       return true;
     }

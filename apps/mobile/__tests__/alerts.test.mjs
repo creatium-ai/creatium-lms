@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Buffer } from 'node:buffer';
-import { installation } from '../src/installation.ts';
+import { installation, retirement } from '../src/installation.ts';
 import { web, token, fresh, learner, origin, site, tick } from './alerts.mjs';
 
 const get = ['GET', undefined];
@@ -22,10 +22,11 @@ const storage = () => {
   return {
     getItemAsync: async (key) => values.get(key),
     setItemAsync: async (key, value) => values.set(key, value),
+    deleteItemAsync: async (key) => values.delete(key),
   };
 };
 
-test('one random 32-byte key survives a new account, company and restart', async (t) => {
+test('each server gets one random 32-byte key, and it survives a restart', async (t) => {
   const store = storage();
   const bytes = Buffer.from(Array.from({ length: 32 }, (_, i) => 255 - i));
   const random = t.mock.fn(async (size) => {
@@ -35,9 +36,11 @@ test('one random 32-byte key survives a new account, company and restart', async
   const first = installation(store, random);
   const expected = bytes.toString('base64url');
   assert.match(expected, /^[\w-]{43}$/);
-  assert.deepEqual(await Promise.all([first.key(), first.key()]), [expected, expected]);
-  assert.equal(await installation(store, random).key(), expected);
+  assert.deepEqual(await Promise.all([first.key(origin), first.key(origin)]), [expected, expected]);
+  assert.equal(await installation(store, random).key(origin), expected);
   assert.equal(random.mock.callCount(), 1);
+  await first.key('https://learn.example.org:8443');
+  assert.equal(random.mock.callCount(), 2);
 });
 
 test('a refusal survives restart even if Android would allow another question', async (t) => {
@@ -187,4 +190,47 @@ test('navigation cancels a pending check before a late success can ask', async (
   await tick();
   assert.equal(device.permission.mock.callCount(), 0);
   assert.deepEqual(calls, [get]);
+});
+
+test('a registration without an answer is sent again on the next page, and then no more', async () => {
+  for (const status of [0, 500]) {
+    const { calls, show } = web([200, status, 201]);
+    await show();
+    await show(learner + '/courses');
+    await show(admin);
+    assert.deepEqual(calls, [get, put(token), put(token)]);
+  }
+});
+
+test('a phone that the server could not remove gives its token back', async () => {
+  for (const [status, ends] of [
+    [204, []],
+    [404, []],
+    [0, ['retire']],
+    [401, ['retire']],
+    [500, ['retire']],
+  ]) {
+    const { calls, show, service } = web([200, 201, status]);
+    await show();
+    await service.leave();
+    assert.deepEqual(calls.slice(2), [remove, ...ends]);
+  }
+});
+
+test('a token that has to go is remembered until Firebase took it back', async (t) => {
+  const store = storage();
+  let online = false;
+  const unregister = t.mock.fn(async () => {
+    if (!online) {
+      throw new Error('offline');
+    }
+  });
+  await assert.rejects(retirement(store, unregister).retire(), /offline/);
+  // The app started again. A new token has to wait for the old one to go.
+  const next = retirement(store, unregister);
+  await assert.rejects(next.finish(), /offline/);
+  online = true;
+  await next.finish();
+  await next.finish();
+  assert.equal(unregister.mock.callCount(), 3);
 });

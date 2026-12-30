@@ -2,16 +2,16 @@ import * as Notifications from 'expo-notifications';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { alerts } from './alerts';
-import { installation } from './installation';
+import { installation, retirement } from './installation';
 
 const android = 'android';
 // Reuse Expo's channel for messages sent without a channel ID.
 const channel = 'expo_notifications_fallback_notification_channel';
 
+const old = retirement(SecureStore, () => Notifications.unregisterForNotificationsAsync());
+
 async function token(renew: boolean) {
-  if (renew) {
-    await Notifications.unregisterForNotificationsAsync();
-  }
+  await (renew ? old.retire() : old.finish());
   const result = await Notifications.getDevicePushTokenAsync();
   return result.type === android ? result.data : '';
 }
@@ -27,11 +27,12 @@ function device() {
     await ready;
     return current() && install.permission(Notifications, current);
   }
-  return { key: install.key, id: Crypto.randomUUID, token, permission };
+  return { key: install.key, id: Crypto.randomUUID, token, permission, retire: old.retire };
 }
 
 export function start() {
   const phone = alerts(device());
+  void old.finish().catch(() => {});
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,

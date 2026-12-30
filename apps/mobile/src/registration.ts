@@ -3,18 +3,22 @@ import type { alertBridge } from './alertBridge.ts';
 export type Device = {
   id: () => string;
   permission: (current: () => boolean) => Promise<boolean>;
-  key: () => Promise<string>;
+  key: (origin: string) => Promise<string>;
   token: (renew: boolean) => Promise<string>;
+  retire: () => Promise<void>;
 };
 
 type Bridge = ReturnType<typeof alertBridge>;
 type Current = () => boolean;
+
+const ok = (status: number) => status >= 200 && status < 300;
 
 export class Registration {
   private device: Device;
   private bridge: Bridge;
   private token?: string;
   private changed?: string;
+  private registered = false;
   private stopped = false;
   private generation = 0;
   private reading = false;
@@ -33,7 +37,7 @@ export class Registration {
       return false;
     }
     this.stopped = status === 404;
-    if (status < 200 || status >= 300) {
+    if (!ok(status)) {
       return false;
     }
     const granted = await this.device.permission(current);
@@ -56,7 +60,7 @@ export class Registration {
     if (!(await this.allowed(page, current)) || !current()) {
       return;
     }
-    const key = await this.device.key();
+    const key = await this.device.key(page.origin);
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     for (const renew of [false, true]) {
       if (!current()) {
@@ -68,9 +72,12 @@ export class Registration {
       }
       this.token = token;
       this.changed = undefined;
+      this.registered = false;
       const body = { key, timeZone, platform: 'android' as const, token };
       const status = await this.bridge.request(page, { method: 'PUT', body });
       if (status !== 409) {
+        // Without an answer the server may have it or not, so the next page sends it again.
+        this.registered = ok(status) && this.token === token;
         return;
       }
     }
@@ -79,7 +86,7 @@ export class Registration {
   start(page: URL) {
     if (
       this.stopped ||
-      (this.token && !this.changed) ||
+      (this.registered && !this.changed) ||
       !/^\/(learner|admin)(\/|$)/.test(page.pathname)
     ) {
       return;
@@ -103,14 +110,23 @@ export class Registration {
     this.bridge.cancel();
   }
 
+  private async removeToken(page: URL, token: string) {
+    const status = await this.bridge.request(page, { method: 'DELETE', body: { token } });
+    if (!ok(status) && status !== 404) {
+      // The server may still have this phone. A token that no longer works ends its alerts too.
+      void this.device.retire().catch(() => {});
+    }
+  }
+
   remove(page: URL) {
     this.pause();
     this.stopped = false;
+    this.registered = false;
     this.changed = undefined;
     const token = this.token;
     this.token = undefined;
     if (token) {
-      return this.bridge.request(page, { method: 'DELETE', body: { token } });
+      return this.removeToken(page, token);
     }
   }
 }

@@ -67,6 +67,7 @@ function native(t, initial) {
     'expo-secure-store': {
       getItemAsync: async (key) => values.get(key),
       setItemAsync: async (key, value) => values.set(key, value),
+      deleteItemAsync: async (key) => values.delete(key),
     },
   };
   const phone = load('androidAlerts.ts', modules).start();
@@ -185,5 +186,6 @@ test('a loaded admin page waits for the company check and for the cover to close
   const check = t.mock.fn();
   props.onSignIn = check;
   render().checkReturn(origin + '/account/lms/open?address=bay');
-  assert.equal(check.mock.calls[0].arguments[0], site.address);
+  // Another company of the same LMS opens as it does without alerts. The saved one stays.
+  assert.equal(check.mock.callCount(), 0);
 });
