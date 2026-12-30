@@ -33,6 +33,7 @@ const ended = (state: 'sent' | 'failed' | 'unsure', failure: string | null) => (
   ...{ state, failure, tries, endedAt: sql`now()` },
 });
 const again = (minutes: SQL, failure: string) => ({
+  lastDelivery: sql`${mailQueue.claim}`,
   ...{ state: 'waiting' as const, failure, tries, claim: null, endedAt: null },
   sendAt: sql`now() + make_interval(mins => ${minutes})`,
 });

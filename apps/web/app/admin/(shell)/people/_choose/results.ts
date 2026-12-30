@@ -1,5 +1,6 @@
 import type { AddResult } from '../groups/_actions/members';
-import { ADD_PROBLEM, outcomeText } from './copy';
+import { GROUP_REASONS } from '../groups/_copy/groups';
+import { ADD_PROBLEM, CHOOSE_COPY, outcomeText } from './copy';
 import { canRetry, isUnconfirmed, type Enrolled } from '../../courses/_enrol/rounds';
 
 /** What became of one person. `again`: sending them once more can end differently. */
@@ -15,6 +16,8 @@ export interface Words {
   done: (place: string) => string;
   already: (count: number, place: string) => string;
   failed: (place: string) => string;
+  unconfirmedNouns: readonly [string, string];
+  reviewLabel: string;
 }
 
 const after = (word: string, place: string): string => (place ? ` ${word} ${place}` : '');
@@ -28,17 +31,23 @@ export const ENROLLED: Words = {
   done: (place) => `enrolled${after('in', place)}`,
   already: alreadyIn,
   failed: notEnrolled,
+  unconfirmedNouns: ['enrollment', 'enrollments'],
+  reviewLabel: CHOOSE_COPY.results,
 };
 /** With a due date, those who were in already get it too unless they had it. */
 export const ENROLLED_WITH_DUE: Words = {
   done: (place) => `enrolled or given this date${after('in', place)}`,
   already: (_count, place) => (place ? `already had this date in ${place}` : 'already had it'),
   failed: notEnrolled,
+  unconfirmedNouns: ENROLLED.unconfirmedNouns,
+  reviewLabel: ENROLLED.reviewLabel,
 };
 export const ADDED: Words = {
   done: (place) => `added${after('to', place)}`,
   already: alreadyIn,
   failed: (place) => `could not be added${after('to', place)}`,
+  unconfirmedNouns: ['membership', 'memberships'],
+  reviewLabel: CHOOSE_COPY.membershipResults,
 };
 
 export function summaryOf(answers: readonly Answer[], words: Words, place: string): string {
@@ -57,7 +66,7 @@ export function summaryOf(answers: readonly Answer[], words: Words, place: strin
   }
   const unconfirmed = count('unconfirmed');
   if (unconfirmed > 0) {
-    const noun = unconfirmed === 1 ? 'enrollment' : 'enrollments';
+    const noun = words.unconfirmedNouns[unconfirmed === 1 ? 0 : 1];
     said.push((name) => `${unconfirmed} ${noun}${after('in', name)} not confirmed`);
   }
   return `${said.map((part, at) => part(at === 0 ? place : '')).join(', ')}.`;
@@ -80,7 +89,10 @@ export const enrolledAnswers = (results: readonly Enrolled[]): Answer[] =>
 /** One call to a group answers for everyone it was sent; a refused call for all of them alike. */
 export function groupAnswers(ids: readonly string[], result: AddResult): Answer[] {
   if (result.kind === 'refused') {
-    const again = result.reason === 'unreachable' || result.reason === 'failed';
+    if (result.reason === 'unconfirmed' || result.reason === 'unreachable') {
+      return ids.map((id) => ({ id, kind: 'unconfirmed', why: GROUP_REASONS.unconfirmed }));
+    }
+    const again = result.reason === 'failed';
     const why = ADD_PROBLEM[result.reason] ?? ADD_PROBLEM.failed;
     return ids.map((id) => ({ id, kind: 'failed', why, again }));
   }

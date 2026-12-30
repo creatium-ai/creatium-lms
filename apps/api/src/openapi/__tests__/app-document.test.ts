@@ -39,6 +39,7 @@ const routesOf = (server: Express) => server.locals.routes as RouteInfo[];
 const { key: launchKey } = await testLaunchKey();
 const connectors = { box: secretBox(Buffer.alloc(32)) };
 const server = createApp({
+  pushEnabled: true,
   authenticate: signedInAs(PERSON),
   readiness: { database: up, storage: up },
   launchKey,
@@ -272,7 +273,9 @@ describe('the document of the real app', () => {
   });
 
   it('is the same, byte for byte, each time it is built', () => {
-    const again = buildApiDocument(routesOf(createApp({ launchKey, connectors }))).document;
+    const again = buildApiDocument(
+      routesOf(createApp({ launchKey, connectors, pushEnabled: true })),
+    ).document;
 
     expect(JSON.stringify(again)).toBe(JSON.stringify(document));
   });

@@ -25,6 +25,8 @@ it.skipIf(!url)('downloads only my delivery and opening times', async () => {
     }
     const files = await readZip(Buffer.concat(result.file));
     const data = JSON.parse(files['person.json']);
+    expect(data.devices).toEqual([{ platform: 'ios', created_at: '2026-01-01T09:00:00+00:00' }]);
+    expect(JSON.stringify(files)).not.toContain('phone-' + person.id);
     expect(data.notifications).toEqual([
       { sent_at: '2026-01-01T09:00:00+00:00', opened_at: '2026-01-01T09:15:00+00:00' },
       { sent_at: '2026-01-02T09:00:00+00:00', opened_at: null },

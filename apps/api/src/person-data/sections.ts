@@ -135,6 +135,13 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  devices: {
+    title: 'Phones for alerts',
+    columns: [
+      ['platform', 'Platform'],
+      ['created_at', 'Registered'],
+    ],
+  },
   notifications: {
     title: 'Notifications',
     columns: [

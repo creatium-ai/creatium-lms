@@ -5,10 +5,24 @@ import {
   notificationPeople,
   notificationReceipts,
   notifications,
+  pushDevices,
 } from '../schema.js';
 import { type TestDb } from './test-db.js';
 
 let number = 0;
+
+async function seedPhone(db: TestDb, organisationId: string, userId: string, createdAt: Date) {
+  await db.insert(pushDevices).values({
+    organisationId,
+    userId,
+    token: 'phone-' + userId,
+    keyHash: 'a'.repeat(64),
+    platform: 'ios',
+    timeZone: 'Asia/Tokyo',
+    createdAt,
+  });
+}
+
 export async function seedInbox(
   db: TestDb,
   organisationId: string,
@@ -22,6 +36,7 @@ export async function seedInbox(
     courseId,
     name,
   );
+  await seedPhone(db, organisationId, userId, sentAt);
   const [group] = await db.insert(notificationGroups).values({ organisationId, name }).returning();
   await db.insert(notificationGroupMembers).values({ organisationId, userId, groupId: group.id });
   await db.insert(notificationPeople).values({ organisationId, userId, notificationId: opened });

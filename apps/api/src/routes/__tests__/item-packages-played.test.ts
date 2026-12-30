@@ -1,7 +1,8 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CourseModules,
+  CourseProgress,
   ItemLaunchResponse,
   MyCourse,
   MyOutline,
@@ -25,7 +26,14 @@ import {
 } from '@open-lms/db/testing';
 import { meetAt, POSTGRES_URL, statusesOf } from '../../__tests__/at-once.js';
 import { type Actor } from '../../__tests__/world.js';
-import { ageSession, cmi5Zip, COMPLETED, start } from '../../cmi5/__tests__/cmi5-world.js';
+import {
+  ageSession,
+  cmi5Zip,
+  COMPLETED,
+  courseXml,
+  PASSED,
+  start,
+} from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   openPlayerWorld,
@@ -41,7 +49,7 @@ beforeAll(async () => {
 afterAll(() => w.close());
 
 /** A published course of a SCORM item and a cmi5 item, with one learner in it. */
-async function packagedCourse(world = w) {
+async function packagedCourse(world = w, archive = cmi5Zip()) {
   const created = await world.author.call('post', '/courses', { title: 'Safety' });
   const { id: courseId } = created.body as { id: string };
   const modules = [{ title: 'Practice', items: [] }];
@@ -58,13 +66,14 @@ async function packagedCourse(world = w) {
       'post',
     );
   const scorm = UploadedScormItem.parse((await add('scorm', packageZip())).body);
-  const cmi5 = UploadedCmi5Item.parse((await add('cmi5', cmi5Zip())).body);
+  const cmi5 = UploadedCmi5Item.parse((await add('cmi5', archive)).body);
   await world.author.call('post', `/courses/${courseId}/publish`);
   const learner = await world.actor();
-  await world.db
+  const [{ id: enrolmentId }] = await world.db
     .insert(schema.enrolments)
-    .values({ organisationId: world.org, userId: learner.id, courseId });
-  return { courseId, learner, scormItem: scorm.itemId, cmi5Item: cmi5.itemId };
+    .values({ organisationId: world.org, userId: learner.id, courseId })
+    .returning({ id: schema.enrolments.id });
+  return { courseId, enrolmentId, learner, scormItem: scorm.itemId, cmi5Item: cmi5.itemId };
 }
 
 const launch = async (learner: Actor, courseId: string, itemId: string) =>
@@ -148,18 +157,23 @@ describe('a learner in a course with packages as items', () => {
   });
 });
 
+async function nativePlayerWorld(name: string) {
+  const real = await openRealPostgres(POSTGRES_URL ?? '', name);
+  const on = { db: real.db as unknown as OpenTestDb['db'], close: real.close };
+  const world = await openPlayerWorld(undefined, undefined, { on }).catch(
+    async (error: unknown) => {
+      await real.close();
+      throw error;
+    },
+  );
+  return { real, world };
+}
+
 it.runIf(POSTGRES_URL)(
   'credits one abandoned lesson session to the item and course when relaunches overlap',
   { timeout: 60_000 },
   async () => {
-    const real = await openRealPostgres(POSTGRES_URL ?? '', 'cmi5_item_relaunch');
-    const on = { db: real.db as unknown as OpenTestDb['db'], close: real.close };
-    const world = await openPlayerWorld(undefined, undefined, { on }).catch(
-      async (error: unknown) => {
-        await real.close();
-        throw error;
-      },
-    );
+    const { real, world } = await nativePlayerWorld('cmi5_item_relaunch');
     try {
       const { courseId, learner, cmi5Item } = await packagedCourse(world);
       const first = await start(world, { courseId, learner, itemId: cmi5Item });
@@ -187,6 +201,150 @@ it.runIf(POSTGRES_URL)(
         state: 'in_progress',
         attempt: { ...time, attemptId },
       });
+    } finally {
+      await world.close();
+    }
+  },
+);
+
+type MixedCourse = Awaited<ReturnType<typeof packagedCourse>>;
+
+async function finishPackages(
+  world: PlayerWorld,
+  { courseId, learner, scormItem, cmi5Item }: MixedCourse,
+) {
+  const opened = await launch(learner, courseId, scormItem);
+  const { pathname: path, hostname: host } = new URL(opened.scorm?.playerUrl ?? '');
+  const played = { attemptId: opened.attempt.attemptId, path, host, page: 0 };
+  expect((await sessionOf(world, played)).status).toBe(200);
+  expect(
+    (
+      await commit(world, played, 0, {
+        'cmi.core.lesson_status': 'passed',
+        'cmi.core.score.raw': '90',
+      })
+    ).status,
+  ).toBe(200);
+
+  const au = await start(world, { courseId, learner, itemId: cmi5Item });
+  const finished = await au.post(
+    au.says('initialized'),
+    au.says('completed', COMPLETED),
+    au.says('passed', { ...PASSED, score: { scaled: 0.82 } }),
+    au.says('terminated', { duration: 'PT1S' }),
+  );
+  expect(finished.status).toBe(200);
+}
+
+async function addReading({ author }: PlayerWorld, courseId: string): Promise<string> {
+  const path = `/courses/${courseId}/modules`;
+  const {
+    revision,
+    modules: [module],
+  } = CourseModules.parse((await author.call('get', path)).body);
+  const saved = await author.call('put', path, {
+    revision,
+    wasPublished: true,
+    modules: [
+      {
+        id: module.id,
+        title: module.title,
+        items: [
+          ...module.items.map(({ id, title, description }) => ({ id, title, description })),
+          {
+            title: 'Follow-up reading',
+            content: {
+              kind: 'link',
+              url: 'https://example.test/followup',
+              completionRule: 'on_confirm',
+            },
+          },
+        ],
+      },
+    ],
+  });
+  expect(saved.status).toBe(200);
+  return CourseModules.parse(saved.body).modules[0].items[2].id;
+}
+
+async function readMixedCourse(world: PlayerWorld, admin: Actor, course: MixedCourse) {
+  const { enrolmentId, courseId, learner, scormItem, cmi5Item } = course;
+  const outline = MyOutline.parse(
+    (await learner.call('get', `/me/courses/${courseId}/outline`)).body,
+  );
+  const result = await admin.call('get', `/progress/courses/${courseId}/learners`);
+  const [report] = CourseProgress.parse(result.body).items;
+  expect(report.enrolmentId).toBe(enrolmentId);
+  const [enrolment] = await world.db
+    .select()
+    .from(schema.enrolments)
+    .where(eq(schema.enrolments.id, enrolmentId));
+  const attempts = await world.db
+    .select()
+    .from(schema.attempts)
+    .where(
+      and(
+        eq(schema.attempts.enrolmentId, enrolmentId),
+        inArray(schema.attempts.itemId, [scormItem, cmi5Item]),
+      ),
+    )
+    .orderBy(schema.attempts.itemId);
+  expect(report.completedAt).toBe(outline.completedAt);
+  expect(enrolment.completedAt?.toISOString()).toBe(outline.completedAt);
+  return {
+    outline,
+    history: { completedAt: outline.completedAt, scores: report.scores, attempts },
+  };
+}
+
+it.runIf(POSTGRES_URL)(
+  'keeps mixed package results and the original completion when a lesson is added later',
+  { timeout: 60_000 },
+  async () => {
+    const { world } = await nativePlayerWorld('mixed_course_added_lesson');
+    try {
+      const archive = cmi5Zip(courseXml({ attributes: 'moveOn="CompletedAndPassed"' }));
+      const course = await packagedCourse(world, archive);
+      const { courseId, learner, scormItem, cmi5Item } = course;
+      const admin = await world.actor(['admin']);
+      await finishPackages(world, course);
+
+      const read = () => readMixedCourse(world, admin, course);
+      const before = await read();
+      expect(before.outline).toMatchObject({
+        state: 'completed',
+        itemCounts: { total: 2, completed: 2 },
+      });
+      expect(before.history.completedAt).toBeTruthy();
+      expect(before.history.attempts).toHaveLength(2);
+      expect(before.history.scores).toMatchObject([
+        { item: { id: scormItem }, raw: 90, verdict: 'passed' },
+        { item: { id: cmi5Item }, scaled: 0.82, verdict: 'passed' },
+      ]);
+
+      const itemId = await addReading(world, courseId);
+      const midway = await read();
+      expect(midway.outline).toMatchObject({
+        state: 'completed',
+        itemCounts: { total: 3, completed: 2 },
+      });
+      expect(midway.outline.modules[0].items.at(-1)).toMatchObject({
+        id: itemId,
+        state: 'not_started',
+        attempt: null,
+      });
+      expect(midway.history).toEqual(before.history);
+
+      const { attempt } = await launch(learner, courseId, itemId);
+      expect(
+        (await learner.call('post', `/me/attempts/${attempt.attemptId}/complete`)).status,
+      ).toBe(200);
+      const after = await read();
+      expect(after.outline).toMatchObject({
+        state: 'completed',
+        itemCounts: { total: 3, completed: 3 },
+      });
+      expect(after.history).toEqual(before.history);
     } finally {
       await world.close();
     }

@@ -8,7 +8,7 @@ import { refusalOf } from './answer.js';
  * Whoever changes people sees what they have in every field of the company's own. Whoever only reads
  * them, such as a team manager, sees the fields an admin opened.
  */
-const seesOwnFields = ({ permissions }: Principal): SeesOwnFields =>
+export const seesOwnFields = ({ permissions }: Principal): SeesOwnFields =>
   permissions.includes('people.manage') ? 'all' : 'opened';
 
 /** What a person the caller may read has in them. Nothing at all when there is no field to see. */

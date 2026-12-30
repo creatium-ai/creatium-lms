@@ -8,6 +8,14 @@ it('starts immediately and waits for delivery on shutdown', async () => {
   try {
     const organisationId = await seedOrganisation(db);
     const userId = await seedPerson(db, organisationId, { status: 'active' });
+    await db.insert(schema.pushDevices).values({
+      organisationId,
+      userId,
+      token: 'orchid',
+      keyHash: 'a'.repeat(64),
+      platform: 'ios',
+      timeZone: 'UTC',
+    });
     const [row] = await db
       .insert(schema.notifications)
       .values({
@@ -23,7 +31,7 @@ it('starts immediately and waits for delivery on shutdown', async () => {
     await stop();
     expect(log).not.toHaveBeenCalled();
     expect(await db.select().from(schema.notificationReceipts)).toMatchObject([
-      { organisationId, userId, notificationId: row.id, openedAt: null },
+      { organisationId, userId, notificationId: row.id, openedAt: null, pushedAt: null },
     ]);
     expect(await db.select().from(schema.backgroundJobs)).toMatchObject([
       { name: 'notifications', outcome: 'worked' },

@@ -86,7 +86,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.notificationReceipts,
-    moves: columns('organisation_id notification_id user_id sent_at opened_at'),
+    moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
   },
   {
     table: schema.auditEvents,

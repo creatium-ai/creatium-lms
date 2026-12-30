@@ -76,6 +76,23 @@ it.each<Pick<SecretOwner, 'secretFor'>>([
   expect(box.open({ sealedKey: pass, sealedWith: keyId }, owner)).toBeUndefined();
 });
 
+it.each([
+  {
+    what: 'without a launch',
+    text: JSON.stringify({ ...seen, launchId: undefined, endsAt: NOW + 1 }),
+  },
+  { what: 'without an end', text: JSON.stringify(seen) },
+  { what: 'that is no JSON', text: 'x' },
+])('is not one $what, though the install sealed it', ({ text }) => {
+  const { organisationId } = seen;
+  const owner: SecretOwner = { organisationId, provider: 'scorm', secretFor: 'course-preview' };
+  const { sealedKey, sealedWith } = box.seal(text, owner);
+  const pass = [organisationId, sealedWith, sealedKey].join('.');
+
+  expect(box.open({ sealedKey, sealedWith }, owner)).toBe(text);
+  expect(openPass(box, 'scorm', pass, NOW)).toBeUndefined();
+});
+
 it('opens for its own use alone', () => {
   const uses: PassUse[] = ['scorm', 'cmi5-files', 'cmi5-records'];
   for (const use of uses) {

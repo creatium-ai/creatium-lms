@@ -1,5 +1,5 @@
 {
-  "id": "d6a29712-91b1-4884-aa18-5d7a4c0f45fc",
+  "id": "47088d69-c558-4d6d-9a85-5a63057c6603",
   "prevId": "7b684cf7-4f2f-4247-ab21-794e184a8119",
   "version": "7",
   "dialect": "postgresql",
@@ -4569,6 +4569,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "upload_attempt_id": {
+          "name": "upload_attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "uploaded_by": {
           "name": "uploaded_by",
           "type": "uuid",
@@ -4674,6 +4680,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "storage_key"
+          ]
+        },
+        "lesson_files_upload_attempt_id_unique": {
+          "name": "lesson_files_upload_attempt_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "upload_attempt_id"
           ]
         },
         "lesson_files_id_organisation_id_unique": {
@@ -14773,300 +14786,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.notification_group_members": {
-      "name": "notification_group_members",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "notice_group_user": {
-          "name": "notice_group_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "notification_group_members_organisation_id_organisations_id_fk": {
-          "name": "notification_group_members_organisation_id_organisations_id_fk",
-          "tableFrom": "notification_group_members",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_group_fk": {
-          "name": "notice_group_fk",
-          "tableFrom": "notification_group_members",
-          "tableTo": "notification_groups",
-          "columnsFrom": [
-            "group_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_group_user_fk": {
-          "name": "notice_group_user_fk",
-          "tableFrom": "notification_group_members",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notification_group_members_group_id_user_id_pk": {
-          "name": "notification_group_members_group_id_user_id_pk",
-          "columns": [
-            "group_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.notification_groups": {
-      "name": "notification_groups",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "notification_groups_name": {
-          "name": "notification_groups_name",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "notification_groups_organisation_id_organisations_id_fk": {
-          "name": "notification_groups_organisation_id_organisations_id_fk",
-          "tableFrom": "notification_groups",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "notification_groups_company": {
-          "name": "notification_groups_company",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "notification_groups_length": {
-          "name": "notification_groups_length",
-          "value": "char_length(btrim(\"notification_groups\".\"name\")) between 1 and 60"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.notification_people": {
-      "name": "notification_people",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "notification_id": {
-          "name": "notification_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "notice_notification_user": {
-          "name": "notice_notification_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "notification_people_organisation_id_organisations_id_fk": {
-          "name": "notification_people_organisation_id_organisations_id_fk",
-          "tableFrom": "notification_people",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_notification_fk": {
-          "name": "notice_notification_fk",
-          "tableFrom": "notification_people",
-          "tableTo": "notifications",
-          "columnsFrom": [
-            "notification_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_notification_user_fk": {
-          "name": "notice_notification_user_fk",
-          "tableFrom": "notification_people",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notification_people_notification_id_user_id_pk": {
-          "name": "notification_people_notification_id_user_id_pk",
-          "columns": [
-            "notification_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.notification_receipts": {
       "name": "notification_receipts",
       "schema": "",
@@ -15290,20 +15009,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "reminder": {
-          "name": "reminder",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "reminded": {
-          "name": "reminded",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -15477,7 +15182,7 @@
       "checkConstraints": {
         "notifications_audience": {
           "name": "notifications_audience",
-          "value": "\"notifications\".\"audience\" in ('everyone','team','course','people','group')"
+          "value": "\"notifications\".\"audience\" in ('everyone','team','course')"
         },
         "notifications_title": {
           "name": "notifications_title",

@@ -254,6 +254,52 @@ describe('a player that may not go on', () => {
     expect((await request(w.content).get(`${played.path}f/index.html`)).status).toBe(404);
   });
 
+  it('keeps the completed SCORM result after republishing and reopening', async () => {
+    const course = await playable(w);
+    const { courseId, learner } = course;
+    const admin = await w.actor(['admin']);
+    const first = await play(course);
+    const change = (action: 'unpublish' | 'publish') =>
+      w.author.call('post', `/courses/${courseId}/${action}`);
+    const reports = async () => {
+      const replies = await Promise.all([
+        admin.call('get', `/progress/courses/${courseId}/learners`),
+        admin.call('get', `/progress/people/${learner.id}/courses`),
+      ]);
+      return replies.map((reply) => {
+        expect(reply.status).toBe(200);
+        expect(reply.body.items).toHaveLength(1);
+        const { completedAt, scores } = reply.body.items[0];
+        return { completedAt, scores };
+      });
+    };
+
+    expect((await sessionOf(w, first)).status).toBe(200);
+    expect((await commit(w, first, 0, DONE, 'finish')).status).toBe(200);
+    const before = await attemptOf(first);
+    expect(before.completedAt).toBeInstanceOf(Date);
+    const completedAt = before.completedAt?.toISOString();
+    const original = await reports();
+    const result = { completedAt, scores: [{ raw: 90, final: true }] };
+    expect(original).toMatchObject([result, result]);
+
+    expect((await change('unpublish')).status).toBe(200);
+    expect(codeOf(await commit(w, first, 0, DONE, 'finish'))).toBe('course_not_published');
+    expect(await attemptOf(first)).toEqual(before);
+    expect((await change('publish')).status).toBe(200);
+
+    const reopened = await play(course);
+    expect(reopened.attemptId).toBe(first.attemptId);
+    expect((await sessionOf(w, reopened)).status).toBe(200);
+    const mine = await learner.call('get', `/me/courses/${courseId}`);
+    expect(mine.status).toBe(200);
+    expect(MyCourse.parse(mine.body)).toMatchObject({
+      state: 'completed',
+      attempt: { attemptId: first.attemptId, progress: 1, completedAt },
+    });
+    expect(await reports()).toEqual(original);
+  });
+
   it('stops when the person leaves', async () => {
     const course = await playable(w);
     const played = await play(course);
