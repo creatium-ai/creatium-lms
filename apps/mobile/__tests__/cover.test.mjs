@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as navigation from '../src/navigation.ts';
 import { rechecked, requireCheck, restoreHome, savedHome } from '../src/saved.ts';
-import { mountPage } from './page.mjs';
+import { accountReply, mountPage } from './page.mjs';
 
 const origin = 'https://learn.example';
 const site = { address: origin + '/harbor' };
+const auth = origin + '/auth/sign-in';
 const learner = '/learner';
 const url = origin + learner;
 const entry = site.address + learner;
@@ -83,7 +84,7 @@ function signIn(t) {
   form.loaded({ url: entry });
   assert.equal(answer(active), true);
   assert.equal(render().loading, false);
-  render().loaded({ url: origin + '/auth/sign-in' });
+  render().loaded({ url: auth });
   assert.equal(scripts.length, 1);
   return { render, answer, scripts, saved: () => savedHome(home) };
 }
@@ -117,7 +118,7 @@ test('a second sign-in covers the shared home and checks the new account', (t) =
   assert.equal(answer(active), true);
   render().loaded({ url: origin + '/auth/sign-out' });
   render().loaded({ url: site.address });
-  render().loaded({ url: origin + '/auth/sign-in' });
+  render().loaded({ url: auth });
   render().checkReturn(url);
   assert.equal(render().loading, true);
   render().loaded({ url });
@@ -125,6 +126,29 @@ test('a second sign-in covers the shared home and checks the new account', (t) =
   assert.equal(answer(other), true);
   assert.equal(saved(), null);
 });
+
+for (const company of [active, other]) {
+  test('an admin returning after sign-out is checked against ' + company, async (t) => {
+    const { render, answer, scripts, saved } = signIn(t);
+    render().loaded({ url });
+    assert.equal(answer(active), true);
+    render().loaded({ url: origin + '/auth/sign-out' });
+    render().loaded({ url: site.address });
+    render().loaded({ url: auth });
+    const admin = origin + '/admin';
+    render().checkReturn(admin);
+    assert.equal(render().loading, true);
+    render().loaded({ url: admin });
+    const options = { main: 'main#admin-main', slug: company };
+    const reply = await accountReply(scripts.at(-1), admin, options);
+    assert.equal(render().loading, true);
+    assert.equal(render().answer(reply), true);
+    assert.equal(saved(), company === active ? JSON.stringify(site) : null);
+    if (company === active) {
+      assert.equal(render().loading, false);
+    }
+  });
+}
 
 test('a warning after sign-in offers a way out without failing the saved check', (t) => {
   const { render, scripts, saved } = signIn(t);

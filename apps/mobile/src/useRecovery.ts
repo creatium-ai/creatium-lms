@@ -4,7 +4,7 @@ import { failure, retryUrl, type navigation } from './navigation';
 import type { Props } from './usePage';
 
 type Problem = { url: string; title: string };
-type Account = { notice?: string; hosted?: boolean };
+type Account = { notice?: string; retry?: () => void; hosted?: boolean };
 
 export function useLoadLimit(waiting: boolean, offline: boolean, fail: () => void) {
   const latest = useRef(fail);

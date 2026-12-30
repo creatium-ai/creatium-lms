@@ -167,12 +167,15 @@ function settle({ previous, previousEntry, previousRecheck, active, ...home }: H
     : { ...home, previous, previousEntry, previousRecheck, active };
 }
 
-function companyTrial(home: Home, next: Site, page: boolean, offline?: boolean): Home {
+function openTrial(home: Home, next: Site, page: boolean, offline?: boolean): Home {
   if (offline || home.failed) {
     return home;
   }
   if (home.restoring) {
     return page ? resume(home) : home;
+  }
+  if (!companyBase(next.address)) {
+    return settle({ ...home, site: next, opened: page });
   }
   // Only the public look can supply a trial's name. A missing page also has a title.
   const site = page ? home.site : next;
@@ -186,9 +189,7 @@ export function update(home: Home, next: Site, page = false, offline?: boolean):
     return home;
   }
   if (!home.opened) {
-    return companyBase(next.address)
-      ? companyTrial(home, next, page, offline)
-      : settle({ ...home, site: next, opened: !!page });
+    return openTrial(home, next, page, offline);
   }
   if (page && (!next.name || home.site.name)) {
     return home;

@@ -10,7 +10,7 @@ import { styles as s } from './tokens';
 import { StatusScreen } from './Screens';
 import { Tab } from './Tab';
 import { windowToken } from './tabNavigation';
-import { browser, settings } from './webView';
+import { browser, pageActions, settings } from './webView';
 import { SwitchButton } from './SwitchButton';
 import { visibility } from './visibility';
 
@@ -38,7 +38,7 @@ function links(page: Page, openTab: OpenTab): WebViewProps {
   };
 }
 
-function events(page: Page, openTab: OpenTab): WebViewProps {
+function events(page: Page, openTab: OpenTab, address: string): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
     ...links(page, openTab),
@@ -61,7 +61,10 @@ function events(page: Page, openTab: OpenTab): WebViewProps {
       page.checkReturn(url);
       current.current = url;
     },
-    onLoad: ({ nativeEvent }) => page.loaded(nativeEvent),
+    onLoad: ({ nativeEvent }) => {
+      view.current?.injectJavaScript(pageActions(address));
+      page.loaded(nativeEvent);
+    },
     onError: (event) => {
       event.preventDefault();
       fail(event.nativeEvent.url, event.nativeEvent.code);
@@ -105,7 +108,12 @@ function LmsPage({ openTab, ...props }: LmsProps) {
       </View>
       {page.loading &&
         (page.account?.notice ? (
-          <StatusScreen title={page.account.notice} signOut={page.changeAccount} leave={leave} />
+          <StatusScreen
+            title={page.account.notice}
+            retry={page.account.retry}
+            signOut={page.changeAccount}
+            leave={leave}
+          />
         ) : (
           <StatusScreen
             color={props.recheck ? site.color : undefined}
@@ -134,7 +142,7 @@ function Content({ page, openTab, change, site }: ContentProps) {
         <Refresh page={page} top={top}>
           <WebView<object>
             {...settings}
-            {...events(page, openTab)}
+            {...events(page, openTab, site.address)}
             ref={page.view}
             // The native permission checks compare the top page with this fixed LMS origin.
             source={{ ...page.source, baseUrl: page.guard.origin }}

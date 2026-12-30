@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Dimensions } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
 import { navigation, back } from './navigation';
-import { companyBase, type Site, pageName } from './company';
+import { type Site, pageName } from './company';
 import { signOut, verification } from './verify';
 import { headerCheck, switchPlace, type Position } from './switch';
 import { useRecovery } from './useRecovery';
@@ -95,30 +95,34 @@ function useCompanyCheck(props: Props, view: PageView, state: ReturnType<typeof 
   const inject = (script: string) => view.current?.injectJavaScript(script);
   const active = loading && !problem ? undefined : checkActive;
   useActive(active, offline || !!problem, () => check.read(current.current, inject));
-  function verified(match: boolean, slug?: string, notice?: string) {
+  const candidate = useRef(site);
+  function retry() {
+    state.setAccount(undefined);
+    view.current?.reload();
+  }
+  function verified(match: boolean, slug?: string, notice?: string, again?: boolean) {
     if (state.failed.current) {
       return;
     }
     if (notice && (!slug || !recheck)) {
-      state.setAccount({ notice });
+      state.setAccount({ notice, retry: again ? retry : undefined });
     } else if (recheck) {
       recheck(match, slug);
     } else if (!match) {
       state.fail(site.address);
     } else {
-      props.save(site, true);
+      props.save(candidate.current, true);
     }
   }
-  function start(url: string) {
+  function start(url: string, next: Site) {
     if (!offline) {
-      check.start(url, inject, verified);
+      candidate.current = next;
+      check.start(url, inject, verified, !setup);
     }
   }
   function answer(url: string) {
-    if (active) {
-      return check.answer(url, current.current, (_, slug) => active(slug));
-    }
-    return !!(setup || recheck) && check.answer(url, current.current, verified);
+    const done = active ? (_match: boolean, slug?: string) => active(slug) : verified;
+    return !!(active || setup || recheck) && check.answer(url, current.current, done);
   }
   return { start, answer, returning: check.returning };
 }
@@ -147,7 +151,7 @@ export function usePage(props: Props) {
   const { start, answer, returning } = useCompanyCheck(props, view, state);
   const screen = useShown(props, state, view);
   const changeAccount = useAnotherAccount(props, view, state);
-  const checking = recheck || (setup && companyBase(site.address));
+  const checking = recheck || setup;
   function checkReturn(url: string) {
     if (state.account?.hosted) {
       state.setAccount({});
@@ -169,12 +173,12 @@ export function usePage(props: Props) {
       return;
     }
     state.setAccount(undefined);
+    const name = !site.name && pageName(site, url, title);
     if (checking || checkReturn(url)) {
-      start(url);
-      return;
+      start(url, name ? { ...site, name } : site);
+    } else if (name) {
+      save({ ...site, name });
     }
-    const name = pageName(site, url, title);
-    save(!site.name && name ? { ...site, name } : site, true);
   }
   return { ...state, ...screen, view, history, guard, loaded, answer, checkReturn, changeAccount };
 }

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { URL } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import * as company from '../src/company.ts';
 import * as navigation from '../src/navigation.ts';
 import * as placement from '../src/switch.ts';
@@ -43,4 +45,22 @@ export function mountPage(site, props) {
     react.reset();
     return usePage({ site, under: true, save: assert.fail, ...props, offline });
   };
+}
+
+export async function accountReply(script, url, { name, message, slug, main }) {
+  const location = new URL(url);
+  const reply = new Promise((resolve) => (location.replace = resolve));
+  const document = { querySelector: (selector) => selector === main || message };
+  const fetch = async () => ({ ok: true, text: () => '<main></main>' });
+  class DOMParser {
+    parseFromString() {
+      const row = {
+        textContent: location.host + '/' + slug,
+        previousElementSibling: { textContent: name },
+      };
+      return { querySelector: () => row };
+    }
+  }
+  runInNewContext(script, { location, document, fetch, DOMParser });
+  return reply;
 }

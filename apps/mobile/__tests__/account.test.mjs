@@ -4,7 +4,7 @@ import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { cancel, checked, choose, update } from '../src/home.ts';
 import { requireCheck, savedHome } from '../src/saved.ts';
-import { mountPage } from './page.mjs';
+import { accountReply, mountPage } from './page.mjs';
 
 const origin = 'https://learn.example';
 const first = { address: origin + '/harbor', name: 'Evening classes' };
@@ -33,22 +33,13 @@ function trial(t, link = entry) {
   return { render, home: () => home, script: () => script };
 }
 
-async function check(view, { name, message, slug = active } = {}) {
-  const location = new URL(url);
-  const reply = new Promise((resolve) => (location.replace = resolve));
-  const document = { querySelector: (selector) => selector === 'main#learner-main' || message };
-  const fetch = async () => ({ ok: true, text: () => '<main></main>' });
-  class DOMParser {
-    parseFromString() {
-      const row = {
-        textContent: location.host + '/' + slug,
-        previousElementSibling: { textContent: name },
-      };
-      return { querySelector: () => row };
-    }
-  }
-  runInNewContext(view.script(), { location, document, fetch, DOMParser });
-  assert.equal(view.render().answer(await reply), true);
+async function check(view, options) {
+  const reply = await accountReply(view.script(), url, {
+    main: 'main#learner-main',
+    slug: active,
+    ...options,
+  });
+  assert.equal(view.render().answer(reply), true);
   return view.render();
 }
 
@@ -114,6 +105,34 @@ test('changing accounts posts in the same view and waits for the requested form'
   location.replace = (reply) => view.render().answer(reply);
   assert.equal(savedHome(view.home()), undefined);
   runInNewContext(view.script(), { location, document });
+  assert.equal(JSON.parse(savedHome(view.home())).address, target);
+});
+
+test('after email confirmation Try again reloads and checks the company before saving', async (t) => {
+  const view = trial(t);
+  const title = 'Confirm your email address first';
+  const message = {
+    querySelector(selector) {
+      if (selector === 'h1') {
+        return { textContent: title };
+      }
+      return (
+        selector === 'form[action="/auth/sign-out"][method="post"]' ||
+        selector === '[data-steps] > button'
+      );
+    },
+  };
+  const page = await check(view, { message });
+  assert.equal(page.account.notice, title);
+  const reload = t.mock.fn();
+  page.view.current.reload = reload;
+  page.account.retry();
+  assert.equal(reload.mock.callCount(), 1);
+  assert.equal(view.render().account, undefined);
+  assert.equal(view.render().loading, true);
+  view.render().loaded({ url });
+  assert.equal(savedHome(view.home()), undefined);
+  await check(view, { slug: 'bay' });
   assert.equal(JSON.parse(savedHome(view.home())).address, target);
 });
 

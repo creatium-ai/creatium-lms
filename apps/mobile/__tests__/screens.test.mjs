@@ -103,6 +103,13 @@ test('the whole Switch LMS touch target stays in the fallback row', () => {
   assert.ok(style.top + style.height + props.hitSlop <= styles.switchRow.height);
 });
 
+test('a warning with a retry action keeps Try again beside the account action', (t) => {
+  const account = { notice: 'Confirm your email address first', retry: t.mock.fn() };
+  const { nodes } = learner({ ...page, account, loading: true, changeAccount: assert.fail });
+  const retry = nodes.find(({ props }) => props.label === 'Try again');
+  assert.equal(retry?.props.onPress, account.retry);
+});
+
 test('a mismatch offers account change first and Back second over the mounted web page', (t) => {
   const changeAccount = t.mock.fn();
   const leave = t.mock.fn();
