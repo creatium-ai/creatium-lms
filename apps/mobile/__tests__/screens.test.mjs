@@ -17,7 +17,13 @@ const site = { address: 'https://learn.example/bay' };
 
 function modulesFor(screen) {
   const modules = {
-    react: { useState: (value) => [value], useEffect() {}, useRef: (current) => ({ current }) },
+    react: {
+      useState: (value) => [value],
+      useEffect() {},
+      useRef: (current) => ({ current }),
+      createContext: (current) => ({ current }),
+      useContext: ({ current }) => current,
+    },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': {
       StyleSheet: { create: (styles) => styles },
@@ -34,6 +40,7 @@ function modulesFor(screen) {
     './usePage': { usePage: () => screen },
     './visibility': visibility,
   };
+  modules['./brand'] = load('brand.ts', modules);
   modules['./tokens'] = load('tokens.ts', modules);
   modules['./SwitchButton'] = load('SwitchButton.tsx', modules);
   modules['./Screens'] = load('Screens.tsx', modules);
