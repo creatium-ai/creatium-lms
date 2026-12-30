@@ -1,16 +1,24 @@
-import { useState } from 'react';
-import { Image, Modal, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  BackHandler,
+  Image,
+  Modal,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import team from '../assets/team.jpg';
 import book from '../assets/icon.png';
 import { crop, styles as s } from './tokens';
 import { Scanner } from './Scanner';
-import type { Props } from './usePage';
+import { SwitchButton } from './SwitchButton';
 
-type Status = { title: string; icon?: string | null; retry?: () => void; reset?: Props['reset'] };
+type Status = { title: string; icon?: string | null; retry?: () => void; change?: () => void };
 
-export function StatusScreen({ title, icon, retry, reset }: Status) {
+export function StatusScreen({ title, icon, retry, change }: Status) {
   const [failed, setFailed] = useState<string>();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
@@ -29,10 +37,10 @@ export function StatusScreen({ title, icon, retry, reset }: Status) {
         {retry && (
           <View style={s.end}>
             <Button label="Try again" onPress={retry} />
-            {reset && <Button secondary {...reset} />}
           </View>
         )}
       </ScrollView>
+      {change && <SwitchButton onPress={change} />}
     </SafeAreaView>
   );
 }
@@ -62,9 +70,25 @@ export function ConfirmScreen({ address, answer }: Confirm) {
   );
 }
 
-type Find = { work: string | null; open: (address: string) => void };
+type Find = { work: string | null; open: (address: string) => void; close?: () => void };
 
-export function FindScreen({ work, open }: Find) {
+/** To another LMS. Going back changes nothing. */
+export function SwitchScreen({ close, ...find }: Find & { close: () => void }) {
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => listener.remove();
+  }, [close]);
+  return (
+    <View style={s.cover} accessibilityViewIsModal>
+      <FindScreen {...find} close={close} />
+    </View>
+  );
+}
+
+export function FindScreen({ work, open, close }: Find) {
   const { width } = useWindowDimensions();
   const [scan, setScan] = useState(false);
   return (
@@ -79,7 +103,7 @@ export function FindScreen({ work, open }: Find) {
       <SafeAreaView style={{ flexGrow: 1 }} edges={['bottom', 'left', 'right']}>
         <View style={s.page}>
           <Text accessibilityRole="header" style={s.title}>
-            Find your LMS
+            {close ? 'Switch LMS' : 'Find your LMS'}
           </Text>
           <Text style={s.copy}>
             Scan the code from your company, or open the link they gave you.
@@ -87,6 +111,7 @@ export function FindScreen({ work, open }: Find) {
           <View style={s.end}>
             <Button label="Scan the code" scan onPress={() => setScan(true)} />
             {work && <Button label="Use my work email" secondary onPress={() => open(work)} />}
+            {close && <Button label="Cancel" secondary onPress={close} />}
           </View>
         </View>
       </SafeAreaView>

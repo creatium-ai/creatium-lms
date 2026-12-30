@@ -127,8 +127,9 @@ export function retryUrl(
   guard: ReturnType<typeof navigation>,
   home: string,
 ) {
-  const target = guard.trusted(failed) ? failed : current;
-  return guard.trusted(target) && !new URL(target).pathname.startsWith('/auth/') ? target : home;
+  const target = failed || current;
+  const url = webUrl(target);
+  return url?.origin === guard.origin && !url.pathname.startsWith('/auth/') ? target : home;
 }
 
 export type Source = { uri: string; method?: 'GET' };

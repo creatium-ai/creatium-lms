@@ -3,10 +3,11 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
-import { choose, decide, empty, recovery, update, type Home } from './home';
+import { useNetworkState } from 'expo-network';
+import { choose, decide, empty, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
-import { ConfirmScreen, FindScreen } from './Screens';
+import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
 import { Learner } from './Learner';
 
@@ -73,24 +74,33 @@ function useHome() {
 
 export function App() {
   const { home, setHome } = useHome();
+  const [switching, setSwitching] = useState(false);
   const site = home?.site;
-  function save(next: Site, opened = false) {
-    setHome((last) => last && update(last, next, opened));
+  const network = useNetworkState();
+  const offline = network.isConnected === false || network.isInternetReachable === false;
+  function save(next: Site, page = false) {
+    setHome((last) => last && update(last, next, page, offline));
   }
-  useLook(site, save);
+  function open(address: string) {
+    setSwitching(false);
+    setHome((last) => choose(last ?? empty, address, work));
+  }
+  useLook(offline ? null : site, save);
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
-      {home?.site === null && !home.pending && (
-        <FindScreen work={work} open={(address) => setHome(choose(empty, address, work))} />
-      )}
+      {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
       {site && (
         <Learner
           key={site.address}
           site={site}
+          offline={offline}
           save={save}
-          reset={recovery(home, work, forget, setHome)}
+          change={() => setSwitching(true)}
         />
+      )}
+      {site && switching && (
+        <SwitchScreen work={work} open={open} close={() => setSwitching(false)} />
       )}
       {home?.pending && (
         <ConfirmScreen

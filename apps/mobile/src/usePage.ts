@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
-import { useNetworkState } from 'expo-network';
 import { navigation, back, failure, retryUrl, type Source } from './navigation';
 import { type Site, pageName } from './company';
-import type { recovery } from './home';
 export type Props = {
   site: Site;
-  save: (site: Site, opened?: boolean) => void;
-  reset?: ReturnType<typeof recovery>;
+  offline: boolean;
+  save: (site: Site, page?: boolean) => void;
+  /** Opens the way to another LMS. */
+  change: () => void;
 };
 type Problem = { url: string; title: string };
 
@@ -40,7 +40,7 @@ function useLoadLimit(waiting: boolean, offline: boolean, fail: () => void) {
   }, [waiting, offline]);
 }
 
-export function usePage({ site, save }: Props) {
+export function usePage({ site, save, offline }: Props) {
   const { view, history } = useHistory();
   const [guard] = useState(() => navigation(site.address));
   const current = useRef(site.address);
@@ -49,8 +49,7 @@ export function usePage({ site, save }: Props) {
   const failed = useRef(false);
   const [problem, setProblem] = useState<Problem>();
   const [refreshing, setRefreshing] = useState(false);
-  const network = useNetworkState();
-  const offline = network.isConnected === false || network.isInternetReachable === false;
+  const [shown, setShown] = useState(site.address);
   function fail(url: string, code?: number) {
     failed.current = true;
     const target = retryUrl(url, current.current, guard, site.address);
@@ -76,5 +75,5 @@ export function usePage({ site, save }: Props) {
     save(!site.name && name ? { address: site.address, name } : { address: site.address }, true);
   }
   const state = { view, history, guard, current, source, setSource, loading, problem };
-  return { ...state, refreshing, setRefreshing, fail, retry, loaded, offline };
+  return { ...state, shown, setShown, refreshing, setRefreshing, fail, retry, loaded, offline };
 }

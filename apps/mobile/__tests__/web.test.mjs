@@ -12,6 +12,17 @@ const auth =
 const form = start + 'auth?lms_company=team-1';
 const lesson = origin + '/courses/10?lesson=2#part';
 
+test('retry never replays a hosted form, even while its server is trusted', () => {
+  const guard = navigation(home);
+  guard.visit(signIn);
+  assert.equal(guard.visit(form, true, Date.now(), signIn), 'inside');
+  const step = host + '/login-actions/authenticate?execution=password';
+  assert.equal(guard.trusted(step), true);
+  assert.equal(retryUrl(step, lesson, guard, home), home);
+  assert.equal(retryUrl('', step, guard, home), home);
+  assert.equal(retryUrl(origin + ':444/page', lesson, guard, home), home);
+});
+
 test('trying again after an account form returns home', () => {
   const guard = navigation(home);
   for (const page of [origin + '/auth/sign-out', signIn, origin + '/auth/google?next=1']) {

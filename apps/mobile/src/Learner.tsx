@@ -8,6 +8,8 @@ import { destination, failure, nextSource } from './navigation';
 import { usePage, type Props } from './usePage';
 import { styles as s } from './tokens';
 import { StatusScreen } from './Screens';
+import { SwitchButton } from './SwitchButton';
+import { switchPlace } from './switch';
 
 // The default whitelist sends unmatched schemes straight to Linking.
 // Route every request through our policy, including non-web schemes.
@@ -61,8 +63,9 @@ function events(page: Page): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
     ...links(page),
-    onNavigationStateChange: ({ canGoBack }) => {
+    onNavigationStateChange: ({ canGoBack, url }) => {
       history.current = canGoBack;
+      page.setShown(url);
     },
     onLoadStart: ({ nativeEvent: { url } }) => {
       // Also check history changes and native loads of the initial source.
@@ -108,9 +111,10 @@ export function Learner(props: Props) {
   const { site } = props;
   const [top, setTop] = useState(true);
   const { problem, guard } = page;
+  const place = switchPlace(page.shown, site.address);
   if (problem) {
     const title = page.offline ? failure(true) : problem.title;
-    return <StatusScreen title={title} retry={page.retry} reset={props.reset} />;
+    return <StatusScreen title={title} retry={page.retry} change={props.change} />;
   }
   return (
     <>
@@ -132,6 +136,7 @@ export function Learner(props: Props) {
           />
         </Refresh>
       </SafeAreaView>
+      {top && place && <SwitchButton onPress={props.change} beside={place === 'beside'} />}
       {page.loading && (
         <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
       )}

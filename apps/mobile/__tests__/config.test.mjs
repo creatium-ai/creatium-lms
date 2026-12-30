@@ -23,10 +23,9 @@ test('default identity, offline updates policy, and permission descriptions', as
   assert.match(camera.microphonePermission, /lessons/);
 });
 
-test('system downloads may ask for storage on older Android', async () => {
+test('the app blocks broad storage reads on Android', async () => {
   const { default: app } = await import('../app.config.ts');
-  const permission = 'android.permission.WRITE_EXTERNAL_STORAGE';
-  assert.ok(!app.android.blockedPermissions.includes(permission));
+  assert.ok(app.android.blockedPermissions.includes('android.permission.READ_EXTERNAL_STORAGE'));
 });
 
 test('build settings replace both platform identities and the icon', async () => {
