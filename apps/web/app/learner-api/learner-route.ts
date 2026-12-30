@@ -54,7 +54,7 @@ export const refuse = (
   status: number,
   code: string,
   requestId: string | null = null,
-  named: Pick<ApiFailure, 'paths' | 'line'> = {},
+  named: Pick<ApiFailure, 'paths' | 'line' | 'column'> = {},
 ): Response => answer(status, { error: { code, requestId, ...named } });
 
 /**
@@ -104,7 +104,7 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths, line, limit, refused } = result.failure;
+      const { code, requestId, paths, line, column, limit, refused } = result.failure;
       if (limit !== undefined) {
         return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
       }
@@ -112,7 +112,7 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
         statusOf(result.failure),
         code,
         requestId,
-        options.paths ? { paths, line } : {},
+        options.paths ? { paths, line, column } : {},
       );
     } catch (error) {
       logCrash(error);

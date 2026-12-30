@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { spreadsheetText } from '@open-lms/contracts';
-import { sameText } from '@open-lms/db';
-import { readTable, type Columns } from '../columns.js';
+import { givenNames, readTable, type Columns } from '../columns.js';
 
 const columnsWith = (names: readonly string[]): Columns<string> => ({
   knownAs: new Map([['email', 'email']]),
-  given: new Map(names.map((name) => [sameText(name), name])),
+  given: givenNames(names),
   needed: ['email'],
 });
 /** What becomes of the headings of a file, in a company with fields of these names. */
@@ -33,6 +32,51 @@ describe('the name of an own field that could run as a formula', () => {
     expect(() => read(['email', '+A', "'+A"], ['+A'])).toThrow(
       expect.objectContaining({ details: [twice] }),
     );
+  });
+});
+
+describe('two names that the LMS writes the same way', () => {
+  const PAIRS = [
+    ["'+A, +B", '+A, +B'],
+    ["'+A", '+A'],
+  ];
+  const unclear = (column: number) =>
+    expect.objectContaining({
+      details: [expect.objectContaining({ path: 'file.columns', column })],
+    });
+
+  it.each(PAIRS)('finds %s when there is no field %s', (name) => {
+    const found = { places: { email: 0, [name]: 1 }, ignored: [] };
+    expect(read(['email', spreadsheetText(name)], [name])).toEqual(found);
+    expect(read(['email', name], [name])).toEqual(found);
+  });
+
+  it.each(PAIRS)('refuses the heading of %s when %s is a field too', (name, other) => {
+    const written = spreadsheetText(name);
+    expect(written).toBe(spreadsheetText(other));
+    for (const names of [
+      [name, other],
+      [other, name],
+    ]) {
+      expect(() => read(['email', written], names)).toThrow(unclear(2));
+      expect(() => read(['', 'Phone', written, 'email'], names)).toThrow(unclear(3));
+    }
+  });
+
+  it.each(PAIRS)('takes the other of %s and %s when it is typed as it is', (name, other) => {
+    expect(read(['email', other], [name, other])).toEqual({
+      ...{ places: { email: 0, [other]: 1 }, ignored: [] },
+    });
+  });
+
+  it('does not refuse a file for what a separator that is not its own makes of it', () => {
+    const columns = { ...columnsWith(["'+A", '+A']), needed: ['email', 'team'] as const };
+    const knownAs = new Map([...columns.knownAs, ['team', 'team']]);
+    // Read with commas, the second heading is one that both names can have.
+    const { places, separator } = readTable("email;team;x,'+A,y\r\n", { ...columns, knownAs });
+    expect({ separator, places: Object.fromEntries(places) }).toEqual({
+      ...{ separator: ';', places: { email: 0, team: 1 } },
+    });
   });
 });
 

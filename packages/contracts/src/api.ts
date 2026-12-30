@@ -102,6 +102,8 @@ export const ErrorDetail = z.object({
   message: z.string(),
   /** The line of an uploaded file it is about; the first line is 1. */
   line: z.int().min(1).optional(),
+  /** The column of an uploaded file it is about; the first one is 1. */
+  column: z.int().min(1).optional(),
 });
 export type ErrorDetail = z.infer<typeof ErrorDetail>;
 

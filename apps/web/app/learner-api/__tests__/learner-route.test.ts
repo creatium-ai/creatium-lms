@@ -127,7 +127,7 @@ describe('a learner route', () => {
       ok: false,
       failure: {
         ...{ code: 'package_refused', status: 422, requestId: null },
-        ...{ paths: ['no_manifest'], line: 12 },
+        ...{ paths: ['no_manifest'], line: 12, column: 3 },
       },
     });
     const error = { code: 'package_refused', requestId: null };
@@ -136,7 +136,7 @@ describe('a learner route', () => {
     const telling = await learnerRoute(failing, { paths: true })(sameOrigin(), params({}));
     expect(telling.status).toBe(422);
     expect(await telling.json()).toEqual({
-      error: { ...error, paths: ['no_manifest'], line: 12 },
+      error: { ...error, paths: ['no_manifest'], line: 12, column: 3 },
     });
   });
 

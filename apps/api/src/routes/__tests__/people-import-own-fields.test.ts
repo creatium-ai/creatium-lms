@@ -214,6 +214,20 @@ describe('the headings', () => {
     expect(await valuesOf('ada')).toEqual(['+5']);
   });
 
+  it('that two fields can have are refused, with nobody saved', async () => {
+    await made("'+A");
+    await made('+A');
+    const file = `email,'+A\n${mail('ada')},5`;
+    for (const path of ['/people/import/check', '/people/import']) {
+      const { body } = await send(path, file).expect(400);
+      expect(errorOf(body).details).toMatchObject([{ path: 'file.columns', column: 2 }]);
+    }
+    expect(await idOf('ada')).toBe('');
+
+    await run(`email,+A\n${mail('ada')},5`).expect(200);
+    expect(await valuesOf('ada')).toEqual(['5']);
+  });
+
   it('are not used when they name no field, or one of another company', async () => {
     const other = await seedOrganisation(t.db);
     const theirs = await seedPrincipal(t, other, 'admin');

@@ -84,12 +84,12 @@ describe('passing a file of people on to the API', () => {
   });
 
   it('hands on what the API names in a refusal', async () => {
-    const details = [{ path: 'file.columns', message: 'x' }];
+    const details = [{ path: 'file.columns', message: 'x', column: 2 }];
     const send = answering(400, {
       error: { code: 'validation_failed', message: 'x', requestId: 'req-1', details },
     });
     expect(await forwardImportCheck(upload(FILE), session(send))).toMatchObject({
-      failure: { code: 'validation_failed', paths: ['file.columns'] },
+      failure: { code: 'validation_failed', paths: ['file.columns'], column: 2 },
     });
   });
 });
