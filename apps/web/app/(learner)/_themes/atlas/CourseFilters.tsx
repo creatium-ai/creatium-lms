@@ -16,6 +16,14 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
 
 const WIDE_SEARCH = 'Search your courses';
 
+/** Once they leave the search, Back returns to the course they opened and not to the search. */
+function forgetFind(): void {
+  const { hash, pathname, search } = window.location;
+  if (hash === FIND) {
+    window.history.replaceState(window.history.state, '', pathname + search);
+  }
+}
+
 /** Which courses to show. On a phone the search stands above the choices. */
 export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
   const phone = useMediaQuery(PHONE);
@@ -39,6 +47,7 @@ export function CourseFilters({ filter, onChange, search }: CourseFiltersProps):
         aria-label={label}
         placeholder={label}
         value={filter.query}
+        onBlur={forgetFind}
         onChange={({ target }) => onChange({ ...filter, query: target.value })}
       />
     </div>

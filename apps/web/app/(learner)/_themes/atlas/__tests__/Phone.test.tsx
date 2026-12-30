@@ -103,4 +103,6 @@ it.each([
   expect(screen.getByRole('listitem').querySelector('a')?.textContent).toBe(TITLE);
   fireEvent.change(input, { target: { value: '' } });
   expectCourseLinks();
+  fireEvent.blur(input);
+  expect(window.location.href.endsWith(PATH)).toBe(true);
 });
