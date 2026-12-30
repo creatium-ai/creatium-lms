@@ -65,14 +65,18 @@ test('a late answer cannot finish the next request or revive a timeout', async (
   assert.equal(await second, 409);
 });
 
-function run(script, target, main, frame = false) {
+const form = 'form[action="/auth/sign-in"]';
+
+function run(script, target, main, { frame = false, signIn = false } = {}) {
   const calls = [];
   const responses = [];
   const window = {
     ReactNativeWebView: { postMessage: (data) => responses.push(JSON.parse(data)) },
   };
   window.top = frame ? {} : window;
-  const document = { querySelector: (selector) => selector === main };
+  const document = {
+    querySelector: (selector) => selector === main || (signIn && selector.includes(form)),
+  };
   const fetch = async (path, options) => {
     calls.push({ path, ...options });
     return { status: 204 };
@@ -115,7 +119,13 @@ test('no device data reaches another origin, frame, sign-in form or replaced pag
     () => id,
   );
   void bridge.request(new URL(admin), { method: 'PUT', body });
-  for (const args of [[other + '/admin', main], [admin, main, true], [admin], [url, main]]) {
+  for (const args of [
+    [other + '/admin', main],
+    [admin, main, { frame: true }],
+    [admin, main, { signIn: true }],
+    [admin],
+    [url, main],
+  ]) {
     assert.deepEqual(run(script, ...args).calls, []);
   }
   const [call] = run(script, admin, main).calls;

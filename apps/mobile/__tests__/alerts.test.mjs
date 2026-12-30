@@ -262,3 +262,10 @@ test('a token change during a lesson is sent from the lesson', async () => {
   await tick();
   assert.deepEqual(calls, [get, put(token), put(fresh)]);
 });
+
+test('another account ends alerts from before a restart even when no page was ready', async () => {
+  const { calls, service } = web();
+  assert.equal(service.leave(), undefined);
+  await tick();
+  assert.deepEqual(calls, ['forget']);
+});

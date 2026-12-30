@@ -93,9 +93,16 @@ export function alerts(device: Device) {
     }
     return { ...view, show };
   }
+  function leave() {
+    if (active) {
+      return active.leave();
+    }
+    // No page was ready since the app started, but this phone may be registered from before.
+    void device.forget().catch(() => {});
+  }
   return {
     page,
-    leave: () => active?.leave(),
+    leave,
     change: (token: string) => active?.change(token),
     tap: () => {
       tapped = !active?.tap();
