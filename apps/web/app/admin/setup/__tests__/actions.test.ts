@@ -1,17 +1,25 @@
 // @vitest-environment node
+import type { InviteResult } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { personWith, signedInAs } from '../../../../test/me';
 import type { ApiFailure } from '../../../_api/admin-call';
 import { loadMe } from '../../../_api/me';
-import { addSample } from '../../../_api/courses';
+import { addSample, enrolPerson, fetchCourse } from '../../../_api/courses';
+import { aCourse, COURSE_ID } from '../../../../test/courses';
 import { fetchSetup, putSetup } from '../../../_api/setup';
 import { invitePeople } from '../../(shell)/people/_actions/invites';
 import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/courses', () => ({ addSample: vi.fn() }));
+vi.mock('../../../_api/courses', () => ({
+  addSample: vi.fn(),
+  enrolPerson: vi.fn(),
+  fetchCourse: vi.fn(),
+  removeEnrolment: vi.fn(),
+}));
+vi.mock('../../../_api/people', () => ({ fetchPeople: vi.fn() }));
 vi.mock('../../(shell)/people/_actions/invites', () => ({ invitePeople: vi.fn() }));
 vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn(), putSetup: vi.fn() }));
 
@@ -174,8 +182,15 @@ it('shows the sample course in the list once it is there', async () => {
   vi.mocked(addSample).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
   expect(await addSampleAction(organisationId)).toEqual({ kind: 'failed' });
   expect(revalidatePath).not.toHaveBeenCalled();
-  vi.mocked(addSample).mockResolvedValueOnce({ ok: true, data: { id: 'course-1' } as never });
-  expect(await addSampleAction(organisationId)).toEqual({ kind: 'added', course: 'course-1' });
+  vi.mocked(addSample).mockResolvedValueOnce({
+    ok: true,
+    data: { id: COURSE_ID, title: 'Data safety' } as never,
+  });
+  expect(await addSampleAction(organisationId)).toEqual({
+    kind: 'added',
+    course: COURSE_ID,
+    title: 'Data safety',
+  });
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
 });
 
@@ -195,4 +210,66 @@ it('adds and sends nothing once another tab is signed in to another company', as
   vi.mocked(invitePeople).mockResolvedValue(sent);
   expect(await inviteTeamAction(organisationId, body)).toEqual(sent);
   expect(invitePeople).toHaveBeenCalledExactlyOnceWith(body);
+});
+
+describe('the course of setup', () => {
+  const body = { emails: ['jo@example.org'], role: null, unitId: null };
+  const person = (at: number) => `11111111-1111-4111-8111-1111111111${10 + at}`;
+  const invited = (at: number, outcome: 'invited' | 'just_invited' | 'already_member') =>
+    ({ email: `p${at}@example.org`, outcome, personId: person(at) }) as const;
+  const invite = (...results: InviteResult[]) => {
+    vi.mocked(invitePeople).mockResolvedValue({ kind: 'sent', results });
+    return inviteTeamAction(organisationId, body, COURSE_ID);
+  };
+  const givenTo = () => vi.mocked(enrolPerson).mock.calls.map(([course, who]) => [course, who]);
+  const enrolled = { ok: true, data: { changed: true } } as Awaited<ReturnType<typeof enrolPerson>>;
+
+  beforeEach(() => {
+    vi.mocked(enrolPerson).mockResolvedValue(enrolled);
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: aCourse({ published: true }) });
+  });
+
+  it('goes to everyone invited now, also when the list is sent again, and to nobody else', async () => {
+    const answer = await invite(
+      invited(1, 'invited'),
+      invited(2, 'just_invited'),
+      invited(3, 'already_member'),
+      { email: 'nobody', outcome: 'invalid' },
+    );
+    expect(givenTo()).toEqual([
+      [COURSE_ID, person(1)],
+      [COURSE_ID, person(2)],
+    ]);
+    expect(answer).toMatchObject({ course: { id: COURSE_ID, published: true, left: [] } });
+  });
+
+  it('reaches more people than one round holds', async () => {
+    await invite(...Array.from({ length: 23 }, (_, at) => invited(at, 'invited')));
+    expect(new Set(givenTo().map(([, who]) => who)).size).toBe(23);
+  });
+
+  it('leaves the invite standing when it could not be given, and names who has none', async () => {
+    vi.mocked(enrolPerson).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+    const answer = await invite(invited(1, 'invited'), invited(2, 'invited'));
+    expect(answer).toMatchObject({ kind: 'sent', course: { left: ['p1@example.org'] } });
+  });
+
+  it('says that a draft is not seen yet', async () => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: aCourse({ published: false }) });
+    expect(await invite(invited(1, 'invited'))).toMatchObject({ course: { published: false } });
+  });
+
+  it('is not called a draft when that could not be read', async () => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await invite(invited(1, 'invited'))).toMatchObject({ course: { published: true } });
+  });
+
+  it('is given to nobody without a course, or in another company', async () => {
+    vi.mocked(invitePeople).mockResolvedValue({ kind: 'sent', results: [invited(1, 'invited')] });
+    for (const course of [undefined, null, '../../evil']) {
+      expect(await inviteTeamAction(organisationId, body, course)).not.toHaveProperty('course');
+    }
+    expect(await inviteTeamAction('different', body, COURSE_ID)).toEqual({ kind: 'other_company' });
+    expect(enrolPerson).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,6 @@
 'use server';
 
-import { CompleteSetup, type Setup } from '@open-lms/contracts';
+import { CompleteSetup, CourseParams, type Setup } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../_api/admin-call';
 import { mayBeDone } from '../../_api/may-be-done';
@@ -8,8 +8,13 @@ import { loadMe } from '../../_api/me';
 import { addSample } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
 import { COURSES_PATH } from '../(shell)/courses/_list/list-state';
-import { invitePeople, type SendResult } from '../(shell)/people/_actions/invites';
+import {
+  invitePeople,
+  type SendResult,
+  type SentInvites,
+} from '../(shell)/people/_actions/invites';
 import { ADMIN_HOME, entryByKey } from '../_menu/menu';
+import { giveCourse, type Given } from './give-course';
 
 const GENERAL_PATH = entryByKey('general').path;
 
@@ -120,7 +125,7 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
 }
 
 export type SampleResult =
-  { kind: 'added'; course: string } | { kind: 'refused' | 'unreachable' | 'failed' };
+  { kind: 'added'; course: string; title: string } | { kind: 'refused' | 'unreachable' | 'failed' };
 
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
 export async function addSampleAction(organisationId: string): Promise<SampleResult> {
@@ -132,15 +137,30 @@ export async function addSampleAction(organisationId: string): Promise<SampleRes
     return { kind: mayBeDone(course) ? 'unreachable' : 'failed' };
   }
   revalidatePath(COURSES_PATH);
-  return { kind: 'added', course: course.data.id };
+  return { kind: 'added', course: course.data.id, title: course.data.title };
 }
 
-export type TeamResult = SendResult | { kind: 'other_company' };
+/** `course` is there when who was invited was to get the course of setup too. */
+export type SentToTeam = SentInvites & { course?: Given };
+export type TeamResult = SentToTeam | Exclude<SendResult, SentInvites> | { kind: 'other_company' };
 
-/** Invites into the company the page was opened for, and into no other. */
+/**
+ * Invites into the company the page was opened for, and into no other, and gives everyone invited
+ * the course that was picked in setup. An invite counts also when the course could not be given.
+ */
 export async function inviteTeamAction(
   organisationId: string,
   input: unknown,
+  courseId: unknown = null,
 ): Promise<TeamResult> {
-  return (await whyNot(organisationId)) ? { kind: 'other_company' } : invitePeople(input);
+  if (await whyNot(organisationId)) {
+    return { kind: 'other_company' };
+  }
+  const answer = await invitePeople(input);
+  const asked = CourseParams.safeParse({ courseId });
+  const course =
+    answer.kind === 'sent' && asked.success
+      ? await giveCourse(asked.data.courseId, answer.results)
+      : null;
+  return answer.kind === 'sent' && course ? { ...answer, course } : answer;
 }

@@ -8,8 +8,8 @@ import { LearnerPage } from '../../../pages/learner-page';
 
 const AHEAD = '2099-01-14T23:59:59.000Z';
 const PASSED = '2026-01-14T23:59:59.000Z';
-const OPEN_UNTIL = 'Open until 14 Jan 2099';
-const ENDED = 'Your access ended on 14 Jan 2026';
+const OPEN_UNTIL = 'Open until Jan 14, 2099';
+const ENDED = 'Your access ended on Jan 14, 2026';
 const THEMES = ['paper', 'atlas', 'studio'] as const;
 
 for (const theme of THEMES) {

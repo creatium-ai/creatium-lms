@@ -16,13 +16,14 @@ export interface ContentStepProps {
 /** The second step: the modules of the course and what is in them. It can be left for later. */
 export function ContentStep({ course, saved }: ContentStepProps): JSX.Element {
   const { failed, saving, packages } = saved;
-  const { draft } = course.edit;
+  const { draft, base } = course.edit;
   return (
     <>
       <SaveAlert failed={failed} />
       <ModulesEditor
         stored={course.edit.base}
         draft={draft}
+        stored={base}
         apply={course.apply}
         packages={packages}
         busy={saving !== null}

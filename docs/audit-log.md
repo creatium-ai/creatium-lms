@@ -80,9 +80,13 @@ Authors who can manage courses can read and restore earlier versions. Saves by o
 within 30 minutes of the first save count as one version. Restoring always starts another.
 When a draft has its own page, history shows versions of both pages. Restoring from the
 published page keeps the previous draft so you can restore it in turn.
+When a save gives a lesson or a library item a new page, as in a published course, it always
+keeps a version, so 50 quick saves of that kind replace every older one.
 The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their
 pictures. A deleted course hides them until it is restored. Once it is deleted for good
 nobody can open them, and the cleanup removes them with the page.
+The LMS also removes versions when a lesson leaves its course or a library item changes
+from a page to another kind of content.
 Versions belong to the company and stay out of personal data exports. Deleting a writer's
 account removes their name from the history.
 

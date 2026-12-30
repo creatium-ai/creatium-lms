@@ -5,6 +5,7 @@ import { openScene, roleNames } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
 import { organisations, organisationSetups as setups } from './schema.js';
+import { requireSeen } from './seen-name.js';
 import { type Database } from './sign-in.js';
 
 type Row = typeof setups.$inferSelect;
@@ -87,6 +88,7 @@ async function save(tx: Transaction, actor: PeopleActor, current: SetupRecord, a
   if (changed.length === 0 && !finishes) {
     return current;
   }
+  requireSeen('name', name, current.name);
   if (name !== current.name) {
     await tx.update(organisations).set({ name }).where(eq(organisations.id, targetId));
   }

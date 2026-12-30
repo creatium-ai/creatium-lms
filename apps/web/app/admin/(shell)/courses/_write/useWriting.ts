@@ -149,6 +149,7 @@ function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage |
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
   const [state, setState] = useState<SaveState>('quiet');
+  const [isClosing, setClosing] = useState(false);
   const { page, isCopy } = options;
   const { now, tell } = useTelling(options, title);
   const [saver] = useState(
@@ -178,7 +179,8 @@ export function useWriting(options: WritingOptions) {
   const keep = useKeep(saver, { now, tell });
   const history = useHistoryPage(saver, { now, tell }, page);
   const part = useBook(page?.doc ?? EMPTY_DOC, write);
-  return { title, setTitle, state, saver, keep, history, ...part };
+  const closing = { isClosing, setClosing };
+  return { title, setTitle, state, saver, keep, ...closing, history, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

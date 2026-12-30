@@ -4,6 +4,7 @@ import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './con
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
+import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
@@ -32,6 +33,8 @@ export const manyLines = (value: string): boolean => !hasControl(value, true);
 export const NO_CONTROL = 'Control characters are not allowed';
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
+/** For what is made. A change is held against the title there is, see `requireSeen`. */
+export const NewTitle = Title.refine(canBeSeen, NOT_SEEN);
 export const Description = z
   .string()
   .trim()
@@ -63,7 +66,7 @@ const ONE_COVER = 'A course has one picture: a photo or an address';
 /** A course can be created with a title alone; it cannot be published until it has content. */
 export const CreateCourseBody = z
   .strictObject({
-    title: Title,
+    title: NewTitle,
     description: Description.optional(),
     objectives: Objectives.optional(),
     category: Category.nullable().optional(),
@@ -96,10 +99,16 @@ export const UpdateCourseBody = z
     inOrder: z.boolean().optional(),
     /** Left out, the fields sent are replaced whatever they are now. */
     was: CourseWas.optional(),
+    /**
+     * Whether learners could see the course when the caller read it. False is refused (409, at
+     * `wasPublished`) for a change to one that is published by now. Left out, it goes live at once.
+     */
+    wasPublished: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER)
   .refine(
-    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    ({ was: _was, wasPublished: _wasPublished, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
@@ -171,9 +180,12 @@ export const CourseCategoryList = z.object({
 });
 export type CourseCategoryList = z.infer<typeof CourseCategoryList>;
 
-/** Whether the caller saw a published course. Left out, the course goes whichever it is. */
-export const DeleteCourseQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+/** Whether the caller saw a published course. Left out, it is not asked. */
+const SeenQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export const DeleteCourseQuery = SeenQuery;
 export type DeleteCourseQuery = z.infer<typeof DeleteCourseQuery>;
+/** In the address and not in the body, so that a server from before it still takes the picture. */
+export const CoursePictureQuery = SeenQuery;
 
 export const DeletedCourse = z.object({ id: z.guid() });
 export type DeletedCourse = z.infer<typeof DeletedCourse>;

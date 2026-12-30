@@ -221,7 +221,7 @@ describe('the courses', () => {
     show({
       courses: [{ ...PRIVACY, closed: { endsAt: '2026-01-14T23:59:59.000Z', ended: true } }],
     });
-    expect(cards()[0]).toContain('Your access ended on 14 Jan 2026');
+    expect(cards()[0]).toContain('Your access ended on Jan 14, 2026');
     expect(hrefOf('Data privacy')).toBe('/courses/d');
   });
 

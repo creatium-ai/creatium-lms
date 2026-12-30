@@ -90,6 +90,27 @@ it('refuses restore on a published page', async () => {
   });
 });
 
+it('opens a link with credentials but leaves the page and history untouched on restore', async () => {
+  const { id, one, restore, version } = await written();
+  const href = 'https://reader:password@example.org/guide';
+  const marks = [{ type: 'link', attrs: { href } }];
+  const content = [{ type: 'text', text: 'Guide', marks }];
+  const doc = { type: 'doc' as const, content: [{ type: 'paragraph', content }] };
+  const { lessonPages, lessonPageVersions: versions } = schema;
+  await w.db.update(versions).set({ doc }).where(eq(versions.id, version.id));
+  expect(await first.call('get', one)).toMatchObject({ status: 200, body: { doc } });
+  const stored = async () => ({
+    page: await w.db.select().from(lessonPages).where(eq(lessonPages.id, id)),
+    history: await w.db.select().from(versions).where(eq(versions.pageId, id)).orderBy(versions.id),
+  });
+  const before = await stored();
+  expect(await first.call('post', restore, { revision: 3 })).toMatchObject({
+    status: 400,
+    body: { error: { code: 'validation_failed' } },
+  });
+  expect(await stored()).toEqual(before);
+});
+
 it('bounds both responses and never restores invalid stored content', async () => {
   const { one, restore, version } = await written();
   const doc = pageDoc('x'.repeat(MAX_PAGE_LENGTH));

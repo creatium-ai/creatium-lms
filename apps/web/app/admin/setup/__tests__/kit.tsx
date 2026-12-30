@@ -57,6 +57,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       address="https://learn.example.org/north-school"
       mailReady
       mail={null}
+      canEnrol
       {...props}
     />,
   );
