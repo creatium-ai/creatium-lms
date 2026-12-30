@@ -49,3 +49,20 @@ it('signs for Google, reuses the grant and refreshes before it expires', async (
     exp: iat + 3600,
   });
 });
+
+it('asks for a new grant after Google refuses the saved one, and only then', async () => {
+  let status = 503;
+  const { authorize, assertions } = google(() => new Response('no', { status }));
+  const send = await authorize();
+  expect(await send('one', 'News')).toBe('failed');
+  await authorize();
+  expect(assertions).toHaveLength(1);
+  status = 401;
+  expect(await send('one', 'News')).toBe('failed');
+  await authorize();
+  expect(assertions).toHaveLength(2);
+  // An answer that comes late to the old grant leaves the new one alone.
+  await send('two', 'News');
+  await authorize();
+  expect(assertions).toHaveLength(2);
+});

@@ -64,14 +64,14 @@ async function sendGroups(db: Database, send: Send, alerts: PhoneAlert[], pass: 
   return { succeeded, failed };
 }
 
-export async function pushAlerts(
-  db: Database,
-  log: Log,
-  authorize: Authorize,
-  now?: Date,
-  remaining: PhoneAlert[] = [],
-) {
-  const deadline = performance.now() + 60_000;
+interface Round {
+  authorize: Authorize;
+  deadline: number;
+  now?: Date;
+  remaining: PhoneAlert[];
+}
+
+async function sendRound(db: Database, { authorize, deadline, now, remaining }: Round) {
   let counts = { succeeded: 0, failed: 0 };
   try {
     const claimed = await claimPhoneAlerts(db, now);
@@ -95,8 +95,28 @@ export async function pushAlerts(
   } catch {
     counts.failed = Math.max(1, counts.failed);
   }
-  if (counts.failed) {
-    log({ level: 'warn', msg: 'phone alerts failed', failed: counts.failed });
-  }
   return counts;
+}
+
+/** One round takes 40 people. It goes on while alerts get through, so a big company does not wait. */
+export async function pushAlerts(
+  db: Database,
+  log: Log,
+  authorize: Authorize,
+  now?: Date,
+  remaining: PhoneAlert[] = [],
+) {
+  const total = { succeeded: 0, failed: 0 };
+  const round = { authorize, deadline: performance.now() + 60_000, now, remaining };
+  let going = true;
+  while (going) {
+    const { succeeded, failed } = await sendRound(db, round);
+    total.succeeded += succeeded;
+    total.failed += failed;
+    going = succeeded > 0 && performance.now() < round.deadline;
+  }
+  if (total.failed) {
+    log({ level: 'warn', msg: 'phone alerts failed', failed: total.failed });
+  }
+  return total;
 }
