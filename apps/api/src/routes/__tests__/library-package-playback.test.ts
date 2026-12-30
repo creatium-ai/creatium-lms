@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
+  CourseModules,
   ItemLaunchResponse,
   LibraryItem,
   RestorableCourseList,
@@ -75,6 +76,14 @@ async function begin(
   await world.db
     .insert(schema.enrolments)
     .values({ organisationId: world.org, userId: learner.id, courseId });
+  return beginEnrolled(kind, { courseId, itemId }, learner);
+}
+
+async function beginEnrolled(
+  kind: Kind,
+  { courseId, itemId }: { courseId: string; itemId: string },
+  learner: Actor,
+) {
   if (kind === 'cmi5') {
     const au = await start(world, { courseId, learner, itemId });
     expect((await au.post(au.says('initialized'))).status).toBe(200);
@@ -251,3 +260,101 @@ it.each(['scorm', 'cmi5'] as const)(
     expect(await right.result(1)).toEqual(rightResult);
   },
 );
+
+async function mixedSharedCourse(scormId: string, cmi5Id: string, publish = true) {
+  const { courseId, itemId: scormItem } = await copyForCourse(scormId);
+  const path = '/courses/' + courseId + '/modules';
+  const draft = await world.author.call('get', path);
+  expect(draft.status).toBe(200);
+  const {
+    revision,
+    modules: [module],
+  } = CourseModules.parse(draft.body);
+  const actor = { organisationId: world.org, id: world.author.id, requestId: null };
+  const added = await attachLibraryPackage(world.db, actor, {
+    libraryItemId: cmi5Id,
+    courseId,
+    moduleId: module.id,
+    revision,
+    wasPublished: false,
+  });
+  if (added.status !== 'attached') {
+    throw new Error('Could not attach shared cmi5');
+  }
+  if (publish) {
+    expect((await world.author.call('post', '/courses/' + courseId + '/publish')).status).toBe(200);
+  }
+  return { courseId, scormItem, cmi5Item: added.itemIds[0] };
+}
+
+async function retireSiblings(
+  offline: Awaited<ReturnType<typeof mixedSharedCourse>>,
+  learner: Actor,
+  unusedCourseId: string,
+) {
+  const authorPath = '/courses/' + offline.courseId;
+  expect((await world.author.call('post', authorPath + '/unpublish')).status).toBe(200);
+  expect((await world.author.call('delete', authorPath)).status).toBe(409);
+  const refused = await learner.call(
+    'post',
+    '/me' + authorPath + '/items/' + offline.scormItem + '/launch',
+  );
+  expect(refused).toMatchObject({ status: 409, body: { error: { code: 'course_not_published' } } });
+  const deletion = await trash(unusedCourseId);
+  const purged = await world.author.call(
+    'delete',
+    '/deleted-courses/' + unusedCourseId + '?deletion=' + deletion,
+  );
+  expect(purged.status).toBe(200);
+}
+
+it('completes both shared formats for one learner after sibling courses go offline', async () => {
+  const existing = new Set(world.store.objects.keys());
+  const scorm = await uploadShared('scorm');
+  const cmi5 = await uploadShared('cmi5');
+  const sharedKeys = [...world.store.objects.keys()].filter((key) => !existing.has(key));
+  expect(sharedKeys.length).toBeGreaterThan(0);
+  const offline = await mixedSharedCourse(scorm, cmi5);
+  const kept = await mixedSharedCourse(scorm, cmi5);
+  const unused = await mixedSharedCourse(scorm, cmi5, false);
+  const other = await begin('scorm', { courseId: offline.courseId, itemId: offline.scormItem });
+  const player = await begin('scorm', { courseId: kept.courseId, itemId: kept.scormItem });
+  const au = await beginEnrolled(
+    'cmi5',
+    { courseId: kept.courseId, itemId: kept.cmi5Item },
+    player.learner,
+  );
+  await retireSiblings(offline, other.learner, unused.courseId);
+  expect([...world.store.objects.keys()]).toEqual(expect.arrayContaining(sharedKeys));
+
+  const path = '/me/courses/' + kept.courseId + '/outline';
+  expect((await player.finish()).status).toBe(200);
+  expect((await player.learner.call('get', path)).body).toMatchObject({
+    state: 'in_progress',
+    itemCounts: { completed: 1, total: 2 },
+  });
+  expect((await au.finish()).status).toBe(200);
+  expect((await player.learner.call('get', path)).body).toMatchObject({
+    state: 'completed',
+    completedAt: expect.any(String),
+    itemCounts: { completed: 2, total: 2 },
+  });
+
+  const enrolments = await world.db
+    .select()
+    .from(schema.enrolments)
+    .where(eq(schema.enrolments.courseId, kept.courseId));
+  expect(enrolments).toHaveLength(1);
+  const [enrolment] = enrolments;
+  expect(enrolment).toMatchObject({ userId: player.learner.id, completedAt: expect.any(Date) });
+  const attempts = await world.db
+    .select()
+    .from(schema.attempts)
+    .where(eq(schema.attempts.enrolmentId, enrolment.id));
+  const items = attempts.filter(({ itemId }) => itemId !== null);
+  expect(items).toHaveLength(2);
+  expect(new Set(items.map(({ itemId }) => itemId))).toEqual(
+    new Set([kept.scormItem, kept.cmi5Item]),
+  );
+  expect(items.every(({ completedAt }) => completedAt instanceof Date)).toBe(true);
+});
