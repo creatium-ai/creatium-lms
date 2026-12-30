@@ -1436,6 +1436,7 @@ For each install, generate 32 random bytes with a secure random number generator
 them as 43 base64url characters without padding. Store this key securely on the phone.
 Send it as `key` with `token`, `platform` and `timeZone` on every `PUT /me/devices`.
 Keep the same key when switching accounts. The server stores only its SHA-256 hash.
+When the answer is 409, ask Firebase for a new token and register that one.
 
 A phone may show the notification title on its lock screen. Keep sensitive details in the
 message. Several unread notifications produce one count. The API skips phones from 11 PM

@@ -39,11 +39,16 @@ export function registerDeviceRoutes(
   api.route({
     ...mine,
     method: 'put',
+    errors: [...mine.errors, 'conflict'],
     body: RegisterDeviceBody,
     handler: async ({ principal, body }) => {
       check(principal.id);
-      if (!(await registerDevice(db(), principal, body))) {
+      const result = await registerDevice(db(), principal, body);
+      if (result === 'unknown_zone') {
         throw new ApiError('validation_failed', 'Use a valid device token and IANA time zone.');
+      }
+      if (result === 'taken') {
+        throw new ApiError('conflict', 'Get a new device token and try again.');
       }
       return undefined;
     },

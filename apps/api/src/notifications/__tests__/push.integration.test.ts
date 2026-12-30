@@ -68,6 +68,8 @@ it('delivers at 9 in Chicago and waits from 23 until 9 in Tokyo', async () => {
     {
       token: name,
       notification: { title },
+      android: { ttl: '3600s' },
+      apns: { headers: { 'apns-expiration': expect.stringMatching(/^\d{10}$/) } },
       data: { path: '/learner/notifications' },
     },
   ]);
@@ -100,6 +102,16 @@ it('skips a claimed alert when it reaches 24 hours on a later pass', async () =>
   const fake = google();
   await pushAlerts(t.db, log, fake.authorize, minutes(1440), remaining);
   expect(fake.messages).toEqual([]);
+});
+
+it('sends one alert to a phone that also has one left from before', async () => {
+  const { id } = await learner(name);
+  const left = await claimPhoneAlerts(t.db, at);
+  await receive(id, minutes(20));
+  const fake = google();
+  await pushAlerts(t.db, log, fake.authorize, minutes(20), left);
+  expect(left).toEqual([]);
+  expect(fake.messages).toHaveLength(1);
 });
 
 it('skips removed or inactive people, missing devices and closed companies', async () => {

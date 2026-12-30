@@ -70,6 +70,8 @@ function refused(answer: unknown) {
   );
 }
 
+const holdSeconds = 3600;
+
 interface Transport {
   request?: typeof fetch;
   authUrl?: string;
@@ -88,7 +90,12 @@ export function fcmClient(settings: PushSettings, transport: Transport = {}) {
     return async (token: string, title: string) => {
       const signal = AbortSignal.timeout(5000);
       const data = { path: '/learner/notifications' };
-      const body = JSON.stringify({ message: { token, notification: { title }, data } });
+      // A phone that is off gets it within the hour, or finds it in the list later.
+      const ends = String(Math.floor(Date.now() / 1000) + holdSeconds);
+      const android = { ttl: `${holdSeconds}s` };
+      const apns = { headers: { 'apns-expiration': ends } };
+      const message = { token, notification: { title }, data, android, apns };
+      const body = JSON.stringify({ message });
       const res = await request(url, { method: post, redirect: 'error', headers, body, signal });
       if (res.status === 400 || res.status === 404) {
         return refused(await jsonWithin(res, { most: 65536, signal })) ? 'remove' : 'failed';

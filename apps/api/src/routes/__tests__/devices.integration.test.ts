@@ -73,7 +73,10 @@ it('keeps the registration when another person uses a different key', async () =
   const [current] = await rows(me.id);
   expect(current.keyHash).toBe(createHash('sha256').update(rotated.key).digest('hex'));
   for (const person of [await learner(), await learner(other)]) {
-    await person.put({ ...device, platform: 'android' }).expect(204, '');
+    const { body } = await person.put({ ...device, platform: 'android' }).expect(409);
+    expect(body.error.message).toBe('Get a new device token and try again.');
+    await person.put({ ...device, token: 'fresh-' + person.id }).expect(204);
+    await person.remove({ token: 'fresh-' + person.id }).expect(204);
     expect(await rows(person.id)).toEqual([]);
     expect(await rows(me.id)).toEqual([current]);
   }

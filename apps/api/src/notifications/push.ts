@@ -71,7 +71,9 @@ export async function pushAlerts(
   let counts = { succeeded: 0, failed: 0 };
   try {
     const claimed = await claimPhoneAlerts(db, now);
-    const alerts = [...remaining, ...claimed];
+    // A phone with a new alert does not also get the one that was left from before.
+    const fresh = new Set(claimed.map((alert) => alert.deviceId));
+    const alerts = [...remaining.filter((alert) => !fresh.has(alert.deviceId)), ...claimed];
     if (!alerts.length) {
       return counts;
     }

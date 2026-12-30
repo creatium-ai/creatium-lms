@@ -51,7 +51,10 @@ export async function registerDevice(db: Database, owner: Owner, device: Device)
         order by seen_at desc,id desc offset 10)
         and organisation_id=${organisationId} and user_id=${id}`);
     }
-    return zone !== undefined;
+    if (!zone) {
+      return 'unknown_zone';
+    }
+    return zone.saved ? 'saved' : 'taken';
   });
 }
 
