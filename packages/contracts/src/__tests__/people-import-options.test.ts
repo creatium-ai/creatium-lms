@@ -15,6 +15,7 @@ it('rejects conflicting instructions about skipping refused rows', () => {
 it('rejects a review key containing non-hex characters even at the right length', () => {
   const changes = 'a'.repeat(63) + 'g';
   expect(ImportQuery.safeParse({ updateExisting: 'true', changes }).success).toBe(false);
+  expect(ImportQuery.safeParse({ columns: changes }).success).toBe(false);
 });
 
 it('rejects a completed code setup listed as needing manual follow-up', () => {

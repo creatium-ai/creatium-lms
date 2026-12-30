@@ -24,8 +24,12 @@ const MONTHS = [
   'december',
 ];
 const SHORTEST_NAME = 3;
+export interface Years {
+  first: number;
+  last: number;
+}
 /** The years a due date can be in, as `DueInstant` of the contracts has them. */
-const YEARS = { first: 2000, last: 2999 };
+const DUE_YEARS: Years = { first: 2000, last: 2999 };
 
 /** 0 for a word that is no month. "Sept" is one of the ways people write it. */
 const monthNamed = (word: string): number =>
@@ -34,10 +38,10 @@ const monthNamed = (word: string): number =>
     : MONTHS.findIndex((name) => name.startsWith(word.toLowerCase())) + 1;
 
 /** Undefined for a day no calendar has, such as February 30. */
-function dayOf(year: number, month: number, day: number): string | undefined {
+function dayOf([year, month, day]: number[], years: Years): string | undefined {
   const date = new Date(Date.UTC(year, month - 1, day));
   const isReal = date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-  return isReal && year >= YEARS.first && year <= YEARS.last
+  return isReal && year >= years.first && year <= years.last
     ? date.toISOString().slice(0, 'YYYY-MM-DD'.length)
     : undefined;
 }
@@ -50,13 +54,13 @@ interface Both {
 }
 
 /** 3/4/2027 read in both ways. Undefined for a cell that is written in another way. */
-function bothWays(typed: string): Both | undefined {
+function bothWays(typed: string, years: Years): Both | undefined {
   const [, one, , two, year] = EITHER_WAY.exec(typed) ?? [];
   return year === undefined
     ? undefined
     : {
-        dayFirst: dayOf(Number(year), Number(two), Number(one)),
-        daySecond: dayOf(Number(year), Number(one), Number(two)),
+        dayFirst: dayOf([year, two, one].map(Number), years),
+        daySecond: dayOf([year, one, two].map(Number), years),
       };
 }
 
@@ -64,10 +68,10 @@ function bothWays(typed: string): Both | undefined {
  * Where the day stands in the dates with slashes. One that can only be read in one way settles it
  * for the whole file. Undefined when none does, or when they say different things.
  */
-export function dayPlaceIn(cells: readonly string[]): DayPlace {
+export function dayPlaceIn(cells: readonly string[], years = DUE_YEARS): DayPlace {
   const told = new Set<DayPlace>();
   for (const cell of cells) {
-    const both = bothWays(cell);
+    const both = bothWays(cell, years);
     if (both && (both.dayFirst === undefined) !== (both.daySecond === undefined)) {
       told.add(both.dayFirst === undefined ? 'second' : 'first');
     }
@@ -83,26 +87,28 @@ function chosen({ dayFirst, daySecond }: Both, place: DayPlace): ReadDay {
   return place === undefined ? 'unclear' : { day: place === 'first' ? dayFirst : daySecond };
 }
 
-/** Reads one cell. A year in two numbers and a time are refused: nothing is guessed. */
-export function readDay(typed: string, place: DayPlace): ReadDay {
-  const both = bothWays(typed);
-  if (both) {
-    return chosen(both, place);
-  }
+/** A day that is written in a way that can only be read as one. */
+function readPlainDay(typed: string, years: Years): ReadDay {
   const [, y, m, d] = YEAR_FIRST.exec(typed) ?? [];
   if (d !== undefined) {
-    return found(dayOf(Number(y), Number(m), Number(d)));
+    return found(dayOf([y, m, d].map(Number), years));
   }
   const [, dotDay, dotMonth, dotYear] = DAY_FIRST.exec(typed) ?? [];
   if (dotYear !== undefined) {
-    return found(dayOf(Number(dotYear), Number(dotMonth), Number(dotDay)));
+    return found(dayOf([dotYear, dotMonth, dotDay].map(Number), years));
   }
   const [, day, name, year] = DAY_AND_NAME.exec(typed) ?? [];
   if (year !== undefined) {
-    return found(dayOf(Number(year), monthNamed(name), Number(day)));
+    return found(dayOf([Number(year), monthNamed(name), Number(day)], years));
   }
   const [, word, number, after] = NAME_AND_DAY.exec(typed) ?? [];
   return after === undefined
     ? 'bad'
-    : found(dayOf(Number(after), monthNamed(word), Number(number)));
+    : found(dayOf([Number(after), monthNamed(word), Number(number)], years));
+}
+
+/** Reads one cell. A year in two numbers and a time are refused: nothing is guessed. */
+export function readDay(typed: string, place: DayPlace, years = DUE_YEARS): ReadDay {
+  const both = bothWays(typed, years);
+  return both ? chosen(both, place) : readPlainDay(typed, years);
 }

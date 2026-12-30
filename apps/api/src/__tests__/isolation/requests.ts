@@ -44,6 +44,8 @@ const TOOL = {
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
+const devices = '/me/devices';
+const phone = { token: 'test-phone' };
 const CREATIUM = '/admin/creatium';
 const notifications = '/admin/notifications';
 const notice = { title: 'Notice', message: 'Hello' };
@@ -68,6 +70,14 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'PUT /me/devices': at(
+    () => devices,
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'UTC' }),
+  ),
+  'DELETE /me/devices': at(
+    () => devices,
+    () => phone,
+  ),
   'GET /me/desktop-link': at(() => '/me/desktop-link'),
   'POST /me/desktop-link': at(
     () => '/me/desktop-link',
@@ -380,6 +390,9 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /courses/:courseId/preview/items/:itemId/open': at(
     (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/page': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
   ),
   'GET /courses/:courseId/preview/items/:itemId/video': at(
     (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
@@ -821,7 +834,7 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
@@ -862,6 +875,15 @@ const requests: Record<string, With | With[]> = {
     () => ({ key: 'sk_live_made-up-0002' }),
   ),
   'DELETE /admin/creatium': at(() => CREATIUM),
+  'GET /creatium/courses': at(() => '/creatium/courses'),
+  'POST /creatium/courses': at(
+    () => '/creatium/courses',
+    () => ({ title: 'New', topic: 'Ladders', themeId: 't1' }),
+  ),
+  'POST /creatium/courses/remix': at(
+    () => '/creatium/courses/remix',
+    (a) => ({ courseId: a.course, title: 'New', changes: 'Shorter' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
@@ -919,6 +941,8 @@ export const leftOut: Record<string, string> = {
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
   'POST /admin/creatium/check': 'calls Creatium with the key it is given',
+  'GET /creatium/cost': 'asks Creatium with the key of the caller’s organization',
+  'GET /creatium/options': 'asks Creatium with the key of the caller’s organization',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
   'POST /me/connectors/:provider/sync': 'calls the provider for the caller',

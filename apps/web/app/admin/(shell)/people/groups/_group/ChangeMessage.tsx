@@ -17,7 +17,7 @@ export const problemMessage = (place: Place, { reason, requestId }: Refused): Me
   place: TAKES_CONTROL_AWAY.has(reason) ? 'page' : place,
   tone: 'problem',
   text: reasonText(reason, requestId),
-  unsure: reason === 'unreachable',
+  unsure: reason === 'unreachable' || reason === 'unconfirmed',
 });
 
 /** How the last change made at this place ended. A problem is announced at once. */

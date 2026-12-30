@@ -91,7 +91,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
-  'reminders.changed': ['organisation', { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [] }],
+  'reminders.changed': [
+    'organisation',
+    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+  ],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -202,6 +205,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
+  'creatium.course_asked': ['organisation', {}],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',
@@ -461,6 +465,12 @@ describe('the details of a record', () => {
     const details = { changed: ['name', 'redirectUris', 'jwksUrl', 'allowedFields'] };
     expect(linesOf(details, {}, 'lti_tool')).toEqual([
       'Changed: name, return addresses, key address, what it may know about learners',
+    ]);
+  });
+
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
+    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers: ${managerEmails}`,
     ]);
   });
 

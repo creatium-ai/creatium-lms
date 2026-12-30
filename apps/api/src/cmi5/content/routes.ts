@@ -6,6 +6,7 @@ import { type FilesOptions, serveFile } from '../../scorm/content/files.js';
 import { logRequests } from '../../scorm/content/log-requests.js';
 import { XAPI_VERSION } from '../records.js';
 import { letIn } from './caller.js';
+import { type Resource } from './document-request.js';
 import { documents } from './documents.js';
 import { answerFetch } from './fetch.js';
 import { getStatement, postStatements, putStatement } from './statements.js';
@@ -27,23 +28,27 @@ const oneSlash: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/** Who is let in, and what is done with what they ask. */
+interface XapiHandlers {
+  log: RequestHandler;
+  allow: RequestHandler;
+  statements: Record<'get' | 'post' | 'put', RequestHandler>;
+  documents: (resource: Resource) => RequestHandler;
+}
+
 /** The part of an LRS that cmi5 content needs, for what was launched and nothing else. */
-function xapiEndpoint(options: FilesOptions & { log: Log }, allow: ReturnType<typeof letIn>) {
-  const { db, log } = options;
-  const router = Router();
+export function xapiEndpoint({ log, allow, statements, documents: about }: XapiHandlers): Router {
+  // With what the address before it holds: in a preview that is who looks at the package.
+  const router = Router({ mergeParams: true });
   router.use(oneSlash, fromAnywhere, sayVersion);
-  router.use(RESOURCES, logRequests(log, xapiLine));
+  router.use(RESOURCES, log);
   router.get('/about', (_req, res) => {
     res.json({ version: [XAPI_VERSION] });
   });
   router.use(RESOURCES, needVersion, allow);
-  router
-    .route('/statements')
-    .get(getStatement(db))
-    .post(postStatements(options))
-    .put(putStatement(options));
-  router.all('/activities/state', documents(options, 'state'));
-  router.all('/agents/profile', documents(options, 'agentProfile'));
+  router.route('/statements').get(statements.get).post(statements.post).put(statements.put);
+  router.all('/activities/state', about('state'));
+  router.all('/agents/profile', about('agentProfile'));
   router.use(nameScheme);
   return router;
 }
@@ -59,5 +64,15 @@ export function mountCmi5(app: Express, options: FilesOptions & { log: Log }): v
     logRequests(log, () => 'cmi5 fetch'),
     answerFetch(db, turns),
   );
-  app.use('/xapi', xapiEndpoint(options, letIn(db, turns, log)));
+  const endpoint = xapiEndpoint({
+    log: logRequests(log, xapiLine),
+    allow: letIn(db, turns, log),
+    statements: {
+      get: getStatement(db),
+      post: postStatements(options),
+      put: putStatement(options),
+    },
+    documents: (resource) => documents(options, resource),
+  });
+  app.use('/xapi', endpoint);
 }

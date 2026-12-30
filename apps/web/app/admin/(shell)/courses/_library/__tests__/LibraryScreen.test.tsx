@@ -195,6 +195,33 @@ describe('the library', () => {
     show(rows(), true);
     expect(screen.getByText(/everything is shown/)).toBeTruthy();
   });
+
+  it.each([false, true])(
+    'clears search, type and Show all in the current library scope (archived: %s)',
+    (archived) => {
+      const state = { ...FIRST, q: 'safety', type: 'video' as const, all: true, archived };
+      show(rows({ state, rows: [], total: 0 }));
+      const clear = screen.getByRole('link', { name: 'Clear search and filters' });
+      expect(clear.getAttribute('href')).toBe(archived ? `${HOME}?archived=1` : HOME);
+    },
+  );
+
+  it.each([false, true])(
+    'clears a rejected search and cursor in the current scope (archived: %s)',
+    (archived) => {
+      const state = {
+        ...FIRST,
+        q: 'safety',
+        type: 'video' as const,
+        all: true,
+        after: 'old',
+        archived,
+      };
+      show({ kind: 'problem', state, problem: { kind: 'search' }, total: 0 });
+      const clear = screen.getByRole('link', { name: 'Clear search and filters' });
+      expect(clear.getAttribute('href')).toBe(archived ? `${HOME}?archived=1` : HOME);
+    },
+  );
 });
 
 describe('what is assigned on its own', () => {

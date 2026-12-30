@@ -32,6 +32,11 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.mailSettings, is: 'company', why: 'the mail server, and who changed it' },
   { table: schema.courses, is: 'company', why: 'belongs to the company, and says who deleted it' },
   {
+    table: schema.creatiumCourses,
+    is: 'company',
+    why: 'belongs to the company, and says who asked',
+  },
+  {
     table: schema.madePictures,
     is: 'company',
     why: 'counts company picture requests and holds a temporary preview for the editor',

@@ -1,5 +1,5 @@
 @media (width < 700px) {
-  .frame[data-menu] {
+  .frame:has(.back) {
     --tabs: 0px;
     --covered-bottom: env(safe-area-inset-bottom);
 
@@ -7,7 +7,7 @@
     padding-bottom: calc(28px + env(safe-area-inset-bottom));
   }
 
-  .frame > header {
+  .frame:has(.back) > header {
     display: none;
   }
 

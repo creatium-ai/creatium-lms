@@ -29,6 +29,8 @@ export type ImportFileProblem = (typeof IMPORT_FILE_PROBLEMS)[number];
 
 /** The detail of a 409 when the changes are no longer those the check showed. */
 export const IMPORT_CHANGED_SINCE = 'file.changed_since';
+/** The same when the company's own fields that the file fills are no longer those of the check. */
+export const IMPORT_FIELDS_CHANGED = 'file.fields_changed';
 
 /**
  * `changed`: someone with this email is here already, and the file says something new about them.
@@ -63,6 +65,19 @@ export const IMPORT_REASONS = [
   'above_you',
   /** They are not an admin, and a file does not make anyone here one. */
   'admin_role',
+  /** These are about one of the company's own fields, which `reasonField` names. */
+  'own_invalid',
+  /** Not digits and a point, or more digits than `OWN_VALUE_LIMITS` has. */
+  'own_not_number',
+  /** Not a day of the calendar, or written in a way that is not read. */
+  'own_not_day',
+  /** The day can be read in two ways, and no other day in the column tells which is meant. */
+  'own_unclear_date',
+  'own_unknown_choice',
+  /** Somebody else has it, and no two people can. It is not said who. */
+  'own_taken',
+  /** Another line of the file gives it to somebody else, and no two people can have it. */
+  'own_twice',
 ] as const;
 export const ImportReason = z.enum(IMPORT_REASONS);
 export type ImportReason = z.infer<typeof ImportReason>;
@@ -78,6 +93,17 @@ export const ImportChange = z.object({
 });
 export type ImportChange = z.infer<typeof ImportChange>;
 
+/**
+ * What becomes of one own field of the company: its place in `ownColumns`, what the person has now
+ * or null, and what they get. A list and not names, as a file can hold 20 of these for each person.
+ */
+export const ImportOwnChange = z.tuple([
+  z.number().int().min(0),
+  z.string().nullable(),
+  z.string(),
+]);
+export type ImportOwnChange = z.infer<typeof ImportOwnChange>;
+
 /** One person of the file. Every cell is text as it was typed, whatever character it starts with. */
 export const ImportRow = z.object({
   /** The line of the file it starts on; the first line is 1. */
@@ -89,8 +115,14 @@ export const ImportRow = z.object({
   outcome: ImportOutcome,
   /** Set for `refused` only. */
   reason: ImportReason.optional(),
+  /** The name of the own field that the reason is about. */
+  reasonField: z.string().optional(),
+  /** The cells of `ownColumns`, in that order. Set for `refused` only, in a file that has some. */
+  ownFields: z.array(z.string()).optional(),
   /** Set for `changed` only. */
   changes: z.array(ImportChange).optional(),
+  /** The same for own fields. Left out when none of them changes. */
+  ownChanges: z.array(ImportOwnChange).optional(),
 });
 export type ImportRow = z.infer<typeof ImportRow>;
 
@@ -112,15 +144,20 @@ export const ImportCheckResponse = z.object({
   encoding: z.enum(['utf-8', 'utf-16', 'windows-1252']),
   /** Columns of the file that are not used, as it names them. */
   ignoredColumns: z.array(z.string()),
+  /** The company's own fields that the file has a column for, in its order. Left out for none. */
+  ownColumns: z.array(z.string()).optional(),
   /** Every refused line, every changed one, then the first of the others, each in file order. */
   rows: z.array(ImportRow),
   /** Lines that are new or existing and not in `rows`. */
   rowsLeftOut: z.number().int().min(0),
   /** Stands for exactly the changes shown. Set with `updateExisting` only. */
   changesKey: z.string().optional(),
+  /** Stands for the fields of `ownColumns`. An older API does not say it. */
+  columnsKey: z.string().optional(),
 });
 export type ImportCheckResponse = z.infer<typeof ImportCheckResponse>;
 
+const key = z.string().regex(/^[\da-f]{64}$/);
 const flag = z
   .enum(['true', 'false'])
   .default('false')
@@ -139,10 +176,12 @@ export const ImportQuery = ImportCheckQuery.extend({
    * The `changesKey` of the check. With it, people who are here are changed as the check showed, or
    * nothing at all is done when that is no longer the same. Used with `updateExisting` only.
    */
-  changes: z
-    .string()
-    .regex(/^[\da-f]{64}$/)
-    .optional(),
+  changes: key.optional(),
+  /**
+   * The `columnsKey` of the check. With it nothing is done when the columns of the file now stand
+   * for other fields, as when one was deleted: its column would be left out without a word.
+   */
+  columns: key.optional(),
 });
 export type ImportQuery = z.infer<typeof ImportQuery>;
 

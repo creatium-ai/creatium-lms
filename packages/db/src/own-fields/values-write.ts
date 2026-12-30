@@ -32,13 +32,13 @@ interface Of {
   organisationId: string;
   userId: string;
 }
-type Field = Pick<typeof ownFields.$inferSelect, 'id' | 'kind' | 'isUnique'>;
+export type Field = Pick<typeof ownFields.$inferSelect, 'id' | 'kind' | 'isUnique'>;
 interface Change {
   field: Field;
   value: Value | null;
 }
 
-function refuse(reason: OwnValueRefusal, fieldIds: readonly string[]): void {
+export function refuse(reason: OwnValueRefusal, fieldIds: readonly string[]): void {
   if (fieldIds.length > 0) {
     throw new OwnValuesRefused(reason, fieldIds);
   }
@@ -47,7 +47,11 @@ function refuse(reason: OwnValueRefusal, fieldIds: readonly string[]): void {
 const idsOf = (changes: readonly Change[]): string[] => changes.map(({ field }) => field.id);
 
 // Held to the end, so a field is not deleted between this look and the write.
-async function holdFields(tx: Transaction, { organisationId }: Of, ids: readonly string[]) {
+export async function holdFields(
+  tx: Transaction,
+  { organisationId }: Pick<Of, 'organisationId'>,
+  ids: readonly string[],
+) {
   const { id, kind, isUnique } = ownFields;
   const fields = await tx
     .select({ id, kind, isUnique })
@@ -144,9 +148,9 @@ async function write(tx: Transaction, of: Of, changes: readonly Change[]): Promi
   }
 }
 
-const isSame = (one: Value | null, other: Value | null): boolean => one === other;
+export const isSame = (one: Value | null, other: Value | null): boolean => one === other;
 // The id of a choice is the same id however it was typed.
-const asStored = (field: Field | undefined, value: Value | null): Value | null =>
+export const asStored = (field: Field | undefined, value: Value | null): Value | null =>
   field?.kind === 'choice' && isUuid(value) ? value.toLowerCase() : value;
 
 /**

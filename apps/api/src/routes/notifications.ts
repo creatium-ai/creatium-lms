@@ -25,6 +25,7 @@ import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import type { Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { registerDeviceRoutes } from './devices.js';
 
 const admin = '/admin/notifications';
 const inbox = '/me/notifications';
@@ -121,7 +122,8 @@ function refused(reason: 'not_allowed' | 'not_found' | 'limit') {
   return new ApiError(missing, 'The team, course, or scheduled notification was not found');
 }
 
-export function registerNotificationRoutes(api: Api, db: UseDb) {
+export function registerNotificationRoutes(api: Api, db: UseDb, pushEnabled?: boolean) {
+  registerDeviceRoutes(api, db, pushEnabled);
   registerLists(api, db);
   registerOpened(api, db);
   api.route({

@@ -18,6 +18,16 @@ test('uninstall delegates shortcut checks without deleting by suffix', () => {
   );
 });
 
+test('the installer asks nothing and opens the app, and uninstall still asks about saved data', () => {
+  const build = readFileSync(join(packaging, 'build.mjs'), 'utf8');
+  assert.match(build, /oneClick: true/);
+  assert.match(build, /runAfterFinish: true/);
+  // A one-click uninstaller is always silent by then: checking that would never ask.
+  const script = readFileSync(join(packaging, 'uninstall.nsh'), 'utf8');
+  assert.doesNotMatch(script, /\$\{Silent\}/);
+  assert.match(script, /GetOptions\} \$R0 "\/S"[\s\S]*Also remove sign-in data/);
+});
+
 test(
   'uninstall removes only verified company shortcuts',
   { skip: process.platform !== 'win32' },

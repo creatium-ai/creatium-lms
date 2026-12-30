@@ -47,7 +47,7 @@ export const ASSIGN_FILE_REASONS = [
 export const AssignFileReason = z.enum(ASSIGN_FILE_REASONS);
 export type AssignFileReason = z.infer<typeof AssignFileReason>;
 
-/** What is good to know about a line that is not refused. */
+/** What is good to know about a line. A refused one has at most `access_ended`, with `endsNow`. */
 export const ASSIGN_FILE_NOTES = [
   'not_published',
   'not_signed_in',

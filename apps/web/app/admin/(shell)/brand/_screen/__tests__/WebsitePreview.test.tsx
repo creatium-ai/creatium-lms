@@ -276,7 +276,7 @@ describe('a website on the Brand page', () => {
     await start();
     await found();
     expect(screen.queryByRole('button', { name: 'Change sign-in page picture' })).toBeNull();
-    await click('Change standard learner home picture');
+    await click('Change standard background picture');
     await screen.findByText(/Pick only pictures your company may use/);
     expect(shrinkFor).not.toHaveBeenCalled();
     await click('Use picture');

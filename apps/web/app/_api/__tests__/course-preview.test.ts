@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../test/learning';
 import { itemAnswer, ITEMS, outline } from '../../../test/outline';
 import type { ApiCallContext } from '../call';
-import { openPreviewItem, readPreviewCaptions, readPreviewOutline } from '../course-preview';
+import {
+  openPreviewItem,
+  readPreviewCaptions,
+  readPreviewOutline,
+  readPreviewPage,
+} from '../course-preview';
 
 const at = { courseId: COURSE_ID, itemId: ITEMS.pricing };
 const ITEM = `http://api.test/courses/${COURSE_ID}/preview/items/${ITEMS.pricing}`;
@@ -31,6 +36,11 @@ describe('the preview of a course, on the API', () => {
       data: captions,
     });
     expect(words.sent()).toEqual([`GET ${ITEM}/captions/en`]);
+
+    const page = { page: { type: 'doc', content: [{ type: 'package' }] } };
+    const around = api(page);
+    expect(await readPreviewPage(at, around.context)).toEqual({ ok: true, data: page });
+    expect(around.sent()).toEqual([`GET ${ITEM}/page`]);
   });
 
   it('is not asked for anything but ids', async () => {
@@ -39,6 +49,7 @@ describe('the preview of a course, on the API', () => {
     const answers = await Promise.all([
       readPreviewOutline({ courseId: '..' }, context),
       openPreviewItem(wrong, context),
+      readPreviewPage(wrong, context),
       readPreviewCaptions({ ...wrong, language: 'en' }, context),
       readPreviewCaptions({ ...at, language: '../en' }, context),
     ]);

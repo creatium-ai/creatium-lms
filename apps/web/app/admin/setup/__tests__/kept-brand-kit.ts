@@ -22,7 +22,7 @@ vi.mock('../../(shell)/brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 
 const LOGO = 'UklGRg==';
 const PHOTO = 'UklGRh==';
-const FIELDS = { logo: /^(Upload a|Change) logo$/, photo: /^Change.*learner home/ };
+const FIELDS = { logo: /^(Upload a|Change) logo$/, photo: /^Change.*background/ };
 
 async function choose(which: keyof typeof FIELDS, data: string): Promise<void> {
   vi.mocked(shrinkFor).mockResolvedValueOnce({ contentType: 'image/webp', data });

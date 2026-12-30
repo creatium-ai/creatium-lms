@@ -47,6 +47,7 @@ export const GROUP_REASONS = {
   gone: 'This group no longer exists. Someone may have deleted it.',
   unreachable:
     'We could not reach the server, so we do not know whether this was saved. Reload the page to check.',
+  unconfirmed: 'The membership may have been saved. Check the group’s members before trying again.',
   signed_out: 'You were signed out. Sign in again, then try once more.',
   failed: 'Something went wrong. Try again. If it keeps happening, tell support.',
 } as const;

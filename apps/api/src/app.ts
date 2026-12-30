@@ -71,6 +71,7 @@ import { type MediaStore } from './storage/media-store.js';
 
 export interface AppOptions extends LessonFileOptions {
   db?: Database;
+  pushEnabled?: boolean;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
   logger?: Logger;
@@ -160,10 +161,10 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
-  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM);
+  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
-  registerNotificationRoutes(api, db);
+  registerNotificationRoutes(api, db, options.pushEnabled);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */
@@ -182,12 +183,11 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
 /** The connector routes exist only while connectors are on. */
 function registerConnectors(api: Api, options: AppOptions): void {
   const { connectors } = options;
-  if (!connectors) {
-    return;
+  if (connectors) {
+    const db = databaseOf(options);
+    registerConnectorAppRoutes(api, db, connectors);
+    registerMyConnectorRoutes(api, db, connectors);
   }
-  const db = databaseOf(options);
-  registerConnectorAppRoutes(api, db, connectors);
-  registerMyConnectorRoutes(api, db, connectors);
 }
 
 export function createApp(given: AppOptions = {}): Express {

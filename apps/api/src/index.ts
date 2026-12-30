@@ -6,7 +6,7 @@ import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
-import { s3Endpoint, setAddresses } from './config.js';
+import { pushSettings, s3Endpoint, setAddresses } from './config.js';
 import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
@@ -23,6 +23,7 @@ import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
+import { startCreatiumCourses } from './modules/creatium/course-work.js';
 import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
@@ -60,9 +61,11 @@ logMistypedSettings(process.env, logTo(logger));
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
 // logged as one line, so the process ends without a stack trace on top of it.
+let push: ReturnType<typeof pushSettings>;
 let coursePictures: PictureSettings;
 try {
   companyLimits();
+  push = pushSettings(process.env);
   coursePictures = pictureSettings(process.env);
 } catch (error) {
   logger.error((error as Error).message);
@@ -106,7 +109,7 @@ const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
-const { scorm, withContent } = await startScorm(process.env, db, logTo(logger));
+const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
 const storageEndpoint = s3Endpoint();
 const storage = s3Settings(process.env);
@@ -142,6 +145,7 @@ const app = createApp({
   aiProviders,
   creatium,
   coursePictures,
+  pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
   lti: { settings: lti, installMode: contextInstallMode(process.env) },
   media,
@@ -156,16 +160,15 @@ const app = createApp({
 
 const port = Number(process.env.PORT ?? 4000);
 const http = drainingHttp(withContent(app));
-const { server } = http;
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
-server.requestTimeout = 60 * 60 * 1000;
-server.listen(port, process.env.LMS_API_BIND_HOST, () => {
+http.server.requestTimeout = 60 * 60 * 1000;
+http.server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
-const { on: enabled } = connectors;
-const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
+const sync = connectors.on;
+const stopSync = sync && startConnectorSync(db, sync, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
-const stopNotifications = startNotificationSweep(db, logTo(logger));
+const stopNotifications = startNotificationSweep(db, logTo(logger), push);
 const stopMail = startMailQueue({
   db,
   ...queueMail(mailer, invites.webOrigin),
@@ -173,7 +176,7 @@ const stopMail = startMailQueue({
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
-  const stopped = stopApi({
+  void stopApi({
     http,
     running,
     stopMovingIn,
@@ -181,8 +184,7 @@ process.once('SIGTERM', () => {
     stopMail,
     stopNotifications,
     mailer,
-  });
-  void stopped.then(() => logger.info('api stopped'));
+  }).then(() => logger.info('api stopped'));
 });
 
 startPageSweep(db, logTo(logger));
@@ -197,6 +199,13 @@ startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
+
+if (scorm && creatium.status === 'ready') {
+  const assistantsWrite = mcp.access?.writes === true;
+  const work = { creatium, store: scorm.store, assistantsWrite, log: logTo(logger) };
+  const stopCreatiumCourses = startCreatiumCourses(db, work);
+  process.once('SIGTERM', () => void stopCreatiumCourses());
+}
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {

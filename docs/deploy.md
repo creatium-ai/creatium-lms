@@ -1421,6 +1421,29 @@ uploaded file, so they move and are deleted with it, and a new file in its place
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
+## Phone alerts
+
+Phone alerts are off by default. Enable the Firebase Cloud Messaging HTTP v1 API for the
+mobile app's project. Give a service account permission to send messages. For iPhones,
+set up the Apple Push Notification service (APNs) key in Firebase too.
+
+Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
+`private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
+the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
+Leave the setting unset to disable sending and both `/me/devices` routes.
+
+For each install, generate 32 random bytes with a secure random number generator. Encode
+them as 43 base64url characters without padding. Store this key securely on the phone.
+Send it as `key` with `token`, `platform` and `timeZone` on every `PUT /me/devices`.
+Keep the same key when switching accounts. The server stores only its SHA-256 hash.
+When the answer is 409, ask Firebase for a new token and register that one.
+
+An alert only says how many new notifications there are, never what they say. Several unread
+notifications produce one alert. The API skips phones from 11 PM
+until 9 AM local time and waits 20 minutes between alerts for a person. It only considers
+unopened notifications from the last 24 hours. A failed alert is not retried. The inbox
+still holds the notification. Phones must register again after a move to another server.
+
 ## Due dates in a calendar
 
 A person can give their calendar app a link to their due dates, under **Settings**. The app reads
@@ -1500,9 +1523,12 @@ sends them without others, so a learner can still finish.
 Packages are stored unpacked in the S3 bucket under `scorm/` and `cmi5/`. An upload is written to the API's
 temporary folder first, so that needs 512 MB of room for each upload at one time. The bucket needs room
 too: see [free disk space](#free-disk-space) for Compose, and [Render](#render) for its disk. A launch's
-address holds a secret that works for 12 hours. The API leaves it out of its logs and traces; a
-proxy's own access log should leave out paths that start with `/s/` or `/cmi5/` on the content
-host, with their query.
+address holds a secret that works for 12 hours, and that of a package in the preview of a course one
+for 2 hours. The API leaves them out of its logs and traces; a proxy's own access log should leave
+out paths that start with `/s/`, `/p/` or `/cmi5/` on the content host, with their query.
+
+Packages play in the preview of a course only while the API has
+[`CONNECTOR_SECRETS_KEY`](#encryption-keys). Without it learners still play them.
 
 The content host also answers cmi5 content at `/xapi/`. The proxy must pass on the `Authorization`,
 `X-Experience-API-Version`, `If-Match` and `If-None-Match` headers, and leave `OPTIONS` requests to
@@ -1676,8 +1702,9 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
-With email set up, an admin can also [email learners about new courses](course-emails.md) and
-[remind them of due dates](due-reminders.md).
+With email set up, an admin can also [email learners about new courses](course-emails.md),
+[remind them of due dates](due-reminders.md), and
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

@@ -48,6 +48,14 @@ export const listOf = (state: AnalyticsState, show: ShownList): AnalyticsState =
   show,
 });
 
+/** Changing the parent team starts its list again. A course title still means the same thing. */
+export const withTeam = (state: AnalyticsState, team: string | null): AnalyticsState => ({
+  ...state,
+  team,
+  q: state.show === 'teams' ? null : state.q,
+  after: null,
+});
+
 /** The period a value names, or the usual one, so a mistyped address still shows the figures. */
 export const periodOf = (raw: string | string[] | undefined): PeriodDays =>
   readParam(Period, raw) ?? USUAL_PERIOD;

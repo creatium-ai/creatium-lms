@@ -1,6 +1,7 @@
 import {
   companyLimitMessage,
   IMPORT_CHANGED_SINCE,
+  IMPORT_FIELDS_CHANGED,
   IMPORT_LIMITS,
   type ImportFileProblem,
 } from '@open-lms/contracts';
@@ -42,9 +43,13 @@ const ANSWERS: Readonly<Record<string, string>> = {
 export const UNKNOWN = 'Something went wrong on our side. Try again in a moment.';
 const CHANGED_SINCE =
   'Someone in this file was changed after the check, so nothing was added or changed. Check the file again to see what it would do now.';
+const FIELDS_CHANGED =
+  'One of your own fields that this file fills was added, renamed or deleted after the check, so nothing was added or changed. Check the file again to see what it would do now.';
 /** Closed quotes come in pairs, so the one left over can also be the fault of one before it. */
 const openQuote = (line: number): string =>
   `A quote that opens on line ${number(line)} is never closed. Fix that line, or a quote above it, then choose the file again.`;
+const unclearColumn = (column: number): string =>
+  `Column ${number(column)} could fill more than one of your own fields, as their names differ only in a ' before a sign such as +. Rename one of those fields, write the right name above the column, then choose the file again.`;
 export const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
   Object.hasOwn(texts, code) ? texts[code] : undefined;
 
@@ -62,12 +67,14 @@ export function refusalText({
   code,
   problems,
   line,
+  column,
   limit,
   refused,
 }: {
   code: string;
   problems: readonly string[];
   line?: number;
+  column?: number;
   limit?: number;
   refused?: number;
 }): string {
@@ -76,6 +83,12 @@ export function refusalText({
   }
   if (problems.includes(IMPORT_CHANGED_SINCE)) {
     return CHANGED_SINCE;
+  }
+  if (problems.includes(IMPORT_FIELDS_CHANGED)) {
+    return FIELDS_CHANGED;
+  }
+  if (column && problems.includes('file.columns')) {
+    return unclearColumn(column);
   }
   return problemText(FILE_PROBLEMS, { problems, line }) ?? known(ANSWERS, code) ?? UNKNOWN;
 }

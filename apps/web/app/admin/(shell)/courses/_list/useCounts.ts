@@ -11,13 +11,17 @@ const NONE: Counts = new Map();
  */
 export function useCounts(asked: Promise<Counts> | undefined): Counts {
   const [known, setKnown] = useState(NONE);
+  // The server can omit counts while the same list stays mounted.
+  if (asked === undefined && known !== NONE) {
+    setKnown(NONE);
+  }
   useEffect(() => {
     let isWanted = asked !== undefined;
     const take = (found: Counts = NONE) => (isWanted ? setKnown(found) : undefined);
-    void Promise.resolve(asked).then(take, () => undefined);
+    void Promise.resolve(asked).then(take, () => take());
     return () => {
       isWanted = false;
     };
   }, [asked]);
-  return known;
+  return asked === undefined ? NONE : known;
 }
