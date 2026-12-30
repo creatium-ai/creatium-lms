@@ -32,6 +32,8 @@ export const MyItem = z.object({
   hasPage: z.boolean().optional(),
   /** Only in the preview of a course: Creatium made its package, which plays from there. */
   atCreatium: z.boolean().optional(),
+  /** The same: its content is not in its package, but on another site. */
+  onOtherSite: z.boolean().optional(),
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,

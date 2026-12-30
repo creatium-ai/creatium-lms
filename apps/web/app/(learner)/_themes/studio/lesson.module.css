@@ -152,6 +152,11 @@
   border: 1px solid rgb(255 255 255 / 20%);
 }
 
+/* Keep a dark edge beyond the light focus outline against either color of the lesson frame. */
+.window[data-talks] .leave:focus-visible {
+  box-shadow: 0 0 0 7px var(--night);
+}
+
 .under {
   display: grid;
   grid-row: 3;
