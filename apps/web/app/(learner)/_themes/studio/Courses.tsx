@@ -104,9 +104,9 @@ function Listed(props: CoursesProps): JSX.Element {
   useFocusAdded(root, pages);
   const grouped = groupCourses([...pages.items, next, askedCourse], paths);
   const { row: active, pick, hold, isUnsure } = useActiveCourse(first, grouped, asked);
-  const showMore = (): void => {
+  const showMore = (button: HTMLButtonElement): void => {
     hold();
-    more();
+    more(button);
   };
   const dueOf = (row: CourseRow): PathDue | undefined => {
     const day = due?.[row.key];
