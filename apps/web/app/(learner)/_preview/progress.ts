@@ -187,8 +187,10 @@ export class PreviewProgress {
     if (!item.opensAfter) {
       return item;
     }
-    const { opensAfter: _before, ...open } = item;
-    const after = this.openedAnyway.has(item.id) ? undefined : waiting.get(item.id);
+    const { opensAfter: before, ...open } = item;
+    // No package plays in a preview, so nothing done in this tab can meet the rule of a package.
+    const turn = before.condition ? before : waiting.get(item.id);
+    const after = this.openedAnyway.has(item.id) ? undefined : turn;
     return (after ? { ...open, opensAfter: after } : open) as MyItem;
   }
 }
