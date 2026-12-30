@@ -1429,7 +1429,7 @@ set up the Apple Push Notification service (APNs) key in Firebase too.
 
 Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
 `private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
-the private key. Restart the API after changing it. A malformed key stops startup.
+the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
 Leave the setting unset to disable sending and both `/me/devices` routes.
 
 A phone may show the notification title on its lock screen. Keep sensitive details in the
