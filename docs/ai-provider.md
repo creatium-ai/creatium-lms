@@ -130,8 +130,9 @@ Compose does not pass these on. Add them to `api` in a Compose file of your own.
 2. With more than one API server, wait until all of them are new, then restart them once more with
    both keys still set. This also covers a key that was saved through an old server meanwhile. Until
    then an old server may say that a key can no longer be read. Do not replace it: that passes.
-3. Look in the log for `ai provider keys sealed again`. `lost` must be `0`. A start that finds
-   nothing to do writes no such line.
+3. Look in the log for `ai provider keys sealed again` and, with a [Creatium key](creatium.md) saved,
+   `creatium keys sealed again`. `lost` must be `0` in both. A start that finds nothing to do for one
+   of them writes no line for it.
 4. With connectors on, wait until [each of them](connectors.md#change-the-encryption-key) has the
    new key too.
 5. Remove `CONNECTOR_SECRETS_PREVIOUS_KEY` and restart.

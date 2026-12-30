@@ -95,6 +95,8 @@ describe('what the log calls each change', () => {
       'ai_provider.removed',
       'ai_provider.chosen',
       'ai_provider.new_course_pictures_set',
+      'creatium.key_saved',
+      'creatium.key_removed',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });

@@ -141,6 +141,8 @@ export const AUDIT_ACTIONS = [
   'ai_provider.removed',
   'ai_provider.chosen',
   'ai_provider.new_course_pictures_set',
+  'creatium.key_saved',
+  'creatium.key_removed',
   'mail_settings.saved',
   'mail_settings.removed',
   'course_emails.changed',
