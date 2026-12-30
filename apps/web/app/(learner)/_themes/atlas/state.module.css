@@ -90,8 +90,15 @@
     flex-wrap: wrap;
   }
 
+  /* The bar says it. The word stays for a screen reader. */
   .low:has(.bar) .state {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
   }
 
   .facts:has(.bar) {

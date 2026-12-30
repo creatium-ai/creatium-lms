@@ -57,6 +57,11 @@
     border-radius: 12px;
   }
 
+  /* Nothing to search yet. */
+  :root:has([data-no-courses]) .link {
+    display: none;
+  }
+
   .link svg {
     width: 25px;
     height: 25px;
