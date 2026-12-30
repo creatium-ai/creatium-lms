@@ -162,3 +162,22 @@ export function refusalTexts(refusal: Refusal): string[] {
   const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);
   return named.length > 0 ? [...new Set(named)] : [answerText(refusal)];
 }
+
+/** Library uploads share ZIP diagnostics but have no course or lesson to replace. */
+const LIBRARY_ANSWERS: Readonly<Record<string, string>> = {
+  forbidden: 'You can no longer add to this library.',
+  not_found: 'This LMS does not accept packages in the library yet.',
+  conflict: 'The upload no longer matches what is in this library. Choose the file again.',
+};
+
+export function libraryRefusalTexts(
+  code: string,
+  problems: readonly string[],
+  limit?: number,
+): string[] {
+  const named = problems.flatMap((problem) => known(PROBLEMS, problem) ?? []);
+  if (named.length > 0) {
+    return [...new Set(named)];
+  }
+  return [known(LIBRARY_ANSWERS, code) ?? answerOf(code, limit)];
+}
