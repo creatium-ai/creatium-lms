@@ -8,6 +8,7 @@ import { BookIcon, Button, IconButton } from '@open-lms/maker-ui';
 import { useId, useLayoutEffect, useRef, type JSX } from 'react';
 import { useDrag } from '../_modules/useDrag';
 import { dropChapter, groups } from './chapter-order';
+import { keepBelowBar } from './below-bar';
 import { ChapterActions } from './ChapterActions';
 import type { EditingBook } from './useBook';
 import { Quiet, Bad } from './write-styles';
@@ -134,10 +135,10 @@ export function Chapters({ book, editor, isAdding }: ChapterProps): JSX.Element 
       open.state.doc.content.content.some((node) => node.type.name === 'package'),
   });
   if (packed) {
-    return <Panel>Books cannot contain SCORM packages.</Panel>;
+    return <Panel ref={keepBelowBar}>Books cannot contain SCORM packages.</Panel>;
   }
   return (
-    <Panel aria-label="Chapters" disabled={isAdding}>
+    <Panel ref={keepBelowBar} aria-label="Chapters" disabled={isAdding}>
       <div role="status">
         {isAdding &&
           'Wait for the picture to finish uploading before changing chapters or closing the editor.'}

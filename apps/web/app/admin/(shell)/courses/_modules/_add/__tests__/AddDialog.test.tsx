@@ -109,6 +109,7 @@ describe('the first step', () => {
         module={draftOf(stored)[1]!}
         packages={packages}
         onSave={nothing}
+        onRename={vi.fn()}
         onInto={nothing}
         onUploaded={nothing}
         onWrite={nothing}

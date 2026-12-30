@@ -1,5 +1,6 @@
 import { holdCompanyStorage } from '../../company-storage.js';
 import { type AuditActor } from '../../audit.js';
+import type { ScormOrder } from './order.js';
 import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
@@ -29,6 +30,7 @@ export interface NewScormPackage {
   title: string;
   launchHref: string;
   settings: Record<string, unknown>;
+  lessonOrder?: ScormOrder;
   warnings: string[];
   mayRecord?: boolean;
   totalBytes: number;

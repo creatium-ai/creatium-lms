@@ -3,6 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { giveAfterMarking } from '../enrolment-rules/after-course.js';
 import { lockRules } from '../enrolment-rules/due.js';
 import { attempts, enrolments } from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { type ByHand } from './enrol-by-hand.js';
 import { type EnrolmentRow } from './enrolments.js';
@@ -101,6 +102,7 @@ export const markComplete = (
     if (why) {
       return { status: why };
     }
+    requireSeen('reason', reason, before.completedReason);
     if (sameMark(asked, markOn(before))) {
       return { status: 'marked', enrolment: before, changed: false, given: 0 };
     }

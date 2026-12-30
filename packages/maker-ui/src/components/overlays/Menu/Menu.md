@@ -21,16 +21,17 @@ import { Menu } from '@open-lms/maker-ui';
 
 ## Props
 
-| Prop            | Type                                | Default        | Notes                                                                                                                 |
-| --------------- | ----------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `label`         | `string`                            | required       | name of the default trigger                                                                                           |
-| `items`         | `readonly MenuEntry[]`              | required       | items (`id`, `label`, `icon?`, `danger?`, `disabled?`, `hint?`, `checked?`, `onSelect?`) or `{ kind: 'divider', id }` |
-| `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                                          |
-| `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                             |
-| `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                                   |
-| `distance`      | `number`                            | `4`            | pixels between the trigger and the menu; more clears the edge of a rail                                               |
-| `onOpenChange`  | `(open: boolean) => void`           | none           |                                                                                                                       |
-| `disabled`      | `boolean`                           | `false`        | disables the trigger, e.g. while a change from this menu is saving                                                    |
+| Prop            | Type                                | Default        | Notes                                                                                                                          |
+| --------------- | ----------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `label`         | `string`                            | required       | name of the default trigger                                                                                                    |
+| `items`         | `readonly MenuEntry[]`              | required       | items (`id`, `label`, `icon?`, `danger?`, `disabled?`, `hint?`, `checked?`, `href?`, `onSelect?`) or `{ kind: 'divider', id }` |
+| `linkComponent` | `ElementType`                       | `'a'`          | draws the items with an `href`, such as a router Link                                                                          |
+| `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                                                   |
+| `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                                      |
+| `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                                            |
+| `distance`      | `number`                            | `4`            | pixels between the trigger and the menu; more clears the edge of a rail                                                        |
+| `onOpenChange`  | `(open: boolean) => void`           | none           |                                                                                                                                |
+| `disabled`      | `boolean`                           | `false`        | disables the trigger, e.g. while a change from this menu is saving                                                             |
 
 ## Behaviour
 
@@ -42,6 +43,8 @@ import { Menu } from '@open-lms/maker-ui';
 - An item with `checked` set is one of several choices: `role="menuitemradio"` with `aria-checked`, and a check on the one that holds.
 - Typeahead: typed letters jump to the next matching item; repeating a letter cycles; the query clears after 500ms.
 - Select (click, Enter or Space) runs `onSelect`, closes and returns focus to the trigger first, so a dialog opened from `onSelect` returns there too.
+- An item with an `href` is a real link: a modified click opens a new tab, and what holds links back on a page holds it too. Enter and Space follow it. A disabled one is no link.
+- When something else takes the focus, such as a question that opens over the page, the menu closes; that dialog returns focus to the trigger.
 - Escape closes with focus back on the trigger; an outside click closes without moving focus; Tab closes and moves on.
 - Up to 680px high, and never higher than the window; longer lists scroll. Where it fits neither under nor over the trigger it moves over it.
 - Registers as the top layer while open, so Escape inside a Dialog closes only the menu.

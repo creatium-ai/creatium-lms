@@ -1,3 +1,5 @@
+import { MAYBE_YOURS } from '../../../../../_ui/lost-answer';
+
 /** It may have been this person, in another tab or in a request whose answer was lost. */
 export const movedText = (group: string): string =>
   `What ${group} gives was changed after you opened it, so nothing was saved. The list shows the role it gives now.`;
@@ -5,6 +7,8 @@ export const movedText = (group: string): string =>
 /** Why a change to the sign-in settings did not happen, in plain words. */
 export const CHANGE_REASONS = {
   duplicate: 'This group already gives that role. Choose another role, or another group.',
+  /** The same, when it may be from a try here that got no answer. */
+  maybe_yours: MAYBE_YOURS,
   change_refused:
     'The role was not changed. This group may already give that role, or the change would leave your organization with no admin.',
   last_admin: 'This mapping gives your organization its only admin, so it cannot be removed.',

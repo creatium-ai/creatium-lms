@@ -93,7 +93,8 @@ function registerOne(api: Api, db: () => Database): void {
     response: LearningPath,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params, body }) => {
-      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, body);
+      const edit = body.description === '' ? { ...body, description: null } : body;
+      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, edit);
       if (!path) {
         throw noSuchPath();
       }

@@ -63,7 +63,8 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
       return checked.item;
     }
     setErrors(checked.errors);
-    focusField(checked.errors.tool ? TOOL_FIELD_ID : fieldId('url'));
+    const field = checked.errors.title ? 'title' : 'url';
+    focusField(checked.errors.tool ? TOOL_FIELD_ID : fieldId(field));
     return null;
   };
   return {

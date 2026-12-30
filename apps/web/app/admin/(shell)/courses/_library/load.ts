@@ -21,7 +21,7 @@ export interface LibraryCard {
   kind: ShownLibraryKind;
   /** What is written in it, for a page: the card opens it to go on writing. */
   pageId?: string;
-  /** What it opens. Missing for a page, an outside tool, and a type newer than this build. */
+  /** What the generic form can edit. Packages have their own upload flow. */
   content?: FormContent;
   assessment?: Extract<LibraryItem['content'], { kind: 'lti' }>;
   /** What a link is, when it is more than a page. */
@@ -54,7 +54,12 @@ const contentOf = ({ content }: LibraryItem) => {
   if (content.kind === 'lti' && content.activity === 'assessment') {
     return { assessment: content, activity: content.activity };
   }
-  if (content.kind === 'other' || content.kind === 'lti') {
+  if (
+    content.kind === 'other' ||
+    content.kind === 'lti' ||
+    content.kind === 'scorm' ||
+    content.kind === 'cmi5'
+  ) {
     return {};
   }
   return content.kind === 'page' ? { pageId: content.pageId } : { content };

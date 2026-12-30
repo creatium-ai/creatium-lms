@@ -45,8 +45,9 @@ export async function addCourseAction(
   key?: unknown,
   earlier?: unknown,
   picturePending?: unknown,
+  wasPublished?: unknown,
 ): Promise<SaveResult> {
-  return addCourse(values, key, earlier, picturePending);
+  return addCourse(values, key, earlier, picturePending, wasPublished);
 }
 
 export async function addToolCourseAction(values: unknown, toolId: unknown): Promise<SaveResult> {
@@ -61,8 +62,12 @@ export async function changeToolAction(id: string, tool: unknown): Promise<Chang
   return changeTool(id, tool);
 }
 
-export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
-  return sendPicture(id, picture);
+export async function sendPictureAction(
+  id: string,
+  picture: unknown,
+  wasPublished?: boolean,
+): Promise<SaveResult> {
+  return sendPicture(id, picture, wasPublished);
 }
 
 export async function makePictureAction(id: string): Promise<MakingAnswer> {

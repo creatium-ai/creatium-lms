@@ -6,7 +6,7 @@ import { rowsOf, timeText } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { BY_PLACE, isAfter, isStillThere, scopeOf, type LessonPlace } from './place.js';
 import { textOfPage } from './page-words.js';
-import { lessonsSearched } from './searched.js';
+import { lessonsSearched, lockedPackages } from './searched.js';
 import { pieceOf, queryOf, termsOf, wordsIn, type Piece } from './words.js';
 
 export interface LessonSearch extends Learner {
@@ -46,8 +46,12 @@ const DESCRIPTION = wordsIn(sql`coalesce(l.description, '')`);
  * `goesOn` is read with them, so a save in between cannot part the two. Its row comes without a
  * lesson when there are none.
  */
-const found = ({ after, limit, ...learner }: LessonSearch, terms: readonly string[]) => sql`
-  with searched as (${lessonsSearched(learner)}),
+const found = (
+  { after, limit, ...learner }: LessonSearch,
+  terms: readonly string[],
+  blocked: string[],
+) => sql`
+  with searched as (${lessonsSearched(learner, blocked)}),
   worded as (
     select l.*, p.id as page, ${TITLE} as in_title, ${DESCRIPTION} as in_description,
       coalesce(p.words, ''::tsvector) as in_page
@@ -106,7 +110,8 @@ export async function searchMyLessons(
   if (search.after && search.after.scope !== scopeOf(search, search.after.courseId)) {
     return null;
   }
-  const rows = await rowsOf<Row | NoLesson>(db, found(search, terms));
+  const blocked = await lockedPackages(db, search);
+  const rows = await rowsOf<Row | NoLesson>(db, found(search, terms, blocked));
   if (!rows[0].goesOn) {
     return null;
   }

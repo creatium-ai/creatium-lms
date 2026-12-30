@@ -15,20 +15,20 @@ export interface LocalDateProps {
   iso: string;
   /** "Dec 5", with the year only when it is not this one. */
   short?: boolean;
-  /** "5 Dec", with the year only when it is not this one. */
-  brief?: boolean;
+  /** "5 Dec 2026", as the whole admin area writes a day. */
+  dayFirst?: boolean;
 }
 
-type Look = Pick<LocalDateProps, 'short' | 'brief'>;
+type Look = Pick<LocalDateProps, 'short' | 'dayFirst'>;
 
-function format(iso: string, { short, brief }: Look, timeZone: string | undefined): string {
+function format(iso: string, { short, dayFirst }: Look, timeZone: string | undefined): string {
   const date = new Date(iso);
   const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone });
   const isThisYear = year.format(date) === year.format(new Date());
-  return new Intl.DateTimeFormat(short ? 'en-US' : 'en-GB', {
+  return new Intl.DateTimeFormat(dayFirst ? 'en-GB' : 'en-US', {
     day: 'numeric',
     month: 'short',
-    year: (short || brief) && isThisYear ? undefined : 'numeric',
+    year: short && isThisYear ? undefined : 'numeric',
     timeZone,
   }).format(date);
 }
@@ -42,7 +42,7 @@ export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
 );
 
 /**
- * A day, such as "5 Dec 2026". The server draws it in UTC; once the page is live the browser
+ * A day, such as "Dec 5, 2026". The server draws it in UTC; once the page is live the browser
  * redraws it in the reader's own time zone, so every date on a page is formatted in one place.
  */
 export function LocalDate({ iso, ...look }: LocalDateProps): JSX.Element {

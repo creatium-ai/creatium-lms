@@ -117,8 +117,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.scormPackages,
     moves: columns(
-      `id organisation_id course_id item_id version scorm_version title launch_href settings
-       may_record warnings file_count total_bytes storage_prefix uploaded_by created_at`,
+      `id organisation_id course_id item_id library_item_id library_kind version scorm_version title launch_href settings
+       may_record lesson_order warnings file_count total_bytes storage_prefix uploaded_by created_at`,
     ),
     atATime: LARGE,
   },
@@ -131,7 +131,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.cmi5Packages,
     moves: columns(
-      `id organisation_id course_id item_id version title structure warnings file_count total_bytes
+      `id organisation_id course_id item_id library_item_id library_kind version title structure warnings file_count total_bytes
        storage_prefix uploaded_by created_at`,
     ),
     atATime: LARGE,

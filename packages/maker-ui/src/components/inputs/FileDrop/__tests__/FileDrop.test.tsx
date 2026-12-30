@@ -55,6 +55,17 @@ describe('FileDrop', () => {
     expect(screen.getByTestId('preview')).toHaveTextContent('image/png');
   });
 
+  it('tells of a file it refuses, and not of one it takes', async () => {
+    const [onChange, onReject] = [vi.fn(), vi.fn()];
+    renderMaker(<FileDrop label="School logo" accept="image/*" {...{ onChange, onReject }} />);
+    fireEvent.change(picker(), { target: { files: [pdf] } });
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(picker(), { target: { files: [png()] } });
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the selected file as a row: icon, name, size and Remove, no MIME text', async () => {
     renderMaker(<FileDrop label="School logo" />);
     await userEvent.upload(picker(), png(3 * 1024));

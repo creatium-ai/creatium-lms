@@ -20,6 +20,7 @@ vi.mock('../../../../_guard/admin-page', () => ({
 }));
 vi.mock('../load', () => ({ loadPersonView: vi.fn() }));
 vi.mock('../team-roles', () => ({ loadTeamRoles: () => null }));
+vi.mock('../load-own-fields', () => ({ loadOwnFields: () => null }));
 vi.mock('../person-groups', () => ({ loadPersonGroups: () => null }));
 vi.mock('../person-courses', () => ({ loadPersonCourses: () => null }));
 vi.mock('../../../organisation/_actions/jobs', () => ({

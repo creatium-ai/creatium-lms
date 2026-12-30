@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyIcon, Lozenge } from '@open-lms/maker-ui';
+import { Lozenge } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { SignInWays } from '../../../../../_auth/sign-in-ways';
 import { Fold } from '../../../../_ui/Fold';
@@ -17,12 +17,7 @@ export function ProvidersCard({ ways }: { ways: SignInWays }): JSX.Element {
   const shown = waysToShow(ways);
   const unread = ways.kind === 'unknown';
   return (
-    <Fold
-      title={C.TITLE}
-      icon={<KeyIcon size={22} />}
-      state={unread ? NOT_LOADED : C.countText(shown.length)}
-      alert={unread}
-    >
+    <Fold title={C.TITLE} state={unread ? NOT_LOADED : C.countText(shown.length)} alert={unread}>
       {unread ? (
         <S.Prose>
           <p>{C.UNKNOWN}</p>

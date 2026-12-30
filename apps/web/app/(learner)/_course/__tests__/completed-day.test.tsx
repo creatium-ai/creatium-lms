@@ -1,8 +1,9 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../test/learning';
-import { changed, done, ITEMS, only } from '../../../../test/outline';
+import { changed, done, ITEMS, only, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
+import { THEMES } from '../../_themes';
 import { Lesson } from '../../_themes/studio/Lesson';
 import { CourseView } from '../CourseView';
 import { ItemView } from '../ItemView';
@@ -33,6 +34,23 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it.each(THEMES)(
+  'shows the marked day in $name while the only lesson is unfinished',
+  ({ Panel }) => {
+    const source = { ...only(ITEMS.pricing), ...MARKED, completedByHand: true };
+    const { container, getByRole } = renderInTheme(
+      <Panel>
+        <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />
+      </Panel>,
+    );
+    const date = container.querySelector('[role="status"] time');
+    expect(date?.textContent).toBe('Dec 26, 2026');
+    expect(date?.getAttribute('datetime')).toBe(MARKED.completedDay);
+    expect(container.textContent).not.toMatch(/Lesson completed|was added later/);
+    expect(getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  },
+);
+
 it.each([
   ['a course that was never divided', <CourseView course={myCourse(MARKED)} paths={PATHS} />],
   [
@@ -42,7 +60,7 @@ it.each([
 ])('says after %s the day somebody marked', (_what, page) => {
   const text = renderInTheme(page).container.textContent;
   expect(text).toContain('Course completed');
-  expect(text).toContain('on 26 Dec 2026');
+  expect(text).toContain('on Dec 26, 2026');
 });
 
 it.each(['paper', 'studio'])(
@@ -64,13 +82,29 @@ it.each(['paper', 'studio'])(
     play.focus();
     rerender(page(true));
 
-    const completed = screen.getByText('Course completed').closest('[role="status"]');
+    const label = theme === 'studio' ? 'Completed on' : 'Course completed';
+    const completed = screen.getByText(label).closest('[role="status"]');
     expect(completed?.querySelector('time')?.dateTime).toBe(MARKED.completedDay);
+    expect(screen.queryAllByText('Course completed')).toHaveLength(theme === 'studio' ? 0 : 1);
     expect(screen.queryByText('Lesson completed')).toBeNull();
     expect(screen.getByRole('button', { name: 'Play video' })).toBe(play);
     expect(document.activeElement).toBe(play);
   },
 );
+
+it('shows the learner’s lesson completion in a marked course with other unfinished lessons', () => {
+  const source = changed(outline(), (item) => (item.id === ITEMS.objections ? done(item) : item));
+  const marked = { ...source, ...MARKED, completedByHand: true };
+  renderInTheme(<ItemView outline={marked} itemId={ITEMS.objections} paths={PATHS} />);
+
+  const completed = screen.getByText('Lesson completed').closest('[role="status"]');
+  const ownDay = source.modules
+    .flatMap(({ items }) => items)
+    .find(({ id }) => id === ITEMS.objections)?.attempt?.completedAt;
+  expect(ownDay).toBeTruthy();
+  expect(completed?.querySelector('time')?.dateTime).toBe(ownDay);
+  expect(screen.queryByText('Course completed')).toBeNull();
+});
 
 it('shows the chosen completion day in the Studio frame of a standalone course', () => {
   const { container } = renderInTheme(
