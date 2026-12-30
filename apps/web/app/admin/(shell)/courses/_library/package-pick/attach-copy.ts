@@ -25,6 +25,15 @@ const REFUSED: Readonly<Record<string, string>> = {
   content_unavailable: 'Package attachment is unavailable on this server.',
 };
 
+function packageRefusal(paths: ApiFailure['paths']): AttachNotice {
+  return {
+    message: paths?.includes('ordered_package_already_in_course')
+      ? 'This SCORM package is already in the course. Choose another package.'
+      : CHOOSE_AGAIN.package_refused,
+    chooseAgain: true,
+  };
+}
+
 function refusedNotice({ code, paths }: ApiFailure): AttachNotice {
   switch (code) {
     case 'conflict':
@@ -39,7 +48,7 @@ function refusedNotice({ code, paths }: ApiFailure): AttachNotice {
     case 'not_found':
       return { message: CHOOSE_AGAIN[code], chooseAgain: true, review: { modules: null } };
     case 'package_refused':
-      return { message: CHOOSE_AGAIN[code], chooseAgain: true };
+      return packageRefusal(paths);
     case 'module_full':
     case 'course_full':
       return { message: FULL[code], review: { modules: null } };

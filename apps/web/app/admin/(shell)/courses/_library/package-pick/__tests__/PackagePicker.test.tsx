@@ -94,26 +94,48 @@ it('requires review after another author changes the modules', async () => {
   expect(send).toHaveBeenCalledOnce();
 });
 
-it('allows another selection after a definite package refusal without sending the old choice again', async () => {
-  send.mockResolvedValueOnce({
-    kind: 'refused',
-    failure: { code: 'not_found', status: 404, requestId: null },
-  });
-  send.mockResolvedValueOnce({ kind: 'attached', modules });
-  const { attach, onAttached } = await choose();
-  await userEvent.click(attach);
-  expect((await screen.findByRole('alert')).textContent).toContain('no longer available');
-  expect(attach).toHaveProperty('disabled', true);
-  await userEvent.click(packageTrigger());
-  await userEvent.click(await screen.findByRole('option', { name: 'Service' }));
-  await userEvent.click(attach);
-  expect(send).toHaveBeenCalledTimes(2);
-  expect(send).toHaveBeenLastCalledWith(
-    { courseId: target.courseId, moduleId: target.moduleId },
-    { libraryItemId: otherPackageId, revision: target.revision, wasPublished: true },
-  );
-  expect(onAttached).toHaveBeenCalledExactlyOnceWith(modules);
-});
+it.each([
+  [{ code: 'not_found', status: 404, requestId: null }, 'no longer available'],
+  [{ code: 'package_refused', status: 422, requestId: null }, 'This package could not be attached'],
+  [
+    {
+      code: 'package_refused',
+      status: 422,
+      requestId: null,
+      paths: ['ordered_package_already_in_course'],
+    },
+    'This SCORM package is already in the course.',
+  ],
+] as const)(
+  'allows another selection after %j without sending the old choice again',
+  async (failure, message) => {
+    send.mockResolvedValueOnce({
+      kind: 'refused',
+      failure: {
+        code: failure.code,
+        status: failure.status,
+        requestId: null,
+        ...('paths' in failure ? { paths: [...failure.paths] } : {}),
+      },
+    });
+    send.mockResolvedValueOnce({ kind: 'attached', modules });
+    const { attach, onAttached } = await choose();
+    await userEvent.click(attach);
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect(attach).toHaveProperty('disabled', true);
+    expect(onAttached).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledOnce();
+    await userEvent.click(packageTrigger());
+    await userEvent.click(await screen.findByRole('option', { name: 'Service' }));
+    await userEvent.click(attach);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith(
+      { courseId: target.courseId, moduleId: target.moduleId },
+      { libraryItemId: otherPackageId, revision: target.revision, wasPublished: true },
+    );
+    expect(onAttached).toHaveBeenCalledExactlyOnceWith(modules);
+  },
+);
 
 it('does not apply a pending answer when the reviewed target has changed', async () => {
   let finish!: (result: AttachLibraryPackageAnswer) => void;
