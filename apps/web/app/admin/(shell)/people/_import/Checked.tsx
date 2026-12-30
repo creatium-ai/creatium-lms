@@ -11,23 +11,17 @@ import * as S from './styles';
 
 export const toSave = ({ counts }: ImportCheckResponse): number => counts.new + counts.changed;
 
-export const refusedRows = ({ rows }: ImportCheckResponse): ImportRow[] =>
-  rows.filter(({ outcome }) => outcome === 'refused');
-
 export function GetLeftOut(props: { check: ImportCheckResponse; label: string }): JSX.Element {
   const { check, label } = props;
   return (
-    <Button
-      variant="secondary"
-      onClick={() => saveCsv(C.LEFT_OUT_FILE, leftOutRows(refusedRows(check)))}
-    >
+    <Button variant="secondary" onClick={() => saveCsv(C.LEFT_OUT_FILE, leftOutRows(check))}>
       {label}
     </Button>
   );
 }
 
 export const AboutMarks = ({ check }: { check: ImportCheckResponse }): JSX.Element | null =>
-  hasMarks(refusedRows(check)) ? <S.Soft>{C.MARKED}</S.Soft> : null;
+  hasMarks(check) ? <S.Soft>{C.MARKED}</S.Soft> : null;
 
 export function PeopleLimit({
   peopleLimit,

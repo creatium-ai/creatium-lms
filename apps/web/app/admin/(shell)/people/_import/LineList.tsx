@@ -15,9 +15,9 @@ export type LineListProps = Omit<MoreLinesProps<ImportRow>, 'keyOf' | 'lineOf'>;
 const restOf = ({ team, role, outcome }: ImportRow): string =>
   [role || (outcome === 'new' ? LEARNER : ''), team].filter(Boolean).join(' · ');
 
-const OneChange = ({ what, from, to }: ImportChange): JSX.Element => (
+const OneChange = ({ what, field, from, to }: ImportChange): JSX.Element => (
   <span>
-    {WHAT[what]}: {heldText(what, from)} <span aria-hidden="true">→</span>{' '}
+    {field ?? WHAT[what]}: {heldText(what, from)} <span aria-hidden="true">→</span>{' '}
     <VisuallyHidden>{BECOMES} </VisuallyHidden>
     <b>{heldText(what, to)}</b>
   </span>
@@ -41,10 +41,10 @@ function LineOf({ row }: { row: ImportRow }): JSX.Element {
         {name && row.email ? <span>{row.email}</span> : null}
       </S.Who>
       <S.Who>
-        {row.reason ? <b>{C.REASONS[row.reason]}</b> : null}
+        {row.reason ? <b>{C.reasonText(row)}</b> : null}
         {rest ? <span>{rest}</span> : null}
         {row.changes?.map((change) => (
-          <OneChange key={change.what} {...change} />
+          <OneChange key={change.field ?? change.what} {...change} />
         ))}
       </S.Who>
     </>

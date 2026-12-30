@@ -3,6 +3,7 @@ import {
   type ImportCheckResponse,
   type ImportReason,
   type ImportResponse,
+  type ImportRow,
 } from '@open-lms/contracts';
 
 export const IMPORT_CSV = 'Import CSV';
@@ -25,7 +26,7 @@ export const TOO_BIG = 'This file is over 5 MB. Split it into smaller files.';
 
 export const COLUMNS_TITLE = 'What the file needs';
 export const COLUMNS_ABOUT =
-  'The first line names the columns, in any order. Only email has to be there.';
+  'The first line names the columns, in any order. Only email has to be there. A column with the name of one of your own fields fills that field.';
 export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'One person on each line.' },
   { name: 'name', about: 'As it should show in the LMS.' },
@@ -102,7 +103,15 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
   several_teams: 'This person is in several teams. Change that on the Teams page.',
   above_you: 'This person may do more than you, so you cannot change them.',
   admin_role: 'A file cannot make someone who is here an admin. Do that on their page.',
+  own_invalid: 'This field cannot hold what the file has.',
+  own_unclear_date: 'This day can be read in two ways. Write it as 2026-12-28.',
+  own_unknown_choice: 'The list has no such choice.',
+  own_taken: 'Somebody else has this already, and no two people can have the same.',
+  own_twice: 'Another line has the same, and no two people can have it.',
 };
+/** Why a line cannot be used, with the own field it is about in front. */
+export const reasonText = ({ reason, reasonField }: ImportRow): string =>
+  [reasonField, reason && REASONS[reason]].filter(Boolean).join(': ');
 
 export const CHOOSE_ANOTHER = 'Choose another file';
 function mainLabel({ new: added, changed }: ImportCheckResponse['counts']): string {

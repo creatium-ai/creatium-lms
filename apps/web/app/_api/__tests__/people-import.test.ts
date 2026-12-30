@@ -51,6 +51,12 @@ describe('passing a file of people on to the API', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('hands on the key of the fields that had a column', async () => {
+    const send = answering(200, RESULT);
+    await forwardImport(upload(FILE, FILE.length, `?columns=${KEY}`), session(send));
+    expect(sent(send).url).toBe(`${API}/people/import?skipRefused=true&columns=${KEY}`);
+  });
+
   it('checks it at an address of its own', async () => {
     const send = answering(200, {
       counts: { new: 0, changed: 0, existing: 0, refused: 0 },

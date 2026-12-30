@@ -1,10 +1,18 @@
 import { NO_LONGER_GIVEN, type ImportOutcome, type Role } from '@open-lms/contracts';
-import { listUnitNames, peopleAt, peopleCapacity, type Database } from '@open-lms/db';
+import {
+  listUnitNames,
+  ownValuesOfMany,
+  peopleAt,
+  peopleCapacity,
+  type Database,
+} from '@open-lms/db';
 import { type Principal } from '../../auth/principal.js';
 import { peoplePolicy } from '../policy.js';
-import { judgeAll, type Judged } from './judge.js';
-import { type ImportLine } from './lines.js';
+import { judgeAll, refuseLine, type Judged } from './judge.js';
+import { type ImportFile } from './lines.js';
+import { ownCellsReader } from './own-cells.js';
 import { teamFinder } from './teams.js';
+import { refuseSameTexts } from './unique.js';
 
 export const RULES = {
   people: peoplePolicy('people.manage'),
@@ -29,7 +37,7 @@ export interface Weighed {
 export async function weighLines(
   db: Database,
   principal: Principal,
-  lines: readonly ImportLine[],
+  { lines, ownFields }: ImportFile,
   updateExisting: boolean,
 ): Promise<Weighed> {
   const { organisationId } = principal;
@@ -37,14 +45,21 @@ export async function weighLines(
   const teams = lines.some(({ cells }) => cells.team !== '');
   const units = teams ? await listUnitNames(db, organisationId) : [];
   const names = new Map(units.map(({ id, name }) => [id, name]));
+  const here = await peopleAt(db, organisationId, emails);
+  const updated = updateExisting ? [...here.values()].map(({ id }) => id) : [];
+  const fieldIds = ownFields.map(({ id }) => id);
   const known = {
-    here: await peopleAt(db, organisationId, emails),
+    here,
     findTeam: teamFinder(units),
     mayGive: mayGive(principal),
     mayChange: (roles: string[]) => RULES.people.mayManage(principal.roles, roles),
+    ownCells: ownCellsReader(lines, ownFields),
+    ownValues: await ownValuesOfMany(db, organisationId, updated, fieldIds),
   };
+  const judged = judgeAll(lines, known, updateExisting);
+  await refuseSameTexts(db, organisationId, ownFields, judged);
   return {
-    judged: judgeAll(lines, known, updateExisting),
+    judged,
     teamName: (id) => names.get(id) ?? '',
   };
 }
@@ -60,9 +75,7 @@ export async function capacityRefusals(db: Database, organisationId: string, jud
   }
   const excess = judged.filter(({ outcome }) => outcome === 'new').slice(room.remaining);
   for (const row of excess) {
-    row.outcome = 'refused';
-    row.reason = 'people_limit';
-    delete row.person;
+    refuseLine(row, 'people_limit');
   }
   return excess.length ? { peopleLimit: room.limit, overLimit: excess.length } : undefined;
 }

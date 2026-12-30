@@ -91,6 +91,26 @@ describe('people a file changes', () => {
     expect(screen.getByText(NO_INVITES)).toBeTruthy();
   });
 
+  it("says what becomes of the company's own fields, by their names", async () => {
+    const own = { what: 'own_field' as const, to: ['South'] };
+    const changes = [
+      { ...own, field: 'Site', from: ['North'] },
+      { ...own, field: 'Office', from: [] },
+    ];
+    await checked(aCheck([row(2, { changes })]));
+    expect(lines()).toEqual([
+      'Line 2person2@example.orgSite: North → becomes SouthOffice: nothing → becomes South',
+    ]);
+  });
+
+  it('says which own field a line is left out for', async () => {
+    const reason = { reason: 'own_taken', reasonField: 'Badge' } as const;
+    const refused = row(3, { outcome: 'refused', ...reason });
+    const check = aCheck([RENAMED], 0, 1);
+    await checked({ ...check, rows: [refused, RENAMED] });
+    expect(screen.getByText(`Badge: ${C.REASONS.own_taken}`)).toBeTruthy();
+  });
+
   it('tells a screen reader all four counts', async () => {
     await checked(aCheck([RENAMED], 2, 3));
     expect(screen.getByRole('status').textContent).toBe(
@@ -141,7 +161,7 @@ describe('people a file changes', () => {
     answer(saved);
     press(label);
     expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
-    expect(vi.mocked(sendImport).mock.calls[0]?.[2]).toBe('the-key');
+    expect(vi.mocked(sendImport).mock.calls[0]?.[2]).toMatchObject({ changesKey: 'the-key' });
     expect(screen.queryByText(C.CHANGED_MEANWHILE)).toBeNull();
   });
 
@@ -151,6 +171,13 @@ describe('people a file changes', () => {
     press('Change 1 person');
     await screen.findByRole('heading', { name: 'Nobody was added or changed' });
     expect(screen.getByText(C.CHANGED_MEANWHILE)).toBeTruthy();
+  });
+
+  it('asks for a new check when the own fields are others by now', async () => {
+    await checked(aCheck([RENAMED]));
+    vi.mocked(sendImport).mockResolvedValue(refusal('conflict', ['file.fields_changed']));
+    press('Change 1 person');
+    expect(await screen.findByText(/was added, renamed or deleted after the check/)).toBeTruthy();
   });
 
   it('asks for a new check when someone was changed after it', async () => {

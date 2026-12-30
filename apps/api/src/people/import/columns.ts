@@ -1,3 +1,4 @@
+import { sameText } from '@open-lms/db';
 import { fileFault } from './fault.js';
 import { recordsOf, type FileRecord } from './records.js';
 
@@ -7,6 +8,8 @@ export interface Columns<Name extends string> {
   knownAs: ReadonlyMap<string, Name>;
   /** Headings that stand for a column only in a file where no other heading names it. */
   otherwise?: ReadonlyMap<string, Name>;
+  /** Names somebody gave, as `sameText` writes them: `_` and `-` are part of such a name. */
+  given?: ReadonlyMap<string, Name>;
   /** Without these the first line is not taken for the one that names the columns. */
   needed: readonly [Name, ...Name[]];
 }
@@ -45,9 +48,11 @@ const firstOf = (text: string, separator: string): string[] => {
 /** The column each heading names, if it names one. */
 function namesOf<Name extends string>(
   headings: readonly string[],
-  { knownAs, otherwise }: Columns<Name>,
+  { knownAs, otherwise, given }: Columns<Name>,
 ): (Name | undefined)[] {
-  const names = headings.map((heading) => knownAs.get(plain(heading)));
+  const names = headings.map(
+    (heading) => knownAs.get(plain(heading)) ?? given?.get(sameText(heading)),
+  );
   const named = new Set(names);
   return headings.map((heading, at) => {
     const other = otherwise?.get(plain(heading));

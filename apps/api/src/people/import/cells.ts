@@ -5,8 +5,9 @@ import {
   type ImportReason,
   type Role,
 } from '@open-lms/contracts';
-import { type PersonHere } from '@open-lms/db';
+import { type OwnValuesOfMany, type PersonHere } from '@open-lms/db';
 import { type ImportLine } from './lines.js';
+import { type OwnCells } from './own-cells.js';
 import { type FindTeam } from './teams.js';
 
 /** What the lines are held against. */
@@ -17,6 +18,9 @@ export interface Known {
   mayGive: (role: Role) => boolean;
   /** Whether the caller may change someone who holds these roles. */
   mayChange: (roles: string[]) => boolean;
+  ownCells: (line: ImportLine) => OwnCells;
+  /** What those who are here have in the own fields of the file. */
+  ownValues: OwnValuesOfMany;
 }
 
 /** What the cells of a line ask for. Nothing, for a cell that is empty. */
