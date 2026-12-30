@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pageLms } from '../../../../../_lms/page-lms';
 import { lookAt } from '../../_package/look';
 import { putFile, type PutEnd } from '../../_upload/put-file';
@@ -32,6 +32,64 @@ beforeEach(() => {
   vi.mocked(pageLms).mockReturnValue('pine');
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind: 'scorm' });
 });
+afterEach(() => vi.unstubAllGlobals());
+
+it('sends a valid upload key on plain HTTP without randomUUID', async () => {
+  const item = stored('scorm');
+  const getRandomValues = crypto.getRandomValues.bind(crypto);
+  vi.stubGlobal('crypto', { getRandomValues });
+  vi.mocked(putFile).mockResolvedValue(answer(200, item));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  expect(putFile).toHaveBeenCalledOnce();
+  expect(keyOf()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(result.current.stage).toEqual({ kind: 'done', item });
+});
+
+it.each([
+  [429, 'too_many_requests'],
+  [500, 'storage_unavailable'],
+] as const)(
+  'retains the original uncertain key after a temporary %s refusal',
+  async (status, code) => {
+    vi.mocked(putFile)
+      .mockResolvedValueOnce({ kind: 'lost' })
+      .mockResolvedValueOnce(answer(status, { error: { code, requestId: null } }))
+      .mockResolvedValueOnce(answer(200, stored('scorm')));
+    const { result } = renderHook(useLibraryPackageUpload);
+    await act(async () => result.current.choose(chooseFile()));
+    expect(putFile).toHaveBeenCalledOnce();
+    await act(async () => result.current.retry());
+    expect(result.current.refused?.reasons).toEqual([expect.any(String)]);
+    expect(result.current.stage.kind).toBe('uncertain');
+    expect(putFile).toHaveBeenCalledTimes(2);
+    await act(async () => result.current.retry());
+    expect(result.current.stage.kind).toBe('done');
+    expect(putFile).toHaveBeenCalledTimes(3);
+    expect(keyOf(1)).toBe(keyOf());
+    expect(keyOf(2)).toBe(keyOf());
+  },
+);
+
+it.each([
+  [401, 'unauthenticated'],
+  [500, 'auth_unavailable'],
+] as const)(
+  'requires checking the library after a %s recovery authentication refusal',
+  async (status, code) => {
+    vi.mocked(putFile)
+      .mockResolvedValueOnce({ kind: 'lost' })
+      .mockResolvedValueOnce(answer(status, { error: { code, requestId: null } }))
+      .mockResolvedValueOnce(answer(200, stored('scorm')));
+    const { result } = renderHook(useLibraryPackageUpload);
+    await act(async () => result.current.choose(chooseFile()));
+    await act(async () => result.current.retry());
+    expect(result.current.stage.kind).toBe('choosing');
+    expect(result.current.refused?.reasons).toEqual([expect.stringContaining('Check the library')]);
+    await act(async () => result.current.retry());
+    expect(putFile).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each(['scorm', 'cmi5'] as const)('sends %s via POST and follows its progress', async (kind) => {
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind });

@@ -1,7 +1,7 @@
 import { UploadedLibraryPackage } from '@open-lms/contracts';
 import { follow, teller, type UploadRun, type UploadState } from '../_package/follow';
 import { lookAt } from '../_package/look';
-import { refusalOf } from '../_package/refusal-of';
+import { refusalOf, type NotStored } from '../_package/refusal-of';
 import { libraryRefusalTexts, lookText } from '../_package/refusals';
 import { putFile, type PutEnd } from '../_upload/put-file';
 
@@ -13,6 +13,8 @@ interface LibraryPackageRun extends UploadRun<Done | Uncertain> {
   key: string;
   companyIsCurrent: () => boolean;
   started: () => void;
+  /** A previous send of this same key may already be stored. */
+  recovering: boolean;
 }
 
 const KNOWN_UNAVAILABLE = new Set([
@@ -20,6 +22,28 @@ const KNOWN_UNAVAILABLE = new Set([
   'content_unavailable',
   'storage_unavailable',
 ]);
+
+function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStored, status: number) {
+  if (
+    run.recovering &&
+    (status === 401 || code === 'unauthenticated' || code === 'auth_unavailable')
+  ) {
+    teller(run).refuse([
+      'The earlier upload may have finished. Check the library after signing in.',
+    ]);
+    return;
+  }
+  const reasons = libraryRefusalTexts(code, problems, limit);
+  if (!run.recovering || (status !== 429 && !KNOWN_UNAVAILABLE.has(code))) {
+    teller(run).refuse(reasons);
+    return;
+  }
+  // A temporary refusal of this send does not answer what happened to the previous send.
+  if (!run.signal.aborted) {
+    const fileName = run.file.name;
+    run.onChange({ stage: { kind: 'uncertain', fileName }, refused: { fileName, reasons } });
+  }
+}
 
 function showAnswer(run: LibraryPackageRun, kind: UploadedLibraryPackage['kind'], end: PutEnd) {
   const { show, refuse } = teller(run);
@@ -34,9 +58,9 @@ function showAnswer(run: LibraryPackageRun, kind: UploadedLibraryPackage['kind']
       return;
     }
   } else if (end.kind === 'answered') {
-    const { code, problems, limit } = refusalOf(end);
-    if (end.status < 500 || KNOWN_UNAVAILABLE.has(code)) {
-      refuse(libraryRefusalTexts(code, problems, limit));
+    const refusal = refusalOf(end);
+    if (end.status < 500 || KNOWN_UNAVAILABLE.has(refusal.code)) {
+      showRefusal(run, refusal, end.status);
       return;
     }
   }

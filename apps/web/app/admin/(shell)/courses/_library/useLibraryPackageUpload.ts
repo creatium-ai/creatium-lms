@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { pageLms } from '../../../../_lms/page-lms';
+import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
 import { runLibraryPackage, type LibraryPackageState } from './library-package-upload';
 
@@ -28,7 +29,12 @@ function abandon(active: ActiveAttempt, show: ShowState): void {
   show(CHOOSING, pageLms());
 }
 
-function startAttempt(active: ActiveAttempt, choice: Choice, show: ShowState): void {
+function startAttempt(
+  active: ActiveAttempt,
+  choice: Choice,
+  show: ShowState,
+  recovering = false,
+): void {
   active.current?.controller.abort();
   const run: Attempt = {
     ...choice,
@@ -57,6 +63,7 @@ function startAttempt(active: ActiveAttempt, choice: Choice, show: ShowState): v
     now: Date.now,
     onChange,
     companyIsCurrent,
+    recovering,
     started: () => {
       run.sent = true;
     },
@@ -78,7 +85,7 @@ function controls(active: ActiveAttempt, show: ShowState) {
       );
       return;
     }
-    startAttempt(active, { file, company, key: crypto.randomUUID() }, show);
+    startAttempt(active, { file, company, key: newId() }, show);
   };
 
   const retry = () => {
@@ -90,7 +97,7 @@ function controls(active: ActiveAttempt, show: ShowState) {
       forget();
       return;
     }
-    startAttempt(active, { file: run.file, company: run.company, key: run.key }, show);
+    startAttempt(active, { file: run.file, company: run.company, key: run.key }, show, true);
   };
 
   const cancel = () => {
