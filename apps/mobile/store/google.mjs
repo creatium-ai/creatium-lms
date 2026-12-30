@@ -2,6 +2,7 @@
  * Puts a new version in a company's own Google Play account as a DRAFT. It never sends anything for
  * review and never starts a release: a person at the company reads it and presses the button.
  */
+const POST = 'POST';
 const DRAFT = 'draft';
 const BUNDLE = 'application/octet-stream';
 const PNG = 'image/png';
@@ -20,7 +21,7 @@ async function fillPage(google, edit, page) {
     fullDescription: full,
   });
   await google.json('PATCH', `${edit}/details`, {
-    defaultLanguage: language,
+    ...(page.makeDefault === true && { defaultLanguage: language }),
     contactEmail: email,
     ...(website && { contactWebsite: website }),
   });
@@ -44,7 +45,7 @@ async function addDraft(google, edit, { tracks, track, versionCode, name }) {
 async function save(google, edit, hasPeople) {
   const commit = `${edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`;
   try {
-    await google.json('POST', `${commit}&changesNotSentForReview=true`);
+    await google.json(POST, `${commit}&changesNotSentForReview=true`);
   } catch (error) {
     if (!NO_HOLD.test(error.message)) {
       throw error;
@@ -55,12 +56,12 @@ async function save(google, edit, hasPeople) {
         { cause: error },
       );
     }
-    await google.json('POST', commit);
+    await google.json(POST, commit);
   }
 }
 
 export async function saveDraft(google, { bundle, page, track = 'production', name }) {
-  const { id } = await google.json('POST', '', {});
+  const { id } = await google.json(POST, '', {});
   const edit = `/${encodeURIComponent(id)}`;
   try {
     const { tracks = [] } = await google.json('GET', `${edit}/tracks`);

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { URLSearchParams } from 'node:url';
+import { URL, URLSearchParams } from 'node:url';
 import { saveDraft } from '../store/google.mjs';
 import { connect, readKey } from '../store/google-client.mjs';
 import { readPage } from '../store/page.mjs';
@@ -28,45 +27,35 @@ const PAGE = {
   pictures: { phoneScreenshots: [Buffer.from('one'), Buffer.from('two')] },
 };
 
-/** A pretend Google Play. `answers` replaces what it says to the calls that match. */
+/** Keep every request in memory, including sign-in. */
 async function pretend(t, { tracks = [], refuse } = {}) {
   const calls = [];
-  const server = createServer(async (request, response) => {
-    const parts = [];
-    for await (const part of request) {
-      parts.push(part);
+  t.mock.method(globalThis, 'fetch', async (url, { method, body, headers }) => {
+    const { pathname, search } = new URL(url);
+    const path = pathname.replace(`/androidpublisher/v3/applications/${APP}`, '') + search;
+    calls.push({ call: `${method} ${path}`, body: body?.toString(), headers });
+    const problem = refuse?.(method, path);
+    if (problem) {
+      return globalThis.Response.json({ error: { message: problem } }, { status: 400 });
     }
-    const body = Buffer.concat(parts).toString();
-    const path = request.url.replace(`/androidpublisher/v3/applications/${APP}`, '');
-    calls.push({ call: `${request.method} ${path}`, body, headers: request.headers });
-    const problem = refuse?.(request.method, path);
-    response.statusCode = problem ? 400 : 200;
-    const says = () => {
-      if (problem) {
-        return { error: { message: problem } };
-      }
-      if (path === '/token') {
-        return { access_token: 'pretend-token' };
-      }
-      return { id: '7', tracks, versionCode: 29700001 };
-    };
-    response.end(JSON.stringify(says()));
+    if (path === '/token') {
+      return globalThis.Response.json({ access_token: 'pretend-token' });
+    }
+    return globalThis.Response.json({ id: '7', tracks, versionCode: 29700001 });
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  const home = `http://127.0.0.1:${server.address().port}`;
-  const google = await connect({ key: KEY, appId: APP, at: { token: `${home}/token`, api: home } });
+  const google = await connect({ key: KEY, appId: APP });
   return { google, calls, made: () => calls.map(({ call }) => call) };
 }
 
+const next = { name: '1.2.0', status: 'draft', versionCodes: ['29700001'] };
 const draft = (google, over) =>
-  saveDraft(google, { bundle: Buffer.from('app'), name: '1.2.0', ...over });
+  saveDraft(google, { bundle: Buffer.from('app'), name: next.name, ...over });
+const current = { name: '1.1.0', status: 'completed', versionCodes: ['5', '8'] };
 const live = [
-  {
-    track: 'production',
-    releases: [{ status: 'completed', versionCodes: ['5'] }, { status: 'draft' }],
-  },
+  { track: 'production', releases: [current, { status: 'draft', versionCodes: ['9'] }] },
 ];
+const details = (calls) =>
+  JSON.parse(calls.find(({ call }) => call === 'PATCH /edits/7/details').body);
 const noHold = (_, path) =>
   path.includes(HOLD) && 'The query parameter changesNotSentForReview must not be set.';
 
@@ -97,7 +86,8 @@ test('saves the build and the page as a draft that is not sent for review', asyn
     `POST /edits/7:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&${HOLD}`,
   ]);
   const { releases } = JSON.parse(calls.at(-2).body);
-  assert.deepEqual(releases, [{ name: '1.2.0', status: 'draft', versionCodes: ['29700001'] }]);
+  assert.deepEqual(releases, [next]);
+  assert.deepEqual(details(calls), { contactEmail: PAGE.email });
   assert.equal(calls[1].headers.authorization, 'Bearer pretend-token');
 });
 
@@ -105,10 +95,7 @@ test('keeps the version people have, and replaces an older draft', async (t) => 
   const { google, calls } = await pretend(t, { tracks: live });
   await draft(google);
   const { releases } = JSON.parse(calls.at(-2).body);
-  assert.deepEqual(
-    releases.map(({ status }) => status),
-    ['draft', 'completed'],
-  );
+  assert.deepEqual(releases, [next, current]);
 });
 
 test('an app nobody has yet is saved without the hold when Google does not take it', async (t) => {
@@ -142,20 +129,52 @@ test('a key that is not one is refused without repeating it', () => {
   );
 });
 
-test('reads the page from its folder, with the pictures in order', () => {
+function pageFolder(t) {
   const folder = mkdtempSync(join(tmpdir(), 'store-page-'));
-  assert.equal(readPage(folder), null);
-  const write = (over) =>
-    writeFileSync(join(folder, 'page.json'), JSON.stringify({ ...PAGE, ...over }));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+function writePage(folder, over) {
+  writeFileSync(join(folder, 'page.json'), JSON.stringify({ ...PAGE, ...over }));
+}
+
+test('a configured store folder must contain page.json', (t) => {
+  const folder = pageFolder(t);
+  assert.throws(() => readPage(folder), /page\.json/);
+  assert.throws(() => readPage(join(folder, 'typo')), /page\.json/);
+});
+
+test('an omitted listing language leaves the app default alone', async (t) => {
+  const folder = pageFolder(t);
+  writePage(folder, { language: undefined });
+  const { google, calls, made } = await pretend(t);
+  await draft(google, { page: readPage(folder) });
+  assert.ok(made().includes('PUT /edits/7/listings/en-US'));
+  assert.deepEqual(details(calls), { contactEmail: PAGE.email });
+});
+
+test('the company can make the listing language the app default', async (t) => {
+  const folder = pageFolder(t);
+  writePage(folder, { language: undefined, makeDefault: true });
+  assert.throws(() => readPage(folder), /no "language"/);
+  writePage(folder, { language: 'es-ES', makeDefault: true });
+  const { google, calls } = await pretend(t);
+  await draft(google, { page: readPage(folder) });
+  assert.deepEqual(details(calls), { contactEmail: PAGE.email, defaultLanguage: 'es-ES' });
+});
+
+test('reads the page from its folder, with the pictures in order', (t) => {
+  const folder = pageFolder(t);
   for (const name of ['phone-10.png', 'phone-2.png', 'notes.txt', 'icon.png']) {
     writeFileSync(join(folder, name), name);
   }
-  write();
+  writePage(folder);
   const { pictures } = readPage(folder);
   assert.deepEqual(pictures.phoneScreenshots.map(String), ['phone-2.png', 'phone-10.png']);
   assert.deepEqual(Object.keys(pictures), ['icon', 'phoneScreenshots']);
-  write({ title: 'x'.repeat(31) });
+  writePage(folder, { title: 'x'.repeat(31) });
   assert.throws(() => readPage(folder), /"title".*30/);
-  write({ email: '' });
+  writePage(folder, { email: '' });
   assert.throws(() => readPage(folder), /no "email"/);
 });

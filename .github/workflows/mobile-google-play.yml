@@ -35,6 +35,7 @@ jobs:
       APP_ID: ${{ inputs.app_id }}
       APP_NAME: ${{ inputs.app_name }}
       APP_VERSION: ${{ inputs.version }}
+      APP_BUNDLE: android/app/build/outputs/bundle/release/app-release.aab
       APP_ICON: ${{ vars.APP_ICON }}
       LMS_URL: ${{ inputs.lms_url }}
       EXPO_PUBLIC_LMS_URL: ${{ inputs.lms_url }}
@@ -59,6 +60,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Check the LMS address
+        run: node --experimental-strip-types store/check-address.mjs
+        working-directory: apps/mobile
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: apps/mobile
       - name: Make the Android project
@@ -76,18 +80,23 @@ jobs:
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
           printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
-          bundle=android/app/build/outputs/bundle/release/app-release.aab
           # The build is signed with a key for tests. Google takes one signature only.
-          zip -q -d "$bundle" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || [ $? -eq 12 ]
+          zip -q -d "$APP_BUNDLE" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || [ $? -eq 12 ]
           alias=$(keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_KEY_PASSWORD | sed -n 's/,.*PrivateKeyEntry.*//p' | head -1)
           jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_KEY_PASSWORD \
-            -keypass:env UPLOAD_KEY_PASSWORD "$bundle" "$alias" > /dev/null
-          jarsigner -verify "$bundle" > /dev/null
+            -keypass:env UPLOAD_KEY_PASSWORD "$APP_BUNDLE" "$alias" > /dev/null
+          jarsigner -verify "$APP_BUNDLE" > /dev/null
         working-directory: apps/mobile
+      - name: Save the signed bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-app-${{ github.run_attempt }}
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
       - name: Save the draft
         env:
           GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
-          APP_BUNDLE: android/app/build/outputs/bundle/release/app-release.aab
           STORE_PAGE: ${{ vars.STORE_PAGE }}
           STORE_TRACK: ${{ inputs.track }}
         run: node store/google-play.mjs

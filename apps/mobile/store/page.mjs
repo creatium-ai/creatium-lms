@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 /** Google's own limits, checked first so a long text does not fail after the upload. */
 const LIMITS = { title: 30, short: 80, full: 4000 };
-const NEEDED = [...Object.keys(LIMITS), 'email'];
+const NEEDED = [...Object.keys(LIMITS), 'email', 'language'];
 const NAMES = {
   icon: /^icon\.png$/,
   featureGraphic: /^feature\.png$/,
@@ -27,13 +27,14 @@ const inOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 
 /** The page of the app in the store, from a folder: page.json and its pictures. */
 export function readPage(folder) {
-  if (!existsSync(join(folder, 'page.json'))) {
-    return null;
+  const file = join(folder, 'page.json');
+  if (!existsSync(file)) {
+    throw new Error('STORE_PAGE must contain page.json.');
   }
-  const page = {
-    language: 'en-US',
-    ...JSON.parse(readFileSync(join(folder, 'page.json'), 'utf8')),
-  };
+  const page = JSON.parse(readFileSync(file, 'utf8'));
+  if (page.language === undefined && page.makeDefault !== true) {
+    page.language = 'en-US';
+  }
   check(page);
   const files = readdirSync(folder).sort(inOrder);
   const pictures = {};

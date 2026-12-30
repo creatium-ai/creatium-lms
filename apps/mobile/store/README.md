@@ -13,7 +13,7 @@ One button builds the app of your company and saves it in your own Google Play a
    - `UPLOAD_KEYSTORE`: the upload key as base64 (`base64 -w0 upload.jks`)
    - `UPLOAD_KEY_PASSWORD`: its password
 
-Google may ask you to upload the very first version by hand.
+Google may ask you to upload the first version by hand. Download the signed `.aab` from the workflow run under **Artifacts**. It stays there for seven days, even if Google refuses the upload.
 
 ## Every version
 
@@ -33,5 +33,7 @@ Optional. Point the variable `STORE_PAGE` to a folder, seen from `apps/mobile`, 
   "website": "https://example.org"
 }
 ```
+
+The listing uses `en-US` if you omit `language`. To change the app's default language too, set `language` and add `"makeDefault": true` to `page.json`.
 
 Pictures beside it: `icon.png` (512 by 512), `feature.png` (1024 by 500) and `phone-1.png`, `phone-2.png` and so on. A kind of picture that is not in the folder stays as it is in the store.
