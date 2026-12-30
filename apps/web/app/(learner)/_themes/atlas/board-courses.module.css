@@ -1,5 +1,5 @@
 .courses {
-  margin-top: 28px;
+  margin-top: 18px;
 }
 
 .head {
@@ -9,12 +9,12 @@
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-  margin: 0 4px 12px;
+  margin: 0 2px 4px;
 }
 
 .head h2 {
   margin-right: auto;
-  font-size: 1.5625rem;
+  font-size: 1.1875rem;
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -57,8 +57,9 @@
 
 .cards {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  /* Two beside each other, and one with larger text. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
+  gap: 12px;
 }
 
 .all {
@@ -85,7 +86,7 @@
 
   .all {
     margin-left: auto;
-    font-size: 1rem;
+    font-size: 0.875rem;
     color: var(--teal);
   }
 
@@ -95,7 +96,7 @@
   }
 
   .tabs button {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     line-height: 1.43;
     white-space: normal;
   }

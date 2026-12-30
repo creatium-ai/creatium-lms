@@ -1,13 +1,13 @@
 @media (width < 700px) {
   .frame[data-menu='on'] {
-    --tabs: max(70px, 4.375rem);
+    --tabs: max(58px, 3.625rem);
     --menu-corner: 16px;
     --menu-item-corner: 11px;
   }
 
   :root:has(.frame[data-menu='on'] nav),
   .frame[data-menu='on']:has(nav) {
-    scroll-padding-bottom: calc(max(70px, 4.375rem) + 32px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(max(58px, 3.625rem) + 32px + env(safe-area-inset-bottom));
   }
 
   .frame > header nav[aria-label='Main'] {
@@ -19,8 +19,8 @@
   }
 
   .frame > header nav a {
-    gap: 5px;
-    font-size: 0.875rem;
+    gap: 3px;
+    font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
     overflow-wrap: anywhere;

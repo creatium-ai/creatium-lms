@@ -58,7 +58,7 @@
 .pick,
 .now {
   position: absolute;
-  top: 22px;
+  top: 14px;
   z-index: 1;
   display: grid;
   place-items: center;
@@ -68,7 +68,7 @@
 }
 
 .place {
-  left: 22px;
+  left: 14px;
   padding: 0 6px;
   font-size: 13px;
   font-weight: 600;
@@ -79,7 +79,7 @@
 
 .pick,
 .now {
-  right: 22px;
+  right: 14px;
 }
 
 .pick {

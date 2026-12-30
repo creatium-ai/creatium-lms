@@ -48,7 +48,7 @@
 @media (width < 700px) {
   .home {
     display: block;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
   }
 
   .field {
@@ -61,8 +61,10 @@
 
   .field svg {
     position: absolute;
-    left: 16px;
+    left: 13px;
     display: block;
+    width: 21px;
+    height: 21px;
     pointer-events: none;
     fill: none;
     stroke: var(--teal);
@@ -72,12 +74,12 @@
 
   .find {
     min-width: 0;
-    height: max(56px, 1.7em);
-    padding: 0 18px 0 53px;
-    font-size: 1.0625rem;
+    height: max(46px, 1.7em);
+    padding: 0 14px 0 44px;
+    font-size: max(16px, 1rem);
     line-height: 1.25;
     background: var(--glass-solid);
     border-color: var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
   }
 }

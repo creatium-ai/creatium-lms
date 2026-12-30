@@ -3,10 +3,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 12px 12px 20px;
+  padding: 8px 8px 12px;
   background: var(--sheet);
   border: 1px solid color-mix(in srgb, var(--teal) 11%, transparent);
-  border-radius: 24px;
+  border-radius: 18px;
 }
 
 .card:focus {
@@ -19,18 +19,18 @@
 
 .card > [data-cover] {
   flex: none;
-  height: 172px;
-  margin-bottom: 18px;
+  height: 96px;
+  margin-bottom: 10px;
   object-position: 50% 18%;
-  border-radius: 16px;
+  border-radius: 12px;
 }
 
 .card h3 {
-  margin: 0 0 16px;
-  padding: 0 10px;
-  font-size: 1.3125rem;
+  margin: 0 0 10px;
+  padding: 0 4px;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: calc(28 / 21);
+  line-height: calc(19 / 14);
   letter-spacing: -0.015em;
   color: var(--teal);
 }
@@ -46,8 +46,8 @@
 
 /* Under the name of a course that no longer opens. */
 .gone {
-  padding: 0 10px;
-  margin: -5px 0 9px;
+  padding: 0 6px;
+  margin: -6px 0 10px;
   font-size: 14px;
   line-height: 20px;
   color: var(--ink-soft);
