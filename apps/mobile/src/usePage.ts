@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
 import { navigation, back, failure, retryUrl } from './navigation';
-import { companyBase, type Site, pageName } from './company';
+import { companyBase, learnerAddress, type Site, pageName } from './company';
 import { verification } from './verify';
 export type Props = {
   site: Site;
@@ -67,7 +67,8 @@ function useRecovery(
   guard: ReturnType<typeof navigation>,
   history: { current: boolean },
 ) {
-  const { site, entry = site.address, offline, setup } = props;
+  const { site, offline, setup, recheck } = props;
+  const entry = props.entry ?? learnerAddress(site.address);
   const current = useRef(entry);
   const [source, setSource] = useState({ uri: entry });
   const [loading, setLoading] = useState(true);
@@ -81,14 +82,12 @@ function useRecovery(
     setProblem({ url: target, title: failure(offline, code) });
     setRefreshing(false);
   }
-  const waiting = loading || !!setup;
-  useLoadLimit(!problem && (waiting || refreshing), offline && !props.recheck, () =>
-    fail(current.current),
-  );
+  const waiting = loading || !!setup || !!recheck;
+  useLoadLimit(!problem && (waiting || refreshing), offline, () => fail(current.current));
   function retry() {
     failed.current = false;
     history.current = false;
-    current.current = setup || props.recheck ? entry : (problem?.url ?? entry);
+    current.current = setup || recheck ? entry : (problem?.url ?? entry);
     setup?.retry();
     setSource({ uri: current.current });
     setProblem(undefined);
@@ -96,20 +95,6 @@ function useRecovery(
   }
   const state = { current, source, loading: waiting, problem, refreshing, failed, offline };
   return { ...state, setLoading, setRefreshing, fail, retry };
-}
-
-// The saved page may already be usable while the account server is slow or offline.
-function useRestore(waiting: boolean, offline: boolean) {
-  const [released, release] = useState(false);
-  useEffect(() => {
-    if (!waiting || offline) {
-      release(offline);
-      return;
-    }
-    const timer = setTimeout(() => release(true), 8000);
-    return () => clearTimeout(timer);
-  }, [waiting, offline]);
-  return waiting && !offline && !released;
 }
 
 function useActive(done: Props['checkActive'], unavailable: boolean, read: () => void) {
@@ -137,22 +122,22 @@ function useCompanyCheck(
   const { current, loading, problem } = state;
   const [check] = useState(() => verification(site));
   const inject = (script: string) => view.current?.injectJavaScript(script);
-  const covered = useRestore(!!recheck && !problem, offline);
-  const active = covered || (loading && !problem) ? undefined : checkActive;
+  const active = loading && !problem ? undefined : checkActive;
   useActive(active, offline || !!problem, () => check.read(current.current, inject));
   function verified(match: boolean, slug?: string) {
+    if (state.failed.current) {
+      return;
+    }
     if (recheck) {
-      if (covered || match || slug) {
-        recheck(match, slug);
-      }
+      recheck(match, slug);
     } else if (!match) {
       state.fail(site.address);
-    } else if (!state.failed.current) {
+    } else {
       props.save(site, true);
     }
   }
   function start(url: string) {
-    if (!offline && (loading || covered)) {
+    if (!offline && loading) {
       check.start(url, inject, verified);
     }
   }
@@ -162,7 +147,7 @@ function useCompanyCheck(
     }
     return !!(setup || recheck) && check.answer(url, current.current, verified);
   }
-  return { start, answer, covered };
+  return { start, answer };
 }
 
 export function usePage(props: Props) {
@@ -170,7 +155,7 @@ export function usePage(props: Props) {
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
   const state = useRecovery(props, guard, history);
-  const { start, answer, covered } = useCompanyCheck(props, view, state);
+  const { start, answer } = useCompanyCheck(props, view, state);
   const screen = useShown(site.address);
   function loaded({ url, title }: WebViewNavigation) {
     if (state.failed.current || !guard.trusted(url)) {
@@ -188,6 +173,5 @@ export function usePage(props: Props) {
     const name = pageName(site, url, title);
     save(!site.name && name ? { ...site, name } : site, true);
   }
-  const loading = recheck ? covered : state.loading;
-  return { ...state, ...screen, loading, view, history, guard, loaded, answer };
+  return { ...state, ...screen, view, history, guard, loaded, answer };
 }

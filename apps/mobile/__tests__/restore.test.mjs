@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicLook } from '../src/company.ts';
 import { checked, choose, decide, retrySetup, update } from '../src/home.ts';
-import { rechecked, restoreHome, savedHome } from '../src/saved.ts';
+import { lookFailed, rechecked, restoreHome, savedHome } from '../src/saved.ts';
 import { signIn } from './sign-in.mjs';
 
 const address = 'https://learn.example/harbor';
@@ -66,4 +66,16 @@ test('a color too light for our words is left out', () => {
     assert.equal(publicLook(site, { ...site, colors: { main } }).color, undefined);
   }
   assert.equal(publicLook(site, { ...site, colors: { main: '#7B2CBF' } }).color, '#7B2CBF');
+});
+
+test('a new link on the same host goes through setup after the saved company is cleared', () => {
+  const checking = choose(restoreHome(json), other, null);
+  for (const home of [lookFailed(checking, true), rechecked(checking, false, 'bay')]) {
+    assert.equal(savedHome(home), null);
+    assert.equal(home.pending, other);
+    const trial = decide(home, true);
+    assert.equal(trial.site.address, other);
+    assert.equal(trial.previous, undefined);
+    assert.equal(trial.opened, false);
+  }
 });

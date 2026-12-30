@@ -30,7 +30,7 @@ export function savedHome(home?: Home) {
 }
 
 function discard(home: Home): Home {
-  return { ...empty, discard: true, pending: home.pending };
+  return { ...empty, discard: true, pending: home.pending ?? home.checking };
 }
 
 export function rechecked(home: Home, match: boolean, slug?: string): Home {
