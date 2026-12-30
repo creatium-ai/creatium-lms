@@ -57,18 +57,23 @@ test('only the signed bundle is saved for seven days before the draft upload', (
       mkdir -p "$(dirname "$APP_BUNDLE")"
       echo test > classes.dex
       jar --create --file "$APP_BUNDLE" --no-manifest classes.dex
-      # The fixture has no old signature to remove on systems without zip.
-      command -v zip >/dev/null || zip() { return 12; }
+      keytool -genkeypair -keystore debug.p12 -storepass:env UPLOAD_KEY_PASSWORD \\
+        -alias debug -keyalg RSA -dname CN=Debug
+      jarsigner -keystore debug.p12 -storepass:env UPLOAD_KEY_PASSWORD "$APP_BUNDLE" debug
+      # Systems without zip make the same bundle again instead of removing the old signature.
+      command -v zip >/dev/null || zip() { jar --create --file "$3" --no-manifest classes.dex; }
       keytool -genkeypair -keystore company.p12 -storepass:env UPLOAD_KEY_PASSWORD \\
         -alias upload -keyalg RSA -dname CN=Test
       UPLOAD_KEYSTORE=$(base64 < company.p12)
       ${script(steps[sign])}
       jarsigner -J-Duser.language=en -verify -strict -keystore company.p12 \\
         -storepass:env UPLOAD_KEY_PASSWORD "$APP_BUNDLE" upload
+      jar --list --file "$APP_BUNDLE" | grep '[.]SF$'
     `,
   });
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.match(result.stdout, /jar verified\./);
+  assert.deepEqual(result.stdout.match(/META-INF\/.*\.SF/g), ['META-INF/UPLOAD.SF']);
 });
 
 test('the Mobile app checks the LMS address before Android prebuild', () => {

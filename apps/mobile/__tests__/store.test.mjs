@@ -31,9 +31,9 @@ const PAGE = {
 async function pretend(t, { tracks = [], trackBody, refuse } = {}) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, { method, body, headers }) => {
-    const { pathname, search } = new URL(url);
+    const { origin, pathname, search } = new URL(url);
     const path = pathname.replace(`/androidpublisher/v3/applications/${APP}`, '') + search;
-    calls.push({ call: `${method} ${path}`, body: body?.toString(), headers });
+    calls.push({ origin, call: `${method} ${path}`, body: body?.toString(), headers });
     const problem = refuse?.(method, path);
     if (problem) {
       return globalThis.Response.json({ error: { message: problem } }, { status: 400 });
@@ -64,6 +64,7 @@ const noHold = (_, path) =>
 
 test('signs in with the key of the company, made out to Google only', async (t) => {
   const { calls } = await pretend(t);
+  assert.equal(calls[0].origin + calls[0].call.slice(5), 'https://oauth2.googleapis.com/token');
   const [head, claims, signature] = new URLSearchParams(calls[0].body).get('assertion').split('.');
   const check = createVerify('RSA-SHA256').update(`${head}.${claims}`);
   assert.ok(check.verify(publicKey, signature, 'base64url'));
@@ -94,13 +95,16 @@ test('saves the build and the page as a draft that is not sent for review', asyn
   assert.equal(calls[1].headers.authorization, 'Bearer pretend-token');
 });
 
+const listKind = 'androidpublisher#tracksListResponse';
+
 test('a bad track list stops the upload and discards the edit', async (t) => {
   const track = { track: 'internal' };
   const releaseList = (releases) => [{ ...track, releases }];
   const bad = [null, [{}], [track, track], releaseList({}), releaseList([{}])];
   const replies = bad.map((tracks) => JSON.stringify({ tracks }));
   const invalidJson = [null, '{'];
-  for (const trackBody of [...invalidJson, '{}', 'null', '[]', ...replies]) {
+  const unlisted = JSON.stringify({ kind: listKind, tracks: null });
+  for (const trackBody of [...invalidJson, '{}', 'null', '[]', unlisted, ...replies]) {
     const { google, made } = await pretend(t, { trackBody, refuse: noHold });
     await assert.rejects(draft(google), invalidJson.includes(trackBody) ? /JSON/ : /track/);
     assert.deepEqual(made().slice(1), ['POST /edits', 'GET /edits/7/tracks', 'DELETE /edits/7']);
@@ -108,7 +112,7 @@ test('a bad track list stops the upload and discards the edit', async (t) => {
 });
 
 test('a new app, whose empty track list Google leaves out, is saved', async (t) => {
-  const trackBody = JSON.stringify({ kind: 'androidpublisher#tracksListResponse' });
+  const trackBody = JSON.stringify({ kind: listKind });
   const { google, made } = await pretend(t, { trackBody });
   await draft(google);
   assert.match(made().at(-1), /^POST .*:commit/);

@@ -21,8 +21,8 @@ function validTrack(item) {
 
 function tracksOf(response) {
   // Google leaves an empty list out, which is what a brand-new app has.
-  const none = response?.kind === 'androidpublisher#tracksListResponse' ? [] : undefined;
-  const tracks = response?.tracks ?? none;
+  const isNew = response?.kind === 'androidpublisher#tracksListResponse' && !('tracks' in response);
+  const tracks = isNew ? [] : response?.tracks;
   if (
     !Array.isArray(tracks) ||
     !tracks.every(validTrack) ||
