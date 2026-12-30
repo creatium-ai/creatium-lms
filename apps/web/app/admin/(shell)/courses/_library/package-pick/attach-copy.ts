@@ -37,6 +37,7 @@ function refusedNotice({ code, paths }: ApiFailure): AttachNotice {
     case 'modules_changed':
       return { message: CHANGED, review: { modules: null } };
     case 'not_found':
+      return { message: CHOOSE_AGAIN[code], chooseAgain: true, review: { modules: null } };
     case 'package_refused':
       return { message: CHOOSE_AGAIN[code], chooseAgain: true };
     case 'module_full':

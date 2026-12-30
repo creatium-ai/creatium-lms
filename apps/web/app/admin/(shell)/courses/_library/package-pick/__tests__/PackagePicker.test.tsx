@@ -131,3 +131,17 @@ it('does not apply a pending answer when the reviewed target has changed', async
   expect(screen.getByRole('button', { name: 'Attach package' })).toHaveProperty('disabled', true);
   expect(send).toHaveBeenCalledOnce();
 });
+
+it('offers an explicit course review when the package or module is gone', async () => {
+  send.mockResolvedValueOnce({
+    kind: 'refused',
+    failure: { code: 'not_found', status: 404, requestId: null },
+  });
+  const { attach, onReview } = await choose();
+  await userEvent.click(attach);
+  expect((await screen.findByRole('alert')).textContent).toContain('review the course');
+  expect(attach).toHaveProperty('disabled', true);
+  await userEvent.click(screen.getByRole('button', { name: 'Review course' }));
+  expect(onReview).toHaveBeenCalledExactlyOnceWith(null);
+  expect(send).toHaveBeenCalledOnce();
+});
