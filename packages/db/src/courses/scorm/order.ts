@@ -44,6 +44,10 @@ interface Answer {
   closed?: string;
 }
 type Members = Map<string, OrderedLesson>;
+interface UploadLessons {
+  members: Members;
+  lessons: OrderedLesson[];
+}
 
 function description(title: string, status: string | undefined, negative: boolean) {
   if (!status) {
@@ -113,9 +117,9 @@ function threshold(answers: Answer[], minimum: number): Answer {
   return { met, words: wording(possible, minimum), ids };
 }
 
-function check(members: Members, waiting: Map<string, LessonBefore>) {
+function check({ members, lessons }: UploadLessons, waiting: Map<string, LessonBefore>) {
   const titles = new Map([...members.values()].map((item) => [item.id, item.title]));
-  for (const { id, state, order } of members.values()) {
+  for (const { id, state, order } of lessons) {
     if (state !== 'not_started' || !order?.rule) {
       continue;
     }
@@ -137,18 +141,20 @@ function check(members: Members, waiting: Map<string, LessonBefore>) {
 }
 
 export function applyOrders(lessons: OrderedLesson[], waiting: Map<string, LessonBefore>) {
-  const uploads = new Map<string, Members>();
+  const uploads = new Map<string, UploadLessons>();
   for (const lesson of lessons) {
     const { upload, order } = lesson;
     if (!upload || !order) {
       continue;
     }
-    const members = uploads.get(upload) ?? new Map<string, OrderedLesson>();
-    members.set(order.identifier, lesson);
-    uploads.set(upload, members);
+    const group: UploadLessons = uploads.get(upload) ?? { members: new Map(), lessons: [] };
+    // Identifier lookup keeps the last member. Every lesson still has its own rule to check.
+    group.members.set(order.identifier, lesson);
+    group.lessons.push(lesson);
+    uploads.set(upload, group);
   }
-  for (const members of uploads.values()) {
-    check(members, waiting);
+  for (const group of uploads.values()) {
+    check(group, waiting);
   }
   return waiting;
 }
