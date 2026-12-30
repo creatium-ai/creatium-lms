@@ -39,6 +39,9 @@ vi.mock('../../_actions/actions', () => ({
 
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 
+/** Waits for it: the course stays hidden a moment longer than the writing screen is there. */
+const lessonMenu = () => screen.findByRole('button', { name: E.itemActions('Before the call') });
+
 /** The course, with the writing screen open for a new lesson in its first module. */
 async function openWriter(published = true) {
   const modules = theModules();
@@ -95,6 +98,7 @@ describe('a page of a course that is a draft', () => {
     await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
     await press(W.done);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+    await lessonMenu();
   };
 
   it('is saved with its course by "Done", and with nothing left to save', async () => {
@@ -122,7 +126,7 @@ describe('a page of a course that is a draft', () => {
     expect(title.value).toBe('Before the call');
     save();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
-    expect(screen.getByRole('button', { name: E.itemActions('Before the call') })).toBeTruthy();
+    expect(await lessonMenu()).toBeTruthy();
   });
 
   it('stays in the list with the reason when the course could not be saved', async () => {

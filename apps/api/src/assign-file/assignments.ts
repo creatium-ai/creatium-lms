@@ -43,6 +43,8 @@ export function seenKey(file: Buffer, judged: readonly Judged[], courseEmails: b
     ...[line.line, outcome, person?.id, course?.id, days.due, days.ends],
     // Not written, but the check showed them: they say until when, and by when.
     ...[days.keptEnd, days.earlierDue],
+    // Taken away once more after it was saved, it looks the same again. A second try is no new wish.
+    days.lastRemoval,
   ]);
   return sha256(JSON.stringify([key, courseEmails, written])) + endKey(key, judged);
 }

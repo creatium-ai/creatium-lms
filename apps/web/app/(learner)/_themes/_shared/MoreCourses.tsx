@@ -4,7 +4,7 @@ import { useLook } from './look';
 
 interface MoreCoursesProps {
   pages: CoursePages;
-  more: () => void;
+  more: (button: HTMLButtonElement) => void;
 }
 
 /** The next page of the list, when there is one, or what went wrong with it. */
@@ -14,7 +14,7 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
     return (
       <div className={styles.more} role="alert">
         <p>More courses could not load.</p>
-        <button type="button" className={ui.button} onClick={more}>
+        <button type="button" className={ui.button} onClick={(event) => more(event.currentTarget)}>
           Try again
         </button>
       </div>
@@ -26,7 +26,7 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
         type="button"
         className={ui.button}
         aria-busy={pages.status === 'loading'}
-        onClick={more}
+        onClick={(event) => more(event.currentTarget)}
       >
         Show more courses
       </button>

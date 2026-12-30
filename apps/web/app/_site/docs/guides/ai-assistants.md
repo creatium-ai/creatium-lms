@@ -1,6 +1,6 @@
 # Claude and ChatGPT for learners
 
-Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data and changes nothing. For people who make courses, it can also read your company's courses.
+Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data. It changes nothing unless you let it create draft courses. For people who make courses, it can also read your company's courses.
 
 ## Before you start
 
@@ -49,5 +49,14 @@ Admins, managers and auditors can ask "Who still has to finish the fire course?"
 - With **Progress** on: how each person does in their courses, with dates, time spent and scores, and their name, or their email when they have no name
 
 A manager of a team gets this for their own team only. Each group of tools has a switch there.
+
+## Let it create draft courses
+
+People who manage courses can ask for a new course. It arrives as a draft for someone to check and publish.
+
+1. Run the registration command above again for each assistant. Without this, nobody can connect.
+2. Set `MCP_WRITE_ENABLED=true` and restart the API.
+3. Turn on **Create drafts** in **Settings**, then **Claude and ChatGPT**.
+4. Ask people who are already connected to connect again.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.

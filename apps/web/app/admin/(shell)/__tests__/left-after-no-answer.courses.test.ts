@@ -17,7 +17,10 @@ const { answer, describeBackAfterNoAnswer, router, screenOf } = await vi.hoisted
   () => import('../../../../test/left-after-no-answer'),
 );
 const COUNTS = vi.hoisted(() => ({ people: 3, alreadyEnrolled: 0, wouldEnrol: 3 }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../courses/_actions/actions', () => ({
   assignCourseAction: answer,
   countAssignmentAction: () => Promise.resolve({ kind: 'counted', ...COUNTS }),

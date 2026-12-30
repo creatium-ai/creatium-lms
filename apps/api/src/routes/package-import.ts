@@ -131,6 +131,43 @@ async function renewPackage(db: Database, organisationId: string, prefix: string
   }
 }
 
+/** The shared storage reservation for a package, before any course or library row is written. */
+export interface PackageDestination {
+  organisationId: string;
+  store: ObjectStore;
+  prefix: string;
+  onLeftover: (err: unknown) => void;
+}
+
+interface PackageSource<L extends Launchable> {
+  manifest: PackageManifest<L>;
+  check?: (found: FoundPackage<L>) => void;
+}
+
+export async function unpackPackage<L extends Launchable>(
+  db: Database,
+  { organisationId, store, prefix, onLeftover }: PackageDestination,
+  { manifest, check }: PackageSource<L>,
+  body: RawBody,
+): Promise<ImportedPackage<L>> {
+  const roomFor = (bytes: number) => checkCompanyStorage(db, organisationId, bytes);
+  await roomFor(body.length ?? 1);
+  const received = await receiveUpload(body, uploadRules(organisationId));
+  return importPackage({
+    zipPath: received.path,
+    manifest,
+    beforeStore: async (found) => {
+      check?.(found);
+      await roomFor(found.totalBytes);
+      await expectFiles(db, organisationId, [prefix]);
+    },
+    renew: () => renewPackage(db, organisationId, prefix),
+    store,
+    prefix,
+    onLeftover,
+  }).finally(() => received.discard());
+}
+
 /** Unpacks an upload and puts it in its place. Files no record points to are removed. */
 async function addPackage<L extends Launchable, R extends PackageRow, S>(
   upload: PackageUpload<L, R, S>,
@@ -143,22 +180,12 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   const { organisationId } = actor;
   const prefix = packagePrefix(upload.kind, organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
-  const roomFor = (bytes: number) => checkCompanyStorage(db, organisationId, bytes);
-  await roomFor(body.length ?? 1);
-  const received = await receiveUpload(body, uploadRules(organisationId));
-  const imported = await importPackage({
-    zipPath: received.path,
-    manifest: upload.manifest,
-    beforeStore: async (found) => {
-      upload.check?.(found, into);
-      await roomFor(found.totalBytes);
-      await expectFiles(db, organisationId, [prefix]);
-    },
-    renew: () => renewPackage(db, organisationId, prefix),
-    store,
-    prefix,
-    onLeftover,
-  }).finally(() => received.discard());
+  const imported = await unpackPackage(
+    db,
+    { store, organisationId, prefix, onLeftover },
+    { manifest: upload.manifest, check: (found) => upload.check?.(found, into) },
+    body,
+  );
   return keepPackage(db, { store, organisationId, prefix, onLeftover }, async (tx) => {
     const ids = { id, courseId, deletionSeen, packageSeen, target, storagePrefix: prefix };
     const stored = storedAs(ids, imported);

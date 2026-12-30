@@ -120,6 +120,21 @@ describe('assigning a course', () => {
     expect(await countAssignment(COURSE_ID, TARGET)).toEqual({ kind: 'forbidden' });
   });
 
+  it.each([
+    [{ ok: false, kind: 'unavailable', reason: 'network' }, 'unconfirmed'],
+    [{ ok: false, kind: 'unreadable', requestId: null }, 'unconfirmed'],
+    [{ ok: false, kind: 'error', requestId: null }, 'unconfirmed'],
+    [{ ok: false, kind: 'unavailable', reason: 'auth' }, 'auth_unavailable'],
+    [{ ok: false, kind: 'conflict' }, 'conflict'],
+  ] as const)(
+    'distinguishes an ambiguous assignment from a refused one (%j)',
+    async (failure, kind) => {
+      vi.mocked(createRule).mockResolvedValue(failure);
+      expect(await assignCourse(COURSE_ID, TARGET)).toEqual({ kind });
+      expect(createRule).toHaveBeenCalledOnce();
+    },
+  );
+
   it('names the courses of a circle, when counting and when saving', async () => {
     const after = { kind: 'course', afterCourseId: UNIT_ID };
     const circle = ['Sales basics', 'Objections', 'Sales basics'];

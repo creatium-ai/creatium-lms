@@ -235,6 +235,28 @@ describe('Show more courses', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
 
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      expect(titles()).toEqual(['First']);
+      expect(document.activeElement).toBe(moved ? search : row('First').closest('[tabindex="-1"]'));
+      expect(document.activeElement).not.toBe(document.body);
+    },
+  );
+
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });
     show(list([course(1, 'First')], 'cursor-2'));

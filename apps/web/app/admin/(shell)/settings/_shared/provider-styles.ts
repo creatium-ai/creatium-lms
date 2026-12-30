@@ -18,6 +18,15 @@ export const Row = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
+export const SavedKey = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'grid',
+  flex: '1 1 240px',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+  '& > span': { color: theme.maker.text.secondary },
+}));
+
 /** What can be done, at the end of the card; what came of it on the left. On a phone side by side. */
 export const Actions = styled(Row)({
   justifyContent: 'flex-end',
