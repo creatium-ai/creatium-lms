@@ -77,7 +77,7 @@ it('saves a lesson that is written in a course with its page', async () => {
   await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
   await press(W.done);
   await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
-  await press(C.save);
+  await userEvent.click(await screen.findByRole('button', { name: C.save }));
   const [, body] = vi.mocked(saveModulesAction).mock.calls[0] ?? [];
   expect((body as SaveModulesBody).modules[0]?.items.at(-1)).toMatchObject({
     title: 'Before the call',
