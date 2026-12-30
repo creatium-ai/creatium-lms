@@ -1,6 +1,8 @@
 'use client';
 
 import { MAX_TITLE_LENGTH, type LessonFile } from '@open-lms/contracts';
+import { useRef } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import { oneLine } from '../_modules/draft';
 import { useOneUpload, type OneUpload } from '../_upload/useOneUpload';
 import { FILE_COPY } from './file-copy';
@@ -15,13 +17,28 @@ export type FileUpload = FileState &
 
 /** The upload of a file for a lesson. */
 export function useFileUpload(): FileUpload {
-  const { state, ...upload } = useOneUpload<FileState>({
+  const attempt = useRef<string | undefined>(undefined);
+  const { state, choose, ...upload } = useOneUpload<FileState>({
     start: NO_FILE,
-    run: (run) => runFile({ ...run, send: sendFile }),
+    run: (run) => {
+      const key = attempt.current;
+      return runFile({
+        ...run,
+        send: (file, onSent, signal) => sendFile(file, onSent, signal, key),
+      });
+    },
     words: FILE_COPY,
   });
   const file = state.stage.kind === 'ready' ? state.stage.file : null;
-  return { ...state, ...upload, file };
+  return {
+    ...state,
+    ...upload,
+    file,
+    choose: (picked) => {
+      attempt.current = newId();
+      choose(picked);
+    },
+  };
 }
 
 /** What a lesson is called until someone names it: its file, without what comes after the dot. */

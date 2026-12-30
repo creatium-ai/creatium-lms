@@ -39,6 +39,10 @@ export class Sender {
   private finishing = false;
   private finished = false;
   private failures = 0;
+  /** Failures since the last save or recovered connection, which is what the wait grows with. */
+  private tries = 0;
+  /** The connection came back, and no request has shown yet whether the server is in reach. */
+  private reconnected = false;
   private retry?: { resume: () => void; onReconnect: boolean };
   /** The page knows that work waits. It holds until all that was committed is saved. */
   private toldWaiting = false;
@@ -99,10 +103,14 @@ export class Sender {
     void this.flush();
   }
 
-  /** A recovered connection ends a transport wait. HTTP failures keep their delay. */
+  /**
+   * A recovered connection ends a transport wait. The network can work a moment later than the
+   * browser says, so the waits are short again after it. HTTP failures keep their delay.
+   */
   online(): void {
-    if (this.retry?.onReconnect && this.hasWork()) {
-      this.retry.resume();
+    if (this.hasWork() && this.retry?.onReconnect !== false) {
+      this.reconnected = true;
+      this.retry?.resume();
     }
   }
 
@@ -133,6 +141,8 @@ export class Sender {
 
   private async failed(onReconnect: boolean): Promise<void> {
     this.failures += 1;
+    this.tries = this.reconnected && onReconnect ? 1 : this.tries + 1;
+    this.reconnected = false;
     if (!this.toldWaiting) {
       this.toldWaiting = true;
       this.options.notify({ event: 'waiting' });
@@ -144,7 +154,7 @@ export class Sender {
     const wake = new Promise<void>((resume) => {
       this.retry = { resume, onReconnect };
     });
-    await Promise.race([this.options.wait(waitAfter(this.failures)), wake]);
+    await Promise.race([this.options.wait(waitAfter(this.tries)), wake]);
     this.retry = undefined;
   }
 
@@ -196,6 +206,8 @@ export class Sender {
     this.finished = finished === true;
     if (this.queue.size < pending || !this.hasWork()) {
       this.failures = 0;
+      this.tries = 0;
+      this.reconnected = false;
       this.retry?.resume();
     }
     this.tellSaved();
