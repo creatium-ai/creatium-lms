@@ -26,8 +26,8 @@ const START = 'Start the lesson';
 const CLOSING = 5000;
 const HOUR = 3_600_000;
 const FINISHED =
-  'You have finished in the lesson. This is a preview, so nothing is saved. You can close it now.';
-const CLOSED = 'The lesson is closed. This is a preview, so nothing was saved.';
+  'You have finished in the lesson. This is a preview, so nothing is saved here. You can close it now.';
+const CLOSED = 'The lesson is closed. This is a preview, so nothing was saved here.';
 const OVER = 'This preview is over. Open the lesson again.';
 
 /** Not started by anybody, and the lesson after it waits for it. */
@@ -144,16 +144,24 @@ describe('a SCORM package in the preview', () => {
   });
 
   it.each([
-    { from: 'an upload', mayRecord: false },
-    { from: 'Creatium', mayRecord: true },
-  ])('from $from: microphone and word of a record $mayRecord', async ({ mayRecord }) => {
-    await show(answers({ open: () => Response.json(opened(mayRecord)) }));
-    expect(screen.queryByText(AT_CREATIUM)).toBeNull();
+    { from: 'an upload', item: {}, note: NOTHING_SAVED, other: AT_CREATIUM },
+    { from: 'Creatium', item: { atCreatium: true }, note: AT_CREATIUM, other: NOTHING_SAVED },
+  ])('from $from: its note is there before, during and after it', async ({ item, note, other }) => {
+    await show(answers({ item }));
+    const says = () => [screen.queryAllByText(note).length, screen.queryAllByText(other).length];
+    expect(says()).toEqual([1, 0]);
     await press(START);
+    expect(says()).toEqual([1, 0]);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(screen.getByText(CLOSED)).toBeTruthy();
+    expect(says()).toEqual([1, 0]);
+  });
 
+  it.each([true, false])('gets the microphone as for a learner: %s', async (mayRecord) => {
+    await show(answers({ open: () => Response.json(opened(mayRecord)) }));
+    await press(START);
     expect(frame()?.getAttribute('allow')?.includes('microphone')).toBe(mayRecord);
-    expect(screen.queryByText(AT_CREATIUM) !== null).toBe(mayRecord);
-    expect(screen.queryByText(NOTHING_SAVED) === null).toBe(mayRecord);
   });
 
   it('counts as done once it is closed, so the next lesson opens', async () => {
@@ -174,7 +182,7 @@ describe('a SCORM package in the preview', () => {
     await says({ event: 'waiting' });
     await press('Close the lesson');
     expect(
-      screen.getByText('This is a preview. Nothing you do in the lesson is saved.'),
+      screen.getByText('This is a preview. Nothing you do in the lesson is saved here.'),
     ).toBeTruthy();
     await press('Close anyway');
     await pass(CLOSING);

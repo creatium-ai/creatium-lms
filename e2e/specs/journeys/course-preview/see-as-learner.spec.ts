@@ -93,7 +93,7 @@ test('an author goes through the lessons of a draft, and nothing is saved', asyn
     await expect(learner.main.getByText(/^You have finished in the lesson\./)).toBeVisible();
     await learner.button('Close the lesson').click();
     await expect(
-      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved.'),
+      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved here.'),
     ).toBeVisible();
     await expect(learner.itemCompleted).toBeVisible();
   });
