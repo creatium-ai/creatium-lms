@@ -97,6 +97,7 @@ describe('several people chosen on a page from before an update', () => {
     const [{ batch }, left] = [GROUP_LIMITS, GROUP_LIMITS.batch + 1];
     const told = `${batch} added to Sales, ${left} could not be added.`;
     expect(await screen.findByText(told)).toBeTruthy();
+    expect(button('Try again')).toBeTruthy();
     expect(actions.add).toHaveBeenCalledTimes(2);
   });
 });
@@ -111,6 +112,7 @@ describe('no answer for another reason', () => {
   it('says so of a group', async () => {
     actions.add.mockImplementation(lost);
     await addToSales(2);
-    expect(await screen.findByText('2 could not be added to Sales.')).toBeTruthy();
+    expect(await screen.findByText('2 memberships in Sales not confirmed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

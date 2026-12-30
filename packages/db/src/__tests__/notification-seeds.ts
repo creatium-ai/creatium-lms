@@ -1,6 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { notificationReceipts, notifications } from '../schema.js';
+import { notificationReceipts, notifications, pushDevices } from '../schema.js';
 import { type TestDb } from './test-db.js';
+
+async function seedPhone(db: TestDb, organisationId: string, userId: string, createdAt: Date) {
+  await db.insert(pushDevices).values({
+    organisationId,
+    userId,
+    token: 'phone-' + userId,
+    keyHash: 'a'.repeat(64),
+    platform: 'ios',
+    timeZone: 'Asia/Tokyo',
+    createdAt,
+  });
+}
 
 export async function seedInbox(
   db: TestDb,
@@ -17,6 +29,7 @@ export async function seedInbox(
   const sentAt = new Date('2026-01-01T09:00:00Z');
   const openedAt = new Date('2026-01-01T09:15:00Z');
   const later = new Date('2026-01-02T09:00:00Z');
+  await seedPhone(db, organisationId, userId, sentAt);
   const opened = randomUUID();
   const unread = randomUUID();
   await db.insert(notifications).values([
