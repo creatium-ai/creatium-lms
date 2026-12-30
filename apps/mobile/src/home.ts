@@ -1,10 +1,15 @@
-import { companyHome, setupChoice } from './address.ts';
+import { companyHome, companySlug, setupChoice } from './address.ts';
 import { companyBase, type Site } from './company.ts';
 
 export type Home = {
   site: Site | null;
   opened: boolean;
   pending?: string;
+  checking?: string;
+  active?: string;
+  restoring?: boolean;
+  /** Keep the old WebView mounted even when both entries are identical. */
+  slot?: number;
   entry?: string;
   previousEntry?: string;
   attempt?: number;
@@ -20,12 +25,15 @@ function trial(home: Home, entry: string): Home {
   const address = companyHome(entry);
   const previous = (home.opened && home.site) || home.previous;
   const previousEntry = home.opened ? home.entry : home.previousEntry;
+  const slot = (home.slot ?? 0) + Number(home.opened);
   return {
     site: { address },
     opened: false,
     ...(entry !== address && { entry }),
     ...(previous && { previous }),
     ...(previousEntry && { previousEntry }),
+    ...(slot && { slot }),
+    ...(home.active && { active: home.active }),
   };
 }
 
@@ -33,41 +41,108 @@ export function retrySetup(home: Home): Home {
   if (!home.site || home.opened) {
     return home;
   }
-  return { ...trial(home, home.entry ?? home.site.address), attempt: (home.attempt ?? 0) + 1 };
+  const next = home.restoring
+    ? { ...home, failed: false }
+    : trial(home, home.entry ?? home.site.address);
+  return { ...next, attempt: (home.attempt ?? 0) + 1 };
 }
 
-/** Back to the LMS in use before the trial, or to the first screen. */
-export function cancel({ previous, previousEntry }: Home): Home {
-  return previous
-    ? { site: previous, opened: true, ...(previousEntry && { entry: previousEntry }) }
-    : empty;
+function resume({ previous, previousEntry, slot }: Home): Home {
+  if (!previous) {
+    return empty;
+  }
+  return {
+    site: previous,
+    opened: true,
+    ...(previousEntry && { entry: previousEntry }),
+    ...(slot && slot > 1 && { slot: slot - 1 }),
+  };
 }
 
-export function choose(home: Home, address: string | null, work: string | null): Home {
-  if (!address || home.pending) {
-    return home;
+function needsAccountCheck(home: Home, address: string) {
+  return (
+    home.opened &&
+    home.site &&
+    companyBase(companyHome(address)) &&
+    new URL(home.site.address).origin === new URL(address).origin
+  );
+}
+
+/** Both views share the cookie. Reopen the old company before showing its page. */
+export function cancel(home: Home): Home {
+  const old = resume(home);
+  if (!old.site || !home.site) {
+    return old;
   }
-  if (address === (home.previousEntry ?? home.previous?.address)) {
-    return cancel(home);
+  if (!home.active) {
+    // Without the account row we cannot tell which company the old page belongs to.
+    if (needsAccountCheck(old, home.site.address)) {
+      return { ...trial(empty, old.entry ?? old.site.address), slot: (home.slot ?? 0) + 1 };
+    }
+    return old;
   }
-  const choice = setupChoice(home.entry ?? home.site?.address, address, work);
+  const { origin } = new URL(old.site.address);
+  return {
+    ...trial(home, origin + '/' + home.active),
+    entry: origin + '/account/lms/open?address=' + home.active,
+    restoring: true,
+  };
+}
+
+function select(home: Home, address: string, work: string | null, current?: string) {
+  const choice = setupChoice(current, address, work);
   if (choice === 'keep') {
     return home;
   }
   return choice === 'open' ? trial(home, address) : { ...home, pending: address };
 }
 
-export function decide({ pending, ...home }: Home, open: boolean): Home {
-  return open && pending ? trial(home, pending) : home;
+export function choose(home: Home, address: string | null, work: string | null): Home {
+  if (!address || home.pending || home.checking) {
+    return home;
+  }
+  if (address === (home.previousEntry ?? home.previous?.address)) {
+    return cancel(home);
+  }
+  if (needsAccountCheck(home, address)) {
+    return { ...home, checking: address };
+  }
+  return select(home, address, work, home.entry ?? home.site?.address);
 }
 
-function settle({ previous, previousEntry, ...home }: Home): Home {
-  return home.opened || !previous ? home : { ...home, previous, previousEntry };
+export function checked(
+  { checking, ...home }: Home,
+  slug: string | undefined,
+  work: string | null,
+): Home {
+  if (!checking || !home.site) {
+    return home;
+  }
+  const saved = companySlug(new URL(home.site.address).pathname);
+  if (slug && slug === saved && checking === (home.entry ?? home.site.address)) {
+    return home;
+  }
+  return select({ ...home, active: slug }, checking, work);
+}
+
+export function decide({ pending, ...home }: Home, open: boolean): Home {
+  if (open && pending) {
+    return trial(home, pending);
+  }
+  const { active: _active, ...current } = home;
+  return home.opened ? current : home;
+}
+
+function settle({ previous, previousEntry, active, ...home }: Home): Home {
+  return home.opened || !previous ? home : { ...home, previous, previousEntry, active };
 }
 
 function companyTrial(home: Home, next: Site, page: boolean, offline?: boolean): Home {
   if (offline || home.failed) {
     return home;
+  }
+  if (home.restoring) {
+    return page ? resume(home) : home;
   }
   // Only the public look can supply a trial's name. A missing page also has a title.
   const site = page ? home.site : next;

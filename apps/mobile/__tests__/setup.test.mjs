@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { setupAddress as desktop } from '../../../packages/contracts/desktop.mjs';
 import { scanAddress, setupAddress, setupChoice, setupLink } from '../src/address.ts';
 
+const confirm = 'confirm';
 const home = 'https://learn.example:8443/harbor/';
 const invite = (address) => 'yourlms://setup?site=' + encodeURIComponent(address);
 const invalid = [
@@ -146,14 +147,14 @@ test('no malformed or ambiguous invites', () => {
 test('only the built-in origin opens directly, including on first use', () => {
   const work = 'https://learn.example/';
   for (const address of [scanAddress(home), setupLink(invite(home))]) {
-    assert.equal(setupChoice(undefined, address, work), 'confirm');
-    assert.equal(setupChoice(undefined, address, null), 'confirm');
+    assert.equal(setupChoice(undefined, address, work), confirm);
+    assert.equal(setupChoice(undefined, address, null), confirm);
     assert.equal(setupChoice(undefined, address, home + 'more'), 'open');
     assert.equal(setupChoice(home, address, work), 'keep');
   }
   assert.equal(setupChoice(home, work + 'team-1', work), 'open');
   assert.equal(setupChoice(home, null, work), 'keep');
-  assert.equal(setupChoice(home, home + 'more', work), 'confirm');
+  assert.equal(setupChoice(home, home + 'more', work), confirm);
   assert.equal(setupAddress(undefined), null);
   assert.equal(setupAddress('HTTPS://LEARN.EXAMPLE:443'), 'https://learn.example/');
 });
@@ -168,6 +169,7 @@ test('Cancel keeps the current site and Open starts a trial without saving', () 
   assert.deepEqual(decide(pending, true), {
     site: { address },
     opened: false,
+    slot: 1,
     previous: { address: home },
   });
 });

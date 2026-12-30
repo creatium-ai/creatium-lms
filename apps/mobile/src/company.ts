@@ -2,8 +2,10 @@ import { companySlug, setupAddress, webUrl } from './address.ts';
 
 export type Site = { address: string; name?: string; icon?: string | null };
 
+const isText = (value: unknown): value is string => typeof value === 'string';
+
 function cleanName(value: unknown) {
-  if (typeof value !== 'string') {
+  if (!isText(value)) {
     return;
   }
   const name = value.trim();
@@ -28,7 +30,7 @@ export function openingIcon(site: Site) {
 function validIcon(base: string, icon: unknown) {
   const prefix = base + '/icon?v=';
   if (
-    typeof icon === 'string' &&
+    isText(icon) &&
     icon.startsWith(prefix) &&
     /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(icon.slice(prefix.length))
   ) {
@@ -36,14 +38,24 @@ function validIcon(base: string, icon: unknown) {
   }
 }
 
+function displayName(value: unknown, address: string) {
+  if (!isText(value) || /[\p{Cc}\p{Cs}]/u.test(value)) {
+    return;
+  }
+  const name = value.trim();
+  if (name && name.length <= 80) {
+    return cleanName(name) ?? address;
+  }
+}
+
 export function publicLook(site: Site, raw: { name?: unknown; icon?: unknown } | null) {
   const base = companyBase(site.address);
-  const name = cleanName(raw?.name);
+  const name = displayName(raw?.name, site.address);
   if (!base || !name) {
     return site;
   }
   const url = new URL(base);
-  const icon = validIcon(base, typeof raw?.icon === 'string' ? url.origin + raw.icon : undefined);
+  const icon = validIcon(base, isText(raw?.icon) ? url.origin + raw.icon : undefined);
   return { address: site.address, name, icon: raw?.icon === null ? null : (icon ?? site.icon) };
 }
 
@@ -57,7 +69,7 @@ export function restoreSite(json: string | null): Site | null {
     const base = companyBase(address);
     return {
       address,
-      name: cleanName(site.name),
+      name: site.name === address ? address : cleanName(site.name),
       icon: site.icon === null ? null : base && validIcon(base, site.icon),
     };
   } catch {

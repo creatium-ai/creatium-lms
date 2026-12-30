@@ -6,20 +6,40 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import { scanAddress } from '../src/address.ts';
 import { companyBase } from '../src/company.ts';
-import { cancel, choose, decide, empty, retrySetup, update } from '../src/home.ts';
+import { cancel, checked, choose, decide, empty, retrySetup, update } from '../src/home.ts';
 import { lookup } from '../src/look.ts';
 import { verification } from '../src/verify.ts';
 
 const origin = 'https://learn.example';
 const address = origin + '/harbor';
-const entry = address + '/learner';
+const learner = '/learner';
+const entry = address + learner;
 const site = { address };
 const name = 'Evening classes';
-const page = origin + '/learner';
+const page = origin + learner;
 
-test('the scanner points to Phone app on the home page', () => {
+test('the scanner names the button on a computer', () => {
   const scanner = readFileSync(new URL('../src/Scanner.tsx', import.meta.url), 'utf8');
-  assert.match(scanner, /Phone app at the top of the home page/);
+  assert.ok(scanner.includes('Open your LMS on a computer, select Mobile app, and scan the code.'));
+});
+
+test('the package and workflow use the same feature name', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert.match(JSON.parse(read('../package.json')).description, /mobile app/i);
+  assert.match(read('../../../.github/workflows/mobile-test.yml'), /^name: Mobile app\r?$/m);
+});
+
+test('a valid name that looks like a link uses the address and completes setup', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const response = globalThis.Response.json({ name: 'www.example.org', icon: null });
+    return Object.defineProperty(response, 'url', { value: url });
+  });
+  let trial = update(choose(empty, entry, address), site, true);
+  const save = (next) => (trial = update(trial, next));
+  lookup(companyBase(address), () => trial.site, save, assert.fail);
+  await setImmediate();
+  assert.equal(trial.site.name, address);
+  assert.equal(trial.opened, true);
 });
 
 test('a learner scan opens the full URL and saves only the company home', () => {
@@ -32,15 +52,16 @@ test('a learner scan opens the full URL and saves only the company home', () => 
   assert.deepEqual(opened.site, { address, name });
   assert.equal(opened.entry, entry);
   const saved = { site, opened: true };
-  const again = choose(saved, entry, address);
+  const again = checked(choose(saved, entry, address), 'harbor', address);
   assert.equal(again.entry, entry);
-  assert.deepEqual(cancel(again), saved);
+  const back = cancel(again);
+  assert.deepEqual(update(back, back.site, true), saved);
   for (const bad of [
     entry + '/',
     entry + '?x',
     entry + '#',
     address + '//learner',
-    page + '/learner',
+    page + learner,
     address + '/LEARNER',
     address + '/other/learner',
   ]) {
@@ -48,7 +69,7 @@ test('a learner scan opens the full URL and saves only the company home', () => 
   }
 });
 
-async function activeRow(active) {
+async function activeRow(active, done) {
   const check = verification(site);
   let script;
   check.start(page, (value) => (script = value), assert.fail);
@@ -73,13 +94,19 @@ async function activeRow(active) {
   runInNewContext(script, { location, fetch, DOMParser });
   const result = await reply;
   let match;
-  assert.equal(
-    check.answer(result, page, (value) => (match = value)),
-    true,
-  );
+  assert.equal(check.answer(result, page, done ?? ((value) => (match = value))), true);
   assert.equal(check.answer(result, page, assert.fail), false);
   return match;
 }
+
+test('the account row supplies the company to restore after a web switch', async () => {
+  const current = { site, entry, opened: true };
+  const checking = choose(current, entry, address);
+  let trial;
+  await activeRow('learn.example/bay', (_, slug) => (trial = checked(checking, slug, address)));
+  assert.equal(trial.opened, false);
+  assert.equal(cancel(trial).site.address, origin + '/bay');
+});
 
 test('only the active account address confirms a shared learner page', async () => {
   assert.equal(await activeRow('learn.example/harbor'), true);

@@ -42,7 +42,7 @@ async function readBody(response: Response) {
 }
 
 export function useLook(home: Home | undefined, save: (next: Site) => void, fail: () => void) {
-  const { site, entry, attempt } = home ?? {};
+  const { site, entry, slot, attempt } = home ?? {};
   const address = site?.address;
   const latest = useRef(site);
   latest.current = site;
@@ -52,7 +52,7 @@ export function useLook(home: Home | undefined, save: (next: Site) => void, fail
       return;
     }
     return lookup(base, () => latest.current, save, fail);
-  }, [address, entry, attempt]);
+  }, [address, entry, slot, attempt]);
 }
 
 export function lookup(

@@ -1,4 +1,4 @@
-name: Phone app
+name: Mobile app
 on:
   pull_request:
     paths:
