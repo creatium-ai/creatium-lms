@@ -176,9 +176,27 @@ describe('checking a file', () => {
     expect(said(answer)).toEqual({ 2: 'also', 3: 'due_after_end' });
     expect(answer.rows.at(-1)).toMatchObject({ ends: null, notes: ['keeps_end'] });
     // The file has no end for it, so the page has to say which one is meant.
-    expect(answer.rows[0]).toMatchObject({ line: 3, ends: null, endsNow: dayFromNow(10) });
+    expect(answer.rows[0]).toMatchObject({
+      line: 3,
+      ends: null,
+      endsNow: dayFromNow(10),
+      notes: [],
+    });
     expect(answer.rows[1]).not.toHaveProperty('endsNow');
     expect(answer.daysNotUsed).toBe(1);
+  });
+
+  it('says when the end that is in the way of a due date has passed', async () => {
+    const ana = await person('ana@example.test');
+    const ended = dayFromNow(-5);
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    await give(ana, fire, { byHand: false, endsAt: new Date(endOfDay(ended)) });
+
+    const { rows } = await check(csv(`ana@example.test,Fire,${dayFromNow(5)},`));
+
+    expect(rows).toMatchObject([
+      { reason: 'due_after_end', endsNow: ended, notes: ['access_ended'] },
+    ]);
   });
 
   it('has what it assigns in the order of the file, whichever way they have it now', async () => {
