@@ -21,11 +21,12 @@ interface CurriculumSheetProps {
 /** The sheet beside the player: how far the course is, then what is in it. A phone opens it by its heading. */
 export function CurriculumSheet({ value, progress, children }: CurriculumSheetProps): JSX.Element {
   const sheet = useRef<HTMLElement>(null);
+  const lessons = useRef<HTMLDivElement>(null);
   const title = useId();
   const list = useId();
   const [open, setOpen] = useState(false);
-  useCurrentInView(sheet);
   const parts = useLessonParts();
+  useCurrentInView(parts.sheet ? lessons : sheet, !parts.sheet || open);
   const panel = (
     <Sheet ref={sheet} aria-labelledby={title} data-curriculum>
       <Head>
@@ -44,7 +45,7 @@ export function CurriculumSheet({ value, progress, children }: CurriculumSheetPr
           {parts.listIcon ?? <ChevronDownIcon />}
         </More>
       </Head>
-      <Lessons id={list} data-open={open}>
+      <Lessons ref={lessons} id={list} data-open={open}>
         {children}
       </Lessons>
     </Sheet>

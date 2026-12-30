@@ -3,8 +3,9 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectTouchTarget } from '../../../helpers/targets';
-import { MODULE_COURSES } from '../../../mock-api/module-courses';
+import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
 import { MOCK_API_PORT } from '../../../mock-api/personas';
+import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 import { LearnerPage } from '../../../pages/learner-page';
 
 const ALL = 'All lessons';
@@ -58,6 +59,18 @@ test('opens a module, a lesson and the curriculum on a phone', async ({ page, si
   await expect(next).toBeVisible();
   await more.click();
   await expectNoHorizontalOverflow(page);
+});
+
+test('opens a long list at the current lesson without moving the page', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('modules-learner');
+  const learner = new LearnerModulesPage(page);
+  await learner.open(`/courses/${MODULE_COURSES.biggest}/items/${itemId('biggest', 95)}`);
+  await learner.button(ALL).click();
+  await expect(learner.current).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test('reads a written lesson and opens its list at large text sizes', async ({
