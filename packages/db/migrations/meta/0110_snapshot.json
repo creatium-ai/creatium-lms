@@ -1,5 +1,5 @@
 {
-  "id": "84264310-fea5-4771-9159-3932df2fa177",
+  "id": "7b684cf7-4f2f-4247-ab21-794e184a8119",
   "prevId": "c40d4e98-537f-4944-9f0d-e974160b29f6",
   "version": "7",
   "dialect": "postgresql",
@@ -4569,12 +4569,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "upload_attempt_id": {
-          "name": "upload_attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "uploaded_by": {
           "name": "uploaded_by",
           "type": "uuid",
@@ -4680,13 +4674,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "storage_key"
-          ]
-        },
-        "lesson_files_upload_attempt_id_unique": {
-          "name": "lesson_files_upload_attempt_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "upload_attempt_id"
           ]
         },
         "lesson_files_id_organisation_id_unique": {
@@ -14724,6 +14711,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "managers_since": {
+          "name": "managers_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "days_before": {
           "name": "days_before",

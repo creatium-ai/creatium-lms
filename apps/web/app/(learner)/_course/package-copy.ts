@@ -4,7 +4,7 @@ import type { Playable } from './use-course';
 export type CoverNote = 'closed' | 'taken_over' | 'elsewhere' | 'expired' | 'ended' | 'refused';
 
 /** Why a launch did not work, when pressing again may help or somebody else has to. */
-export type LaunchProblem = 'offline' | 'busy' | 'not_set_up' | 'tools_off';
+export type LaunchProblem = 'offline' | 'busy' | 'not_set_up' | 'tools_off' | 'no_key';
 
 export const START_LABEL: Readonly<Record<Playable['state'], string>> = {
   not_started: 'Start the course',
@@ -76,6 +76,8 @@ export const LAUNCH_PROBLEM: Readonly<Record<LaunchProblem, string>> = {
     'This server cannot play this kind of course yet. Tell the person who runs your courses.',
   tools_off:
     'This LMS cannot open a course of an outside tool at the moment. Tell the person who runs it.',
+  /** Only in the preview of a course: a learner's launch needs no key. */
+  no_key: 'Packages can’t be played in the preview until this LMS has an encryption key.',
 };
 
 export const LOADING = 'The course is loading.';

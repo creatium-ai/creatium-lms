@@ -1,0 +1,69 @@
+import { z } from 'zod';
+import { type SecretBox, type SecretOwner } from '../../modules/secrets/secret-box.js';
+
+/** How long a package that was opened in the preview goes on. */
+export const PREVIEW_SECONDS = 2 * 60 * 60;
+
+/** What a pass is good for. One for something else does not open. */
+export type PassUse = 'scorm';
+
+/** Who looks at which package of which lesson. */
+export interface PreviewPass {
+  organisationId: string;
+  userId: string;
+  courseId: string;
+  itemId: string;
+  packageId: string;
+}
+
+const Sealed = z.object({
+  userId: z.guid(),
+  courseId: z.guid(),
+  itemId: z.guid(),
+  packageId: z.guid(),
+  endsAt: z.int(),
+});
+
+const PASS = /^([0-9a-f-]{36})\.([0-9a-f]{16})\.([\w-]{1,1000})$/;
+
+/** The install's key ties a pass to the preview, so nothing else it seals is taken for one. */
+const ownerOf = (organisationId: string, use: PassUse): SecretOwner => ({
+  organisationId,
+  provider: use,
+  secretFor: 'course-preview',
+});
+
+/**
+ * The secret in the address of a package in the preview. Nothing of it is stored: it says all by
+ * itself. The company is in front, as the seal is tied to it, and the rest cannot be read.
+ */
+export function sealPass(
+  box: SecretBox,
+  use: PassUse,
+  { organisationId, ...seen }: PreviewPass,
+  now: number,
+): string {
+  const text = JSON.stringify({ ...seen, endsAt: now + PREVIEW_SECONDS * 1000 });
+  const { sealedKey, sealedWith } = box.seal(text, ownerOf(organisationId, use));
+  return [organisationId, sealedWith, sealedKey].join('.');
+}
+
+/** What a pass says, or undefined for anything that is none, is for another use, or is over. */
+export function openPass(
+  box: SecretBox,
+  use: PassUse,
+  sent: unknown,
+  now: number,
+): PreviewPass | undefined {
+  const [, organisationId, sealedWith, sealedKey] =
+    (typeof sent === 'string' && PASS.exec(sent)) || [];
+  if (organisationId === undefined) {
+    return undefined;
+  }
+  const text = box.open({ sealedKey, sealedWith }, ownerOf(organisationId, use));
+  if (text === undefined) {
+    return undefined;
+  }
+  const { endsAt, ...seen } = Sealed.parse(JSON.parse(text));
+  return now < endsAt ? { organisationId, ...seen } : undefined;
+}

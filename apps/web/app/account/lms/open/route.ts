@@ -1,11 +1,14 @@
 import type { NextRequest } from 'next/server';
 import { LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
+import type { MeResult } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
 import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS, desktopLink } from '../../../_desktop/links';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
 import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
+import { canOpen } from '../../../admin/_menu/access';
+import { entryByKey } from '../../../admin/_menu/menu';
 import { newLmsSetup } from '../../../admin/setup/steps';
 
 /** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
@@ -31,6 +34,15 @@ const learningAt = (asked: URLSearchParams): string | null => {
   return item ? itemPath(course, item) : coursePath(course);
 };
 
+/** If the manager lost access, the API may have answered for another company. */
+function openAnalytics(who: MeResult, companyId: string): Response {
+  if (who.kind !== 'ok' || who.me.organisationId !== companyId) {
+    return sendTo(MY_LMS_PATH);
+  }
+  const analytics = entryByKey('analytics');
+  return enter(who, undefined, canOpen(who.me, analytics) ? () => analytics.path : undefined);
+}
+
 async function openCompany(id: string, asked: URLSearchParams) {
   const who = await whoIn({ open: id });
   if (who.kind === 'signed_out') {
@@ -42,6 +54,9 @@ async function openCompany(id: string, asked: URLSearchParams) {
   const [setup, isNew] = OPEN_SETUP;
   const setupAt = asked.get(setup) === isNew ? newLmsSetup : undefined;
   const learning = learningAt(asked);
+  if (!learning && !asked.has('id') && asked.get('to') === 'analytics') {
+    return openAnalytics(who, id);
+  }
   return learning
     ? enter(who, LEARNER_HOME, undefined, learning)
     : enter(who, wantedHome(Object.fromEntries(asked)), setupAt);

@@ -381,6 +381,9 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/preview/items/:itemId/open': at(
     (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
   ),
+  'GET /courses/:courseId/preview/items/:itemId/page': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
+  ),
   'GET /courses/:courseId/preview/items/:itemId/video': at(
     (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
   ),
@@ -821,7 +824,7 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

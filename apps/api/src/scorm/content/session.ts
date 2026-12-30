@@ -71,7 +71,13 @@ async function attemptOf(db: Database, address: ScormAddress): Promise<string> {
   return attemptId;
 }
 
-const toPage = (session: ScormSession, { maxStateBytes }: ContentSettings) => ({
+type Paged = Pick<
+  ScormSession,
+  'base' | 'settings' | 'learner' | 'launchHref' | 'mayRecord' | 'page' | 'finished'
+>;
+
+/** A session as its page reads it. */
+export const toPage = (session: Paged, { maxStateBytes }: ContentSettings) => ({
   stored: session.base,
   settings: settingsOf(session),
   learner: session.learner,
@@ -95,7 +101,7 @@ export function openSession({ db, settings, atOnce }: SessionOptions): RequestHa
   };
 }
 
-function parseCommit(body: unknown) {
+export function parseCommit(body: unknown) {
   const parsed = CommitBody.safeParse(body);
   if (!parsed.success) {
     throw new ApiError('validation_failed', 'Some of the input is not valid');
