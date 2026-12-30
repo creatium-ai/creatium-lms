@@ -1,12 +1,17 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { companiesMissingReadyCourses, schema } from '@open-lms/db';
+import * as db from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { giveToEveryCompany, startReadyCourses } from '../give.js';
 import { type SampleCourses } from '../settings.js';
 import { readyCourse } from './ready-course.js';
 
-const { courses } = schema;
+vi.mock('@open-lms/db', async (importOriginal) => {
+  const real = await importOriginal<typeof db>();
+  return { ...real, unknownReadyCompanies: vi.fn(real.unknownReadyCompanies) };
+});
+
+const { courses } = db.schema;
 let t: OpenTestDb;
 const log = vi.fn();
 
@@ -94,6 +99,31 @@ it('starts at once, looks again for companies made since, and stops', async () =
   }
   // Let a pass that is still running end before the database closes.
   await vi.waitFor(async () => {
-    expect(await companiesMissingReadyCourses(t.db, [readyCourse('Fire')])).toEqual([]);
+    expect(await db.companiesMissingReadyCourses(t.db, [readyCourse('Fire')])).toEqual([]);
   });
+});
+
+it('keeps committed course installations in the job result when the company check fails', async () => {
+  const [company, blocked] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
+  await t.db.execute(
+    sql.raw(
+      `alter table courses add constraint no_install check (organisation_id <> '${blocked}')`,
+    ),
+  );
+  const set: SampleCourses = [{ ...readyCourse('Fire'), onlyFor: [company, blocked] }];
+  const check = vi.mocked(db.unknownReadyCompanies);
+  check.mockClear();
+  check.mockRejectedValueOnce(new Error('Read failed'));
+  const stop = startReadyCourses(t.db, set, log);
+  try {
+    await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
+  } finally {
+    await stop();
+  }
+
+  expect(await titlesOf(company)).toEqual(['Fire']);
+  expect(await titlesOf(blocked)).toEqual([]);
+  expect(await db.readJobs(t.db)).toMatchObject([
+    { name: 'ready-made-courses', outcome: 'partly', failures: 2 },
+  ]);
 });
