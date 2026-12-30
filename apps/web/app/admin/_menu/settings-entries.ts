@@ -43,6 +43,15 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'What your company is called.',
   },
   {
+    key: 'people-fields',
+    label: 'Fields for people',
+    path: '/admin/settings/people-fields',
+    icon: 'users',
+    permission: 'org.manage',
+    section: 'settings',
+    summary: 'What your company keeps about people besides their name, email, team and role.',
+  },
+  {
     key: 'email',
     label: 'Email',
     path: '/admin/settings/email',
