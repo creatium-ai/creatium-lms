@@ -46,7 +46,7 @@ test('read a book, return to a subchapter and finish the lesson', async ({ page,
 test('a book with many chapters opens with its words in view', async ({ page, signInAs }) => {
   await signInAs('book-learner');
   const chapters = Array.from({ length: 18 }, (_, at) => ({
-    id: `part-${at}`,
+    id: `part${at}`,
     title: `Part ${at + 1}`,
     level: 1 as const,
     content: [

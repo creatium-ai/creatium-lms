@@ -53,7 +53,7 @@ it.each([
   [9, false],
 ])('with %i chapters, opens with the list open: %s', (count, isOpen) => {
   const chapters = Array.from({ length: count }, (_, i) => ({
-    id: `part-${i}`,
+    id: `part${i}`,
     title: `Part ${i + 1}`,
     level: 1 as const,
     content: [],
