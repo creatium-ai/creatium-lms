@@ -6,7 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useNetworkState } from 'expo-network';
 import { cancel, checked, choose, decide, empty, retrySetup, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
-import { restoreSite, type Site } from './company';
+import type { Site } from './company';
+import { lookFailed, rechecked, restoreHome, savedHome } from './saved';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
 import { Learner } from './Learner';
@@ -22,13 +23,8 @@ function forget() {
   void AsyncStorage.removeItem(key).catch(() => Alert.alert('Your LMS could not be forgotten.'));
 }
 
-async function readSite() {
-  const json = await AsyncStorage.getItem(key).catch(() => null);
-  const site = restoreSite(json);
-  if (json !== null && !site) {
-    forget();
-  }
-  return site;
+async function readHome() {
+  return restoreHome(await AsyncStorage.getItem(key).catch(() => null));
 }
 
 function incoming(raw: string | null) {
@@ -43,10 +39,10 @@ function useHome() {
   const [home, setHome] = useState<Home>();
   useEffect(() => {
     let active = true;
-    const ready = Promise.all([readSite(), Linking.getInitialURL().catch(() => null)]).then(
-      ([site, raw]) => {
+    const ready = Promise.all([readHome(), Linking.getInitialURL().catch(() => null)]).then(
+      ([saved, raw]) => {
         if (active) {
-          setHome(choose({ site, opened: !!site }, incoming(raw ?? null), work));
+          setHome(choose(saved, incoming(raw ?? null), work));
         }
       },
     );
@@ -63,10 +59,12 @@ function useHome() {
       sub.remove();
     };
   }, []);
-  const saved = home?.opened && home.site;
+  const saved = savedHome(home);
   useEffect(() => {
-    if (saved) {
-      void AsyncStorage.setItem(key, JSON.stringify(saved)).catch(() => {
+    if (saved === null) {
+      forget();
+    } else if (saved) {
+      void AsyncStorage.setItem(key, saved).catch(() => {
         Alert.alert('Your LMS could not be saved.');
       });
     }
@@ -112,10 +110,14 @@ function useApp() {
   function checkActive(slug?: string) {
     setHome((last) => (last?.checking ? checked(last, slug, work) : last));
   }
-  useLook(offline || home?.restoring ? undefined : home, save, () => {
+  function checkSaved(match: boolean, slug?: string) {
+    setHome((last) => last && rechecked(last, match, slug));
+  }
+  const recheck = home?.recheck ? checkSaved : undefined;
+  useLook(offline || home?.restoring ? undefined : home, save, (missing) => {
     setHome((last) =>
-      last && !last.opened && last.site?.address === site?.address
-        ? { ...last, failed: true }
+      last && last.site?.address === site?.address && last.slot === home?.slot
+        ? lookFailed(last, missing)
         : last,
     );
   });
@@ -126,7 +128,7 @@ function useApp() {
           retry: () => setHome((last) => last && retrySetup(last)),
         }
       : undefined;
-  return { home, setHome, site, offline, save, open, setup, checkActive };
+  return { home, setHome, site, offline, save, open, setup, checkActive, recheck };
 }
 
 function pages(app: ReturnType<typeof useApp>) {
@@ -148,6 +150,7 @@ function pages(app: ReturnType<typeof useApp>) {
             setup={each === site ? setup : undefined}
             under={each !== site}
             checkActive={home?.checking && each === site ? checkActive : undefined}
+            recheck={each === site ? app.recheck : undefined}
             leave={leave}
             save={each === site ? save : () => {}}
             {...{ offline, open }}

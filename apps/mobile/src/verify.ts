@@ -1,4 +1,4 @@
-import { companySlug } from './address.ts';
+import { companySlug, pageSlug } from './address.ts';
 import { pageCompany, type Site } from './company.ts';
 
 // Read the signed-in account in this WebView. Only the active row has aria-current.
@@ -38,7 +38,7 @@ export function verification(site: Site) {
       return;
     }
     const page = new URL(url);
-    if (page.origin !== origin || companySlug(page.pathname)) {
+    if (page.origin !== origin || pageSlug(page.pathname)) {
       done(false);
       return;
     }

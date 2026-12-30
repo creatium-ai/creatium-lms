@@ -8,6 +8,7 @@ import { scanAddress } from '../src/address.ts';
 import { companyBase } from '../src/company.ts';
 import { cancel, checked, choose, decide, empty, retrySetup, update } from '../src/home.ts';
 import { lookup } from '../src/look.ts';
+import { lookFailed, rechecked, restoreHome, savedHome } from '../src/saved.ts';
 import { verification } from '../src/verify.ts';
 
 const origin = 'https://learn.example';
@@ -17,6 +18,15 @@ const entry = address + learner;
 const site = { address };
 const name = 'Evening classes';
 const page = origin + learner;
+const changed = 'learn.example/bay';
+
+const mockFetch = (t, fetch) => t.mock.method(globalThis, 'fetch', fetch);
+
+function lookResponse(url, body = { name }) {
+  assert.equal(url, origin + '/learner-api/companies/harbor/look');
+  const response = body instanceof globalThis.Response ? body : globalThis.Response.json(body);
+  return Object.defineProperty(response, 'url', { value: url });
+}
 
 test('the scanner names the button on a computer', () => {
   const scanner = readFileSync(new URL('../src/Scanner.tsx', import.meta.url), 'utf8');
@@ -30,10 +40,8 @@ test('the package and workflow use the same feature name', () => {
 });
 
 test('a valid name that looks like a link uses the address and completes setup', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const response = globalThis.Response.json({ name: 'www.example.org', icon: null });
-    return Object.defineProperty(response, 'url', { value: url });
-  });
+  const body = { name: 'www.example.org', icon: null };
+  mockFetch(t, async (url) => lookResponse(url, body));
   let trial = update(choose(empty, entry, address), site, true);
   const save = (next) => (trial = update(trial, next));
   lookup(companyBase(address), () => trial.site, save, assert.fail);
@@ -42,15 +50,51 @@ test('a valid name that looks like a link uses the address and completes setup',
   assert.equal(trial.opened, true);
 });
 
-test('a learner scan opens the full URL and saves only the company home', () => {
+function signedOutTrial() {
   const pending = choose(empty, scanAddress(entry), null);
   assert.equal(pending.pending, entry);
-  const trial = decide(pending, true);
+  let trial = decide(pending, true);
   assert.equal(trial.entry, entry);
-  const opened = update(update(trial, site, true), { ...site, name });
-  assert.equal(opened.opened, true);
-  assert.deepEqual(opened.site, { address, name });
-  assert.equal(opened.entry, entry);
+  verification(trial.site).start(trial.entry, assert.fail, (match) => {
+    assert.equal(match, true);
+    trial = update(trial, trial.site, match);
+  });
+  assert.equal(trial.loaded, true);
+  assert.equal(trial.opened, false);
+  return trial;
+}
+
+test('a signed-out learner scan needs the matching sign-in page and public look', async (t) => {
+  let trial = signedOutTrial();
+  mockFetch(t, async (url) => lookResponse(url));
+  const save = (next) => (trial = update(trial, next));
+  lookup(companyBase(trial.site.address), () => trial.site, save, assert.fail);
+  await setImmediate();
+  assert.equal(trial.opened, true);
+  assert.equal(trial.site.name, name);
+  assert.equal(trial.entry, entry);
+});
+
+test('a site that returns HTML for the public look cannot be saved', async (t) => {
+  let trial = signedOutTrial();
+  const headers = { 'content-type': 'text/html' };
+  mockFetch(t, async (url) => lookResponse(url, new globalThis.Response('Sign in', { headers })));
+  const fail = (missing) => (trial = lookFailed(trial, missing));
+  lookup(companyBase(address), () => trial.site, assert.fail, fail);
+  await setImmediate();
+  assert.equal(trial.failed, true);
+  assert.equal(savedHome(trial), undefined);
+});
+
+test('a different company sign-in page cannot confirm a scan', () => {
+  for (const url of [origin + '/bay/learner', 'https://other.example/harbor/learner']) {
+    let accepted;
+    verification(site).start(url, assert.fail, (match) => (accepted = match));
+    assert.equal(accepted, false);
+  }
+});
+
+test('a scan keeps the old home until the new entry opens', () => {
   const saved = { site, opened: true };
   const again = checked(choose(saved, entry, address), 'harbor', address);
   assert.equal(again.entry, entry);
@@ -103,22 +147,34 @@ test('the account row supplies the company to restore after a web switch', async
   const current = { site, entry, opened: true };
   const checking = choose(current, entry, address);
   let trial;
-  await activeRow('learn.example/bay', (_, slug) => (trial = checked(checking, slug, address)));
+  await activeRow(changed, (_, slug) => (trial = checked(checking, slug, address)));
   assert.equal(trial.opened, false);
   assert.equal(cancel(trial).site.address, origin + '/bay');
 });
 
 test('only the active account address confirms a shared learner page', async () => {
   assert.equal(await activeRow('learn.example/harbor'), true);
-  assert.equal(await activeRow('learn.example/bay'), false);
+  assert.equal(await activeRow(changed), false);
   assert.equal(await activeRow('other.example/harbor'), false);
   assert.equal(await activeRow(''), false);
+});
+
+test('only a different active company clears a restored session on a shared page', async () => {
+  const json = JSON.stringify({ address, entry });
+  for (const row of ['learn.example/harbor', changed, 'other.example/harbor', '']) {
+    let home = restoreHome(json);
+    assert.equal(home.opened, true);
+    assert.equal(home.recheck, true);
+    await activeRow(row, (match, slug) => (home = rechecked(home, match, slug)));
+    assert.equal(home.opened, row !== changed);
+    assert.equal(savedHome(home), row === changed ? null : json);
+  }
 });
 
 test('a timeout fails setup and retry needs a fresh lookup and page at the same address', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const base = companyBase(address);
-  const calls = t.mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  const calls = mockFetch(t, () => new Promise(() => {}));
   let trial = update(choose(empty, entry, address), site, true);
   const save = (next) => (trial = update(trial, next));
   const fail = () => (trial = { ...trial, failed: true });
@@ -133,10 +189,7 @@ test('a timeout fails setup and retry needs a fresh lookup and page at the same 
   assert.equal(retry.entry, entry);
   assert.equal(retry.site.address, address);
   trial = retry;
-  calls.mock.mockImplementation(async (url) => {
-    const response = globalThis.Response.json({ name });
-    return Object.defineProperty(response, 'url', { value: url });
-  });
+  calls.mock.mockImplementation(async (url) => lookResponse(url));
   lookup(base, () => trial.site, save, fail);
   await setImmediate();
   assert.equal(calls.mock.callCount(), 2);

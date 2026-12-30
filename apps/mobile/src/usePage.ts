@@ -9,6 +9,7 @@ export type Props = {
   offline: boolean;
   entry?: string;
   setup?: { failed?: boolean; retry: () => void };
+  recheck?: (match: boolean, slug?: string) => void;
   checkActive?: (slug?: string) => void;
   save: (site: Site, page?: boolean) => void;
   /** Opens the way to another LMS. */
@@ -122,7 +123,7 @@ function useCompanyCheck(
 }
 
 export function usePage(props: Props) {
-  const { site, save, setup, checkActive } = props;
+  const { site, save, setup, checkActive, recheck } = props;
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
   const state = useRecovery(props, guard, history);
@@ -144,8 +145,8 @@ export function usePage(props: Props) {
     screen.setTitle(title);
     state.setLoading(false);
     state.setRefreshing(false);
-    if (setup && companyBase(site.address)) {
-      check.start(url, inject, verified);
+    if ((setup || recheck) && companyBase(site.address)) {
+      check.start(url, inject, recheck ?? verified);
       return;
     }
     const name = pageName(site, url, title);
@@ -155,7 +156,7 @@ export function usePage(props: Props) {
     if (checkActive) {
       return check.answer(url, state.current.current, (_, slug) => checkActive(slug));
     }
-    return !!setup && check.answer(url, state.current.current, verified);
+    return !!(setup || recheck) && check.answer(url, state.current.current, recheck ?? verified);
   }
   return { ...state, ...screen, view, history, guard, loaded, answer };
 }

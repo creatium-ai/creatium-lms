@@ -1,4 +1,4 @@
-import { companySlug, setupAddress, webUrl } from './address.ts';
+import { companySlug, learnerEntry, pageSlug, setupAddress, webUrl } from './address.ts';
 
 export type Site = { address: string; name?: string; icon?: string | null };
 
@@ -59,7 +59,7 @@ export function publicLook(site: Site, raw: { name?: unknown; icon?: unknown } |
   return { address: site.address, name, icon: raw?.icon === null ? null : (icon ?? site.icon) };
 }
 
-export function restoreSite(json: string | null): Site | null {
+export function restoreSite(json: string | null): (Site & { entry?: string }) | null {
   try {
     const site = JSON.parse(json ?? 'null');
     const address = setupAddress(site?.address);
@@ -67,7 +67,9 @@ export function restoreSite(json: string | null): Site | null {
       return null;
     }
     const base = companyBase(address);
+    const entry = learnerEntry(address, site.entry);
     return {
+      ...(entry && { entry }),
       address,
       name: site.name === address ? address : cleanName(site.name),
       icon: site.icon === null ? null : base && validIcon(base, site.icon),
@@ -85,7 +87,7 @@ export function pageCompany(site: Site, url: string, active?: string) {
   if (!page || page.origin !== home.origin) {
     return false;
   }
-  return !slug || (companySlug(page.pathname) ?? active) === slug;
+  return !slug || (pageSlug(page.pathname) ?? active) === slug;
 }
 
 export function pageName(site: Site, url: string, title: string) {

@@ -8,6 +8,8 @@ export type Home = {
   checking?: string;
   active?: string;
   restoring?: boolean;
+  recheck?: boolean;
+  discard?: boolean;
   /** Keep the old WebView mounted even when both entries are identical. */
   slot?: number;
   entry?: string;
