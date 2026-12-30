@@ -2,7 +2,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useDesk } from './Desk';
 import { EditorFrame } from './_frame/EditorFrame';
 import type { PackageAsk, Packing } from './packing';
@@ -19,6 +19,10 @@ export interface WritingScreenProps {
   renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
+  /** "Done" saves the course too, with everything that was changed in it. */
+  savesCourse?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -37,7 +41,11 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const editor = usePageEditor(writing, pictures);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
-  const [isClosing, setClosing] = useState(false);
+  const { isClosing, setClosing } = writing;
+  // The lesson may be called after a heading in the words, and it is saved under that name now.
+  useEffect(() => {
+    editor?.setEditable(!isClosing, false);
+  }, [editor, isClosing]);
   const done = async () => {
     setClosing(true);
     const isKept = (await writing.keep(false)) && (await onClose()) !== false;

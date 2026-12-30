@@ -31,6 +31,10 @@ function infer(url: URL): LinkedKind {
 
 /** Give the author a starting name without requesting the web page or copying its query string. */
 function nameOf(url: URL): string {
+  // Such an address holds only the number of the video, or the word "watch".
+  if (isVideo(url.href) && !isVideoFile(url.href)) {
+    return /(?:^|\.)vimeo\.com$/.test(url.hostname) ? 'Vimeo video' : 'YouTube video';
+  }
   const part = url.pathname.split('/').filter(Boolean).at(-1);
   if (!part || /^[0-9]+$/.test(part)) {
     return url.hostname;

@@ -93,6 +93,7 @@ export const AUDIT_ACTIONS = [
   'unit.created',
   'job_role.created',
   'job_role.renamed',
+  'job_role.deleted',
   'job_role.targets_updated',
   'person.job_title_changed',
   'own_field.created',
@@ -144,6 +145,8 @@ export const AUDIT_ACTIONS = [
   'mail_settings.removed',
   'course_emails.changed',
   'reminders.changed',
+  'notification.created',
+  'notification.deleted',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

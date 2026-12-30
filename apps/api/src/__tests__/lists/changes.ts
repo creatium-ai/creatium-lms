@@ -104,6 +104,10 @@ const TARGETS: Changes = {
 
 /** By route and cursor. */
 export const CHANGES: Readonly<Record<string, Changes>> = {
+  '/admin/notifications': {
+    remove: removeFrom('notifications'),
+    ...addTimed('notifications', 'send_at'),
+  },
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
   '/courses': {
@@ -155,6 +159,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
     remove: removePath,
   },
+  '/me/notifications': { remove: removeFrom('notifications') },
   '/me/lesson-search': {
     move: (id, to, company) =>
       sql`update enrolments set created_at = ${ENROLLED[to]} where course_id = ${id}

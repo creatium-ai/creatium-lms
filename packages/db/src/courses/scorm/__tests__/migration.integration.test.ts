@@ -4,8 +4,8 @@ import { expect, it } from 'vitest';
 import { migrationsUpTo, removeMigrationFolders } from '../../../__tests__/migrations-up-to.js';
 import { MIGRATIONS_FOLDER, openTestDb } from '../../../__tests__/test-db.js';
 
-it('adds nullable package rules to a database at 0100', async () => {
-  const t = await openTestDb(migrationsUpTo('0100_background_jobs'));
+it('adds nullable package rules to a database at 0103', async () => {
+  const t = await openTestDb(migrationsUpTo('0103_notifications'));
   const column = async () =>
     (
       await t.db.execute(

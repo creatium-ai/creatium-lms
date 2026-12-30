@@ -698,8 +698,29 @@
     {
       "idx": 101,
       "version": "7",
-      "when": 1798566391347,
-      "tag": "0101_scorm_lesson_order",
+      "when": 1798565526520,
+      "tag": "0101_library_packages",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798573442094,
+      "tag": "0102_lesson_page_versions_organisation",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798597489140,
+      "tag": "0103_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798612188656,
+      "tag": "0104_scorm_lesson_order",
       "breakpoints": true
     }
   ]

@@ -299,6 +299,7 @@ interface Control {
   count?: number;
   dueAt?: string;
   endsAt?: string | null;
+  title?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -369,6 +370,14 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.dueAt = dueAt ?? null)),
+  'set-course-titles': (session, { title }) => {
+    if (!title) {
+      return;
+    }
+    for (const held of session.enrolments) {
+      held.course = { ...held.course, title };
+    }
+  },
   // An admin sets or takes away the day the person's access ends.
   'set-end': (session, { courseId, endsAt }) =>
     session.enrolments

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '../route';
@@ -11,14 +12,14 @@ const logo = () =>
     }),
     { params: Promise.resolve({ company: 'north-1' }) },
   );
-const uploaded = (contentType: string, bytes: Buffer) =>
-  send.mockResolvedValue(
-    Response.json({
-      version: '6f10d36a-beda-42c2-918a-bfb72e460104',
-      data: bytes.toString('base64'),
-      contentType,
-    }),
+const uploaded = (contentType: string, bytes: Buffer, version: string = randomUUID()) =>
+  send.mockImplementation(() =>
+    Promise.resolve(Response.json({ version, data: bytes.toString('base64'), contentType })),
   );
+const webp = (width: number, height: number, background = '#204060') =>
+  sharp({ create: { width, height, channels: 3, background } })
+    .webp()
+    .toBuffer();
 const bytesOf = async (response: Response) => Buffer.from(await response.arrayBuffer());
 
 beforeEach(() => {
@@ -62,6 +63,36 @@ it('answers a logo it cannot turn into a PNG as it was uploaded', async () => {
 });
 
 it('answers not found for a company without a logo', async () => {
+  send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
+  expect((await logo()).status).toBe(404);
+});
+
+it('makes the PNG of a logo once, also for requests at the same moment', async () => {
+  const png = vi.spyOn(sharp.prototype, 'png');
+  const bytes = await webp(60, 20);
+  uploaded('image/webp', bytes, randomUUID());
+  const [first, second] = await Promise.all([logo(), logo()]);
+  const third = await logo();
+  expect(await bytesOf(first)).toEqual(await bytesOf(second));
+  expect(third.headers.get('content-type')).toBe('image/png');
+  expect(png).toHaveBeenCalledTimes(1);
+  uploaded('image/webp', await webp(60, 20, '#806040'));
+  expect(await bytesOf(await logo())).not.toEqual(await bytesOf(third));
+  expect(png).toHaveBeenCalledTimes(2);
+  png.mockRestore();
+});
+
+it('answers a logo larger than the Brand page keeps as it was uploaded', async () => {
+  const bytes = await webp(641, 640);
+  uploaded('image/webp', bytes);
+  const result = await logo();
+  expect(result.headers.get('content-type')).toBe('image/webp');
+  expect(await bytesOf(result)).toEqual(bytes);
+});
+
+it('stops showing a removed logo at once', async () => {
+  uploaded('image/webp', await webp(60, 20));
+  expect((await logo()).status).toBe(200);
   send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
   expect((await logo()).status).toBe(404);
 });

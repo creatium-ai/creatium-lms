@@ -13,7 +13,7 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
-  Title,
+  NewTitle,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -118,11 +118,11 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
   content.kind === 'tool';
 
 const Lesson = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
 });
-const Module = z.strictObject({ title: Title, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
+const Module = z.strictObject({ title: NewTitle, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
 const Modules = z
   .array(Module)
   .max(MAX_COURSE_MODULES)
@@ -142,7 +142,7 @@ export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
     version: z.int().min(1).max(NEWEST_VERSION),
-    title: Title,
+    title: NewTitle,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
     category: Category.nullable(),
