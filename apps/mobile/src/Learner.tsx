@@ -1,13 +1,14 @@
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { useState, type ReactElement } from 'react';
-import { Alert, Linking, Platform, RefreshControl, ScrollView } from 'react-native';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Alert, Linking, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 import { openingIcon } from './company';
-import { destination, failure, nextSource } from './navigation';
+import { destination, failure, nextSource, signInTab } from './navigation';
 import { usePage, type Props } from './usePage';
 import { styles as s } from './tokens';
 import { StatusScreen } from './Screens';
+import { CloseButton } from './CloseButton';
 import { SwitchButton } from './SwitchButton';
 import { switchPlace } from './switch';
 
@@ -38,8 +39,9 @@ function browser(url: string) {
 }
 
 type Page = ReturnType<typeof usePage>;
+type OpenTab = (url: string) => void;
 
-function links(page: Page): WebViewProps {
+function links(page: Page, openTab?: OpenTab): WebViewProps {
   const { guard } = page;
   return {
     onShouldStartLoadWithRequest: ({ url, isTopFrame, mainDocumentURL }) => {
@@ -50,19 +52,21 @@ function links(page: Page): WebViewProps {
       return route === 'inside';
     },
     onOpenWindow: ({ nativeEvent: { targetUrl } }) => {
-      if (destination(guard.origin, targetUrl) === 'inside') {
-        page.setSource((last) => nextSource(last, targetUrl));
-      } else {
+      if (destination(guard.origin, targetUrl) !== 'inside') {
         browser(targetUrl);
+      } else if (openTab && signInTab(targetUrl)) {
+        openTab(targetUrl);
+      } else {
+        page.setSource((last) => nextSource(last, targetUrl));
       }
     },
   };
 }
 
-function events(page: Page): WebViewProps {
+function events(page: Page, openTab?: OpenTab): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
-    ...links(page),
+    ...links(page, openTab),
     onNavigationStateChange: ({ canGoBack, url }) => {
       history.current = canGoBack;
       page.setShown(url);
@@ -106,15 +110,16 @@ function Refresh({ page, children, top }: { page: Page; children: ReactElement; 
   );
 }
 
-export function Learner(props: Props) {
+type LmsProps = Props & { openTab?: OpenTab; corner?: (page: Page) => ReactNode };
+
+function LmsPage({ openTab, corner, ...props }: LmsProps) {
   const page = usePage(props);
-  const { site } = props;
+  const { site, change, leave } = props;
   const [top, setTop] = useState(true);
   const { problem, guard } = page;
-  const place = switchPlace(page.shown, site.address, page.title);
   if (problem) {
     const title = page.offline ? failure(true) : problem.title;
-    return <StatusScreen title={title} retry={page.retry} change={props.change} />;
+    return <StatusScreen title={title} retry={page.retry} leave={leave} change={change} />;
   }
   return (
     <>
@@ -122,7 +127,7 @@ export function Learner(props: Props) {
         <Refresh page={page} top={top}>
           <WebView<object>
             {...settings}
-            {...events(page)}
+            {...events(page, openTab)}
             ref={page.view}
             // The native permission checks compare the top page with this fixed LMS origin.
             source={{ ...page.source, baseUrl: guard.origin }}
@@ -136,10 +141,48 @@ export function Learner(props: Props) {
           />
         </Refresh>
       </SafeAreaView>
-      {top && place && <SwitchButton onPress={props.change} beside={place === 'beside'} />}
+      {top && corner?.(page)}
       {page.loading && (
         <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
       )}
+    </>
+  );
+}
+
+function sameSite(one: string, other: string) {
+  return new URL(one).origin === new URL(other).origin;
+}
+
+/** A sign-in beside the page that asked for it. It closes by itself once the person is in. */
+function SignInTab({ url, offline, close }: { url: string; offline: boolean; close: () => void }) {
+  return (
+    <View style={s.cover} accessibilityViewIsModal>
+      <LmsPage
+        site={{ address: url }}
+        offline={offline}
+        leave={close}
+        save={(_site, _page, shown = '') => {
+          if (shown && !signInTab(shown) && sameSite(shown, url)) {
+            close();
+          }
+        }}
+      />
+      <CloseButton onPress={close} />
+    </View>
+  );
+}
+
+export function Learner(props: Props) {
+  const [tab, setTab] = useState<string>();
+  const { site, change, offline } = props;
+  function corner(page: Page) {
+    const place = switchPlace(page.shown, site.address, page.title);
+    return place && change && <SwitchButton onPress={change} beside={place === 'beside'} />;
+  }
+  return (
+    <>
+      <LmsPage {...props} under={props.under || !!tab} openTab={setTab} corner={corner} />
+      {tab && <SignInTab url={tab} offline={offline} close={() => setTab(undefined)} />}
     </>
   );
 }

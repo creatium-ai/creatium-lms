@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   BackHandler,
   Image,
@@ -10,38 +10,61 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
-import team from '../assets/team.jpg';
+import office from '../assets/office.webp';
+import team from '../assets/team.webp';
 import book from '../assets/icon.png';
-import { crop, styles as s } from './tokens';
+import { photoSize, styles as s } from './tokens';
 import { Scanner } from './Scanner';
 import { SwitchButton } from './SwitchButton';
 
-type Status = { title: string; icon?: string | null; retry?: () => void; change?: () => void };
+/** The office stands very faint behind every screen of the app, as it does on the web. */
+function Ground({ children }: { children: ReactNode }) {
+  return (
+    <View style={s.paper}>
+      <Image source={office} style={s.office} resizeMode="cover" accessible={false} />
+      {children}
+    </View>
+  );
+}
 
-export function StatusScreen({ title, icon, retry, change }: Status) {
+type Status = {
+  title: string;
+  icon?: string | null;
+  retry?: () => void;
+  /** Back to the LMS that is still open under this one. */
+  leave?: () => void;
+  change?: () => void;
+};
+
+export function StatusScreen({ title, icon, retry, leave, change }: Status) {
   const [failed, setFailed] = useState<string>();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
-    <SafeAreaView style={s.cover}>
-      <ScrollView contentContainerStyle={s.page}>
-        <View style={s.center}>
-          <Image
-            style={s.logo}
-            source={remote ? { uri: remote } : book}
-            onError={() => setFailed(remote)}
-          />
-          <Text accessibilityRole="header" style={[s.title, s.centered]}>
-            {title}
-          </Text>
-        </View>
-        {retry && (
-          <View style={s.end}>
-            <Button label="Try again" onPress={retry} />
-          </View>
-        )}
-      </ScrollView>
+    <View style={s.cover}>
+      <Ground>
+        <SafeAreaView style={s.fill}>
+          <ScrollView contentContainerStyle={s.page}>
+            <View style={s.center}>
+              <Image
+                style={s.logo}
+                source={remote ? { uri: remote } : book}
+                onError={() => setFailed(remote)}
+              />
+              <Text accessibilityRole="header" style={[s.title, s.small, s.centered]}>
+                {title}
+              </Text>
+            </View>
+            {retry && (
+              <View style={s.end}>
+                <Button label="Try again" onPress={retry} />
+                {leave && <Button label="Go back" secondary onPress={leave} />}
+              </View>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </Ground>
       {change && <SwitchButton onPress={change} />}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -50,22 +73,24 @@ type Confirm = { address: string; answer: (open: boolean) => void };
 export function ConfirmScreen({ address, answer }: Confirm) {
   return (
     <Modal visible onRequestClose={() => answer(false)}>
-      <SafeAreaView style={s.paper}>
-        <ScrollView contentContainerStyle={s.page}>
-          <View style={s.center}>
-            <Text accessibilityRole="header" style={s.title}>
-              Open this LMS?
-            </Text>
-            <Text selectable style={[s.copy, s.centered]}>
-              {address}
-            </Text>
-          </View>
-          <View style={s.end}>
-            <Button label="Open" onPress={() => answer(true)} />
-            <Button label="Cancel" secondary onPress={() => answer(false)} />
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+      <Ground>
+        <SafeAreaView style={s.fill}>
+          <ScrollView contentContainerStyle={s.page}>
+            <View style={s.center}>
+              <Text accessibilityRole="header" style={[s.title, s.small, s.centered]}>
+                Open this LMS?
+              </Text>
+              <Text selectable style={[s.copy, s.centered]}>
+                {address}
+              </Text>
+            </View>
+            <View style={s.end}>
+              <Button label="Open" onPress={() => answer(true)} />
+              <Button label="Cancel" secondary onPress={() => answer(false)} />
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Ground>
     </Modal>
   );
 }
@@ -89,33 +114,30 @@ export function SwitchScreen({ close, ...find }: Find & { close: () => void }) {
 }
 
 export function FindScreen({ work, open, close }: Find) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [scan, setScan] = useState(false);
+  const photo = photoSize(width, height);
   return (
-    <ScrollView
-      style={s.paper}
-      contentContainerStyle={{ flexGrow: 1 }}
-      contentInsetAdjustmentBehavior="never"
-    >
-      <View style={s.photo}>
-        <Image source={team} style={crop(width)} />
-      </View>
-      <SafeAreaView style={{ flexGrow: 1 }} edges={['bottom', 'left', 'right']}>
-        <View style={s.page}>
-          <Text accessibilityRole="header" style={s.title}>
-            {close ? 'Switch LMS' : 'Find your LMS'}
-          </Text>
-          <Text style={s.copy}>
-            Scan the code from your company, or open the link they gave you.
-          </Text>
-          <View style={s.end}>
-            <Button label="Scan the code" scan onPress={() => setScan(true)} />
-            {work && <Button label="Use my work email" secondary onPress={() => open(work)} />}
-            {close && <Button label="Cancel" secondary onPress={close} />}
+    <Ground>
+      <ScrollView contentContainerStyle={s.grow} contentInsetAdjustmentBehavior="never">
+        <Image source={team} style={[s.photo, photo]} resizeMode="cover" accessible={false} />
+        <SafeAreaView style={s.grow} edges={['bottom', 'left', 'right']}>
+          <View style={[s.page, { paddingTop: photo.height * 0.96 }]}>
+            <View style={s.low}>
+              <Text accessibilityRole="header" style={s.title}>
+                {close ? 'Switch LMS' : 'Find your LMS'}
+              </Text>
+              <Text style={s.copy}>Scan the code in your LMS, or open the link they gave you.</Text>
+            </View>
+            <View style={s.end}>
+              <Button label="Scan the code" scan onPress={() => setScan(true)} />
+              {work && <Button label="Use my work email" secondary onPress={() => open(work)} />}
+              {close && <Button label="Cancel" secondary onPress={close} />}
+            </View>
           </View>
-        </View>
-      </SafeAreaView>
+        </SafeAreaView>
+      </ScrollView>
       {scan && <Scanner open={open} close={() => setScan(false)} />}
-    </ScrollView>
+    </Ground>
   );
 }

@@ -1,15 +1,16 @@
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useNetworkState } from 'expo-network';
-import { choose, decide, empty, update, type Home } from './home';
+import { cancel, choose, decide, empty, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
 import { Learner } from './Learner';
+import { styles as s } from './tokens';
 
 const key = 'lms.home';
 type Open = (address: string) => void;
@@ -80,17 +81,21 @@ function useOffline() {
 
 /** The LMS in use, with the way to another one over it. The one in use stays until another opens. */
 function Current(props: Omit<ComponentProps<typeof Learner>, 'change'> & { open: Open }) {
-  const { open, ...learner } = props;
+  const { open, under, ...learner } = props;
   const [switching, setSwitching] = useState(false);
   function choose(address: string) {
     setSwitching(false);
     open(address);
   }
   return (
-    <>
-      <Learner {...learner} change={() => setSwitching(true)} />
+    <View
+      style={s.fill}
+      accessibilityElementsHidden={under}
+      importantForAccessibility={under ? 'no-hide-descendants' : 'auto'}
+    >
+      <Learner {...learner} under={under || switching} change={() => setSwitching(true)} />
       {switching && <SwitchScreen work={work} open={choose} close={() => setSwitching(false)} />}
-    </>
+    </View>
   );
 }
 
@@ -98,7 +103,7 @@ export function App() {
   const { home, setHome } = useHome();
   const site = home?.site;
   const offline = useOffline();
-  function save(next: Site, page = false) {
+  function save(next: Site, page: string | boolean = false) {
     setHome((last) => last && update(last, next, page, offline));
   }
   function open(address: string) {
@@ -109,7 +114,20 @@ export function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
-      {site && <Current key={site.address} site={site} offline={offline} save={save} open={open} />}
+      {/* The LMS in use stays as it is under a new one, until that one opens. */}
+      {[home?.previous, site].map(
+        (each) =>
+          each && (
+            <View key={each.address} style={s.layer}>
+              <Current
+                site={each}
+                under={each !== site}
+                leave={home?.previous && (() => setHome((last) => last && cancel(last)))}
+                {...{ offline, save, open }}
+              />
+            </View>
+          ),
+      )}
       {home?.pending && (
         <ConfirmScreen
           address={home.pending}

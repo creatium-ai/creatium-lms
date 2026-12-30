@@ -1,4 +1,4 @@
-import { webUrl } from './address.ts';
+import { companySlug, webUrl } from './address.ts';
 
 export type Route = 'inside' | 'browser' | 'blocked';
 
@@ -130,6 +130,12 @@ export function retryUrl(
   const target = failed || current;
   const url = webUrl(target);
   return url?.origin === guard.origin && !url.pathname.startsWith('/auth/') ? target : home;
+}
+
+/** A sign-in asked for in a new tab. The page that asked keeps what is not saved yet. */
+export function signInTab(value: string) {
+  const path = webUrl(value)?.pathname ?? '';
+  return /^\/(?:auth|sign-in)(?:\/|$)/.test(path) || !!companySlug(path);
 }
 
 export type Source = { uri: string; method?: 'GET' };

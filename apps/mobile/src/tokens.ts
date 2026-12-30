@@ -1,20 +1,22 @@
 import { StyleSheet } from 'react-native';
 
 // Desktop background/tokens.css imports desktop/tokens.css. The title,
-// photo crop and logo measurements come from the phone drawing.
+// photos, spacing and logo measurements come from the phone drawing.
 export const colors = {
   paper: '#FDFBF7',
   home: '#FDF6EC',
+  heading: '#10454B',
   text: '#1A1D1C',
-  secondary: '#5B605E',
+  secondary: '#4F5452',
+  gold: '#F3D28B',
+  night: '#0B2529',
   action: '#10515A',
   pressed: '#0B3E45',
-  border: '#E4DED2',
+  border: 'rgba(16, 69, 75, 0.14)',
   white: '#FFFFFF',
 };
-const space = { xs: 8, lg: 24, gap: 10, brand: 14 };
-const body = { fontSize: 15, lineHeight: 21.75, letterSpacing: -0.15 };
-const photoHeight = 300;
+export const space = { md: 12, lg: 24, brand: 20 };
+const body = { fontSize: 17, lineHeight: 25, letterSpacing: -0.17 };
 const icon = 20;
 const stroke = (1.8 * icon) / 24;
 const edge = icon / 6;
@@ -25,43 +27,54 @@ const corner = {
   position: 'absolute',
 } as const;
 
-export function crop(width: number) {
-  const scaled = width * 2.1;
-  const height = (scaled * 733) / 1100;
-  return { width: scaled, height, top: (photoHeight - height) * 0.6 };
+/** The photo of the first screen, as high as the phone leaves room for. */
+export function photoSize(width: number, height: number) {
+  const tall = Math.min((width * 4) / 3, height * 0.6);
+  return { width, height: tall };
 }
 
 export const styles = StyleSheet.create({
   fill: { flex: 1 },
+  grow: { flexGrow: 1 },
   paper: { flex: 1, backgroundColor: colors.paper },
   home: { flex: 1, backgroundColor: colors.home },
   cover: { ...StyleSheet.absoluteFill, backgroundColor: colors.paper },
-  footer: { padding: space.lg },
+
+  layer: { ...StyleSheet.absoluteFill },
+  office: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   page: { flexGrow: 1, padding: space.lg },
   center: { alignItems: 'center', marginVertical: 'auto', gap: space.brand },
-  logo: { width: 72, height: 72, borderRadius: 18 },
+  logo: { width: 88, height: 88, borderRadius: 22 },
   title: {
-    fontSize: 26,
-    lineHeight: 31.2,
-    letterSpacing: -0.78,
+    fontSize: 36,
+    lineHeight: 41,
+    letterSpacing: -1.4,
     fontWeight: '500',
-    color: colors.text,
+    color: colors.heading,
   },
+  small: { fontSize: 28, lineHeight: 34, letterSpacing: -0.84 },
   centered: { textAlign: 'center' },
-  copy: { ...body, color: colors.secondary, marginTop: space.xs },
-  photo: { height: photoHeight, overflow: 'hidden', alignItems: 'flex-end' },
-  end: { marginTop: 'auto', gap: space.gap },
+  copy: { ...body, color: colors.secondary, marginTop: space.md },
+  photo: { position: 'absolute', top: 0 },
+  low: { marginTop: 'auto' },
+  end: { marginTop: space.lg + space.md, gap: space.md },
   button: {
-    height: 48,
+    minHeight: 54,
     borderRadius: 12,
     backgroundColor: colors.action,
+    backgroundImage: 'linear-gradient(180deg, #1C636B, #10454B)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.gap,
+    gap: space.md,
   },
-  secondary: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
-  pressed: { backgroundColor: colors.pressed },
+  secondary: {
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    backgroundImage: 'none',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pressed: { backgroundColor: colors.pressed, backgroundImage: 'none' },
   label: { ...body, fontWeight: '500', color: colors.paper },
   alt: { color: colors.action },
   switch: {

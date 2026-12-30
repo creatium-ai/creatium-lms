@@ -2,25 +2,36 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
 import { navigation, back, failure, retryUrl, type Source } from './navigation';
-import { type Site, pageName } from './company';
+import { type Site, pageCompany, pageName } from './company';
 export type Props = {
   site: Site;
   offline: boolean;
-  save: (site: Site, page?: boolean) => void;
+  /** `page` says which company the loaded page belongs to. */
+  save: (site: Site, page?: string | boolean, url?: string) => void;
   /** Opens the way to another LMS. */
-  change: () => void;
+  change?: () => void;
+  /** Back to where the person came from. */
+  leave?: () => void;
+  /** Another page is over this one. */
+  under?: boolean;
 };
 type Problem = { url: string; title: string };
 
-function useHistory() {
+function useHistory({ leave, under }: Pick<Props, 'leave' | 'under'>) {
   const view = useRef<WebView<object>>(null);
   const history = useRef(false);
+  const out = useRef(leave);
+  out.current = leave;
   useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () =>
-      back(view.current !== null && history.current, () => view.current?.goBack()),
-    );
+    if (under) {
+      return;
+    }
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      const went = back(view.current !== null && history.current, () => view.current?.goBack());
+      return went || back(!!out.current, () => out.current?.());
+    });
     return () => listener.remove();
-  }, []);
+  }, [under]);
   return { view, history };
 }
 
@@ -47,8 +58,8 @@ function useShown(address: string) {
   return { shown, setShown, title, setTitle };
 }
 
-export function usePage({ site, save, offline }: Props) {
-  const { view, history } = useHistory();
+export function usePage({ site, save, offline, leave, under }: Props) {
+  const { view, history } = useHistory({ leave, under });
   const [guard] = useState(() => navigation(site.address));
   const current = useRef(site.address);
   const [source, setSource] = useState<Source>({ uri: site.address });
@@ -81,7 +92,8 @@ export function usePage({ site, save, offline }: Props) {
     setLoading(false);
     setRefreshing(false);
     const name = pageName(site, url, title);
-    save(!site.name && name ? { address: site.address, name } : { address: site.address }, true);
+    const next = !site.name && name ? { address: site.address, name } : { address: site.address };
+    save(next, pageCompany(site, url, title), url);
   }
   const state = { view, history, guard, current, source, setSource, loading, problem };
   return { ...state, ...screen, refreshing, setRefreshing, fail, retry, loaded, offline };

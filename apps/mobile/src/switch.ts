@@ -14,10 +14,12 @@ export function switchPlace(
   if (page.origin !== site.origin || /^\/(?:auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)) {
     return 'corner';
   }
-  // A company's own address is its sign-in page until someone signs in.
-  if (/^Sign (?:in|up)\b/.test(title)) {
+  // A company's own address is its sign-in page until someone signs in, and /admin has one too.
+  if (/^(?:Sign (?:in|up)|You are signed out)\b/.test(title)) {
     return 'corner';
   }
   const path = page.pathname.replace(/\/$/, '');
-  return ['', '/learner', site.pathname.replace(/\/$/, '')].includes(path) ? 'beside' : undefined;
+  return ['', '/admin', '/learner', site.pathname.replace(/\/$/, '')].includes(path)
+    ? 'beside'
+    : undefined;
 }

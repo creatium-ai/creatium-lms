@@ -1,4 +1,4 @@
-declare module '*.jpg' {
+declare module '*.webp' {
   const id: number;
   export default id;
 }

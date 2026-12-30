@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Modal, View } from 'react-native';
+import { Alert, Linking, Modal, Text, View } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from './Button';
+import { StatusBar } from 'expo-status-bar';
+import { CloseButton } from './CloseButton';
 import { scanAddress } from './address';
+import { camera as c } from './camera-styles';
 import { styles as s } from './tokens';
 
 type Props = { open: (address: string) => void; close: () => void };
@@ -68,12 +69,31 @@ function useScan({ open, close }: Props) {
   return scanned;
 }
 
+/** The words and the frame over the camera. */
+function Aim() {
+  return (
+    <View style={c.over} pointerEvents="none">
+      <Text accessibilityRole="header" style={[s.title, s.small, c.light]}>
+        Scan the code
+      </Text>
+      <View style={c.frame}>
+        <View style={c.frameTl} />
+        <View style={c.frameTr} />
+        <View style={c.frameBl} />
+        <View style={c.frameBr} />
+      </View>
+      <Text style={[s.copy, c.light]}>Press Phone app at the top of your LMS on a computer.</Text>
+    </View>
+  );
+}
+
 export function Scanner({ open, close }: Props) {
   const ready = useCamera(close);
   const scanned = useScan({ open, close });
   return (
-    <Modal visible onRequestClose={close}>
-      <SafeAreaView style={s.paper}>
+    <Modal visible onRequestClose={close} statusBarTranslucent>
+      <View style={c.night}>
+        <StatusBar style="light" />
         {ready && (
           <CameraView
             style={s.fill}
@@ -85,12 +105,9 @@ export function Scanner({ open, close }: Props) {
             }}
           />
         )}
-        <View style={s.footer}>
-          <View style={s.end}>
-            <Button label="Cancel" onPress={close} />
-          </View>
-        </View>
-      </SafeAreaView>
+        <Aim />
+        <CloseButton onPress={close} dark />
+      </View>
     </Modal>
   );
 }

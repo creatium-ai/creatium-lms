@@ -153,7 +153,11 @@ test('Cancel keeps the current site and Open starts a trial without saving', () 
   assert.equal(pending.pending, address);
   assert.equal(pending.site, initial.site);
   assert.deepEqual(decide(pending, false), initial);
-  assert.deepEqual(decide(pending, true), { site: { address }, opened: false });
+  assert.deepEqual(decide(pending, true), {
+    site: { address },
+    opened: false,
+    previous: { address: home },
+  });
 });
 
 test('only a page load ends first-use recovery, even if branding arrives first', () => {
@@ -169,7 +173,7 @@ test('only a page load ends first-use recovery, even if branding arrives first',
 
 test('setup and recovery use the phone copy and show the full address before opening', () => {
   const ui = readFileSync(new URL('../src/Screens.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /Scan the code from your company, or open the link they gave you[.]/);
+  assert.match(ui, /Scan the code in your LMS, or open the link they gave you[.]/);
   assert.doesNotMatch(ui, /invite/i);
   assert.match(ui, /Open this LMS[?]/);
   assert.match(ui, /[{]address[}]/);

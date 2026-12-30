@@ -62,6 +62,10 @@ test('invalid cache entries, arbitrary image URLs and unsafe names are discarded
   }
 });
 
+test('a company may have an at sign in its name', () => {
+  assert.equal(publicLook(site, { name: 'Learn@Work' }).name, 'Learn@Work');
+});
+
 test('only same-origin learner titles can fill in a missing name', () => {
   const title = 'Courses · ' + name;
   assert.equal(pageName(site, origin + '/courses', title), name);

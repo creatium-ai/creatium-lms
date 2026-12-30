@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { back, destination, failure, navigation, nextSource, retryUrl } from '../src/navigation.ts';
+import {
+  back,
+  destination,
+  failure,
+  navigation,
+  nextSource,
+  retryUrl,
+  signInTab,
+} from '../src/navigation.ts';
 
 const origin = 'https://learn.example';
 const home = origin + '/harbor';
@@ -193,4 +201,13 @@ test('retry keeps the full failed page and cannot promote an outside URL', () =>
   assert.equal(failure(false, -1009), 'You’re offline');
   assert.equal(failure(false, -2), 'This page could not be opened');
   assert.equal(failure(false), 'This page could not be opened');
+});
+
+test('a sign-in asked for in a new tab keeps the page with the unsaved result', () => {
+  for (const path of ['/auth/sign-in?from=/learner', '/sign-in', '/harbor?from=/learner']) {
+    assert.equal(signInTab('https://learn.example' + path), true);
+  }
+  for (const path of ['/learner', '/learner-api/files/1', '/learner/courses/1']) {
+    assert.equal(signInTab('https://learn.example' + path), false);
+  }
 });

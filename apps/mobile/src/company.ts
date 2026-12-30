@@ -7,7 +7,7 @@ function cleanName(value: unknown) {
     return;
   }
   const name = value.trim();
-  if (name && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|:\/\/|^www\.|@/iu.test(name)) {
+  if (name && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|:\/\/|^www\.|\S@\S+\.\S/iu.test(name)) {
     return [...name].slice(0, 60).join('').trimEnd();
   }
 }
@@ -63,6 +63,16 @@ export function restoreSite(json: string | null): Site | null {
   } catch {
     return null;
   }
+}
+
+/** Which company a loaded page belongs to: true on the company's own address, else the name in its title. */
+export function pageCompany(site: Site, url: string, title: string): string | boolean {
+  const slug = companySlug(new URL(site.address).pathname);
+  const page = webUrl(url);
+  if (!slug || (page && companySlug(page.pathname) === slug)) {
+    return true;
+  }
+  return pageName(site, url, title) ?? false;
 }
 
 export function pageName(site: Site, url: string, title: string) {
