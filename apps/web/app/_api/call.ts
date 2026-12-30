@@ -22,6 +22,8 @@ export interface ApiFailure {
   paths?: string[];
   /** The line of an uploaded file it is about, when it said. */
   line?: number;
+  /** The column of it, in the same way. */
+  column?: number;
   lmsLimit?: 'full' | 'account_limit';
   /** Only for `course_circle`: the titles of the courses, in the order of the circle. */
   circle?: string[];

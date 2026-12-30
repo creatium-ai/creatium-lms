@@ -1,4 +1,4 @@
-import { LEARNER_HOME } from '../_ui/routes';
+import { INBOX_PATH, LEARNER_HOME } from '../_ui/routes';
 import type { Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
@@ -15,10 +15,11 @@ export const NAVIGATION: readonly MenuItem[] = [
   { section: 'progress', label: 'Progress', href: '/analytics' },
 ];
 
+const SUBPAGE = 'true';
 export interface OpenSection {
   section: Section;
   /** For `aria-current`: the page itself, or `true` for a page opened from that menu item. */
-  current: 'page' | 'true';
+  current: 'page' | typeof SUBPAGE;
 }
 
 /**
@@ -29,11 +30,14 @@ export function openSection(
   pathname: string,
   menu: readonly MenuItem[] = NAVIGATION,
 ): OpenSection | null {
+  if (pathname === INBOX_PATH) {
+    return null;
+  }
   if (pathname.startsWith('/skills/')) {
-    return { section: 'home', current: 'true' };
+    return { section: 'home', current: SUBPAGE };
   }
   const found = menu.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
   return found
-    ? { section: found.section, current: found.href === pathname ? 'page' : 'true' }
+    ? { section: found.section, current: found.href === pathname ? 'page' : SUBPAGE }
     : null;
 }

@@ -79,6 +79,19 @@ test('a wide logo leaves the small square of the admin menu to the tab icon', as
   });
 });
 
+test('the ways to change a logo of your own can be read', async ({ page, signInAs }) => {
+  await signInAs('it-admin');
+  await page.goto('/admin/brand');
+  await pickLogo(page, { ...SHAPES.wide, color: BLUE });
+  await page.getByRole('button', { name: 'Change Logo' }).click();
+  const popup = page.getByRole('dialog', { name: 'Logo' });
+  // This also checks the contrast of what is in sight.
+  await atEverySize(page, async () => {
+    await expect(popup.getByRole('button', { name: 'Upload a logo' })).toBeVisible();
+    await expect(popup.getByRole('button', { name: /^Reset: / })).toBeVisible();
+  });
+});
+
 /** The size a logo is drawn at, without a tile round it or the space that keeps its shape. */
 const drawnSize = (logo: Locator) =>
   logo.evaluate((image: HTMLImageElement) => {

@@ -1,6 +1,6 @@
 import { IMPORT_LIMITS, NewPersonBody, textOfCell, type ImportReason } from '@open-lms/contracts';
-import { sameText, type OwnFieldRow } from '@open-lms/db';
-import { readTable, type Columns } from './columns.js';
+import { type OwnFieldRow } from '@open-lms/db';
+import { givenNames, readTable, type Columns } from './columns.js';
 import { decodeFile, type Encoding } from './decode.js';
 import { fileFault } from './fault.js';
 
@@ -22,7 +22,7 @@ const COLUMNS: Columns<Column> = {
 // Every name above is reserved, so no field of the company can take the place of one.
 const columnsWith = (fields: readonly OwnFieldRow[]): Columns<string> => ({
   ...COLUMNS,
-  given: new Map(fields.map(({ name }) => [sameText(name), name])),
+  given: givenNames(fields.map(({ name }) => name)),
 });
 
 /** One person of the file: the cells as typed, and what could be read from them alone. */

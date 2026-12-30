@@ -14,11 +14,15 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('finding a course to give', () => {
   it('searches all courses, drafts too, and says where the list goes on', async () => {
-    vi.mocked(fetchCourses).mockResolvedValue(found([aCourse({ published: false })], 'more'));
+    const course = aCourse({ published: false });
+    const next = 'more';
+    vi.mocked(fetchCourses).mockResolvedValue(found([course], next));
     expect(await findCourses('price', null)).toEqual({
       kind: 'found',
-      items: [{ id: COURSE_ID, title: aCourse().title, published: false }],
-      next: 'more',
+      items: [
+        { id: COURSE_ID, title: course.title, published: false, createdAt: course.createdAt },
+      ],
+      next,
     });
     expect(fetchCourses).toHaveBeenCalledWith('search=price&limit=20');
   });
