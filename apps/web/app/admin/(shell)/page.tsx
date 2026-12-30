@@ -1,5 +1,7 @@
 import { loadBrand } from '../../_api/brand';
 import type { Me } from '../../_api/me';
+import { PhoneCode } from '../../_phone/Code';
+import { phoneHome } from '../../_phone/home';
 import { learnersLink } from '../../_lms/learners-link';
 import { forLms } from '../../_lms/page-param';
 import { adminPage, adminTitle } from '../_guard/admin-page';
@@ -40,11 +42,12 @@ export default adminPage('overview', async ({ me, name }) => {
   const activity = recentActivityFor(me);
   // Like recent activity, an optional notice must never hold up the rest of Home.
   const setup = me.permissions.includes('platform.manage') ? { needed: needsSetup() } : null;
-  const [courses, { adminHome }, takesPackages, link] = await Promise.all([
+  const [courses, { adminHome }, takesPackages, link, phone] = await Promise.all([
     coursesFor(me),
     loadBrand(),
     me.permissions.includes(MANAGE_COURSES) ? loadTakesPackages() : true,
     givesTheLink(me) ? learnersLink() : null,
+    givesTheLink(me) ? phoneHome() : null,
   ]);
   return (
     <PackagesStatus takesPackages={takesPackages}>
@@ -55,6 +58,7 @@ export default adminPage('overview', async ({ me, name }) => {
         activity={activity}
         setup={setup}
         learnersLink={link}
+        phoneCode={phone && <PhoneCode address={phone} />}
         photo={adminHome && forLms(adminHome, me.organisationId)}
         canChangePhoto={me.permissions.includes('org.manage')}
       />

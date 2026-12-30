@@ -87,6 +87,7 @@ export interface HomeBannerProps {
   lead: string;
   action: ReactNode;
   learnersLink?: string | null;
+  phoneCode?: ReactNode;
   /** The organisation's own picture. Null: the standard one. */
   photo?: string | null;
   /** Whether this person may change it. */
@@ -124,7 +125,9 @@ export function HomeBanner(props: HomeBannerProps): JSX.Element {
           </Corner>
         ) : null}
       </Band>
-      {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
+      {props.learnersLink ? (
+        <LearnersLink link={props.learnersLink} phoneCode={props.phoneCode} />
+      ) : null}
       <Problem role="alert" hidden={problem === null}>
         {problem === null ? null : <Notice tone="warning">{problem}</Notice>}
       </Problem>

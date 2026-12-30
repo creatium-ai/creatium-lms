@@ -7,6 +7,7 @@ import { classify, type Device } from './device';
 import { Download, NotConfigured } from './Download';
 import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS } from './links';
 import { canEmailLink } from './mail';
+import { PhoneCard } from './PhoneCard';
 import { Preview } from './Preview';
 import { release } from './release';
 import { testApp } from './staging';
@@ -33,10 +34,12 @@ async function offerEmail(device: Device, admin: boolean) {
   return (device === 'phone' || device === 'mac') && (await canEmailLink(admin).catch(() => false));
 }
 
+const phoneCode = (address: string | null) => address && <PhoneCard address={address} />;
+
 export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
-    return admin ? <NotConfigured /> : notFound();
+    return admin ? <NotConfigured>{phoneCode(await desktopHome(id))}</NotConfigured> : notFound();
   }
   const brand = await loadBrand();
   if (brand.isUnread) {
@@ -59,6 +62,7 @@ export async function desktopPage(admin: boolean, id: string) {
       admin={admin}
       visible={!!brand.desktopApp}
       canEmail={email}
+      code={phoneCode(address)}
     >
       <Preview name={brand.name} />
     </Download>
