@@ -23,7 +23,7 @@ import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
-import { seedPeople } from './people-data.ts';
+import { newAdmin, seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
 import {
@@ -156,7 +156,8 @@ function stateFor(token: string): State {
   if (known) {
     return known;
   }
-  const people = seedPeople();
+  const isNew = callerOf(token) === PEOPLE['new-admin'];
+  const people = [...seedPeople(), ...(isNew ? [newAdmin()] : [])];
   const fresh: State = {
     people,
     groups: seedGroups(people),

@@ -111,7 +111,7 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
   };
 }
 
-function itemActions({ draft, act, tell, ask, close }: Desk) {
+function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   const removeItem = (item: DraftItem) => {
     const home = draft.find(({ key }) => key === placeOf(draft, item.key)?.moduleKey);
     const focus = menuOf(neighbour(home?.items ?? [], item.key, home?.key ?? ''));
@@ -124,6 +124,9 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       const change = { do: 'add_item', home, item } as const;
       act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
+    /** Without a word about it: whoever types the name sees it. */
+    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
+      apply({ do: 'change_item', home: { key, title }, item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its file went in with the upload, so it is in the draft already. */
@@ -165,9 +168,10 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       // One that is not there yet is added by this too.
       apply({ do: 'change_item', home: { key: moduleKey, title }, item });
     },
-    stopWriting: (key: string, moduleKey: string) => {
-      const item = itemAt(draft, key);
-      tell(item ? SAID.changed(item.title) : '', menuOf(item ? key : moduleKey));
+    /** `title`: of the lesson, if there is one by now. */
+    stopWriting: (key: string, moduleKey: string, title?: string) => {
+      const isThere = title !== undefined;
+      tell(isThere ? SAID.changed(title) : '', menuOf(isThere ? key : moduleKey));
       close();
     },
   };

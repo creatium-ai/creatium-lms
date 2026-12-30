@@ -91,7 +91,7 @@ describe('My courses', () => {
     showFinished();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 
@@ -127,7 +127,7 @@ describe('a finished course with a lesson added since', () => {
   it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
     show(list([course(1, 'First'), course(2, SECOND, grown)]));
     expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
-    expect(row(SECOND).textContent).toContain('Completed 5 Dec 2026');
+    expect(row(SECOND).textContent).toContain('Completed Dec 5, 2026');
     showFinished();
     expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
   });

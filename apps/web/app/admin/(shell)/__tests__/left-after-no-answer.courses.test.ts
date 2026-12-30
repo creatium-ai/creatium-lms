@@ -10,6 +10,7 @@ import { useChangeDue } from '../courses/_due/useChangeDue';
 import { useDates, type DatesAsked } from '../courses/_learners/useDates';
 import { useItemChanges } from '../courses/_library/change/useItemChanges';
 import type { LibraryCard, LibraryView } from '../courses/_library/load';
+import { useSaveMark, type SaveMarkProps } from '../courses/_mark/useSaveMark';
 import { useChangeTool } from '../courses/_tool/useChangeTool';
 
 const { answer, describeBackAfterNoAnswer, router, screenOf } = await vi.hoisted(
@@ -41,6 +42,11 @@ const DUE: ChangeDueProps = {
 const DATES: DatesAsked = {
   ...{ due: { kind: 'none' }, endsAt: '2099-01-01T00:00:00.000Z', ...closing },
   send: answer as DatesAsked['send'],
+};
+
+const MARK: SaveMarkProps = {
+  ...{ name: 'Grace Mbeki', now: null, onMarked: vi.fn() },
+  send: answer as SaveMarkProps['send'],
 };
 
 describeBackAfterNoAnswer([
@@ -97,5 +103,11 @@ describeBackAfterNoAnswer([
     () => useDates(DATES),
     (now) => now.save(),
     { ...FORBIDDEN, first: (now) => now.change({ end: { on: false, date: '' } }) },
+  ),
+  screenOf(
+    'a learner who is marked as complete',
+    () => useSaveMark(MARK),
+    (now) => now.save({ day: '2026-12-01', reason: 'On site' }),
+    { refused: { kind: 'to_come' } },
   ),
 ]);

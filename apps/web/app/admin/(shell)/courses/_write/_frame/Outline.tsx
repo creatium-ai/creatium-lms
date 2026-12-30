@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { Button } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
+import { keepBelowBar } from '../below-bar';
 import * as S from './outline-styles';
 
 type Entry = { title: string; at: number; small: boolean };
@@ -36,6 +37,7 @@ interface Props {
 export function Outline({ editor, onClose, reveal }: Props): JSX.Element {
   const headings = useEditorState({ editor, selector: sections });
   const outline = useRef<HTMLElement>(null);
+  useEffect(() => keepBelowBar(outline.current), []);
   useEffect(() => {
     const nav = outline.current;
     if (reveal && nav) {

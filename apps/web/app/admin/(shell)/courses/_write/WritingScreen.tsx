@@ -19,6 +19,8 @@ export interface WritingScreenProps {
   renamed?: Renamed;
   /** An existing lesson was loaded and the title still matches it. */
   hasSavedPage?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
   packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
@@ -37,7 +39,7 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const editor = usePageEditor(writing, pictures);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
-  const [isClosing, setClosing] = useState(false);
+  const { isClosing, setClosing } = writing;
   const done = async () => {
     setClosing(true);
     const isKept = (await writing.keep(false)) && (await onClose()) !== false;

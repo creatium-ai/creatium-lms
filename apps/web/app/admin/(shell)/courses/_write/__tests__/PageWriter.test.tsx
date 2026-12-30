@@ -443,6 +443,15 @@ describe('the writing screen', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('asks for the address of a link with Ctrl+K, and not with other keys held too', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    const page = await body();
+    fireEvent.keyDown(page, { key: 'k', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole('textbox', { name: C.linkAddress })).toBeNull();
+    expect(fireEvent.keyDown(page, { key: 'k', ctrlKey: true })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.linkAddress }));
+  });
+
   it('replaces words from its own panel, and says how many', async () => {
     show({ title: 'Kept', pageId: ONE });
     await body();

@@ -24,7 +24,9 @@ const photoOf = (one: Start): CSSProperties => ({
 export function ContentStep(props: ContentStepProps): JSX.Element {
   const { organisationId, start, onStart, onDone, ...frame } = props;
   const group = useId();
-  const sample = useSample(organisationId, (course) => onDone({ start: 'sample', course }));
+  const sample = useSample(organisationId, (course, title) =>
+    onDone({ start: 'sample', course, title }),
+  );
   return (
     <StepFrame
       {...frame}

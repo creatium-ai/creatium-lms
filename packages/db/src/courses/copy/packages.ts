@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
-import { cmi5PackageFiles, scormPackageFiles, type scormPackages } from '../../schema.js';
+import { type scormPackages } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { copyPackageFiles } from '../package-files.js';
 import { isPackageKind, type PackageKind, packageNow, PACKAGES } from './contents.js';
 import { type CopiedItems } from './modules.js';
 
@@ -19,19 +19,10 @@ interface Place {
   newItemId: string | null;
 }
 
-const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
-
 const placesOf = ({ from, items }: Copied): Place[] => [
   { kind: from.kind, itemId: null, newItemId: null },
   ...[...items].map(([itemId, { id, kind }]) => ({ kind, itemId, newItemId: id })),
 ];
-
-/** The list of files is copied inside the database: one package can have thousands. */
-const copyFiles = (tx: Transaction, kind: PackageKind, from: string, to: string) =>
-  tx.execute(sql`
-    insert into ${FILES[kind]} (package_id, path_key, path, size, content_type)
-    select ${to}::uuid, path_key, path, size, content_type
-    from ${FILES[kind]} where package_id = ${from}::uuid`);
 
 async function copyLatest(
   tx: Transaction,
@@ -53,7 +44,7 @@ async function copyLatest(
     version: 1,
     uploadedBy: actor.type === 'scim_token' ? null : actor.id,
   });
-  await copyFiles(tx, kind, latest.id, id);
+  await copyPackageFiles(tx, kind, latest.id, id);
 }
 
 /**

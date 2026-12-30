@@ -14,13 +14,13 @@ export const accessOf = ({
 }): Access | null => (endsAt === undefined ? null : { endsAt, ended });
 
 // In UTC, as due days are: everyone reads the day that was chosen.
-const DAY = new Intl.DateTimeFormat('en-GB', {
+const DAY = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
   timeZone: 'UTC',
 });
-const SHORT_DAY = new Intl.DateTimeFormat('en-GB', {
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
