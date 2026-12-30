@@ -2,12 +2,12 @@ import { type Express, type Request, type RequestHandler, type Response } from '
 import { previewCmi5File, previewCmi5Package } from '@open-lms/db';
 import { cmi5 } from '@open-lms/standards';
 import { ApiError } from '../../errors.js';
-import { readBytes } from '../../http/body.js';
 import { type Log } from '../../http/request-context.js';
 import { type FilesOptions, sendFound } from '../../scorm/content/files.js';
 import { logRequests } from '../../scorm/content/log-requests.js';
 import { lookFor, type PreviewServer } from '../../scorm/preview/let-in.js';
 import { askedFor, type Resource } from '../content/document-request.js';
+import { documentAfter, sentDocument } from '../content/document-write.js';
 import { notValid } from '../content/query.js';
 import { xapiEndpoint } from '../content/routes.js';
 import { askedStatement, noSuchStatement, takePosted, takePut } from '../content/statements.js';
@@ -79,12 +79,16 @@ function read(res: Response, resource: Resource, id: string | undefined): void {
   res.end(content);
 }
 
-/** Bookmarks and the like: none is there, as on a first visit, and what is written is dropped. */
+/**
+ * Bookmarks and the like: none is there, as on a first visit, and what is written is dropped. A write
+ * is refused as on that visit. None gets here for the launch data, which only the LMS writes.
+ */
 const documents =
   (resource: Resource): RequestHandler =>
   async (req, res) => {
     const { activityId, agent: actor, registration } = seenOf(res).data;
-    const { id } = askedFor(req, resource, { activityId, actor, registration });
+    const asked = askedFor(req, resource, { activityId, actor, registration });
+    const { id } = asked;
     if (req.method === 'GET' || req.method === 'HEAD') {
       read(res, resource, id);
       return;
@@ -92,7 +96,7 @@ const documents =
     if (id === undefined) {
       throw notValid(resource === 'state' ? 'stateId' : 'profileId', 'It is needed');
     }
-    await readBytes(req, res);
+    documentAfter(req, asked, { before: undefined, sent: await sentDocument(req, res) });
     res.status(204).end();
   };
 
