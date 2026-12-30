@@ -127,7 +127,7 @@ it('still says why the file chosen last could not be read', async () => {
 it('reads the logo and another picture apart from each other', async () => {
   show({ background: '/home?v=1' });
   const [logo, home] = [await drop(LOGO), await drop(HOME)];
-  await userEvent.click(screen.getByRole('button', { name: 'Change learner home picture' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Change background picture' }));
   await userEvent.click(screen.getByRole('button', { name: resetNameOf('background') }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await logo('AAAA');
