@@ -3,8 +3,7 @@
 import type { AdminNotification } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
-import type { PageLoad } from '../../../_list/load-page';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ProblemCard } from '../../../_list/ProblemCard';
@@ -15,13 +14,13 @@ import { VisuallyHidden } from '../../../_ui/parts';
 import { RetryButton } from '../../../_ui/StateActions';
 import { Back } from '../../../_ui/settings-styles';
 import { SETTINGS_PATH } from '../../../_menu/settings-tabs';
-import { cancelAction, listAction } from './actions';
+import { cancelAction } from './actions';
 import { heading, path, write } from './copy';
 import { Composer, type SendOutcome } from './Composer';
 import { Rows } from './Rows';
 import { Stack } from './styles';
+import { useReview, type View } from './useReview';
 
-type View = PageLoad<SearchState, AdminNotification>;
 const hrefOf = (state: SearchState) => searchHref(path, state);
 const plural = 'notifications';
 const back = (
@@ -66,7 +65,7 @@ function Results({ view, ask }: { view: View; ask: (row: AdminNotification) => v
 }
 
 type Outcome = { text: string; error?: boolean };
-function useCancel(say: (value: Outcome) => void) {
+function useCancel(say: (value: Outcome) => void, reload: () => void) {
   const [item, ask] = useState<AdminNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -83,7 +82,12 @@ function useCancel(say: (value: Outcome) => void) {
     if (done) {
       say({ text: 'Notification canceled.' });
     } else {
-      say({ text: 'Could not cancel this notification. It may have been sent.', error: true });
+      // It may be canceled or sent already: only the list knows.
+      reload();
+      say({
+        text: 'Could not cancel this notification for sure. Check below if it is still scheduled.',
+        error: true,
+      });
     }
   }
   const dialog = (
@@ -102,27 +106,6 @@ function useCancel(say: (value: Outcome) => void) {
   return { ask, dialog };
 }
 
-function useReview(source: View) {
-  const [refreshing, start] = useTransition();
-  const [latest, setLatest] = useState<{ source: View; page: View | null }>();
-  function reload() {
-    start(async () => {
-      const data = await listAction().catch(() => null);
-      const page: View | null = data && {
-        kind: 'rows',
-        state: { after: null, q: null },
-        rows: data.items,
-        next: data.nextCursor,
-        recovered: source.state.after !== null,
-      };
-      setLatest({ source, page });
-    });
-  }
-  // Paging or canceling supplies a new server view that takes precedence over this read.
-  const page = latest?.source === source ? latest.page : source;
-  return { view: page ?? source, failed: !page, refreshing, reload };
-}
-
 function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof useReview>) {
   const router = useRouter();
   const [editor, setEditor] = useState<{ review: boolean } | null>(null);
@@ -131,7 +114,7 @@ function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof use
   const opener = useRef<HTMLButtonElement>(null);
   const backLink = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (said && !said.error) {
+    if (said) {
       (backLink.current ?? opener.current)?.focus();
     }
   }, [said]);
@@ -159,32 +142,44 @@ function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof use
   return { writing: editor !== null, compose, said, say, opener, composer };
 }
 
-export function Notifications({ view }: { view: View }) {
-  const latest = useReview(view);
-  const { writing, compose, said, say, opener, composer } = useComposer(latest);
-  const { ask, dialog } = useCancel(say);
-  const list = (
+interface CurrentProps {
+  said: Outcome | null;
+  latest: ReturnType<typeof useReview>;
+  children: ReactNode;
+}
+// An old list could hide that a message was sent, and it would be sent twice.
+function Current({ said, latest, children }: CurrentProps) {
+  const failed = (
+    <Notice tone="warning" action={<RetryButton onRetry={latest.reload} />}>
+      Could not load notifications.
+    </Notice>
+  );
+  return (
     <>
       {said && (
         <Notice role={said.error ? 'alert' : 'status'} tone={said.error ? 'warning' : 'info'}>
           {said.text}
         </Notice>
       )}
+      {latest.refreshing && <p role="status">Loading notifications</p>}
+      {!latest.refreshing && (latest.failed ? failed : children)}
+    </>
+  );
+}
+
+export function Notifications({ view }: { view: View }) {
+  const latest = useReview(view);
+  const { writing, compose, said, say, opener, composer } = useComposer(latest);
+  const { ask, dialog } = useCancel(say, latest.reload);
+  const list = (
+    <>
       <Results view={latest.view} ask={ask} />
       {dialog}
     </>
   );
-  const retry = <RetryButton onRetry={latest.reload} />;
-  // An old list could hide that a message was sent, and it would be sent twice.
-  const shown = latest.failed ? (
-    <Notice tone="warning" action={retry}>
-      Could not load notifications.
-    </Notice>
-  ) : (
-    list
-  );
+  const shown = <Current {...{ said, latest }}>{list}</Current>;
   if (writing) {
-    return <Composer {...composer}>{composer.review && !latest.refreshing && shown}</Composer>;
+    return <Composer {...composer}>{composer.review && shown}</Composer>;
   }
   const button = (
     <Button ref={opener} onClick={compose}>
