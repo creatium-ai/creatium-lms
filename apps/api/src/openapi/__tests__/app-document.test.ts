@@ -232,14 +232,19 @@ describe('the document of the real app', () => {
     expect(responses['503']['x-error-codes']).toContain('content_unavailable');
   });
 
-  it('says a new item may find its module or its course full', () => {
-    const { responses } = paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
+  it('documents revision checks and capacity for uploads to a module', () => {
+    const { parameters, responses } =
+      paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
+    expect(parameters).toContainEqual(
+      expect.objectContaining({ name: 'revision', in: 'query', required: false }),
+    );
     expect(responses['409']['x-error-codes']).toEqual([
       'company_changed',
       'conflict',
       'company_storage_limit',
       'module_full',
       'course_full',
+      'modules_changed',
     ]);
   });
 
