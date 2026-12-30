@@ -18,7 +18,7 @@ import { cmi5Zip, courseXml } from '../../cmi5/__tests__/cmi5-world.js';
 import { packageZip, SETTINGS } from '../../scorm/__tests__/player-world.js';
 import { registerLibraryPackageUploadRoute } from '../library-package-upload.js';
 import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
-import { manifest12, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
+import { manifest12, manifest2004, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
 import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
 
 const PATH = '/library-items/packages';
@@ -88,17 +88,56 @@ describe('library package uploads', () => {
     const result = await upload('scorm', multiScorm());
     expect(result).toMatchObject({
       status: 201,
-      body: { id: expect.any(String), kind: 'scorm', title: expect.any(String) },
+      body: { id: expect.any(String), kind: 'scorm', title: 'Fire safety' },
     });
     const [item] = await inLibrary();
-    expect(item.kind).toBe('scorm');
+    expect(item).toMatchObject({ kind: 'scorm', title: 'Fire safety' });
     const rows = await world.db
       .select()
       .from(scormPackages)
-      .where(eq(scormPackages.libraryItemId, item.id));
+      .where(eq(scormPackages.libraryItemId, item.id))
+      .orderBy(asc(scormPackages.version));
+    expect(rows.map(({ title }) => title)).toEqual(['Fire safety basics', 'Two']);
     expect(rows.map(({ courseId }) => courseId)).toEqual([null, null]);
     expect(new Set(rows.map(({ storagePrefix }) => storagePrefix)).size).toBe(1);
     expect(store.objects.size).toBe(rows[0].fileCount);
+  });
+
+  it('uses the SCORM 2004 package title and keeps separately named lessons', async () => {
+    const second = '<item identifier="item2" identifierref="res1"><title>Again</title></item>';
+    const xml = manifest2004().replace('</organization>', second + '</organization>');
+    const result = await upload('scorm', packageZip([], xml));
+    expect(result).toMatchObject({ status: 201, body: { title: 'Safety' } });
+    const [item] = await inLibrary();
+    expect(item.title).toBe('Safety');
+    const rows = await world.db
+      .select({ title: scormPackages.title })
+      .from(scormPackages)
+      .where(eq(scormPackages.libraryItemId, item.id))
+      .orderBy(asc(scormPackages.version));
+    expect(rows.map(({ title }) => title)).toEqual(['Ladders', 'Again']);
+  });
+
+  it('keeps the single lesson title and falls back to the first lesson without a package title', async () => {
+    const single = await upload('scorm', packageZip());
+    const untitled = manifest12('index.html', SECOND_SCO).replace(
+      '<title>Fire safety</title>',
+      '<title> </title>',
+    );
+    const multi = await upload(
+      'scorm',
+      packageZip([{ name: 'two.html', data: 'Second SCO' }], untitled),
+    );
+    for (const result of [single, multi]) {
+      expect(result).toMatchObject({
+        status: 201,
+        body: { title: 'Fire safety basics' },
+      });
+    }
+    expect((await inLibrary()).map(({ title }) => title)).toEqual([
+      'Fire safety basics',
+      'Fire safety basics',
+    ]);
   });
 
   it('keeps SCORM manifest identifiers and prerequisite rules on the stored lessons', async () => {

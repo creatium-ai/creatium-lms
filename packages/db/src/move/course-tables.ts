@@ -118,7 +118,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.scormPackages,
     moves: columns(
       `id organisation_id course_id item_id library_item_id library_kind version scorm_version title launch_href settings
-       lesson_order warnings file_count total_bytes storage_prefix uploaded_by created_at`,
+       may_record lesson_order warnings file_count total_bytes storage_prefix uploaded_by created_at`,
     ),
     atATime: LARGE,
   },
