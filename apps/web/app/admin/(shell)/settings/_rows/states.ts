@@ -7,6 +7,7 @@ import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
+import { fetchOwnFields } from '../../../../_api/own-fields';
 import { fetchSetup } from '../../../../_api/setup';
 import type { RowStates } from '../../../_ui/settings';
 
@@ -85,9 +86,19 @@ async function outsideTools(): Promise<string | null> {
   return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
 }
 
+async function peopleFields(): Promise<string | null> {
+  const fields = await fetchOwnFields();
+  if (!fields.ok) {
+    return null;
+  }
+  const count = fields.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'field' : 'fields'}`;
+}
+
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
+  'people-fields': peopleFields,
   email,
   ai: aiProvider,
   'ai-coach': aiCoach,

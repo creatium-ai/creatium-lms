@@ -65,15 +65,17 @@ export interface ChoiceInputsProps {
   form: Choices;
   /** By the key of the choice. */
   errors: Readonly<Record<string, string>>;
+  hint?: string;
 }
 
 /** The choices of a list, in their order. */
-export function ChoiceInputs({ form, errors }: ChoiceInputsProps): JSX.Element {
+export function ChoiceInputs({ form, errors, hint }: ChoiceInputsProps): JSX.Element {
   const title = useId();
   const [pasting, setPasting] = useState(false);
   return (
     <S.Group role="group" aria-labelledby={title}>
       <S.GroupName id={title}>{C.CHOICES}</S.GroupName>
+      {hint ? <S.Soft>{hint}</S.Soft> : null}
       <S.ChoiceRows>
         {form.choices.map((choice, place) => (
           <ChoiceInput key={choice.key} {...{ choice, place, form }} error={errors[choice.key]} />

@@ -12,7 +12,13 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_actions/actions', () => ({ addFieldAction: vi.fn(), orderFieldsAction: vi.fn() }));
+vi.mock('../../_actions/actions', () => ({
+  addFieldAction: vi.fn(),
+  askUseAction: vi.fn(),
+  changeFieldAction: vi.fn(),
+  deleteFieldAction: vi.fn(),
+  orderFieldsAction: vi.fn(),
+}));
 
 const ENTRY = {
   key: 'people-fields',
@@ -69,7 +75,9 @@ describe('the list', () => {
   it('offers no more than it can hold', () => {
     list(Array.from({ length: 20 }, (_, n) => aField(n + 10)));
     expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
-    expect(screen.getByText('20 of 20 fields. You cannot add another one.')).toBeTruthy();
+    expect(screen.getByText(/^20 of 20 fields/).textContent).toContain(
+      'You cannot add another one. Delete one you do not need first.',
+    );
   });
 
   it('says when it could not be read', () => {
@@ -99,6 +107,19 @@ describe('the order', () => {
     expect(vi.mocked(orderFieldsAction).mock.calls[1]?.[0]).toMatchObject({
       seenOrder: 'fedcba9876543210',
     });
+  });
+
+  it('keeps the focus on a field that goes down, whose row is taken off the page for it', async () => {
+    vi.mocked(orderFieldsAction).mockResolvedValue({
+      kind: 'ordered',
+      list: { items: [OFFICE, NUMBER, START], order: 'fedcba9876543210' },
+    });
+    list();
+    await move('Employee number', 'Move down');
+    expect(names()).toEqual(['Office', 'Employee number', 'Start date']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Actions for Employee number' }),
+    );
   });
 
   it('cannot go past either end', async () => {
@@ -157,14 +178,11 @@ describe('adding a field', () => {
     expect(dialog().queryByRole('switch', { name: /No two people/ })).toBeNull();
   });
 
-  it('promises no change that this page does not have yet', async () => {
+  it('says what can be changed later', async () => {
     list();
     await openForm();
-    expect(
-      dialog().getByText(/^You cannot change or delete a field on this page yet/),
-    ).toBeTruthy();
-    expect(dialog().getByText('For an employee number, for example.')).toBeTruthy();
-    expect(dialog().queryByText(/turn this off later/)).toBeNull();
+    expect(dialog().getByText(/You can turn this off later, but not on\./)).toBeTruthy();
+    expect(dialog().queryByText(/on this page yet/)).toBeNull();
   });
 
   it('takes the choices of a list one by one, in their order', async () => {
@@ -239,8 +257,8 @@ describe('adding a field', () => {
     await actor.type(input('Name'), ' number');
     await press('Add field');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /Your first try had made this field already\. What you changed after that was not saved\.$/,
+    expect(screen.getByRole('alert').textContent).toContain(
+      'What you changed after that was not saved. You can change the field in the list.',
     );
   });
 

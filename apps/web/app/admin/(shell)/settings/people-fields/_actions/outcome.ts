@@ -37,6 +37,7 @@ const AT: Readonly<Partial<Record<ApiFailure['kind'], Readonly<Record<string, Fi
     'body.name': 'name_taken',
     limit: 'full',
     'body.key': 'made_and_gone',
+    'body.options': 'moved',
     [OWN_FIELD_MADE_OTHERWISE]: 'made_otherwise',
   },
   invalid: { 'body.name': 'name_reserved' },

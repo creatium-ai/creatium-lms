@@ -102,6 +102,7 @@ The long versions, with every setting and command.
 - [Write a book with chapters](books.md)
 - [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
+- [Fields of your own for people](fields-for-people.md)
 - [Looks for the learner's pages](learner-themes.md)
 - [Connectors](connectors.md) and [ready-made apps](ready-made-apps.md)
 - [AI provider](ai-provider.md)

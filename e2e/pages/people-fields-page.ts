@@ -30,6 +30,11 @@ export class PeopleFieldsPage {
     return this.page.getByRole('dialog', { name });
   }
 
+  /** What is asked before something goes for good. */
+  get question(): Locator {
+    return this.page.getByRole('alertdialog');
+  }
+
   actions(name: string): Locator {
     return this.page.getByRole('button', { name: `Actions for ${name}` });
   }

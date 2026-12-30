@@ -11,7 +11,12 @@ export const EMPTY = {
   body: 'Add what your company wants to know about people, such as an employee number or a cost center.',
 } as const;
 
-export const MENU = { up: 'Move up', down: 'Move down' } as const;
+export const MENU = {
+  change: 'Change',
+  up: 'Move up',
+  down: 'Move down',
+  remove: 'Delete',
+} as const;
 
 /** What a field holds, in a few words. */
 export function holdsText({ kind, isUnique, options }: OwnField): string {
@@ -31,7 +36,9 @@ export const seenByText = ({ managersSee }: Pick<OwnField, 'managersSee'>): stri
 export function countText(count: number): string {
   const { fields } = OWN_FIELD_LIMITS;
   const more =
-    count < fields ? "A person's page shows them in this order." : 'You cannot add another one.';
+    count < fields
+      ? "A person's page shows them in this order."
+      : 'You cannot add another one. Delete one you do not need first.';
   return `${count} of ${fields} fields. ${more}`;
 }
 

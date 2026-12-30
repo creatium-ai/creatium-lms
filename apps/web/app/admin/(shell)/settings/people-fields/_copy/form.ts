@@ -2,7 +2,6 @@ import { OWN_FIELD_LIMITS, type OwnFieldKind } from '@open-lms/contracts';
 
 export const ADD = { title: 'Add a field', submit: 'Add field', busy: 'Adding' } as const;
 export const CANCEL = 'Cancel';
-export const FOR_NOW = 'You cannot change or delete a field on this page yet, so check it first.';
 
 export const NAME = 'Name';
 export const KIND = 'What it holds';
@@ -22,7 +21,7 @@ export const KIND_HINTS: Readonly<Record<OwnFieldKind, string>> = {
 
 export const UNIQUE = {
   label: 'No two people can have the same one',
-  description: 'For an employee number, for example.',
+  description: 'For an employee number, for example. You can turn this off later, but not on.',
 } as const;
 export const MANAGERS_SEE = {
   label: 'Managers and auditors see it',

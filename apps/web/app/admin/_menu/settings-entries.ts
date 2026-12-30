@@ -49,6 +49,7 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     icon: 'users',
     permission: 'org.manage',
     section: 'settings',
+    tab: 'company',
     summary: 'What your company keeps about people besides their name, email, team and role.',
   },
   {

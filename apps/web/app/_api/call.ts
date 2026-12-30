@@ -3,7 +3,7 @@ import { ERROR_CODES, type ErrorCode } from '@open-lms/contracts';
 import type { z } from 'zod';
 import { apiBaseUrl, getAccessToken, isRenewalPending } from '../_auth/session';
 import { companyHeaders } from '../_lms/open-lms';
-import { circleOf, FailureBody, lmsLimitOf, namedIn, type Details } from './failure-body';
+import { FailureBody, moreOf, namedIn, type Details } from './failure-body';
 import { toSafeReference } from './reference';
 
 /**
@@ -25,6 +25,8 @@ export interface ApiFailure {
   lmsLimit?: 'full' | 'account_limit';
   /** Only for `course_circle`: the titles of the courses, in the order of the circle. */
   circle?: string[];
+  /** Stands for the people who would lose something, for the question whether they may. */
+  peopleHash?: string;
   /** Only for a company limit. Never pass a server's own words to the page. */
   limit?: number;
   refused?: number;
@@ -144,12 +146,6 @@ export async function readAnswer<T>(
     : failure;
 }
 
-const COMPANY_LIMITS: ReadonlySet<FailureCode> = new Set([
-  'company_people_limit',
-  'company_storage_limit',
-  'company_categories_limit',
-]);
-
 function readFailure<T>(status: number, json: unknown, headerId: string | null): ApiResult<T> {
   const parsed = FailureBody.safeParse(json);
   if (!parsed.success) {
@@ -158,16 +154,9 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
   const { error } = parsed.data;
   const requestId = toSafeReference(error.requestId ?? headerId);
   const code = knownCode(error.code);
-  const lmsLimit = lmsLimitOf(error);
-  if (code === 'conflict' && lmsLimit) {
-    return { ok: false, failure: { code, status, requestId, ...namedIn(error.details), lmsLimit } };
-  }
-  if (code === 'course_circle') {
-    return { ok: false, failure: { code, status, requestId, circle: circleOf(error) } };
-  }
-  if (status === 409 && error.limit && COMPANY_LIMITS.has(code)) {
-    const { limit, refused } = error;
-    return { ok: false, failure: { code, status, requestId, limit, refused } };
+  const more = moreOf({ code, status }, error);
+  if (more) {
+    return { ok: false, failure: { code, status, requestId, ...more } };
   }
   return failed(code, status, requestId, error.details);
 }

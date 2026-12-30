@@ -8,7 +8,7 @@ const OWN = {
   made_and_gone:
     'Someone deleted this field meanwhile. Nothing was created. Add it again if you still want it.',
   made_otherwise:
-    'Your first try had made this field already. What you changed after that was not saved.',
+    'Your first try had made this field already. What you changed after that was not saved. You can change the field in the list.',
   moved: 'Someone else changed your fields meanwhile, so nothing was saved.',
   gone: 'Someone deleted this field meanwhile.',
   not_allowed: 'You are not allowed to change the fields.',

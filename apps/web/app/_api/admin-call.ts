@@ -26,7 +26,14 @@ export type ApiFailure =
    * Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says.
    * `circle`: the titles of courses that would give each other.
    */
-  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit; circle?: string[] }
+  | {
+      kind: 'conflict';
+      paths?: string[];
+      companyLimit?: CompanyLimit;
+      circle?: string[];
+      /** Stands for the people who would lose something. */
+      peopleHash?: string;
+    }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
   | { kind: 'invalid'; paths: string[] }
   /** The API stopped a search that took too long. */
@@ -81,8 +88,11 @@ const duringMove = (message: string): Refusal => ({
 
 const conflict: Refusal = {
   status: 409,
-  failure: ({ paths = [] }) =>
-    paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
+  failure: ({ paths = [], peopleHash }) => ({
+    kind: 'conflict',
+    ...(paths.length > 0 && { paths }),
+    ...(peopleHash && { peopleHash }),
+  }),
 };
 
 // A status and its code must agree: a proxy's own 404 page is an error, not "no such person".

@@ -7,6 +7,7 @@ import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
+import { fetchOwnFields } from '../../../../../_api/own-fields';
 import { fetchSetup } from '../../../../../_api/setup';
 import { rowStatesOf } from '../states';
 
@@ -17,10 +18,12 @@ vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
+vi.mock('../../../../../_api/own-fields', () => ({ fetchOwnFields: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
+  'people-fields': fetchOwnFields,
   email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
@@ -62,6 +65,9 @@ describe('how a settings page stands', () => {
     ['mcp', { serverEnabled: true, enabled: true }, 'On'],
     ['mcp', { serverEnabled: true, enabled: false }, 'Off'],
     ['mcp', { serverEnabled: false, enabled: true }, 'Off'],
+    ['people-fields', { items: [] }, 'None'],
+    ['people-fields', { items: [{}] }, '1 field'],
+    ['people-fields', { items: [{}, {}] }, '2 fields'],
     ['outside-tools', { items: [] }, 'None'],
     ['outside-tools', { items: [{}] }, '1 tool'],
     ['outside-tools', { items: [{}, {}] }, '2 tools'],

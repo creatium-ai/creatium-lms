@@ -8,14 +8,13 @@ import { VisuallyHidden } from '../../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { ChangeNotice } from '../../sign-in/_screen/ChangeNotice';
-import { useAsk } from '../../sign-in/_screen/useAsk';
 import { useChanges } from '../../sign-in/_screen/useChanges';
 import { ADD } from '../_copy/form';
 import * as C from '../_copy/screen';
 import type { FieldsView } from '../_state/load';
-import { FieldFormDialog } from './FieldFormDialog';
 import { FieldList } from './FieldList';
 import * as S from './styles';
+import { FieldDialogs, useAsking } from './FieldDialogs';
 import { useOrder } from './useOrder';
 
 export interface FieldsScreenProps {
@@ -25,11 +24,11 @@ export interface FieldsScreenProps {
 
 function Fields({ entry, shown }: { entry: ShellEntry; shown: OwnFieldList }): JSX.Element {
   const changes = useChanges();
-  const form = useAsk<'add'>();
+  const { asked, about } = useAsking(changes);
   const { list, said, move } = useOrder(shown, changes);
   const fields = list.items;
   const add = (
-    <Button startIcon={<PlusIcon />} onClick={() => form.ask('add')}>
+    <Button startIcon={<PlusIcon />} onClick={() => asked.ask({ kind: 'add' })}>
       {ADD.title}
     </Button>
   );
@@ -44,20 +43,13 @@ function Fields({ entry, shown }: { entry: ShellEntry; shown: OwnFieldList }): J
       <VisuallyHidden role="status">{said}</VisuallyHidden>
       <S.ListCard>
         {fields.length > 0 ? (
-          <FieldList fields={fields} busy={changes.pending} onMove={move} />
+          <FieldList fields={fields} busy={changes.pending} onMove={move} onAsk={about} />
         ) : (
           <EmptyState icon={<UsersIcon />} {...C.EMPTY} />
         )}
       </S.ListCard>
       {fields.length > 0 ? <S.Soft>{C.countText(fields.length)}</S.Soft> : null}
-      {/* A new form each time, so nothing typed before is left in it. */}
-      <FieldFormDialog
-        key={form.times}
-        open={form.open}
-        others={fields.map(({ name }) => name)}
-        changes={changes}
-        onClose={form.close}
-      />
+      <FieldDialogs key={asked.times} {...{ asked, fields, changes }} />
     </SettingsStack>
   );
 }
