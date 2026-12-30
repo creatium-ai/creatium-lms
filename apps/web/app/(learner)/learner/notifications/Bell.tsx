@@ -10,11 +10,11 @@ import bar from './bar.module.css';
 import styles from './inbox.module.css';
 
 interface Unread {
-  count: number;
+  count: number | null;
   opened: (all: boolean) => void;
 }
 
-const UnreadContext = createContext<Unread>({ count: 0, opened: () => undefined });
+const UnreadContext = createContext<Unread>({ count: null, opened: () => undefined });
 export const useUnread = () => useContext(UnreadContext);
 
 export function NotificationStatus({
@@ -25,7 +25,8 @@ export function NotificationStatus({
   signedIn: boolean;
 }) {
   const path = usePathname();
-  const [count, setCount] = useState(0);
+  const [read, setRead] = useState<{ path: typeof path; count: number } | null>(null);
+  const count = read?.path === path ? read.count : null;
   const [version, refresh] = useState(0);
   useEffect(() => {
     if (!signedIn) {
@@ -35,12 +36,12 @@ export function NotificationStatus({
     void readCount()
       .then((result) => {
         if (current) {
-          setCount(result.ok ? result.data.count : 0);
+          setRead(result.ok ? { path, count: result.data.count } : null);
         }
       })
       .catch(() => {
         if (current) {
-          setCount(0);
+          setRead(null);
         }
       });
     return () => {
@@ -49,7 +50,7 @@ export function NotificationStatus({
   }, [path, version, signedIn]);
 
   const opened = (all: boolean) => {
-    setCount((previous) => (all ? 0 : Math.max(0, previous - 1)));
+    setRead(count === null ? null : { path, count: all ? 0 : Math.max(0, count - 1) });
     refresh((previous) => previous + 1);
   };
   return <UnreadContext value={{ count, opened }}>{children}</UnreadContext>;
@@ -65,7 +66,7 @@ export function Bell() {
       aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
     >
       <AdminIcon name="bell" size={23} />
-      {count > 0 && <span aria-hidden className={styles.dot} />}
+      {!!count && <span aria-hidden className={styles.dot} />}
     </ShellLink>
   );
 }

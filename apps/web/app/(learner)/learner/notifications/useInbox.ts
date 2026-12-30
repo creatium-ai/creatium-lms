@@ -1,6 +1,6 @@
 import type { LearnerNotification, LearnerNotifications } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { useFreshAfterLeaving } from '../../../_ui/useFreshAfterLeaving';
 import { coursePath } from '../../_ui/routes';
@@ -50,6 +50,23 @@ function useRequest(first: InboxPage) {
 const asRead = (items: LearnerNotification[], one?: LearnerNotification) =>
   items.map((row) => (!one || one.id === row.id ? { ...row, opened: true } : row));
 
+function useAnyUnread(page: InboxPage, count: number | null) {
+  const router = useRouter();
+  const requested = useRef(false);
+  const visible = page.items.filter((item) => !item.opened).length;
+  const complete = page.nextCursor === null && count !== null;
+  const mismatch = complete && count !== visible;
+  useEffect(() => {
+    if (mismatch && !requested.current) {
+      requested.current = true;
+      router.refresh();
+    } else if (complete && !mismatch) {
+      requested.current = false;
+    }
+  }, [complete, mismatch, router]);
+  return !mismatch && (visible > 0 || !!count);
+}
+
 export function useInbox(first: InboxPage) {
   const router = useRouter();
   const unread = useUnread();
@@ -86,6 +103,6 @@ export function useInbox(first: InboxPage) {
       setPage({ items: page.items.concat(items), nextCursor });
       return `${items.length} more loaded.`;
     }, 'Could not load more notifications. Try again.');
-  const any = unread.count > 0 || page.items.some((item) => !item.opened);
+  const any = useAnyUnread(page, unread.count);
   return { page, firstAdded, pending, status, any, mark, more };
 }

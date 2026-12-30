@@ -5,6 +5,7 @@ import { UnrecognizedActionError } from 'next/dist/client/components/unrecognize
 import { afterEach, expect, it, vi } from 'vitest';
 import { navigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
+import { findCoursesAction } from '../../../courses/_actions/actions';
 import { cancelAction, listAction, sendAction } from '../actions';
 import { heading, uncertain, write } from '../copy';
 import { Notifications } from '../Notifications';
@@ -31,12 +32,14 @@ const scheduled: AdminNotification = {
 const title = 'Safety check';
 const message = 'Read the guide.';
 const role = 'button';
+const retry = 'Try again';
 const cancel = 'Cancel notification';
 const send = 'Send';
 const latest = { items: [scheduled], nextCursor: null };
 const state = { after: null, q: null };
 const empty = { kind: 'rows' as const, state, rows: [], next: null, recovered: false };
 const dialog = 'alertdialog';
+const backLink = () => screen.getByRole('link', { name: heading });
 const button = (name: string) => screen.getByRole(role, { name });
 
 async function confirm(name: string) {
@@ -46,13 +49,18 @@ async function confirm(name: string) {
   await waitFor(() => expect(screen.queryByRole(dialog)).toBeNull());
 }
 
-async function sendDraft(error: Error, after: string | null = null) {
-  vi.mocked(sendAction).mockRejectedValueOnce(error);
+function writeDraft(after: string | null = null) {
   const view = { ...empty, state: { ...state, after }, rows: [scheduled] };
   const result = renderInTheme(<Notifications view={view} />);
   fireEvent.click(button(write));
   fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: title } });
   fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: message } });
+  return result;
+}
+
+async function sendDraft(error: Error, after: string | null = null) {
+  vi.mocked(sendAction).mockRejectedValueOnce(error);
+  const result = writeDraft(after);
   await confirm(send);
   return result;
 }
@@ -60,6 +68,30 @@ async function sendDraft(error: Error, after: string | null = null) {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it('names matching courses the same way in the picker and confirmation', async () => {
+  const first = { id: scheduled.id, title: 'Safety', published: true, createdAt: '2026-01-10' };
+  const id = '22222222-2222-4222-8222-222222222222';
+  const second = { ...first, id, createdAt: '2026-02-10' };
+  const sameDay = { ...first, title: 'Basics', id: 'course-000001' };
+  const unique = { ...first, title: 'First aid', id: 'third' };
+  const items = [first, second, unique, sameDay, { ...sameDay, id: 'course-000002' }];
+  vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items, next: null });
+  writeDraft();
+  const option = 'option';
+  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
+  await userEvent.click(await screen.findByRole(option, { name: 'People on a course' }));
+  await userEvent.click(screen.getByRole(role, { name: /^Course/ }));
+  await screen.findByRole(option, { name: 'First aid' });
+  expect(screen.getByRole(option, { name: 'Safety (created Jan 10, 2026)' })).toBeTruthy();
+  expect(screen.getByRole(option, { name: 'Basics (ID 000001)' })).toBeTruthy();
+  expect(screen.getByRole(option, { name: 'Basics (ID 000002)' })).toBeTruthy();
+  const label = 'Safety (created Feb 10, 2026)';
+  await userEvent.click(screen.getByRole(option, { name: label }));
+  expect(screen.getByText(label)).toBeTruthy();
+  await userEvent.click(button(send));
+  expect(screen.getByRole(dialog, { name: 'Send to people on ' + label + '?' })).toBeTruthy();
 });
 
 it('keeps the draft without refreshing when an update removed the action', async () => {
@@ -80,10 +112,11 @@ it('keeps the draft on a later page while the list is down and retries only the 
   const draft = screen.getByDisplayValue(message);
   expect(button(send).hasAttribute('disabled')).toBe(true);
   expect(screen.queryByText(scheduled.title)).toBeNull();
-  await userEvent.click(button('Try again'));
+  await userEvent.click(button(retry));
   await screen.findByText(scheduled.title);
   expect(screen.getByDisplayValue(message)).toBe(draft);
   expect(listAction).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(listAction).mock.calls.at(-1)?.[0]).toBeUndefined();
   expect(sendAction).toHaveBeenCalledOnce();
   expect(navigation.refresh).not.toHaveBeenCalled();
 });
@@ -91,9 +124,9 @@ it('keeps the draft on a later page while the list is down and retries only the 
 it('keeps the warning after leaving the editor until the list is back', async () => {
   vi.mocked(listAction).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(latest);
   await sendDraft(new Error());
-  await userEvent.click(screen.getByRole('link', { name: heading }));
+  await userEvent.click(backLink());
   expect(screen.queryByText(scheduled.title)).toBeNull();
-  await userEvent.click(button('Try again'));
+  await userEvent.click(button(retry));
   expect(await screen.findByText(scheduled.title)).toBeTruthy();
 });
 
@@ -101,11 +134,25 @@ it('hides the old list until the new one is here, also outside the editor', asyn
   const answer = Promise.withResolvers<typeof latest>();
   vi.mocked(listAction).mockReturnValueOnce(answer.promise);
   await sendDraft(new Error());
-  await userEvent.click(screen.getByRole('link', { name: heading }));
+  await userEvent.click(backLink());
   expect(screen.queryByText(scheduled.title)).toBeNull();
   expect(screen.getByText('Loading notifications')).toBeTruthy();
   answer.resolve(latest);
   expect(await screen.findByText(scheduled.title)).toBeTruthy();
+});
+
+it('keeps the current page when a cancellation and the first reload fail', async () => {
+  const after = 'page+2';
+  const view = { ...empty, state: { ...state, after }, rows: [scheduled] };
+  vi.mocked(cancelAction).mockResolvedValueOnce(false);
+  vi.mocked(listAction).mockResolvedValueOnce(null).mockResolvedValueOnce(latest);
+  renderInTheme(<Notifications view={view} />);
+  await userEvent.click(screen.getByText(scheduled.title));
+  await confirm(cancel);
+  await userEvent.click(button(retry));
+  expect(await screen.findByText(scheduled.title)).toBeTruthy();
+  expect(vi.mocked(listAction).mock.calls).toEqual([[after], [after]]);
+  expect(screen.getByLabelText('Notification pages')).toBeTruthy();
 });
 
 it('reads the list again when the answer to a cancellation is lost', async () => {
@@ -127,7 +174,7 @@ it('focuses the editor back link when the canceled row disappears', async () => 
   await confirm(cancel);
   rerender(<Notifications view={empty} />);
   expect(screen.queryByText(scheduled.title)).toBeNull();
-  const back = screen.getByRole('link', { name: heading });
+  const back = backLink();
   await waitFor(() => expect(document.activeElement).toBe(back));
 });
 
