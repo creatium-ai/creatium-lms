@@ -93,7 +93,7 @@ export async function finishUntouched(page: Page, lastStep: () => Promise<void>)
     document.addEventListener('visibilitychange', cameBack);
   });
   await finishBy(page, async () => {
-    const seconds = await secondsUntilCompleted(page, lastStep);
+    const seconds = await secondsUntilCompleted(page, new LearnerPage(page).completed, lastStep);
     console.info(
       `The course page showed the completed cmi5 lesson ${seconds} s after it was saved`,
     );
