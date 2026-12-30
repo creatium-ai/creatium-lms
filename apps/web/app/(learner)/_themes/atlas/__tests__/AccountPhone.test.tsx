@@ -94,7 +94,9 @@ it('offers only available sections and keeps directory names read-only', () => {
 
 it('keeps one export in flight and its error across rotations', async () => {
   const response = Promise.withResolvers<Response>();
-  const send = vi.fn(() => response.promise);
+  const send = vi.fn((_: string) => response.promise);
+  // The bell at the top asks for its own number.
+  const exports = () => send.mock.calls.filter(([url]) => url.endsWith('/data-export'));
   vi.stubGlobal('fetch', send);
   renderInTheme(page());
   press(DATA);
@@ -102,7 +104,7 @@ it('keeps one export in flight and its error across rotations', async () => {
   resize(false);
   expect(button(DOWNLOAD).getAttribute('aria-disabled')).toBe('true');
   press(DOWNLOAD);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(exports()).toHaveLength(1);
   await act(async () => response.resolve(new Response(null, { status: 500 })));
   const error = /The file could not be made/;
   expect(main().getByText(error)).toBeTruthy();
