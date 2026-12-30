@@ -18,7 +18,11 @@ const outline = async (extra: string) =>
 describe('a package with several lessons', () => {
   it('gives each its own file, title and settings, in the order of the package', async () => {
     const launch = await read(SECOND_SCO);
-    expect(launch).toMatchObject({ title: 'Fire safety basics', otherLaunchFiles: ['two.html'] });
+    expect(launch).toMatchObject({
+      title: 'Fire safety basics',
+      packageTitle: 'Fire safety',
+      otherLaunchFiles: ['two.html'],
+    });
     expect(launch.groups).toMatchObject([
       {
         title: null,
@@ -107,6 +111,7 @@ describe('a package with several lessons', () => {
     const second = '<item identifier="item2" identifierref="res1"><title>Again</title></item>';
     const xml = manifest2004().replace('</organization>', `${second}</organization>`);
     const { launch } = await imported(withManifest(xml));
+    expect(launch).toMatchObject({ title: 'Ladders', packageTitle: 'Safety' });
     expect(launch.groups).toMatchObject([
       {
         title: null,
