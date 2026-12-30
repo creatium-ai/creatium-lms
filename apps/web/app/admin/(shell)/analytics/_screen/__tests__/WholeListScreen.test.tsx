@@ -102,11 +102,20 @@ describe('the whole list of teams or courses', () => {
   });
 });
 
-it('says that the team in the address is gone, and takes it out of the address', () => {
+it.each([
+  { state: TEAMS, query: 'show=teams', label: 'Search teams by name', value: '' },
+  {
+    state: { ...COURSES, q: 'price' },
+    query: 'show=courses&q=price',
+    label: 'Search courses by title',
+    value: 'price',
+  },
+])('takes a missing team out of the address for $query', ({ state, query, label, value }) => {
   const replaced = vi.spyOn(window.history, 'replaceState');
-  show({ ...COURSES, q: 'price' }, { teamGone: true });
+  show(state, { teamGone: true });
   expect(screen.getByText(/That team is gone/)).toBeTruthy();
-  expect(replaced).toHaveBeenCalledWith(null, '', '/admin/analytics?show=courses&q=price');
+  expect(screen.getByRole<HTMLInputElement>('searchbox', { name: label }).value).toBe(value);
+  expect(replaced).toHaveBeenCalledWith(null, '', `/admin/analytics?${query}`);
   replaced.mockRestore();
 });
 

@@ -25,6 +25,7 @@ const keysOf = (data: ReturnType<typeof shellData>): string[] =>
 const ALL_SETTINGS = [
   'general',
   'email',
+  'notifications',
   'audit',
   'sign-in',
   'ai',

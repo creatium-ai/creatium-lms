@@ -57,6 +57,19 @@ test('invalid cache entries, arbitrary image URLs and unsafe names are discarded
   }
 });
 
+test('a company color is kept for the next start, and only a real color', () => {
+  const branded = publicLook(site, { name, icon, colors: { main: '#1F7A5C' } });
+  assert.equal(branded.color, '#1F7A5C');
+  assert.deepEqual(restoreSite(JSON.stringify(branded)), branded);
+  const changed = publicLook(branded, { name, icon, colors: { main: '#7B2CBF' } });
+  assert.equal(changed.color, '#7B2CBF');
+  assert.equal('color' in publicLook(branded, { name, icon, colors: null }), false);
+  for (const main of ['green', '#12345', 'url(https://other.example)', 7, null]) {
+    assert.equal('color' in publicLook(site, { name, icon, colors: { main } }), false);
+    assert.equal(restoreSite(JSON.stringify({ address, color: main })).color, undefined);
+  }
+});
+
 test('unsafe text is never displayed or saved as the company name', () => {
   for (const value of ['<b>Fake</b>', 'email@example.org', 'www.example.org', 'bad\u202ename']) {
     const look = publicLook(site, { name: value, icon });

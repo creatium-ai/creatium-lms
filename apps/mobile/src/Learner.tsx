@@ -120,11 +120,7 @@ function LmsPage({ openTab, ...props }: LmsProps) {
             leave={leave}
           />
         ) : (
-          <StatusScreen
-            color={props.recheck ? site.color : undefined}
-            icon={openingIcon(site)}
-            title={site.name || new URL(site.address).host}
-          />
+          <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
         ))}
     </>
   );

@@ -73,3 +73,11 @@ test('build settings replace both platform identities and the icon', async () =>
   assert.equal(app.ios.bundleIdentifier, process.env.APP_ID);
   assert.equal(app.icon, process.env.APP_ICON);
 });
+
+test('a store build has its own version and build number', async () => {
+  process.env.APP_VERSION = '2.1.0';
+  process.env.APP_BUILD = '518400';
+  const { default: app } = await import('../app.config.ts?store');
+  assert.equal(app.version, '2.1.0');
+  assert.equal(app.android.versionCode, 518400);
+});

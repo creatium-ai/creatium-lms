@@ -11,6 +11,7 @@ export const CHOOSE_COPY = {
   retry: ENROL_COPY.retry,
   failures: 'Not done',
   results: ENROL_COPY.reviewTitle,
+  membershipResults: 'Membership results',
   enrolSend: 'Enroll',
   groupSend: 'Add to group',
   groupField: 'Group',
@@ -18,6 +19,7 @@ export const CHOOSE_COPY = {
   searchGroups: 'Search groups by name',
   groupHint: 'Groups made by hand. A synced group gets its people from where it is synced.',
   groupsFailed: 'Groups could not be loaded.',
+  groupNotSent: 'the change was not sent.',
 } as const;
 
 export const outcomeText = (outcome: EnrolOutcome): string => enrolOutcomeText(outcome);
@@ -35,7 +37,6 @@ export const ADD_PROBLEM: Readonly<Record<string, string>> = {
   deactivated: 'their account is deactivated.',
   not_allowed: 'you can no longer change groups. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',
-  unreachable: 'the LMS could not be reached, so this may not have been saved.',
   gone: 'the group no longer exists.',
   synced: 'the group is synced now, so it cannot be changed here.',
   failed: 'something went wrong on our side.',

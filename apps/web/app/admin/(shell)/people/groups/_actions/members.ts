@@ -5,9 +5,9 @@ import {
   type GroupMembersAdded,
   type GroupMembersRemoved,
 } from '@open-lms/contracts';
-import type { ApiResult } from '../../../../../_api/admin-call';
+import { couldHaveSaved, type ApiResult } from '../../../../../_api/admin-call';
 import { addGroupMembers, removeGroupMembers } from '../../../../../_api/groups';
-import { FAILED, forgetShownGroups, reasonOf, type Refused } from './outcome';
+import { FAILED, forgetShownGroups, reasonOf, refused, type Refused } from './outcome';
 
 export type AddResult = { kind: 'added'; outcome: GroupMembersAdded } | Refused;
 export type RemoveResult = { kind: 'removed'; outcome: GroupMembersRemoved } | Refused;
@@ -27,13 +27,17 @@ function forgetAfter(answer: ApiResult<unknown>): void {
   }
 }
 
-/** Adds people by hand. Safe to send twice: the answer says what became of each one. */
+/** Adds people by hand. Check an uncertain result before making another change. */
 export async function addMembers(id: unknown, personIds: unknown): Promise<AddResult> {
   const given = read(id, personIds);
   if (given === null) {
     return FAILED;
   }
   const answer = await addGroupMembers(given.id, given.personIds);
+  if (!answer.ok && couldHaveSaved(answer)) {
+    forgetShownGroups();
+    return refused('unconfirmed', 'requestId' in answer ? answer.requestId : null);
+  }
   forgetAfter(answer);
   return answer.ok ? { kind: 'added', outcome: answer.data } : reasonOf(answer, 'failed');
 }
