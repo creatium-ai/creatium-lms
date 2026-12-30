@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Title } from './courses/course.js';
-import { AddPageBody, LessonPage, SavePageBody } from './courses/page.js';
+import { AddPageBody, LessonPage } from './courses/page.js';
 
 /** Identifies one wiki. The signed-in person supplies neither a company nor a role. */
 export const WikiScope = z.discriminatedUnion('kind', [
@@ -51,7 +51,7 @@ export type WikiPage = z.infer<typeof WikiPage>;
 export const AddWikiPageBody = AddPageBody.extend({ title: Title });
 export type AddWikiPageBody = z.infer<typeof AddWikiPageBody>;
 
-export const SaveWikiPageBody = SavePageBody.extend({ title: Title });
+export const SaveWikiPageBody = AddWikiPageBody.extend({ revision: Revision });
 export type SaveWikiPageBody = z.infer<typeof SaveWikiPageBody>;
 
 /** State changes also advance the revision, so an editor open before deletion cannot overwrite it. */

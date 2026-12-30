@@ -170,30 +170,21 @@ export const foundText = (at: number, count: number): string =>
   count === 0 ? 'Not found' : `${at} of ${count}`;
 export const replacedText = (count: number): string => `${count} replaced`;
 
-export type SaveState =
-  | 'missing_title'
-  | 'now_book'
-  | 'quiet'
-  | 'waiting'
-  | 'saved'
-  | 'failed'
-  | 'changed'
-  | 'too_long'
-  | 'too_many_embeds'
-  | 'refused';
+export type SaveState = keyof typeof STATE_TEXT;
 
-export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
+export const STATE_TEXT = {
   missing_title: 'Give every chapter a title to save.',
   now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',
   saved: 'Saved',
+  uncertain: 'Restore not confirmed. Choose Done to check.',
   failed: 'Not saved yet. Trying again.',
   changed: 'Someone else changed this page.',
   too_many_embeds: `Keep up to ${MAX_PAGE_EMBEDS} embeds on this page. Remove the extra ones to save.`,
   too_long: 'This page is too long to save.',
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
-};
+} as const;
 
 export const renamedText = (theirs: string): string =>
   `Someone else renamed this page to “${theirs}”.`;

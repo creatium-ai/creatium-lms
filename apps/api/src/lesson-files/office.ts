@@ -147,11 +147,13 @@ const typesIn = (list: string): TypeOf[] =>
 
 /** The part a reader opens, as the relations of the file name it. */
 function openedBy(relations: string): string {
-  const targets = tagsIn(relations).flatMap(({ attributes }) =>
-    OPENS.has(attributes.get('Type') ?? '') ? [attributes.get('Target') ?? ''] : [],
+  const main = tagsIn(relations).filter(
+    ({ name, attributes }) => name === 'Relationship' && OPENS.has(attributes.get('Type') ?? ''),
   );
-  return targets.length === 1
-    ? targets[0].replace(/^\//, '').toLowerCase()
+  const [relation] = main;
+  // One that is outside the file is no part of it, also when a part has that name.
+  return main.length === 1 && lower(relation.attributes.get('TargetMode')) !== 'external'
+    ? (relation.attributes.get('Target') ?? '').replace(/^\.?\//, '').toLowerCase()
     : refuse('not one main part');
 }
 
@@ -166,7 +168,8 @@ async function mainOf(file: ByteSource, parts: Parts): Promise<string> {
 /** Undefined for a part with no type, or with two: which of them a reader takes cannot be known. */
 function typeOfPart(types: readonly TypeOf[], name: string): string | undefined {
   const own = types.filter(({ part }) => part === `/${name}`);
-  const found = own.length > 0 ? own : types.filter(({ ending }) => name.endsWith(`.${ending}`));
+  const ofEnding = ({ ending }: TypeOf) => ending !== undefined && name.endsWith(`.${ending}`);
+  const found = own.length > 0 ? own : types.filter(ofEnding);
   return found.length === 1 ? found[0].is : undefined;
 }
 

@@ -10,7 +10,15 @@ import {
 } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
@@ -126,6 +134,8 @@ export interface AdminShellProps {
   logo?: string | null;
   /** Its tab icon, in the menu when the logo is too wide for the square there. */
   icon?: string | null;
+  /** Its own picture behind the page, the one its learners see; null keeps the faint sketch. */
+  background?: string | null;
   look?: BrandLook | null;
   /** The install's name or logo, for a page that has no menu. */
   brand?: EntryBrand | null;
@@ -137,6 +147,16 @@ export interface AdminShellProps {
 /** Marks the page for a company with colors of its own. */
 const companyLook = (look: AdminShellProps['look']): true | undefined =>
   hasCompanyLook(look ?? null) || undefined;
+
+/** A photo fills the window once; the sketch is drawn to its own size. */
+const groundProps = (own: string | null) =>
+  own === null
+    ? { ground: makerGround.src }
+    : {
+        ground: own,
+        style: { '--maker-ground-size': 'cover' } as CSSProperties,
+        'data-picture': 'own',
+      };
 
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
 export function AdminShell(props: AdminShellProps): JSX.Element {
@@ -164,7 +184,7 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       phoneTabs={PHONE_TABS}
       chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
-      ground={makerGround.src}
+      {...groundProps(props.background ?? null)}
       data-company-look={companyLook(props.look)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >

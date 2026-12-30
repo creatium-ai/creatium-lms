@@ -11,7 +11,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const PICTURES = [
   ['Tab icon', 'Change Tab icon'],
-  ['Learner home', 'Change standard learner home picture'],
+  ['Background', 'Change standard background picture'],
   ['Admin home', 'Change admin home picture'],
 ] as const;
 /** Does the name stand under the picture, or beside it? */
