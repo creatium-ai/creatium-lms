@@ -31,6 +31,7 @@ const ALL = [
   'sign-in',
   'ai',
   'ai-coach',
+  'creatium',
   'connectors',
   'mcp',
   'outside-tools',

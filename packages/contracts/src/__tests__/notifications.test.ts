@@ -19,6 +19,8 @@ describe('writing a notification', () => {
     { title: ' ' },
     { title: 'a'.repeat(81) },
     { title: 'a\nb' },
+    { title: '\u200b' },
+    { message: '\u200b\u2060' },
     { title: 'a\u2028b' },
     { message: '' },
     { message: 'b'.repeat(301) },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isTime } from './audit-time.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const id = z.guid();
 const count = z.int().nonnegative();
@@ -8,13 +9,15 @@ const title = z
   .trim()
   .min(1)
   .max(80)
-  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value));
+  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
+  .refine(canBeSeen, NOT_SEEN);
 const message = z
   .string()
   .trim()
   .min(1)
   .max(300)
-  .refine((value) => !value.includes('\u0000'));
+  .refine((value) => !value.includes('\u0000'))
+  .refine(canBeSeen, NOT_SEEN);
 const ahead = 90 * 86_400_000;
 const ids = z
   .array(id.toLowerCase())

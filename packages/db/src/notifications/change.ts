@@ -162,6 +162,7 @@ export function deleteNotification(
     if (!(await openScene(tx, actor, policy))) {
       return forbidden;
     }
+    await holdOpenCompany(tx, actor.organisationId, 'share');
     const [row] = await tx
       .delete(notifications)
       .where(

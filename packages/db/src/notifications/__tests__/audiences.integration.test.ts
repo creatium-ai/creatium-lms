@@ -98,7 +98,11 @@ it('keeps a deleted group snapshot and skips a person who left', async () => {
     .where(eq(notifications.id, row.id));
   await sendDueNotifications(db);
   expect(await notificationResult(db, organisationId, row.id)).toMatchObject({ recipients: 2 });
-  const events = await db.select().from(auditEvents).where(eq(auditEvents.targetId, saved.id));
+  const events = await db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.targetId, saved.id))
+    .orderBy(auditEvents.createdAt);
   expect(events.map((e) => e.details)).toEqual([{ name: crew }, { name: north }, { name: north }]);
 });
 

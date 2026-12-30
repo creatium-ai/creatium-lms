@@ -175,7 +175,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads as MCP tools', () => {
+  it('offer only these reads and the draft course as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -189,6 +189,7 @@ describe('the routes', () => {
       'list_teams get /org-units',
       'list_team_members get /org-units/:id/members',
       'list_courses_i_manage get /courses',
+      'create_draft_course post /courses/drafts',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
@@ -349,6 +350,10 @@ describe('the routes', () => {
       'delete /admin/ai-provider/:provider': 'platform.manage',
       'post /admin/ai-provider/:provider/use': 'platform.manage',
       'post /admin/ai-provider/:provider/check': 'platform.manage',
+      'get /admin/creatium': 'platform.manage',
+      'put /admin/creatium': 'platform.manage',
+      'delete /admin/creatium': 'platform.manage',
+      'post /admin/creatium/check': 'platform.manage',
       'patch /admin/mcp': 'platform.manage',
       'get /admin/scim/tokens': 'platform.manage',
       'post /admin/scim/tokens': 'platform.manage',
@@ -392,6 +397,7 @@ describe('the routes', () => {
       'post /courses': 'courses.manage',
       'post /courses/spreadsheet/check': 'courses.manage',
       'post /courses/spreadsheet': 'courses.manage',
+      'post /courses/drafts': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
       'patch /course-categories': 'courses.manage',

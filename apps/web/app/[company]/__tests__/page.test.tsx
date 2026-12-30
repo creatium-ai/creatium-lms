@@ -1,5 +1,6 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { resetNavigation } from '../../../test/next-navigation';
 import { signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { COMPANY, send, VERSION } from './company-fixture';
@@ -40,7 +41,20 @@ describe('a company sign-in address', () => {
     },
   );
 
-  it.each(addresses)(
+  it('signs in at "learner" typed after it, and comes back there', async () => {
+    const back = `/${slug}/learner`;
+    resetNavigation(back);
+    await act(async () => {
+      renderInTheme(await CompanyLearnerPage({ params: Promise.resolve({ company: slug }) }));
+    });
+    expect(screen.getByRole('img', { name: COMPANY.name })).toBeTruthy();
+    for (const name of ['Continue', 'SSO']) {
+      const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
+      expect(new FormData(form!).get('returnTo')).toBe(back);
+    }
+  });
+
+  it.each(addresses.slice(1))(
     'is where "learner" typed after %s leads to who is signed out',
     async (company, end) => {
       const typed = CompanyLearnerPage({ params: Promise.resolve({ company }) });

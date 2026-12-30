@@ -36,7 +36,7 @@ export const ACTION_GROUPS = {
   notifications: startingWith('notification.', 'notification_group.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
-  ai: startingWith('context_policy.', 'ai_provider.'),
+  ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;
 export const GROUP_KEYS = [

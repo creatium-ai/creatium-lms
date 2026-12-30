@@ -52,12 +52,16 @@ async function openLesson(
 }
 
 /** A file that is not there any more: the player opens the lesson again, as it is by now. */
-async function playbackOf(courseId: string, itemId: string): Promise<ClientResult<Playback>> {
+async function playbackOf(
+  progress: PreviewProgress,
+  courseId: string,
+  itemId: string,
+): Promise<ClientResult<Playback>> {
   const result = await openLesson(courseId, itemId);
   if (!result.ok) {
     return result;
   }
-  const { playback } = result.data;
+  const { playback } = progress.opened(result.data);
   return playback === null ? refused('conflict', 409) : { ok: true, data: playback };
 }
 
@@ -80,7 +84,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   readItemPage: async () => NOT_FOUND,
   confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
   sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
-  renewPlayback: (attemptId) => playbackOf(courseId, attemptId),
+  renewPlayback: (attemptId) => playbackOf(progress, courseId, attemptId),
   // `whyNotHere` stands where a coach or a roleplay would start: neither begins or ends one here.
   launchPractice: async () => NOT_FOUND,
   sendLaunchResult: async () => NOT_FOUND,

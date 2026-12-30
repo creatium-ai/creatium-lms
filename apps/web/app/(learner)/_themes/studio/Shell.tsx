@@ -49,6 +49,12 @@ function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
 const pictureStyle = (address: string | null): CSSProperties =>
   address === null ? {} : ({ '--picture': `url(${JSON.stringify(address)})` } as CSSProperties);
 
+const Footer = ({ owner }: { owner: string }): JSX.Element => (
+  <footer className={styles.footer}>
+    © {new Date().getFullYear()} {owner}
+  </footer>
+);
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
   person,
@@ -57,6 +63,7 @@ export function Shell({
   background,
   signOutPath,
   coach = null,
+  phone,
   children,
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
@@ -72,13 +79,11 @@ export function Shell({
       <NotificationStatus signedIn={person !== null}>
         <CoachTalk coach={coach}>
           <SkipLink className={styles.skip} />
-          <StudioHeader person={person} brand={brand} signOutPath={signOutPath} />
+          <StudioHeader person={person} brand={brand} signOutPath={signOutPath} phone={phone} />
           <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
             <MakerColors>{children}</MakerColors>
           </main>
-          <footer className={styles.footer}>
-            © {new Date().getFullYear()} {brand.owner}
-          </footer>
+          <Footer owner={brand.owner} />
         </CoachTalk>
       </NotificationStatus>
     </div>
@@ -89,7 +94,8 @@ function StudioHeader({
   person,
   brand,
   signOutPath,
-}: Pick<ShellProps, 'person' | 'brand' | 'signOutPath'>) {
+  phone,
+}: Pick<ShellProps, 'person' | 'brand' | 'signOutPath' | 'phone'>) {
   const isHome = usePathname() === LEARNER_HOME;
   return (
     <header className={styles.header}>
@@ -98,7 +104,7 @@ function StudioHeader({
         {person === null ? null : <Navigation />}
       </div>
       <BarActions>
-        {isHome ? null : <AskCoach />}
+        {isHome ? phone : <AskCoach />}
         {person && (
           <>
             <Bell />
