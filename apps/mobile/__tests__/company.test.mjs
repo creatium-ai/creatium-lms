@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openingIcon, restoreSite, companyBase, publicLook, pageName } from '../src/company.ts';
+const courses = '/courses';
 const origin = 'https://learn.example';
 const address = origin + '/harbor/';
 const base = '/learner-api/companies/harbor';
@@ -14,7 +15,7 @@ test('a company can show its public icon before the look response or with a cach
   assert.equal(openingIcon(publicLook(site, { name, icon })), origin + icon);
   const empty = publicLook(site, { name, icon: null });
   assert.equal(openingIcon(restoreSite(JSON.stringify(empty))), null);
-  assert.equal(openingIcon({ address: origin + '/courses' }), undefined);
+  assert.equal(openingIcon({ address: origin + courses }), undefined);
 });
 
 test('company routes derive public branding from the exact home', () => {
@@ -25,7 +26,7 @@ test('company routes derive public branding from the exact home', () => {
     '/account',
     '/learner',
     '/auth',
-    '/courses',
+    courses,
     '/harbor/lesson',
   ]) {
     assert.equal(companyBase(origin + path), undefined);
@@ -51,14 +52,17 @@ test('invalid cache entries, arbitrary image URLs and unsafe names are discarded
   ]) {
     assert.equal(restoreSite(JSON.stringify({ address, icon: bad })).icon, undefined);
   }
-  for (const value of [
-    '<b>Fake</b>',
-    'email@example.org',
-    'www.example.org',
-    'bad\u202ename',
-    42,
-  ]) {
+  for (const value of [42, '', '  ', 'bad\nname', '\ud800', 'x'.repeat(81)]) {
     assert.equal(publicLook(site, { name: value, icon }), site);
+  }
+});
+
+test('unsafe text is never displayed or saved as the company name', () => {
+  for (const value of ['<b>Fake</b>', 'email@example.org', 'www.example.org', 'bad\u202ename']) {
+    const look = publicLook(site, { name: value, icon });
+    assert.equal(look.name, address);
+    assert.equal(look.icon, origin + icon);
+    assert.deepEqual(restoreSite(JSON.stringify(look)), look);
   }
 });
 
@@ -68,7 +72,7 @@ test('a company may have an at sign in its name', () => {
 
 test('only same-origin learner titles can fill in a missing name', () => {
   const title = 'Courses · ' + name;
-  assert.equal(pageName(site, origin + '/courses', title), name);
+  assert.equal(pageName(site, origin + courses, title), name);
   assert.equal(pageName(site, address, 'Sign in'), undefined);
   for (const path of ['/admin', '/auth/sign-in', '/account', '/sign-up']) {
     assert.equal(pageName(site, origin + path, title), undefined);

@@ -83,7 +83,7 @@ function Aim() {
         <View style={c.frameBr} />
       </View>
       <Text style={[s.copy, c.light]}>
-        On your computer, select Phone app at the top of the home page.
+        Open your LMS on a computer, select Mobile app, and scan the code.
       </Text>
     </View>
   );

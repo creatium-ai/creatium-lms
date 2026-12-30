@@ -4,7 +4,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useNetworkState } from 'expo-network';
-import { cancel, choose, decide, empty, retrySetup, update, type Home } from './home';
+import { cancel, checked, choose, decide, empty, retrySetup, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
@@ -109,7 +109,10 @@ function useApp() {
   function open(address: string) {
     setHome((last) => choose(last ?? empty, address, work));
   }
-  useLook(offline ? undefined : home, save, () => {
+  function checkActive(slug?: string) {
+    setHome((last) => (last?.checking ? checked(last, slug, work) : last));
+  }
+  useLook(offline || home?.restoring ? undefined : home, save, () => {
     setHome((last) =>
       last && !last.opened && last.site?.address === site?.address
         ? { ...last, failed: true }
@@ -123,37 +126,46 @@ function useApp() {
           retry: () => setHome((last) => last && retrySetup(last)),
         }
       : undefined;
-  return { home, setHome, site, offline, save, open, setup };
+  return { home, setHome, site, offline, save, open, setup, checkActive };
+}
+
+function pages(app: ReturnType<typeof useApp>) {
+  const { home, setHome, site, offline, save, open, setup, checkActive } = app;
+  const slot = home?.slot ?? 0;
+  const leave =
+    setup && !home?.restoring ? () => setHome((last) => last && cancel(last)) : undefined;
+  const layers = [
+    [home?.previous, home?.previousEntry, slot - 1],
+    [site, home?.entry, slot],
+  ] as const;
+  return layers.map(
+    ([each, entry, index]) =>
+      each && (
+        <View key={index + ':' + (entry ?? each.address)} style={s.layer}>
+          <Current
+            site={each}
+            entry={entry}
+            setup={each === site ? setup : undefined}
+            under={each !== site}
+            checkActive={home?.checking && each === site ? checkActive : undefined}
+            leave={leave}
+            save={each === site ? save : () => {}}
+            {...{ offline, open }}
+          />
+        </View>
+      ),
+  );
 }
 
 export function App() {
-  const { home, setHome, site, offline, save, open, setup } = useApp();
+  const app = useApp();
+  const { home, setHome, open } = app;
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
       {/* The LMS in use stays as it is under a new one, until that one opens. */}
-      {(
-        [
-          [home?.previous, home?.previousEntry],
-          [site, home?.entry],
-        ] as const
-      ).map(
-        ([each, entry]) =>
-          each && (
-            <View key={entry ?? each.address} style={s.layer}>
-              <Current
-                site={each}
-                entry={entry}
-                setup={each === site ? setup : undefined}
-                under={each !== site}
-                leave={setup && (() => setHome((last) => last && cancel(last)))}
-                save={each === site ? save : () => {}}
-                {...{ offline, open }}
-              />
-            </View>
-          ),
-      )}
+      {pages(app)}
       {home?.pending && (
         <ConfirmScreen
           address={home.pending}

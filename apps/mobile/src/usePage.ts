@@ -9,6 +9,7 @@ export type Props = {
   offline: boolean;
   entry?: string;
   setup?: { failed?: boolean; retry: () => void };
+  checkActive?: (slug?: string) => void;
   save: (site: Site, page?: boolean) => void;
   /** Opens the way to another LMS. */
   change?: () => void;
@@ -94,12 +95,38 @@ function useRecovery(
   return { ...state, setLoading, setRefreshing, fail, retry };
 }
 
+function useCompanyCheck(
+  props: Props,
+  view: ReturnType<typeof useHistory>['view'],
+  { current, loading }: ReturnType<typeof useRecovery>,
+) {
+  const { site, checkActive } = props;
+  const [check] = useState(() => verification(site));
+  const inject = (script: string) => view.current?.injectJavaScript(script);
+  const reading = !!checkActive;
+  useEffect(() => {
+    if (!checkActive) {
+      return;
+    }
+    if (!view.current || props.offline) {
+      checkActive();
+      return;
+    }
+    if (!loading) {
+      check.read(current.current, inject);
+    }
+    const timeout = setTimeout(checkActive, 5000);
+    return () => clearTimeout(timeout);
+  }, [reading, loading]);
+  return { check, inject };
+}
+
 export function usePage(props: Props) {
-  const { site, save, setup } = props;
+  const { site, save, setup, checkActive } = props;
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
-  const [check] = useState(() => verification(site));
   const state = useRecovery(props, guard, history);
+  const { check, inject } = useCompanyCheck(props, view, state);
   const screen = useShown(site.address);
   function verified(match: boolean) {
     if (!match) {
@@ -118,13 +145,16 @@ export function usePage(props: Props) {
     state.setLoading(false);
     state.setRefreshing(false);
     if (setup && companyBase(site.address)) {
-      check.start(url, (script) => view.current?.injectJavaScript(script), verified);
+      check.start(url, inject, verified);
       return;
     }
     const name = pageName(site, url, title);
     save(!site.name && name ? { ...site, name } : site, true);
   }
   function answer(url: string) {
+    if (checkActive) {
+      return check.answer(url, state.current.current, (_, slug) => checkActive(slug));
+    }
     return !!setup && check.answer(url, state.current.current, verified);
   }
   return { ...state, ...screen, view, history, guard, loaded, answer };

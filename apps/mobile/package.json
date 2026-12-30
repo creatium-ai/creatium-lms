@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.28.1",
-  "description": "Open your own LMS in a phone app",
+  "description": "Mobile app for your LMS",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

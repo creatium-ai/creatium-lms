@@ -26,6 +26,11 @@ export function verification(site: Site) {
   let pending = '';
   let sequence = 0;
   let checking = '';
+  function read(url: string, inject: (script: string) => void) {
+    checking = url;
+    pending = 'lms-check://account/' + ++sequence + '/';
+    inject(accountCheck(origin, pending));
+  }
   function start(url: string, inject: (script: string) => void, done: (match: boolean) => void) {
     pending = '';
     if (pageCompany(site, url)) {
@@ -37,18 +42,17 @@ export function verification(site: Site) {
       done(false);
       return;
     }
-    checking = url;
-    pending = 'lms-check://account/' + ++sequence + '/';
-    inject(accountCheck(origin, pending));
+    read(url, inject);
   }
-  function answer(url: string, current: string, done: (match: boolean) => void) {
+  function answer(url: string, current: string, done: (match: boolean, slug?: string) => void) {
     if (!pending || !url.startsWith(pending)) {
       return false;
     }
     const path = url.slice(pending.length).replace(/^%2F/i, '/');
     pending = '';
-    done(current === checking && pageCompany(site, checking, companySlug(path)));
+    const slug = current === checking ? companySlug(path) : undefined;
+    done(current === checking && pageCompany(site, checking, slug), slug);
     return true;
   }
-  return { start, answer };
+  return { start, read, answer };
 }
