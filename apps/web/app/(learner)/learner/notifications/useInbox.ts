@@ -2,6 +2,7 @@ import type { LearnerNotification, LearnerNotifications } from '@open-lms/contra
 import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
+import { useFreshAfterLeaving } from '../../../_ui/useFreshAfterLeaving';
 import { coursePath } from '../../_ui/routes';
 import { useUnread } from './Bell';
 import { markRead, readMore } from './client';
@@ -49,6 +50,7 @@ function useRequest(first: InboxPage) {
 export function useInbox(first: InboxPage) {
   const router = useRouter();
   const unread = useUnread();
+  const markStale = useFreshAfterLeaving();
   const { page, setPage, firstAdded, setFirstAdded, pending, status, run } = useRequest(first);
   const mark = (item?: LearnerNotification, onRead?: () => void) =>
     run(async (current) => {
@@ -60,6 +62,7 @@ export function useInbox(first: InboxPage) {
         const items = page.items.map((row) =>
           !item || item.id === row.id ? { ...row, opened: true } : row,
         );
+        markStale();
         setPage({ ...page, items });
         unread.opened(!item);
         onRead?.();

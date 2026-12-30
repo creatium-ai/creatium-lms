@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
@@ -16,6 +16,7 @@ interface ComposerProps {
   finish: (outcome?: SendOutcome) => void;
   review: boolean;
   blocked: boolean;
+  backLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }
 
@@ -83,7 +84,7 @@ function useSend({ finish, review, blocked }: ComposerProps) {
 
 export function Composer(props: ComposerProps) {
   const { fields, error, ready, submit, confirm, dismiss } = useSend(props);
-  const back = <WayBack disabled={fields.disabled} close={() => props.finish()} />;
+  const back = <WayBack {...props} disabled={fields.disabled} />;
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={back} />
@@ -116,14 +117,15 @@ export function Composer(props: ComposerProps) {
   );
 }
 
-function WayBack({ disabled, close }: { disabled: boolean; close: () => void }) {
+function WayBack({ disabled, finish, backLink }: ComposerProps & { disabled: boolean }) {
   return (
     <Back
+      ref={backLink}
       href={path}
       onClick={(event) => {
         event.preventDefault();
         if (!disabled) {
-          close();
+          finish();
         }
       }}
     >

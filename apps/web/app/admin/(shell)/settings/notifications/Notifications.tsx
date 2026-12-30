@@ -3,7 +3,7 @@
 import type { AdminNotification } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition, type RefObject } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
@@ -12,9 +12,10 @@ import { searchHref, type SearchState } from '../../../_list/search-state';
 import { SearchPager } from '../../../_list/SearchPager';
 import { ListStack } from '../../../_list/styles';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { RetryButton } from '../../../_ui/StateActions';
 import { Back } from '../../../_ui/settings-styles';
 import { SETTINGS_PATH } from '../../../_menu/settings-tabs';
-import { cancelAction } from './actions';
+import { cancelAction, listAction } from './actions';
 import { heading, path, write } from './copy';
 import { Composer, type SendOutcome } from './Composer';
 import { Rows } from './Rows';
@@ -65,7 +66,7 @@ function Results({ view, ask }: { view: View; ask: (row: AdminNotification) => v
 }
 
 type Outcome = { text: string; error?: boolean };
-function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonElement | null>) {
+function useCancel(say: (value: Outcome) => void) {
   const [item, ask] = useState<AdminNotification | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -81,7 +82,6 @@ function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonEle
     ask(null);
     if (done) {
       say({ text: 'Notification canceled.' });
-      requestAnimationFrame(() => focus.current?.focus());
     } else {
       say({ text: 'Could not cancel this notification. It may have been sent.', error: true });
     }
@@ -102,22 +102,43 @@ function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonEle
   return { ask, dialog };
 }
 
-function useComposer(view: View) {
+function useReview(source: View) {
+  const [refreshing, start] = useTransition();
+  const [latest, setLatest] = useState<{ source: View; page: View | null }>();
+  function reload() {
+    start(async () => {
+      const data = await listAction().catch(() => null);
+      const page: View | null = data && {
+        kind: 'rows',
+        state: { after: null, q: null },
+        rows: data.items,
+        next: data.nextCursor,
+        recovered: source.state.after !== null,
+      };
+      setLatest({ source, page });
+    });
+  }
+  // Paging or canceling supplies a new server view that takes precedence over this read.
+  const page = latest?.source === source ? latest.page : source;
+  return { view: page ?? source, failed: !page, refreshing, reload };
+}
+
+function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof useReview>) {
   const router = useRouter();
   const [editor, setEditor] = useState<{ review: boolean } | null>(null);
   const review = editor?.review ?? false;
-  const [refreshing, start] = useTransition();
   const [said, say] = useState<Outcome | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const backLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (said && !said.error) {
+      (backLink.current ?? opener.current)?.focus();
+    }
+  }, [said]);
   function finish(outcome?: SendOutcome) {
     if (outcome === 'uncertain') {
       setEditor({ review: true });
-      start(() => {
-        if (view.state.after) {
-          router.replace(path);
-        }
-        router.refresh();
-      });
+      reload();
       return;
     }
     setEditor(null);
@@ -125,20 +146,23 @@ function useComposer(view: View) {
     if (outcome && view.state.after) {
       router.replace(path);
     }
-    requestAnimationFrame(() => opener.current?.focus());
+    if (!outcome) {
+      requestAnimationFrame(() => opener.current?.focus());
+    }
   }
-  const blocked = review && (refreshing || view.kind === 'problem');
+  const blocked = review && (refreshing || failed || view.kind === 'problem');
   function compose() {
     say(null);
     setEditor({ review: false });
   }
-  const composer = { finish, review, blocked };
-  return { writing: editor !== null, compose, said, say, opener, refreshing, composer };
+  const composer = { finish, review, blocked, backLink };
+  return { writing: editor !== null, compose, said, say, opener, composer };
 }
 
 export function Notifications({ view }: { view: View }) {
-  const { writing, compose, said, say, opener, refreshing, composer } = useComposer(view);
-  const { ask, dialog } = useCancel(say, opener);
+  const latest = useReview(view);
+  const { writing, compose, said, say, opener, composer } = useComposer(latest);
+  const { ask, dialog } = useCancel(say);
   const list = (
     <>
       {said && (
@@ -146,12 +170,19 @@ export function Notifications({ view }: { view: View }) {
           {said.text}
         </Notice>
       )}
-      <Results view={view} ask={ask} />
+      <Results view={latest.view} ask={ask} />
       {dialog}
     </>
   );
   if (writing) {
-    return <Composer {...composer}>{composer.review && !refreshing && list}</Composer>;
+    const retry = <RetryButton onRetry={latest.reload} />;
+    const problem = (
+      <Notice tone="warning" action={retry}>
+        Could not load notifications.
+      </Notice>
+    );
+    const review = composer.review && !latest.refreshing && (latest.failed ? problem : list);
+    return <Composer {...composer}>{review}</Composer>;
   }
   const button = (
     <Button ref={opener} onClick={compose}>

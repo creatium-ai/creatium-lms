@@ -25,13 +25,15 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 function start() {
   const reply = Promise.withResolvers<Response>();
   vi.stubGlobal('fetch', vi.fn().mockReturnValue(reply.promise));
-  const { rerender } = renderInTheme(<Inbox first={{ items: [item], nextCursor: 'older' }} />);
+  const { rerender, unmount } = renderInTheme(
+    <Inbox first={{ items: [item], nextCursor: 'older' }} />,
+  );
   const refresh = () => {
     const items = [fresh, { ...item, opened: true }];
     rerender(<Inbox first={{ items, nextCursor: null }} />);
   };
   const finish = (data: unknown) => act(async () => reply.resolve(Response.json(data)));
-  return { refresh, finish, reply };
+  return { refresh, finish, reply, unmount };
 }
 
 afterEach(() => {
@@ -53,6 +55,16 @@ it('shows fresh messages and read states and ignores an older page', async () =>
   expect(screen.queryByText('Late reply')).toBeNull();
   expect(screen.getByText(fresh.title)).toBeTruthy();
   expect(screen.getByRole('status').textContent).toBe('');
+});
+
+it('drops the cached unread row when leaving for the course', async () => {
+  const { finish, unmount } = start();
+  fireEvent.click(button(/Open course/));
+  await finish(null);
+  expect(navigation.push).toHaveBeenCalledWith('/courses/' + item.courseId);
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  unmount();
+  expect(navigation.refresh).toHaveBeenCalledOnce();
 });
 
 it('ignores a course read that finishes after the refresh', async () => {
