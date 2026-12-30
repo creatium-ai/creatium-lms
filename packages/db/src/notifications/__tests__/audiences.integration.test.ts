@@ -8,6 +8,7 @@ import {
   auditEvents,
   enrolments,
   notificationGroups,
+  notificationReceipts,
   notifications,
   orgUnitMembers,
   users,
@@ -77,6 +78,8 @@ it('delivers to 500 active people but refuses 501 or a foreign person', async ()
 
 it('keeps a deleted group snapshot and skips a person who left', async () => {
   const { actor, organisationId, ids, group } = await setup();
+  // Active in the same company, but not in the group.
+  await seedSignedIn(db, organisationId);
   const saved = requireRow(await group({ name: crew, ids }));
   expect(await group({ name: 'CREW', ids })).toBe('duplicate');
   const audience = { kind: 'group', id: saved.id } as const;
@@ -96,6 +99,11 @@ it('keeps a deleted group snapshot and skips a person who left', async () => {
     .where(eq(notifications.id, row.id));
   await sendDueNotifications(db);
   expect(await notificationResult(db, organisationId, row.id)).toMatchObject({ recipients: 2 });
+  const got = await db
+    .select({ id: notificationReceipts.userId })
+    .from(notificationReceipts)
+    .where(eq(notificationReceipts.notificationId, row.id));
+  expect(got.map((r) => r.id).sort()).toEqual([ids[0], ids[2]].sort());
   const events = await db
     .select()
     .from(auditEvents)

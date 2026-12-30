@@ -149,6 +149,20 @@ it('refreshes the list if the reminder action loses its response', async () => {
   expect(navigation.refresh).toHaveBeenCalledOnce();
 });
 
+it('shows that another admin sent the reminder first', async () => {
+  const answer = { ...row, teams: [] };
+  vi.mocked(resultAction)
+    .mockResolvedValueOnce({ ...answer, reminder: 'ready' })
+    .mockResolvedValueOnce({ ...answer, reminder: 'sent' });
+  vi.mocked(remindAction).mockResolvedValue('Already changed.');
+  await openResult();
+  await screen.findByText(remind);
+  await press(button(remind));
+  await screen.findByText('Reminder sent.');
+  expect(screen.queryByText(remind)).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('reads only totals, sends one reminder and returns to the same row by keyboard', async () => {
   vi.mocked(resultAction).mockResolvedValue({
     ...row,

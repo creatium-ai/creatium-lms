@@ -26,11 +26,12 @@ function TeamShares({ teams }: Pick<NotificationResult, 'teams'>) {
   );
 }
 
-type ReportProps = { id: string; data: NotificationResult };
-function useReminder({ id, data }: ReportProps) {
+type ReportProps = { id: string; data: NotificationResult; reload: () => Promise<Loaded> };
+function useReminder({ id, data, reload }: ReportProps) {
   const router = useRouter();
   const [busy, lock] = useState(false);
-  const [sent, mark] = useState(data.reminder === 'sent');
+  const [done, mark] = useState(false);
+  const sent = done || data.reminder === 'sent';
   const [error, say] = useState('');
   const count = data.recipients - data.opened;
   const status = useRef<HTMLSpanElement>(null);
@@ -43,8 +44,10 @@ function useReminder({ id, data }: ReportProps) {
       router.refresh();
       return 'Check the notification list before trying again.';
     });
+    // Another admin may have sent it first, or the answer got lost: the report says what is true.
+    const now = await reload();
     lock(false);
-    if (problem) {
+    if (problem && now?.reminder !== 'sent') {
       return say(problem);
     }
     say('');
@@ -89,27 +92,30 @@ function Reminder(props: ReportProps) {
   );
 }
 
+type Loaded = NotificationResult | null;
+const load = (id: string): Promise<Loaded> => resultAction(id).catch(() => null);
 function useResult(row: AdminNotification) {
-  const [data, show] = useState<NotificationResult | null>();
+  const [data, show] = useState<Loaded>();
   const top = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     top.current?.focus();
     let live = true;
-    void resultAction(row.id)
-      .catch(() => null)
-      .then((result) => {
-        if (live) {
-          show(result);
-        }
-      });
+    void load(row.id).then((result) => live && show(result));
     return () => {
       live = false;
     };
   }, [row.id]);
-  return { data, top };
+  async function reload() {
+    const result = await load(row.id);
+    if (result) {
+      show(result);
+    }
+    return result;
+  }
+  return { data, top, reload };
 }
 export function Result({ row, close }: { row: AdminNotification; close: () => void }) {
-  const { data, top } = useResult(row);
+  const { data, top, reload } = useResult(row);
   const back = (
     <Back
       ref={top}
@@ -129,13 +135,14 @@ export function Result({ row, close }: { row: AdminNotification; close: () => vo
       {!data ? (
         <span role="status">{data === null ? 'Could not load results.' : 'Loading results'}</span>
       ) : (
-        <Report data={data} id={row.id} />
+        <Report data={data} id={row.id} reload={reload} />
       )}
     </S.Screen>
   );
 }
 
-function Report({ data, id }: ReportProps) {
+function Report(props: ReportProps) {
+  const { data } = props;
   return (
     <S.Report role="region" aria-label={how}>
       <S.Metrics>
@@ -152,7 +159,7 @@ function Report({ data, id }: ReportProps) {
         )}
       </S.Metrics>
       <TeamShares teams={data.teams} />
-      <Reminder id={id} data={data} />
+      <Reminder {...props} />
     </S.Report>
   );
 }
