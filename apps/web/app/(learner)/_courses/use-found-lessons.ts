@@ -50,7 +50,11 @@ const canKeepMatches = (now: Found, words: string, status: number): boolean =>
 function withPage(now: Found, words: string, cursor: string | null, page: Page): Found {
   const before = cursor === null ? [] : now.items;
   if (!page.ok) {
-    const items = canKeepMatches(now, words, page.failure.status) ? now.items : before;
+    const { status } = page.failure;
+    if (status === 401 || status === 403) {
+      return { ...NONE, words, status: 'failed' };
+    }
+    const items = canKeepMatches(now, words, status) ? now.items : before;
     return {
       words,
       items,

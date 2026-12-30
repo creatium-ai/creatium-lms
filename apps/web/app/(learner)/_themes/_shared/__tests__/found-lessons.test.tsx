@@ -192,6 +192,54 @@ describe('the lessons found', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
   });
 
+  it.each([401, 403])(
+    'clears the matches and cursor when loading more returns %s',
+    async (status) => {
+      const refusal = { code: 'not_allowed', status, requestId: null };
+      const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+      answers(page([lesson()], 'next'), { ok: false, failure: refusal }, page([replacement]));
+      show();
+      type('box');
+      await wait();
+      expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+      await press('Show more lessons');
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+      await press('Try again');
+      expect(vi.mocked(findLessons).mock.calls).toEqual([
+        ['box', null],
+        ['box', 'next'],
+        ['box', null],
+      ]);
+      expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    },
+  );
+
+  it('ignores a delayed page after leaving All and starts from page one on return', async () => {
+    let late!: (answer: Answer) => void;
+    const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'next'));
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    answers(page([replacement]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    await press('In progress');
+    expect(group()).toBeNull();
+    await act(async () => late(page([lesson({ title: 'Late result' })])));
+    expect(screen.queryByRole('link', { name: 'Late result' })).toBeNull();
+    await press('All');
+    await wait();
+    expect(vi.mocked(findLessons).mock.calls).toEqual([
+      ['box', null],
+      ['box', 'next'],
+      ['box', null],
+    ]);
+    expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+  });
+
   it('come once when a new course moved them on to the next page too', async () => {
     const next = lesson({ itemId: COURSE, title: 'Box cutters' });
     answers(page([lesson()], 'next'), page([lesson(), next]));
