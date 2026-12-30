@@ -69,7 +69,9 @@ test.describe('the home, for each kind of learner', () => {
     await learner.open('/learner');
     await atEverySize(page, () => expect(learner.link('Continue Sales onboarding')).toBeVisible());
     await learner.button('Change course').click();
-    await atEverySize(page, () => expect(learner.link(/^Your first day/)).toBeVisible());
+    await atEverySize(page, () =>
+      expect(learner.link(/^Your first day Not started/)).toBeVisible(),
+    );
   });
 
   test('courses that do not load leave the home open, and can be tried again', async ({

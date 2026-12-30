@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
@@ -16,6 +16,7 @@ import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
 import { pageItem } from './page-item';
+import { REASON, useFocusAfter } from './useFocusAfter';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
@@ -28,37 +29,6 @@ export type Asking =
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
-
-/** Puts focus where the last change was made, as what had it may be gone or somewhere else. */
-function useFocusAfter(draft: Draft, asking: Asking | null) {
-  const list = useRef<HTMLOListElement>(null);
-  const wanted = useRef<string | null>(null);
-  const isDue = useRef(false);
-  const find = () =>
-    wanted.current ? (list.current?.querySelector<HTMLElement>(wanted.current) ?? null) : null;
-  useEffect(() => {
-    if (!isDue.current || !wanted.current || asking) {
-      return;
-    }
-    isDue.current = false;
-    // Without a list, what asks for the first lesson stands in for its module.
-    (find() ?? document.querySelector<HTMLElement>(wanted.current))?.focus();
-  }, [draft, asking]);
-  // A dialog asks for it as it closes. Null: the button that opened it.
-  const back = useMemo(
-    () => ({
-      get current() {
-        return find();
-      },
-    }),
-    [],
-  );
-  const focusOn = (selector: string | null) => {
-    wanted.current = selector;
-    isDue.current = selector !== null;
-  };
-  return { list, back, focusOn };
-}
 
 /** Who has the focus once a row is gone: the one after it, else the one before it, else the head. */
 function neighbour(rows: readonly { key: string }[], key: string, otherwise: string): string {
@@ -168,9 +138,15 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       // One that is not there yet is added by this too.
       apply({ do: 'change_item', home: { key: moduleKey, title }, item });
     },
-    stopWriting: (key: string, moduleKey: string) => {
-      const item = itemAt(draft, key);
-      tell(item ? SAID.changed(item.title) : '', menuOf(item ? key : moduleKey));
+    /** `title`: of the lesson, if there is one by now. */
+    stopWriting: (key: string, moduleKey: string, title?: string) => {
+      const isThere = title !== undefined;
+      tell(isThere ? SAID.changed(title) : '', menuOf(isThere ? key : moduleKey));
+      close();
+    },
+    /** The course could not be saved with it. */
+    stopUnsaved: () => {
+      tell('', REASON);
       close();
     },
   };

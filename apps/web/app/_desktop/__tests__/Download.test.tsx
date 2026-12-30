@@ -19,7 +19,7 @@ vi.mock('../send', () => ({ sendDesktopLink: vi.fn() }));
 vi.mock('../save', () => ({ changeVisibility: vi.fn() }));
 vi.mock(import('../device'), async (original) => ({
   ...(await original()),
-  device: vi.fn(),
+  device: vi.fn(async () => 'windows' as const),
 }));
 function open() {
   const props = { company, files, address, link, admin: false, visible: false };

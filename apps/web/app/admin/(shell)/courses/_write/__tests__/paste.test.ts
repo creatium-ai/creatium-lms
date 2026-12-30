@@ -222,6 +222,60 @@ describe('a pasted table', () => {
   });
 });
 
+describe('what another program has colored', () => {
+  const highlighted = (text: string) =>
+    words(text, { type: 'highlight', attrs: { color: 'accent' } });
+
+  it.each([
+    ['Google Docs', '<span style="background-color:#ffff00">'],
+    ['Google Docs, a soft one', '<span style="color:#ff0000;background-color:#fce5cd">'],
+    ['Google Docs, the softest one', '<span style="background-color:#d0e0e3">'],
+    ['Word', "<span style='background:yellow;mso-highlight:yellow'>"],
+    ['a web page', '<mark>'],
+  ])('keeps a highlight of %s, in the color of the page', (_from, open) => {
+    const close = open.startsWith('<mark') ? '</mark>' : '</span>';
+    expect(pasted(`<p>Wear ${open}gloves${close} here</p>`)).toEqual([
+      line(words('Wear '), highlighted('gloves'), words(' here')),
+    ]);
+  });
+
+  it.each(['transparent', 'rgba(0, 0, 0, 0)', '#ffffff', 'rgb(13, 17, 23)', '#f6f8fa'])(
+    'takes %s behind words for the sheet they were on',
+    (color) => {
+      expect(pasted(`<p><span style="background-color:${color}">Gloves</span></p>`)).toEqual([
+        line(words('Gloves')),
+      ]);
+    },
+  );
+
+  it.each([
+    ['#cfe2f3', 'main'],
+    ['#d9ead3', 'main'],
+    ['#ead1dc', 'main'],
+    ['#e5e7eb', 'gray'],
+    ['#f3f3f3', 'gray'],
+  ])('tells a soft color from a gray: a cell in %s is %s', (color, name) => {
+    const [table] = pasted(
+      `<table><tr><td style="background-color:${color}">A</td><td>B</td></tr>
+       <tr><td>C</td><td>D</td></tr></table>`,
+    );
+    const row = table?.type === 'table' ? table.content[0] : undefined;
+    expect(row?.content[0]?.attrs?.color).toBe(name);
+  });
+
+  it('keeps which cells were filled', () => {
+    const [table] = pasted(
+      `<table><tr><td style="background-color:#cfe2f3">A</td><td bgcolor="#d9d9d9">B</td></tr>
+       <tr><td style="background-color:#ffffff">C</td><td>D</td></tr></table>`,
+    );
+    const colors = table?.type === 'table' ? table.content.map(({ content }) => content) : [];
+    expect(colors.map((row) => row.map(({ attrs }) => attrs?.color))).toEqual([
+      ['main', 'gray'],
+      [undefined, undefined],
+    ]);
+  });
+});
+
 describe('a paste from anywhere', () => {
   it('leaves out scripts, pictures of other sites and addresses that do harm', () => {
     const html = `<script>alert(1)</script><p onclick="alert(1)">Safe

@@ -18,12 +18,13 @@ const uploaded = (courseId: string) => ({
   linkComponent: ShellLink,
 });
 
-/** What it is, and how many courses have it. A file has its icon, as its picture says nothing. */
+/** What it is, and how many courses have it. Files and packages have a type icon. */
 function Note({ item }: { item: LibraryCard }): JSX.Element {
   const text = item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses);
-  return item.kind === 'file' ? (
+  const { kind } = item;
+  return kind === 'file' || kind === 'scorm' || kind === 'cmi5' ? (
     <S.WithIcon>
-      <KindIcon kind="file" />
+      <KindIcon kind={kind} />
       {text}
     </S.WithIcon>
   ) : (

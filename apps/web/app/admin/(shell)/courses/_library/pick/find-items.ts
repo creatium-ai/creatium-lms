@@ -17,9 +17,12 @@ export type FindResult = { kind: 'found'; items: LibraryPick[]; next: string | n
 const Question = LibraryListQuery.pick({ search: true, kind: true, cursor: true });
 const FIND_PAGE = '20';
 
-// A course cannot take an item of a type newer than this build from here.
+// Packages arrive through their own workflow. Skip any types the generic picker cannot attach.
 function toPick({ id, title, description, content, thumbnailUrl }: LibraryItem): LibraryPick[] {
-  return content.kind === 'other' ? [] : [{ id, title, description, content, thumbnailUrl }];
+  if (content.kind === 'other' || content.kind === 'scorm' || content.kind === 'cmi5') {
+    return [];
+  }
+  return [{ id, title, description, content, thumbnailUrl }];
 }
 
 /** One page of the library for a search and a type, newest first. Called from the browser, so it is checked. */

@@ -81,6 +81,8 @@ it.each(['words', 'whole page'] as const)(
 it.each([
   ['math', 'footnote', '<span data-tex="x"></span>'],
   ['footnote', 'math', '<sup data-note="note"></sup>'],
+  ['math', 'table', '<span data-tex="x"></span>'],
+  ['footnote', 'table', '<sup data-note="note"></sup>'],
 ] as const)('opens Add next to the selected %s', (before, next, inline) => {
   editor = new Editor({ extensions: EXTENSIONS, content: '<p>a' + inline + 'b</p>' });
   editor.commands.setNodeSelection(2);
