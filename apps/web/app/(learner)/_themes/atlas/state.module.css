@@ -81,8 +81,8 @@
   .low .state,
   .fact {
     max-width: 100%;
-    font-size: 0.75rem;
-    line-height: calc(17 / 12);
+    font-size: 0.8125rem;
+    line-height: calc(18 / 13);
     white-space: normal;
   }
 
