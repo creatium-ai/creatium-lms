@@ -79,6 +79,17 @@ async function completing(courseId: string, target: PackageTarget, fileName?: st
 const itemRow = async (id: string) =>
   (await t.db.select().from(courseItems).where(eq(courseItems.id, id)))[0];
 
+const skillsOf = (itemId: string) =>
+  t.db
+    .select()
+    .from(schema.assessmentSkills)
+    .where(eq(schema.assessmentSkills.courseItemId, itemId));
+async function seedSkills(n: number): Promise<string[]> {
+  const rows = Array.from({ length: n }, (_, i) => ({ organisationId: org, name: `Skill ${i}` }));
+  const made = await t.db.insert(schema.skills).values(rows).returning({ id: schema.skills.id });
+  return made.map(({ id }) => id);
+}
+
 async function attached(courseId: string, target: PackageTarget, fileName?: string) {
   const video = await completing(courseId, target, fileName);
   const result = await attach(video.id);
@@ -370,6 +381,28 @@ describe('an item that was given other content while an upload for it came in', 
     // One that began after that knows the choice it replaces.
     const late = await completing(courseId, target);
     expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+  });
+
+  it('keeps an assessment whose skills were picked while the video was sent', async () => {
+    const [before, since] = await seedSkills(2);
+    const { courseId, ids } = await aModule([{ ...LINK_ITEM, activity: 'assessment' }]);
+    const target = { itemId: ids[0] };
+    const pick = (skillId: string) =>
+      t.db
+        .insert(schema.assessmentSkills)
+        .values({ organisationId: org, courseItemId: ids[0], skillId });
+    await pick(before);
+    const early = await completing(courseId, target);
+    await pick(since);
+
+    expect(await attach(early.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: LINK_ITEM.kind, videoId: null });
+    expect(await skillsOf(ids[0])).toHaveLength(2);
+
+    // One that began with those skills shown replaces them, as the author chose.
+    const late = await completing(courseId, target);
+    expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+    expect(await skillsOf(ids[0])).toEqual([]);
   });
 
   it.each([

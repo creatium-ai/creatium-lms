@@ -412,6 +412,16 @@ describe('pausing, cancelling and leaving', () => {
     expect(desk.state()).toMatchObject({ open: [], said: '' });
   });
 
+  it('goes on with the file being sent when another one got into the course first', async () => {
+    const other = upload({ uploadId: 'an earlier one', fileName: 'other.mp4' });
+    const { desk, stage } = deskWith({ send: never, cancel: async () => no('not_found') }, [other]);
+    void desk.choose(file());
+    await vi.waitFor(() => expect(stage().kind).toBe('sending'));
+    expect(await desk.cancel(other.uploadId)).toBe(false);
+    expect(stage()).toMatchObject({ kind: 'sending', upload: { uploadId: upload().uploadId } });
+    expect(desk.state().open.map(({ uploadId }) => uploadId)).toEqual([upload().uploadId]);
+  });
+
   it('says canceled of one that is really gone', async () => {
     const gone = async () => no('not_found');
     const { desk } = deskWith({ cancel: gone, complete: gone }, [upload()]);

@@ -36,6 +36,10 @@ const listed = (data: string) => ({ ...list, data });
 /** A Word file whose main part has another name, as some programs give it. */
 const named = (part: string, relations = relationsTo(part), more: ZipEntrySpec[] = []) =>
   buildZip([listOf(part, WORD_MAIN), relations, { ...main, name: part }, ...more]);
+const edited = (from: string, to: string): ZipEntrySpec => {
+  const relations = relationsTo(WORD_PART);
+  return { ...relations, data: String(relations.data).replace(from, to) };
+};
 const STRICT = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
 
 describe('what a file is, by its bytes', () => {
@@ -69,6 +73,11 @@ describe('what a file is, by its bytes', () => {
       WORD_TYPE,
     ],
     ['a Word file whose main part has another name', named('word/document2.xml'), WORD_TYPE],
+    [
+      'one that names it from its own folder',
+      named('a/b.xml', relationsTo('./a/b.xml')),
+      WORD_TYPE,
+    ],
     ['one that names it from the root', named('a/b.xml', relationsTo('/a/b.xml')), WORD_TYPE],
     [
       'a Word file of the strict kind',
@@ -174,6 +183,19 @@ describe('what a file is, by its bytes', () => {
           String(relationsTo('word/b.xml').data).match(/<Relationship .*?\/>/)?.[0],
         ),
       ),
+    ],
+    [
+      'a main part that is said to be outside the file',
+      named(WORD_PART, edited('Target=', 'TargetMode="External" Target=')),
+    ],
+    ['a main part named by another tag', named(WORD_PART, edited('<Relationship ', '<Other '))],
+    [
+      'a main part that has the type of another one',
+      buildZip([
+        listOf(WORD_PART, WORD_MAIN),
+        relationsTo('word/x.undefined'),
+        { ...main, name: 'word/x.undefined' },
+      ]),
     ],
     ['nothing to open', named(WORD_PART, relationsTo(WORD_PART, '', 'x'))],
     [
