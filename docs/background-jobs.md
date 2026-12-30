@@ -20,4 +20,6 @@ pnpm --filter @open-lms/db db:jobs retry <job> <run-id>
 
 The retry uses the existing worker, its usual claim rules, and its feature settings. It is picked up on a scheduled or retry poll. A newer run makes the old run ID ineligible. If the original run recovers before its pending retry is picked up, the request is cleared. Mail with an uncertain delivery result stays in that state.
 
+Only one worker claims a retry for `package-files`. Ordinary sweeps on different API replicas can still overlap, so the same storage prefix can be checked or deleted more than once. Deleting a prefix that is already gone is safe.
+
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
