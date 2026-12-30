@@ -11,8 +11,14 @@ interface LessonProps {
   after: string | null;
 }
 
+/** Why it cannot be opened yet, or null when it can. */
+function lockOf({ done, opensAfter, condition }: CourseItem, after: string | null): string | null {
+  const waits = opensAfter ?? after;
+  return done || !waits ? null : (condition ?? `Opens after ${waits}`);
+}
+
 function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
-  const waits = !item.done && (item.opensAfter ?? after);
+  const waits = lockOf(item, after);
   const pending = waits ? LockIcon : PlayIcon;
   const Icon = item.done ? CheckIcon : pending;
   const row = (
@@ -24,7 +30,7 @@ function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
         {item.title}
         <small>{item.kind.replace(' · ', ', ').replace('Interactive lesson', 'Interactive')}</small>
         {item.done && <VisuallyHidden>Done</VisuallyHidden>}
-        {waits && <small>Locked. Opens after {waits}</small>}
+        {waits && <small>Locked. {waits}</small>}
       </span>
     </>
   );

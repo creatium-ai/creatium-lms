@@ -44,9 +44,19 @@ test('opens a module, a lesson and the curriculum on a phone', async ({ page, si
   await expect(learner.main.getByText('2 of 6', { exact: true })).toBeVisible();
   const more = learner.button(ALL);
   await expectTouchTarget(more, ALL);
+  const next = learner.link(/Next lesson/);
+  await expect(next).toBeVisible();
+  // Under a video the way on is part of the page, without the fade over it.
+  const reach = learner.main.locator('[data-in-reach]');
+  await expect(reach).toHaveCSS('position', 'static');
+  expect(await reach.evaluate((part) => getComputedStyle(part, '::before').content)).toBe('none');
   await more.click();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
   await expect(learner.main.locator('[data-curriculum] [aria-current]')).toBeVisible();
+  await expect(next).toBeHidden();
+  await more.click();
+  await expect(next).toBeVisible();
+  await more.click();
   await expectNoHorizontalOverflow(page);
 });
 
