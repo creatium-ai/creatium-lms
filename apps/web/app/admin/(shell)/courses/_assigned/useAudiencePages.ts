@@ -28,11 +28,17 @@ export function useAudiencePages({ groups = true } = {}): {
 } {
   const seen = useRef(new Map<string, Audience>());
   const starts = useRef(new Map<string, PageStart>());
-  const loadPage = async ({ query, page, pageSize }: RemotePageRequest): Promise<RemotePage> => {
+  const loadPage = async ({
+    query,
+    page,
+    pageSize,
+    signal,
+  }: RemotePageRequest): Promise<RemotePage> => {
     const first = groups ? FIRST_PAGE : FIRST_OF_TEAMS;
     const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
     const asked = placesFor(start, pageSize);
     const answer = await findAudiencesAction(query, asked);
+    signal.throwIfAborted();
     if (answer.kind === 'failed') {
       throw new Error('search failed');
     }
