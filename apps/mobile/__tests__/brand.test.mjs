@@ -26,6 +26,8 @@ test('a pressed button in the company color gets darker and stays solid', () => 
   assert.equal(up.backgroundColor, '#1F7A5C');
   assert.equal(down.backgroundColor, '#1a684e');
   assert.equal(down.opacity, undefined);
+  // The standard gradient would cover the color.
+  assert.deepEqual([up.backgroundImage, down.backgroundImage], ['none', 'none']);
 });
 
 test('a pressed button in a color near black gets lighter, so the press shows', () => {
