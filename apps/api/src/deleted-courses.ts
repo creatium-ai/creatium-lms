@@ -1,4 +1,4 @@
-import { type Database, deleteOldCourses, deleteOldItems } from '@open-lms/db';
+import { cleanOldItems, type Database, deleteOldCourses } from '@open-lms/db';
 import { reasonOf } from './errors.js';
 import { type Log } from './http/request-context.js';
 
@@ -25,25 +25,28 @@ export async function sweepDeletedCourses(db: Database, log: Log) {
   }
 }
 
-/** Deletes unstarted lessons whose restore window has ended. */
+/** Cleans lessons past their restore window, keeping the work people already did. */
 export async function sweepRemovedLessons(db: Database, log: Log) {
-  let failures = 0;
+  let failed = 0;
   try {
-    const removed = await deleteOldItems(db, (lesson, error) => {
-      failures += 1;
+    const { deleted, released } = await cleanOldItems(db, (lesson, error) => {
+      failed += 1;
       log({
         level: 'error',
-        msg: 'removed lesson not removed, it will be tried again',
+        msg: 'removed lesson cleanup failed, it will be tried again',
         ...lesson,
         error: reasonOf(error),
       });
     });
-    if (removed > 0) {
-      log({ level: 'info', msg: 'removed lessons removed for good', removed });
+    if (deleted > 0) {
+      log({ level: 'info', msg: 'removed lessons removed for good', removed: deleted });
     }
-    return { succeeded: removed, failed: failures };
+    if (released > 0) {
+      log({ level: 'info', msg: 'expired lessons released uploaded media', released });
+    }
+    return { succeeded: deleted + released, failed };
   } catch (error) {
     log({ level: 'error', msg: 'removed lesson sweep failed', error: reasonOf(error) });
-    return { succeeded: 0, failed: failures + 1 };
+    return { succeeded: 0, failed: failed + 1 };
   }
 }

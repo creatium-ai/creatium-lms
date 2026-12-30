@@ -20,6 +20,7 @@ export {
   type ShownItem,
 } from './read.js';
 export {
+  cleanOldItems,
   deleteOldItems,
   listRemovedItems,
   type OldItem,
