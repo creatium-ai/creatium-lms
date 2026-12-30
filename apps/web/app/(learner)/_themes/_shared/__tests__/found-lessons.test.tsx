@@ -153,6 +153,45 @@ describe('the lessons found', () => {
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
   });
 
+  it('keeps the matches if restarting after an expired cursor fails, then replaces them', async () => {
+    const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'gone'), { ok: false, failure }, FAILED, page([replacement]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await press('Try again');
+    expect(vi.mocked(findLessons).mock.calls).toEqual([
+      ['box', null],
+      ['box', 'gone'],
+      ['box', null],
+      ['box', null],
+    ]);
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([401, 403])('clears the old matches if restarting returns %s', async (status) => {
+    const stale = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const refusal = { code: 'not_allowed', status, requestId: null };
+    answers(
+      page([lesson()], 'gone'),
+      { ok: false, failure: stale },
+      { ok: false, failure: refusal },
+    );
+    show();
+    type('box');
+    await wait();
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    await press('Show more lessons');
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
   it('come once when a new course moved them on to the next page too', async () => {
     const next = lesson({ itemId: COURSE, title: 'Box cutters' });
     answers(page([lesson()], 'next'), page([lesson(), next]));
