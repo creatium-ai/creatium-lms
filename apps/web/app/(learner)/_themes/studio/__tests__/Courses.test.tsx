@@ -239,10 +239,14 @@ describe('Show more courses', () => {
       }
       response.resolve({ ok: true, data: list([first]) });
 
-      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull();
+        const target = moved ? filter : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
       expect(titles()).toEqual(['First']);
-      expect(document.activeElement).toBe(moved ? filter : row('First').closest('[tabindex="-1"]'));
-      expect(document.activeElement).not.toBe(document.body);
     },
   );
 
