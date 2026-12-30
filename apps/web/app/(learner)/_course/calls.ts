@@ -63,7 +63,7 @@ export interface LessonCalls {
   words?: Partial<Record<MessageKind, string>>;
   /** In place of what the players say, by their usual words. */
   instead?: ReadonlyMap<string, string>;
-  /** Hears that the person closed a package. */
+  /** Hears that a package was closed, or opened in a tab of its own, whose end nobody hears of. */
   closed?: (lesson: Playable['course']) => void;
 }
 
