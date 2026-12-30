@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
+import { useLessonParts } from './look';
 import { MAYBE_LOST } from './midway';
 import {
   CONTINUE_HERE,
@@ -19,7 +20,7 @@ import { PackageStage } from './PackageStage';
 import { PackageWindow } from './PackageWindow';
 import type { PlayerProps } from './players';
 import { ProgressBar } from './ProgressBar';
-import { shareOf, type Playable } from './use-course';
+import { shareOf, type LivePlayable } from './use-course';
 import { usePackage, type PackageCourse } from './use-package';
 import { CoverBox, Stage } from './Video.styles';
 import { useWords } from './words';
@@ -39,14 +40,20 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
   );
 }
 
-function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX.Element {
+function Cover({ live, play }: { live: LivePlayable; play: PackageCourse }): JSX.Element {
+  const { course, picture } = live;
+  const { Picture, poster } = useLessonParts();
   const say = useWords();
   const { note, unsaved, problem, starting } = play.state;
   return (
     <Stage>
       {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
-      <CoverBox>
-        <LessonMark course={course} />
+      <CoverBox className={poster}>
+        {Picture ? (
+          <Picture picture={picture} title={course.course.title} />
+        ) : (
+          <LessonMark course={course} />
+        )}
         <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>
           {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
         </Button>
@@ -69,7 +76,7 @@ export function PackagePlayer({ live }: PlayerProps): JSX.Element {
   const play = usePackage(live);
   const { opening, run } = play.state;
   if (opening === null) {
-    return <Cover course={live.course} play={play} />;
+    return <Cover live={live} play={play} />;
   }
   const Open = opening.ownWindow ? PackageWindow : PackageStage;
   return <Open key={run} opening={opening} course={play} live={live} />;

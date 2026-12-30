@@ -1,0 +1,193 @@
+@media (width < 700px) {
+  .frame[data-menu] {
+    --tabs: 0px;
+    --covered-bottom: env(safe-area-inset-bottom);
+
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .frame > header {
+    display: none;
+  }
+
+  .frame > main {
+    padding-top: 0;
+    overflow-wrap: anywhere;
+    --ink-soft: color-mix(in srgb, var(--ink) 82%, var(--white));
+    --bar-ink: color-mix(in srgb, var(--teal) 78%, black);
+  }
+
+  :where(.frame > main) :where(button, summary, a) {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .frame > main :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--white);
+  }
+
+  .frame:has([data-in-reach]) {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+
+  /* The text fades out before it meets the button. */
+  .frame [data-in-reach]::before {
+    position: absolute;
+    inset: -28px -20px calc(-48px - env(safe-area-inset-bottom));
+    z-index: -1;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(transparent, var(--paper) 28px);
+  }
+
+  :root:has(.frame [data-in-reach]) {
+    scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+
+  .back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 0 14px -8px;
+    color: var(--bar-ink);
+    border-radius: 50%;
+  }
+
+  .bar {
+    position: relative;
+    order: -3;
+    min-height: 44px;
+    color: var(--bar-ink);
+  }
+
+  .bar .back {
+    position: absolute;
+    inset: 0 auto auto 0;
+    margin-bottom: 0;
+  }
+
+  .bar > p {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    margin: 0 44px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .bar [data-curriculum] {
+    background: none;
+    border: 0;
+    backdrop-filter: none;
+  }
+
+  .bar [data-curriculum] > div:first-child {
+    position: static;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .bar [data-curriculum] > div:first-child > :is(div, svg) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .bar button[aria-label='All lessons'] {
+    inset: 0 -8px auto auto;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+  }
+
+  .bar button[aria-expanded='true'] {
+    background: var(--glass);
+  }
+
+  .bar button[aria-label] svg {
+    rotate: none;
+  }
+
+  .bar [data-open='true'] {
+    max-height: 60svh;
+    padding: 8px;
+    margin-top: 14px;
+    overflow: auto;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: var(--corner);
+    scroll-padding: 6px;
+  }
+
+  .bar [data-open] :is(a, button) {
+    min-height: 60px;
+  }
+
+  .bar [data-open] [aria-current] {
+    background: var(--cream);
+  }
+
+  /* Keep a standalone practice's dates and other facts below the player. */
+  .frame:has([data-practice='true']) div:has(> h1) {
+    display: contents;
+  }
+
+  .frame:has([data-practice='true']) h1 {
+    order: -2;
+    padding-inline: 4px;
+  }
+
+  .frame:has([data-practice='true']) h1 + p {
+    order: 1;
+    font-size: 0.875rem;
+  }
+
+  .frame main :is(video, iframe):focus-visible {
+    outline-offset: -3px;
+  }
+
+  .frame main h1 {
+    color: var(--bar-ink);
+  }
+
+  .frame main :is(button[aria-label] ~ div, button[aria-label] ~ span) {
+    font-size: max(13px, 0.8125rem);
+  }
+
+  .frame main button[data-variant] > span:last-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .frame main [data-in-reach] a {
+    scroll-margin-block: 8px;
+  }
+
+  @media (width < 360px) {
+    .bar [data-open] :is(a, button) {
+      gap: 6px;
+      padding-inline: 4px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .frame *,
+    .frame *::before,
+    .frame *::after {
+      animation: none;
+      transition: none;
+      scroll-behavior: auto;
+    }
+  }
+}
