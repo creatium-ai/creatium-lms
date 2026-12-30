@@ -43,24 +43,38 @@ async function deliver(db: Database, organisationId: string, ids: string[]) {
 export const sendIfDue = (db: Database, organisationId: string, id: string) =>
   deliver(db, organisationId, [id]);
 
-export async function sendDueNotifications(db: Database) {
-  const companies = await rowsOf<{ organisationId: string; ids: string[] }>(
+const AT_ONCE = 10;
+const COMPANIES = 100;
+
+// Each company has its own share, so one that keeps failing cannot hold up the others.
+const waiting = (db: Database) =>
+  rowsOf<{ organisationId: string; ids: string[] }>(
     db,
     sql`select organisation_id as "organisationId", array_agg(id) as ids from (
-      select id,organisation_id,send_at from notifications
+      select id,organisation_id,send_at,
+        row_number() over (partition by organisation_id order by send_at,id) as place
+      from notifications
       where ${due} and ${openOrganisation(sql`notifications.organisation_id`)}
-      order by send_at,id limit 10 for no key update skip locked
-    ) batch group by organisation_id order by min(send_at)`,
+    ) batch where place <= ${AT_ONCE}
+    group by organisation_id order by min(send_at) limit ${COMPANIES}`,
   );
+
+const rethrow = (error: unknown): void => {
+  throw error;
+};
+
+/** Answers how many went out. A company that fails is reported, and the next one still has its turn. */
+export async function sendDueNotifications(db: Database, onFailure = rethrow) {
   let sent = 0;
-  for (const { organisationId, ids } of companies) {
-    // A move must wait for this company's receipts only.
-    sent += await db.transaction(async (tx) => {
-      if (!(await isHeldOpen(tx, organisationId))) {
-        return 0;
-      }
-      return deliver(tx, organisationId, ids);
-    });
+  for (const { organisationId, ids } of await waiting(db)) {
+    try {
+      // A move must wait for this company's receipts only.
+      sent += await db.transaction(async (tx) =>
+        (await isHeldOpen(tx, organisationId)) ? deliver(tx, organisationId, ids) : 0,
+      );
+    } catch (error) {
+      onFailure(error);
+    }
   }
   return sent;
 }

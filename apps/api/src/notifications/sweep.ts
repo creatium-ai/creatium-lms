@@ -4,12 +4,16 @@ import type { Log } from '../http/request-context.js';
 import { jobSchedule } from '../jobs/track.js';
 
 async function sweep(db: Database, log: Log) {
-  try {
-    return { succeeded: await sendDueNotifications(db), failed: 0 };
-  } catch (error) {
+  let failed = 0;
+  const onFailure = (error: unknown) => {
+    failed += 1;
     log({ level: 'error', msg: 'notification sweep failed', error: reasonOf(error) });
-    return { succeeded: 0, failed: 1 };
-  }
+  };
+  const succeeded = await sendDueNotifications(db, onFailure).catch((error: unknown) => {
+    onFailure(error);
+    return 0;
+  });
+  return { succeeded, failed };
 }
 
 export function startNotificationSweep(db: Database, log: Log) {

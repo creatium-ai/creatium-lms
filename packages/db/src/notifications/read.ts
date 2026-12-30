@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { rowsOf, timeText } from '../courses/raw.js';
@@ -85,18 +86,25 @@ const unopened = (person: Person) => and(mine(person), isNull(receipts.openedAt)
 export const countUnopened = (db: Database, person: Person) =>
   db.$count(receipts, unopened(person));
 
-export async function openNotification(db: Database, person: Person, id: string) {
-  const [found] = await db
-    .update(receipts)
-    .set({ openedAt: sql`coalesce(${receipts.openedAt},now())` })
-    .where(and(mine(person), eq(receipts.notificationId, id)))
-    .returning({ id: receipts.notificationId });
-  return Boolean(found);
+// What a company moves is copied while it is closed, so nothing may change after that.
+export function openNotification(db: Database, person: Person, id: string) {
+  return db.transaction(async (tx) => {
+    await holdOpenCompany(tx, person.organisationId, 'share');
+    const [found] = await tx
+      .update(receipts)
+      .set({ openedAt: sql`coalesce(${receipts.openedAt},now())` })
+      .where(and(mine(person), eq(receipts.notificationId, id)))
+      .returning({ id: receipts.notificationId });
+    return Boolean(found);
+  });
 }
 
-export async function openAllNotifications(db: Database, person: Person) {
-  await db
-    .update(receipts)
-    .set({ openedAt: sql`now()` })
-    .where(unopened(person));
+export function openAllNotifications(db: Database, person: Person) {
+  return db.transaction(async (tx) => {
+    await holdOpenCompany(tx, person.organisationId, 'share');
+    await tx
+      .update(receipts)
+      .set({ openedAt: sql`now()` })
+      .where(unopened(person));
+  });
 }
