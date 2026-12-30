@@ -26,11 +26,16 @@ const isCompanyMark = (request: Request): boolean =>
   request.method() === 'GET' &&
   /^https?:\/\/[^/]+\/learner-api\/me\/(logo|icon)\?v=/.test(request.url());
 
+/** The bell asks how many are new on every page, and a test that goes on at once leaves meanwhile. */
+const isBellCount = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/notifications\/unopened$/.test(request.url());
+
 /** The browser's own pages, such as the fonts of its PDF viewer, are not files of the app. */
 const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
 
 const isHarmless = (request: Request): boolean =>
-  isTabIcon(request) || isCompanyMark(request) || isBrowserOwn(request);
+  [isTabIcon, isCompanyMark, isBellCount, isBrowserOwn].some((is) => is(request));
 
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {

@@ -146,6 +146,7 @@ it('clears the bell and every row, then returns focus to the heading', async () 
     </Paper>,
   );
   await screen.findByLabelText(/2 unread/);
+  screen.getByRole(button, { name: all }).focus();
   press(all);
   await screen.findByText('All notifications marked as read.');
   expect(fetcher.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ all: true }));

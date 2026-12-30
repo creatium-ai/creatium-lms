@@ -80,9 +80,12 @@ function Row({ item, actions, now }: RowProps) {
 
 function Tools({ actions }: { actions: Actions }) {
   const title = useRef<HTMLHeadingElement>(null);
-  async function all() {
-    await actions.mark();
-    title.current?.focus();
+  function all(button: HTMLButtonElement) {
+    void actions.mark(undefined, () => {
+      if (document.activeElement === button) {
+        title.current?.focus();
+      }
+    });
   }
   return (
     <>
@@ -91,7 +94,7 @@ function Tools({ actions }: { actions: Actions }) {
           <ChevronLeftIcon size={20} />
         </ShellLink>
         {actions.any && (
-          <button aria-disabled={actions.pending} onClick={() => void all()}>
+          <button aria-disabled={actions.pending} onClick={(event) => all(event.currentTarget)}>
             Mark all as read
           </button>
         )}
@@ -109,7 +112,7 @@ export function Inbox({ first }: { first: InboxPage }) {
   const { page, status, pending, more } = actions;
   const { items, nextCursor } = page;
   return (
-    <div ref={actions.inbox} className={styles.inbox}>
+    <div className={styles.inbox}>
       <Tools actions={actions} />
       <VisuallyHidden role="status">
         {pending ? 'Updating notifications' : status.message}

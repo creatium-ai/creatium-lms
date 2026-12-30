@@ -8,11 +8,11 @@ import { findAudiencesAction, findCoursesAction } from '../../../courses/_action
 import { sendAction, cancelAction } from '../actions';
 import { Notifications } from '../Notifications';
 import { path, write } from '../copy';
-
-vi.mock(
-  'next/navigation',
-  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
-);
+vi.hoisted(() => vi.resetModules());
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  ...(await import('../../../../../../test/next-navigation')).navigationMock,
+}));
 vi.mock('../../../courses/_actions/actions', () => ({
   findAudiencesAction: vi.fn(),
   findCoursesAction: vi.fn(),

@@ -1,5 +1,6 @@
 import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
@@ -21,9 +22,9 @@ interface ComposerProps {
 function useDraft(blocked: boolean) {
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
-  const [error, say] = useState('');
+  const [error, say] = useState<string>();
   function set(patch: Partial<Draft>) {
-    say('');
+    say(undefined);
     change((current) => ({ ...current, ...patch }));
   }
   function submit(event: FormEvent) {
@@ -36,7 +37,7 @@ function useDraft(blocked: boolean) {
       say(result);
       return;
     }
-    say('');
+    say(undefined);
     ask(result);
   }
   return { draft, set, ready, ask, error, say, submit };
@@ -59,7 +60,7 @@ function useSend({ finish, review, blocked }: ComposerProps) {
   async function send(body: Ready['body']) {
     sending.current = true;
     lock(true);
-    const result = await sendAction(body).catch(() => null);
+    const result = await unlessOld(sendAction(body), { kind: 'unavailable' });
     if (result?.kind === 'sent' || result?.kind === 'scheduled') {
       finish(result.kind);
       return;
@@ -67,7 +68,10 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     sending.current = false;
     lock(false);
     ask(null);
-    const message = result && errors[result.kind];
+    if (result === null) {
+      return;
+    }
+    const message = errors[result.kind];
     if (!message) {
       finish('uncertain');
     }

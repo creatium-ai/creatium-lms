@@ -128,7 +128,10 @@ function useComposer(view: View) {
     requestAnimationFrame(() => opener.current?.focus());
   }
   const blocked = review && (refreshing || view.kind === 'problem');
-  const compose = () => setEditor({ review: false });
+  function compose() {
+    say(null);
+    setEditor({ review: false });
+  }
   const composer = { finish, review, blocked };
   return { writing: editor !== null, compose, said, say, opener, refreshing, composer };
 }
@@ -138,6 +141,11 @@ export function Notifications({ view }: { view: View }) {
   const { ask, dialog } = useCancel(say, opener);
   const list = (
     <>
+      {said && (
+        <Notice role={said.error ? 'alert' : 'status'} tone={said.error ? 'warning' : 'info'}>
+          {said.text}
+        </Notice>
+      )}
       <Results view={view} ask={ask} />
       {dialog}
     </>
@@ -153,11 +161,6 @@ export function Notifications({ view }: { view: View }) {
   return (
     <Stack>
       <PageHeader breadcrumbs={back} title={heading} actions={button} />
-      {said && (
-        <Notice role={said.error ? 'alert' : 'status'} tone={said.error ? 'warning' : 'info'}>
-          {said.text}
-        </Notice>
-      )}
       {list}
     </Stack>
   );

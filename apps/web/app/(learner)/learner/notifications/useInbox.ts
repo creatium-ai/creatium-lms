@@ -1,6 +1,6 @@
 import type { LearnerNotification, LearnerNotifications } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { coursePath } from '../../_ui/routes';
 import { useUnread } from './Bell';
@@ -9,60 +9,71 @@ import { markRead, readMore } from './client';
 export type InboxPage = z.infer<typeof LearnerNotifications>;
 type Status = { error?: string; message?: string };
 
-function useRequest() {
-  const locked = useRef(false);
+function useRequest(first: InboxPage) {
+  const active = useRef<symbol | null>(null);
+  const [page, setPage] = useState(first);
+  const [firstAdded, setFirstAdded] = useState<string>();
   const [pending, setPending] = useState(false);
   const [status, say] = useState<Status>({});
-  async function run(action: () => Promise<string>, error: string) {
-    if (locked.current) {
+  useLayoutEffect(() => {
+    setPage(first);
+    setFirstAdded(undefined);
+    setPending(false);
+    say({});
+    return () => {
+      active.current = null;
+    };
+  }, [first]);
+  async function run(
+    action: (current: () => boolean) => Promise<string | undefined>,
+    error: string,
+  ) {
+    if (active.current) {
       return;
     }
-    locked.current = true;
+    const token = Symbol();
+    active.current = token;
+    const current = () => active.current === token;
     setPending(true);
     say({});
-    try {
-      const message = await action();
-      say(message ? { message } : { error });
-    } catch {
-      say({ error });
-    } finally {
-      locked.current = false;
+    const message = await action(current).catch(() => undefined);
+    if (current()) {
+      active.current = null;
       setPending(false);
+      say(message ? { message } : { error });
     }
   }
-  return { pending, status, run };
+  return { page, setPage, firstAdded, setFirstAdded, pending, status, run };
 }
 
 export function useInbox(first: InboxPage) {
   const router = useRouter();
-  const inbox = useRef<HTMLDivElement>(null);
   const unread = useUnread();
-  const [page, setPage] = useState(first);
-  const [firstAdded, setFirstAdded] = useState<string>();
-  const { pending, status, run } = useRequest();
-  const mark = (item?: LearnerNotification) =>
-    run(async () => {
+  const { page, setPage, firstAdded, setFirstAdded, pending, status, run } = useRequest(first);
+  const mark = (item?: LearnerNotification, onRead?: () => void) =>
+    run(async (current) => {
       if (!item?.opened) {
         const result = await markRead(item?.id);
-        if (!result.ok) {
-          return '';
+        if (!current() || !result.ok) {
+          return;
         }
         const items = page.items.map((row) =>
           !item || item.id === row.id ? { ...row, opened: true } : row,
         );
         setPage({ ...page, items });
         unread.opened(!item);
+        onRead?.();
       }
-      if (item?.courseId && inbox.current) {
+      if (item?.courseId) {
         router.push(coursePath(item.courseId));
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
     }, 'Could not mark as read. Try again.');
   const more = (cursor: string, button: HTMLButtonElement) =>
-    run(async () => {
+    run(async (current) => {
       const result = await readMore(cursor);
-      if (!result.ok) {
-        return '';
+      if (!current() || !result.ok) {
+        return;
       }
       const { items, nextCursor } = result.data;
       setFirstAdded(document.activeElement === button ? items[0]?.id : undefined);
@@ -70,5 +81,5 @@ export function useInbox(first: InboxPage) {
       return `${items.length} more loaded.`;
     }, 'Could not load more notifications. Try again.');
   const any = unread.count > 0 || page.items.some((item) => !item.opened);
-  return { inbox, page, firstAdded, pending, status, any, mark, more };
+  return { page, firstAdded, pending, status, any, mark, more };
 }
