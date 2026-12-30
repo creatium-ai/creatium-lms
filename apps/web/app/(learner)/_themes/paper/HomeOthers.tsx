@@ -1,5 +1,8 @@
+'use client';
+
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { useKeptCourse } from '../../_courses/use-kept-course';
 import type { LearnerHome } from '../../_home/model';
 import { coursePath, MY_COURSES_PATH } from '../../_ui/routes';
 import { BoardCard } from '../atlas/BoardCard';
@@ -11,6 +14,7 @@ const MOST = 4;
 
 /** Their other courses, in one row below the one the home is open on. With one course: nothing. */
 export function HomeOthers({ home }: { home: LearnerHome }): JSX.Element | null {
+  const withCourse = useKeptCourse();
   const { active, courses, hasMore } = home;
   const others = active === null ? [] : (courses ?? []).filter(({ id }) => id !== active.id);
   if (others.length === 0) {
@@ -21,7 +25,7 @@ export function HomeOthers({ home }: { home: LearnerHome }): JSX.Element | null 
       <div className={list.head}>
         <h2 id="home-others">Your other courses</h2>
         {hasMore || others.length > MOST ? (
-          <ShellLink className={list.all} href={MY_COURSES_PATH}>
+          <ShellLink className={list.all} href={withCourse(MY_COURSES_PATH)}>
             See all
           </ShellLink>
         ) : null}

@@ -112,6 +112,18 @@
 }
 
 @media (width < 700px) {
+  /* No tabs here to say what the cards are, so the heading shows. */
+  .others > div h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--teal);
+  }
+
   .coach[data-open='true']::after {
     width: 7px;
     height: 7px;

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import type { CourseCard, HomeCourse, HomeModule, LearnerHome } from '../../../_home/model';
 import { Home } from '../Home';
@@ -67,6 +68,14 @@ describe('the other courses', () => {
     expect(names).toEqual(['First aid', 'Data privacy', 'First call', 'Safe lifting']);
     expect(row.getByRole('link', { name: 'First aid' }).getAttribute('href')).toBe('/courses/b');
     expect(screen.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/courses');
+  });
+
+  it('keep the course that is open when the list of all is opened', () => {
+    navigation.search = '?course=a';
+    show({ hasMore: true });
+    const all = screen.getByRole('link', { name: 'See all' });
+    expect(all.getAttribute('href')).toBe('/courses?course=a');
+    resetNavigation('/');
   });
 
   it('are left out for someone with one course', () => {
