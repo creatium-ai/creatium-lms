@@ -139,6 +139,25 @@ describe('the outline of a course in the preview', () => {
     });
   });
 
+  it('says which package Creatium made, to the author and not to a learner', async () => {
+    const packed = await KINDS.scorm.item();
+    const { courseId, items } = await draftOf([packed, packed, packed], { published: true });
+    const [made, uploaded, replaced] = items.map((itemId) => ({ target: { itemId } }));
+    await seedScormPackage(w.db, w.org, courseId, { ...made, mayRecord: true });
+    await seedScormPackage(w.db, w.org, courseId, uploaded);
+    await seedScormPackage(w.db, w.org, courseId, { ...replaced, mayRecord: true });
+    await seedScormPackage(w.db, w.org, courseId, replaced);
+    await enrol(author, courseId);
+
+    const seen = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    const mine = await author.call('get', `/me/courses/${courseId}/outline`);
+
+    expect(seen.map(({ atCreatium }) => atCreatium)).toEqual([true, undefined, undefined]);
+    expect(mine.status).toBe(200);
+    expect(MyOutline.parse(mine.body).itemCounts.total).toBe(3);
+    expect(JSON.stringify(mine.body)).not.toContain('atCreatium');
+  });
+
   it('says which lessons wait for another one', async () => {
     const { courseId, items } = await draftOf([LINK, LINK], { inOrder: true });
 

@@ -2,10 +2,10 @@ import { type Attributes } from '@opentelemetry/api';
 import { type Span, type SpanProcessor } from '@opentelemetry/sdk-trace';
 
 /**
- * Whoever holds the token in one of these addresses plays the video, plays the course as its
- * learner or, in its preview, as its author, or, for an invite link on the web or in the API, joins as the person invited. A cmi5
- * launch has two tokens, and one of them is in the query of the other's address, with its slashes
- * encoded.
+ * Whoever holds the token in one of these addresses plays the video, or plays the course as its
+ * learner (in its preview: as its author). For an invite link, on the web or in the API, they join
+ * as the person invited. A cmi5 launch has two tokens, and one of them is in the query of the
+ * other's address, with its slashes encoded.
  */
 const SECRET_PATH =
   /((?:\/|%2F)(?:media(?:\/|%2F)videos(?:\/|%2F)|(?:[sp]|invite|invites(?:\/|%2F)open|cmi5(?:\/|%2F)(?:play|fetch))(?:\/|%2F)(?=[\w.-]{43})))[^/?#\s&%]+/gi;

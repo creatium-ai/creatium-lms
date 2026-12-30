@@ -9,7 +9,7 @@ import {
   START_LABEL,
 } from '../_course/package-copy';
 
-const NOTHING_KEPT = 'This is a preview. Nothing you do in the course is saved.';
+const NOTHING_KEPT = 'This is a preview. Nothing you do in the course is saved here.';
 const NO_NETWORK = 'The connection is not working right now. Go on once it works again.';
 const OVER = 'This preview is over. Open the course again.';
 
@@ -21,14 +21,14 @@ export const PACKAGE_WORDS: ReadonlyMap<string, string> = new Map([
     HOW_IT_COUNTS,
     'Learners are done when the course says so. In this preview it is done once you close it.',
   ],
-  [COVER_NOTE.closed.text, 'The course is closed. This is a preview, so nothing was saved.'],
+  [COVER_NOTE.closed.text, 'The course is closed. This is a preview, so nothing was saved here.'],
   [COVER_NOTE.expired.text, OVER],
   [COVER_NOTE.ended.text, OVER],
   [
     COVER_NOTE.refused.text,
     'The course was closed because this LMS could not take what it sent. Learners would lose their latest work in it.',
   ],
-  [COME_BACK, 'This is a preview, so nothing is saved.'],
+  [COME_BACK, 'This is a preview, so nothing is saved here.'],
   [
     COMES_WITH_YOU,
     'Learners are done when the course says so. In this preview it is done once you opened it.',
@@ -44,6 +44,6 @@ export const PACKAGE_WORDS: ReadonlyMap<string, string> = new Map([
   ],
   [
     STAGE_NOTE.finished,
-    'You have finished in the course. This is a preview, so nothing is saved. You can close it now.',
+    'You have finished in the course. This is a preview, so nothing is saved here. You can close it now.',
   ],
 ]);

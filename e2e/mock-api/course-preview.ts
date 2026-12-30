@@ -83,7 +83,9 @@ function packageOf({ title, content }: CourseItem): Pick<ItemLaunchResponse, 'sc
     `${previewAddress(title, 'cmi5')}?endpoint=${encodeURIComponent(`${MOCK}/xapi/`)}`;
   return {
     scorm:
-      content.kind === 'scorm' ? { scormVersion: '1.2', playerUrl: playerUrl(), expiresAt } : null,
+      content.kind === 'scorm'
+        ? { scormVersion: '1.2', playerUrl: playerUrl(), mayRecord: false, expiresAt }
+        : null,
     cmi5:
       content.kind === 'cmi5'
         ? { launchUrl: launchUrl(), launchMethod: 'AnyWindow', expiresAt }

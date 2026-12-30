@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, ItemLaunchResponse } from '@open-lms/contracts';
+import { ErrorBody, ItemLaunchResponse, MyOutline } from '@open-lms/contracts';
 import { deleteCourse, schema } from '@open-lms/db';
 import { hideItem, unnamed } from '@open-lms/db/testing';
 import { changedIn, everyRow } from '../../../__tests__/every-row.js';
@@ -101,6 +101,21 @@ describe('a SCORM lesson in the preview', () => {
     await commit(w, played, 0, DONE);
 
     expect((await sessionOf(w, played)).body).toMatchObject({ stored: null, page: 1 });
+  });
+
+  it.each([true, false])('may use the microphone as for a learner: %s', async (mayRecord) => {
+    const courseId = await draft(w);
+    const isIts = eq(scormPackages.courseId, courseId);
+    await w.db.update(scormPackages).set({ mayRecord }).where(isIts);
+
+    const { scorm } = ItemLaunchResponse.parse((await askPreview(w, courseId)).body);
+    const session = await sessionOf(w, await preview(w, courseId));
+    const seen = await w.author.call('get', `/courses/${courseId}/preview/outline`);
+    const [lesson] = MyOutline.parse(seen.body).modules[0].items;
+
+    expect(scorm?.mayRecord).toBe(mayRecord);
+    expect(session.body).toMatchObject({ mayRecord });
+    expect(lesson.atCreatium ?? false).toBe(mayRecord);
   });
 
   it('says until when it works', async () => {

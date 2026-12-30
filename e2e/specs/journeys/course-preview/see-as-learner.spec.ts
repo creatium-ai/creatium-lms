@@ -94,7 +94,7 @@ test('an author goes through the lessons of a draft, and nothing is saved', asyn
     await expect(learner.main.getByText(/^You have finished in the lesson\./)).toBeVisible();
     await learner.button('Close the lesson').click();
     await expect(
-      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved.'),
+      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved here.'),
     ).toBeVisible();
     await expect(learner.itemCompleted).toBeVisible();
   });
@@ -122,7 +122,9 @@ test('a cmi5 package that needs a tab of its own is done once it was opened', as
   await packagesInOwnTab(page);
   await learner.open(`${PREVIEW}/items/${LAB_ID}`);
   await learner.button('Start the lesson').click();
-  await expect(learner.main.getByText('This is a preview, so nothing is saved.')).toBeVisible();
+  await expect(
+    learner.main.getByText('This is a preview, so nothing is saved here.'),
+  ).toBeVisible();
   const [tab] = await Promise.all([
     context.waitForEvent('page'),
     learner.main.getByRole('link', { name: /^Open the lesson/ }).click(),

@@ -58,14 +58,18 @@ export async function previewCmi5Package(
   if (!isOne) {
     return undefined;
   }
-  const { id, courseId, version } = cmi5Packages;
+  const { id, version } = cmi5Packages;
   const [found] = await tx
-    .select({ id, courseId })
+    .select({ id })
     .from(cmi5Packages)
     .where(isOne)
     .orderBy(desc(version))
     .limit(1);
-  return found && { ...found, course: await findCmi5CourseToLaunch(tx, found.id) };
+  if (!found) {
+    return undefined;
+  }
+  const { courseId } = asked;
+  return { ...found, courseId, course: await findCmi5CourseToLaunch(tx, found.id) };
 }
 
 type FileToPreview = PackageToPreview & Previewer;

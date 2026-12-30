@@ -15,6 +15,7 @@ import type { MyItem } from '../../../_api/my-outline';
 import { ItemView } from '../../_course/ItemView';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
+import { AT_CREATIUM, NOTHING_SAVED } from '../words';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -32,8 +33,8 @@ const START = 'Start the lesson';
 const CLOSING = 5000;
 const HOUR = 3_600_000;
 const FINISHED =
-  'You have finished in the lesson. This is a preview, so nothing is saved. You can close it now.';
-const CLOSED = 'The lesson is closed. This is a preview, so nothing was saved.';
+  'You have finished in the lesson. This is a preview, so nothing is saved here. You can close it now.';
+const CLOSED = 'The lesson is closed. This is a preview, so nothing was saved here.';
 const OVER = 'This preview is over. Open the lesson again.';
 
 /** Not started by anybody, and the lesson after it waits for it. */
@@ -62,9 +63,9 @@ const fetched = vi.fn<typeof fetch>();
 const asked = () => fetched.mock.calls.map(([to, init]) => `${init?.method} ${String(to)}`);
 const refusal = (code: string, status: number) =>
   Response.json({ error: { code, requestId: null } }, { status });
-const opened = (): ItemLaunchResponse =>
+const opened = (mayRecord = false): ItemLaunchResponse =>
   itemAnswer({
-    ...scormAnswer(),
+    ...scormAnswer(mayRecord),
     item: { id: ITEMS.pricing, title: 'Our pricing page' },
     attempt: attemptProgress({ progress: 0, completedAt: null }),
   });
@@ -149,6 +150,27 @@ describe('a SCORM package in the preview', () => {
     ]);
   });
 
+  it.each([
+    { from: 'an upload', item: {}, note: NOTHING_SAVED, other: AT_CREATIUM },
+    { from: 'Creatium', item: { atCreatium: true }, note: AT_CREATIUM, other: NOTHING_SAVED },
+  ])('from $from: its note is there before, during and after it', async ({ item, note, other }) => {
+    await show(answers({ item }));
+    const says = () => [screen.queryAllByText(note).length, screen.queryAllByText(other).length];
+    expect(says()).toEqual([1, 0]);
+    await press(START);
+    expect(says()).toEqual([1, 0]);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(screen.getByText(CLOSED)).toBeTruthy();
+    expect(says()).toEqual([1, 0]);
+  });
+
+  it.each([true, false])('gets the microphone as for a learner: %s', async (mayRecord) => {
+    await show(answers({ open: () => Response.json(opened(mayRecord)) }));
+    await press(START);
+    expect(frame()?.getAttribute('allow')?.includes('microphone')).toBe(mayRecord);
+  });
+
   it('counts as done once it is closed, so the next lesson opens', async () => {
     await show();
     expect(screen.queryByRole('link', { name: /^Next lesson/ })).toBeNull();
@@ -167,7 +189,7 @@ describe('a SCORM package in the preview', () => {
     await says({ event: 'waiting' });
     await press('Close the lesson');
     expect(
-      screen.getByText('This is a preview. Nothing you do in the lesson is saved.'),
+      screen.getByText('This is a preview. Nothing you do in the lesson is saved here.'),
     ).toBeTruthy();
     await press('Close anyway');
     await pass(CLOSING);
@@ -251,7 +273,7 @@ describe('a cmi5 package in the preview', () => {
   it('is done once it is opened, where it needs a tab of its own', async () => {
     await show(answersWith(cmi5Answer('OwnWindow')));
     await press(START);
-    expect(screen.getByText('This is a preview, so nothing is saved.')).toBeTruthy();
+    expect(screen.getByText('This is a preview, so nothing is saved here.')).toBeTruthy();
     expect(screen.queryByText('Lesson completed')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: /^Open the lesson/ }));
     await pass(CLOSING);
