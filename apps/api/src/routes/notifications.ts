@@ -19,6 +19,7 @@ import {
   openNotification,
   type Database,
 } from '@open-lms/db';
+import { registerNotificationAudience } from './notification-audience.js';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
@@ -118,10 +119,11 @@ function refused(reason: 'not_allowed' | 'not_found' | 'limit') {
       `Your company can create up to ${DAILY_NOTIFICATIONS} notifications per UTC day`,
     );
   }
-  return new ApiError(missing, 'The team, course, or scheduled notification was not found');
+  return new ApiError(missing, 'The audience, course, or notification was not found');
 }
 
 export function registerNotificationRoutes(api: Api, db: UseDb) {
+  registerNotificationAudience(api, db, refused);
   registerLists(api, db);
   registerOpened(api, db);
   api.route({

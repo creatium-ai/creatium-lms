@@ -173,7 +173,14 @@ describe('recordAudit', () => {
     );
     const deletions = [...KEEPS_NAME].map((type) => `${type}.deleted`);
     expect(holding.sort()).toEqual(
-      [...deletions, 'course.deleted_for_good', 'notification.created'].sort(),
+      [
+        ...deletions,
+        'course.deleted_for_good',
+        'notification.created',
+        'notification.reminded',
+        'notification_group.saved',
+        'notification_group.renamed',
+      ].sort(),
     );
     expect(storedDetails('unit.role_given', everything)).not.toEqual({});
   });

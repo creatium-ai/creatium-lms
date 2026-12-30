@@ -4,7 +4,8 @@ import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
-import { Choices, Words } from './Fields';
+import { People } from './People';
+import { Choices, Words, editPeople } from './Fields';
 import { Preview } from './Preview';
 import * as S from './styles';
 
@@ -71,6 +72,35 @@ function useSend(close: Close) {
 
 export function Composer({ close }: { close: Close }) {
   const { fields, error, ready, submit, confirm, dismiss, back } = useSend(close);
+  const [picking, pick] = useState(false);
+  if (picking) {
+    return (
+      <People
+        initial={fields.draft.people}
+        close={(ids) => {
+          if (ids) {
+            fields.set({ people: ids });
+          }
+          pick(false);
+          requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
+        }}
+      />
+    );
+  }
+  return (
+    <Editor {...{ fields, error, ready, submit, confirm, dismiss, back }} pick={() => pick(true)} />
+  );
+}
+function Editor({
+  fields,
+  error,
+  ready,
+  submit,
+  confirm,
+  dismiss,
+  back,
+  pick,
+}: ReturnType<typeof useSend> & { pick: () => void }) {
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={<WayBack disabled={fields.disabled} close={back} />} />
@@ -83,7 +113,7 @@ export function Composer({ close }: { close: Close }) {
                 {error}
               </Notice>
             )}
-            <Choices {...fields} />
+            <Choices {...fields} pick={pick} />
           </form>
         </S.FormCard>
         <Preview draft={fields.draft} />

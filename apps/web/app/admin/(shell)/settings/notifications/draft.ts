@@ -1,9 +1,11 @@
-import type { CreateNotificationBody } from '@open-lms/contracts';
+import type { NotificationGroup, CreateNotificationBody } from '@open-lms/contracts';
 import type { Audience } from '../../courses/_actions/assign';
 import type { CoursePick } from '../../courses/_actions/find-courses';
-import { future } from './copy';
+import { future, countPeople } from './copy';
 
 export const everyone = 'everyone';
+export const people = 'people';
+export const group = 'group';
 export const team = 'team';
 export const course = 'course';
 
@@ -11,6 +13,8 @@ export interface Draft {
   title: string;
   message: string;
   kind: CreateNotificationBody['audience']['kind'];
+  people: string[];
+  group: NotificationGroup | null;
   team: Audience | null;
   course: CoursePick | null;
   linking: boolean;
@@ -23,6 +27,8 @@ export const blank: Draft = {
   title: '',
   message: '',
   kind: everyone,
+  people: [],
+  group: null,
   team: null,
   course: null,
   linking: false,
@@ -41,6 +47,10 @@ function audienceOf(draft: Draft) {
   const { kind } = draft;
   if (kind === everyone) {
     return { audience: { kind }, name: everyone };
+  }
+  if (kind === people) {
+    const ids = draft.people;
+    return ids.length ? { audience: { kind, ids }, name: countPeople(ids.length) } : null;
   }
   const selected = draft[kind];
   if (!selected) {
@@ -75,13 +85,13 @@ export function prepare(draft: Draft): Ready | string {
   }
   const target = audienceOf(draft);
   if (!target) {
-    return `Choose a ${draft.kind}.`;
-  }
-  if (draft.linking && !draft.link) {
-    return 'Choose a course to link or remove the link.';
+    return draft.kind === people ? 'Choose at least one person.' : `Choose a ${draft.kind}.`;
   }
   const body: CreateNotificationBody = { title, message, audience: target.audience };
-  if (draft.linking && draft.link) {
+  if (draft.linking) {
+    if (!draft.link) {
+      return 'Choose a course to link or remove the link.';
+    }
     body.courseId = draft.link.id;
   }
   if (draft.later) {

@@ -4,9 +4,10 @@ import { holdOpenCompany } from '../company-access.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { openScene } from '../people/change.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
-import { auditEvents, courses, notifications, orgUnits } from '../schema.js';
+import { auditEvents, courses, notifications, notificationPeople, orgUnits } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import { listNotifications, type AdminNotificationRow } from './read.js';
+import { activeIds, savedGroup } from './groups.js';
 import { sendIfDue } from './send.js';
 
 export const DAILY_NOTIFICATIONS = 20;
@@ -19,19 +20,23 @@ const missing = 'not_found';
 interface Draft {
   title: string;
   message: string;
-  audience: { kind: 'everyone' } | { kind: typeof teamKind | typeof courseKind; id: string };
+  audience:
+    | { kind: 'everyone' }
+    | { kind: 'people'; ids: string[] }
+    | { kind: 'group'; id: string }
+    | { kind: typeof teamKind | typeof courseKind; id: string };
   courseId?: string;
   sendAt?: string;
 }
 
 // A canceled notification still counts toward the UTC day's limit.
-async function atLimit(tx: Transaction, organisationId: string) {
+export async function atLimit(tx: Transaction, organisationId: string) {
   await holdOpenCompany(tx, organisationId, 'no key update');
   const count = await tx.$count(
     auditEvents,
     and(
       eq(auditEvents.organisationId, organisationId),
-      eq(auditEvents.action, created),
+      sql`${auditEvents.action} in (${created},'notification.reminded')`,
       gte(auditEvents.createdAt, sql`date_trunc('day',now(),'UTC')`),
     ),
   );
@@ -47,6 +52,28 @@ async function courseName(tx: Transaction, organisationId: string, id: string) {
   return course?.title;
 }
 
+interface Selection {
+  name: string;
+  ids?: string[];
+}
+async function selectAudience(
+  tx: Transaction,
+  org: string,
+  audience: Draft['audience'],
+): Promise<Selection | undefined> {
+  if (audience.kind === 'group') {
+    return savedGroup(tx, org, audience.id);
+  }
+  if (audience.kind === 'people') {
+    const { ids } = audience;
+    if (!(await activeIds(tx, org, ids))) {
+      return;
+    }
+    return { name: ids.length === 1 ? '1 person' : `${ids.length} people`, ids };
+  }
+  const name = await nameOf(tx, org, audience);
+  return name ? { name } : undefined;
+}
 async function nameOf(tx: Transaction, organisationId: string, audience: Draft['audience']) {
   switch (audience.kind) {
     case 'everyone':
@@ -70,7 +97,7 @@ async function nameOf(tx: Transaction, organisationId: string, audience: Draft['
   }
 }
 
-async function save(tx: Transaction, actor: PeopleActor, draft: Draft, audienceName: string) {
+async function save(tx: Transaction, actor: PeopleActor, draft: Draft, selected: Selection) {
   const { organisationId } = actor;
   const { title, message, audience, courseId, sendAt } = draft;
   const [row] = await tx
@@ -80,13 +107,18 @@ async function save(tx: Transaction, actor: PeopleActor, draft: Draft, audienceN
       title,
       message,
       courseId,
-      audienceName,
+      audienceName: selected.name,
       audience: audience.kind,
       teamId: audience.kind === teamKind ? audience.id : null,
       audienceCourseId: audience.kind === courseKind ? audience.id : null,
       sendAt: sendAt ? sql`greatest(now(),${sendAt}::timestamptz)` : undefined,
     })
     .returning({ id: notifications.id });
+  if (selected.ids) {
+    await tx
+      .insert(notificationPeople)
+      .values(selected.ids.map((userId) => ({ organisationId, notificationId: row.id, userId })));
+  }
   await sendIfDue(tx, organisationId, row.id);
   await recordAudit(tx, actor, { action: created, targetId: row.id, details: { title } });
   return (await listNotifications(tx, organisationId, { limit: 1 }, row.id))[0];
@@ -104,15 +136,19 @@ export function createNotification(
     }
     const { organisationId } = actor;
     // Cover uploads lock the course before the company.
-    const name = await nameOf(tx, organisationId, draft.audience);
+
     const linkMissing = draft.courseId && !(await courseName(tx, organisationId, draft.courseId));
-    if (await atLimit(tx, organisationId)) {
-      return 'limit' as const;
-    }
-    if (!name || linkMissing) {
+    const simple = draft.audience.kind === teamKind || draft.audience.kind === courseKind;
+    const before = simple ? await selectAudience(tx, organisationId, draft.audience) : undefined;
+    const limited = await atLimit(tx, organisationId);
+    const selected = simple ? before : await selectAudience(tx, organisationId, draft.audience);
+    if (!selected || linkMissing) {
       return missing;
     }
-    return save(tx, actor, draft, name);
+    if (limited) {
+      return 'limit' as const;
+    }
+    return save(tx, actor, draft, selected);
   });
 }
 

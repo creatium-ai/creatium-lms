@@ -1,7 +1,9 @@
 import { Button, ClockIcon, UsersIcon, Select, TextArea, TextField } from '@open-lms/maker-ui';
 import { AudiencePicker } from '../../courses/_assigned/AudiencePicker';
 import { CoursePicker } from '../../courses/_assigned/CoursePicker';
-import { course, everyone, team, type Fields } from './draft';
+import { choose, countPeople } from './copy';
+import { GroupPicker } from './GroupPicker';
+import { course, everyone, team, people, group, type Fields } from './draft';
 import * as S from './styles';
 
 const size = 'lg';
@@ -52,6 +54,8 @@ const audiences = [
   { value: everyone, label: 'Everyone' },
   { value: team, label: 'A team' },
   { value: course, label: 'People on a course' },
+  { value: people, label: choose },
+  { value: group, label: 'A saved group' },
 ];
 const later = 'later';
 const times = [
@@ -59,7 +63,19 @@ const times = [
   { value: later, label: 'Schedule' },
 ];
 
-function Target({ draft, set, disabled }: Fields) {
+type WithPicker = Fields & { pick: () => void };
+export const editPeople = 'edit-notification-people';
+function Target({ draft, set, disabled, pick }: WithPicker) {
+  if (draft.kind === people) {
+    return (
+      <Button id={editPeople} type="button" variant="secondary" disabled={disabled} onClick={pick}>
+        {draft.people.length ? countPeople(draft.people.length) : choose}
+      </Button>
+    );
+  }
+  if (draft.kind === group) {
+    return <GroupPicker {...{ draft, set, disabled }} />;
+  }
   if (draft.kind === team) {
     return (
       <AudiencePicker
@@ -80,7 +96,7 @@ function Target({ draft, set, disabled }: Fields) {
   ) : null;
 }
 
-export function Choices(fields: Fields) {
+export function Choices(fields: WithPicker) {
   const { draft, set, disabled } = fields;
   return (
     <>
@@ -110,17 +126,25 @@ export function Choices(fields: Fields) {
   );
 }
 
-function Options({ draft, set, disabled }: Fields) {
+function Options({ draft, set, disabled, pick }: WithPicker) {
+  function select(value: string) {
+    const kind = audiences.find((option) => option.value === value)?.value ?? everyone;
+    set({ kind: kind as Fields['draft']['kind'] });
+    if (kind === people) {
+      pick();
+    }
+  }
   return (
     <S.Pair>
       <S.WithIcon>
         <Select
           label="Send to"
+          id="send-to"
           size={size}
           options={audiences}
           value={draft.kind}
           disabled={disabled}
-          onChange={(value) => set({ kind: value === course || value === team ? value : everyone })}
+          onChange={select}
         />
         <UsersIcon size={18} />
       </S.WithIcon>

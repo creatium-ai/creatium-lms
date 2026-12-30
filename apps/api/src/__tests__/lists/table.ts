@@ -36,6 +36,7 @@ const learner = ({ learner }: ListedCompany): string => learner.id;
 export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
+  { route: '/admin/notifications/people', who: 'admin', filters: ['search=asha'] },
   { route: '/admin/notifications', who: 'admin' },
   {
     route: '/audit-events',

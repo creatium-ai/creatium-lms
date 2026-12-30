@@ -8,6 +8,14 @@ import {
   type LearnerNotification,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import {
+  directory,
+  groupsOf,
+  groupReply,
+  peopleReply,
+  openedByTeam,
+  reminderState,
+} from './notification-groups.ts';
 import { keyOf } from './brand.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -15,10 +23,15 @@ interface Kept extends CreateNotificationBody {
   id: string;
   at: string;
   opened: Set<string>;
+  ids?: string[];
+  name?: string;
+  reminder?: boolean;
+  reminded?: boolean;
 }
 
 const ADMIN = '/admin/notifications';
 const MINE = '/me/notifications';
+const missing = 'not_found';
 const RECIPIENTS = 4;
 const lists = new Map<string, Kept[]>();
 const NOTHING: Answer = { status: 204, body: null };
@@ -36,10 +49,11 @@ const isSent = ({ at }: Kept): boolean => Date.parse(at) <= Date.now();
 const forAdmin = (item: Kept): AdminNotification => ({
   id: item.id,
   title: item.title,
-  audience: { kind: item.audience.kind, name: 'Everyone' },
+  audience: { kind: item.audience.kind, name: item.name ?? 'Everyone' },
   sendAt: item.at,
   state: isSent(item) ? 'sent' : 'scheduled',
-  recipients: isSent(item) ? RECIPIENTS : 0,
+  recipients: isSent(item) ? (item.ids?.length ?? RECIPIENTS) : 0,
+  reminder: item.reminder ?? false,
   opened: item.opened.size,
 });
 
@@ -52,13 +66,26 @@ const forLearner = (item: Kept, person: string): LearnerNotification => ({
   ...(item.courseId && { courseId: item.courseId }),
 });
 
-async function add(req: IncomingMessage, list: Kept[]): Promise<Answer> {
+async function add(req: IncomingMessage, list: Kept[], token: string): Promise<Answer> {
   const read = CreateNotificationBody.safeParse(await readJson(req));
   if (!read.success) {
     return failure('validation_failed');
   }
   const at = read.data.sendAt ?? new Date().toISOString();
   const item: Kept = { ...read.data, id: randomUUID(), at, opened: new Set() };
+  const audience = item.audience;
+  if (audience.kind === 'people') {
+    item.ids = audience.ids;
+    item.name = item.ids.length === 1 ? '1 person' : item.ids.length + ' people';
+  }
+  if (audience.kind === 'group') {
+    const group = groupsOf(token).find((g) => g.id === audience.id);
+    if (!group) {
+      return failure(missing);
+    }
+    item.ids = group.ids;
+    item.name = group.name;
+  }
   list.unshift(item);
   return ok(forAdmin(item), 201);
 }
@@ -66,19 +93,64 @@ async function add(req: IncomingMessage, list: Kept[]): Promise<Answer> {
 function cancel(list: Kept[], id: string | undefined): Answer {
   const at = list.findIndex((item) => item.id === id && !isSent(item));
   if (at < 0) {
-    return failure('not_found');
+    return failure(missing);
   }
   list.splice(at, 1);
   return NOTHING;
 }
 
-async function answerAdmin(req: IncomingMessage, token: string, id?: string): Promise<Answer> {
+function report(list: Kept[], id: string | undefined, action: string): Answer {
+  const row = list.find((item) => item.id === id && isSent(item));
+  if (!row) {
+    return failure(missing);
+  }
+  const { title, opened, recipients } = forAdmin(row);
+  const reminder = reminderState(row, recipients);
+  const audience = row.ids ?? directory.slice(0, RECIPIENTS).map((p) => p.id);
+  if (action === 'result') {
+    const teams = openedByTeam(audience, row.opened);
+    return ok({ title, opened, recipients, teams, reminder, ...(row.courseId && { started: 0 }) });
+  }
+  if (reminder !== 'ready') {
+    return failure('conflict');
+  }
+  row.reminded = true;
+  const ids = audience.filter((person) => !row.opened.has(person));
+  const copy = {
+    ...row,
+    ids,
+    id: randomUUID(),
+    at: new Date().toISOString(),
+    reminder: true,
+    reminded: false,
+    opened: new Set<string>(),
+  };
+  list.unshift(copy);
+  return ok(forAdmin(copy), 201);
+}
+
+async function answerAdmin(
+  req: IncomingMessage,
+  token: string,
+  rest: string[],
+  url: URL,
+): Promise<Answer> {
   if (!permissionsNow(token).includes('platform.manage')) {
     return failure('forbidden');
   }
+  const [id, action] = rest;
+  if (id === 'people') {
+    return peopleReply(url);
+  }
+  if (id === 'groups') {
+    return groupReply(req, token, action);
+  }
   const list = listOf(token);
+  if (action) {
+    return report(list, id, action);
+  }
   if (req.method === 'POST') {
-    return add(req, list);
+    return add(req, list, token);
   }
   return req.method === 'DELETE'
     ? cancel(list, id)
@@ -88,14 +160,16 @@ async function answerAdmin(req: IncomingMessage, token: string, id?: string): Pr
 function open(items: Kept[], person: string, id?: string): Answer {
   const found = items.filter((item) => id === undefined || item.id === id);
   if (id !== undefined && found.length === 0) {
-    return failure('not_found');
+    return failure(missing);
   }
   found.forEach((item) => item.opened.add(person));
   return NOTHING;
 }
 
 function answerMine(req: IncomingMessage, token: string, person: string, rest: string[]): Answer {
-  const items = listOf(token).filter(isSent);
+  const items = listOf(token).filter(
+    (item) => isSent(item) && (!item.ids || item.ids.includes(person)),
+  );
   if (req.method === 'PUT') {
     return open(items, person, rest.length > 1 ? rest[0] : undefined);
   }
@@ -119,7 +193,7 @@ export async function answerNotifications(
   }
   const rest = url.pathname.split('/').slice(3);
   const answer = url.pathname.startsWith(ADMIN)
-    ? await answerAdmin(req, who.token, rest[0])
+    ? await answerAdmin(req, who.token, rest, url)
     : answerMine(req, who.token, who.actorId, rest);
   send(res, answer);
 }

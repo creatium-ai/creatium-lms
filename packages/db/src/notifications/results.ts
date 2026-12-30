@@ -1,0 +1,113 @@
+import { sql } from 'drizzle-orm';
+import { recordAudit, type Transaction } from '../audit.js';
+import { rowsOf } from '../courses/raw.js';
+import { openScene } from '../people/change.js';
+import type { PeopleActor, PeoplePolicy } from '../people/types.js';
+import type { Database } from '../sign-in.js';
+import { atLimit } from './change.js';
+import { listNotifications } from './read.js';
+import { active } from './send.js';
+
+interface Result {
+  title: string;
+  recipients: number;
+  opened: number;
+  started: number | null;
+  teams: { name: string; percent: number }[];
+  reminder: 'none' | 'ready' | 'early' | 'sent';
+}
+const early = sql`n.sent_at>now()-interval '24 hours'`;
+const teamShares = sql`(select coalesce(jsonb_agg(jsonb_build_object('name',name,'percent',percent)
+ order by name,id),'[]'::jsonb) from (
+ select t.id,t.name,round(100.0*count(distinct r.user_id) filter(where r.opened_at is not null)
+ /count(distinct r.user_id))::int as percent from received r
+ join org_unit_members m on m.organisation_id=r.organisation_id and m.user_id=r.user_id
+ join org_units t on t.organisation_id=m.organisation_id and t.id=m.org_unit_id and t.kind='team'
+ group by t.id,t.name having count(distinct r.user_id)>=3) shares)`;
+const starts = sql`(select min(a.started_at) from enrolments e join attempts a
+ on a.enrolment_id=e.id and a.organisation_id=e.organisation_id and a.item_id is null
+ where e.user_id=r.user_id and e.organisation_id=r.organisation_id and e.course_id=n.course_id)`;
+
+export async function notificationResult(db: Database, org: string, id: string) {
+  const [row] = await rowsOf<Result>(
+    db,
+    sql`
+ with received as (select * from notification_receipts where organisation_id=${org} and notification_id=${id})
+ select n.title,count(r.user_id)::int as recipients,count(r.opened_at)::int as opened,
+ case when n.course_id is not null then count(*) filter(where ${starts}>n.sent_at)::int end as started,
+ ${teamShares} as teams,
+ case when n.reminded then 'sent'
+ when n.reminder or not coalesce(bool_or(r.opened_at is null and ${active}),false) then 'none'
+ when ${early} then 'early' else 'ready' end as reminder
+ from notifications n left join received r on r.notification_id=n.id
+ left join users u on u.id=r.user_id and u.organisation_id=n.organisation_id
+ where n.organisation_id=${org} and n.id=${id} and n.sent_at is not null group by n.id`,
+  );
+  if (!row) {
+    return;
+  }
+  const { started, ...rest } = row;
+  return started === null ? rest : { ...rest, started };
+}
+
+// Claim the original and copy only unopened receipts in the same statement.
+// Locking the receipts orders a simultaneous open before or after delivery.
+async function deliverReminder(tx: Transaction, org: string, id: string) {
+  const [row] = await rowsOf<{ id: string; title: string }>(
+    tx,
+    sql`
+ with recipients as (
+ select r.user_id from notification_receipts r join users u
+ on u.id=r.user_id and u.organisation_id=r.organisation_id
+ where r.organisation_id=${org} and r.notification_id=${id}
+ and r.opened_at is null and ${active} for update of r
+ ), original as (
+ update notifications n set reminded=true where n.organisation_id=${org} and n.id=${id}
+ and not n.reminder and not n.reminded and not (${early}) and exists(select 1 from recipients)
+ returning n.*
+ ), copy as (
+ insert into notifications (organisation_id,title,message,course_id,audience,audience_name,sent_at,reminder)
+ select organisation_id,title,message,course_id,'people','Unopened',now(),true from original
+ returning id,title,organisation_id
+ ), delivered as (
+ insert into notification_receipts(organisation_id,notification_id,user_id)
+ select organisation_id,id,user_id from copy cross join recipients
+ ) select id,title from copy`,
+  );
+  return row;
+}
+
+export function remindNotification(
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  id: string,
+) {
+  return db.transaction(async (tx) => {
+    if (!(await openScene(tx, actor, policy))) {
+      return 'not_allowed' as const;
+    }
+    const org = actor.organisationId;
+    const limited = await atLimit(tx, org);
+    const original = await rowsOf(
+      tx,
+      sql`select id from notifications where organisation_id=${org} and id=${id} and sent_at is not null`,
+    );
+    if (!original.length) {
+      return 'not_found' as const;
+    }
+    if (limited) {
+      return 'limit' as const;
+    }
+    const copy = await deliverReminder(tx, org, id);
+    if (!copy) {
+      return 'unavailable' as const;
+    }
+    await recordAudit(tx, actor, {
+      action: 'notification.reminded',
+      targetId: id,
+      details: { title: copy.title },
+    });
+    return (await listNotifications(tx, org, { limit: 1 }, copy.id))[0];
+  });
+}

@@ -22,6 +22,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'unit',
   'job_role',
   'notification',
+  'notification_group',
   'own_field',
   'connector',
   'connector_app',

@@ -104,6 +104,11 @@ const TARGETS: Changes = {
 
 /** By route and cursor. */
 export const CHANGES: Readonly<Record<string, Changes>> = {
+  '/admin/notifications/people': {
+    ...PEOPLE,
+    remove: (id) => sql`update users set status='invited' where id=${id}`,
+    ...addNamed('users', 'display_name', () => ({ ...person(), status: 'active' })),
+  },
   '/admin/notifications': {
     remove: removeFrom('notifications'),
     ...addTimed('notifications', 'send_at'),

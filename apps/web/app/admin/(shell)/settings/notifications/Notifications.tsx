@@ -17,6 +17,7 @@ import { SETTINGS_PATH } from '../../../_menu/settings-tabs';
 import { cancelAction } from './actions';
 import { heading, path, write } from './copy';
 import { Composer, type SendOutcome } from './Composer';
+import { Result } from './Result';
 import { Rows } from './Rows';
 import { Stack } from './styles';
 
@@ -103,6 +104,27 @@ function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonEle
 }
 
 export function Notifications({ view }: { view: View }) {
+  const [result, show] = useState<AdminNotification | null>(null);
+  if (result) {
+    return (
+      <Result
+        row={result}
+        close={() => {
+          show(null);
+          requestAnimationFrame(() => {
+            document.getElementById('notice-' + result.id)?.setAttribute('open', '');
+            const target =
+              document.getElementById('result-' + result.id) ??
+              document.getElementById('new-notice');
+            target?.focus();
+          });
+        }}
+      />
+    );
+  }
+  return <List view={view} show={show} />;
+}
+function List({ view, show }: { view: View; show: (row: AdminNotification) => void }) {
   const router = useRouter();
   const [writing, setWriting] = useState(false);
   const [said, say] = useState<Outcome | null>(null);
@@ -123,8 +145,18 @@ export function Notifications({ view }: { view: View }) {
   if (writing) {
     return <Composer close={close} />;
   }
+  return <Page {...{ opener, setWriting, said, view, show, ask, dialog }} />;
+}
+type PageProps = ReturnType<typeof useCancel> & {
+  opener: RefObject<HTMLButtonElement | null>;
+  setWriting: (value: boolean) => void;
+  said: Outcome | null;
+  view: View;
+  show: (row: AdminNotification) => void;
+};
+function Page({ opener, setWriting, said, view, show, ask, dialog }: PageProps) {
   const button = (
-    <Button ref={opener} onClick={() => setWriting(true)}>
+    <Button id="new-notice" ref={opener} onClick={() => setWriting(true)}>
       {write}
     </Button>
   );
@@ -136,7 +168,7 @@ export function Notifications({ view }: { view: View }) {
           {said.text}
         </Notice>
       )}
-      <Results view={view} ask={ask} />
+      <Results view={view} ask={(row) => (row.state === 'sent' ? show(row) : ask(row))} />
       {dialog}
     </Stack>
   );

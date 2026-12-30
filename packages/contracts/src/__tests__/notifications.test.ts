@@ -46,3 +46,17 @@ describe('writing a notification', () => {
     }
   });
 });
+
+it('accepts 500 distinct people and rejects 501, zero and repeated ids', () => {
+  const ids = Array.from({ length: 500 }, () => crypto.randomUUID());
+  const valid = (values: string[]) =>
+    body.safeParse({
+      title: 'Update',
+      message: 'Welcome',
+      audience: { kind: 'people', ids: values },
+    }).success;
+  expect(valid(ids)).toBe(true);
+  for (const list of [[], [...ids, crypto.randomUUID()], [ids[0], ids[0].toUpperCase()]]) {
+    expect(valid(list)).toBe(false);
+  }
+});

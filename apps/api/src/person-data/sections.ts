@@ -133,6 +133,8 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
+  notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
+  notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   notifications: {
     title: 'Notifications',
     columns: [
