@@ -1,5 +1,6 @@
 'use client';
 
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { HomeTotals, LearnerHome } from '../../_home/model';
@@ -8,10 +9,12 @@ import { boardOf, MOST_CARDS, type BoardFilter } from './board';
 import { BoardCard } from './BoardCard';
 import styles from './board-courses.module.css';
 import { CourseTabs } from './CourseTabs';
+import { PHONE } from './CourseSearch';
 import ui from '../paper/ui.module.css';
 
+const ALL = 'all';
 const CHOICES: readonly (readonly [BoardFilter, string])[] = [
-  ['all', 'All'],
+  [ALL, 'All'],
   ['in_progress', 'In progress'],
   ['completed', 'Completed'],
 ];
@@ -40,16 +43,19 @@ function SeeAll({ totals }: TotalsProps): JSX.Element {
 
 /** The person's courses, a page of them at most. The page with all courses has the rest. */
 export function BoardCourses(props: BoardCoursesProps): JSX.Element {
-  const [shown, setShown] = useState<BoardFilter>('all');
-  const courses = boardOf(props.courses ?? [], shown, props.openId);
+  const phone = useMediaQuery(PHONE);
+  const [choice, setChoice] = useState<BoardFilter>(ALL);
+  const shown = phone ? ALL : choice;
+  const all = props.courses ?? [];
+  const courses = boardOf(all, shown, props.openId);
   const nothing = props.hasMore ? 'None among your latest courses.' : NOTHING[shown];
   return (
     <section className={styles.courses} aria-labelledby="home-courses">
       <div className={styles.head}>
         <h2 id="home-courses">Your courses</h2>
-        <CourseTabs choices={CHOICES} shown={shown} onShow={setShown} />
-        {props.hasMore || (props.courses ?? []).length > MOST_CARDS ? (
-          <SeeAll totals={props.totals} />
+        <CourseTabs choices={CHOICES} shown={shown} onShow={setChoice} />
+        {phone || props.hasMore || all.length > MOST_CARDS ? (
+          <SeeAll totals={phone ? null : props.totals} />
         ) : null}
       </div>
       {courses.length === 0 ? (

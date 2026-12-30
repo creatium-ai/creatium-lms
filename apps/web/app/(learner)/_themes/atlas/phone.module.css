@@ -1,0 +1,43 @@
+@media (width < 700px) {
+  .frame[data-menu='on'] {
+    --tabs: max(70px, 4.375rem);
+    --menu-corner: 16px;
+    --menu-item-corner: 11px;
+  }
+
+  :root:has(.frame[data-menu='on'] nav),
+  .frame[data-menu='on']:has(nav) {
+    scroll-padding-bottom: calc(max(70px, 4.375rem) + 32px + env(safe-area-inset-bottom));
+  }
+
+  .frame > header nav[aria-label='Main'] {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    column-gap: 4px;
+    grid-auto-columns: minmax(0, 1fr);
+    background: var(--teal-glow);
+    border-color: transparent;
+  }
+
+  .frame > header nav a {
+    gap: 5px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--on-teal);
+  }
+
+  .frame > header nav a[aria-current] svg {
+    color: inherit;
+  }
+
+  /* The bottom menu lives inside the header. Courses starts with its own title. */
+  .list > header:has(nav) {
+    min-height: 0;
+  }
+
+  .list > header:has(nav) > :not(:has(nav)),
+  .list > header > :has(nav) > a {
+    display: none;
+  }
+}

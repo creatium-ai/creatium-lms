@@ -1,0 +1,135 @@
+.low {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  margin-top: auto;
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--teal);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--teal-mid) 12%, transparent);
+  border: 1px solid transparent;
+  border-radius: 99px;
+}
+
+.state[data-state='late'] {
+  color: var(--on-warning);
+  background: var(--warning-soft);
+}
+
+.state[data-state='not_started'] {
+  color: var(--ink-soft);
+  background: none;
+  border-color: color-mix(in srgb, var(--teal) 22%, transparent);
+}
+
+.state[data-state='completed'] {
+  color: var(--on-teal);
+  background: var(--teal);
+}
+
+.state svg {
+  margin-left: -3px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* How far and by when stay together, with a quiet dot between them. */
+.facts {
+  display: inline-flex;
+}
+
+.fact + .fact::before {
+  margin: 0 5px;
+  content: '\00b7';
+  content: '\00b7' / '';
+}
+
+.fact {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.bar {
+  display: none;
+}
+
+@media (width < 700px) {
+  .low {
+    gap: 8px;
+    padding: 0 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .low .state,
+  .fact {
+    max-width: 100%;
+    font-size: 0.9375rem;
+    line-height: calc(20 / 15);
+    white-space: normal;
+  }
+
+  .facts {
+    flex-wrap: wrap;
+  }
+
+  .low:has(.bar) .state {
+    display: none;
+  }
+
+  .facts:has(.bar) {
+    flex: 1;
+    gap: 8px 14px;
+    align-items: center;
+  }
+
+  .bar {
+    display: block;
+    flex: 1;
+    height: 6px;
+    background: var(--track);
+    border-radius: 3px;
+  }
+
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+    border-radius: inherit;
+  }
+
+  .bar ~ [data-due] {
+    flex-basis: 100%;
+  }
+
+  .bar ~ [data-due]::before {
+    content: none;
+  }
+}
+
+@media (width >= 700px) {
+  .low {
+    padding: 0 8px;
+  }
+
+  .fact {
+    font-size: 14px;
+  }
+}

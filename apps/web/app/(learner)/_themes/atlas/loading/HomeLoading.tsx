@@ -2,6 +2,9 @@ import type { JSX } from 'react';
 import { MOST_CARDS } from '../board';
 import cards from '../board-courses.module.css';
 import styles from '../board.module.css';
+import active from '../active.module.css';
+import lesson from '../next.module.css';
+import search from '../search.module.css';
 import ui from '../../paper/ui.module.css';
 import { Times } from '../../_shared/pieces';
 import { Line, Shape } from '../../paper/parts';
@@ -12,19 +15,19 @@ const NUMBERS = 4;
 function TopShape(): JSX.Element {
   return (
     <div className={styles.top}>
-      <div className={styles.course}>
+      <div className={active.course}>
         <h2>
           <Line width="60%" />
         </h2>
-        <p className={styles.about}>
+        <p className={active.about}>
           <Line width="100px" />
         </p>
-        <Shape className={`${ui.button} ${styles.go}`}>
+        <Shape className={`${ui.button} ${active.go}`}>
           <span style={{ visibility: 'hidden' }}>Continue</span>
         </Shape>
-        <Shape className={`${styles.ring} ${styles.round}`} />
-        <div className={styles.next}>
-          <Shape className={styles.icon} />
+        <Shape className={`${active.ring} ${active.round}`} />
+        <div className={lesson.next}>
+          <Shape className={lesson.icon} />
           <b>
             <Line width="160px" />
           </b>
@@ -48,7 +51,10 @@ function TopShape(): JSX.Element {
 
 export function HomeLoading(): JSX.Element {
   return (
-    <>
+    <div className={styles.home}>
+      <div className={search.home}>
+        <Shape className={search.find} />
+      </div>
       <TopShape />
       <div className={cards.courses}>
         <div className={cards.head}>
@@ -60,6 +66,6 @@ export function HomeLoading(): JSX.Element {
           </Times>
         </ul>
       </div>
-    </>
+    </div>
   );
 }
