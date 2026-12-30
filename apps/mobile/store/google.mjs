@@ -71,11 +71,17 @@ async function fillPage(google, edit, page) {
   }
 }
 
-/** The version people have stays. An older draft makes room for the new one. */
+/** The version people have stays. An older draft makes room for the new one, which keeps its notes. */
 async function addDraft(google, edit, { tracks, track, versionCode, name }) {
   const before = tracks.find((one) => one.track === track)?.releases ?? [];
   const kept = before.filter(({ status }) => status !== DRAFT);
-  const draft = { name, status: DRAFT, versionCodes: [String(versionCode)] };
+  const releaseNotes = before.find((one) => one.status === DRAFT)?.releaseNotes;
+  const draft = {
+    name,
+    status: DRAFT,
+    versionCodes: [String(versionCode)],
+    ...(releaseNotes && { releaseNotes }),
+  };
   await google.json('PUT', `${edit}/tracks/${track}`, { track, releases: [draft, ...kept] });
 }
 
