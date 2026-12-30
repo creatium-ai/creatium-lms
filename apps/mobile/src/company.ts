@@ -51,6 +51,14 @@ function displayName(value: unknown, address: string) {
   }
 }
 
+/** None when the company took it away. The last one stays when the answer makes no sense. */
+function nextIcon(base: string, site: Site, icon: unknown) {
+  if (icon === null) {
+    return null;
+  }
+  return (isText(icon) && validIcon(base, new URL(base).origin + icon)) || site.icon;
+}
+
 type Look = { name?: unknown; icon?: unknown; colors?: { main?: unknown } | null };
 
 export function publicLook(site: Site, raw: Look | null): Site {
@@ -59,12 +67,10 @@ export function publicLook(site: Site, raw: Look | null): Site {
   if (!base || !name) {
     return site;
   }
-  const url = new URL(base);
-  const icon = validIcon(base, isText(raw?.icon) ? url.origin + raw.icon : undefined);
   return {
     address: site.address,
     name,
-    icon: raw?.icon === null ? null : (icon ?? site.icon),
+    icon: nextIcon(base, site, raw?.icon),
     ...validColor(raw?.colors?.main),
   };
 }
