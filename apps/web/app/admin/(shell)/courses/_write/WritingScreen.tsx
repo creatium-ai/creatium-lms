@@ -55,9 +55,8 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     setClosing(false);
     setStuck(!isKept);
   };
-  const note = (
-    <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={history.note ?? pack.told} />
-  );
+  const told = history.note ?? pack.told;
+  const note = <SaveNote {...props} {...{ pictures, isStuck, told }} />;
   const out = (
     <S.Out>
       <Button disabled={pictures.isAdding} loading={isClosing} onClick={() => void done()}>

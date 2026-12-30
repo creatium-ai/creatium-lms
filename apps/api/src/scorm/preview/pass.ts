@@ -4,8 +4,11 @@ import { type SecretBox, type SecretOwner } from '../../modules/secrets/secret-b
 /** How long a package that was opened in the preview goes on. */
 export const PREVIEW_SECONDS = 2 * 60 * 60;
 
-/** What a pass is good for. One for something else does not open. */
-export type PassUse = 'scorm';
+/**
+ * What a pass is good for. One for something else does not open: a cmi5 package on a site of its own
+ * is told where its records go, and not where files are.
+ */
+export type PassUse = 'scorm' | 'cmi5-files' | 'cmi5-records';
 
 /** Who looks at which package of which lesson. */
 export interface PreviewPass {
@@ -14,6 +17,8 @@ export interface PreviewPass {
   courseId: string;
   itemId: string;
   packageId: string;
+  /** Made up when the lesson was opened. No launch has it. */
+  launchId: string;
 }
 
 const Sealed = z.object({
@@ -21,6 +26,7 @@ const Sealed = z.object({
   courseId: z.guid(),
   itemId: z.guid(),
   packageId: z.guid(),
+  launchId: z.guid(),
   endsAt: z.int(),
 });
 

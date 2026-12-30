@@ -183,6 +183,39 @@ test.describe('a lesson in the Room', () => {
     });
   }
 
+  test('the Back arrow has a two-tone keyboard focus ring over a roleplay', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('linked-learner');
+    await page.route(`${LESSON_SITE}/**`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<main><h1>Practice session</h1><p>Take a moment to plan your next call.</p></main>',
+      }),
+    );
+    await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 3)}`);
+    await learner.button('Start the roleplay').click();
+    await expect(learner.lesson.getByRole('heading', { name: 'Practice session' })).toBeVisible();
+    const back = learner.link('Back to Selling with questions');
+    await expect(back).toHaveCSS('box-shadow', 'none');
+    for (
+      let step = 0;
+      step < 8 && !(await back.evaluate((link) => link.matches(':focus')));
+      step++
+    ) {
+      await page.keyboard.press('Shift+Tab');
+    }
+    await expect(back).toBeFocused();
+    await expect(back).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+    await expect(back).toHaveCSS('outline-style', 'solid');
+    await expect(back).toHaveCSS('outline-width', '2px');
+    await expect(back).toHaveCSS('box-shadow', 'rgb(26, 24, 23) 0px 0px 0px 7px');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/courses/${MODULE_COURSES.linked}$`));
+  });
+
   test('a video starts for a press on its lesson, not for Back, Forward or a reload', async ({
     page,
     request,
