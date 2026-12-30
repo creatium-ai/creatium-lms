@@ -9,8 +9,8 @@ import { ActionLink } from '../../admin/_ui/parts';
 import { previewItemPath } from './paths';
 import { NOTHING_SAVED, TO_THE_COURSE } from './words';
 
-/** Its one line of words is level with the ways beside it. */
-const Level = styled(Notice)({ alignItems: 'center' });
+/** Its one line of words is level with the ways beside it, also in a look that keeps it narrow. */
+const Level = styled(Notice)({ alignItems: 'center', minWidth: 'min(100%, 560px)' });
 const Ways = styled('span')({ display: 'flex', flexWrap: 'wrap', gap: '0 16px' });
 
 interface PreviewNoteProps {
