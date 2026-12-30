@@ -1,5 +1,6 @@
 import { type LessonFile } from '@open-lms/contracts';
 import {
+  claimLessonUpload,
   dropLessonFile,
   finishLessonFile,
   forgetLessonFiles,
@@ -16,6 +17,7 @@ import { watchedUpload } from '../http/watched-upload.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { storedFile } from '../storage/read-range.js';
 import { notStored } from '../storage/storage-errors.js';
+import { replayLessonFile } from './replay.js';
 import { toLessonFile } from './shape.js';
 import { lessonFileTypeOf } from './type-of.js';
 
@@ -99,11 +101,13 @@ async function undo(
   { db, store, actor, log }: LessonFileUpload,
   { id, storageKey }: LessonFileRow,
   why: WhyDropped,
-): Promise<void> {
+): Promise<boolean> {
+  let dropped = false;
   try {
     // Nothing dropped: it was kept after all and only the answer was lost, or the sweep has it.
-    if (!(await dropLessonFile(db, actor, id, why))) {
-      return;
+    dropped = await dropLessonFile(db, actor, id, why);
+    if (!dropped) {
+      return false;
     }
     await store.delete(storageKey);
     if (!why.mayAppear) {
@@ -112,6 +116,21 @@ async function undo(
   } catch (err) {
     log({ level: 'error', msg: 'lesson file left behind', fileId: id, error: reasonOf(err) });
   }
+  return dropped;
+}
+
+function endedAttempt(failure: ApiError): ApiError {
+  return new ApiError(
+    'storage_unavailable',
+    failure.message,
+    [
+      {
+        path: 'upload_selection_changed',
+        message: 'Choose the file again to start another upload.',
+      },
+    ],
+    { cause: failure.cause },
+  );
 }
 
 async function storeOrUndo(
@@ -125,13 +144,18 @@ async function storeOrUndo(
     stored = true;
     return await checkAndKeep(upload, row);
   } catch (err) {
-    const code = err instanceof ApiError ? err.code : undefined;
-    const refused = code === 'unsupported_file';
+    const failure = err instanceof ApiError ? err : undefined;
+    const refused = failure?.code === 'unsupported_file';
     // Storage can have every byte and still be at it when the connection to it fails.
-    await undo(upload, row, { refused, mayAppear: !stored && code === 'storage_unavailable' });
+    const mayAppear = !stored && failure?.code === 'storage_unavailable';
+    const dropped = await undo(upload, row, { refused, mayAppear });
     if (refused) {
       const { id: fileId, byteSize } = row;
       upload.log({ level: 'info', msg: 'lesson file refused', fileId, byteSize });
+    }
+    const endedKey = dropped && row.uploadAttemptId !== null;
+    if (mayAppear && endedKey) {
+      throw endedAttempt(failure);
     }
     throw err;
   }
@@ -146,10 +170,17 @@ export async function uploadLessonFile(
   upload: LessonFileUpload,
   fileName: string,
   body: RawBody,
+  key?: string,
 ): Promise<LessonFile> {
   const { db, actor, log } = upload;
   const byteSize = announced(body, upload.maxBytes);
-  const row = await startLessonFile(db, actor, { fileName, byteSize });
+  const input = { fileName, byteSize };
+  const { row, replay } = key
+    ? await claimLessonUpload(db, actor, input, key)
+    : { row: await startLessonFile(db, actor, input), replay: false };
+  if (replay) {
+    return replayLessonFile(upload, row, fileName, body);
+  }
   const kept = await storeOrUndo(upload, row, body);
   const { contentType } = kept;
   log({ level: 'info', msg: 'lesson file uploaded', fileId: row.id, byteSize, contentType });
