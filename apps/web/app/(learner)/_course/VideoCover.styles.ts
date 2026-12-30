@@ -25,6 +25,17 @@ export const CoverFrame = styled('div')(({ theme }) => ({
     '& > button > span': { width: 52, height: 52 },
     '& > div': { minHeight: 84, paddingBlock: '32px 16px', paddingInlineEnd: 88 },
     '& > div > :last-child': { marginInlineStart: 0 },
+    // On a phone the progress stands under the name, so a long name leaves it its room.
+    [theme.breakpoints.down('sm')]: {
+      '& > div': { flexWrap: 'wrap', rowGap: 8 },
+      '& > div > b': {
+        display: '-webkit-box',
+        flex: '1 1 100%',
+        overflow: 'hidden',
+        WebkitBoxOrient: 'vertical',
+        WebkitLineClamp: 2,
+      },
+    },
   },
   '&:has(button:focus-visible)': { outline: `3px solid ${FILL}`, outlineOffset: 3 },
 }));
