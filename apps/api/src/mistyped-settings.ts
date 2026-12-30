@@ -20,6 +20,7 @@ const CHOICES: readonly Choice[] = [
   onOff('MOVE_OUT'),
   onOff('MOVE_IN'),
   onOff('MCP_ENABLED'),
+  onOff('MCP_WRITE_ENABLED'),
   onOff('CONNECTORS_ENABLED'),
   onOff('S3_ANONYMOUS'),
   onOff('MIGRATE_ON_START'),

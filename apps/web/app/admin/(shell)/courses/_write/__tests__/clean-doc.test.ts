@@ -106,7 +106,7 @@ describe('a note', () => {
 describe('a table and a fold-out', () => {
   it('start on an empty line', () => {
     open({ type: 'paragraph' }).commands.focus('end');
-    putTable(editor);
+    putTable(editor, { columns: 3, rows: 3 });
     const [table] = kept();
     expect(table?.type === 'table' && table.content.map(({ content }) => content.length)).toEqual([
       3, 3, 3,
@@ -125,7 +125,7 @@ describe('a table and a fold-out', () => {
 
   it('go after a box that cannot hold them', () => {
     open({ type: 'note', content: [line('Listen')] }).commands.focus('end');
-    putTable(editor);
+    putTable(editor, { columns: 3, rows: 3 });
     expect(kept().map(({ type }) => type)).toEqual(['note', 'table']);
     putFold(editor);
     expect(kept().map(({ type }) => type)).toEqual(['note', 'table', 'details']);

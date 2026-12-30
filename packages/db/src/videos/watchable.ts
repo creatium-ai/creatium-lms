@@ -12,6 +12,7 @@ const MAY_LEARN = sql`e.removed_at is null and ${stillOpen()}
 /**
  * Whether lesson `i` of course `c` still waits for another: the rule of `opensAfterIn`, held to the
  * same table of cases. What was started stays open; else no lesson before it may be left to do.
+ * It knows no package rules, which can lift this order: use `opensLater` to ask about one lesson.
  */
 const WAITS = sql`(c.in_order
   and not exists (select 1 from attempts mine where mine.enrolment_id = e.id and mine.item_id = i.id)
@@ -38,12 +39,12 @@ export const WATCHABLE_IN_ATTEMPT = sql`${MAY_LEARN} and v.id = ${FILE_OF_ATTEMP
 export const WATCHABLE_IN_COURSE = sql`${MAY_LEARN} and v.id = c.video_id`;
 
 /**
- * Who may watch video `v` in an item, once that is open to them. A course without modules is one
- * item under its own id.
+ * Who may watch video `v` in an item, once that is open to them: the caller asks `opensLater`. A
+ * course without modules is one item under its own id.
  */
 export const watchableInItem = (itemId: SQL): SQL => sql`${MAY_LEARN}
   and v.id = (case when c.has_modules then (select i.video_id from course_items i
-      where i.id = ${itemId} and i.course_id = c.id and i.removed_at is null and not ${WAITS})
+      where i.id = ${itemId} and i.course_id = c.id and i.removed_at is null)
     when c.id = ${itemId} then c.video_id end)`;
 
 /** Who may watch video `v` anywhere in course `c`, for what belongs to the file itself. */

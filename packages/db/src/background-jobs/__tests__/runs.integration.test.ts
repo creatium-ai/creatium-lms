@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { openTestDb } from '../../__tests__/test-db.js';
 import { backgroundJobs } from '../../schema/background-jobs.js';
 import type { Database } from '../../sign-in.js';
+import { runJobs } from '../cli.js';
 import { finishJob, heartbeatJob, readJobs, requestRetry, startJob } from '../index.js';
 
 it('keeps the latest run and consumes a retry once', async () => {
@@ -57,3 +58,31 @@ it.each(['heartbeat', 'finish'])(
     }
   },
 );
+
+it('recognises a pending retry when the operator uses uppercase UUID letters', async () => {
+  const { db: testDb, close } = await openTestDb();
+  const db = testDb as unknown as Database;
+  const output: string[] = [];
+  const run = 'abcdef12-3456-4789-abcd-000000000001';
+  const operator = {
+    env: { DATABASE_URL: 'postgresql://127.0.0.1/test' },
+    out: (line: string) => output.push(line),
+    readFile: () => undefined,
+    connect: () => ({ db, close: async () => undefined }),
+  };
+  try {
+    await startJob(db, 'mail');
+    await db.update(backgroundJobs).set({ runId: run }).where(eq(backgroundJobs.name, 'mail'));
+    await finishJob(db, 'mail', run, { outcome: 'failed', failures: 1 });
+    const retry = () => runJobs(['retry', 'mail', run.toUpperCase()], operator);
+    expect(await retry()).toBe(0);
+    expect(await retry()).toBe(0);
+    expect(output).toEqual(['requested', 'already_requested']);
+    expect(await startJob(db, 'mail', true)).not.toBeNull();
+    expect(await startJob(db, 'mail', true)).toBeNull();
+    expect(await retry()).toBe(1);
+    expect(output.at(-1)).toBe('refused');
+  } finally {
+    await close();
+  }
+});

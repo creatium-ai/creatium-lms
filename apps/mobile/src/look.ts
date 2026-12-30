@@ -2,6 +2,9 @@ import type { Home } from './home.ts';
 import { useEffect, useRef } from 'react';
 import { companyBase, publicLook, type Site } from './company.ts';
 
+const missing = Symbol('missing');
+type Fail = (missing?: boolean) => void;
+
 async function getLook(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     credentials: 'omit',
@@ -10,14 +13,18 @@ async function getLook(url: string, signal: AbortSignal) {
     signal,
   });
   if (
-    response.status !== 200 ||
+    ![200, 404].includes(response.status) ||
     response.url !== url ||
     response.headers.get('content-type')?.split(';')[0] !== 'application/json' ||
     Number(response.headers.get('content-length')) > 16384
   ) {
     return;
   }
-  return readBody(response);
+  const body = await readBody(response);
+  if (response.status === 404) {
+    return body?.error?.code === 'not_found' ? missing : undefined;
+  }
+  return body;
 }
 
 async function readBody(response: Response) {
@@ -41,7 +48,7 @@ async function readBody(response: Response) {
   }
 }
 
-export function useLook(home: Home | undefined, save: (next: Site) => void, fail: () => void) {
+export function useLook(home: Home | undefined, save: (next: Site) => void, fail: Fail) {
   const { site, entry, slot, attempt } = home ?? {};
   const address = site?.address;
   const latest = useRef(site);
@@ -55,11 +62,15 @@ export function useLook(home: Home | undefined, save: (next: Site) => void, fail
   }, [address, entry, slot, attempt]);
 }
 
+function changed(current: Site, next: Site) {
+  return current.name !== next.name || current.icon !== next.icon || current.color !== next.color;
+}
+
 export function lookup(
   base: string,
   site: () => Site | null | undefined,
   save: (next: Site) => void,
-  fail: () => void,
+  fail: Fail,
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -72,10 +83,14 @@ export function lookup(
       if (!current || controller.signal.aborted || companyBase(current.address) !== base) {
         return;
       }
+      if (raw === missing) {
+        fail(true);
+        return;
+      }
       const next = publicLook(current, raw);
       if (!next.name) {
         fail();
-      } else if (current.name !== next.name || current.icon !== next.icon) {
+      } else if (changed(current, next)) {
         save(next);
       }
     })

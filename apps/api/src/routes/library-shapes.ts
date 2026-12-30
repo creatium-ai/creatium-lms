@@ -2,7 +2,7 @@ import {
   LibraryContent,
   type LibraryContentInput,
   type LibraryItem,
-  type LibraryListQuery,
+  type LibraryReadListQuery,
 } from '@open-lms/contracts';
 import {
   type LibraryContentValues,
@@ -35,11 +35,18 @@ export function libraryValues(content: LibraryContentInput): LibraryContentValue
   };
 }
 
+function libraryContentOf(item: LibraryItemRecord): LibraryItem['content'] {
+  if (item.kind === 'scorm' || item.kind === 'cmi5') {
+    return { kind: item.kind };
+  }
+  return LibraryContent.parse(toContent(item, undefined, item.file ?? undefined));
+}
+
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
   id: item.id,
   title: item.title,
   description: item.description,
-  content: LibraryContent.parse(toContent(item, undefined, item.file ?? undefined)),
+  content: libraryContentOf(item),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
   archivedAt: isoOrNull(item.archivedAt),
@@ -75,5 +82,5 @@ export function found(item: LibraryItemRecord | undefined): LibraryItem {
 }
 
 /** An uploaded video cannot be put away. */
-export const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
+export const holdsUploads = ({ kind, archived }: LibraryReadListQuery): boolean =>
   !archived && (kind === undefined || kind === 'video');

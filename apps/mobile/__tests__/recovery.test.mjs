@@ -22,7 +22,7 @@ test('Back opens the old company again and waits for its account row', () => {
   const trial = switchTo(bay);
   const back = cancel({ ...trial, failed: true });
   assert.equal(back.opened, false);
-  assert.equal(back.entry, origin + '/account/lms/open?address=harbor');
+  assert.equal(back.entry, origin + '/account/lms/open?address=harbor&to=%2Flearner');
   assert.equal(back.previous, saved.site);
   assert.equal(update(back, trial.site, true), back);
   assert.equal(update(back, back.site, true, true), back);

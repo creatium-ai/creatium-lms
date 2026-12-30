@@ -8,6 +8,8 @@ export type Home = {
   checking?: string;
   active?: string;
   restoring?: boolean;
+  recheck?: boolean;
+  discard?: boolean;
   /** Keep the old WebView mounted even when both entries are identical. */
   slot?: number;
   entry?: string;
@@ -38,6 +40,9 @@ function trial(home: Home, entry: string): Home {
 }
 
 export function retrySetup(home: Home): Home {
+  if (home.recheck && home.failed) {
+    return { ...home, failed: false };
+  }
   if (!home.site || home.opened) {
     return home;
   }
@@ -84,7 +89,7 @@ export function cancel(home: Home): Home {
   const { origin } = new URL(old.site.address);
   return {
     ...trial(home, origin + '/' + home.active),
-    entry: origin + '/account/lms/open?address=' + home.active,
+    entry: origin + '/account/lms/open?address=' + home.active + '&to=%2Flearner',
     restoring: true,
   };
 }
@@ -97,8 +102,17 @@ function select(home: Home, address: string, work: string | null, current?: stri
   return choice === 'open' ? trial(home, address) : { ...home, pending: address };
 }
 
-export function choose(home: Home, address: string | null, work: string | null): Home {
-  if (!address || home.pending || home.checking) {
+function switching(home: Home, offline: boolean) {
+  return home.pending || home.checking || (offline && home.site);
+}
+
+export function choose(
+  home: Home,
+  address: string | null,
+  work: string | null,
+  offline = false,
+): Home {
+  if (!address || switching(home, offline)) {
     return home;
   }
   if (address === (home.previousEntry ?? home.previous?.address)) {
@@ -114,8 +128,9 @@ export function checked(
   { checking, ...home }: Home,
   slug: string | undefined,
   work: string | null,
+  offline = false,
 ): Home {
-  if (!checking || !home.site) {
+  if (!checking || !home.site || offline) {
     return home;
   }
   const saved = companySlug(new URL(home.site.address).pathname);
@@ -125,8 +140,8 @@ export function checked(
   return select({ ...home, active: slug }, checking, work);
 }
 
-export function decide({ pending, ...home }: Home, open: boolean): Home {
-  if (open && pending) {
+export function decide({ pending, ...home }: Home, open: boolean, offline = false): Home {
+  if (open && pending && !(offline && home.site)) {
     return trial(home, pending);
   }
   const { active: _active, ...current } = home;
@@ -163,5 +178,5 @@ export function update(home: Home, next: Site, page = false, offline?: boolean):
   if (page && (!next.name || home.site.name)) {
     return home;
   }
-  return { ...home, site: { ...home.site, ...next } };
+  return { ...home, site: page ? { ...home.site, ...next } : next };
 }

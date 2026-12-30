@@ -1,6 +1,6 @@
-import { companySlug, setupAddress, webUrl } from './address.ts';
+import { companySlug, learnerEntry, pageSlug, setupAddress, webUrl } from './address.ts';
 
-export type Site = { address: string; name?: string; icon?: string | null };
+export type Site = { address: string; name?: string; icon?: string | null; color?: string };
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
@@ -48,18 +48,29 @@ function displayName(value: unknown, address: string) {
   }
 }
 
-export function publicLook(site: Site, raw: { name?: unknown; icon?: unknown } | null) {
+function brandColor(color: unknown) {
+  return isText(color) && /^#[\da-f]{6}$/i.test(color) ? { color } : {};
+}
+
+type Look = { name?: unknown; icon?: unknown; colors?: { main?: unknown } | null };
+
+export function publicLook(site: Site, raw: Look | null) {
   const base = companyBase(site.address);
   const name = displayName(raw?.name, site.address);
   if (!base || !name) {
     return site;
   }
-  const url = new URL(base);
-  const icon = validIcon(base, isText(raw?.icon) ? url.origin + raw.icon : undefined);
-  return { address: site.address, name, icon: raw?.icon === null ? null : (icon ?? site.icon) };
+  const icon = raw?.icon;
+  const path = isText(icon) ? new URL(base).origin + icon : undefined;
+  return {
+    address: site.address,
+    name,
+    ...brandColor(raw?.colors?.main),
+    icon: icon === null ? null : (validIcon(base, path) ?? site.icon),
+  };
 }
 
-export function restoreSite(json: string | null): Site | null {
+export function restoreSite(json: string | null): (Site & { entry?: string }) | null {
   try {
     const site = JSON.parse(json ?? 'null');
     const address = setupAddress(site?.address);
@@ -67,9 +78,12 @@ export function restoreSite(json: string | null): Site | null {
       return null;
     }
     const base = companyBase(address);
+    const entry = learnerEntry(address, site.entry);
     return {
+      ...(entry && { entry }),
       address,
       name: site.name === address ? address : cleanName(site.name),
+      ...brandColor(site.color),
       icon: site.icon === null ? null : base && validIcon(base, site.icon),
     };
   } catch {
@@ -85,7 +99,7 @@ export function pageCompany(site: Site, url: string, active?: string) {
   if (!page || page.origin !== home.origin) {
     return false;
   }
-  return !slug || (companySlug(page.pathname) ?? active) === slug;
+  return !slug || (pageSlug(page.pathname) ?? active) === slug;
 }
 
 export function pageName(site: Site, url: string, title: string) {

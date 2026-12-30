@@ -11,6 +11,7 @@ import {
   EnrolmentRulesPage,
   EnrolmentRulesQuery,
   NewEnrolmentRuleBody,
+  summarizeCourseCircle,
   type EnrolmentRuleTarget,
 } from '@open-lms/contracts';
 import {
@@ -51,7 +52,7 @@ function missing(what: 'course_not_found' | 'target_not_found', target: Enrolmen
 }
 
 function leadsBack({ courses }: Circle): ApiError {
-  const names = courses.map(({ title }) => title).join(', ');
+  const names = summarizeCourseCircle(courses.map(({ title }) => title));
   return new ApiError(
     'course_circle',
     `This would go in a circle: ${names}`,

@@ -13,6 +13,7 @@ const HEADER = [
   'Details',
   'Request id',
   'Course or group',
+  'Through',
 ];
 /** No one signed in made the change: the install did, as the first setup does. */
 const SYSTEM = 'system';
@@ -33,6 +34,7 @@ const rowOf = (event: AuditRecord): CsvRow => [
   detailsText(event.details),
   event.requestId,
   event.within?.name ?? null,
+  event.via ?? null,
 ];
 
 /** The records as a CSV file, with the action and detail names as they are stored. */

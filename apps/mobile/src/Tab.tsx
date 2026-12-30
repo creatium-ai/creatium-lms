@@ -6,6 +6,7 @@ import { back, failure, type Route } from './navigation';
 import { useHistory, useLoadLimit } from './usePage';
 import { tabNavigation } from './tabNavigation';
 import { browser, settings } from './webView';
+import { visibility } from './visibility';
 import { CloseButton } from './CloseButton';
 import { StatusScreen } from './Screens';
 import { styles as s } from './tokens';
@@ -77,7 +78,7 @@ function events(tab: ReturnType<typeof useTab>, props: Props): WebViewProps {
 export function Tab(props: Props) {
   const tab = useTab(props);
   return (
-    <View style={s.cover} accessibilityViewIsModal>
+    <View style={s.cover} accessibilityViewIsModal {...visibility(props.under)}>
       <SafeAreaView style={s.home}>
         <Pressable accessibilityRole="button" style={s.tabBack} onPress={tab.goBack}>
           <Text style={s.copy}>Back</Text>

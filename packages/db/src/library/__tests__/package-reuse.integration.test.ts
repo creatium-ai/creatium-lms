@@ -32,7 +32,6 @@ import {
   packageLeftovers,
   scormPackages,
 } from '../../schema.js';
-import { findCourseModules } from '../../courses/modules/read.js';
 import { saveCourseModules } from '../../courses/modules/save.js';
 import { packageLeftoversOf } from '../../courses/package-leftovers.js';
 import { openScormPage } from '../../courses/scorm/page.js';

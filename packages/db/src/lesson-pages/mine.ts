@@ -39,6 +39,6 @@ export async function findMyItemPage(
     return undefined;
   }
   const { isInOrder, ...page } = row;
-  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
+  const waits = await db.transaction((tx) => opensLater(tx, request, isInOrder));
   return waits ? undefined : page;
 }

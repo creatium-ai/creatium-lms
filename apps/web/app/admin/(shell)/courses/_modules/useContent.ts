@@ -181,6 +181,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   return {
     // With nothing to save first nothing asks, so the last thing known is said.
     note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
+    isDraft: !saving.isLive,
     ready: async () => {
       if (isReady) {
         return { ok: true, courseId, saved: null };
@@ -208,7 +209,6 @@ export function useContent(options: ContentOptions) {
   const kept = useKeptEdit(options);
   const saving = useSaving(options, kept);
   const packages = usePackages(options, kept, saving);
-  const { edit } = kept;
   const saveThen = async (path: string) => {
     const end = await saving.save();
     if (!end.ok) {
@@ -226,11 +226,11 @@ export function useContent(options: ContentOptions) {
     isLive: saving.isLive,
     isSaving: saving.isSaving,
     leave: saving.leave,
-    isDirty: isDirty(edit),
+    isDirty: isDirty(kept.edit),
     /** Whether a save got no answer, so it may have been done. */
-    isUncertain: edit.sent.length > 0,
+    isUncertain: kept.edit.sent.length > 0,
     /** Goes to a page of this course, with what is not saved yet saved first. */
-    go: (path: string) => (isStored(edit) ? router.push(path) : saveThen(path)),
+    go: (path: string) => (isStored(kept.edit) ? router.push(path) : saveThen(path)),
     save: () => saveThen(`${coursePath(options.courseId)}?changed=1`),
     packages,
   };
