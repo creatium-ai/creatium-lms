@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Alert, Linking, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +10,7 @@ import type { Site } from './company';
 import { lookFailed, rechecked, restoreHome, savedHome } from './saved';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
+import { visibility } from './visibility';
 import { Learner } from './Learner';
 import { styles as s } from './tokens';
 
@@ -35,14 +36,16 @@ function incoming(raw: string | null) {
   return address;
 }
 
-function useHome() {
+function useHome(offline: boolean) {
+  const disconnected = useRef(offline);
+  disconnected.current = offline;
   const [home, setHome] = useState<Home>();
   useEffect(() => {
     let active = true;
     const ready = Promise.all([readHome(), Linking.getInitialURL().catch(() => null)]).then(
       ([saved, raw]) => {
         if (active) {
-          setHome(choose(saved, incoming(raw ?? null), work));
+          setHome(choose(saved, incoming(raw ?? null), work, disconnected.current));
         }
       },
     );
@@ -50,7 +53,7 @@ function useHome() {
       void ready.then(() => {
         if (active) {
           const address = incoming(url);
-          setHome((last) => choose(last ?? empty, address, work));
+          setHome((last) => choose(last ?? empty, address, work, disconnected.current));
         }
       });
     });
@@ -86,29 +89,32 @@ function Current(props: Omit<ComponentProps<typeof Learner>, 'change'> & { open:
     open(address);
   }
   return (
-    <View
-      style={s.fill}
-      accessibilityElementsHidden={under}
-      importantForAccessibility={under ? 'no-hide-descendants' : 'auto'}
-    >
+    <View style={s.fill} {...visibility(under)}>
       <Learner {...learner} under={under || switching} change={() => setSwitching(true)} />
-      {switching && <SwitchScreen work={work} open={choose} close={() => setSwitching(false)} />}
+      {switching && (
+        <SwitchScreen
+          offline={learner.offline}
+          work={work}
+          open={choose}
+          close={() => setSwitching(false)}
+        />
+      )}
     </View>
   );
 }
 
 function useApp() {
-  const { home, setHome } = useHome();
-  const site = home?.site;
   const offline = useOffline();
+  const { home, setHome } = useHome(offline);
+  const site = home?.site;
   function save(next: Site, page = false) {
     setHome((last) => last && update(last, next, page, offline));
   }
   function open(address: string) {
-    setHome((last) => choose(last ?? empty, address, work));
+    setHome((last) => choose(last ?? empty, address, work, offline));
   }
   function checkActive(slug?: string) {
-    setHome((last) => (last?.checking ? checked(last, slug, work) : last));
+    setHome((last) => (last?.checking ? checked(last, slug, work, offline) : last));
   }
   function checkSaved(match: boolean, slug?: string) {
     setHome((last) => last && rechecked(last, match, slug));
@@ -122,7 +128,7 @@ function useApp() {
     );
   });
   const setup =
-    home && !home.opened
+    home && (!home.opened || home.failed)
       ? {
           failed: home.failed,
           retry: () => setHome((last) => last && retrySetup(last)),
@@ -133,9 +139,9 @@ function useApp() {
 
 function pages(app: ReturnType<typeof useApp>) {
   const { home, setHome, site, offline, save, open, setup, checkActive } = app;
-  const slot = home?.slot ?? 0;
+  const { slot = 0, pending, checking, opened, restoring } = home ?? {};
   const leave =
-    setup && !home?.restoring ? () => setHome((last) => last && cancel(last)) : undefined;
+    setup && !opened && !restoring ? () => setHome((last) => last && cancel(last)) : undefined;
   const layers = [
     [home?.previous, home?.previousEntry, slot - 1],
     [site, home?.entry, slot],
@@ -148,8 +154,8 @@ function pages(app: ReturnType<typeof useApp>) {
             site={each}
             entry={entry}
             setup={each === site ? setup : undefined}
-            under={each !== site}
-            checkActive={home?.checking && each === site ? checkActive : undefined}
+            under={each !== site || !!pending}
+            checkActive={checking && each === site ? checkActive : undefined}
             recheck={each === site ? app.recheck : undefined}
             leave={leave}
             save={each === site ? save : () => {}}
@@ -172,7 +178,7 @@ export function App() {
       {home?.pending && (
         <ConfirmScreen
           address={home.pending}
-          answer={(open) => setHome((last) => last && decide(last, open))}
+          answer={(open) => setHome((last) => last && decide(last, open, app.offline))}
         />
       )}
     </SafeAreaProvider>

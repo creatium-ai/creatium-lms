@@ -82,11 +82,13 @@ function useRecovery(
     setRefreshing(false);
   }
   const waiting = loading || !!setup;
-  useLoadLimit(!problem && (waiting || refreshing), offline, () => fail(current.current));
+  useLoadLimit(!problem && (waiting || refreshing), offline && !props.recheck, () =>
+    fail(current.current),
+  );
   function retry() {
     failed.current = false;
     history.current = false;
-    current.current = setup ? entry : (problem?.url ?? entry);
+    current.current = setup || props.recheck ? entry : (problem?.url ?? entry);
     setup?.retry();
     setSource({ uri: current.current });
     setProblem(undefined);
@@ -96,46 +98,80 @@ function useRecovery(
   return { ...state, setLoading, setRefreshing, fail, retry };
 }
 
+// The saved page may already be usable while the account server is slow or offline.
+function useRestore(waiting: boolean, offline: boolean) {
+  const [released, release] = useState(false);
+  useEffect(() => {
+    if (!waiting || offline) {
+      release(offline);
+      return;
+    }
+    const timer = setTimeout(() => release(true), 8000);
+    return () => clearTimeout(timer);
+  }, [waiting, offline]);
+  return waiting && !offline && !released;
+}
+
+function useActive(done: Props['checkActive'], unavailable: boolean, read: () => void) {
+  const reading = !!done;
+  useEffect(() => {
+    if (!done) {
+      return;
+    }
+    if (unavailable) {
+      done();
+      return;
+    }
+    read();
+    const timeout = setTimeout(done, 5000);
+    return () => clearTimeout(timeout);
+  }, [reading, unavailable]);
+}
+
 function useCompanyCheck(
   props: Props,
   view: ReturnType<typeof useHistory>['view'],
-  { current, loading }: ReturnType<typeof useRecovery>,
+  state: ReturnType<typeof useRecovery>,
 ) {
-  const { site, checkActive } = props;
+  const { site, checkActive, recheck, setup, offline } = props;
+  const { current, loading, problem } = state;
   const [check] = useState(() => verification(site));
   const inject = (script: string) => view.current?.injectJavaScript(script);
-  const reading = !!checkActive;
-  useEffect(() => {
-    if (!checkActive) {
-      return;
+  const covered = useRestore(!!recheck && !problem, offline);
+  const active = covered || (loading && !problem) ? undefined : checkActive;
+  useActive(active, offline || !!problem, () => check.read(current.current, inject));
+  function verified(match: boolean, slug?: string) {
+    if (recheck) {
+      if (covered || match || slug) {
+        recheck(match, slug);
+      }
+    } else if (!match) {
+      state.fail(site.address);
+    } else if (!state.failed.current) {
+      props.save(site, true);
     }
-    if (!view.current || props.offline) {
-      checkActive();
-      return;
+  }
+  function start(url: string) {
+    if (!offline && (loading || covered)) {
+      check.start(url, inject, verified);
     }
-    if (!loading) {
-      check.read(current.current, inject);
+  }
+  function answer(url: string) {
+    if (active) {
+      return check.answer(url, current.current, (_, slug) => active(slug));
     }
-    const timeout = setTimeout(checkActive, 5000);
-    return () => clearTimeout(timeout);
-  }, [reading, loading]);
-  return { check, inject };
+    return !!(setup || recheck) && check.answer(url, current.current, verified);
+  }
+  return { start, answer, covered };
 }
 
 export function usePage(props: Props) {
-  const { site, save, setup, checkActive, recheck } = props;
+  const { site, save, setup, recheck } = props;
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
   const state = useRecovery(props, guard, history);
-  const { check, inject } = useCompanyCheck(props, view, state);
+  const { start, answer, covered } = useCompanyCheck(props, view, state);
   const screen = useShown(site.address);
-  function verified(match: boolean) {
-    if (!match) {
-      state.fail(site.address);
-    } else if (!state.failed.current) {
-      save(site, true);
-    }
-  }
   function loaded({ url, title }: WebViewNavigation) {
     if (state.failed.current || !guard.trusted(url)) {
       return;
@@ -145,18 +181,13 @@ export function usePage(props: Props) {
     screen.setTitle(title);
     state.setLoading(false);
     state.setRefreshing(false);
-    if ((setup || recheck) && companyBase(site.address)) {
-      check.start(url, inject, recheck ?? verified);
+    if (recheck || (setup && companyBase(site.address))) {
+      start(url);
       return;
     }
     const name = pageName(site, url, title);
     save(!site.name && name ? { ...site, name } : site, true);
   }
-  function answer(url: string) {
-    if (checkActive) {
-      return check.answer(url, state.current.current, (_, slug) => checkActive(slug));
-    }
-    return !!(setup || recheck) && check.answer(url, state.current.current, recheck ?? verified);
-  }
-  return { ...state, ...screen, view, history, guard, loaded, answer };
+  const loading = recheck ? covered : state.loading;
+  return { ...state, ...screen, loading, view, history, guard, loaded, answer };
 }

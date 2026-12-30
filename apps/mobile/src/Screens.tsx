@@ -14,8 +14,11 @@ import office from '../assets/office.webp';
 import team from '../assets/team.webp';
 import book from '../assets/icon.png';
 import { photoSize, styles as s } from './tokens';
+import { failure } from './navigation';
 import { Scanner } from './Scanner';
 import { SwitchButton } from './SwitchButton';
+
+const heading = 'header';
 
 /** The office stands very faint behind every screen of the app, as it does on the web. */
 function Ground({ children }: { children: ReactNode }) {
@@ -30,13 +33,14 @@ function Ground({ children }: { children: ReactNode }) {
 type Status = {
   title: string;
   icon?: string | null;
+  color?: string;
   retry?: () => void;
   /** Back to the LMS that is still open under this one. */
   leave?: () => void;
   change?: () => void;
 };
 
-export function StatusScreen({ title, icon, retry, leave, change }: Status) {
+export function StatusScreen({ title, icon, color, retry, leave, change }: Status) {
   const [failed, setFailed] = useState<string>();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
@@ -50,7 +54,10 @@ export function StatusScreen({ title, icon, retry, leave, change }: Status) {
                 source={remote ? { uri: remote } : book}
                 onError={() => setFailed(remote)}
               />
-              <Text accessibilityRole="header" style={[s.title, s.small, s.centered]}>
+              <Text
+                accessibilityRole={heading}
+                style={[s.title, s.small, s.centered, color && { color }]}
+              >
                 {title}
               </Text>
             </View>
@@ -77,7 +84,7 @@ export function ConfirmScreen({ address, answer }: Confirm) {
         <SafeAreaView style={s.fill}>
           <ScrollView contentContainerStyle={s.page}>
             <View style={s.center}>
-              <Text accessibilityRole="header" style={[s.title, s.small, s.centered]}>
+              <Text accessibilityRole={heading} style={[s.title, s.small, s.centered]}>
                 Open this LMS?
               </Text>
               <Text selectable style={[s.copy, s.centered]}>
@@ -95,7 +102,12 @@ export function ConfirmScreen({ address, answer }: Confirm) {
   );
 }
 
-type Find = { work: string | null; open: (address: string) => void; close?: () => void };
+type Find = {
+  work: string | null;
+  open: (address: string) => void;
+  close?: () => void;
+  offline?: boolean;
+};
 
 /** To another LMS. Going back changes nothing. */
 export function SwitchScreen({ close, ...find }: Find & { close: () => void }) {
@@ -113,7 +125,7 @@ export function SwitchScreen({ close, ...find }: Find & { close: () => void }) {
   );
 }
 
-export function FindScreen({ work, open, close }: Find) {
+export function FindScreen({ work, open, close, offline }: Find) {
   const { width, height } = useWindowDimensions();
   const [scan, setScan] = useState(false);
   const photo = photoSize(width, height);
@@ -124,20 +136,26 @@ export function FindScreen({ work, open, close }: Find) {
         <SafeAreaView style={s.grow} edges={['bottom', 'left', 'right']}>
           <View style={[s.page, { paddingTop: photo.height * 0.96 }]}>
             <View style={s.low}>
-              <Text accessibilityRole="header" style={s.title}>
+              <Text accessibilityRole={heading} style={s.title}>
                 {close ? 'Switch LMS' : 'Find your LMS'}
               </Text>
-              <Text style={s.copy}>Scan the code in your LMS, or open the link they gave you.</Text>
+              <Text style={s.copy}>
+                {offline
+                  ? failure(true)
+                  : 'Scan the code in your LMS, or open the link they gave you.'}
+              </Text>
             </View>
             <View style={s.end}>
-              <Button label="Scan the code" scan onPress={() => setScan(true)} />
-              {work && <Button label="Use my work email" secondary onPress={() => open(work)} />}
+              {!offline && <Button label="Scan the code" scan onPress={() => setScan(true)} />}
+              {!offline && work && (
+                <Button label="Use my work email" secondary onPress={() => open(work)} />
+              )}
               {close && <Button label="Cancel" secondary onPress={close} />}
             </View>
           </View>
         </SafeAreaView>
       </ScrollView>
-      {scan && <Scanner open={open} close={() => setScan(false)} />}
+      {!offline && scan && <Scanner open={open} close={() => setScan(false)} />}
     </Ground>
   );
 }

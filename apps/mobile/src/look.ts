@@ -62,6 +62,10 @@ export function useLook(home: Home | undefined, save: (next: Site) => void, fail
   }, [address, entry, slot, attempt]);
 }
 
+function changed(current: Site, next: Site) {
+  return current.name !== next.name || current.icon !== next.icon || current.color !== next.color;
+}
+
 export function lookup(
   base: string,
   site: () => Site | null | undefined,
@@ -86,7 +90,7 @@ export function lookup(
       const next = publicLook(current, raw);
       if (!next.name) {
         fail();
-      } else if (current.name !== next.name || current.icon !== next.icon) {
+      } else if (changed(current, next)) {
         save(next);
       }
     })

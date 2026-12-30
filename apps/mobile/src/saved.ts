@@ -16,9 +16,15 @@ export function savedHome(home?: Home) {
     return null;
   }
   if (home?.opened && home.site) {
-    const { address, name, icon } = home.site;
+    const { address, name, icon, color } = home.site;
     if (setupAddress(address) === address) {
-      return JSON.stringify({ address, name, icon, entry: learnerEntry(address, home.entry) });
+      return JSON.stringify({
+        address,
+        name,
+        icon,
+        color,
+        entry: learnerEntry(address, home.entry),
+      });
     }
   }
 }
@@ -31,8 +37,10 @@ export function rechecked(home: Home, match: boolean, slug?: string): Home {
   if (!home.recheck) {
     return home;
   }
-  // A missing account row can mean sign-in or a network error.
-  return !match && slug ? discard(home) : { ...home, recheck: false };
+  if (match) {
+    return { ...home, recheck: false };
+  }
+  return slug ? discard(home) : { ...home, failed: true };
 }
 
 export function lookFailed(home: Home, missing?: boolean): Home {

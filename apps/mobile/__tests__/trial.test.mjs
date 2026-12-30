@@ -9,6 +9,7 @@ import { companyBase } from '../src/company.ts';
 import { cancel, checked, choose, decide, empty, retrySetup, update } from '../src/home.ts';
 import { lookup } from '../src/look.ts';
 import { lookFailed, rechecked, restoreHome, savedHome } from '../src/saved.ts';
+import { signIn } from './sign-in.mjs';
 import { verification } from '../src/verify.ts';
 
 const origin = 'https://learn.example';
@@ -55,10 +56,9 @@ function signedOutTrial() {
   assert.equal(pending.pending, entry);
   let trial = decide(pending, true);
   assert.equal(trial.entry, entry);
-  verification(trial.site).start(trial.entry, assert.fail, (match) => {
-    assert.equal(match, true);
-    trial = update(trial, trial.site, match);
-  });
+  const match = signIn(trial.site, trial.entry);
+  assert.equal(match, true);
+  trial = update(trial, trial.site, match);
   assert.equal(trial.loaded, true);
   assert.equal(trial.opened, false);
   return trial;
@@ -113,9 +113,9 @@ test('a scan keeps the old home until the new entry opens', () => {
   }
 });
 
-async function activeRow(active, done) {
+async function activeRow(active, done, message = false) {
   const check = verification(site);
-  let script;
+  let script, match;
   check.start(page, (value) => (script = value), assert.fail);
   const location = new URL(page);
   const reply = new Promise((resolve) => (location.replace = resolve));
@@ -133,13 +133,12 @@ async function activeRow(active, done) {
   const fetch = async (url, options) => {
     assert.equal(url, '/account/lms');
     assert.equal(options.mode, 'same-origin');
-    return { ok: true, text: () => '' };
+    return { ok: true, text: () => '<main></main>' };
   };
-  runInNewContext(script, { location, fetch, DOMParser });
-  const result = await reply;
-  let match;
-  assert.equal(check.answer(result, page, done ?? ((value) => (match = value))), true);
-  assert.equal(check.answer(result, page, assert.fail), false);
+  const document = { querySelector: (selector) => selector === 'main#learner-main' || message };
+  runInNewContext(script, { location, document, fetch, DOMParser });
+  assert.equal(check.answer(await reply, page, done ?? ((value) => (match = value))), true);
+  assert.equal(check.answer(await reply, page, assert.fail), false);
   return match;
 }
 
@@ -153,7 +152,9 @@ test('the account row supplies the company to restore after a web switch', async
 });
 
 test('only the active account address confirms a shared learner page', async () => {
-  assert.equal(await activeRow('learn.example/harbor'), true);
+  const row = 'learn.example/harbor';
+  assert.equal(await activeRow(row), true);
+  assert.equal(await activeRow(row, undefined, true), false);
   assert.equal(await activeRow(changed), false);
   assert.equal(await activeRow('other.example/harbor'), false);
   assert.equal(await activeRow(''), false);
