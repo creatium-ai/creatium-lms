@@ -3,6 +3,7 @@ import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import { seedNotifications } from './notification-rows.js';
 import { keepListSession } from './session.js';
 
 const s = schema;
@@ -169,6 +170,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
   const company = { world, organisationId, admin, learner, job, rows, ...about };
   await seedSurvey(db, company, people);
+  await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);

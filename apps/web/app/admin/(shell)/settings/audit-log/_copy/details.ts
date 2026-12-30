@@ -82,6 +82,7 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'fontVersion',
   'name',
+  'title',
   'ruleId',
   'afterCourseId',
   // Ids. The person's page says what each field is called.
