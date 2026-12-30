@@ -48,6 +48,28 @@ it('folds the contents after choosing on a phone', () => {
   expect(summary.closest('details')?.open).toBe(false);
   expect(document.activeElement?.textContent).toBe('1.1 Owls');
 });
+it.each([
+  [8, true],
+  [9, false],
+])('with %i chapters, opens with the list open: %s', (count, isOpen) => {
+  const chapters = Array.from({ length: count }, (_, i) => ({
+    id: `part-${i}`,
+    title: `Part ${i + 1}`,
+    level: 1 as const,
+    content: [],
+  }));
+  renderInTheme(
+    <Book doc={bookDoc(chapters)} pictureAt={() => ''}>
+      Confirm
+    </Book>,
+  );
+  const list = screen.getByText('Contents').closest('details')!;
+  expect(list.open).toBe(isOpen);
+  // It stays as the learner put it when they go to another chapter.
+  list.open = !isOpen;
+  fireEvent.click(screen.getByRole('button', { name: 'Next: 2 Part 2' }));
+  expect(list.open).toBe(!isOpen);
+});
 it('prints the whole book in order and returns to the same chapter', () => {
   window.history.replaceState(null, '', '/?chapter=owls');
   renderInTheme(
