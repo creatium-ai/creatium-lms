@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { launchCmi5 } from '../../__tests__/cmi5-seeds.js';
+import { expireRemovedLessons } from '../../__tests__/course-item-seeds.js';
 import { seedCourse, stored } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM, seedModule } from '../../__tests__/module-seeds.js';
 import { commitCounting, launchScorm } from '../../__tests__/scorm-seeds.js';
@@ -464,6 +465,13 @@ it.each([
         modules: [{ id: removed.moduleId, title: 'Module', items: [] }],
       }),
     ).toMatchObject({ status: 'saved' });
+    expect(await test.db.$count(table, eq(table.itemId, removed.itemId))).toBe(1);
+    const [hidden] = await test.db
+      .select()
+      .from(courseItems)
+      .where(eq(courseItems.id, removed.itemId));
+    expect(hidden).toMatchObject({ moduleId: null, removedAt: expect.any(Date) });
+    expect(await expireRemovedLessons(db(), removed.courseId)).toEqual({ deleted: 1, released: 0 });
     expect(await test.db.$count(table, eq(table.itemId, removed.itemId))).toBe(0);
     expect(await test.db.$count(packageLeftovers, eq(packageLeftovers.storagePrefix, prefix))).toBe(
       1,
