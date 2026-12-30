@@ -117,6 +117,13 @@ describe('a SCORM lesson in the preview', () => {
     expect([res.status, codeOf(res)]).toEqual([400, 'validation_failed']);
   });
 
+  // A package can cut its text in the middle of a character, and nobody here can mend it.
+  it('answers a save with half a character as a learner’s lesson does', async () => {
+    const played = await preview(w, await draft(w));
+    const res = await commit(w, played, 0, { 'cmi.suspend_data': 'page 3 \ud83d' });
+    expect([res.status, res.body]).toMatchObject([200, { applied: 1 }]);
+  });
+
   it('plays the newest package, and goes on with the one it has when another comes', async () => {
     const courseId = await draft(w);
     const older = await preview(w, courseId);

@@ -37,7 +37,7 @@ const takeCommit =
     if (!(await lookFor(server, 'scorm', req, previewScormPackage))) {
       throw over();
     }
-    const { from, calls, end } = parseCommit(await readBody(req, res));
+    const { from, calls, end } = parseCommit(await readBody(req, res, 'content'));
     res.json({ applied: from + calls.length, finished: end === 'finish', completed: false });
   };
 
