@@ -6,7 +6,7 @@ import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
-import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
+import { s3Endpoint, setAddresses } from './config.js';
 import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
@@ -17,7 +17,7 @@ import { logger } from './logger.js';
 import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
-import { migrate } from './migrate.js';
+import { migrateOnStart } from './migrate.js';
 import { logMistypedSettings } from './mistyped-settings.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
@@ -55,14 +55,7 @@ import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
-const issuer = issuerSetting(process.env);
-if (issuer) {
-  process.env.OIDC_ISSUER = issuer;
-}
-const webUrl = webUrlSetting(process.env);
-if (webUrl) {
-  process.env.LMS_WEB_URL = webUrl;
-}
+setAddresses(process.env);
 logMistypedSettings(process.env, logTo(logger));
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
@@ -90,10 +83,7 @@ const pauseHours = movePauseHours(process.env);
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
 );
-if (process.env.MIGRATE_ON_START === 'true') {
-  await migrate(db);
-  logger.info('migrations applied');
-}
+await migrateOnStart(process.env, db);
 await ensureFirstAdmin(db, process.env, logTo(logger));
 
 const mcp = startAssistantAccess(

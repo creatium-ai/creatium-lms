@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   discoverIssuer,
   issuerSetting,
+  setAddresses,
   webUrlSetting,
   extraSchemas,
   isRealInstall,
@@ -102,6 +103,21 @@ describe('issuerSetting', () => {
     const OIDC_ISSUER = 'https://id.example.org/realms/lms';
     expect(issuerSetting({ KEYCLOAK_PUBLIC_URL, OIDC_ISSUER })).toBe(OIDC_ISSUER);
     expect(issuerSetting({ KEYCLOAK_PUBLIC_URL: ' ', OIDC_ISSUER: '' })).toBeUndefined();
+  });
+});
+
+describe('setAddresses', () => {
+  it('puts what it worked out where the rest reads it, and leaves the rest unset', () => {
+    const env: Record<string, string | undefined> = {
+      KEYCLOAK_PUBLIC_URL: 'https://sign-in.example.test',
+      LMS_WEB_DEFAULT_URL: 'https://lms.example.test',
+    };
+    setAddresses(env);
+    expect(env.OIDC_ISSUER).toBe('https://sign-in.example.test/realms/lms');
+    expect(env.LMS_WEB_URL).toBe('https://lms.example.test');
+    const none = {};
+    setAddresses(none);
+    expect(none).toEqual({});
   });
 });
 
