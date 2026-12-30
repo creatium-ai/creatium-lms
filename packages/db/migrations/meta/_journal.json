@@ -729,6 +729,13 @@
       "when": 1798616130223,
       "tag": "0105_creatium_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798616137779,
+      "tag": "0106_assistants_may_write",
+      "breakpoints": true
     }
   ]
 }

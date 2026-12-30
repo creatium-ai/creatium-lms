@@ -164,8 +164,8 @@ jobs:
           register lms-claude "$claude"
           register lms-chatgpt "$chatgpt"
           # Nobody is signed in, so a request Keycloak accepts comes back as login_required.
-          [[ "$(asks lms-claude "$claude" 'openid mcp:read offline_access')" == "$claude"\?*error=login_required* ]]
-          [[ "$(asks lms-chatgpt "$chatgpt" 'openid email profile mcp:read')" == "$chatgpt"\?*error=login_required* ]]
+          [[ "$(asks lms-claude "$claude" 'openid mcp:read mcp:write offline_access')" == "$claude"\?*error=login_required* ]]
+          [[ "$(asks lms-chatgpt "$chatgpt" 'openid email profile mcp:read mcp:write')" == "$chatgpt"\?*error=login_required* ]]
           [[ "$(asks lms-claude "$claude" 'openid mcp:read address')" == *error=invalid_scope* ]]
 
           # Keep the manual path covered independently of automatic startup.

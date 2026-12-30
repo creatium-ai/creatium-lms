@@ -31,7 +31,7 @@ export function* recordsOf(text: string, separator: string): Generator<FileRecor
       end = text.indexOf(QUOTE, end + 2);
     }
     if (end === -1) {
-      throw fileFault('file.quotes', `A quote opened on line ${line} is never closed`);
+      throw fileFault('file.quotes', `A quote opened on line ${line} is never closed`, line);
     }
     const inside = text.slice(at + 1, end);
     at = end + 1;
