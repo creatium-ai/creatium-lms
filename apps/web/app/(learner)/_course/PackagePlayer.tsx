@@ -39,7 +39,15 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
   );
 }
 
-function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX.Element {
+function Cover({
+  course,
+  play,
+  begin,
+}: {
+  course: Playable;
+  play: PackageCourse;
+  begin: () => void;
+}): JSX.Element {
   const say = useWords();
   const { note, unsaved, problem, starting } = play.state;
   return (
@@ -47,7 +55,7 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
       {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
       <CoverBox>
         <LessonMark course={course} />
-        <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>
+        <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={begin}>
           {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
         </Button>
         {course.state === 'completed' ? null : (
@@ -65,11 +73,22 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
 }
 
 /** A SCORM, cmi5 or outside tool course: a cover until the learner starts it, then its content. */
-export function PackagePlayer({ live }: PlayerProps): JSX.Element {
+export function PackagePlayer({
+  live,
+  onBegin,
+  canBegin = true,
+}: PlayerProps & { onBegin?: () => void; canBegin?: boolean }): JSX.Element | null {
   const play = usePackage(live);
   const { opening, run } = play.state;
   if (opening === null) {
-    return <Cover course={live.course} play={play} />;
+    if (!canBegin) {
+      return null;
+    }
+    const begin = () => {
+      onBegin?.();
+      play.begin();
+    };
+    return <Cover course={live.course} play={play} begin={begin} />;
   }
   const Open = opening.ownWindow ? PackageWindow : PackageStage;
   return <Open key={run} opening={opening} course={play} live={live} />;
