@@ -101,10 +101,9 @@ function useDelete({ group, close }: Selected) {
     lock(false);
     ask(false);
     if (done) {
-      close();
-    } else {
-      fail(true);
+      return close();
     }
+    fail(true);
   }
   return { remove, ask, busy, failed, confirm };
 }
@@ -138,6 +137,7 @@ function Manage({ group, close }: Selected) {
         loading={busy}
         tone="danger"
         title={`Delete ${group.name}?`}
+        message="Scheduled messages will still go to active group members."
         confirmLabel="Delete group"
         onClose={() => ask(false)}
         onConfirm={() => void confirm()}

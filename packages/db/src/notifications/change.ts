@@ -7,7 +7,13 @@ import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import { auditEvents, courses, notifications, notificationPeople, orgUnits } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import { listNotifications, type AdminNotificationRow } from './read.js';
-import { checkPeople, savedGroup, type UnavailablePeople } from './groups.js';
+import {
+  checkPeople,
+  lockAudience,
+  savedGroup,
+  type NotificationAudience,
+  type UnavailablePeople,
+} from './groups.js';
 import { sendIfDue } from './send.js';
 
 export const DAILY_NOTIFICATIONS = 20;
@@ -21,11 +27,7 @@ const share = 'share';
 interface Draft {
   title: string;
   message: string;
-  audience:
-    | { kind: 'everyone' }
-    | { kind: 'people'; ids: string[] }
-    | { kind: 'group'; id: string }
-    | { kind: typeof teamKind | typeof courseKind; id: string };
+  audience: NotificationAudience;
   courseId?: string;
   sendAt?: string;
 }
@@ -133,6 +135,7 @@ export function createNotification(
   draft: Draft,
 ): Promise<AdminNotificationRow | UnavailablePeople | typeof forbidden | 'limit' | typeof missing> {
   return db.transaction(async (tx) => {
+    await lockAudience(tx, actor, draft.audience);
     if (!(await openScene(tx, actor, policy))) {
       return forbidden;
     }

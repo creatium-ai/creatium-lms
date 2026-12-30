@@ -1,5 +1,6 @@
 import type { AdminNotification, NotificationResult } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, Notice, PageHeader } from '@open-lms/maker-ui';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { remindAction, resultAction } from './audience-actions';
@@ -27,6 +28,7 @@ function TeamShares({ teams }: Pick<NotificationResult, 'teams'>) {
 
 type ReportProps = { id: string; data: NotificationResult };
 function useReminder({ id, data }: ReportProps) {
+  const router = useRouter();
   const [busy, lock] = useState(false);
   const [sent, mark] = useState(data.reminder === 'sent');
   const [error, say] = useState('');
@@ -37,9 +39,10 @@ function useReminder({ id, data }: ReportProps) {
       return;
     }
     lock(true);
-    const problem = await remindAction(id).catch(
-      () => 'Check the notification list before trying again.',
-    );
+    const problem = await remindAction(id).catch(() => {
+      router.refresh();
+      return 'Check the notification list before trying again.';
+    });
     lock(false);
     if (problem) {
       return say(problem);

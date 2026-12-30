@@ -51,9 +51,10 @@ export async function remindAction(id: string) {
     return 'Check the notification.';
   }
   const answer = await api.remind(id);
-  if (!answer.ok) {
-    return errors[answer.kind] ?? 'Could not send a reminder. Check the notification list.';
+  const problem = answer.ok ? null : errors[answer.kind];
+  if (problem) {
+    return problem;
   }
   revalidatePath(path);
-  return null;
+  return answer.ok ? null : 'Could not send a reminder. Check the notification list.';
 }

@@ -26,8 +26,37 @@ export interface UnavailablePeople {
   unavailable: number[];
 }
 
+export type NotificationAudience =
+  | { kind: 'everyone' }
+  | { kind: 'people'; ids: string[] }
+  | { kind: 'group'; id: string }
+  | { kind: 'team' | 'course'; id: string };
+
+const validSize = (ids: string[]) => ids.length > 0 && ids.length <= 500;
+
+// Lock the sender with the recipients before openScene or the company lock.
+// Two admins can select each other, and status changes take user locks in ID order.
+export async function lockAudience(
+  tx: Transaction,
+  actor: PeopleActor,
+  audience: NotificationAudience,
+) {
+  const { organisationId: org } = actor;
+  let ids;
+  if (audience.kind === 'group') {
+    ids = sql`(select user_id from notification_group_members
+      where organisation_id=${org} and group_id=${audience.id} union all select ${actor.id}::uuid)`;
+  } else if (audience.kind === 'people' && validSize(audience.ids)) {
+    ids = [actor.id, ...audience.ids];
+  } else {
+    return;
+  }
+  await tx.execute(sql`select id from users where organisation_id=${org}
+    and id in ${ids} order by id for no key update`);
+}
+
 export async function checkPeople(tx: Transaction, org: string, ids: string[]) {
-  if (!ids.length || ids.length > 500) {
+  if (!validSize(ids)) {
     return missing;
   }
   const found = await rowsOf<{ id: string }>(

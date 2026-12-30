@@ -2,8 +2,15 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { navigation } from '../../../../../../test/next-navigation';
 import { Notifications } from '../Notifications';
-import { peopleAction, groupAction, resultAction, remindAction } from '../audience-actions';
+import {
+  peopleAction,
+  groupAction,
+  groupsAction,
+  resultAction,
+  remindAction,
+} from '../audience-actions';
 import { listAction, sendAction } from '../actions';
 import { choose, how, save, write } from '../copy';
 vi.mock('next/navigation', async (original) => ({
@@ -15,12 +22,7 @@ vi.mock('../../../courses/_actions/actions', () => ({
   findCoursesAction: vi.fn(),
 }));
 vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn(), listAction: vi.fn() }));
-vi.mock('../audience-actions', () => ({
-  peopleAction: vi.fn(),
-  groupAction: vi.fn(),
-  resultAction: vi.fn(),
-  remindAction: vi.fn(),
-}));
+vi.mock('../audience-actions');
 const id = crypto.randomUUID();
 const person = { id, name: 'Rin Vale', email: 'rin@example.test', team: 'West' };
 const row = {
@@ -51,17 +53,22 @@ const press = async (el: HTMLElement) => {
   await userEvent.keyboard(enter);
 };
 const use = 'Use 1 person';
+const remind = 'Remind them';
 const enter = '{Enter}';
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
 
+async function select(label: RegExp, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+}
+
 async function pick() {
   show();
   await userEvent.click(button(write));
-  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
-  await userEvent.click(await screen.findByRole('option', { name: choose }));
+  await select(/Send to/, choose);
   const item = await screen.findByRole('checkbox', { name: /Rin Vale/ });
   await focus(screen.getByLabelText('Search people'));
   expect(screen.getByRole('combobox', { name: 'Progress' }).hasAttribute('disabled')).toBe(true);
@@ -114,6 +121,34 @@ it('saves a named group and restores focus after the dialog', async () => {
   await focus(button(save));
 });
 
+it('warns before deleting a group that scheduled messages will still go out', async () => {
+  const name = 'Morning crew';
+  vi.mocked(groupsAction).mockResolvedValue([{ id, name }]);
+  show();
+  await userEvent.click(button(write));
+  await select(/Send to/, 'A saved group');
+  await select(/Group/, name);
+  await userEvent.click(button('Delete group'));
+  const dialog = await screen.findByRole('alertdialog', { name: 'Delete Morning crew?' });
+  expect(dialog.textContent).toContain('Scheduled messages will still go to active group members.');
+});
+
+async function openResult() {
+  show();
+  await press(screen.getByText(row.title).closest('summary')!);
+  await press(button(how));
+}
+
+it('refreshes the list if the reminder action loses its response', async () => {
+  vi.mocked(resultAction).mockResolvedValue({ ...row, teams: [], reminder: 'ready' });
+  vi.mocked(remindAction).mockRejectedValue(new Error());
+  await openResult();
+  await screen.findByText(remind);
+  await press(button(remind));
+  expect((await screen.findByRole('alert')).textContent).toContain('Check the notification list');
+  expect(navigation.refresh).toHaveBeenCalledOnce();
+});
+
 it('reads only totals, sends one reminder and returns to the same row by keyboard', async () => {
   vi.mocked(resultAction).mockResolvedValue({
     ...row,
@@ -125,9 +160,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
     reminder: 'ready',
   });
   vi.mocked(remindAction).mockResolvedValue(null);
-  show();
-  await press(screen.getByText(row.title).closest('summary')!);
-  await press(button(how));
+  await openResult();
   const back = screen.getByRole('link', { name: 'Notifications' });
   await focus(back);
   expect((await screen.findByText('North / Sales')).parentElement?.textContent).toContain('79%');
@@ -135,7 +168,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   expect(screen.getByText('Started the course')).toBeTruthy();
   expect(screen.getByText('7 have not opened it')).toBeTruthy();
   expect(screen.queryByText(person.name)).toBeNull();
-  await press(button('Remind them'));
+  await press(button(remind));
   await focus(await screen.findByText('Reminder sent.'));
   expect(remindAction).toHaveBeenCalledExactlyOnceWith(id);
   await press(back);

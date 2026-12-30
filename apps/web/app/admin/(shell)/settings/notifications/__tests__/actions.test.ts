@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { afterEach, expect, it, vi } from 'vitest';
 import { callApi } from '../../../../../_api/call';
 import { cancelAction, listAction, sendAction } from '../actions';
+import { remindAction } from '../audience-actions';
 import { blank, prepare, schedule, course } from '../draft';
 import { path } from '../copy';
 
@@ -67,6 +68,15 @@ it('reads the newest notifications without reloading the page, even after an out
   expect(await listAction()).toEqual(page);
   expect(api.mock.calls[1]?.[0]).toMatchObject({ method: 'GET', path: admin });
   expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+it('refreshes the list if the API loses the reminder response', async () => {
+  api.mockResolvedValue({
+    ok: false,
+    failure: { code: 'unreachable', status: 0, requestId: null },
+  });
+  expect(await remindAction(id)).toContain('Check the notification list');
+  expect(revalidatePath).toHaveBeenCalledWith(path);
 });
 
 it('reads the list again when a message went out before it was canceled', async () => {
