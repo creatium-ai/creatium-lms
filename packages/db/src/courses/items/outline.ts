@@ -16,9 +16,10 @@ import {
   type MyCourseResult,
 } from '../my-course.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
-import { type LearnerState, type LessonBefore, opensAfterIn, stateOf } from './in-order.js';
+import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
+import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
@@ -36,7 +37,7 @@ export interface MyItem {
   hasPage?: boolean;
   video?: VideoBefore;
   state: LearnerState;
-  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
+  hasPrerequisites?: boolean;
   opensAfter?: LessonBefore;
   attempt: AttemptState | null;
 }
@@ -76,8 +77,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
 });
 
 /** The modules with, on each lesson that has to wait, what it opens after. */
-function inOrder(modules: readonly MyModule[]): MyModule[] {
-  const waiting = opensAfterIn(modules.flatMap(({ items }) => items));
+function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore>): MyModule[] {
   const withBefore = (item: MyItem): MyItem => {
     const opensAfter = waiting.get(item.id);
     return opensAfter ? { ...item, opensAfter } : item;
@@ -85,14 +85,15 @@ function inOrder(modules: readonly MyModule[]): MyModule[] {
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-/** A course's modules, with how far an enrolment is in each item. Without one nothing is started. */
-export async function modulesOf(
+/** Each lesson of a course, with how far an enrolment is in it. Without one nothing is started. */
+function rowsOf(
   db: Database,
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
-): Promise<MyModule[]> {
+) {
   const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
-  const rows = await db
+  return db
     .select({
+      ...orderColumns,
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
@@ -110,17 +111,30 @@ export async function modulesOf(
       ),
     )
     .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
+    .leftJoin(scormPackages, currentPackage)
+    .leftJoin(scormAttempts, ownRun)
     .where(eq(courseModules.courseId, courseId))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
+}
+
+/** A course's modules, with how far an enrolment is in each item. Without one nothing is started. */
+export async function modulesOf(
+  db: Database,
+  of: { courseId: string; enrolmentId: string | null },
+): Promise<MyModule[]> {
+  const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
-  for (const { moduleId, moduleTitle, item, attempt } of rows) {
+  const lessons: OrderedLesson[] = [];
+  for (const { moduleId, moduleTitle, item, attempt, order, upload, status } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
-      module.items.push(toMyItem(item, attempt));
+      const lesson = toMyItem(item, attempt);
+      module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
+      lessons.push({ ...lesson, order, upload, status });
     }
   }
-  return rows[0]?.isInOrder ? inOrder([...modules.values()]) : [...modules.values()];
+  return inOrder([...modules.values()], waitingIn(lessons, !!rows[0]?.isInOrder));
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.

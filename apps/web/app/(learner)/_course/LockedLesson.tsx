@@ -6,7 +6,7 @@ import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
 import { useCalls } from './calls';
-import { openNext } from './outline-model';
+import { openNext, itemsOf } from './outline-model';
 
 /** The link stands level with the two lines of words. */
 const Message = styled(Notice)({ alignItems: 'center' });
@@ -22,19 +22,30 @@ const Ways = styled('span')(({ theme }) => ({
   gap: `${theme.maker.space.xs}px ${theme.maker.space.md}px`,
 }));
 
+/** An open lesson that helps to open this one, or else the next to do. */
+const wayOn = (outline: MyOutline, alternatives: readonly string[] = []) =>
+  itemsOf(outline).find((item) => !item.opensAfter && alternatives.includes(item.id)) ??
+  openNext(outline);
+
 /** In place of the player of a lesson whose turn has not come, however the person got here. */
 export function LockedLesson({
   outline,
   after,
+  condition,
+  alternatives,
   onOpenAnyway,
 }: {
   outline: MyOutline;
   after: string;
+  condition?: string;
+  /** The lessons that can open it. None: it is closed for good. */
+  alternatives?: string[];
   /** Only for someone who may open it before its turn. */
   onOpenAnyway?: () => void;
 }): JSX.Element {
   const { itemPath } = useCalls();
-  const next = openNext(outline);
+  const closed = alternatives?.length === 0;
+  const next = closed ? undefined : wayOn(outline, alternatives);
   const go = next ? (
     <GoLink href={itemPath(outline.courseId, next.id)}>
       Go to {next.title}
@@ -53,9 +64,13 @@ export function LockedLesson({
   );
   return (
     <Message tone="neutral" action={ways}>
-      <b>This lesson is not open yet</b>
+      <b>{closed ? 'This lesson is closed' : 'This lesson is not open yet'}</b>
       <br />
-      Opens after {after}.
+      {closed ? condition : message(after, condition)}.
     </Message>
   );
+}
+
+function message(title: string, condition?: string) {
+  return condition ? 'Opens when ' + condition : 'Opens after ' + title;
 }

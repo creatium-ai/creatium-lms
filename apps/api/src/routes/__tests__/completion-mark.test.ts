@@ -107,6 +107,27 @@ describe('PUT /courses/:courseId/enrolments/:userId/completion', () => {
 });
 
 describe('DELETE /courses/:courseId/enrolments/:userId/completion', () => {
+  it('refuses to undo a mark changed after it was reviewed', async () => {
+    const { who, courseId, at } = await learner();
+    const other = await w.actor(['admin']);
+    expect((await admin.call('put', at, MARK)).status).toBe(200);
+
+    const newer = { ...MARK, reason: 'Supervisor confirmed completion' };
+    expect((await other.call('put', at, { ...newer, was: MARK })).status).toBe(200);
+    const undo = await admin.call('delete', at, { was: MARK });
+    expect(undo.status).toBe(409);
+    expect(codeOf(undo)).toBe('conflict');
+    expect(await rowOf(who.id)).toMatchObject({ completedReason: newer.reason });
+
+    const progress = await who.call('get', `/me/progress?courseId=${courseId}`);
+    expect(progress.status).toBe(200);
+    expect(MyProgress.parse(progress.body)).toMatchObject({
+      completedByHand: true,
+      state: 'completed',
+      completedAt: COMPLETED_AT,
+    });
+  });
+
   it('leaves the person as far as they are themselves', async () => {
     const { who, courseId, at } = await learner({ completionRule: 'on_open' });
     await admin.call('put', at, MARK);

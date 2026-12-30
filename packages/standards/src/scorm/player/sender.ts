@@ -39,7 +39,7 @@ export class Sender {
   private finishing = false;
   private finished = false;
   private failures = 0;
-  private resumeRetry?: () => void;
+  private retry?: { resume: () => void; onReconnect: boolean };
   /** The page knows that work waits. It holds until all that was committed is saved. */
   private toldWaiting = false;
   private leavingBytes = 0;
@@ -99,6 +99,13 @@ export class Sender {
     void this.flush();
   }
 
+  /** A recovered connection ends a transport wait. HTTP failures keep their delay. */
+  online(): void {
+    if (this.retry?.onReconnect && this.hasWork()) {
+      this.retry.resume();
+    }
+  }
+
   private hasWork(): boolean {
     const waiting = this.queue.size > 0 || this.finishing;
     return waiting && !this.finished && this.stopped === undefined;
@@ -113,18 +120,18 @@ export class Sender {
     const chunk = this.queue.next(MAX_BYTES);
     const answer = await this.options
       .post(this.bodyOf(chunk), { leaving: false })
-      .catch((): Answer => ({ status: 503 }));
-    if (!canRetry(answer.status)) {
+      .catch(() => null);
+    if (answer !== null && !canRetry(answer.status)) {
       this.take(answer, chunk);
       return;
     }
     // A page that was hidden meanwhile may have had all of it saved by a later request.
     if (this.hasWork()) {
-      await this.failed();
+      await this.failed(answer === null);
     }
   }
 
-  private async failed(): Promise<void> {
+  private async failed(onReconnect: boolean): Promise<void> {
     this.failures += 1;
     if (!this.toldWaiting) {
       this.toldWaiting = true;
@@ -134,11 +141,11 @@ export class Sender {
       this.options.notify({ event: 'stopped', reason: 'offline' });
     }
     // A hidden tab can save the queue while the regular sender is backing off.
-    const saved = new Promise<void>((resolve) => {
-      this.resumeRetry = resolve;
+    const wake = new Promise<void>((resume) => {
+      this.retry = { resume, onReconnect };
     });
-    await Promise.race([this.options.wait(waitAfter(this.failures)), saved]);
-    this.resumeRetry = undefined;
+    await Promise.race([this.options.wait(waitAfter(this.failures)), wake]);
+    this.retry = undefined;
   }
 
   private sendLeaving(): void {
@@ -189,7 +196,7 @@ export class Sender {
     this.finished = finished === true;
     if (this.queue.size < pending || !this.hasWork()) {
       this.failures = 0;
-      this.resumeRetry?.();
+      this.retry?.resume();
     }
     this.tellSaved();
   }

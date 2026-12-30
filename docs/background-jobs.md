@@ -8,6 +8,8 @@ pnpm --filter @open-lms/db db:jobs list
 
 The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs that have started on this server. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
 
+The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
+
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, resume it from the company move screen.
 
 To ask for one more round of a failed or stopped job, use its current name and run ID from the list:

@@ -13,6 +13,7 @@ describe('the server', () => {
     'startPageSweep',
     'startNextCourses',
     'startMailSweep',
+    'startNotificationSweep',
     'startReadyCourses',
     'startConnectorSync',
     'startMoveLimit',

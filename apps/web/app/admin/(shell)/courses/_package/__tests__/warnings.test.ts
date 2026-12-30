@@ -36,3 +36,15 @@ it('says once what several codes mean alike', () => {
 it('has nothing to say about a clean package', () => {
   expect(sortWarnings([])).toEqual({ told: [], rules: false, technical: [] });
 });
+
+it('explains which rules apply and why others do not', () => {
+  const messages = [
+    'We follow the rule for "Quiz".',
+    'We cannot follow the rule for "Exam" because a lesson is missing.',
+  ];
+  expect(sortWarnings(messages.map((m) => 'prerequisite:' + m))).toEqual({
+    told: messages,
+    rules: false,
+    technical: [],
+  });
+});

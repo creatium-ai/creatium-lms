@@ -35,7 +35,7 @@ import { LineChartCard } from '@open-lms/maker-ui';
 - 2px lines, no resting dots, a 4px dot on hover; a `null` value leaves a gap.
 - A line whose color looks like that of a line before it is dashed, in the plot and in the legend: a brand may have one color for everything.
 - A `muted` series is the one the others are compared with: grey with any brand color, and dashed in the plot and in the legend, so it is told apart without its color.
-- The surface is sized from its box with a ResizeObserver, so it follows the card width without overflowing it.
+- The surface is sized from its box with a ResizeObserver, so it follows the card width. Until it has, the box cuts what is too wide, so the page never scrolls sideways.
 - Reduced motion (OS or `MotionPreference`) turns the draw-in animation off; the tooltip never animates.
 - Empty when every value is `null` or there are no rows.
 - Data, empty, loading and the table view come from `ChartFrame`.
