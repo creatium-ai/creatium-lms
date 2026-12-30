@@ -28,7 +28,7 @@ export const Nav = styled('nav')(({ theme }) => ({
     display: 'block',
     marginBlock: 8,
     ...theme.typography.bodySm,
-    '@media (hover:none) and (pointer:coarse)': { display: 'none' },
+    '@media (max-width:600px), (hover:none) and (pointer:coarse)': { display: 'none' },
   },
   '@media print': { display: 'none' },
 }));

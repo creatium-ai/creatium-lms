@@ -1,12 +1,12 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { PencilIcon, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ChooseButton } from '../(shell)/brand/_screen/PictureButtons';
 
 /** Small and see-through, so it can lie on any picture and still be read. */
-const Glass = styled('button')(({ theme }) => ({
+export const onPicture = (theme: Theme): CSSObject => ({
   ...theme.typography.buttonMd,
   fontSize: 13,
   display: 'inline-flex',
@@ -23,7 +23,9 @@ const Glass = styled('button')(({ theme }) => ({
   '&:hover': { background: theme.maker.scale.paper.white },
   '&:focus-visible': { outline: `3px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   [theme.breakpoints.down('md')]: { minHeight: 44 },
-}));
+});
+
+const Glass = styled('button')(({ theme }) => onPicture(theme));
 
 export interface ChangePictureProps {
   label: string;

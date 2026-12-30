@@ -7,12 +7,7 @@ import { holdAttempt } from '../courses/items/total.js';
 import { playsAnother, replacedDuring, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import {
-  FILE_OF_ATTEMPT,
-  WATCHABLE_IN_ATTEMPT,
-  WATCHABLE_IN_COURSE,
-  watchableInItem,
-} from './watchable.js';
+import { FILE_OF_ATTEMPT, WATCHABLE_IN_ATTEMPT } from './watchable.js';
 
 /** Long enough to watch with pauses; each range request is checked anyway, so this only bounds a leaked address. */
 const LIFETIME_SECONDS = sql`least(greatest(2 * v.duration_seconds, 1800), 14400)`;
@@ -190,10 +185,10 @@ export interface MediaFile {
   contentType: string;
 }
 
-const MEDIA_FILE = sql`u.id::text as "userId", v.storage_key as "storageKey",
+export const MEDIA_FILE = sql`u.id::text as "userId", v.storage_key as "storageKey",
   v.byte_size::float8 as "byteSize", v.content_type as "contentType"`;
 
-const toMediaFile = (file: MediaFile | undefined): MediaFile | undefined =>
+export const toMediaFile = (file: MediaFile | undefined): MediaFile | undefined =>
   file && { ...file, byteSize: Number(file.byteSize) };
 
 /** The file a token may load right now, or nothing: one statement for each range request. */
@@ -205,30 +200,6 @@ export async function mediaFor(db: Database, token: string): Promise<MediaFile |
         where g.token_hash = ${tokenHashOf(token)} and g.expires_at > now()
           and a.id = g.attempt_id and a.organisation_id = g.organisation_id
           and v.id = g.video_id and ${MAY_WATCH}`,
-  );
-  return toMediaFile(file);
-}
-
-export interface PreviewRequest {
-  organisationId: string;
-  userId: string;
-  courseId: string;
-  /** Left out for the video that is the whole course. */
-  itemId?: string;
-}
-
-/** The file a picture of the video is drawn from, for whoever may watch it. It starts no attempt. */
-export async function previewFor(
-  db: Database,
-  { organisationId, userId, courseId, itemId }: PreviewRequest,
-): Promise<MediaFile | undefined> {
-  const watchable = itemId ? watchableInItem(sql`${itemId}::uuid`) : WATCHABLE_IN_COURSE;
-  const [file] = await rowsOf<MediaFile>(
-    db,
-    sql`select ${MEDIA_FILE}
-        from enrolments e, courses c, users u, videos v
-        where e.course_id = ${courseId} and e.user_id = ${userId}
-          and e.organisation_id = ${organisationId} and ${watchable}`,
   );
   return toMediaFile(file);
 }

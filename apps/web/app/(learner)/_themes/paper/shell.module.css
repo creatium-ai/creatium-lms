@@ -566,3 +566,10 @@
     opacity: 0.4;
   }
 }
+
+/* Home, Courses and Progress stand in the middle of a wide screen, with room on every side. */
+@media (width >= 1080px) {
+  .shell[data-contained]:has(.nav [aria-current='page']) {
+    padding: 20px max(48px, calc((100% - 1080px) / 2)) 40px;
+  }
+}

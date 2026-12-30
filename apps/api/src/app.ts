@@ -28,6 +28,7 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
@@ -137,10 +138,9 @@ function registerDataRoutes(
   { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
-  const { sampleCourses } = options;
   registerPeopleRoutes(api, db, invites);
   if (options.firstAdminPage) {
-    registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
+    registerFirstAdminRoutes(api, db, options.firstAdminPage, options.sampleCourses);
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
@@ -165,6 +165,7 @@ function registerDataRoutes(
   registerAiProviderRoutes(api, db, ai);
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
+  registerNotificationRoutes(api, db);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

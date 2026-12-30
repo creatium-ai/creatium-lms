@@ -67,6 +67,7 @@ function WritePage(props: WriteProps): JSX.Element {
       pageId={item ? pageOf(item.content) : null}
       isCopy={item?.libraryItemId !== undefined}
       isInCourse={hasPage(itemAt(stored, itemKey), item)}
+      savesCourse={packages.isDraft}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
       onClose={done}
