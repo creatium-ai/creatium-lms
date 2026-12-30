@@ -30,7 +30,8 @@ test.describe('the home in Atlas', () => {
     await expect(learner.heading('Why price objections happen')).toBeVisible();
   });
 
-  test('narrows the courses to one state, and opens one', async ({ page, signInAs }) => {
+  test('narrows the courses to one state, and opens one', async ({ page, signInAs, isMobile }) => {
+    test.skip(isMobile, 'a phone has these choices on Courses only');
     const learner = new LearnerPage(page);
     await signInAs('modules-learner');
     await learner.open('/learner');

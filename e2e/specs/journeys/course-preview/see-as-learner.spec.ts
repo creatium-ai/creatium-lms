@@ -4,8 +4,9 @@ import { expect, test } from '../../../fixtures/learner';
 import { controlCourses, changeElsewhere } from '../../../helpers/courses-api';
 import { stored } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
+import { packagesInOwnTab } from '../../../helpers/preview-package';
 import { COURSES } from '../../../mock-api/courses-data';
-import { DIVIDED } from '../../../mock-api/modules-data';
+import { DIVIDED, LAB_ID } from '../../../mock-api/modules-data';
 import { CoursesPage } from '../../../pages/courses-page';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 
@@ -85,10 +86,17 @@ test('an author goes through the lessons of a draft, and nothing is saved', asyn
     await expect.poll(() => learner.position()).toBeGreaterThan(1.5);
   });
 
-  await test.step('a package says that it does not play here', async () => {
+  await test.step('a package plays, and says that nothing of it is saved', async () => {
     await learner.link(`Skip to ${DIVIDED.lab}`).click();
     await learner.button('Open it anyway').click();
-    await expect(learner.main.getByText(/^Packages can.t be played in the preview/)).toBeVisible();
+    await learner.start('Start the lesson');
+    await learner.inLesson('Finish the lesson').click();
+    await expect(learner.main.getByText(/^You have finished in the lesson\./)).toBeVisible();
+    await learner.button('Close the lesson').click();
+    await expect(
+      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved here.'),
+    ).toBeVisible();
+    await expect(learner.itemCompleted).toBeVisible();
   });
 
   await test.step('no attempt was started, and no progress was sent', async () => {
@@ -102,6 +110,31 @@ test('an author goes through the lessons of a draft, and nothing is saved', asyn
     await learner.link('Back to the course').click();
     await expect(page).toHaveURL(new RegExp(`/admin/courses/${ID}$`));
   });
+});
+
+test('a cmi5 package that needs a tab of its own is done once it was opened', async ({
+  page,
+  context,
+  signInAs,
+}) => {
+  const learner = new LearnerModulesPage(page);
+  await signInAs('author');
+  await packagesInOwnTab(page);
+  await learner.open(`${PREVIEW}/items/${LAB_ID}`);
+  await learner.button('Start the lesson').click();
+  await expect(
+    learner.main.getByText('This is a preview, so nothing is saved here.'),
+  ).toBeVisible();
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    learner.main.getByRole('link', { name: /^Open the lesson/ }).click(),
+  ]);
+  await expect(tab.getByRole('heading', { name: 'The lesson itself' })).toBeVisible();
+  await tab.close();
+  await expect(
+    learner.main.getByText(/In this preview it is done once you opened it/),
+  ).toBeVisible();
+  await expect(learner.itemCompleted).toBeVisible();
 });
 
 test('a course of one lesson opens as that lesson', async ({ page, signInAs }) => {

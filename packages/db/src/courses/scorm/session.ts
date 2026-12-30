@@ -31,6 +31,7 @@ export interface ScormSession {
   scormVersion: ScormVersionName;
   settings: Record<string, unknown>;
   launchHref: string;
+  mayRecord: boolean;
   learner: { id: string; name: string };
   /** Whether the attempt was ever completed, in this round or before. */
   completed: boolean;
@@ -66,6 +67,7 @@ const columns = {
   scormVersion: scormPackages.scormVersion,
   settings: scormPackages.settings,
   launchHref: scormPackages.launchHref,
+  mayRecord: scormPackages.mayRecord,
   learnerId: users.id,
   displayName: users.displayName,
   completed: sql<boolean>`${attempts.completedAt} is not null`,

@@ -27,6 +27,12 @@ const ownerOf = (resource: Resource, { session }: Caller) => ({
   registrationId: resource === 'state' ? session.registrationId : null,
 });
 
+const scopeOf = ({ registration, grant }: Caller): cmi5.Cmi5DocumentScope => ({
+  activityId: grant.activityId,
+  actor: registration.actor,
+  registration: registration.registration,
+});
+
 const isJson = (contentType: string): boolean =>
   contentType.split(';')[0].trim().toLowerCase() === JSON_TYPE;
 
@@ -118,7 +124,7 @@ export function documents(
   resource: Resource,
 ): RequestHandler {
   return async (req, res) => {
-    const asked = askedFor(req, resource, sentOf(res).caller);
+    const asked = askedFor(req, resource, scopeOf(sentOf(res).caller));
     if (req.method === 'GET' || req.method === 'HEAD') {
       await read(db, asked, res);
       return;

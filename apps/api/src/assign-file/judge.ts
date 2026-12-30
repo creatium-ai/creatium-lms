@@ -74,6 +74,8 @@ function earlierDue(held: HeldCourse | undefined, due: string | null): string | 
   return due !== null && day !== undefined && day < due ? day : null;
 }
 
+const hasEnded = (end: Date | null, now: Date): boolean => end !== null && end <= now;
+
 function notesOf(
   { line, person, course }: Placed & Found,
   held: HeldCourse | undefined,
@@ -84,7 +86,7 @@ function notesOf(
     !course.published && 'not_published',
     person.status === 'invited' && 'not_signed_in',
     keptNote(line, held, asked),
-    kept !== null && kept <= now && 'access_ended',
+    hasEnded(kept, now) && 'access_ended',
     held !== undefined && held.removed && held.completed && 'completed',
   ];
   return said.flatMap((note) => note || []);
@@ -110,7 +112,9 @@ function judge(placed: Placed & Found, known: Known): Judged {
   // Nothing is written for what they have, so days that passed since it was given do not matter.
   const reason = outcome === 'existing' ? undefined : daysRefused(placed.line, held, known);
   if (reason) {
-    return { ...refused(placed, reason), keptEnd: endKept(held) };
+    const keptEnd = endKept(held);
+    const ended = reason === 'due_after_end' && hasEnded(keptEnd, known.now);
+    return { ...refused(placed, reason), keptEnd, notes: ended ? ['access_ended'] : [] };
   }
   const asked = daysOf(placed.line, known.dayPlace);
   const due = outcome === 'existing' ? null : asked.due;

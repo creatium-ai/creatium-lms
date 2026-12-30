@@ -49,6 +49,8 @@ function Nothing({ archived, hasArchived }: { archived: boolean; hasArchived?: b
   );
 }
 
+const clearedHref = (archived: boolean): string => (archived ? ARCHIVED_PATH : LIBRARY_PATH);
+
 function Empty({ view: { state, hasArchived } }: { view: LibraryView }): JSX.Element {
   if (state.after !== null) {
     const start = libraryHref({ ...state, after: null });
@@ -66,7 +68,7 @@ function Empty({ view: { state, hasArchived } }: { view: LibraryView }): JSX.Ele
       icon={<SearchIcon />}
       title={C.noMatchTitle}
       body={C.noMatchBody}
-      action={<ActionLink href={LIBRARY_PATH}>{C.clear}</ActionLink>}
+      action={<ActionLink href={clearedHref(state.archived)}>{C.clear}</ActionLink>}
     />
   ) : (
     <Nothing archived={state.archived} hasArchived={hasArchived} />
@@ -84,7 +86,11 @@ function Shown({ view, busy, onAsk }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
-        <ProblemCard problem={view.problem} rows={C.rows} clearHref={LIBRARY_PATH} />
+        <ProblemCard
+          problem={view.problem}
+          rows={C.rows}
+          clearHref={clearedHref(view.state.archived)}
+        />
       </div>
     );
   }

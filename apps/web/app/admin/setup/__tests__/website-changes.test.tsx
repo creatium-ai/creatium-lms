@@ -178,7 +178,7 @@ it('keeps a single label line and the name field gap at 390px with a short statu
 
 it('keeps the named picture button at the top left with only a pencil on phones', () => {
   openWizard();
-  const change = button('Change the learner home picture');
+  const change = button('Change the background picture');
   expect(change.querySelector('[data-icon="pencil"]')).toBeTruthy();
   expect(change.textContent).toBe('Change');
   expect(phoneStyles(change.parentElement!)).toContainEqual(

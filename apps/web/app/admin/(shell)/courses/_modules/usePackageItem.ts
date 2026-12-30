@@ -21,6 +21,8 @@ export interface PackageHost {
   note: string | null;
   /** No learner sees what is saved, so "Done" on a new page saves the course too. */
   isDraft?: boolean;
+  /** Whether the page says that learners get a file at once. A video asks when that has changed. */
+  isLive?: boolean;
   ready: () => Promise<Ready>;
   /** Shows what is stored now. Nothing was changed here since it was saved. */
   take: (stored: CourseModules) => void;

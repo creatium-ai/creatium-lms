@@ -182,7 +182,7 @@ describe('assigning to a group or team', () => {
       expect(router.refresh).not.toHaveBeenCalled();
 
       const done = dialog().getByRole('button', { name: 'Done' });
-      expect(document.activeElement).toBe(done);
+      await waitFor(() => expect(document.activeElement).toBe(done));
       fireEvent.click(done);
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       fireEvent.click(await screen.findByRole('button', { name: OPEN }));

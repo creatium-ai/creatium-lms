@@ -1,28 +1,27 @@
-import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import type { CourseModules, ItemContentInput } from '@open-lms/contracts';
+import { SavedPage, type CourseModules, type ItemContentInput } from '@open-lms/contracts';
 import { MOCK_API_PORT } from '../mock-api/personas';
 
 const MODULES_OF = (courseId: string) =>
   `http://localhost:${MOCK_API_PORT}/courses/${courseId}/modules`;
 
-/** Answer for the empty page referenced by a seeded lesson or library item. */
-async function answerPage(page: Page, pageId: string): Promise<void> {
-  await page.route('**/admin-api/lesson-pages/**', async (route) => {
-    const isSave = route.request().method() === 'PUT';
-    const doc = { type: 'doc', content: [] };
-    await route.fulfill({ json: { id: pageId, revision: 1, ...(isSave ? {} : { doc }) } });
+async function addPage(request: APIRequestContext, token: string, text?: string): Promise<string> {
+  const content = text ? [{ type: 'paragraph', content: [{ type: 'text', text }] }] : [];
+  const response = await request.post(`http://localhost:${MOCK_API_PORT}/lesson-pages`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { doc: { type: 'doc', content } },
   });
+  expect(response.ok(), 'mock API took the page').toBe(true);
+  return SavedPage.parse(await response.json()).id;
 }
 
 /** Adds a page that was written here to the library. */
 export async function addWrittenItem(
-  page: Page,
+  _page: Page,
   request: APIRequestContext,
   { token, title }: { token: string; title: string },
 ): Promise<void> {
-  const pageId = randomUUID();
-  await answerPage(page, pageId);
+  const pageId = await addPage(request, token);
   const answer = await request.post(`http://localhost:${MOCK_API_PORT}/library-items`, {
     headers: { authorization: `Bearer ${token}` },
     data: { title, description: null, content: { kind: 'page', pageId }, thumbnailUrl: null },
@@ -32,17 +31,23 @@ export async function addWrittenItem(
 
 export interface WrittenLesson {
   title: string;
+  pageId: string;
   /** Another admin puts a package into the page. The mock API then says it plays one. */
   packBehind: () => Promise<string>;
 }
 
 /** Adds a lesson that was written here, without a package in it, to the first module. */
 export async function addWrittenLesson(
-  page: Page,
+  _page: Page,
   request: APIRequestContext,
-  { token, courseId, title }: { token: string; courseId: string; title: string },
+  {
+    token,
+    courseId,
+    title,
+    text,
+  }: { token: string; courseId: string; title: string; text?: string },
 ): Promise<WrittenLesson> {
-  const pageId = randomUUID();
+  const pageId = await addPage(request, token, text);
   const headers = { authorization: `Bearer ${token}` };
   const put = async (kind: 'page' | 'scorm'): Promise<string> => {
     const before = await request.get(MODULES_OF(courseId), { headers });
@@ -66,7 +71,6 @@ export async function addWrittenLesson(
     const saved = (await answer.json()) as CourseModules;
     return saved.modules[0]?.items.at(-1)?.id ?? '';
   };
-  await answerPage(page, pageId);
   await put('page');
-  return { title, packBehind: () => put('scorm') };
+  return { title, pageId, packBehind: () => put('scorm') };
 }
