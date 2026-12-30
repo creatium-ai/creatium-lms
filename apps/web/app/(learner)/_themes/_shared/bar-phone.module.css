@@ -71,3 +71,10 @@
     display: none;
   }
 }
+
+/* A phone on its side is as wide as a small computer, but not as high. */
+@media (pointer: coarse) and (height < 500px) {
+  .place {
+    display: none;
+  }
+}

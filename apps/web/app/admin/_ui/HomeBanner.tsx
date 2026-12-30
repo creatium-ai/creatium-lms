@@ -87,6 +87,8 @@ const Corner = styled('div')(({ theme }) => ({
 const Phone = styled(PhoneApp)(({ theme }) => ({
   ...onPicture(theme),
   [theme.breakpoints.down('sm')]: { display: 'none' },
+  // A phone on its side is as wide as a small computer, but not as high.
+  '@media (pointer: coarse) and (height < 500px)': { display: 'none' },
 }));
 
 const Problem = styled('div')({ marginTop: 12 });
