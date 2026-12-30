@@ -58,7 +58,8 @@ it('refreshes an empty inbox once and keeps unseen messages safe until they arri
   const { rerender } = renderInTheme(withBell([]));
   await screen.findByLabelText(/1 unread/);
   expect(screen.queryByText(all)).toBeNull();
-  expect(navigation.refresh).toHaveBeenCalledOnce();
+  // The number shows a moment before the page asks for the new list.
+  await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
   rerender(withBell([]));
   expect(navigation.refresh).toHaveBeenCalledOnce();
   rerender(withBell([fresh]));
