@@ -378,7 +378,7 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
   ),
   'GET /courses/:courseId/preview/items/:itemId/page': at(
-    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/page`,
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
   ),
   'GET /courses/:courseId/preview/items/:itemId/video': at(
     (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
