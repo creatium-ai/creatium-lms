@@ -35,6 +35,7 @@ export function CourseFilters({ filter, onChange, search }: CourseFiltersProps):
       />
       <CourseSearch
         ref={search}
+        id={FIND.slice(1)}
         aria-label={label}
         placeholder={label}
         value={filter.query}

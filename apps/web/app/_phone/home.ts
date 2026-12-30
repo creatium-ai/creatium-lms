@@ -4,7 +4,7 @@ import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import { learnersLink } from '../_lms/learners-link';
 
 /**
- * The learner page of an LMS, for a camera and for the phone app. Its first page would send an admin,
+ * The learner page of an LMS, for a camera and for the mobile app. Its first page would send an admin,
  * and who is signed out of a site with one company, to the admin area.
  */
 export const learnerPage = (home: string): string => home.replace(/\/$/, '') + LEARNER_HOME;

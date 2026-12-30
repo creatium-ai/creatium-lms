@@ -65,16 +65,16 @@ describe('the Paper frame', () => {
         look={null}
         background={null}
         signOutPath={null}
-        phone={<button type="button">Phone app</button>}
+        phone={<button type="button">Mobile app</button>}
       >
         <h1>One</h1>
       </Shell>
     );
     const { rerender } = renderInTheme(page);
-    expect(within(screen.getByRole('banner')).getByText('Phone app')).toBeTruthy();
+    expect(within(screen.getByRole('banner')).getByText('Mobile app')).toBeTruthy();
     navigation.pathname = '/courses/abc';
     rerender(<Fragment>{page}</Fragment>);
-    expect(screen.queryByText('Phone app')).toBeNull();
+    expect(screen.queryByText('Mobile app')).toBeNull();
   });
 
   it('has one banner and one main landmark, with the page inside main', () => {

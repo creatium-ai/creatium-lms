@@ -111,7 +111,7 @@
   .bar i {
     display: block;
     height: 100%;
-    background: var(--gold);
+    background: var(--teal);
     border-radius: inherit;
   }
 

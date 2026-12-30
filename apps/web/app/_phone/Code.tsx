@@ -5,7 +5,7 @@ import s from './code.module.css';
 /** The empty edge a camera needs around a code, in squares. */
 const EDGE = 4;
 
-/** An LMS's own address as a code. A phone's camera opens the site, and the phone app its LMS. */
+/** An LMS's own address as a code. A phone's camera opens the site, and the mobile app its LMS. */
 export function PhoneCode({ address }: { address: string }): JSX.Element {
   const { data, size } = encode(address, { ecc: 'M', border: EDGE });
   const squares = data.flatMap((row, y) =>
