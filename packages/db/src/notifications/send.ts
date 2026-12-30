@@ -1,11 +1,13 @@
-import { sql, type SQL } from 'drizzle-orm';
-import { openOrganisation } from '../company-access.js';
+import { sql } from 'drizzle-orm';
+import { isHeldOpen, openOrganisation } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
 import { notDeletedIn } from '../courses/not-deleted.js';
 import { rowsOf } from '../courses/raw.js';
 import type { Database } from '../sign-in.js';
 
+const due = sql`sent_at is null and send_at <= now()`;
 const member = sql`exists (select 1 from org_unit_members m
+  join org_units t on t.id=m.org_unit_id and t.organisation_id=m.organisation_id and t.kind='team'
   where m.organisation_id=n.organisation_id and m.org_unit_id=n.team_id and m.user_id=u.id)`;
 const enrolled = sql`exists (select 1 from enrolments e
   join courses c on c.id=e.course_id and c.organisation_id=e.organisation_id
@@ -13,14 +15,14 @@ const enrolled = sql`exists (select 1 from enrolments e
     and e.user_id=u.id and e.removed_at is null and ${stillOpen()} and ${notDeletedIn('c')})`;
 
 // Claim and deliver in one statement, including when the audience is empty.
-async function deliver(db: Database, scope: SQL, limit: number) {
+async function deliver(db: Database, organisationId: string, ids: string[]) {
   const [result] = await rowsOf<{ count: number }>(
     db,
     sql`
     with due as (
       select id,organisation_id from notifications
-      where sent_at is null and send_at <= now() and ${scope}
-      order by send_at,id limit ${limit} for no key update skip locked
+      where ${due} and organisation_id=${organisationId} and id in ${ids}
+      order by send_at,id for no key update skip locked
     ), claimed as (
       update notifications n set sent_at=now() from due
       where n.id=due.id and n.organisation_id=due.organisation_id and n.sent_at is null
@@ -39,7 +41,26 @@ async function deliver(db: Database, scope: SQL, limit: number) {
 }
 
 export const sendIfDue = (db: Database, organisationId: string, id: string) =>
-  deliver(db, sql`organisation_id=${organisationId} and id=${id}`, 1);
+  deliver(db, organisationId, [id]);
 
-export const sendDueNotifications = (db: Database) =>
-  deliver(db, openOrganisation(sql`notifications.organisation_id`), 10);
+export async function sendDueNotifications(db: Database) {
+  const companies = await rowsOf<{ organisationId: string; ids: string[] }>(
+    db,
+    sql`select organisation_id as "organisationId", array_agg(id) as ids from (
+      select id,organisation_id,send_at from notifications
+      where ${due} and ${openOrganisation(sql`notifications.organisation_id`)}
+      order by send_at,id limit 10 for no key update skip locked
+    ) batch group by organisation_id order by min(send_at)`,
+  );
+  let sent = 0;
+  for (const { organisationId, ids } of companies) {
+    // A move must wait for this company's receipts only.
+    sent += await db.transaction(async (tx) => {
+      if (!(await isHeldOpen(tx, organisationId))) {
+        return 0;
+      }
+      return deliver(tx, organisationId, ids);
+    });
+  }
+  return sent;
+}

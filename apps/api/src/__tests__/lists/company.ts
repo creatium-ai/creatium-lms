@@ -4,6 +4,7 @@ import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
 import { seedNotifications } from './notification-rows.js';
+import { keepListSession } from './session.js';
 
 const s = schema;
 type Db = World['db'];
@@ -154,7 +155,8 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
 export async function openListedCompany(): Promise<ListedCompany> {
   const world = await openWorld({ tokenLasts: '30m' });
   const { db, org: organisationId } = world;
-  const [admin, learner] = [await world.actor(['admin']), await world.actor()];
+  const admin = keepListSession(await world.actor(['admin']));
+  const learner = keepListSession(await world.actor());
   const people = await seedPeople(db, organisationId);
   const groups = await seedGroups(db, organisationId, people, learner.id);
   const { courses, deleted } = await seedCourses(db, organisationId);
