@@ -97,11 +97,13 @@ export function createNotification(
       return forbidden;
     }
     const { organisationId } = actor;
+    // Cover uploads lock the course before the company.
+    const name = await nameOf(tx, organisationId, draft.audience);
+    const linkMissing = draft.courseId && !(await courseName(tx, organisationId, draft.courseId));
     if (await atLimit(tx, organisationId)) {
       return 'limit' as const;
     }
-    const name = await nameOf(tx, organisationId, draft.audience);
-    if (!name || (draft.courseId && !(await courseName(tx, organisationId, draft.courseId)))) {
+    if (!name || linkMissing) {
       return missing;
     }
     return save(tx, actor, draft, name);
