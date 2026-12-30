@@ -128,6 +128,33 @@ describe('restoring one', () => {
     expect(screen.queryByRole('link', { name: 'Open the course' })).toBeNull();
   });
 
+  it('focuses the notice when the restored row leaves before the answer', async () => {
+    let answer: (result: { kind: 'restored' }) => void = () => undefined;
+    actions.restoreDeletedAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { rerender } = show();
+    await userEvent.click(button('Restore Fire safety'));
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    expect(screen.queryByRole('button', { name: 'Restore Fire safety' })).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => answer({ kind: 'restored' }));
+    expect(document.activeElement?.textContent).toMatch(/^“Fire safety” is back as a draft/);
+  });
+
+  it('leaves moved focus alone and does not claim it after an unrelated refresh', async () => {
+    actions.restoreDeletedAction.mockResolvedValue({ kind: 'restored' });
+    const { rerender } = show();
+    await userEvent.click(button('Restore Fire safety'));
+    await screen.findByText(/“Fire safety” is back as a draft/);
+    const elsewhere = button('Restore Welcome video');
+    elsewhere.focus();
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    expect(document.activeElement).toBe(elsewhere);
+
+    rerender(<DeletedScreen view={view([])} refusedSearch={false} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('says that it is gone, with the focus on that once its row left the list', async () => {
     actions.restoreDeletedAction.mockResolvedValue({ kind: 'gone' });
     const { rerender } = show();
