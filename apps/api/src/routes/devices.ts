@@ -35,6 +35,7 @@ export function registerDeviceRoutes(
   if (!enabled) {
     return;
   }
+  api.route({ ...mine, method: 'get', errors: [], handler: () => undefined });
   const check = deviceLimit();
   api.route({
     ...mine,

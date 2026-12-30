@@ -10,9 +10,9 @@ import { account } from '../../notifications/__tests__/google.js';
 import { createApp } from '../../app.js';
 
 const path = '/me/devices';
-const token = 'made-up-phone';
+const token = 'test-phone';
 const key = 'A'.repeat(43);
-const phone = { token, key, platform: 'ios', timeZone: 'UTC' };
+const phone = { token, key, platform: 'ios', timeZone: 'Europe/Berlin' };
 const devices = schema.pushDevices;
 let t: OpenTestDb;
 let org: string;
@@ -38,7 +38,12 @@ async function learner(organisationId = org) {
 
 const rows = (id: string) => t.db.select().from(devices).where(eq(devices.userId, id));
 
-it('offers neither route when off and requires sign-in when enabled', async () => {
+it('lets a signed-in phone check for alerts without a database', async () => {
+  const app = createApp({ authenticate: signedInAs(PERSON), pushEnabled: true });
+  await request(app).get(path).expect(204, '').expect('Cache-Control', 'no-store');
+});
+
+it('hides all device routes when off and requires sign-in when enabled', async () => {
   const env = 'PUSH_FCM_KEY';
   vi.stubEnv(env, undefined);
   const off = createApp();
@@ -46,6 +51,8 @@ it('offers neither route when off and requires sign-in when enabled', async () =
   const unused = () => Promise.reject(new Error('No token'));
   const on = createApp({ authenticate: createAuthenticate(unused, unused) });
   vi.unstubAllEnvs();
+  await request(off).get(path).expect(404);
+  await request(on).get(path).expect(401);
   for (const method of ['put', 'delete'] as const) {
     await request(off)[method](path).send(phone).expect(404);
     await request(on)[method](path).send(phone).expect(401);
