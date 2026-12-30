@@ -116,6 +116,41 @@ describe('a course that comes after another', () => {
     }
   });
 
+  it.each([
+    [4, 'Course 1, Course 2, Course 3, Course 4, Course 1'],
+    [5, 'Course 1, Course 2, Course 3, and 3 more steps'],
+    [8, 'Course 1, Course 2, Course 3, and 6 more steps'],
+  ])(
+    'describes a circle of %i courses while returning every entry in order',
+    async (count, summary) => {
+      const courses = await Promise.all(
+        Array.from({ length: count }, (_, index) => {
+          const title = `Course ${index + 1}`;
+          return seedCourse(w.db, w.org, { title }).then((id) => ({ id, title }));
+        }),
+      );
+      await w.db.insert(schema.enrolmentRules).values(
+        courses.slice(1).map(({ id }, index) => ({
+          organisationId: w.org,
+          courseId: id,
+          afterCourseId: courses[index].id,
+          kind: 'course' as const,
+        })),
+      );
+      const first = courses[0];
+      const last = courses[courses.length - 1];
+      for (const run of [save, dryRun]) {
+        const res = await run(first.id, last.id);
+        expect(res.status).toBe(409);
+        expect(ErrorBody.parse(res.body).error).toMatchObject({
+          code: 'course_circle',
+          message: `This would go in a circle: ${summary}`,
+          details: [...courses, first].map(({ id, title }) => ({ path: id, message: title })),
+        });
+      }
+    },
+  );
+
   it('needs a first course of this LMS', async () => {
     const theirs = await seedCourse(w.db, w.otherOrg);
     for (const res of [await save(next, theirs), await dryRun(next, theirs)]) {

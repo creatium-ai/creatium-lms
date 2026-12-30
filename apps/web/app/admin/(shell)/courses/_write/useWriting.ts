@@ -6,6 +6,7 @@ import { useBook } from './useBook';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
+import { oneLine } from '../_modules/draft';
 import { firstHeading } from './clean-doc';
 
 const MAX_TITLE = 200;
@@ -36,7 +37,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  cutText(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE).trimEnd();
+  cutText(oneLine(typed) || oneLine(firstHeading(doc)) || WRITE_COPY.untitled, MAX_TITLE).trimEnd();
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {

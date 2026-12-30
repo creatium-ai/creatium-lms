@@ -3,13 +3,15 @@ import type { Principal } from '../auth/principal.js';
 import { loadVerifierSettings, signInProblem } from '../auth/settings.js';
 import { lazyVerifier, type TokenClaims } from '../auth/token.js';
 import type { Authenticate } from '../http/route.js';
-import { connectorName, mcpEnabled } from './settings.js';
+import { connectorName, mcpEnabled, mcpWriteEnabled } from './settings.js';
 
 export interface AssistantAccess {
   /** What an assistant can call the connector. */
   name: string;
   resource: string;
   issuer: string;
+  /** This installation lets assistants write, where a person and their organisation agree. */
+  writes: boolean;
   authenticate: Authenticate;
 }
 
@@ -63,8 +65,12 @@ export function assistantAccess(
     ...(await loadVerifierSettings(settings)),
     assistant: true,
   }));
-  const authenticate = createAuthenticate(verify, load);
-  return { name: connectorName(env), resource, issuer, authenticate };
+  const writes = mcpWriteEnabled(env);
+  // A token may still carry the scope after the switch is turned off, so it is dropped here.
+  const authenticate = createAuthenticate(verify, ({ assistantWrites, ...claims }) =>
+    load({ ...claims, ...(writes && assistantWrites && { assistantWrites }) }),
+  );
+  return { name: connectorName(env), resource, issuer, writes, authenticate };
 }
 
 export interface AssistantStart {

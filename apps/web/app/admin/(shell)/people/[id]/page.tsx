@@ -2,6 +2,7 @@ import { personJob } from '../../organisation/_actions/jobs';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import type { AddressParams } from '../_list/list-state';
 import { loadPersonView } from '../_person/load';
+import { loadOwnFields } from '../_person/load-own-fields';
 import { loadPersonCourses } from '../_person/person-courses';
 import { loadPersonGroups } from '../_person/person-groups';
 import { PersonScreen } from '../_person/PersonScreen';
@@ -27,12 +28,13 @@ export const generateMetadata = adminTitle('people');
 export default adminPage('people', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const id = params?.id;
-  const [view, teamRoles, groups, courses, job] = await Promise.all([
+  const [view, teamRoles, groups, courses, job, ownFields] = await Promise.all([
     loadPersonView(id),
     loadTeamRoles(me, id),
     loadPersonGroups(me, id),
     loadPersonCourses(me, id),
     loadJob(id, me.permissions),
+    loadOwnFields(id),
   ]);
   const viewer = { id: me.id, permissions: me.permissions };
   return (
@@ -44,6 +46,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       groups={groups}
       courses={courses}
       job={view.kind === 'person' ? job : undefined}
+      ownFields={ownFields}
     />
   );
 });
