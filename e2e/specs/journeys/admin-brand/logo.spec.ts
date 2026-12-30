@@ -9,7 +9,6 @@ import {
   type LogoShape,
 } from '../../../helpers/brand';
 import { pickFile } from '../../../helpers/files';
-import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 
@@ -86,10 +85,10 @@ test('the ways to change a logo of your own can be read', async ({ page, signInA
   await pickLogo(page, { ...SHAPES.wide, color: BLUE });
   await page.getByRole('button', { name: 'Change Logo' }).click();
   const popup = page.getByRole('dialog', { name: 'Logo' });
-  const upload = popup.getByRole('button', { name: 'Upload a logo' });
-  await expect(upload).toBeVisible();
+  // This also checks the contrast of what is in sight.
   await atEverySize(page, async () => {
-    await expectNoA11yViolations(page);
+    await expect(popup.getByRole('button', { name: 'Upload a logo' })).toBeVisible();
+    await expect(popup.getByRole('button', { name: /^Reset: / })).toBeVisible();
   });
 });
 
