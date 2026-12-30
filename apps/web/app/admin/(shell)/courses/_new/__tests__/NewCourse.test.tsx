@@ -359,9 +359,11 @@ describe('a new course with nothing in it', () => {
     await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe(FIRST_COPY.title);
-    expect(document.activeElement).toBe(button(/^Video/));
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe(FIRST_COPY.title);
+      expect(document.activeElement).toBe(button(/^Video/));
+    });
   }, 60_000);
 
   it('starts with a page that is written at once, and saves it with the course', async () => {
@@ -373,8 +375,10 @@ describe('a new course with nothing in it', () => {
     const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
     await userEvent.type(name, 'Before the call');
     await press(WRITE_COPY.done);
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe('Price talk');
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe('Price talk');
+    });
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };
