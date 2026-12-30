@@ -5,7 +5,6 @@ import board from './board.module.css';
 import { BoardCourse } from './BoardCourse';
 import { BoardCourses } from './BoardCourses';
 import { BoardNumbers } from './BoardNumbers';
-import { HomeSearch } from './CourseSearch';
 import styles from '../paper/home.module.css';
 import { HomeSkills } from '../paper/HomeSkills';
 import { NoCourses } from '../paper/NoCourses';
@@ -65,7 +64,6 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
     <>
       <h1 className={styles.hidden}>Home</h1>
       <div className={board.home}>
-        {home.courses?.length ? <HomeSearch /> : null}
         <Main home={home} />
       </div>
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}

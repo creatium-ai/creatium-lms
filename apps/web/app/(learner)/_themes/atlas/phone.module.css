@@ -1,4 +1,19 @@
 @media (width < 700px) {
+  /* A soft light from above, in the color of the brand. */
+  .frame::after {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 26rem;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(
+      color-mix(in srgb, var(--teal-mid) 32%, transparent),
+      color-mix(in srgb, var(--teal-mid) 12%, transparent) 45%,
+      transparent
+    );
+  }
+
   .frame[data-menu='on'] {
     --tabs: max(58px, 3.625rem);
     --menu-corner: 16px;
@@ -29,15 +44,5 @@
 
   .frame > header nav a[aria-current] svg {
     color: inherit;
-  }
-
-  /* The bottom menu lives inside the header. Courses starts with its own title. */
-  .list > header:has(nav) {
-    min-height: 0;
-  }
-
-  .list > header:has(nav) > :not(:has(nav)),
-  .list > header > :has(nav) > a {
-    display: none;
   }
 }

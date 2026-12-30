@@ -1,4 +1,4 @@
-.home,
+.link,
 .field svg {
   display: none;
 }
@@ -46,9 +46,24 @@
 }
 
 @media (width < 700px) {
-  .home {
-    display: block;
-    margin-bottom: 16px;
+  .link {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    color: var(--teal);
+    border-radius: 12px;
+  }
+
+  .link svg {
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
   }
 
   .field {

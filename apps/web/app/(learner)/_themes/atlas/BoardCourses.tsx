@@ -54,9 +54,7 @@ export function BoardCourses(props: BoardCoursesProps): JSX.Element {
       <div className={styles.head}>
         <h2 id="home-courses">Your courses</h2>
         <CourseTabs choices={CHOICES} shown={shown} onShow={setChoice} />
-        {phone || props.hasMore || all.length > MOST_CARDS ? (
-          <SeeAll totals={phone ? null : props.totals} />
-        ) : null}
+        {props.hasMore || all.length > MOST_CARDS ? <SeeAll totals={props.totals} /> : null}
       </div>
       {courses.length === 0 ? (
         <p className={ui.empty} role="status">

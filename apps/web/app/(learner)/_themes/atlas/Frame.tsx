@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
 import { LEARNER_HOME, MY_COURSES_PATH } from '../../_ui/routes';
+import { SearchLink } from './CourseSearch';
 import phone from './phone.module.css';
 import { Frame as PaperFrame } from '../paper/Frame';
 import type { ShellProps } from '../types';
@@ -18,8 +19,11 @@ export function Frame(props: ShellProps): JSX.Element {
   if (path === LEARNER_HOME || path === MY_COURSES_PATH) {
     classes.push(phone.frame);
   }
-  if (path === MY_COURSES_PATH) {
-    classes.push(phone.list);
-  }
-  return <PaperFrame {...props} homeHasCoach={false} frameClass={classes.join(' ')} />;
+  const top = (
+    <>
+      {props.person === null ? null : <SearchLink />}
+      {props.phone}
+    </>
+  );
+  return <PaperFrame {...props} phone={top} homeHasCoach={false} frameClass={classes.join(' ')} />;
 }

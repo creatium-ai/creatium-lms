@@ -5,6 +5,7 @@ import { navigation, resetNavigation } from '../../../../../test/next-navigation
 import { renderInTheme } from '../../../../../test/render';
 import type { HomeCourse, LearnerHome } from '../../../_home/model';
 import { Courses } from '../Courses';
+import { Frame } from '../Frame';
 import { Home } from '../Home';
 
 vi.mock(
@@ -16,6 +17,8 @@ vi.mock('../../../_client/lesson-search', () => ({ findLessons: vi.fn() }));
 const PATH = '/courses';
 const TITLE = 'Sales onboarding';
 const SEARCH = 'Search courses';
+const BRAND = { logo: 'Example', picture: null, owner: 'Example' };
+const PERSON = { name: 'Priya Shah', hasAdminAccess: false };
 const active: HomeCourse = {
   id: 'one',
   title: TITLE,
@@ -55,21 +58,25 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
-it('submits the home search to Courses with the words in q', () => {
-  renderInTheme(<Home home={home} />);
-  const form = screen.getByRole<HTMLFormElement>('search');
-  expect(form.method).toBe('get');
-  expect(form.getAttribute('action')).toBe(PATH);
-  const input = within(form).getByRole('searchbox', { name: SEARCH });
-  fireEvent.change(input, { target: { value: TITLE } });
-  expect(new FormData(form).get('q')).toBe(TITLE);
+it.each([
+  ['', '/courses#find'],
+  ['?course=two', '/courses?course=two#find'],
+])('opens the search of the list from the top of the home at "%s"', (address, href) => {
+  navigation.search = address;
+  renderInTheme(
+    <Frame brand={BRAND} person={PERSON} look={null} background={null} signOutPath="/auth/sign-out">
+      <Home home={home} />
+    </Frame>,
+  );
+  expect(screen.getByRole('link', { name: SEARCH }).getAttribute('href')).toBe(href);
+  expect(screen.queryByRole('searchbox')).toBeNull();
 });
 
-it('offers See all even for a short list and opens each card with one link', () => {
+it('opens each card with one link', () => {
   renderInTheme(<Home home={home} />);
-  expect(screen.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe(PATH);
   expectCourseLinks();
 });
 
@@ -78,9 +85,12 @@ it('names the ring with the percentage and what it means', () => {
   expect(screen.getByRole('img', { name: '16% done' })).toBeTruthy();
 });
 
-it('starts the Courses filter with the submitted query and lets the learner clear it', () => {
+it.each([
+  ['#find', true],
+  ['', false],
+])('is ready to type in the search at "%s": %s', (hash, isReady) => {
   resetNavigation(PATH);
-  navigation.search = '?q=sales+on';
+  window.history.replaceState(null, '', PATH + hash);
   const first = myCourse();
   const second = myCourse({
     enrolmentId: 'second',
@@ -88,7 +98,8 @@ it('starts the Courses filter with the submitted query and lets the learner clea
   });
   renderInTheme(<Courses first={{ items: [first, second], nextCursor: null }} />);
   const input = screen.getByRole<HTMLInputElement>('searchbox', { name: SEARCH });
-  expect(input.value).toBe('sales on');
+  expect(document.activeElement === input).toBe(isReady);
+  fireEvent.change(input, { target: { value: 'sales on' } });
   expect(screen.getByRole('listitem').querySelector('a')?.textContent).toBe(TITLE);
   fireEvent.change(input, { target: { value: '' } });
   expectCourseLinks();

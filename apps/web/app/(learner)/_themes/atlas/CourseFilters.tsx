@@ -1,11 +1,10 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, type JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { Shown } from '../../_courses/filter-rows';
 import type { CourseFiltersProps } from '../paper/list-parts';
 import styles from './courses.module.css';
-import { CourseSearch, PHONE, QUERY, SEARCH } from './CourseSearch';
+import { CourseSearch, FIND, PHONE, SEARCH } from './CourseSearch';
 import { CourseTabs } from './CourseTabs';
 
 const CHOICES: readonly (readonly [Shown, string])[] = [
@@ -20,12 +19,11 @@ const WIDE_SEARCH = 'Search your courses';
 /** Which courses to show. On a phone the search stands above the choices. */
 export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
   const phone = useMediaQuery(PHONE);
-  const query = useSearchParams()?.get(QUERY) ?? '';
   useEffect(() => {
-    if (window.matchMedia?.(PHONE).matches) {
-      onChange({ shown: 'all', query });
+    if (window.location.hash === FIND) {
+      search?.current?.focus();
     }
-  }, [onChange, query]);
+  }, [search]);
   const label = phone ? SEARCH : WIDE_SEARCH;
   return (
     <div className={styles.filters}>

@@ -1,5 +1,5 @@
 .courses {
-  margin-top: 18px;
+  margin-top: 40px;
 }
 
 .head {
@@ -59,7 +59,7 @@
   display: grid;
   /* Two beside each other, and one with larger text. */
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .all {
@@ -76,18 +76,15 @@
 }
 
 @media (width < 700px) {
-  .head .tabs {
+  .head .tabs,
+  .all {
     display: none;
   }
 
   .head {
+    min-height: 0;
+    margin: 0 4px 18px;
     overflow-wrap: anywhere;
-  }
-
-  .all {
-    margin-left: auto;
-    font-size: 0.875rem;
-    color: var(--teal);
   }
 
   .tabs {

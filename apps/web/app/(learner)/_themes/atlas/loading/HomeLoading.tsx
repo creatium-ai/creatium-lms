@@ -4,7 +4,6 @@ import cards from '../board-courses.module.css';
 import styles from '../board.module.css';
 import active from '../active.module.css';
 import lesson from '../next.module.css';
-import search from '../search.module.css';
 import ui from '../../paper/ui.module.css';
 import { Times } from '../../_shared/pieces';
 import { Line, Shape } from '../../paper/parts';
@@ -52,9 +51,6 @@ function TopShape(): JSX.Element {
 export function HomeLoading(): JSX.Element {
   return (
     <div className={styles.home}>
-      <div className={search.home}>
-        <Shape className={search.find} />
-      </div>
       <TopShape />
       <div className={cards.courses}>
         <div className={cards.head}>
