@@ -113,3 +113,107 @@ describe('repeating one file upload', () => {
     expect(new Set(ids).size).toBe(4);
   });
 });
+async function byName(fileName: string) {
+  return await w.db
+    .select()
+    .from(schema.lessonFiles)
+    .where(eq(schema.lessonFiles.fileName, fileName));
+}
+
+it.each(['before storage receives bytes', 'after storage has accepted bytes'] as const)(
+  'failed first PUT %s leaves a terminal same-key selection',
+  async (where) => {
+    const key = randomUUID();
+    const fileName = where + '.pdf';
+    const before = await stored();
+    const put = store.put.bind(store);
+    const didPut = vi.spyOn(store, 'put').mockImplementationOnce(async (...args) => {
+      if (where === 'after storage has accepted bytes') {
+        await put(...args);
+      }
+      throw new Error('Synthetic PUT link failure');
+    });
+    try {
+      const failed = await upload(author, key, ORIGINAL, fileName);
+      expect(failed.status).toBe(503);
+      expect(failed.body.error).toMatchObject({
+        code: 'storage_unavailable',
+        details: [{ path: 'upload_selection_changed' }],
+      });
+      const retained = await byName(fileName);
+      expect(retained).toMatchObject([{ state: 'deleting', readyAt: null }]);
+      expect(retained[0]?.uploadAttemptId).toEqual(expect.any(String));
+      expect(await stored()).toEqual([before[0], before[1] + 1]);
+      const retry = await upload(author, key, ORIGINAL, fileName);
+      expect(retry.status).toBe(409);
+      expect(retry.body.error).toMatchObject({
+        code: 'conflict',
+        details: [{ path: 'upload_selection_changed' }],
+      });
+      expect(await stored()).toEqual([before[0], before[1] + 1]);
+      const chosenAgain = kept(await upload(author, randomUUID(), ORIGINAL, fileName));
+      expect(chosenAgain.fileId).not.toBe(retained[0]?.id);
+      expect((await byName(fileName)).filter((row) => row.state === 'ready')).toHaveLength(1);
+      expect(await stored()).toEqual([before[0] + 1, before[1] + 2]);
+    } finally {
+      didPut.mockRestore();
+    }
+  },
+);
+
+it('replay GET failure preserves the original ready row and bytes', async () => {
+  const key = randomUUID();
+  const fileName = 'Temporary replay read.pdf';
+  const original = kept(await upload(author, key, ORIGINAL, fileName));
+  const before = await stored();
+  const rows = await byName(fileName);
+  expect(rows).toMatchObject([{ id: original.fileId, state: 'ready' }]);
+  const get = vi.spyOn(store, 'get').mockRejectedValueOnce(new Error('Synthetic GET failure'));
+  try {
+    const failed = await upload(author, key, ORIGINAL, fileName);
+    expect(failed.status).toBe(503);
+    expect(failed.body.error.code).toBe('storage_unavailable');
+    expect(failed.body.error.details).toBeUndefined();
+    expect(await byName(fileName)).toEqual(rows);
+    expect(await stored()).toEqual(before);
+    expect(kept(await upload(author, key, ORIGINAL, fileName))).toEqual(original);
+    const storageKey = rows[0]?.storageKey;
+    if (!storageKey) {
+      throw new Error('Missing original storage key');
+    }
+    const storedObject = await store.get(storageKey);
+    if (!storedObject) {
+      throw new Error('Original bytes vanished');
+    }
+    const chunks: Buffer[] = [];
+    for await (const part of storedObject.body) {
+      chunks.push(Buffer.from(part));
+    }
+    expect(Buffer.concat(chunks)).toEqual(ORIGINAL);
+    expect(await stored()).toEqual(before);
+  } finally {
+    get.mockRestore();
+  }
+});
+
+it('first write validation GET failure can use the same key again after cleanup', async () => {
+  const key = randomUUID();
+  const fileName = 'Temporary validation read.pdf';
+  const before = await stored();
+  const get = vi
+    .spyOn(store, 'get')
+    .mockRejectedValueOnce(new Error('Synthetic validation read failure'));
+  try {
+    const failed = await upload(author, key, ORIGINAL, fileName);
+    expect(failed.status).toBe(503);
+    expect(failed.body.error.code).toBe('storage_unavailable');
+    expect(failed.body.error.details).toBeUndefined();
+    expect(await byName(fileName)).toEqual([]);
+    expect(await stored()).toEqual(before);
+    const recovered = kept(await upload(author, key, ORIGINAL, fileName));
+    expect(await byName(fileName)).toMatchObject([{ id: recovered.fileId, state: 'ready' }]);
+    expect(await stored()).toEqual([before[0] + 1, before[1] + 1]);
+  } finally {
+    get.mockRestore();
+  }
+});

@@ -16,13 +16,23 @@ const TOO_LARGE = 413;
 const FORM_FIELDS = new Set(['query.fileName', 'query.key']);
 const REPLAY_REASONS = new Set(['upload_in_progress', 'upload_selection_changed']);
 
-function refusalCode(status: number, code: string, paths?: string[]): string {
+function replayRefusal(status: number, code: string, paths?: string[]): string | undefined {
   if (status === 409 && code === 'conflict') {
-    return paths?.find((path) => REPLAY_REASONS.has(path)) ?? code;
+    return paths?.find((path) => REPLAY_REASONS.has(path));
   }
+  if (
+    status === 503 &&
+    code === 'storage_unavailable' &&
+    paths?.includes('upload_selection_changed')
+  ) {
+    return 'upload_selection_changed';
+  }
+}
+
+function refusalCode(status: number, code: string, paths?: string[]): string {
   // The API also uses validation_failed when a file stops arriving.
   const isCut = code === 'validation_failed' && !paths?.some((path) => FORM_FIELDS.has(path));
-  return isCut ? 'interrupted' : code;
+  return replayRefusal(status, code, paths) ?? (isCut ? 'interrupted' : code);
 }
 
 function endOf({ good, status, json }: Extract<PutEnd, { kind: 'answered' }>): FileEnd {

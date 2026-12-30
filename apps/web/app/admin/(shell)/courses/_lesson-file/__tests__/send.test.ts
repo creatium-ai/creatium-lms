@@ -64,6 +64,16 @@ describe('one file on its way', () => {
       answered(409, refusal('conflict', { paths: ['upload_selection_changed'] })),
       { code: 'upload_selection_changed' },
     ],
+    [
+      'a first write that cannot be retried',
+      answered(503, refusal('storage_unavailable', { paths: ['upload_selection_changed'] })),
+      { code: 'upload_selection_changed' },
+    ],
+    [
+      'an ambiguous storage failure',
+      answered(503, refusal('storage_unavailable')),
+      { code: 'storage_unavailable' },
+    ],
     ['an unclassified conflict', answered(409, refusal('conflict')), { code: 'conflict' }],
     ['a proxy that stopped it', answered(413, null), { code: 'over_limit' }],
     ['an answer it cannot read', answered(201, { fileId: 1 }), { code: 'unexpected' }],
