@@ -22,6 +22,10 @@ export function companyBase(address: string) {
   }
 }
 
+export function learnerAddress(address: string) {
+  return companyBase(address) ? address.replace(/\/$/, '') + '/learner' : address;
+}
+
 export function openingIcon(site: Site) {
   const base = companyBase(site.address);
   return base && site.icon === undefined ? base + '/icon' : site.icon;

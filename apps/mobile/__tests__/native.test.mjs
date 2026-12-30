@@ -3,28 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import native from '../native.cjs';
+import { android, source } from './android.mjs';
 
-function source(path) {
-  return readFileSync(
-    new URL('../node_modules/react-native-webview/' + path, import.meta.url),
-    'utf8',
-  );
-}
-
-function android() {
-  const files = {};
-  native.android(
-    (name) => source('android/src/main/java/com/reactnativecommunity/webview/' + name),
-    (name, code) => {
-      files[name] = code;
-    },
-  );
-  return files;
-}
+const clientFile = 'RNCWebViewClient.java';
+const apple = () => native.apple(source('apple/RNCWebViewImpl.m'));
 
 test('Android prebuild keeps frames, checks form navigation and gates capture', () => {
   const files = android();
-  const client = files['RNCWebViewClient.java'];
+  const client = files[clientFile];
   assert.match(client, /shouldInterceptRequest/);
   assert.match(client, /if \(!request.isForMainFrame\(\)\)/);
   assert.match(client, /putBoolean\("isTopFrame", true\)/);
@@ -38,7 +24,7 @@ test('Android prebuild keeps frames, checks form navigation and gates capture', 
 });
 
 test('only a main frame POST passes its source page to the sign-in guard', () => {
-  const client = android()['RNCWebViewClient.java'];
+  const client = android()[clientFile];
   assert.match(client, /"POST".equals\(request.getMethod\(\)\)/);
   assert.match(
     client,
@@ -46,14 +32,14 @@ test('only a main frame POST passes its source page to the sign-in guard', () =>
   );
   assert.match(client, /event.putDouble\("lockIdentifier", lockIdentifier\);/);
   assert.match(client, /putString\("mainDocumentURL",/);
-  const impl = native.apple(source('apple/RNCWebViewImpl.m'));
+  const impl = apple();
   assert.match(impl, /navigationAction.sourceFrame.isMainFrame/);
   assert.match(impl, /request.HTTPMethod isEqualToString:@"POST"/);
   assert.match(impl, /navigationAction.sourceFrame.request.URL/);
 });
 
 test('Android skips the synthetic finish on failure so the first error stays recoverable', () => {
-  assert.doesNotMatch(android()['RNCWebViewClient.java'], /emitFinishEvent\(webView, failingUrl\)/);
+  assert.doesNotMatch(android()[clientFile], /emitFinishEvent\(webView, failingUrl\)/);
 });
 
 test('Android checks the full LMS origin before the built-in cookie download', () => {
@@ -73,7 +59,7 @@ test('Android checks the full LMS origin before the built-in cookie download', (
 });
 
 test('iOS prebuild disables script handlers, uses the real frame, and keeps the failed URL', () => {
-  const impl = native.apple(source('apple/RNCWebViewImpl.m'));
+  const impl = apple();
   assert.doesNotMatch(impl, /addScriptMessageHandler:|addUserScript:|html5HistoryAPIShimSource/);
   assert.match(impl, /navigationAction.targetFrame.isMainFrame/);
   assert.match(impl, /NSURLErrorFailingURLStringErrorKey/);
@@ -94,7 +80,7 @@ test('Android hands the original popup request to the mounted WebView exactly on
 });
 
 test('iOS adopts the WebKit window with its form submission still pending', () => {
-  const impl = native.apple(source('apple/RNCWebViewImpl.m'));
+  const impl = apple();
   assert.match(impl, /configuration:configuration\]/);
   assert.match(impl, /lmsWindows\[key\] = child;[^]*?return child;/);
   assert.match(impl, /_webView = lmsWindows\[key\]/);

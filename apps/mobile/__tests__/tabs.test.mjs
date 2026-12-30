@@ -40,6 +40,29 @@ test('a sign-in window closes when the learner returns to courses', () => {
   assert.equal(child.signedIn(courses), true);
 });
 
+test('a sign-in tab waits for its return page on a shared host', () => {
+  const child = tabNavigation(practice);
+  const login = origin + '/realms/lms/protocol/openid-connect/auth';
+  assert.equal(child.route(origin + '/auth/sign-in?returnTo=%2Fcourses', true), inside);
+  for (const page of [
+    login,
+    origin + '/realms/lms/login-actions/authenticate',
+    origin + '/learner',
+  ]) {
+    assert.equal(child.route(page, true), inside);
+    assert.equal(child.signedIn(page), false);
+  }
+  assert.equal(child.signedIn('https://other.example/courses'), false);
+  assert.equal(child.signedIn(courses), true);
+});
+
+test('a company sign-in tab closes only at the requested learner page', () => {
+  const child = tabNavigation(practice);
+  assert.equal(child.route(origin + '/harbor?returnTo=%2Flearner', true), inside);
+  assert.equal(child.signedIn(courses), false);
+  assert.equal(child.signedIn(origin + '/learner'), true);
+});
+
 test('an empty link POST and an LTI POST can follow HTTPS redirects in their own window', () => {
   const link = origin + '/learner-api/me/courses/42/open?lms=1';
   for (const action of [link, tool]) {

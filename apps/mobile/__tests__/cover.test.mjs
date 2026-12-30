@@ -8,6 +8,7 @@ import { load } from './render.mjs';
 const origin = 'https://learn.example';
 const site = { address: origin + '/harbor' };
 const url = origin + '/learner';
+const entry = site.address + '/learner';
 
 function hooks() {
   const slots = [];
@@ -31,8 +32,7 @@ function hooks() {
   return { useState, useRef, useEffect, reset: () => (index = 0) };
 }
 
-function restore(t) {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+function mount(props) {
   const react = hooks();
   const { usePage } = load('usePage.ts', {
     react,
@@ -40,11 +40,16 @@ function restore(t) {
     './navigation': navigation,
     './verify': verify,
   });
-  const props = { site, under: true, recheck: assert.fail, save: assert.fail };
-  function render(offline = false) {
+  return function render(offline = false) {
     react.reset();
-    return usePage({ ...props, offline });
-  }
+    return usePage({ site, under: true, save: assert.fail, ...props, offline });
+  };
+}
+
+function restore(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const props = { recheck: assert.fail };
+  const render = mount(props);
   const page = render();
   page.view.current = { injectJavaScript: t.mock.fn() };
   page.loaded({ url, title: 'Home' });
@@ -66,15 +71,32 @@ test('loading the web page does not uncover it before the account answers', (t) 
   assert.equal(render().loading, false);
 });
 
-test('a slow account check can cover the page for at most eight seconds', (t) => {
-  const { render } = restore(t);
-  t.mock.timers.tick(7999);
-  assert.equal(render().loading, true);
-  t.mock.timers.tick(1);
-  assert.equal(render().loading, false);
+test('a company link opens the learner page for admins too', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  function source(address) {
+    const render = mount({ setup: { retry: assert.fail }, site: { address } });
+    return render().source.uri;
+  }
+  assert.equal(source(site.address), entry);
+  assert.equal(source(site.address + '/'), entry);
+  assert.equal(source(url), url);
 });
 
-test('a different company still counts after the timeout', (t) => {
+test('a saved company stays covered until an unanswered check offers retry', (t) => {
+  const { render, reply } = restore(t);
+  t.mock.timers.tick(8000);
+  assert.equal(render().loading, true);
+  t.mock.timers.tick(12000);
+  const failed = render();
+  assert.equal(failed.problem.title, navigation.failure(false));
+  assert.equal(reply('harbor'), true);
+  failed.retry();
+  assert.equal(render().source.uri, entry);
+  assert.equal(render().loading, true);
+  assert.equal(render().problem, undefined);
+});
+
+test('a slow reply can identify a different company', (t) => {
   const { props, reply } = restore(t);
   props.recheck = t.mock.fn();
   t.mock.timers.tick(8000);
@@ -82,13 +104,12 @@ test('a different company still counts after the timeout', (t) => {
   assert.deepEqual([...props.recheck.mock.calls[0].arguments], [false, 'bay']);
 });
 
-test('going offline releases the cover without reloading the page', (t) => {
-  const { render, reply } = restore(t);
-  const online = render();
-  const offline = render(true);
-  assert.equal(offline.loading, false);
-  assert.equal(offline.problem, undefined);
-  assert.equal(offline.view.current, online.view.current);
-  assert.equal(reply(), true);
-  assert.equal(render().loading, false);
+test('losing the connection during verification offers retry with the page covered', (t) => {
+  const { render } = restore(t);
+  assert.equal(render(true).loading, true);
+  const failed = render(true);
+  assert.equal(failed.problem.title, navigation.failure(true));
+  failed.retry();
+  assert.equal(render().loading, true);
+  assert.equal(render().problem, undefined);
 });
