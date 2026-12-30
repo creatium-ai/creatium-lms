@@ -17,7 +17,11 @@ Google may ask you to upload the first version by hand. Download the signed `.aa
 
 ## Every version
 
-Run **Mobile app to Google Play (draft)** under Actions. Then open Play Console, answer what it still asks (content rating, audience, app access) and send it.
+Run **Mobile app to Google Play (draft)** under Actions. For an update, find the highest version code ever used for this app across all tracks in Play Console. Enter the next whole number in **Build number**. For example, if the highest code is `29700001`, enter `29700002`. Use digits only, from `1` to `2100000000`.
+
+Leave it blank to use the number of minutes since January 1, 2026 UTC. Use this default only if it exceeds all previous codes or this is your first build.
+
+Then open Play Console, answer what it still asks (content rating, audience, app access) and send it.
 
 ## The page in the store
 

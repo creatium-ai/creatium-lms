@@ -19,15 +19,20 @@ export class GoogleError extends Error {
 }
 
 async function answerOf(response) {
+  if (response.status === 204) {
+    return;
+  }
   const text = await response.text();
-  let body = {};
+  let body;
   try {
-    body = JSON.parse(text || '{}');
+    body = JSON.parse(text);
   } catch {
-    body = {};
+    if (response.ok) {
+      throw new GoogleError(response.status, 'Invalid JSON response.');
+    }
   }
   if (!response.ok) {
-    const said = body.error?.message ?? body.error_description ?? 'no reason given';
+    const said = body?.error?.message ?? body?.error_description ?? 'no reason given';
     throw new GoogleError(response.status, said);
   }
   return body;

@@ -1,16 +1,42 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
 import { URL } from 'node:url';
 
 const file = new URL('../../../.github/workflows/mobile-google-play.yml', import.meta.url);
-const workflow = readFileSync(file, 'utf8').replaceAll('\r', '');
+const encoding = 'utf8';
+const workflow = readFileSync(file, encoding).replaceAll('\r', '');
 const steps = workflow.split('\n      - ');
 const index = (part) => steps.findIndex((step) => step.includes(part));
 
-test('only the signed bundle is saved for seven days before the draft upload', () => {
+const script = (step) => step.split('run: |\n')[1].split('\n        working-directory:')[0];
+
+test('prebuild accepts a higher build number and rejects values outside the Play range', () => {
+  const step = steps[index('expo prebuild')];
+  assert.ok(workflow.includes('\n      build_number:\n'));
+  assert.ok(step.includes('APP_BUILD: ${{ inputs.build_number }}'));
+  const run = (APP_BUILD) =>
+    spawnSync('bash', ['-e'], {
+      input: 'date() { echo 1767231600; }\npnpm() { printenv APP_BUILD; }\n' + script(step),
+      env: { ...process.env, APP_BUILD },
+      encoding,
+    });
+  assert.equal(run('').stdout.trim(), '100');
+  for (const code of ['1', '29700002', '2100000000']) {
+    assert.equal(run(code).stdout.trim(), code);
+  }
+  for (const bad of ['0', '-1', '1.5', '1e6', '2100000001', '18446744073709551617']) {
+    const result = run(bad);
+    assert.equal(result.status, 1, bad);
+    assert.match(result.stdout, /build number/i);
+  }
+});
+
+test('only the signed bundle is saved for seven days before the draft upload', (t) => {
   const sign = index('jarsigner -verify');
   const save = index('actions/upload-artifact@');
   assert.ok(sign > 0 && sign < save && save < index('node store/google-play.mjs'));
@@ -20,6 +46,29 @@ test('only the signed bundle is saved for seven days before the draft upload', (
   assert.equal(steps[save].match(/path: (.*)/)?.[1], `apps/mobile/${bundle}`);
   assert.match(steps[save], /retention-days: 7$/m);
   assert.match(steps[save], /if-no-files-found: error$/m);
+
+  const cwd = mkdtempSync(join(tmpdir(), 'store-sign-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const result = spawnSync('bash', ['-e'], {
+    cwd,
+    encoding,
+    input: `
+      export APP_BUNDLE="${bundle}" RUNNER_TEMP=. UPLOAD_KEY_PASSWORD=testpass
+      mkdir -p "$(dirname "$APP_BUNDLE")"
+      echo test > classes.dex
+      jar --create --file "$APP_BUNDLE" --no-manifest classes.dex
+      # The fixture has no old signature to remove on systems without zip.
+      command -v zip >/dev/null || zip() { return 12; }
+      keytool -genkeypair -keystore company.p12 -storepass:env UPLOAD_KEY_PASSWORD \\
+        -alias upload -keyalg RSA -dname CN=Test
+      UPLOAD_KEYSTORE=$(base64 < company.p12)
+      ${script(steps[sign])}
+      jarsigner -J-Duser.language=en -verify -strict -keystore company.p12 \\
+        -storepass:env UPLOAD_KEY_PASSWORD "$APP_BUNDLE" upload
+    `,
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /jar verified\./);
 });
 
 test('the Mobile app checks the LMS address before Android prebuild', () => {
@@ -31,7 +80,7 @@ test('the Mobile app checks the LMS address before Android prebuild', () => {
     spawnSync(process.execPath, command.split(' ').slice(1), {
       cwd: new URL('../', import.meta.url),
       env: { ...process.env, LMS_URL: address },
-      encoding: 'utf8',
+      encoding,
     });
   const home = 'https://learn.example.org/team';
   assert.equal(run(home).status, 0);

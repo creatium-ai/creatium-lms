@@ -17,6 +17,10 @@ on:
         description: Version people see
         required: true
         default: 1.0.0
+      build_number:
+        description: Build number above the highest version code in Play Console (optional)
+        type: string
+        required: false
       track:
         description: Where the draft goes
         type: choice
@@ -66,9 +70,16 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: apps/mobile
       - name: Make the Android project
-        # Minutes since 2026 began: every build has a higher number, which Google asks for.
+        env:
+          APP_BUILD: ${{ inputs.build_number }}
         run: |
-          export APP_BUILD=$(( ($(date +%s) - 1767225600) / 60 ))
+          if [[ -z "$APP_BUILD" ]]; then
+            APP_BUILD=$(( ($(date +%s) - 1767225600) / 60 ))
+          fi
+          if [[ ! "$APP_BUILD" =~ ^[1-9][0-9]{0,9}$ ]] || (( APP_BUILD > 2100000000 )); then
+            echo "::error::Enter a whole build number from 1 to 2100000000."
+            exit 1
+          fi
           pnpm exec expo prebuild --platform android --no-install
         working-directory: apps/mobile
       - name: Build

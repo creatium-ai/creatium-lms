@@ -9,6 +9,30 @@ const PNG = 'image/png';
 /** Google says this where every change goes to review by itself. */
 const NO_HOLD = /changesNotSentForReview must not be set/;
 
+const statuses = new Set([DRAFT, 'inProgress', 'halted', 'completed']);
+
+function validTrack(item) {
+  if (typeof item?.track !== 'string' || !item.track.trim()) {
+    return false;
+  }
+  const { releases = [] } = item;
+  return Array.isArray(releases) && releases.every((release) => statuses.has(release?.status));
+}
+
+function tracksOf(response) {
+  // Google leaves an empty list out, which is what a brand-new app has.
+  const none = response?.kind === 'androidpublisher#tracksListResponse' ? [] : undefined;
+  const tracks = response?.tracks ?? none;
+  if (
+    !Array.isArray(tracks) ||
+    !tracks.every(validTrack) ||
+    new Set(tracks.map(({ track }) => track)).size !== tracks.length
+  ) {
+    throw new Error('Google Play returned an invalid track list.');
+  }
+  return tracks;
+}
+
 const isOut = (track) => (track.releases ?? []).some(({ status }) => status !== DRAFT);
 
 async function fillPage(google, edit, page) {
@@ -64,7 +88,7 @@ export async function saveDraft(google, { bundle, page, track = 'production', na
   const { id } = await google.json(POST, '', {});
   const edit = `/${encodeURIComponent(id)}`;
   try {
-    const { tracks = [] } = await google.json('GET', `${edit}/tracks`);
+    const tracks = tracksOf(await google.json('GET', `${edit}/tracks`));
     const { versionCode } = await google.file(`${edit}/bundles`, bundle, BUNDLE);
     if (page) {
       await fillPage(google, edit, page);

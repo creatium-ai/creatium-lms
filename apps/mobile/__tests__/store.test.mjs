@@ -28,7 +28,7 @@ const PAGE = {
 };
 
 /** Keep every request in memory, including sign-in. */
-async function pretend(t, { tracks = [], refuse } = {}) {
+async function pretend(t, { tracks = [], trackBody, refuse } = {}) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, { method, body, headers }) => {
     const { pathname, search } = new URL(url);
@@ -40,6 +40,9 @@ async function pretend(t, { tracks = [], refuse } = {}) {
     }
     if (path === '/token') {
       return globalThis.Response.json({ access_token: 'pretend-token' });
+    }
+    if (path.endsWith('/tracks') && trackBody !== undefined) {
+      return new globalThis.Response(trackBody);
     }
     return globalThis.Response.json({ id: '7', tracks, versionCode: 29700001 });
   });
@@ -89,6 +92,26 @@ test('saves the build and the page as a draft that is not sent for review', asyn
   assert.deepEqual(releases, [next]);
   assert.deepEqual(details(calls), { contactEmail: PAGE.email });
   assert.equal(calls[1].headers.authorization, 'Bearer pretend-token');
+});
+
+test('a bad track list stops the upload and discards the edit', async (t) => {
+  const track = { track: 'internal' };
+  const releaseList = (releases) => [{ ...track, releases }];
+  const bad = [null, [{}], [track, track], releaseList({}), releaseList([{}])];
+  const replies = bad.map((tracks) => JSON.stringify({ tracks }));
+  const invalidJson = [null, '{'];
+  for (const trackBody of [...invalidJson, '{}', 'null', '[]', ...replies]) {
+    const { google, made } = await pretend(t, { trackBody, refuse: noHold });
+    await assert.rejects(draft(google), invalidJson.includes(trackBody) ? /JSON/ : /track/);
+    assert.deepEqual(made().slice(1), ['POST /edits', 'GET /edits/7/tracks', 'DELETE /edits/7']);
+  }
+});
+
+test('a new app, whose empty track list Google leaves out, is saved', async (t) => {
+  const trackBody = JSON.stringify({ kind: 'androidpublisher#tracksListResponse' });
+  const { google, made } = await pretend(t, { trackBody });
+  await draft(google);
+  assert.match(made().at(-1), /^POST .*:commit/);
 });
 
 test('keeps the version people have, and replaces an older draft', async (t) => {
