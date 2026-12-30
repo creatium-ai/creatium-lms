@@ -111,7 +111,7 @@ export function Learner(props: Props) {
   const { site } = props;
   const [top, setTop] = useState(true);
   const { problem, guard } = page;
-  const place = switchPlace(page.shown, site.address);
+  const place = switchPlace(page.shown, site.address, page.title);
   if (problem) {
     const title = page.offline ? failure(true) : problem.title;
     return <StatusScreen title={title} retry={page.retry} change={props.change} />;

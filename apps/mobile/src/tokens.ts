@@ -64,12 +64,9 @@ export const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.pressed },
   label: { ...body, fontWeight: '500', color: colors.paper },
   alt: { color: colors.action },
-  over: { ...StyleSheet.absoluteFill },
   switch: {
     position: 'absolute',
-    top: 0,
     right: 16,
-    marginTop: 12,
     width: 40,
     height: 40,
     borderRadius: 10,

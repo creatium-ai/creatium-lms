@@ -72,12 +72,16 @@ function useHome() {
   return { home, setHome };
 }
 
+function useOffline() {
+  const { isConnected, isInternetReachable } = useNetworkState();
+  return isConnected === false || isInternetReachable === false;
+}
+
 export function App() {
   const { home, setHome } = useHome();
   const [switching, setSwitching] = useState(false);
   const site = home?.site;
-  const network = useNetworkState();
-  const offline = network.isConnected === false || network.isInternetReachable === false;
+  const offline = useOffline();
   function save(next: Site, page = false) {
     setHome((last) => last && update(last, next, page, offline));
   }

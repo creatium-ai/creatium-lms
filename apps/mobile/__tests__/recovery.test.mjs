@@ -23,6 +23,8 @@ test('scanning the LMS in use again changes nothing', () => {
 
 test('the switch button stands in the corner until the site shows its own account menu', () => {
   assert.equal(switchPlace('https://auth.example/realms/lms', address), 'corner');
+  assert.equal(switchPlace(address, address, 'Sign in · Example'), 'corner');
+  assert.equal(switchPlace(address, address, 'Home · Example'), 'beside');
   assert.equal(switchPlace('https://learn.example/auth/sign-in', address), 'corner');
   assert.equal(switchPlace('https://learn.example/sign-in', address), 'corner');
   for (const home of [address, address + '/', address + '?a=1', 'https://learn.example/learner']) {

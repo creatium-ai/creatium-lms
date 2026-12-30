@@ -50,6 +50,7 @@ export function usePage({ site, save, offline }: Props) {
   const [problem, setProblem] = useState<Problem>();
   const [refreshing, setRefreshing] = useState(false);
   const [shown, setShown] = useState(site.address);
+  const [title, setTitle] = useState('');
   function fail(url: string, code?: number) {
     failed.current = true;
     const target = retryUrl(url, current.current, guard, site.address);
@@ -65,15 +66,28 @@ export function usePage({ site, save, offline }: Props) {
     setProblem(undefined);
     setLoading(true);
   }
-  function loaded({ url, title }: WebViewNavigation) {
+  function loaded({ url, title: said }: WebViewNavigation) {
     if (failed.current || !guard.trusted(url)) {
       return;
     }
+    setShown(url);
+    setTitle(said);
     setLoading(false);
     setRefreshing(false);
-    const name = pageName(site, url, title);
+    const name = pageName(site, url, said);
     save(!site.name && name ? { address: site.address, name } : { address: site.address }, true);
   }
   const state = { view, history, guard, current, source, setSource, loading, problem };
-  return { ...state, shown, setShown, refreshing, setRefreshing, fail, retry, loaded, offline };
+  return {
+    ...state,
+    shown,
+    setShown,
+    title,
+    refreshing,
+    setRefreshing,
+    fail,
+    retry,
+    loaded,
+    offline,
+  };
 }
