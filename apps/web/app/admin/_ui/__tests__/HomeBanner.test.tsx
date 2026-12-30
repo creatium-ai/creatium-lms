@@ -5,7 +5,7 @@ import { changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { COPY } from '../../(shell)/brand/_screen/copy';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
 import { whyNot } from '../../(shell)/brand/_screen/why-not';
-import { HomeBanner } from '../HomeBanner';
+import { HomeBanner, type HomeBannerProps } from '../HomeBanner';
 
 vi.mock('../../(shell)/brand/_screen/actions', () => ({ changePictureAction: vi.fn() }));
 vi.mock('../../(shell)/brand/_screen/shrink', () => ({ shrinkFor: vi.fn() }));
@@ -13,7 +13,7 @@ vi.mock('../../(shell)/brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 
 const OWN = '/learner-api/me/admin-home?v=1';
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
-const show = (props: { photo?: string; canChange?: boolean } = {}) =>
+const show = (props: Partial<HomeBannerProps> = {}) =>
   renderInTheme(<HomeBanner title="Good morning, Ria" lead="Hello" action={null} {...props} />);
 const photo = () => document.querySelector('[data-home-banner]')?.getAttribute('style');
 const choose = () =>
@@ -28,6 +28,16 @@ it('shows the company’s picture, and no button to someone who may not change i
   show({ photo: OWN });
   expect(photo()).toContain(OWN);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('has a button on the picture that opens the phone code', async () => {
+  show({ phoneCode: <svg role="img" /> });
+  const banner = document.querySelector('[data-home-banner]');
+  expect(banner?.contains(screen.getByRole('button', { name: 'Phone app' }))).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Phone app' }));
+  const dialog = await screen.findByRole('dialog', { name: 'On your phone' });
+  expect(dialog.querySelector('svg[role=img]')).not.toBeNull();
 });
 
 it('saves a chosen picture and shows it at once', async () => {

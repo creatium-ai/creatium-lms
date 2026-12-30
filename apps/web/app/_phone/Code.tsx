@@ -11,12 +11,14 @@ export function PhoneCode({ address }: { address: string }): JSX.Element {
   const squares = data.flatMap((row, y) =>
     row.flatMap((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : [])),
   );
+  // The address too, for who cannot see the code.
+  const site = address.replace(/^https?:\/\/|\/$/g, '');
   return (
     <svg
       className={s.code}
       viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label="Code that opens your LMS"
+      aria-label={`Code that opens ${site}`}
       shapeRendering="crispEdges"
     >
       <path d={squares.join('')} />

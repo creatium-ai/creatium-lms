@@ -225,8 +225,7 @@
   .top {
     gap: 24px;
     width: min(100%, 1200px);
-    /* Room under the menu, less of it on a short window: the courses still show there. */
-    margin: clamp(8px, 100dvh - 748px, 60px) auto 0;
+    margin: -8px auto 0;
   }
 
   .course {

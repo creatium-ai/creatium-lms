@@ -1,4 +1,5 @@
 export const PHONE_COPY = {
+  button: 'Phone app',
   title: 'On your phone',
-  how: 'Scan this code with your phone’s camera or the phone app.',
+  how: 'Scan this code with your phone’s camera.',
 } as const;

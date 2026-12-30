@@ -8,7 +8,7 @@ import { address, company, files, link } from './display';
 
 afterEach(cleanup);
 const code = <PhoneCard address={address} />;
-const drawn = () => screen.queryByRole('img', { name: 'Code that opens your LMS' });
+const drawn = () => screen.queryByRole('img', { name: /^Code that opens / });
 
 function open(initial: Device) {
   const props = { company, files, address, link, initial, code, admin: false, visible: true };

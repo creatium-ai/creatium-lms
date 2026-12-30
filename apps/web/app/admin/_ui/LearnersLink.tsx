@@ -2,8 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { CopyButton, Notice } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode } from 'react';
-import { PHONE_COPY } from '../../_phone/copy';
+import { useState, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { HOME_COPY, linkNotCopied } from './home-copy';
 
@@ -105,26 +104,11 @@ const Address = styled('a')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { marginInline: theme.maker.space.xs },
 }));
 
-/** For a poster or a slide, and for the admin's own phone. A phone has no use for it. */
-const Phone = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(4),
-  marginTop: theme.spacing(4),
-  '& p': {
-    ...theme.typography.bodySm,
-    margin: 0,
-    color: theme.maker.text.secondary,
-  },
-  [theme.breakpoints.down('md')]: { display: 'none' },
-}));
-
 /**
  * The address of the learner pages, to copy into a message or to open. It opens the learner home
  * itself: at the address of a company, an admin would come back to the admin.
  */
-export function LearnersLink(props: { link: string; phoneCode?: ReactNode }): JSX.Element {
-  const { link, phoneCode } = props;
+export function LearnersLink({ link }: { link: string }): JSX.Element {
   const [refused, setRefused] = useState(false);
   return (
     <LinkArea aria-label={HOME_COPY.learnersLink}>
@@ -148,15 +132,6 @@ export function LearnersLink(props: { link: string; phoneCode?: ReactNode }): JS
           <span aria-hidden="true">↗</span>
         </Open>
       </Strip>
-      {phoneCode ? (
-        <Phone>
-          {phoneCode}
-          <div>
-            <Label as="h3">{PHONE_COPY.title}</Label>
-            <p>{PHONE_COPY.how}</p>
-          </div>
-        </Phone>
-      ) : null}
       <div role="alert">
         {refused ? <Notice tone="warning">{linkNotCopied(link)}</Notice> : null}
       </div>

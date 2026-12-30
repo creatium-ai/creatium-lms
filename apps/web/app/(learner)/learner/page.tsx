@@ -3,9 +3,6 @@ import { ACTIVE_COURSE } from '../_courses/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { lastCourseOf } from '../_home/last-course';
 import { dueCourses } from '../_home/due-reminders';
-import { PhoneCode } from '../../_phone/Code';
-import { phoneHome } from '../../_phone/home';
-import { HomePhone } from '../_themes/_shared/HomePhone';
 import { HomeReminders } from '../_themes/_shared/HomeReminders';
 import { loadLearnerHome, loadOlderDue } from '../_home/load';
 import type { ApiResult } from '../../_api/call';
@@ -25,17 +22,6 @@ async function Reminders({ home }: { home: LearnerHome }) {
   const older = home.hasMore ? await loadOlderDue() : [];
   const reminders = dueCourses([...(home.courses ?? []), ...older], home.active);
   return reminders.length > 0 ? <HomeReminders courses={reminders} now={Date.now()} /> : null;
-}
-
-async function Phone() {
-  const address = await phoneHome();
-  return (
-    address && (
-      <HomePhone>
-        <PhoneCode address={address} />
-      </HomePhone>
-    )
-  );
 }
 
 /** The home stands without the numbers when they do not come. */
@@ -62,9 +48,6 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
       <Home home={withTotals(home.data, totals)} />
       <Suspense fallback={null}>
         <Reminders home={home.data} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <Phone />
       </Suspense>
       {courses === null ? null : <RememberEmpty screen="home" isEmpty={isEmpty} />}
     </>

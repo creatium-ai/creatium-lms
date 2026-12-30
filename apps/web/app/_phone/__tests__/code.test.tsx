@@ -8,7 +8,9 @@ const HOME = 'https://learn.example.org/example-school';
 
 it('draws the address of the company, square by square, with an empty edge', () => {
   render(<PhoneCode address={HOME} />);
-  const drawing = screen.getByRole('img', { name: 'Code that opens your LMS' });
+  const drawing = screen.getByRole('img', {
+    name: 'Code that opens learn.example.org/example-school',
+  });
   const { data, size } = encode(HOME, { ecc: 'M', border: 4 });
   const path = drawing.querySelector('path')?.getAttribute('d') ?? '';
   const squares = new Set(Array.from(path.matchAll(/M(\d+) (\d+)h/g), ([, x, y]) => `${x} ${y}`));

@@ -34,14 +34,6 @@ describe('the link for learners on Home', () => {
     expect(address.getAttribute('target')).toBe('_blank');
   });
 
-  it('has the code for a phone where there is one', () => {
-    const { rerender } = renderInTheme(<LearnersLink link={LINK} />);
-    expect(screen.queryByText('On your phone')).toBeNull();
-    rerender(<LearnersLink link={LINK} phoneCode={<svg role="img" />} />);
-    expect(screen.getByText('On your phone')).toBeTruthy();
-    expect(screen.getByRole('img')).toBeTruthy();
-  });
-
   it('keeps a long address and Copy together, before Open', () => {
     const link = LINK + 'a'.repeat(200);
     renderInTheme(<LearnersLink link={link} />);

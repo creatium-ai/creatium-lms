@@ -36,10 +36,18 @@ async function offerEmail(device: Device, admin: boolean) {
 
 const phoneCode = (address: string | null) => address && <PhoneCard address={address} />;
 
+const thisDevice = async () => classify((await headers()).get('user-agent') ?? '', 0);
+
+/** Nobody scans the screen of the phone they hold. */
+async function noDownload(id: string) {
+  const isPhone = (await thisDevice()) === 'phone';
+  return <NotConfigured>{isPhone ? null : phoneCode(await desktopHome(id))}</NotConfigured>;
+}
+
 export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
-    return admin ? <NotConfigured>{phoneCode(await desktopHome(id))}</NotConfigured> : notFound();
+    return admin ? noDownload(id) : notFound();
   }
   const brand = await loadBrand();
   if (brand.isUnread) {
@@ -49,8 +57,7 @@ export async function desktopPage(admin: boolean, id: string) {
     return notFound();
   }
   const address = await desktopHome(id);
-  const agent = (await headers()).get('user-agent') ?? '';
-  const initial = classify(agent, 0);
+  const initial = await thisDevice();
   const email = !('test' in files) && (await offerEmail(initial, admin));
   return (
     <Download

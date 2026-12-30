@@ -4,7 +4,8 @@ import { styled } from '@mui/material/styles';
 import { Notice } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
 import { useState, type CSSProperties, type JSX, type ReactNode } from 'react';
-import { ChangePicture } from '../_brand/ChangePicture';
+import { PhoneApp } from '../../_phone/PhoneApp';
+import { ChangePicture, onPicture } from '../_brand/ChangePicture';
 import { useSavePicture } from '../_brand/use-save-picture';
 import { HOME_COPY } from './home-copy';
 import { LearnersLink } from './LearnersLink';
@@ -77,7 +78,15 @@ const Corner = styled('div')(({ theme }) => ({
   position: 'absolute',
   top: 16,
   right: 16,
+  display: 'flex',
+  gap: 8,
   [theme.breakpoints.down('md')]: { top: 'auto', bottom: 14, right: 14 },
+}));
+
+/** Nobody scans the screen of the phone they hold. */
+const Phone = styled(PhoneApp)(({ theme }) => ({
+  ...onPicture(theme),
+  [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
 const Problem = styled('div')({ marginTop: 12 });
@@ -119,15 +128,14 @@ export function HomeBanner(props: HomeBannerProps): JSX.Element {
         <Greeting data-page-title="">{title}</Greeting>
         <Lead>{lead}</Lead>
         {action}
-        {canChange ? (
-          <Corner>
+        <Corner>
+          {props.phoneCode ? <Phone>{props.phoneCode}</Phone> : null}
+          {canChange ? (
             <ChangePicture label={HOME_COPY.changePicture} busy={busy} onFile={save} />
-          </Corner>
-        ) : null}
+          ) : null}
+        </Corner>
       </Band>
-      {props.learnersLink ? (
-        <LearnersLink link={props.learnersLink} phoneCode={props.phoneCode} />
-      ) : null}
+      {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
       <Problem role="alert" hidden={problem === null}>
         {problem === null ? null : <Notice tone="warning">{problem}</Notice>}
       </Problem>
