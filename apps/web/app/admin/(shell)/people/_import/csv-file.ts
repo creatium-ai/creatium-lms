@@ -1,5 +1,10 @@
-import { spreadsheetText, type ImportRow } from '@open-lms/contracts';
-import { REASONS } from '../_copy/import';
+import {
+  LEFT_OUT_COLUMNS,
+  spreadsheetText,
+  type ImportCheckResponse,
+  type ImportRow,
+} from '@open-lms/contracts';
+import { reasonText } from '../_copy/import';
 
 const NEEDS_QUOTES = /["\r\n,;\t]/;
 /** Tells Excel that the file is UTF-8. */
@@ -13,25 +18,31 @@ function cellOf(text: string): string {
 export const csvText = (rows: readonly (readonly string[])[]): string =>
   `${BYTE_ORDER_MARK}${rows.map((row) => row.map(cellOf).join(',')).join('\r\n')}\r\n`;
 
+export const refusedRows = ({ rows }: Pick<ImportCheckResponse, 'rows'>): ImportRow[] =>
+  rows.filter(({ outcome }) => outcome === 'refused');
+
+type Left = Pick<ImportCheckResponse, 'rows' | 'ownColumns'>;
+
 /**
  * The lines that were left out, as a file that can be fixed and imported as it is: the import
  * does not use the columns it does not know.
  */
-export const leftOutRows = (rows: readonly ImportRow[]): string[][] => [
-  ['line', 'reason', 'name', 'email', 'team', 'role'],
-  ...rows.map(({ line, reason, displayName, email, team, role }) => [
-    String(line),
-    reason ? REASONS[reason] : '',
-    displayName,
-    email,
-    team,
-    role,
+export const leftOutRows = (check: Left): string[][] => [
+  [...LEFT_OUT_COLUMNS, 'name', 'email', 'team', 'role', ...(check.ownColumns ?? [])],
+  ...refusedRows(check).map((row) => [
+    String(row.line),
+    reasonText(row),
+    row.displayName,
+    row.email,
+    row.team,
+    row.role,
+    ...(row.ownFields ?? []),
   ]),
 ];
 
 /** Whether a cell of these lines gets the mark that keeps a spreadsheet from running it. */
-export const hasMarks = (rows: readonly ImportRow[]): boolean =>
-  leftOutRows(rows).some((cells) => cells.some((cell) => spreadsheetText(cell) !== cell));
+export const hasMarks = (check: Left): boolean =>
+  leftOutRows(check).some((cells) => cells.some((cell) => spreadsheetText(cell) !== cell));
 
 /** Hands a file to the browser to save. */
 export function saveCsv(name: string, rows: readonly (readonly string[])[]): void {

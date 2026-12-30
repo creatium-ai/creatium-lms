@@ -88,14 +88,18 @@ describe('a course that plays a package', () => {
     const courseId = await seedCourse(t.db, org, EMPTY);
     const module = await seedModule(t.db, { organisationId: org, courseId });
     const itemId = await seedItem(t.db, module, 0, SCORM_ITEM);
-    const { storagePrefix } = await seedScormPackage(t.db, org, courseId, { target: { itemId } });
+    const lessonOrder = { identifier: 'B', rule: { id: 'A' } };
+    const { storagePrefix } = await seedScormPackage(t.db, org, courseId, {
+      target: { itemId },
+      lessonOrder,
+    });
     const copy = await copyOf(courseId);
     const [item] = await storedModules.itemsOf(t.db, copy.id);
     const packages = await t.db
       .select()
       .from(scormPackages)
       .where(eq(scormPackages.courseId, copy.id));
-    expect(packages).toMatchObject([{ itemId: item.id, storagePrefix }]);
+    expect(packages).toMatchObject([{ itemId: item.id, storagePrefix, lessonOrder }]);
   });
 });
 

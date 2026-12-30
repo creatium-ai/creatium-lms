@@ -2,36 +2,48 @@ import { type Database, deleteOldCourses, deleteOldItems } from '@open-lms/db';
 import { reasonOf } from './errors.js';
 import { type Log } from './http/request-context.js';
 
-interface CleanUp<T> {
-  /** What it removes: "deleted course". */
-  what: string;
-  /** Removes them one by one, and answers how many went. */
-  run: (db: Database, onFailed: (one: T, error: unknown) => void) => Promise<number>;
+/** Deletes the courses for good that were deleted a month ago. Never throws. */
+export async function sweepDeletedCourses(db: Database, log: Log) {
+  let failures = 0;
+  try {
+    const courses = await deleteOldCourses(db, (course, error) => {
+      failures += 1;
+      log({
+        level: 'error',
+        msg: 'deleted course not removed, it will be tried again',
+        ...course,
+        error: reasonOf(error),
+      });
+    });
+    if (courses > 0) {
+      log({ level: 'info', msg: 'deleted courses removed for good', courses });
+    }
+    return { succeeded: courses, failed: failures };
+  } catch (error) {
+    log({ level: 'error', msg: 'deleted course sweep failed', error: reasonOf(error) });
+    return { succeeded: 0, failed: failures + 1 };
+  }
 }
 
-/** Never throws, and logs no more than ids. */
-const sweepOld =
-  <T extends object>({ what, run }: CleanUp<T>) =>
-  async (db: Database, log: Log): Promise<void> => {
-    try {
-      const removed = await run(db, (one, error) =>
-        log({
-          level: 'error',
-          msg: `${what} not removed, it will be tried again`,
-          ...one,
-          error: reasonOf(error),
-        }),
-      );
-      if (removed > 0) {
-        log({ level: 'info', msg: `${what}s removed for good`, removed });
-      }
-    } catch (error) {
-      log({ level: 'error', msg: `${what} sweep failed`, error: reasonOf(error) });
+/** Deletes unstarted lessons whose restore window has ended. */
+export async function sweepRemovedLessons(db: Database, log: Log) {
+  let failures = 0;
+  try {
+    const removed = await deleteOldItems(db, (lesson, error) => {
+      failures += 1;
+      log({
+        level: 'error',
+        msg: 'removed lesson not removed, it will be tried again',
+        ...lesson,
+        error: reasonOf(error),
+      });
+    });
+    if (removed > 0) {
+      log({ level: 'info', msg: 'removed lessons removed for good', removed });
     }
-  };
-
-/** Deletes the courses for good that were deleted a month ago. */
-export const sweepDeletedCourses = sweepOld({ what: 'deleted course', run: deleteOldCourses });
-
-/** Deletes the lessons that were taken out of their course a month ago and nobody had started. */
-export const sweepRemovedLessons = sweepOld({ what: 'removed lesson', run: deleteOldItems });
+    return { succeeded: removed, failed: failures };
+  } catch (error) {
+    log({ level: 'error', msg: 'removed lesson sweep failed', error: reasonOf(error) });
+    return { succeeded: 0, failed: failures + 1 };
+  }
+}

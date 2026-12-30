@@ -5,7 +5,7 @@ import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { timeText } from '../raw.js';
-import { itemsWhere } from './packages.js';
+import { itemsWhere } from './room.js';
 import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';

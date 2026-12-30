@@ -1,3 +1,5 @@
+import { seenKey as assignKey } from '../../assign-file/assignments.js';
+import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, REMOVAL, type Things } from './things.js';
@@ -27,6 +29,9 @@ const DUE = { kind: 'none' };
 const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
+/** A course that the admin does not have yet. */
+const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -39,6 +44,10 @@ const TOOL = {
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
+const CREATIUM = '/admin/creatium';
+const notifications = '/admin/notifications';
+const notice = { title: 'Notice', message: 'Hello' };
+const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -59,6 +68,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/desktop-link': at(() => '/me/desktop-link'),
+  'POST /me/desktop-link': at(
+    () => '/me/desktop-link',
+    () => ({ admin: false }),
+  ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
@@ -84,10 +98,16 @@ const requests: Record<string, With | With[]> = {
     () => '/people',
     () => ({ email: 'new@example.test', displayName: 'New' }),
   ),
-  'PATCH /people/:id': at(
-    (a) => `/people/${a.person}`,
-    () => ({ displayName: 'New' }),
-  ),
+  'PATCH /people/:id': [
+    at(
+      (a) => `/people/${a.person}`,
+      () => ({ displayName: 'New' }),
+    ),
+    at(
+      (a) => `/people/${a.person}`,
+      (a) => ({ ownFields: [{ id: a.ownField, value: a.ownOption }] }),
+    ),
+  ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
   'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
@@ -142,6 +162,7 @@ const requests: Record<string, With | With[]> = {
     (a) => ({ role: 'manager', orgUnitId: a.unit }),
   ),
   'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /assessment-skills': at(() => '/assessment-skills'),
   'GET /skills': at(() => '/skills'),
   'POST /skills': at(
     () => '/skills',
@@ -150,6 +171,19 @@ const requests: Record<string, With | With[]> = {
   'PATCH /skills/:id': at(
     (a) => `/skills/${a.skill}`,
     () => ({ name: 'Presentation skills' }),
+  ),
+  'GET /job-roles/:id': at((a) => '/job-roles/' + a.jobRole),
+  'PUT /job-roles/:id/targets': at(
+    (a) => '/job-roles/' + a.jobRole + '/targets',
+    (a) => ({
+      expected: [{ skillId: a.skill, targetLevel: 3 }],
+      targets: [{ skillId: a.skill, targetLevel: 4 }],
+    }),
+  ),
+  'GET /people/:id/job-title': at((a) => '/people/' + a.person + '/job-title'),
+  'PUT /people/:id/job-title': at(
+    (a) => '/people/' + a.person + '/job-title',
+    (a) => ({ jobRoleId: a.jobRole, expectedJobRoleId: null }),
   ),
   'GET /job-roles': at(() => '/job-roles'),
   'POST /job-roles': at(
@@ -160,6 +194,22 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /own-fields': at(() => '/own-fields'),
+  'POST /own-fields': at(
+    () => '/own-fields',
+    () => ({ name: 'New field', kind: 'text' }),
+  ),
+  'PUT /own-fields/order': at(
+    () => '/own-fields/order',
+    (a) => ({ seenOrder: '0'.repeat(16), ids: [a.ownField] }),
+  ),
+  'PATCH /own-fields/:id': at(
+    (a) => `/own-fields/${a.ownField}`,
+    () => ({ revision: 0, name: 'Updated field' }),
+  ),
+  'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
+  'GET /own-fields/:id/use': at((a) => `/own-fields/${a.ownField}/use`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -225,6 +275,10 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),
   ),
+  'PUT /admin/desktop-app': at(
+    () => '/admin/desktop-app',
+    () => ({ visible: true }),
+  ),
   'PUT /admin/brand/theme': at(
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),
@@ -253,6 +307,10 @@ const requests: Record<string, With | With[]> = {
     () => `/courses/spreadsheet?send=${crypto.randomUUID()}&seen=${seenKey(COURSES, [])}`,
     () => COURSES,
     'text/csv',
+  ),
+  'POST /courses/drafts': at(
+    () => '/courses/drafts',
+    () => ({ title: 'New' }),
   ),
   'POST /courses': [
     at(
@@ -321,6 +379,21 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
+  'GET /courses/:courseId/preview/outline': at(
+    (a) => `/courses/${a.dividedCourse}/preview/outline`,
+  ),
+  'POST /courses/:courseId/preview/items/:itemId/open': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/page': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/video': at(
+    (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/captions/:language': at(
+    (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/captions/en`,
+  ),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,
@@ -334,6 +407,15 @@ const requests: Record<string, With | With[]> = {
       (a) => ({
         revision: 0,
         modules: [{ title: 'New', items: [{ libraryItemId: a.libraryItem }] }],
+      }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [
+          { title: 'New', items: [{ title: 'New', content: { kind: 'file', fileId: a.file } }] },
+        ],
       }),
     ),
     at(
@@ -385,6 +467,12 @@ const requests: Record<string, With | With[]> = {
     () => FILE,
     'application/zip',
   ),
+  'POST /lesson-files': at(
+    () => '/lesson-files?fileName=New.pdf',
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
+  'GET /lesson-files/:fileId/file': at((a) => `/lesson-files/${a.file}/file`),
   'GET /page-draft': at(() => '/page-draft'),
   'POST /page-draft': at(
     () => '/page-draft',
@@ -402,6 +490,14 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
   'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
+  'GET /lesson-pages/:pageId/versions': at((a) => `/lesson-pages/${a.page}/versions`),
+  'GET /lesson-pages/:pageId/versions/:versionId': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}`,
+  ),
+  'POST /lesson-pages/:pageId/versions/:versionId/restore': at(
+    (a) => `/lesson-pages/${a.page}/versions/${a.pageVersion}/restore`,
+    () => ({ revision: 1 }),
+  ),
   'PUT /lesson-pages/:pageId': [
     at(
       (a) => `/lesson-pages/${a.page}`,
@@ -419,10 +515,16 @@ const requests: Record<string, With | With[]> = {
   'GET /lesson-pictures/:pictureId': at((a) => `/lesson-pictures/${a.pagePicture}`),
 
   'GET /library-items': [at(() => '/library-items'), at(() => '/library-items?forCourse=true')],
-  'POST /library-items': at(
-    () => '/library-items',
-    () => NEW_ITEM,
-  ),
+  'POST /library-items': [
+    at(
+      () => '/library-items',
+      () => NEW_ITEM,
+    ),
+    at(
+      () => '/library-items',
+      (a) => ({ title: 'New', content: { kind: 'file', fileId: a.file } }),
+    ),
+  ],
   'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
   'PATCH /library-items/:libraryItemId': [
     at(
@@ -433,6 +535,10 @@ const requests: Record<string, With | With[]> = {
       (a) => `/library-items/${a.libraryItem}`,
       (a) => ({ content: { kind: 'page', pageId: a.page } }),
     ),
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      (a) => ({ content: { kind: 'file', fileId: a.file } }),
+    ),
   ],
   'POST /library-items/:libraryItemId/archive': at(
     (a) => `/library-items/${a.libraryItem}/archive`,
@@ -441,6 +547,18 @@ const requests: Record<string, With | With[]> = {
     (a) => `/library-items/${a.libraryItem}/restore`,
   ),
 
+  'POST /enrolments/spreadsheet/check': at(
+    () => '/enrolments/spreadsheet/check',
+    ASSIGNED,
+    'text/csv',
+  ),
+  // The key of a check that could use no line: right for a course or a person nobody knows, and
+  // refused for one's own.
+  'POST /enrolments/spreadsheet': at(
+    (a) => `/enrolments/spreadsheet?seen=${assignKey(ASSIGNED(a), NO_LINE, false)}`,
+    ASSIGNED,
+    'text/csv',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -549,6 +667,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/video-preview': at(
     (a) => `/me/courses/${a.playedCourse}/video-preview`,
   ),
+  'GET /me/courses/:courseId/items/:itemId/video-preview': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.videoItem}/video-preview`,
+  ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
@@ -559,6 +680,9 @@ const requests: Record<string, With | With[]> = {
   'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/file': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.fileItem}/file`,
+  ),
   'GET /me/courses/:courseId/items/:itemId/page': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
   ),
@@ -588,6 +712,14 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'POST /courses/:courseId/modules/:moduleId/video-uploads': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'POST /courses/:courseId/items/:itemId/video-uploads': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.videoItem}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
   ),
   'GET /courses/:courseId/video-uploads': at((a) => `/courses/${a.videoCourse}/video-uploads`),
@@ -666,17 +798,37 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/mcp': at(() => '/admin/mcp'),
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
-    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+    () => ({ enabled: false, chatgpt: false, claude: false, write: false, version: 1 }),
   ),
   'GET /admin/course-emails': at(() => '/admin/course-emails'),
   'PUT /admin/course-emails': at(
     () => '/admin/course-emails',
     () => ({ enabled: false }),
   ),
+  'GET /admin/notifications': at(() => notifications),
+  'POST /admin/notifications': [
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'team', id: a.unit } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'course', id: a.course } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+  ],
+  'DELETE /admin/notifications/:id': at((a) => notifications + '/' + a.scheduled),
+  'GET /me/notifications': at(() => inbox),
+  'GET /me/notifications/unopened': at(() => inbox + '/unopened'),
+  'PUT /me/notifications/:id/opened': at((a) => inbox + '/' + a.notification + '/opened'),
+  'PUT /me/notifications/opened': at(() => inbox + '/opened'),
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
@@ -690,6 +842,8 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
   'GET /lti-tools': at(() => '/lti-tools'),
+  'POST /lti-tools/:toolId/choices': at((a) => `/lti-tools/${a.ltiTool}/choices`),
+  'GET /lti-choices/:choiceId': at((a) => `/lti-choices/${a.ltiChoice}`),
   'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
   'PATCH /admin/lti/tools/:toolId': at(
     (a) => `/admin/lti/tools/${a.ltiTool}`,
@@ -709,6 +863,21 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
   'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/creatium': at(() => CREATIUM),
+  'PUT /admin/creatium': at(
+    () => CREATIUM,
+    () => ({ key: 'sk_live_made-up-0002' }),
+  ),
+  'DELETE /admin/creatium': at(() => CREATIUM),
+  'GET /creatium/courses': at(() => '/creatium/courses'),
+  'POST /creatium/courses': at(
+    () => '/creatium/courses',
+    () => ({ title: 'New', topic: 'Ladders', themeId: 't1' }),
+  ),
+  'POST /creatium/courses/remix': at(
+    () => '/creatium/courses/remix',
+    (a) => ({ courseId: a.course, title: 'New', changes: 'Shorter' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
@@ -765,6 +934,9 @@ export const leftOut: Record<string, string> = {
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
+  'POST /admin/creatium/check': 'calls Creatium with the key it is given',
+  'GET /creatium/cost': 'asks Creatium with the key of the caller’s organization',
+  'GET /creatium/options': 'asks Creatium with the key of the caller’s organization',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
   'POST /me/connectors/:provider/sync': 'calls the provider for the caller',

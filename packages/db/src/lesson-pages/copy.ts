@@ -1,7 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
+import { lessonPageVersions } from '../schema.js';
 import { holdPages } from './hold.js';
+import { finishVersion, pruneVersions } from './versions.js';
 
 /**
  * The same words under a new id. The pictures are the organisation's, so both show the same ones.
@@ -48,6 +50,26 @@ async function isPageTaken(
   return row.taken;
 }
 
+/** Both pages are held. Keep the words the item showed, even for a quick edit by the same writer. */
+export async function replacePage(
+  tx: Transaction,
+  itemId: string | null,
+  previous: string | null,
+  next?: string,
+) {
+  if (!previous || previous === next || (await isPageTaken(tx, previous, itemId))) {
+    return;
+  }
+  const old = eq(lessonPageVersions.pageId, previous);
+  if (!next) {
+    await tx.delete(lessonPageVersions).where(old);
+    return;
+  }
+  await finishVersion(tx, previous);
+  await tx.update(lessonPageVersions).set({ pageId: next }).where(old);
+  await pruneVersions(tx, next);
+}
+
 /** A page that a lesson or an item of the library is to have. `itemId` is null for a new one. */
 export interface PageWanted {
   pageId: string;
@@ -62,12 +84,10 @@ export interface PageWanted {
 export async function ownPages(
   tx: Transaction,
   wanted: readonly PageWanted[],
+  previous: readonly string[] = [],
 ): Promise<string[] | undefined> {
   // Someone else may be giving one of them to something right now: then this finds it taken.
-  const areThere = await holdPages(
-    tx,
-    wanted.map(({ pageId }) => pageId),
-  );
+  const areThere = await holdPages(tx, [...previous, ...wanted.map(({ pageId }) => pageId)]);
   if (!areThere) {
     return undefined;
   }

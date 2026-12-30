@@ -9,6 +9,7 @@ import { type Authenticate } from '../../http/route.js';
 import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
+import { NO_CREATIUM } from '../../modules/creatium/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -20,6 +21,7 @@ import {
   openUpload,
   seedThings,
   setApart,
+  storeFile,
   storeVideo,
   type Db,
   type Server,
@@ -110,6 +112,7 @@ export async function serverWith(
         readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
+    creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',
       box: secretBox(INSTALL_KEY),
@@ -225,6 +228,7 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
+  await storeFile(t.db, media, mine);
 
   /** Sends one request, reads what is asked of the rows after it, and undoes it. */
   async function undone<T>(server: Server, one: Ask, things: Things, after: (r: Reply) => T) {
@@ -253,6 +257,7 @@ export async function openTwoOrganisations(
   const theirs = await seedThings(t.db, theirOrg);
   await openUpload(t.db, media, theirs);
   await storeVideo(t.db, media, theirs);
+  await storeFile(t.db, media, theirs);
   await setApart(t.db, theirOrg);
   const tables = await organisationTables(t.db);
   await moveLast(t.db, tables, mineOrg);

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { videos } from '../schema.js';
-import { AT_REST, COMPLETING_LEASE, OPEN_STATES } from './uploads.js';
+import { AT_REST, COMPLETING_LEASE, OPEN_STATES } from './states.js';
 
 /**
  * Hands the open uploads of a course that is deleted, or given something else to open, to the sweep.

@@ -18,7 +18,11 @@ const { attempts, courseItems, courses } = schema;
 export const REMOVED_ITEM_DAYS = 30;
 
 const keptSince = daysAgo(REMOVED_ITEM_DAYS);
-export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}`;
+// Before media references were retained, hidden uploads could lose their only source.
+export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}
+  and (${courseItems.kind} <> 'file' or ${courseItems.fileId} is not null)
+  and (${courseItems.kind} <> 'video' or ${courseItems.videoId} is not null
+    or ${courseItems.contentUrl} is not null)`;
 
 const startedBy = (db: Database | Transaction) =>
   db.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id));

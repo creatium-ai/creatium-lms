@@ -34,6 +34,7 @@ const drive: ConnectorAppState = {
   savedAt: null,
   people: 0,
   lastSyncedAt: null,
+  refused: false,
 };
 const added = {
   uses: 'own',
@@ -80,6 +81,24 @@ describe('what the page shows', () => {
     expect(card('Google Drive').queryByRole('button', { name: /^Connect/ })).toBeNull();
     expect(card('Jira').getByRole('button', { name: 'Connect Jira' })).toBeTruthy();
     expect(card('Jira').queryByRole('button', { name: /^Actions/ })).toBeNull();
+  });
+
+  it.each<[string, Partial<ConnectorAppState>, boolean]>([
+    ['its own app', { ...added, refused: true }, true],
+    [
+      'the ready-made app',
+      { ...added, uses: 'ready_made', clientId: null, readyMade: true, refused: true },
+      false,
+    ],
+  ])('says so when the provider refuses %s', async (_, state, canFix) => {
+    answer(state, added);
+    await open();
+    const refusedOne = card('Google Drive');
+    expect(refusedOne.getByText('Not working')).toBeTruthy();
+    expect(refusedOne.queryByText('Open to learners')).toBeNull();
+    expect(refusedOne.queryByText('Check the secret') !== null).toBe(canFix);
+    expect(card('Jira').getByText('Open to learners')).toBeTruthy();
+    expect(card('Jira').queryByText('Check the secret')).toBeNull();
   });
 
   it('is named after its tab, and says the sources only read', async () => {
@@ -137,6 +156,53 @@ describe('connecting an app', () => {
     click('Save');
     expect((await screen.findByRole('alert')).textContent).toMatch(/without spaces/);
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
+  });
+
+  it.each([
+    ['client_id_too_long', 'Client ID'],
+    ['client_secret_too_long', 'Client secret'],
+  ] as const)('names the field when the action reports %s', async (kind, label) => {
+    answer(added);
+    vi.mocked(turnOnAction).mockResolvedValue({ kind });
+    await open();
+    choose('Google Drive', 'Edit');
+    click('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(`${label} is too long.`);
+  });
+
+  it('says that a refused app is tried again once it is saved', async () => {
+    answer({ ...added, refused: true });
+    vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    choose('Google Drive', 'Edit');
+    type('Client secret', 'word');
+    click('Save');
+    expect((await screen.findByRole('status')).textContent).toMatch(
+      /^Google Drive is saved\. It is/,
+    );
+  });
+
+  it('promises no new try when the refused app is replaced by another', async () => {
+    answer({ ...added, refused: true });
+    vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    choose('Google Drive', 'Edit');
+    type('Client ID', 'another');
+    type('Client secret', 'word');
+    click('Save');
+    expect((await screen.findByRole('status')).textContent).toBe('Google Drive is saved.');
+  });
+
+  it('warns while another client ID is typed that people have to connect again', async () => {
+    answer(added);
+    await open();
+    choose('Google Drive', 'Edit');
+    const warning = () => screen.queryByText(/everyone who is connected has to connect again/);
+    expect(warning()).toBeNull();
+    type('Client ID', 'another');
+    expect(warning()).toBeTruthy();
+    type('Client ID', ' client ');
+    expect(warning()).toBeNull();
   });
 
   it('says it may have been saved when no answer came back', async () => {

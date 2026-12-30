@@ -2,7 +2,14 @@ import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AttemptProgress, ErrorBody, MyCourse } from '@open-lms/contracts';
-import { deactivate, startedAgo, stored } from '@open-lms/db/testing';
+import {
+  deactivate,
+  openRealPostgres,
+  startedAgo,
+  stored,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
+import { POSTGRES_URL } from '../../../__tests__/at-once.js';
 import { errorHandler } from '../../../http/error-handler.js';
 import { silentLog } from '../../../http/request-context.js';
 import {
@@ -23,13 +30,47 @@ import { commitSession, openSession } from '../session.js';
 
 let w: PlayerWorld;
 beforeAll(async () => {
-  w = await openPlayerWorld();
+  const real = POSTGRES_URL ? await openRealPostgres(POSTGRES_URL, 'scorm_player') : undefined;
+  const on = real && { db: real.db as unknown as OpenTestDb['db'], close: real.close };
+  w = await openPlayerWorld(undefined, undefined, { on }).catch(async (error: unknown) => {
+    await real?.close();
+    throw error;
+  });
 });
-afterAll(() => w.close());
+afterAll(() => w?.close());
 
 const codeOf = (res: { body: unknown }) => ErrorBody.parse(res.body).error.code;
 const attemptOf = (played: Played) => stored.attempt(w.db, played.attemptId);
 const DONE = { 'cmi.core.lesson_status': 'completed', 'cmi.core.score.raw': '90' };
+
+async function progressReadback(
+  { courseId, learner }: Awaited<ReturnType<typeof playable>>,
+  played: Played,
+) {
+  const admin = await w.actor(['admin']);
+  return async (progress: number, completed: boolean) => {
+    const mine = await learner.call('get', `/me/courses/${courseId}`);
+    const report = await admin.call('get', `/progress/courses/${courseId}/learners`);
+    expect(mine.status).toBe(200);
+    expect(report.status).toBe(200);
+    expect(report.body.items).toHaveLength(1);
+    expect(report.body.items[0].userId).toBe(learner.id);
+    const row = await attemptOf(played);
+    expect(row.progress).toBe(progress);
+    if (completed) {
+      expect(row.completedAt).toBeInstanceOf(Date);
+    } else {
+      expect(row.completedAt).toBeNull();
+    }
+    for (const view of [mine.body, report.body.items[0]]) {
+      expect(view.attempt).toMatchObject({
+        attemptId: played.attemptId,
+        progress,
+        completedAt: row.completedAt?.toISOString() ?? null,
+      });
+    }
+  };
+}
 
 describe('launching a SCORM course', () => {
   it('counts opens and saves of both launches against the same attempt', async () => {
@@ -73,6 +114,7 @@ describe('launching a SCORM course', () => {
       stored: null,
       page: 1,
       finished: false,
+      mayRecord: false,
       maxStateBytes: 20_000,
     });
   });
@@ -150,14 +192,37 @@ describe('what the content saves', () => {
     expect(codeOf(await commit(w, played, 2, { 'cmi.core.score.raw': '10' }))).toBe('conflict');
   });
 
-  it('is refused beyond the limit on an attempt’s data, and what was saved stays', async () => {
-    const played = await play(await playable(w, packageZip([], manifest2004())));
-    await commit(w, played, 0, { 'cmi.location': 'p2', 'cmi.suspend_data': 'x'.repeat(20_000) });
-    const large = { 'cmi.suspend_data': 'x'.repeat(40_000) };
-    expect(codeOf(await commit(w, played, 2, large))).toBe('payload_too_large');
-    expect((await commit(w, played, 2, { 'cmi.location': 'p3' })).body.applied).toBe(3);
+  it('keeps learner and admin progress after refusing an oversized SCORM 2004 save', async () => {
+    const course = await playable(w, packageZip([], manifest2004()));
+    const played = await play(course);
+    const progress = await progressReadback(course, played);
+    const saved = {
+      'cmi.location': 'p2',
+      'cmi.suspend_data': 'x'.repeat(20_000),
+      'cmi.progress_measure': '0.5',
+    };
+    expect((await commit(w, played, 0, saved)).status).toBe(200);
+    await progress(0.5, false);
+
+    // A completion value in the same save must not escape a data-size refusal.
+    const large = { 'cmi.progress_measure': '0.95', 'cmi.suspend_data': 'x'.repeat(40_000) };
+    const refused = await commit(w, played, 3, large, 'finish');
+    expect(refused.status).toBe(413);
+    expect(codeOf(refused)).toBe('payload_too_large');
+    await progress(0.5, false);
+    expect((await commit(w, played, 3, { 'cmi.location': 'p3' })).body.applied).toBe(4);
     const { stored: kept } = (await sessionOf(w, played)).body as { stored: object };
     expect(kept).toMatchObject({ location: 'p3', suspendData: 'x'.repeat(20_000) });
+
+    const resumed = await play(course);
+    expect(resumed.attemptId).toBe(played.attemptId);
+    expect((await sessionOf(w, resumed)).body.stored).toMatchObject({
+      suspendData: 'x'.repeat(20_000),
+    });
+    expect((await commit(w, resumed, 0, { 'cmi.progress_measure': '0.95' }, 'finish')).status).toBe(
+      200,
+    );
+    await progress(1, true);
   });
 
   it('is refused as a whole when it is not a commit', async () => {
@@ -187,6 +252,52 @@ describe('a player that may not go on', () => {
     await w.author.call('post', `/courses/${course.courseId}/unpublish`);
     expect(codeOf(await commit(w, played, 0, DONE))).toBe('course_not_published');
     expect((await request(w.content).get(`${played.path}f/index.html`)).status).toBe(404);
+  });
+
+  it('keeps the completed SCORM result after republishing and reopening', async () => {
+    const course = await playable(w);
+    const { courseId, learner } = course;
+    const admin = await w.actor(['admin']);
+    const first = await play(course);
+    const change = (action: 'unpublish' | 'publish') =>
+      w.author.call('post', `/courses/${courseId}/${action}`);
+    const reports = async () => {
+      const replies = await Promise.all([
+        admin.call('get', `/progress/courses/${courseId}/learners`),
+        admin.call('get', `/progress/people/${learner.id}/courses`),
+      ]);
+      return replies.map((reply) => {
+        expect(reply.status).toBe(200);
+        expect(reply.body.items).toHaveLength(1);
+        const { completedAt, scores } = reply.body.items[0];
+        return { completedAt, scores };
+      });
+    };
+
+    expect((await sessionOf(w, first)).status).toBe(200);
+    expect((await commit(w, first, 0, DONE, 'finish')).status).toBe(200);
+    const before = await attemptOf(first);
+    expect(before.completedAt).toBeInstanceOf(Date);
+    const completedAt = before.completedAt?.toISOString();
+    const original = await reports();
+    const result = { completedAt, scores: [{ raw: 90, final: true }] };
+    expect(original).toMatchObject([result, result]);
+
+    expect((await change('unpublish')).status).toBe(200);
+    expect(codeOf(await commit(w, first, 0, DONE, 'finish'))).toBe('course_not_published');
+    expect(await attemptOf(first)).toEqual(before);
+    expect((await change('publish')).status).toBe(200);
+
+    const reopened = await play(course);
+    expect(reopened.attemptId).toBe(first.attemptId);
+    expect((await sessionOf(w, reopened)).status).toBe(200);
+    const mine = await learner.call('get', `/me/courses/${courseId}`);
+    expect(mine.status).toBe(200);
+    expect(MyCourse.parse(mine.body)).toMatchObject({
+      state: 'completed',
+      attempt: { attemptId: first.attemptId, progress: 1, completedAt },
+    });
+    expect(await reports()).toEqual(original);
   });
 
   it('stops when the person leaves', async () => {

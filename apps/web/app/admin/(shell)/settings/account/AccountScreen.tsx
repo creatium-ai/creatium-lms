@@ -5,7 +5,6 @@ import { useRef, useState, type JSX, type ReactNode, type RefObject } from 'reac
 import { useCleanAddress } from '../../../_list/paging';
 import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
-import { AdminIcon } from '../../../_ui/AdminIcon';
 import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
 import { Rows } from '../../../_ui/settings-styles';
 import type { ShellEntry } from '../../../_ui/shell-model';
@@ -45,7 +44,7 @@ function TwoStep(
   const { twoStep, turnOnHref, buttons, onAsk } = props;
   const state = twoStep.asked === false ? C.notAsked : stateOf(twoStep.on, C.on, C.off);
   return (
-    <Setting icon={<AdminIcon name="lock" size={22} />} name={C.twoStep} state={state}>
+    <Setting name={C.twoStep} state={state}>
       {twoStep.on && twoStep.canTurnOff ? (
         <TouchButton ref={buttons.off} variant="secondary" onClick={() => onAsk('off')}>
           {C.turnOff}
@@ -70,11 +69,7 @@ function Settings(props: SettingsProps): JSX.Element {
   const { password, twoStep } = signIn;
   return (
     <Rows component="ul">
-      <Setting
-        icon={<AdminIcon name="key" size={22} />}
-        name={C.password}
-        state={stateOf(password.set, C.set, C.notSet)}
-      >
+      <Setting name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
         {password.canChange ? (
           <TouchButton
             ref={buttons.password}

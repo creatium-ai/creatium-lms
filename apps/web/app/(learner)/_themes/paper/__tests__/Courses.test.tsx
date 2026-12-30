@@ -94,7 +94,7 @@ describe('My courses', () => {
     showDone();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 
@@ -235,6 +235,32 @@ describe('Show more courses', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
 
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      expect(titles()).toEqual(['First']);
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
+
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });
     show(list([course(1, 'First')], 'cursor-2'));
@@ -300,6 +326,34 @@ describe('Show more courses', () => {
     await waitFor(() => expect(titles()).toEqual(['First', SECOND]));
     expect(screen.queryByText('More courses could not load.')).toBeNull();
   });
+
+  it.each([false, true])(
+    'keeps keyboard focus when the last page adds no rows after retry (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      refuse('internal', 500);
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      fireEvent.click(more());
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      retry.focus();
+      fireEvent.click(retry);
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
 
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],

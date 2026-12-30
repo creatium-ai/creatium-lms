@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { lessonFiles } from './lesson-files.js';
 import { lessonPages } from './lesson-pages.js';
 import { ltiTools } from './lti-tools.js';
 
@@ -7,7 +8,7 @@ import { ltiTools } from './lti-tools.js';
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
 export const LINK_OPENINGS = ['tab', 'frame'] as const;
 
-/** Only a link that is an item has these. Without an activity it is a web page. */
+/** A tool may be an assessment. A link without an activity is a web page. */
 export const linkShownColumns = () => ({
   activity: text('activity', { enum: LINK_ACTIVITIES }),
   openIn: text('open_in', { enum: LINK_OPENINGS }).notNull().default('tab'),
@@ -25,9 +26,22 @@ type ContentColumns = Record<
   | 'activity'
   | 'openIn'
   | 'mayRecord'
-  | 'pageId',
+  | 'pageId'
+  | 'fileId',
   AnyPgColumn
->;
+> & {
+  /** Only an item of a course has one: its uploaded video. */
+  videoId?: AnyPgColumn;
+  /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
+  removedAt?: AnyPgColumn;
+};
+
+/** A video plays an address or an uploaded file, never both. A removed one may have neither. */
+const videoSource = ({ contentUrl, videoId, removedAt }: ContentColumns) =>
+  videoId && removedAt
+    ? sql`(${contentUrl} is null or ${videoId} is null)
+      and (${contentUrl} is not null or ${videoId} is not null or ${removedAt} is not null)`
+    : sql`${contentUrl} is not null`;
 
 /** What is written in an item belongs to the same organisation. It is kept while an item names it. */
 const pageOfOrganisation = (table: string, t: Record<'pageId' | 'organisationId', AnyPgColumn>) => [
@@ -40,6 +54,25 @@ const pageOfOrganisation = (table: string, t: Record<'pageId' | 'organisationId'
     .on(t.pageId)
     .where(sql`${t.pageId} is not null`),
 ];
+
+/** An uploaded file belongs to the same organisation. It is kept while an item names it. */
+const fileOfOrganisation = (table: string, t: Record<'fileId' | 'organisationId', AnyPgColumn>) => [
+  foreignKey({
+    name: `${table}_file_organisation_fk`,
+    columns: [t.fileId, t.organisationId],
+    foreignColumns: [lessonFiles.id, lessonFiles.organisationId],
+  }),
+  index(`${table}_file`)
+    .on(t.fileId)
+    .where(sql`${t.fileId} is not null`),
+];
+
+/** A removed item has let go of its file. */
+const fileFitsKind = ({ kind, fileId, removedAt }: ContentColumns) =>
+  removedAt
+    ? sql`(${fileId} is null or ${kind} = 'file')
+      and (${fileId} is not null or ${kind} <> 'file' or ${removedAt} is not null)`
+    : sql`(${fileId} is not null) = (${kind} = 'file')`;
 
 /** The tool an item opens is of the same organisation, and no other kind of item names one. */
 const toolOfOrganisation = (
@@ -60,8 +93,12 @@ const toolOfOrganisation = (
 /** What an item names besides an address. */
 export const namedByItem = (
   table: string,
-  t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
-) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
+  t: Record<'kind' | 'pageId' | 'fileId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
+) => [
+  ...pageOfOrganisation(table, t),
+  ...fileOfOrganisation(table, t),
+  ...toolOfOrganisation(table, t),
+];
 
 /** A written page is required for a page lesson and optional around a SCORM package. */
 const pageFitsKind = (table: string, t: ContentColumns) =>
@@ -78,7 +115,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     sql`(${t.kind} = 'link' and ${t.completionRule} in ('on_open', 'on_confirm')
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'video' and ${t.completionRule} = 'watched_share'
-      and ${t.contentUrl} is not null and ${t.completionPercent} is not null and ${t.completionPercent} between 1 and 100)
+      and ${videoSource(t)} and ${t.completionPercent} is not null and ${t.completionPercent} between 1 and 100)
     or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
@@ -86,17 +123,19 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
+    or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
   pageFitsKind(table, t),
+  check(`${table}_file_fits_kind`, fileFitsKind(t)),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,
   ),
   check(
     `${table}_activity_fits_kind`,
-    sql`${t.activity} is null or (${t.kind} = 'link'
+    sql`${t.activity} is null or (${t.kind} = 'lti' and ${t.activity} = 'assessment')
+      or (${t.kind} = 'link'
       and ${t.activity} in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))`,
   ),
   check(

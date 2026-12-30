@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
+import { addCourseSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
@@ -7,7 +8,8 @@ import { NO_CONTENT } from '../content-values.js';
 import { type ModulePlan } from './plan.js';
 import { type ReadItem } from './read.js';
 
-const { cmi5Packages, courseItems, courseModules, courses, scormPackages } = schema;
+const { assessmentSkills, cmi5Packages, courseItems, courseModules, courses, scormPackages } =
+  schema;
 
 type Owner = Pick<CourseRow, 'id' | 'organisationId'>;
 
@@ -21,15 +23,19 @@ const CONTENT = [
   courseItems.durationSeconds,
   courseItems.launchTargetId,
   courseItems.ltiToolId,
+  courseItems.ltiParams,
   courseItems.activity,
   courseItems.openIn,
   courseItems.mayRecord,
   courseItems.pageId,
+  courseItems.fileId,
+  courseItems.videoId,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
 // an item that was not saved yet, so the count does not depend on when it was changed.
-const stillCopied = sql`case
+const stillCopied = (changed: string[]) => sql`case
+  when ${inArray(courseItems.id, changed)} then null
   when (${sql.join(CONTENT, sql`, `)})
     is not distinct from (${sql.join(CONTENT.map(sent), sql`, `)})
   then ${courseItems.libraryItemId}
@@ -88,7 +94,12 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
   }
   await tx
     .insert(courseItems)
-    .values(rows.map((row) => ({ ...row, ...ownedBy(course) })))
+    .values(
+      rows.map(({ skillIds: _ids, skillsChanged: _changed, ...row }) => ({
+        ...row,
+        ...ownedBy(course),
+      })),
+    )
     .onConflictDoUpdate({
       target: courseItems.id,
       set: {
@@ -103,11 +114,14 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         durationSeconds: sent(courseItems.durationSeconds),
         launchTargetId: sent(courseItems.launchTargetId),
         ltiToolId: sent(courseItems.ltiToolId),
+        ltiParams: sent(courseItems.ltiParams),
         activity: sent(courseItems.activity),
         openIn: sent(courseItems.openIn),
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
-        libraryItemId: stillCopied,
+        fileId: sent(courseItems.fileId),
+        videoId: sent(courseItems.videoId),
+        libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },
     });
@@ -132,6 +146,14 @@ async function removeItems(
 export async function writePlan(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
   await writeModules(tx, course, plan);
   await writeItems(tx, course, plan);
+  const { added } = plan.items;
+  const changed = plan.items.changed.filter((item) => item.skillsChanged);
+  // A soft removal keeps its skill links for restore; hard deletion cascades.
+  const replaced = changed.map(({ id }) => id);
+  if (replaced.length) {
+    await tx.delete(assessmentSkills).where(inArray(assessmentSkills.courseItemId, replaced));
+  }
+  await addCourseSkills(tx, course.organisationId, [...changed, ...added]);
   await removeItems(tx, course, plan.items.removed);
   const { removed } = plan.modules;
   if (removed.length > 0) {

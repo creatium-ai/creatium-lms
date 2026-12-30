@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createPublicKey } from 'node:crypto';
 import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -27,7 +28,7 @@ const INPUT = {
   loginUrl: 'https://tool.example.org/login',
   redirectUris: ['https://tool.example.org/launch'],
   targetLinkUri: 'https://tool.example.org/launch',
-  key: { kind: 'public_key', key: PASTED_KEY },
+  key: { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: PASTED_KEY, e: 'AQAB' }) },
 };
 const ok = <T>(data: T) => ({ ok: true, data });
 const no = (kind: string, more: object = {}) => ({ ok: false, kind, ...more });
@@ -44,6 +45,20 @@ beforeEach(() => {
 });
 
 describe('adding a tool', () => {
+  it('reports a removed tool when a retry finds it gone', async () => {
+    api.createLtiTool.mockResolvedValue(no('conflict'));
+    expect(await addTool({ ...INPUT, addKey: TOOL_ID })).toEqual(refused('gone'));
+  });
+
+  it('warns when another pasted key is on the tool after a lost answer', async () => {
+    api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+    const key = { kind: 'public_key', key: JSON.stringify({ kty: 'RSA', n: 'other', e: 'AQAB' }) };
+    expect(await addTool({ ...INPUT, key, addKey: TOOL_ID })).toMatchObject({
+      kind: 'moved',
+      isOtherKey: true,
+    });
+  });
+
   it('gives the tool back with our addresses, and without the key that was pasted', async () => {
     api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
     const result = await addTool(INPUT);
@@ -52,6 +67,32 @@ describe('adding a tool', () => {
     expect(api.createLtiTool).toHaveBeenCalledWith({ ...INPUT, custom: {}, allowedFields: [] });
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
+
+  it.each(['single line', 'indented', 'blank lines'])(
+    'recognizes the same SPKI key with %s',
+    async (layout) => {
+      const exported = createPublicKey({
+        key: JSON.parse(INPUT.key.key),
+        format: 'jwk',
+      })
+        .export({ format: 'pem', type: 'spki' })
+        .toString();
+      const lines = exported.trim().split('\n');
+      const body = lines.slice(1, -1);
+      const pem =
+        layout === 'single line'
+          ? lines.join('')
+          : [
+              lines[0],
+              ...body.map((line) => (layout === 'indented' ? `  ${line}` : `${line}\n`)),
+              lines.at(-1),
+            ].join('\n');
+      api.createLtiTool.mockResolvedValue(ok(aPastedTool()));
+      expect(await addTool({ ...INPUT, key: { ...INPUT.key, key: pem }, addKey: TOOL_ID })).toEqual(
+        { kind: 'added', tool: aTool({ keyUrl: null }) },
+      );
+    },
+  );
 
   it('logs the id only', async () => {
     api.createLtiTool.mockResolvedValue(ok(anLtiTool()));
@@ -134,7 +175,9 @@ describe('two admins who change what a tool is told', () => {
     );
     api.changeLtiTool.mockImplementation(
       (_id: string, { allowedFields: next, was }: Required<LtiToolChange>) => {
-        const isKnown = [was.allowedFields, next].map(plain).includes(plain(stored.allowedFields));
+        const isKnown = [was.allowedFields ?? [], next]
+          .map(plain)
+          .includes(plain(stored.allowedFields));
         if (!isKnown) {
           return Promise.resolve(no('conflict', { paths: ['allowedFields'] }));
         }
@@ -168,6 +211,39 @@ describe('two admins who change what a tool is told', () => {
     api.changeLtiTool.mockResolvedValue(no('unavailable', { reason: 'network' }));
     expect(await save([])).toEqual(refused('unreachable'));
     expect(api.changeLtiTool).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lines that someone else saved first', () => {
+  const change = { custom: { level: 'two' }, was: { custom: {} } };
+  const clash = no('conflict', { paths: ['custom'] });
+
+  it('gives the tool as it is now', async () => {
+    api.changeLtiTool.mockResolvedValue(clash);
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ name: 'Theirs' })] }));
+    expect(await changeTool(TOOL_ID, change, [])).toEqual({
+      kind: 'meanwhile',
+      now: aTool({ name: 'Theirs' }),
+    });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, change);
+    expect(JSON.stringify(info.mock.calls)).not.toContain('level');
+  });
+
+  it('says that it could not be read', async () => {
+    api.changeLtiTool.mockResolvedValue(clash);
+    api.fetchLtiTools.mockResolvedValue(no('unavailable', { reason: 'network' }));
+    expect(await changeTool(TOOL_ID, change, [])).toEqual({ kind: 'meanwhile', now: null });
+  });
+
+  it('keeps what was seen of the lines when the personal fields are sent too', async () => {
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ allowedFields: [] })] }));
+    api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
+    await changeTool(TOOL_ID, { ...change, allowedFields: ['name'] }, []);
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, {
+      ...change,
+      allowedFields: ['name'],
+      was: { custom: {}, allowedFields: [] },
+    });
   });
 });
 

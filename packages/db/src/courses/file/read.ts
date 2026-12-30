@@ -7,8 +7,6 @@ import {
   lessonPages,
   lessonPictures,
   scormPackageFiles,
-  videoCaptions,
-  videos,
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type Cmi5PackageRow } from '../cmi5/packages.js';
@@ -23,6 +21,8 @@ import {
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { type ScormPackageRow } from '../scorm/packages.js';
+import { type FileOfLesson, lessonFilesOf } from './lesson-files.js';
+import { type FileOfVideo, videosOf } from './videos.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
 export interface StoredFiles {
@@ -40,16 +40,7 @@ export interface PlayedPackage {
   /** What the manifest says of this lesson of a SCORM package. A cmi5 package has only one. */
   launchHref: string | null;
   settings: Record<string, unknown> | null;
-}
-
-export interface FileOfVideo {
-  id: string;
-  storageKey: string;
-  fileName: string;
-  byteSize: number;
-  contentType: 'video/mp4' | 'video/webm';
-  /** The languages of its captions, and the bytes of each. */
-  captions: { language: string; bytes: number }[];
+  manifestId?: string;
 }
 
 /** All an author put in a course, less the words, pictures and files, which are read one by one. */
@@ -59,7 +50,10 @@ export interface CourseContents {
   items: CourseItemRow[];
   played: PlayedPackage[];
   uploads: StoredFiles[];
-  video?: FileOfVideo;
+  /** Each uploaded video once, in the order of the lessons. Several can play it. */
+  videos: FileOfVideo[];
+  /** Each PDF, Word file and slide deck once, in the order of the lessons. */
+  lessonFiles: FileOfLesson[];
   /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
   written: { pages: number; pictures: number; bytes: number };
 }
@@ -102,27 +96,19 @@ async function packagesIn(
     take(row);
     const { id, storagePrefix, title } = row;
     const { launchHref, settings } = kind === 'scorm' ? row : { launchHref: null, settings: null };
-    played.push({ itemId, storagePrefix, title, launchHref, settings });
+    played.push({
+      itemId,
+      storagePrefix,
+      title,
+      launchHref,
+      settings,
+      ...(row.lessonOrder && { manifestId: row.lessonOrder.identifier }),
+    });
     if (!uploads.has(storagePrefix)) {
       uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
     }
   }
   return { played, uploads: [...uploads.values()] };
-}
-
-async function videoOf(tx: Transaction, videoId: string): Promise<FileOfVideo | undefined> {
-  const [video] = await tx.select().from(videos).where(eq(videos.id, videoId));
-  if (!video?.contentType) {
-    return undefined;
-  }
-  const { language } = videoCaptions;
-  const captions = await tx
-    .select({ language, bytes: sql<number>`octet_length(${videoCaptions.vtt})`.mapWith(Number) })
-    .from(videoCaptions)
-    .where(eq(videoCaptions.videoId, videoId))
-    .orderBy(asc(language));
-  const { id, storageKey, fileName, byteSize, contentType } = video;
-  return { id, storageKey, fileName, byteSize, contentType, captions };
 }
 
 const bytesOf = sql<number>`coalesce(sum(octet_length(bytes)), 0)`.mapWith(Number);
@@ -188,7 +174,8 @@ export const readCourseContents = (
       modules,
       items,
       ...(await packagesIn(tx, course, items, take)),
-      video: course.videoId === null ? undefined : await videoOf(tx, course.videoId),
+      videos: await videosOf(tx, [course, ...items]),
+      lessonFiles: await lessonFilesOf(tx, organisationId, items),
       written: await writtenIn(tx, course, items),
     };
     check(contents);

@@ -24,6 +24,7 @@ export const ACTION_GROUPS = {
   courses: startingWith('course.', 'video_upload.'),
   library: startingWith('library_item.'),
   captions: startingWith('video_captions.'),
+  files: startingWith('lesson_file.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
   enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),
@@ -31,10 +32,11 @@ export const ACTION_GROUPS = {
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
-  organisation: startingWith('organisation.', 'skill.'),
+  organisation: startingWith('organisation.', 'skill.', 'own_field.'),
+  notifications: startingWith('notification.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
-  ai: startingWith('context_policy.', 'ai_provider.'),
+  ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;
 export const GROUP_KEYS = [
@@ -45,6 +47,7 @@ export const GROUP_KEYS = [
   'courses',
   'library',
   'captions',
+  'files',
   'enrolment',
   'directory',
   'coach',
@@ -52,6 +55,7 @@ export const GROUP_KEYS = [
   'connectors',
   'tools',
   'organisation',
+  'notifications',
   'email',
   'mcp',
   'ai',
@@ -65,6 +69,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   courses: 'Courses',
   library: 'Library',
   captions: 'Video captions',
+  files: 'Files for lessons',
   enrolment: 'Enrollment',
   directory: 'Directory connections',
   coach: 'AI coach',
@@ -72,6 +77,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   connectors: 'Connectors',
   tools: 'Outside tools',
   organisation: 'Organization',
+  notifications: 'Notifications',
   email: 'Email',
   mcp: 'Claude and ChatGPT',
   ai: 'AI and data',

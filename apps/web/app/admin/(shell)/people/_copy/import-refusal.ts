@@ -1,6 +1,7 @@
 import {
   companyLimitMessage,
   IMPORT_CHANGED_SINCE,
+  IMPORT_FIELDS_CHANGED,
   IMPORT_LIMITS,
   type ImportFileProblem,
 } from '@open-lms/contracts';
@@ -42,18 +43,34 @@ const ANSWERS: Readonly<Record<string, string>> = {
 export const UNKNOWN = 'Something went wrong on our side. Try again in a moment.';
 const CHANGED_SINCE =
   'Someone in this file was changed after the check, so nothing was added or changed. Check the file again to see what it would do now.';
+const FIELDS_CHANGED =
+  'One of your own fields that this file fills was added, renamed or deleted after the check, so nothing was added or changed. Check the file again to see what it would do now.';
+/** Closed quotes come in pairs, so the one left over can also be the fault of one before it. */
+const openQuote = (line: number): string =>
+  `A quote that opens on line ${number(line)} is never closed. Fix that line, or a quote above it, then choose the file again.`;
 export const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
   Object.hasOwn(texts, code) ? texts[code] : undefined;
+
+/** What is wrong with the file as a whole, and on which line when that is known. */
+export const problemText = (
+  texts: Readonly<Record<string, string>>,
+  { problems, line }: { problems: readonly string[]; line?: number },
+): string | undefined =>
+  line && problems.includes('file.quotes')
+    ? openQuote(line)
+    : problems.map((problem) => known(texts, problem)).find(Boolean);
 
 /** Why a file was not checked or imported, in words of our own. */
 export function refusalText({
   code,
   problems,
+  line,
   limit,
   refused,
 }: {
   code: string;
   problems: readonly string[];
+  line?: number;
   limit?: number;
   refused?: number;
 }): string {
@@ -63,6 +80,8 @@ export function refusalText({
   if (problems.includes(IMPORT_CHANGED_SINCE)) {
     return CHANGED_SINCE;
   }
-  const named = problems.map((problem) => known(FILE_PROBLEMS, problem)).find(Boolean);
-  return named ?? known(ANSWERS, code) ?? UNKNOWN;
+  if (problems.includes(IMPORT_FIELDS_CHANGED)) {
+    return FIELDS_CHANGED;
+  }
+  return problemText(FILE_PROBLEMS, { problems, line }) ?? known(ANSWERS, code) ?? UNKNOWN;
 }

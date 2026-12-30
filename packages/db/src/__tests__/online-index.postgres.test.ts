@@ -11,7 +11,7 @@ import { migrationsUpTo, removeMigrationFolders } from './migrations-up-to.js';
 import { openRealPostgres } from './real-postgres.js';
 
 const url = process.env.TEST_POSTGRES_URL;
-const PREVIOUS = '0091_brand_icons';
+const PREVIOUS = '0112_mail_retry_delivery';
 const INDEX = 'public.course_items_removed';
 const WRITER_LOCK = 'lock table public.course_items in row exclusive mode';
 const CREATE_INDEX = 'create index concurrently course_items_removed on public.course_items';

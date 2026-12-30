@@ -9,6 +9,7 @@ import {
 import { type Principal } from '../auth/principal.js';
 import { shownPeople } from '../invites/shown.js';
 import { learningFor } from './learning.js';
+import { ownFieldsOf } from './own-fields.js';
 
 interface Reader {
   principal: Principal;
@@ -26,7 +27,7 @@ async function teamsFor(
   return (id) => teams.get(id) ?? { items: [], total: 0 };
 }
 
-/** One person with how they are doing and their teams, as far as the caller may know of them. */
+/** One person with how they are doing, their teams and the company's own fields, as far as the caller may know. */
 export async function onePerson(
   db: Database,
   { principal, scope }: Reader,
@@ -35,7 +36,12 @@ export async function onePerson(
   const [person] = await shownPeople(db, principal.organisationId, [record]);
   const learningBy = await learningFor(db, principal, [record.id]);
   const teamsBy = await teamsFor(db, scope, [record.id]);
-  return { ...person, learning: learningBy(record.id), teams: teamsBy(record.id) };
+  return {
+    ...person,
+    learning: learningBy(record.id),
+    teams: teamsBy(record.id),
+    ...(await ownFieldsOf(db, principal, record.id)),
+  };
 }
 
 /** A page of people with their teams, roles over teams and learning: one read for each, however many people. */

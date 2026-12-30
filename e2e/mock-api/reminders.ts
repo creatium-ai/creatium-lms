@@ -7,17 +7,18 @@ const pattern = /^\/admin\/reminders$/;
 const access = 'platform.manage';
 
 const view = ({ mail, reminders }: State): Reminders => ({
-  ...(reminders ?? { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] }),
+  ...(reminders ?? { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] }),
   problem: mail === 'not_configured' ? 'no_email' : null,
   notSent: 0,
   unsure: 0,
 });
 
 /** The API keeps the days in the order in which they come. */
-const inOrder = ({ enabled, daysBefore, daysAfter }: ReminderSettings): ReminderSettings => ({
-  enabled,
-  daysBefore: [...daysBefore].sort((one, other) => other - one),
-  daysAfter: [...daysAfter].sort((one, other) => one - other),
+const inOrder = (now: ReminderSettings): ReminderSettings => ({
+  enabled: now.enabled,
+  managers: now.managers,
+  daysBefore: [...now.daysBefore].sort((one, other) => other - one),
+  daysAfter: [...now.daysAfter].sort((one, other) => one - other),
 });
 
 function change({ body, state }: Call): Answer {
@@ -25,15 +26,19 @@ function change({ body, state }: Call): Answer {
   if (!input.success) {
     return failure('validation_failed');
   }
-  if (input.data.enabled && state.mail === 'not_configured') {
-    return failure('conflict', [{ path: 'problem', message: 'no_email' }]);
-  }
   const { was, ...wanted } = input.data;
   const to = inOrder(wanted);
   const stands = inOrder(view(state));
   // Asking for what is there already is no conflict, as when a lost answer is sent again.
-  if (was && !isDeepStrictEqual(to, stands) && !isDeepStrictEqual(inOrder(was), stands)) {
+  if (isDeepStrictEqual(to, stands)) {
+    return { status: 200, body: view(state) };
+  }
+  if (was && !isDeepStrictEqual(inOrder(was), stands)) {
     return failure('conflict', [{ path: 'was', message: 'changed' }]);
+  }
+  const stoppingManagers = isDeepStrictEqual(to, { ...stands, managers: false });
+  if (to.enabled && !stoppingManagers && state.mail === 'not_configured') {
+    return failure('conflict', [{ path: 'problem', message: 'no_email' }]);
   }
   state.reminders = to;
   return { status: 200, body: view(state) };

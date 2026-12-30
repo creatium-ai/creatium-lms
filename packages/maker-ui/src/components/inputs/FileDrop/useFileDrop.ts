@@ -6,7 +6,14 @@ import type { FileDropProps } from './FileDrop.types';
 
 type Options = Pick<
   FileDropProps,
-  'value' | 'defaultValue' | 'onChange' | 'accept' | 'maxBytes' | 'messages' | 'disabled'
+  | 'value'
+  | 'defaultValue'
+  | 'onChange'
+  | 'onReject'
+  | 'accept'
+  | 'maxBytes'
+  | 'messages'
+  | 'disabled'
 >;
 
 function useDragState(disabled: boolean, onFiles: (files: FileList | null) => void) {
@@ -37,19 +44,15 @@ export function useFileDrop({
   value,
   defaultValue = null,
   onChange,
-  accept,
-  maxBytes,
-  messages,
+  onReject,
   disabled = false,
+  messages,
+  ...rules
 }: Options) {
-  const [file, setFile] = useControllableState<File | null>({
-    value,
-    defaultValue,
-    onChange,
-  });
+  const [file, setFile] = useControllableState<File | null>({ value, defaultValue, onChange });
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const limits = { accept, maxBytes, messages: { ...defaultFileMessages, ...messages } };
+  const limits = { ...rules, messages: { ...defaultFileMessages, ...messages } };
 
   const take = (files: FileList | null): void => {
     const next = files?.[0];
@@ -58,7 +61,9 @@ export function useFileDrop({
     }
     const rejected = checkFile(next, limits);
     setProblem(rejected);
-    if (!rejected) {
+    if (rejected) {
+      onReject?.();
+    } else {
       setFile(next);
     }
   };

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_CALLS } from '../../../_write/pages-client';
+import { aLessonFile } from '../../../../../../../test/lesson-files';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { FindResult, LibraryPick } from '../find-items';
 import { FromLibrary, type FromLibraryProps } from '../FromLibrary';
@@ -80,6 +81,12 @@ describe('the library in the Add lesson popup', () => {
       '/admin-api/lesson-pictures/' + pictureId + '/thumbnail',
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(pageId);
+  });
+
+  it('says which type of file a lesson is', async () => {
+    answers(found([{ ...SALES, content: { kind: 'file', file: aLessonFile() } }]));
+    show();
+    expect((await tile('Sales guide PDF')).disabled).toBe(false);
   });
 
   it('uses the current LMS for a local picture stored with another LMS in its address', async () => {

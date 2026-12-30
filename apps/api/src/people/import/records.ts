@@ -4,6 +4,8 @@ export interface FileRecord {
   /** The line it starts on; the first line of the file is 1. */
   line: number;
   cells: string[];
+  /** The places of the cells that were in quotes. */
+  quoted: number[];
 }
 
 const QUOTE = '"';
@@ -20,7 +22,7 @@ export function* recordsOf(text: string, separator: string): Generator<FileRecor
   const plain = new RegExp(`([^${separator}\\r\\n]*)(${separator}|\\r\\n|\\r|\\n|$)`, 'y');
   let at = 0;
   let line = 1;
-  let record: FileRecord = { line, cells: [] };
+  let record: FileRecord = { line, cells: [], quoted: [] };
 
   const quotedCell = (): string => {
     let end = text.indexOf(QUOTE, at + 1);
@@ -29,7 +31,7 @@ export function* recordsOf(text: string, separator: string): Generator<FileRecor
       end = text.indexOf(QUOTE, end + 2);
     }
     if (end === -1) {
-      throw fileFault('file.quotes', `A quote opened on line ${line} is never closed`);
+      throw fileFault('file.quotes', `A quote opened on line ${line} is never closed`, line);
     }
     const inside = text.slice(at + 1, end);
     at = end + 1;
@@ -38,11 +40,15 @@ export function* recordsOf(text: string, separator: string): Generator<FileRecor
   };
 
   while (at < text.length || record.cells.length > 0) {
-    const quoted = text[at] === QUOTE ? quotedCell() : '';
+    const isQuoted = text[at] === QUOTE;
+    const inside = isQuoted ? quotedCell() : '';
     plain.lastIndex = at;
     const [whole, rest, end] = plain.exec(text) ?? ['', '', ''];
     at += whole.length;
-    record.cells.push(quoted + rest);
+    if (isQuoted) {
+      record.quoted.push(record.cells.length);
+    }
+    record.cells.push(inside + rest);
     if (end === separator) {
       continue;
     }
@@ -50,6 +56,6 @@ export function* recordsOf(text: string, separator: string): Generator<FileRecor
       yield record;
     }
     line += linesIn(end);
-    record = { line, cells: [] };
+    record = { line, cells: [], quoted: [] };
   }
 }

@@ -1,5 +1,6 @@
 import { type ScormLaunch } from '@open-lms/contracts';
 import { type Alongside, openScormLaunch } from '@open-lms/db';
+import { type SecretBox } from '../modules/secrets/secret-box.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { contentOff } from './off.js';
 import { type ContentSettings, originFor } from './content/settings.js';
@@ -10,6 +11,8 @@ import { carriesOn } from './runtime/replay.js';
 export interface ScormContent {
   store: ObjectStore;
   settings: ContentSettings;
+  /** Seals who looks at a package in the preview of a course. Without it packages have none. */
+  box?: SecretBox;
 }
 
 interface ScormOpening {
@@ -44,6 +47,7 @@ export function scormLaunch(scorm: ScormContent | undefined): ScormOpening {
     answer = {
       scormVersion: opened.package.scormVersion,
       playerUrl: `${originFor(scorm.settings, opened.package.id)}/s/${token}/`,
+      mayRecord: opened.package.mayRecord,
       expiresAt: opened.expiresAt.toISOString(),
     };
   };

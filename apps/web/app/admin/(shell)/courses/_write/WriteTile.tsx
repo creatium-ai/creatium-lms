@@ -6,8 +6,8 @@ import { Round, Tile } from '../_library/add-styles';
 import { KindIcon } from '../_outline/KindIcon';
 import { WRITE_COPY as C } from './write-copy';
 
-/** Over the whole row, before the ways to add what is somewhere already. */
-const Wide = styled(Tile)({
+/** A tile on its side, before the ways to add what is somewhere already. */
+export const WideTile = styled(Tile)({
   flexDirection: 'row',
   justifyContent: 'flex-start',
   gap: 14,
@@ -25,10 +25,10 @@ interface WriteTileProps {
 
 /** The way to the writing screen, wherever a lesson can be added. */
 export const WriteTile = ({ onClick, disabled }: WriteTileProps): JSX.Element => (
-  <Wide type="button" disabled={disabled} onClick={onClick}>
+  <WideTile type="button" disabled={disabled} onClick={onClick}>
     <Round>
       <KindIcon kind="page" />
     </Round>
     {C.write}
-  </Wide>
+  </WideTile>
 );

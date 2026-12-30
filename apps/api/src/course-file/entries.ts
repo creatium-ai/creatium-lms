@@ -10,7 +10,7 @@ import {
 import { type ObjectStore } from '../storage/object-store.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
-import { captionsName, foldersOf, pagesOf, pictureName, videoName } from './names.js';
+import { foldersOf, namedFiles, namedVideos, pagesOf, pictureName } from './names.js';
 import { picturesIn, withPictures } from './pages.js';
 import { storedBytes } from './stored-bytes.js';
 import { identifiersOf } from './which-lesson.js';
@@ -19,10 +19,12 @@ import { type ZipEntry } from './zip-writer.js';
 /** Where uploads are kept. Either is missing on an install that does not have them. */
 export interface Stores {
   packages?: ObjectStore;
+  /** Lesson files are here too. */
   videos?: ObjectStore;
 }
 
 export interface Source {
+  toolKey?: Buffer;
   db: Database;
   stores: Stores;
   /** Ends when nobody waits for the file any more. */
@@ -91,16 +93,20 @@ async function* pageEntries(
 
 async function* videoEntries(
   source: Source,
-  { course: { organisationId }, video }: CourseContents,
+  { course: { organisationId }, videos }: CourseContents,
 ): AsyncGenerator<ZipEntry> {
-  if (!video) {
-    return;
+  for (const { id: videoId, storageKey, byteSize, file, captions } of namedVideos(videos)) {
+    yield stored(source, 'videos', storageKey, { name: file, size: byteSize });
+    for (const { language, file: name } of captions) {
+      const vtt = await captionsIn(source.db, { organisationId, videoId }, language);
+      yield whole(name, Buffer.from(found(vtt, 'the captions')));
+    }
   }
-  const { id: videoId, storageKey, byteSize, contentType, captions } = video;
-  yield stored(source, 'videos', storageKey, { name: videoName(contentType), size: byteSize });
-  for (const { language } of captions) {
-    const vtt = await captionsIn(source.db, { organisationId, videoId }, language);
-    yield whole(captionsName(language), Buffer.from(found(vtt, 'the captions')));
+}
+
+function* fileEntries(source: Source, { lessonFiles }: CourseContents): Generator<ZipEntry> {
+  for (const { storageKey, byteSize: size, file: name } of namedFiles(lessonFiles)) {
+    yield stored(source, 'videos', storageKey, { name, size });
   }
 }
 
@@ -123,14 +129,18 @@ export async function* entriesOf(
   const pictures = new Pictures();
   const identifiers = await identifiersOf(source, contents);
   if (coverVersion === null) {
-    yield json(COURSE_JSON, describe(contents, { identifiers }));
+    yield json(COURSE_JSON, describe(contents, { toolKey: source.toolKey, identifiers }));
   } else {
     const cover = found(await findCoursePicture(source.db, organisationId, id), 'the picture');
     const name = pictures.next(cover.contentType);
-    yield json(COURSE_JSON, describe(contents, { cover: name, identifiers }));
+    yield json(
+      COURSE_JSON,
+      describe(contents, { toolKey: source.toolKey, cover: name, identifiers }),
+    );
     yield whole(name, cover.bytes);
   }
   yield* pageEntries(source, contents, pictures);
   yield* videoEntries(source, contents);
+  yield* fileEntries(source, contents);
   yield* packageEntries(source, contents.uploads);
 }

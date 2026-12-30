@@ -320,9 +320,40 @@ describe('the colors', () => {
     expect((await brandOf(otherAdmin)).look).toBeNull();
   });
 
+  it('merges either color into the latest pair and defaults only the first insert', async () => {
+    const { mainColor, accentColor } = LOOK;
+    expect((await putLook(otherAdmin, { accentColor })).body.look).toEqual({
+      mainColor: '#10515A',
+      accentColor,
+    });
+    expect((await putLook(otherAdmin, { mainColor })).body.look).toEqual(LOOK);
+    await putLook(otherAdmin, { accentColor: '#ABCDEF' });
+    expect((await brandOf(otherAdmin)).look).toEqual({ mainColor, accentColor: '#ABCDEF' });
+    await putLook(otherAdmin, {}).expect(400);
+    await putLook(otherAdmin, { mainColor, extra: true }).expect(400);
+  });
+
   it('are refused from a learner, and when a color is not one', async () => {
     expect((await putLook(learner, LOOK)).status).toBe(403);
     expect((await putLook(admin, { ...LOOK, mainColor: 'red;}' })).status).toBe(400);
+  });
+});
+
+describe('desktop downloads', () => {
+  it('requires an admin, validates the choice and changes only the current LMS', async () => {
+    const path = '/admin/desktop-app';
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await as(learner).put(path).send({ visible: true })).status).toBe(403);
+    expect((await as(admin).put(path).send({ visible: 'false' })).status).toBe(400);
+    expect((await as(admin).put(path).send({ visible: true })).status).toBe(200);
+    expect((await brandOf(learner)).desktopApp).toBe(true);
+    expect((await brandOf(otherAdmin)).desktopApp).toBeUndefined();
+    await as(admin).put(path).send({ visible: false });
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await auditAbout(t, org)).at(-1)).toMatchObject({
+      action: 'brand.desktop_changed',
+      actorId: admin.id,
+    });
   });
 });
 

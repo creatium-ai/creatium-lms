@@ -25,7 +25,8 @@ export const endRestoredEmails = (db: Database): Promise<EndedRow[]> =>
         from mail_queue_look for update
       ), reminders as (
         -- Those of today may have been sent as well, so the reminders begin again tomorrow.
-        update due_reminder_settings set looked_at = date_trunc('day', now(), 'UTC') + interval '1 day'
+        -- Use 24 hours so a local clock change cannot move the start of Monday past midnight UTC.
+        update due_reminder_settings set looked_at = date_trunc('day', now(), 'UTC') + interval '24 hours'
         from before where before."dump"
       ), noted as (
         insert into mail_queue_look (looked_at, written_by)
