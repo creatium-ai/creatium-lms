@@ -16,10 +16,12 @@ import {
   seedOrganisation,
   seedPerson,
   type OpenTestDb,
+  type RealPostgres,
 } from '@open-lms/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { meetAt, POSTGRES_URL, statusesOf } from '../../__tests__/at-once.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { COMPLETED, courseXml, start } from '../../cmi5/__tests__/cmi5-world.js';
 import { CMI5_MANIFEST } from '../../cmi5/course-structure.js';
@@ -35,11 +37,10 @@ import { SCORM_MANIFEST } from '../../scorm/package/manifest.js';
 import { registerLibraryPackageAttach } from '../library-package-attach.js';
 
 let fixture: PlayerWorld;
+let real: RealPostgres | undefined;
 beforeAll(async () => {
-  const url = process.env.TEST_POSTGRES_URL;
-  const on = url
-    ? ((await openRealPostgres(url, 'library_package_attach')) as unknown as OpenTestDb)
-    : undefined;
+  real = POSTGRES_URL ? await openRealPostgres(POSTGRES_URL, 'library_package_attach') : undefined;
+  const on = real && (real as unknown as OpenTestDb);
   fixture = await openPlayerWorld(undefined, undefined, { on });
 });
 afterAll(() => fixture.close());
@@ -211,6 +212,56 @@ it.each(['scorm', 'cmi5'] as const)(
     const secondOutline = await learner.call('get', `/me/courses/${second.courseId}/outline`);
     expect(firstOutline.body).toMatchObject({ itemCounts: { completed: 1 } });
     expect(secondOutline.body).toMatchObject({ itemCounts: { completed: 0 } });
+  },
+);
+
+it.skipIf(!POSTGRES_URL).each(['scorm', 'cmi5'] as const)(
+  'accepts only one concurrent %s attachment at the same course revision',
+  async (kind) => {
+    if (!real) {
+      throw new Error('The native PostgreSQL fixture was not opened');
+    }
+    const { db, org } = fixture;
+    const packageItem = await seedPackage(org, kind);
+    const destination = await target(org);
+    const attach = await sender(org);
+    const body = bodyFor(packageItem.libraryItemId);
+    // The first writer waits to insert while holding the course row the second needs.
+    const answers = await meetAt(real, 'course_items', [
+      () => attach(destination, body),
+      () => attach(destination, body),
+    ]);
+    expect(statusesOf(answers).sort()).toEqual([200, 409]);
+    const saved = CourseModules.parse(answers.find(({ status }) => status === 200)?.body);
+    expect(saved.revision).toBe(1);
+    expect(saved.modules[0].items.map(({ title }) => title)).toEqual(titles);
+    const refused = ErrorBody.parse(answers.find(({ status }) => status === 409)?.body);
+    expect(refused.error.code).toBe('modules_changed');
+
+    const { courses, courseItems } = schema;
+    const [course] = await db.select().from(courses).where(eq(courses.id, destination.courseId));
+    expect(course?.modulesRevision).toBe(1);
+    const items = await db
+      .select()
+      .from(courseItems)
+      .where(eq(courseItems.courseId, destination.courseId));
+    expect(items).toHaveLength(titles.length);
+    const table = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
+    const files = kind === 'scorm' ? schema.scormPackageFiles : schema.cmi5PackageFiles;
+    const packages = await db.select().from(table).where(eq(table.courseId, destination.courseId));
+    expect(packages).toHaveLength(titles.length);
+    expect(new Set(packages.map(({ itemId }) => itemId))).toEqual(
+      new Set(items.map(({ id }) => id)),
+    );
+    expect(
+      await db.$count(
+        files,
+        inArray(
+          files.packageId,
+          packages.map(({ id }) => id),
+        ),
+      ),
+    ).toBe(titles.length);
   },
 );
 
