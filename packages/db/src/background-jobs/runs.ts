@@ -12,6 +12,7 @@ export const JOB_NAMES = [
   'course-previews',
   'ready-made-courses',
   'video-files',
+  'lesson-files',
   'package-files',
   'old-mail',
   'notifications',
