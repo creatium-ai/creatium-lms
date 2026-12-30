@@ -15,9 +15,7 @@ export function Preview({ draft }: { draft: Draft }) {
   return (
     <S.Preview aria-label="Notification preview">
       {at?.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-      <time>
-        {at?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(' ')[0]}
-      </time>
+      <time>{at?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</time>
       <S.Sample>
         <span>
           <AdminIcon name="bookOpen" size={22} />

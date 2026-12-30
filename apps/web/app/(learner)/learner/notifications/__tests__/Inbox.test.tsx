@@ -1,8 +1,9 @@
 import type { LearnerNotification } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
+import { BarPhone } from '../../../_themes/_shared/BarPhone';
 import { Frame as Atlas } from '../../../_themes/atlas/Frame';
 import { Shell as Paper } from '../../../_themes/paper/Shell';
 import { Shell as Studio } from '../../../_themes/studio/Shell';
@@ -18,6 +19,7 @@ const name = 'Notifications';
 const all = 'Mark all as read';
 const unread = 'Unread';
 const button = 'button';
+const moreName = 'Show more';
 const link = 'link';
 const fetcher = vi.fn<typeof fetch>();
 const api = '/learner-api/me/notifications';
@@ -28,6 +30,7 @@ const item: LearnerNotification = {
   when: new Date().toISOString(),
   opened: false,
 };
+const course = { ...item, courseId: 'abc' };
 const props = {
   person: { name: 'Jo', hasAdminAccess: false },
   brand: { logo: 'Example', owner: 'Example', picture: null },
@@ -62,6 +65,23 @@ it.each([Paper, Studio, Atlas])('links to the inbox beside the account in %s', a
   expect(fetcher.mock.calls[0]?.[0]).toBe(api + '/unopened');
 });
 
+it.each([Paper, Studio, Atlas])(
+  'names the phone button even with its label hidden in %s',
+  (Shell) => {
+    resetNavigation('/learner');
+    fetcher.mockResolvedValue(Response.json({ count: 0 }));
+    const phone = <BarPhone>{null}</BarPhone>;
+    renderInTheme(
+      <Shell {...props} phone={phone}>
+        Home
+      </Shell>,
+    );
+    const control = screen.getByRole(button, { name: 'Mobile app' });
+    expect(control.getAttribute('aria-label')).toBe('Mobile app');
+    expect(control.parentElement?.nextElementSibling).toBe(bell());
+  },
+);
+
 it('leaves the shell usable before the count arrives and after failure', async () => {
   fetcher.mockRejectedValue(new Error());
   const { rerender } = renderInTheme(<Paper {...props}>Ready</Paper>);
@@ -79,7 +99,7 @@ it('leaves the shell usable before the count arrives and after failure', async (
 
 it('shows the message and marks one read before opening its course', async () => {
   fetcher.mockResolvedValue(Response.json(null));
-  show([{ ...item, courseId: 'abc' }]);
+  show([course]);
   expect(screen.getByText(item.message)).toBeTruthy();
   expect(screen.getByText(unread)).toBeTruthy();
   press(/Fire safety/);
@@ -90,6 +110,17 @@ it('shows the message and marks one read before opening its course', async () =>
   );
   expect(screen.queryByText(unread)).toBeNull();
   expect(screen.queryByText(all)).toBeNull();
+});
+
+it('ignores a course link if the inbox closed during the read', async () => {
+  const reply = Promise.withResolvers<Response>();
+  fetcher.mockReturnValue(reply.promise);
+  const { unmount } = show([course]);
+  press(/Finish this week/);
+  expect(fetcher).toHaveBeenCalledOnce();
+  unmount();
+  await act(async () => reply.resolve(Response.json(null)));
+  expect(navigation.push).not.toHaveBeenCalled();
 });
 
 it('leaves failed reads unread and retries without leaving the list', async () => {
@@ -127,13 +158,27 @@ it('focuses the first added message even when Show more disappears', async () =>
   const last = { ...item, id: '33333333-3333-4444-8555-666666666666', title: 'Last' };
   fetcher.mockResolvedValue(Response.json({ items: [item, last], nextCursor: null }));
   show([{ ...item, id: 'a', title: 'Welcome', opened: true }], 'older+1');
-  const more = screen.getByRole(button, { name: 'Show more' });
+  const more = screen.getByRole(button, { name: moreName });
   more.focus();
   fireEvent.click(more);
   await screen.findByText(item.title);
   expect(document.activeElement).toBe(screen.getByRole(button, { name: /Fire safety/ }));
   expect(screen.getByText('Welcome')).toBeTruthy();
   expect(fetcher.mock.calls[0]?.[0]).toBe(api + '?cursor=older%2B1');
+});
+
+it('keeps focus where the learner moved it while waiting for more', async () => {
+  const reply = Promise.withResolvers<Response>();
+  fetcher.mockReturnValue(reply.promise);
+  show([{ ...item, id: 'first', title: 'Start' }], 'older');
+  const more = screen.getByRole(button, { name: moreName });
+  more.focus();
+  fireEvent.click(more);
+  const previous = screen.getByRole(button, { name: /Start/ });
+  previous.focus();
+  reply.resolve(Response.json({ items: [item], nextCursor: null }));
+  await screen.findByText(item.title);
+  expect(document.activeElement).toBe(previous);
 });
 
 it('has a quiet empty state', () => {

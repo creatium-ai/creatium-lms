@@ -35,6 +35,7 @@ function useRequest() {
 
 export function useInbox(first: InboxPage) {
   const router = useRouter();
+  const inbox = useRef<HTMLDivElement>(null);
   const unread = useUnread();
   const [page, setPage] = useState(first);
   const [firstAdded, setFirstAdded] = useState<string>();
@@ -52,22 +53,22 @@ export function useInbox(first: InboxPage) {
         setPage({ ...page, items });
         unread.opened(!item);
       }
-      if (item?.courseId) {
+      if (item?.courseId && inbox.current) {
         router.push(coursePath(item.courseId));
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
     }, 'Could not mark as read. Try again.');
-  const more = (cursor: string) =>
+  const more = (cursor: string, button: HTMLButtonElement) =>
     run(async () => {
       const result = await readMore(cursor);
       if (!result.ok) {
         return '';
       }
       const { items, nextCursor } = result.data;
-      setFirstAdded(items[0]?.id);
+      setFirstAdded(document.activeElement === button ? items[0]?.id : undefined);
       setPage({ items: page.items.concat(items), nextCursor });
       return `${items.length} more loaded.`;
     }, 'Could not load more notifications. Try again.');
   const any = unread.count > 0 || page.items.some((item) => !item.opened);
-  return { page, firstAdded, pending, status, any, mark, more };
+  return { inbox, page, firstAdded, pending, status, any, mark, more };
 }

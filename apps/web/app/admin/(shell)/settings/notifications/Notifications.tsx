@@ -3,7 +3,7 @@
 import type { AdminNotification } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState, useTransition, type RefObject } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
@@ -102,29 +102,51 @@ function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonEle
   return { ask, dialog };
 }
 
-export function Notifications({ view }: { view: View }) {
+function useComposer(view: View) {
   const router = useRouter();
-  const [writing, setWriting] = useState(false);
+  const [editor, setEditor] = useState<{ review: boolean } | null>(null);
+  const review = editor?.review ?? false;
+  const [refreshing, start] = useTransition();
   const [said, say] = useState<Outcome | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const { ask, dialog } = useCancel(say, opener);
-  function close(outcome?: SendOutcome) {
-    setWriting(false);
-    const sent = outcome && outcome !== 'uncertain';
-    say(sent ? { text: `Notification ${outcome}.` } : null);
+  function finish(outcome?: SendOutcome) {
+    if (outcome === 'uncertain') {
+      setEditor({ review: true });
+      start(() => {
+        if (view.state.after) {
+          router.replace(path);
+        }
+        router.refresh();
+      });
+      return;
+    }
+    setEditor(null);
+    say(outcome ? { text: `Notification ${outcome}.` } : null);
     if (outcome && view.state.after) {
       router.replace(path);
     }
-    if (outcome === 'uncertain') {
-      router.refresh();
-    }
     requestAnimationFrame(() => opener.current?.focus());
   }
+  const blocked = review && (refreshing || view.kind === 'problem');
+  const compose = () => setEditor({ review: false });
+  const composer = { finish, review, blocked };
+  return { writing: editor !== null, compose, said, say, opener, refreshing, composer };
+}
+
+export function Notifications({ view }: { view: View }) {
+  const { writing, compose, said, say, opener, refreshing, composer } = useComposer(view);
+  const { ask, dialog } = useCancel(say, opener);
+  const list = (
+    <>
+      <Results view={view} ask={ask} />
+      {dialog}
+    </>
+  );
   if (writing) {
-    return <Composer close={close} />;
+    return <Composer {...composer}>{composer.review && !refreshing && list}</Composer>;
   }
   const button = (
-    <Button ref={opener} onClick={() => setWriting(true)}>
+    <Button ref={opener} onClick={compose}>
       {write}
     </Button>
   );
@@ -136,8 +158,7 @@ export function Notifications({ view }: { view: View }) {
           {said.text}
         </Notice>
       )}
-      <Results view={view} ask={ask} />
-      {dialog}
+      {list}
     </Stack>
   );
 }

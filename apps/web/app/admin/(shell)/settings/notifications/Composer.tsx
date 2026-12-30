@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
@@ -9,11 +9,18 @@ import { Preview } from './Preview';
 import * as S from './styles';
 
 export type SendOutcome = 'sent' | 'scheduled' | 'uncertain';
-type Close = (outcome?: SendOutcome) => void;
+type Prompt = Ready & { retry?: boolean };
 
-function useDraft() {
+interface ComposerProps {
+  finish: (outcome?: SendOutcome) => void;
+  review: boolean;
+  blocked: boolean;
+  children: ReactNode;
+}
+
+function useDraft(blocked: boolean) {
   const [draft, change] = useState(blank);
-  const [ready, ask] = useState<Ready | null>(null);
+  const [ready, ask] = useState<Prompt | null>(null);
   const [error, say] = useState('');
   function set(patch: Partial<Draft>) {
     say('');
@@ -21,7 +28,7 @@ function useDraft() {
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (ready) {
+    if (ready || blocked) {
       return;
     }
     const result = prepare(draft);
@@ -35,45 +42,47 @@ function useDraft() {
   return { draft, set, ready, ask, error, say, submit };
 }
 
-function useSend(close: Close) {
-  const { draft, set, ready, ask, error, say, submit } = useDraft();
+function useSend({ finish, review, blocked }: ComposerProps) {
+  const { draft, set, ready, ask, error, say, submit } = useDraft(blocked);
   const [disabled, lock] = useState(false);
   const sending = useRef(false);
-  const checkList = useRef(false);
-  async function confirm() {
-    if (!ready || sending.current) {
+  function confirm() {
+    if (!ready || sending.current || blocked) {
       return;
     }
+    if (review && !ready.retry) {
+      ask({ ...ready, retry: true });
+      return;
+    }
+    void send(ready.body);
+  }
+  async function send(body: Ready['body']) {
     sending.current = true;
     lock(true);
-    const result = await sendAction(ready.body).catch(() => null);
+    const result = await sendAction(body).catch(() => null);
     if (result?.kind === 'sent' || result?.kind === 'scheduled') {
-      close(result.kind);
+      finish(result.kind);
       return;
     }
     sending.current = false;
     lock(false);
     ask(null);
     const message = result && errors[result.kind];
-    checkList.current ||= !message;
+    if (!message) {
+      finish('uncertain');
+    }
     say(message ?? uncertain);
   }
-  return {
-    fields: { draft, set, disabled },
-    error,
-    ready,
-    submit,
-    confirm,
-    back: () => close(checkList.current ? 'uncertain' : undefined),
-    dismiss: () => ask(null),
-  };
+  const fields = { draft, set, disabled };
+  return { fields, error, ready, submit, confirm, dismiss: () => ask(null) };
 }
 
-export function Composer({ close }: { close: Close }) {
-  const { fields, error, ready, submit, confirm, dismiss, back } = useSend(close);
+export function Composer(props: ComposerProps) {
+  const { fields, error, ready, submit, confirm, dismiss } = useSend(props);
+  const back = <WayBack disabled={fields.disabled} close={() => props.finish()} />;
   return (
     <S.Stack data-writing>
-      <PageHeader title={write} breadcrumbs={<WayBack disabled={fields.disabled} close={back} />} />
+      <PageHeader title={write} breadcrumbs={back} />
       <S.Columns>
         <S.FormCard>
           <form onSubmit={submit}>
@@ -83,18 +92,20 @@ export function Composer({ close }: { close: Close }) {
                 {error}
               </Notice>
             )}
-            <Choices {...fields} />
+            <Choices {...fields} disabled={fields.disabled || props.blocked} />
           </form>
         </S.FormCard>
         <Preview draft={fields.draft} />
       </S.Columns>
+      {props.children}
       <ConfirmDialog
+        key={ready?.retry ? 'retry' : 'send'}
         open={!!ready}
-        title={ready?.question}
+        title={ready?.retry ? 'Check the list first. Send again?' : ready?.question}
         message={ready?.body.title}
         confirmLabel="Send"
         loading={fields.disabled}
-        onConfirm={() => void confirm()}
+        onConfirm={confirm}
         onClose={dismiss}
       />
     </S.Stack>

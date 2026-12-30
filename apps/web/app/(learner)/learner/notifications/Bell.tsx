@@ -6,6 +6,7 @@ import { AdminIcon } from '../../../admin/_ui/AdminIcon';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { INBOX_PATH } from '../../_ui/routes';
 import { readCount } from './client';
+import bar from './bar.module.css';
 import styles from './inbox.module.css';
 
 interface Unread {
@@ -70,5 +71,5 @@ export function Bell() {
 }
 
 export function BarActions({ children }: { children: ReactNode }) {
-  return <div className={styles.actions}>{children}</div>;
+  return <div className={bar.actions}>{children}</div>;
 }

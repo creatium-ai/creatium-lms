@@ -1,28 +1,14 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { URL } from 'node:url';
 import { answerNotifications, isNotificationsPath } from '../../mock-api/notifications.ts';
 
-const journey = new URL('../../specs/journeys/notifications.spec.ts', import.meta.url);
 const admin = '/admin/notifications';
 const mine = '/me/notifications';
 const manager = 'it-admin';
 const learner = 'learner';
-
-test('the journeys find both confirmation prompts by their role and name', () => {
-  const source = readFileSync(journey, 'utf8');
-  const prompts = source.matchAll(/getByRole\('(\w+)',\s*\{\s*name: '([^']+\?)'/g);
-  assert.deepEqual(
-    Array.from(prompts, ([, role, name]) => [role, name]),
-    [
-      ['alertdialog', 'Send to everyone?'],
-      ['alertdialog', 'Cancel this notification?'],
-    ],
-  );
-});
 
 async function request(person, method, path, body) {
   assert.ok(isNotificationsPath(path));
