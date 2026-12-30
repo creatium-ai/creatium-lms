@@ -18,6 +18,14 @@ export async function migrate(db: Db): Promise<void> {
   await runMigrations(db);
 }
 
+/** For an installation without a separate step for migrations. */
+export async function migrateOnStart(env: NodeJS.ProcessEnv, db: Db): Promise<void> {
+  if (env.MIGRATE_ON_START === 'true') {
+    await migrate(db);
+    logger.info('migrations applied');
+  }
+}
+
 async function main(): Promise<void> {
   const db = createDb();
   try {
