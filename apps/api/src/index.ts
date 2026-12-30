@@ -6,7 +6,7 @@ import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
-import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
+import { issuerSetting, pushSettings, s3Endpoint, webUrlSetting } from './config.js';
 import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
@@ -66,9 +66,11 @@ logMistypedSettings(process.env, logTo(logger));
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
 // logged as one line, so the process ends without a stack trace on top of it.
+let push: ReturnType<typeof pushSettings>;
 let coursePictures: PictureSettings;
 try {
   companyLimits();
+  push = pushSettings(process.env);
   coursePictures = pictureSettings(process.env);
 } catch (error) {
   logger.error((error as Error).message);
@@ -149,6 +151,7 @@ const app = createApp({
   connectorsBroken: connectors.broken,
   aiProviders,
   coursePictures,
+  pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
   lti: { settings: lti, installMode: contextInstallMode(process.env) },
   media,
@@ -163,16 +166,15 @@ const app = createApp({
 
 const port = Number(process.env.PORT ?? 4000);
 const http = drainingHttp(withContent(app));
-const { server } = http;
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
-server.requestTimeout = 60 * 60 * 1000;
-server.listen(port, process.env.LMS_API_BIND_HOST, () => {
+http.server.requestTimeout = 60 * 60 * 1000;
+http.server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
 const { on: enabled } = connectors;
 const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
-const stopNotifications = startNotificationSweep(db, logTo(logger));
+const stopNotifications = startNotificationSweep(db, logTo(logger), push);
 const stopMail = startMailQueue({
   db,
   ...queueMail(mailer, invites.webOrigin),

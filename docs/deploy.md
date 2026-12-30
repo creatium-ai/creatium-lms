@@ -1421,6 +1421,23 @@ uploaded file, so they move and are deleted with it, and a new file in its place
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
+## Phone alerts
+
+Phone alerts are off by default. Enable the Firebase Cloud Messaging HTTP v1 API for the
+mobile app's project. Give a service account permission to send messages. For iPhones,
+set up the Apple Push Notification service (APNs) key in Firebase too.
+
+Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
+`private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
+the private key. Restart the API after changing it. A malformed key stops startup.
+Leave the setting unset to disable sending and both `/me/devices` routes.
+
+A phone may show the notification title on its lock screen. Keep sensitive details in the
+message. Several unread notifications produce one count. The API skips phones from 11 PM
+until 9 AM local time and waits 20 minutes between alerts for a person. It only considers
+unopened notifications from the last 24 hours. A failed alert is not retried. The inbox
+still holds the notification. Phones must register again after a move to another server.
+
 ## Due dates in a calendar
 
 A person can give their calendar app a link to their due dates, under **Settings**. The app reads

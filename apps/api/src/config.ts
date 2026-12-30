@@ -2,6 +2,8 @@ import { BlockList, isIPv4, isIPv6 } from 'node:net';
 import { jsonWithin } from '@open-lms/connectors/read-answer';
 import { SIGN_IN_ANSWER_BYTES } from './http/limited-fetch.js';
 
+export { pushSettings } from './notifications/settings.js';
+
 type Env = Record<string, string | undefined>;
 
 /** Deployed images may leave NODE_ENV unset, so only development and test are not a real install. */

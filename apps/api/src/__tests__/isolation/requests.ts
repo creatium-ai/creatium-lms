@@ -44,6 +44,8 @@ const TOOL = {
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
+const devices = '/me/devices';
+const phone = { token: 'test-phone' };
 const notifications = '/admin/notifications';
 const notice = { title: 'Notice', message: 'Hello' };
 const inbox = '/me/notifications';
@@ -67,6 +69,14 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'PUT /me/devices': at(
+    () => devices,
+    () => ({ ...phone, platform: 'android', timeZone: 'UTC' }),
+  ),
+  'DELETE /me/devices': at(
+    () => devices,
+    () => phone,
+  ),
   'GET /me/desktop-link': at(() => '/me/desktop-link'),
   'POST /me/desktop-link': at(
     () => '/me/desktop-link',

@@ -24,6 +24,7 @@ export * from './mail-settings.js';
 export * from './course-emails.js';
 export * from './reminders.js';
 export * from './notifications.js';
+export * from './devices.js';
 export * from './groups.js';
 export * from './lti.js';
 export * from './people.js';

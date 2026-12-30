@@ -98,6 +98,7 @@ export async function serverWith(
   media: Media,
 ): Promise<Server> {
   return createApp({
+    pushEnabled: true,
     db,
     authenticate,
     launchKey: (await testLaunchKey()).key,
