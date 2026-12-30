@@ -40,6 +40,13 @@ function useLoadLimit(waiting: boolean, offline: boolean, fail: () => void) {
   }, [waiting, offline]);
 }
 
+/** The page on the screen: its address and its title. */
+function useShown(address: string) {
+  const [shown, setShown] = useState(address);
+  const [title, setTitle] = useState('');
+  return { shown, setShown, title, setTitle };
+}
+
 export function usePage({ site, save, offline }: Props) {
   const { view, history } = useHistory();
   const [guard] = useState(() => navigation(site.address));
@@ -49,8 +56,7 @@ export function usePage({ site, save, offline }: Props) {
   const failed = useRef(false);
   const [problem, setProblem] = useState<Problem>();
   const [refreshing, setRefreshing] = useState(false);
-  const [shown, setShown] = useState(site.address);
-  const [title, setTitle] = useState('');
+  const screen = useShown(site.address);
   function fail(url: string, code?: number) {
     failed.current = true;
     const target = retryUrl(url, current.current, guard, site.address);
@@ -66,28 +72,17 @@ export function usePage({ site, save, offline }: Props) {
     setProblem(undefined);
     setLoading(true);
   }
-  function loaded({ url, title: said }: WebViewNavigation) {
+  function loaded({ url, title }: WebViewNavigation) {
     if (failed.current || !guard.trusted(url)) {
       return;
     }
-    setShown(url);
-    setTitle(said);
+    screen.setShown(url);
+    screen.setTitle(title);
     setLoading(false);
     setRefreshing(false);
-    const name = pageName(site, url, said);
+    const name = pageName(site, url, title);
     save(!site.name && name ? { address: site.address, name } : { address: site.address }, true);
   }
   const state = { view, history, guard, current, source, setSource, loading, problem };
-  return {
-    ...state,
-    shown,
-    setShown,
-    title,
-    refreshing,
-    setRefreshing,
-    fail,
-    retry,
-    loaded,
-    offline,
-  };
+  return { ...state, ...screen, refreshing, setRefreshing, fail, retry, loaded, offline };
 }

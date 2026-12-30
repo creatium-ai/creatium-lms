@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Alert, Linking } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,6 +12,7 @@ import { useLook } from './look';
 import { Learner } from './Learner';
 
 const key = 'lms.home';
+type Open = (address: string) => void;
 
 declare const process: { env: { EXPO_PUBLIC_LMS_URL?: string } };
 const work = setupAddress(process.env.EXPO_PUBLIC_LMS_URL);
@@ -77,16 +78,30 @@ function useOffline() {
   return isConnected === false || isInternetReachable === false;
 }
 
+/** The LMS in use, with the way to another one over it. The one in use stays until another opens. */
+function Current(props: Omit<ComponentProps<typeof Learner>, 'change'> & { open: Open }) {
+  const { open, ...learner } = props;
+  const [switching, setSwitching] = useState(false);
+  function choose(address: string) {
+    setSwitching(false);
+    open(address);
+  }
+  return (
+    <>
+      <Learner {...learner} change={() => setSwitching(true)} />
+      {switching && <SwitchScreen work={work} open={choose} close={() => setSwitching(false)} />}
+    </>
+  );
+}
+
 export function App() {
   const { home, setHome } = useHome();
-  const [switching, setSwitching] = useState(false);
   const site = home?.site;
   const offline = useOffline();
   function save(next: Site, page = false) {
     setHome((last) => last && update(last, next, page, offline));
   }
   function open(address: string) {
-    setSwitching(false);
     setHome((last) => choose(last ?? empty, address, work));
   }
   useLook(offline ? null : site, save);
@@ -94,18 +109,7 @@ export function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
-      {site && (
-        <Learner
-          key={site.address}
-          site={site}
-          offline={offline}
-          save={save}
-          change={() => setSwitching(true)}
-        />
-      )}
-      {site && switching && (
-        <SwitchScreen work={work} open={open} close={() => setSwitching(false)} />
-      )}
+      {site && <Current key={site.address} site={site} offline={offline} save={save} open={open} />}
       {home?.pending && (
         <ConfirmScreen
           address={home.pending}
