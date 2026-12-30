@@ -14,6 +14,9 @@ const get = 'GET';
 const active = 'active';
 const draft = { title: 'Welcome', message: 'Read this.' };
 let t: OpenTestDb;
+const email = 'rin@example.test';
+const displayName = 'Rin Vale';
+let org: string;
 let id: string;
 let other: string;
 let call: ReturnType<typeof makeCaller>;
@@ -23,7 +26,7 @@ function makeCaller(organisationId: string, allowed = true) {
     ...PERSON,
     id,
     organisationId,
-    permissions: allowed ? ['platform.manage' as const] : [],
+    permissions: allowed ? ['platform.manage' as const] : ['people.read' as const],
   };
   const { app } = testApp(
     (api) => registerNotificationRoutes(api, () => t.db),
@@ -33,12 +36,12 @@ function makeCaller(organisationId: string, allowed = true) {
 }
 beforeAll(async () => {
   t = await openTestDb();
-  const org = await seedOrganisation(t.db);
-  id = await seedPerson(t.db, org, { status: active, displayName: 'Rin Vale' });
+  org = await seedOrganisation(t.db);
+  id = await seedPerson(t.db, org, { status: active, displayName, email });
   await t.db
     .insert(schema.roleAssignments)
     .values({ organisationId: org, userId: id, role: 'it_admin' });
-  other = await seedPerson(t.db, await seedOrganisation(t.db), { status: active });
+  other = await seedPerson(t.db, await seedOrganisation(t.db), { status: active, displayName });
   call = makeCaller(org);
 });
 afterAll(() => t.close());
@@ -59,10 +62,26 @@ it('limits every route to platform management', async () => {
 });
 it('searches only active local people and requires a course for progress', async () => {
   expect((await call(get, people + '?search=rin')).body).toEqual({
-    items: [{ id, name: 'Rin Vale', team: null }],
+    items: [{ id, name: displayName, email, team: null }],
     nextCursor: null,
   });
   expect((await call(get, people + '?progress=started')).status).toBe(400);
+});
+it('identifies unavailable positions on send and save without disclosing accounts', async () => {
+  const left = await seedPerson(t.db, org, {
+    status: 'deactivated',
+    deactivatedAt: new Date(),
+    displayName,
+  });
+  const ids = [left, id, other, crypto.randomUUID()];
+  const audience = { kind: 'people', ids };
+  const check = (answer: { status: number; body: unknown }, path: string) => {
+    expect(answer.status).toBe(404);
+    const details = [0, 2, 3].map((i) => ({ path: path + i, message: 'Person not found' }));
+    expect(answer.body).toMatchObject({ error: { code: 'not_found', details } });
+  };
+  check(await call(post, root, { ...draft, audience }), 'body.audience.ids.');
+  check(await call(post, groups, { name: 'Morning', ids }), 'body.ids.');
 });
 it('refuses foreign or missing ids alike and validates the list size', async () => {
   const send = (ids: string[]) => call(post, root, { ...draft, audience: { kind: 'people', ids } });

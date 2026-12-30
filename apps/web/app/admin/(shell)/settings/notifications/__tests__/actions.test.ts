@@ -47,6 +47,14 @@ it('rejects missing choices, a past schedule and bad input before the API', asyn
   expect(api).not.toHaveBeenCalled();
 });
 
+it('passes on the positions of people the server refused', async () => {
+  const paths = ['body.audience.ids.0'];
+  const code = 'not_found';
+  api.mockResolvedValue({ ok: false, failure: { code, status: 404, requestId: null, paths } });
+  const audience = { kind: 'people', ids: [id] };
+  expect(await sendAction({ ...draft, audience })).toEqual({ kind: code, paths });
+});
+
 it('uses the daily limit code and refreshes the list only on success', async () => {
   api
     .mockResolvedValueOnce({

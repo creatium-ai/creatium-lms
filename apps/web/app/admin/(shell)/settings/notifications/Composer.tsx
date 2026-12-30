@@ -1,9 +1,10 @@
-import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
+import { ChevronLeftIcon, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
+import { SelectionWarning, rejected, type Problem } from './SelectionWarning';
 import { People } from './People';
 import { Choices, Words, editPeople } from './Fields';
 import { Preview } from './Preview';
@@ -22,7 +23,7 @@ interface ComposerProps {
 function useDraft(blocked: boolean) {
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
-  const [error, say] = useState('');
+  const [error, say] = useState<Problem>('');
   function set(patch: Partial<Draft>) {
     say('');
     change((current) => ({ ...current, ...patch }));
@@ -72,7 +73,8 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     if (!message) {
       finish('uncertain');
     }
-    say(message ?? uncertain);
+    const gone = rejected(result, 'body.audience.ids.', draft.people);
+    say(gone ?? message ?? uncertain);
   }
   const fields = { draft, set, disabled };
   return { fields, error, ready, submit, confirm, dismiss: () => ask(null) };
@@ -86,9 +88,9 @@ export function Composer(props: ComposerProps) {
     return (
       <People
         initial={draft.people}
-        close={(ids) => {
-          if (ids) {
-            set({ people: ids });
+        close={(people) => {
+          if (people) {
+            set({ people });
           }
           pick(false);
           requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
@@ -111,11 +113,7 @@ function Editor(props: EditorProps) {
         <S.FormCard>
           <form onSubmit={submit}>
             <Words {...fields} />
-            {error && (
-              <Notice tone="warning" role="alert">
-                {error}
-              </Notice>
-            )}
+            <SelectionWarning error={error} change={(people) => fields.set({ people })} />
             <Choices {...fields} pick={pick} disabled={fields.disabled || props.blocked} />
           </form>
         </S.FormCard>

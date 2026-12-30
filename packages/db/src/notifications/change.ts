@@ -7,7 +7,7 @@ import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import { auditEvents, courses, notifications, notificationPeople, orgUnits } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import { listNotifications, type AdminNotificationRow } from './read.js';
-import { activeIds, savedGroup } from './groups.js';
+import { checkPeople, savedGroup, type UnavailablePeople } from './groups.js';
 import { sendIfDue } from './send.js';
 
 export const DAILY_NOTIFICATIONS = 20;
@@ -16,6 +16,7 @@ const teamKind = 'team';
 const courseKind = 'course';
 const forbidden = 'not_allowed';
 const missing = 'not_found';
+const share = 'share';
 
 interface Draft {
   title: string;
@@ -48,7 +49,7 @@ async function courseName(tx: Transaction, organisationId: string, id: string) {
     .select({ title: courses.title })
     .from(courses)
     .where(and(eq(courses.organisationId, organisationId), eq(courses.id, id), notDeleted))
-    .for('share');
+    .for(share);
   return course?.title;
 }
 
@@ -60,14 +61,15 @@ async function selectAudience(
   tx: Transaction,
   org: string,
   audience: Draft['audience'],
-): Promise<Selection | undefined> {
+): Promise<Selection | UnavailablePeople | undefined> {
   if (audience.kind === 'group') {
     return savedGroup(tx, org, audience.id);
   }
   if (audience.kind === 'people') {
     const { ids } = audience;
-    if (!(await activeIds(tx, org, ids))) {
-      return;
+    const refused = await checkPeople(tx, org, ids);
+    if (refused) {
+      return refused === missing ? undefined : refused;
     }
     return { name: ids.length === 1 ? '1 person' : `${ids.length} people`, ids };
   }
@@ -91,7 +93,7 @@ async function nameOf(tx: Transaction, organisationId: string, audience: Draft['
             eq(orgUnits.kind, teamKind),
           ),
         )
-        .for('share');
+        .for(share);
       return team?.name;
     }
   }
@@ -129,7 +131,7 @@ export function createNotification(
   actor: PeopleActor,
   policy: PeoplePolicy,
   draft: Draft,
-): Promise<AdminNotificationRow | typeof forbidden | 'limit' | typeof missing> {
+): Promise<AdminNotificationRow | UnavailablePeople | typeof forbidden | 'limit' | typeof missing> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return forbidden;
@@ -142,7 +144,13 @@ export function createNotification(
     const before = simple ? await selectAudience(tx, organisationId, draft.audience) : undefined;
     const limited = await atLimit(tx, organisationId);
     const selected = simple ? before : await selectAudience(tx, organisationId, draft.audience);
-    if (!selected || linkMissing) {
+    if (!selected) {
+      return missing;
+    }
+    if ('unavailable' in selected) {
+      return selected;
+    }
+    if (linkMissing) {
       return missing;
     }
     if (limited) {
@@ -162,7 +170,7 @@ export function deleteNotification(
     if (!(await openScene(tx, actor, policy))) {
       return forbidden;
     }
-    await holdOpenCompany(tx, actor.organisationId, 'share');
+    await holdOpenCompany(tx, actor.organisationId, share);
     const [row] = await tx
       .delete(notifications)
       .where(

@@ -1,4 +1,8 @@
-import type { NotificationGroup, CreateNotificationBody } from '@open-lms/contracts';
+import type {
+  NotificationGroup,
+  NotificationPeople,
+  CreateNotificationBody,
+} from '@open-lms/contracts';
 import type { Audience } from '../../courses/_actions/assign';
 import type { CoursePick } from '../../courses/_actions/find-courses';
 import { future, countPeople } from './copy';
@@ -9,11 +13,13 @@ export const group = 'group';
 export const team = 'team';
 export const course = 'course';
 
+export type Person = NotificationPeople['items'][number];
+
 export interface Draft {
   title: string;
   message: string;
   kind: CreateNotificationBody['audience']['kind'];
-  people: string[];
+  people: Person[];
   group: NotificationGroup | null;
   team: Audience | null;
   course: CoursePick | null;
@@ -49,7 +55,7 @@ function audienceOf(draft: Draft) {
     return { audience: { kind }, name: everyone };
   }
   if (kind === people) {
-    const ids = draft.people;
+    const ids = draft.people.map((person) => person.id);
     return ids.length ? { audience: { kind, ids }, name: countPeople(ids.length) } : null;
   }
   const selected = draft[kind];

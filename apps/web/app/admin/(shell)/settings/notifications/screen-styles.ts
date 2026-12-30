@@ -6,6 +6,7 @@ const phone = '@media (max-width: 599px)';
 const grid = 'grid';
 const flex = 'flex';
 const center = 'center';
+const block = 'block';
 const column = 'minmax(0,1fr)';
 const box = styled('div');
 export const Screen = styled(Stack)({
@@ -46,7 +47,8 @@ export const PeopleList = styled(Panel)(({ theme: { maker } }) => ({
   '& label': { display: flex, alignItems: center, minHeight: 64, gap: 16, cursor: 'pointer' },
   '& input': { width: 20, height: 20, margin: 0, flex: 'none', accentColor: maker.surface.action },
   '& span': { flex: 1 },
-  '& small': { fontSize: 15, fontWeight: 400, color: maker.text.secondary, maxWidth: '42%' },
+  '& small': { display: block, fontSize: 15, fontWeight: 400, color: maker.text.secondary },
+  '& label > small': { maxWidth: '42%' },
 }));
 export const Metrics = box({
   display: grid,
@@ -60,7 +62,7 @@ export const Stat = styled(Card)(({ theme: { maker } }) => ({
   color: maker.text.secondary,
   lineHeight: 1.2,
   '& strong': {
-    display: 'block',
+    display: block,
     fontSize: 34,
     fontWeight: 500,
     letterSpacing: '-.04em',
@@ -81,7 +83,7 @@ export const Teams = styled(Panel)(({ theme: { maker } }) => ({
   },
   '& small': { textAlign: 'right', fontSize: 15, fontWeight: 400, color: maker.text.secondary },
   '& i': { height: 8, borderRadius: 4, background: maker.surface.actionSecondaryHover },
-  '& b': { display: 'block', height: '100%', background: maker.surface.action, borderRadius: 4 },
+  '& b': { display: block, height: '100%', background: maker.surface.action, borderRadius: 4 },
 }));
 export const Reminder = styled(Panel)({
   display: flex,

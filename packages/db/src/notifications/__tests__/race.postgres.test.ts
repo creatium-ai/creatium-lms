@@ -98,6 +98,11 @@ describe.skipIf(!url)('concurrent servers', () => {
     expect(await db.$count(notificationReceipts, receiptsFor(organisationId))).toBe(1);
   });
   it('releases the first company and skips the next if a move pauses it', duringMove);
+  checkReminders();
+  checkLimits();
+});
+
+function checkReminders() {
   it('sends one reminder to unopened recipients after 24 hours across two admins', async () => {
     const org = await seedOrganisation(db);
     const one = await seedActor(db, org, role);
@@ -106,8 +111,8 @@ describe.skipIf(!url)('concurrent servers', () => {
       ...draft,
       audience: { kind: everyone },
     });
-    if (typeof result === 'string') {
-      throw new Error(result);
+    if (typeof result === 'string' || !('id' in result)) {
+      throw new Error('Expected a sent notification');
     }
     await openNotification(db, one, result.id);
     const press = (actor: typeof one) => remindNotification(db, actor, access, result.id);
@@ -128,14 +133,17 @@ describe.skipIf(!url)('concurrent servers', () => {
     expect(rows.filter((r) => r.notificationId === sent?.id)).toMatchObject([{ userId: two.id }]);
     expect(await db.$count(notifications, eq(notifications.organisationId, org))).toBe(2);
   });
+}
+
+function checkLimits() {
   it('counts the reminder toward the daily limit and records only its title', async () => {
     const org = await seedOrganisation(db);
     const admin = await seedActor(db, org, role);
     const send = () =>
       createNotification(db, admin, access, { ...draft, audience: { kind: everyone } });
     const first = await send();
-    if (typeof first === 'string') {
-      throw new Error(first);
+    if (typeof first === 'string' || !('id' in first)) {
+      throw new Error('Expected a sent notification');
     }
     await db
       .update(notifications)
@@ -164,4 +172,4 @@ describe.skipIf(!url)('concurrent servers', () => {
     expect(results.filter((r) => r === 'limit')).toHaveLength(1);
     expect(results.filter((r) => typeof r === 'object')).toHaveLength(1);
   });
-});
+}

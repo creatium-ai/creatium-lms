@@ -19,7 +19,7 @@ import {
   openNotification,
   type Database,
 } from '@open-lms/db';
-import { registerNotificationAudience } from './notification-audience.js';
+import { registerNotificationAudience, unavailablePeople } from './notification-audience.js';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
@@ -126,6 +126,11 @@ export function registerNotificationRoutes(api: Api, db: UseDb) {
   registerNotificationAudience(api, db, refused);
   registerLists(api, db);
   registerOpened(api, db);
+  registerSend(api, db);
+  registerDelete(api, db);
+}
+
+function registerSend(api: Api, db: UseDb) {
   api.route({
     method: 'post',
     path: admin,
@@ -139,9 +144,15 @@ export function registerNotificationRoutes(api: Api, db: UseDb) {
       if (typeof result === 'string') {
         throw refused(result);
       }
+      if ('unavailable' in result) {
+        throw unavailablePeople(result.unavailable, 'body.audience.ids.');
+      }
       return result;
     },
   });
+}
+
+function registerDelete(api: Api, db: UseDb) {
   api.route({
     method: 'delete',
     path: admin + '/:id',

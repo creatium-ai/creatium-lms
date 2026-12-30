@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CreateNotificationBody as body } from '../notifications.js';
+import { CreateNotificationBody as body, NotificationPeople } from '../notifications.js';
 
 const valid = {
   title: ' News ',
@@ -7,13 +7,19 @@ const valid = {
   audience: { kind: 'everyone' },
 };
 const id = '81434586-7b07-411d-abc1-f4a3c3770000';
+it('keeps the email for each person in the admin picker', () => {
+  const person = { id, name: 'Rin Vale', email: 'rin@example.test', team: null };
+  const page = { items: [person], nextCursor: null };
+  expect(NotificationPeople.parse(page)).toEqual(page);
+  const missing = { ...page, items: [{ ...person, email: undefined }] };
+  expect(NotificationPeople.safeParse(missing).success).toBe(false);
+});
+
 describe('writing a notification', () => {
   it('trims a single line and accepts plain text up to both limits', () => {
     expect(body.parse(valid)).toEqual({ ...valid, title: 'News' });
-    expect(
-      body.safeParse({ ...valid, title: 'a'.repeat(80), message: 'b'.repeat(300), courseId: id })
-        .success,
-    ).toBe(true);
+    const full = { ...valid, title: 'a'.repeat(80), message: 'b'.repeat(300), courseId: id };
+    expect(body.safeParse(full).success).toBe(true);
   });
   it.each([
     { title: ' ' },

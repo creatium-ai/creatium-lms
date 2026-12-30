@@ -35,9 +35,12 @@ afterAll(() => close());
 const rights = policy('roles');
 const crew = 'Crew';
 const north = 'North';
-function requireRow<T extends object>(result: T | string) {
+function requireRow<T extends { id: string }>(result: T | string | { unavailable: number[] }) {
   if (typeof result === 'string') {
     throw new Error(result);
+  }
+  if ('unavailable' in result) {
+    throw new Error('Unavailable people');
   }
   return result;
 }
@@ -65,8 +68,8 @@ async function setup() {
 it('delivers to 500 active people but refuses 501 or a foreign person', async () => {
   const { organisationId, send, ids, group } = await setup();
   const foreign = await seedSignedIn(db, await seedOrganisation(db));
-  expect(await send([...ids, foreign])).toBe('not_found');
-  expect(await group({ name: crew, ids: [foreign] })).toBe('not_found');
+  expect(await send([...ids, foreign])).toEqual({ unavailable: [ids.length] });
+  expect(await group({ name: crew, ids: [foreign] })).toEqual({ unavailable: [0] });
   const rows = Array.from({ length: 500 }, (_, i) => ({
     organisationId,
     email: `learner${i}@example.test`,

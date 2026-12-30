@@ -56,8 +56,20 @@ async function people(db: Database, org: string, query: NotificationPeopleQuery)
   return { items, nextCursor };
 }
 
+export function unavailablePeople(indexes: number[], path: string) {
+  const message = 'Person not found';
+  return new ApiError(
+    missing,
+    message,
+    indexes.map((i) => ({ path: path + i, message })),
+  );
+}
+
 function groupAnswer(result: Awaited<ReturnType<typeof changeNotificationGroup>>) {
   if (typeof result !== 'string') {
+    if ('unavailable' in result) {
+      throw unavailablePeople(result.unavailable, 'body.ids.');
+    }
     return result;
   }
   if (result === 'not_allowed') {

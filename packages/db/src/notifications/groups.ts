@@ -22,15 +22,24 @@ export function listNotificationGroups(db: Database, org: string) {
     .limit(maxGroups);
 }
 
-export async function activeIds(tx: Transaction, org: string, ids: string[]) {
+export interface UnavailablePeople {
+  unavailable: number[];
+}
+
+export async function checkPeople(tx: Transaction, org: string, ids: string[]) {
   if (!ids.length || ids.length > 500) {
-    return false;
+    return missing;
   }
-  const found = await rowsOf(
+  const found = await rowsOf<{ id: string }>(
     tx,
     sql`select u.id from users u where u.organisation_id=${org} and u.id in ${ids} and ${active} for key share`,
   );
-  return found.length === ids.length;
+  if (found.length === ids.length) {
+    return;
+  }
+  const available = new Set(found.map(({ id }) => id));
+  const unavailable = ids.flatMap((id, i) => (available.has(id.toLowerCase()) ? [] : [i]));
+  return unavailable.length ? { unavailable } : missing;
 }
 
 export async function savedGroup(tx: Transaction, org: string, id: string) {
@@ -76,8 +85,9 @@ async function saveGroup(
 
 async function validateGroup(tx: Transaction, org: string, input: Change) {
   if ('ids' in input) {
-    if (!(await activeIds(tx, org, input.ids))) {
-      return missing;
+    const refused = await checkPeople(tx, org, input.ids);
+    if (refused) {
+      return refused;
     }
   } else if (!(await tx.$count(groups, owned(org, input.id)))) {
     return missing;

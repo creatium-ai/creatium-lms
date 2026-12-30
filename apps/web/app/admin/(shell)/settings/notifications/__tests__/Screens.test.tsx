@@ -22,7 +22,7 @@ vi.mock('../audience-actions', () => ({
   remindAction: vi.fn(),
 }));
 const id = crypto.randomUUID();
-const person = { id, name: 'Rin Vale', team: 'West' };
+const person = { id, name: 'Rin Vale', email: 'rin@example.test', team: 'West' };
 const row = {
   id,
   title: 'Discovery calls',
@@ -48,9 +48,10 @@ const button = (name: string) => screen.getByRole('button', { name });
 const focus = async (el: HTMLElement) => waitFor(() => expect(document.activeElement).toBe(el));
 const press = async (el: HTMLElement) => {
   el.focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(enter);
 };
 const use = 'Use 1 person';
+const enter = '{Enter}';
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -58,29 +59,43 @@ afterEach(() => {
 
 async function pick() {
   show();
-  await press(button(write));
-  await press(screen.getByRole('combobox', { name: /Send to/ }));
+  await userEvent.click(button(write));
+  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
   await userEvent.click(await screen.findByRole('option', { name: choose }));
-  const item = await screen.findByRole('checkbox', { name: person.name });
+  const item = await screen.findByRole('checkbox', { name: /Rin Vale/ });
   await focus(screen.getByLabelText('Search people'));
   expect(screen.getByRole('combobox', { name: 'Progress' }).hasAttribute('disabled')).toBe(true);
-  item.focus();
+  await userEvent.keyboard('{Tab}{Tab}{Tab}');
+  await focus(item);
   await userEvent.keyboard(' ');
-  return item;
 }
 
 it('keeps keyboard choices across pages and returns focus to the draft', async () => {
+  const page = { items: [person], nextCursor: 'more' };
   vi.mocked(peopleAction)
-    .mockResolvedValueOnce({ items: [person], nextCursor: 'more' })
-    .mockResolvedValue({
-      items: [{ ...person, id: crypto.randomUUID(), name: 'Sol Day' }],
+    .mockResolvedValue(page)
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce({
+      items: [{ ...person, id: crypto.randomUUID(), name: 'Sol Day', email: 'sol@example.test' }],
       nextCursor: null,
     });
   await pick();
-  await press(button('Next'));
-  await screen.findByText('Sol Day');
+  await userEvent.tab();
+  await focus(button('Next'));
+  await userEvent.keyboard(enter);
+  const result = await screen.findByRole('checkbox', { name: /Sol Day/ });
+  await focus(screen.getByRole('region', { name: 'People' }));
+  await userEvent.tab();
+  await focus(result);
   expect(peopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'more' }));
-  await press(button(use));
+  await userEvent.tab();
+  await focus(button('Previous'));
+  await userEvent.keyboard(enter);
+  await screen.findByText(person.name);
+  await focus(screen.getByRole('region', { name: 'People' }));
+  await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}');
+  await focus(button(use));
+  await userEvent.keyboard(enter);
   await focus(button('1 person'));
 });
 
@@ -93,7 +108,7 @@ it('saves a named group and restores focus after the dialog', async () => {
   const input = await screen.findByLabelText(/Group name/);
   await focus(input);
   fireEvent.change(input, { target: { value: name } });
-  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(enter);
   await screen.findByText('Saved Monday crew.');
   expect(groupAction).toHaveBeenCalledWith({ ids: [id], name }, undefined);
   await focus(button(save));

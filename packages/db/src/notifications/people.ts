@@ -19,6 +19,7 @@ interface Position {
 }
 interface Person extends Position {
   name: string;
+  email: string;
   team: string | null;
 }
 
@@ -81,7 +82,7 @@ export async function listNotificationPeople(
   return rowsOf<Person>(
     db,
     sql`
- select u.id,coalesce(u.display_name,u.email) as name,${order} as sort,
+ select u.id,u.email,coalesce(u.display_name,u.email) as name,${order} as sort,
  (select min(t.name) ${teams} ${team}) as team from users u
  where u.organisation_id=${org} and ${active} ${matching} ${more} ${enrolled(filter)}
  ${teamId ? sql`and exists(select 1 ${teams} ${team})` : empty}

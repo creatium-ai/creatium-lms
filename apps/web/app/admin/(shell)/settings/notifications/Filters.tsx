@@ -25,9 +25,8 @@ const options = [
 function choices(label: string, load: (request: RemotePageRequest) => Promise<RemotePage>) {
   return async (request: RemotePageRequest) => {
     const page = await load(request);
-    const items = page.options.map(({ value, label }) => ({ value, label }));
     const reset = { value: all, label: 'All ' + label };
-    return { ...page, options: request.page === 1 ? [reset, ...items] : items };
+    return request.page === 1 ? { ...page, options: [reset, ...page.options] } : page;
   };
 }
 

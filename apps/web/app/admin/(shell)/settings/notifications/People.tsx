@@ -1,17 +1,19 @@
 import type { NotificationPeople } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { peopleAction } from './audience-actions';
 import { choose, countPeople, path, save, write } from './copy';
+import type { Person } from './draft';
+import { personLabel } from './SelectionWarning';
 import { Filters, type Filter } from './Filters';
 import { NameGroup } from './GroupPicker';
 import { PeopleList, Screen } from './screen-styles';
 import { Buttons } from './styles';
 
 interface Props {
-  initial: string[];
-  close: (ids?: string[]) => void;
+  initial: Person[];
+  close: (people?: Person[]) => void;
 }
 const status = 'status';
 const max = 500;
@@ -22,6 +24,14 @@ function useMatches() {
   const [trail, move] = useState(first);
   const [page, show] = useState<NotificationPeople | null>();
   const cursor = trail.at(-1);
+  const results = useRef<HTMLDivElement>(null);
+  const paging = useRef(false);
+  useEffect(() => {
+    if (paging.current && page !== undefined) {
+      paging.current = false;
+      results.current?.focus();
+    }
+  }, [page]);
   useEffect(() => {
     let live = true;
     void peopleAction({ ...filter, limit: 25, cursor })
@@ -35,31 +45,34 @@ function useMatches() {
       live = false;
     };
   }, [filter, cursor]);
-  function go(next: string[]) {
+  function go(next: string[], focus = true) {
+    paging.current = focus;
     show(undefined);
     move(next);
   }
   function change(value: Filter) {
     set((current) => ({ ...current, ...value }));
-    go(first);
+    go(first, false);
   }
-  return { filter, change, trail, go, page };
+  return { filter, change, trail, go, page, results };
 }
 
-type Selection = { ids: string[]; toggle: (id: string) => void };
+type Selection = { ids: Set<string>; toggle: (person: Person) => void };
 function Matches({ ids, toggle }: Selection) {
-  const { filter, change, page, go, trail } = useMatches();
+  const { filter, change, page, go, trail, results } = useMatches();
   const next = page?.nextCursor;
   return (
     <>
       <Filters value={filter} change={change} />
-      {!page && (
-        <span role={status}>
-          {page === null ? 'Could not load people. Try another search.' : 'Loading people'}
-        </span>
-      )}
-      {page?.items.length === 0 && <span role={status}>No people found.</span>}
-      {!!page?.items.length && <Checks {...{ ids, toggle, items: page.items }} />}
+      <div ref={results} role="region" aria-label="People" tabIndex={-1}>
+        {!page && (
+          <span role={status}>
+            {page === null ? 'Could not load people. Try another search.' : 'Loading people'}
+          </span>
+        )}
+        {page?.items.length === 0 && <span role={status}>No people found.</span>}
+        {!!page?.items.length && <Checks {...{ ids, toggle, items: page.items }} />}
+      </div>
       {(!!next || trail.length > 0) && (
         <Buttons>
           <Button
@@ -81,18 +94,22 @@ function Matches({ ids, toggle }: Selection) {
 function Checks({ ids, toggle, items }: Selection & Pick<NotificationPeople, 'items'>) {
   return (
     <PeopleList>
-      {items.map(({ id, name, team }) => {
-        const checked = ids.includes(id);
+      {items.map((person) => {
+        const { id, name, email, team } = person;
+        const checked = ids.has(id);
         return (
           <label key={id}>
             <input
               type="checkbox"
-              aria-label={name}
+              aria-label={personLabel(person)}
               checked={checked}
-              disabled={!checked && ids.length === max}
-              onChange={() => toggle(id)}
+              disabled={!checked && ids.size === max}
+              onChange={() => toggle(person)}
             />
-            <span>{name}</span>
+            <span>
+              {name}
+              {name !== email && <small>{email}</small>}
+            </span>
             <small>{team}</small>
           </label>
         );
@@ -115,38 +132,41 @@ function GoBack({ close }: Pick<Props, 'close'>) {
   );
 }
 export function People({ initial, close }: Props) {
-  const [ids, set] = useState(initial);
+  const [people, set] = useState(initial);
+  const ids = new Set(people.map((p) => p.id));
   const [saving, ask] = useState(false);
   const [saved, say] = useState('');
-  const toggle = (id: string) =>
-    set((list) => (list.includes(id) ? list.filter((i) => i !== id) : [...list, id]));
+  const toggle = (person: Person) =>
+    set(ids.has(person.id) ? people.filter((p) => p.id !== person.id) : [...people, person]);
+  function change(remaining: Person[]) {
+    set(remaining);
+    ask(remaining.length > 0);
+  }
   function savedGroup(group?: { name: string }) {
     ask(false);
-    if (group) {
-      say(`Saved ${group.name}.`);
-    }
+    say(group ? `Saved ${group.name}.` : '');
   }
   return (
     <Screen>
       <PageHeader title={choose} breadcrumbs={<GoBack close={close} />} />
       <div>
         <Matches ids={ids} toggle={toggle} />
-        {ids.length === max && <p role={status}>You can choose up to 500 people.</p>}
+        {ids.size === max && <p role={status}>You can choose up to 500 people.</p>}
         {saved && (
           <Notice role={status} tone="info">
             {saved}
           </Notice>
         )}
         <Buttons style={{ marginTop: 24 }}>
-          <Button variant="tertiary" edge="start" disabled={!ids.length} onClick={() => ask(true)}>
+          <Button variant="tertiary" edge="start" disabled={!ids.size} onClick={() => ask(true)}>
             {save}
           </Button>
-          <Button disabled={!ids.length} onClick={() => close(ids)}>
-            Use {countPeople(ids.length)}
+          <Button disabled={!ids.size} onClick={() => close(people)}>
+            Use {countPeople(ids.size)}
           </Button>
         </Buttons>
       </div>
-      {saving && <NameGroup ids={ids} close={savedGroup} />}
+      {saving && <NameGroup selection={{ people, change }} close={savedGroup} />}
     </Screen>
   );
 }

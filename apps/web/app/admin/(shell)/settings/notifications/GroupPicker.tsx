@@ -2,47 +2,55 @@ import type { NotificationGroup } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Dialog, Notice, Select, TextField } from '@open-lms/maker-ui';
 import { useEffect, useState } from 'react';
 import { deleteGroupAction, groupAction, groupsAction } from './audience-actions';
+import { SelectionWarning, rejected, type Problem, type Selection } from './SelectionWarning';
 import { save } from './copy';
 import type { Fields } from './draft';
 import { Buttons } from './styles';
 
 interface Props {
   group?: NotificationGroup;
-  ids?: string[];
+  selection?: Selection;
   close: (saved?: NotificationGroup) => void;
 }
 
-function useName({ group, ids, close }: Props) {
+function useName({ group, selection, close }: Props) {
   const [name, set] = useState(group?.name ?? '');
-  const [error, say] = useState('');
+  const [error, say] = useState<Problem>('');
   const [busy, lock] = useState(false);
+  const people = selection?.people ?? [];
+  const change = (remaining: typeof people) => {
+    say('');
+    selection?.change(remaining);
+  };
   async function submit() {
     if (busy || !name.trim()) {
       return;
     }
+    say('');
     lock(true);
-    const result = await groupAction(ids ? { ids, name } : name, group?.id).catch(() => null);
+    const input = group ? name : { name, ids: people.map((p) => p.id) };
+    const result = await groupAction(input, group?.id).catch(() => null);
     lock(false);
     if (result?.ok) {
       return close(result.data);
     }
-    say(
+    const message =
       result?.kind === 'conflict'
         ? 'Use a different name. You can save up to 50 groups.'
-        : 'Could not save this group. Check the name and people.',
-    );
+        : 'Could not save this group. Check the name and people.';
+    say(rejected(result, 'body.ids.', people) ?? message);
   }
-  return { name, set, error, busy, submit };
+  return { name, set, error, busy, submit, change };
 }
 export function NameGroup(props: Props) {
   const { group, close } = props;
-  const { name, set, error, busy, submit } = useName(props);
+  const form = useName(props);
   const actions = (
     <>
-      <Button variant="secondary" disabled={busy} onClick={() => close()}>
+      <Button variant="secondary" disabled={form.busy} onClick={() => close()}>
         Cancel
       </Button>
-      <Button type="submit" form="group-name" loading={busy} disabled={!name.trim()}>
+      <Button type="submit" form="group-name" loading={form.busy} disabled={!form.name.trim()}>
         Save
       </Button>
     </>
@@ -51,15 +59,15 @@ export function NameGroup(props: Props) {
     <Dialog
       open
       title={group ? 'Rename group' : save}
-      busy={busy}
+      busy={form.busy}
       onClose={() => close()}
       actions={actions}
     >
-      <GroupForm {...{ name, set, error, busy, submit }} />
+      <GroupForm {...form} />
     </Dialog>
   );
 }
-function GroupForm({ name, set, error, busy, submit }: ReturnType<typeof useName>) {
+function GroupForm({ name, set, error, busy, submit, change }: ReturnType<typeof useName>) {
   return (
     <form
       id="group-name"
@@ -77,11 +85,7 @@ function GroupForm({ name, set, error, busy, submit }: ReturnType<typeof useName
         disabled={busy}
         onChange={(event) => set(event.target.value)}
       />
-      {error && (
-        <Notice role="alert" tone="warning">
-          {error}
-        </Notice>
-      )}
+      <SelectionWarning error={error} change={change} />
     </form>
   );
 }

@@ -15,6 +15,7 @@ export const directory = ['Rin Vale', 'Sol Day', 'Nia Wren', 'Uma Reed', 'Joss P
   (name, i) => ({
     id: i === 0 ? PEOPLE.learner.id : randomUUID(),
     name,
+    email: `learner${i + 1}@example.test`,
     team: i < 3 ? sales : 'Support',
   }),
 );

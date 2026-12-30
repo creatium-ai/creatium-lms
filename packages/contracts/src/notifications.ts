@@ -111,7 +111,9 @@ export const NotificationPeopleQuery = NotificationsQuery.extend({
 }).refine((q) => !q.progress || !!q.courseId);
 export type NotificationPeopleQuery = z.infer<typeof NotificationPeopleQuery>;
 export const NotificationPeople = z.object({
-  items: z.array(z.object({ id, name: z.string(), team: z.string().nullable() })),
+  items: z.array(
+    z.object({ id, name: z.string(), email: z.string(), team: z.string().nullable() }),
+  ),
   nextCursor,
 });
 export type NotificationPeople = z.infer<typeof NotificationPeople>;
