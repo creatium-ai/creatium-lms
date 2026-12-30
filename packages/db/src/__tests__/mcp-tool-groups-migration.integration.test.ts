@@ -32,6 +32,7 @@ it('starts a company that has settings already with people and progress off, and
       chatgpt: false,
       claude: true,
       groupsOff: ['people', 'progress'],
+      write: false,
       version: 4,
     });
   } finally {
