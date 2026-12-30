@@ -22,6 +22,8 @@ import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
+import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
+import { saveOwnValues, withoutOwnValues } from './own-values.ts';
 import { newAdmin, seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
@@ -78,6 +80,8 @@ export type PeopleControl =
   | { op: 'importUnanswered' }
   /** How sign-in stands with those an import makes an admin or auditor, in turn. */
   | { op: 'importCodes'; states: CodeState[] }
+  /** The company has these fields of its own about people from now on. */
+  | ({ op: 'ownFields' } & MockOwnFields)
   /** The list answers as if nobody had been added yet. */
   | { op: 'clear' };
 
@@ -102,6 +106,7 @@ export interface State {
   importUnanswered: boolean;
   /** Nothing where the install does not manage its sign-in accounts. */
   importCodes: CodeState[] | null;
+  ownFields?: MockOwnFields;
   /** Every people request served, as "METHOD path?query". */
   log: string[];
 }
@@ -208,6 +213,29 @@ async function list(call: Call): Promise<Answer> {
 }
 
 const MANAGE: Permission = 'people.manage';
+
+/** The name, the email and the values of the company's own fields, all of it or nothing. */
+function change(call: Call, id: string): Answer {
+  const { rest, own } = withoutOwnValues(call.body);
+  const person = call.state.people.find((candidate) => candidate.id === id);
+  const before = person && structuredClone(person);
+  const save = (given: { email?: string; displayName?: string }): Answer =>
+    answerOf(updatePerson(sceneOf(call, MANAGE), id, given));
+  const isOnlyOwn = own.ownFields !== undefined && Object.keys(rest).length === 0;
+  const saved = isOnlyOwn
+    ? save({})
+    : unlessMoved(person, rest, (sent) => withBody(readChanges(sent), save));
+  if (saved.status !== 200) {
+    return saved;
+  }
+  const refused = saveOwnValues(call.state, id, own);
+  if (refused) {
+    Object.assign(person ?? {}, before);
+    return refused;
+  }
+  return { status: 200, body: { ...(saved.body as Person), ...ownValuesOf(call, id) } };
+}
+
 const READ: Permission = 'people.read';
 const MANAGE_ROLES: Permission = 'roles.manage';
 const ONE = String.raw`\/people\/([^/]+)`;
@@ -236,24 +264,15 @@ const ROUTES: Route[] = [
         }
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
-        return { status: 200, body: { ...shown(person), learning, teams } };
+        const ownFields = ownValuesOf(call, id);
+        return { status: 200, body: { ...shown(person), learning, teams, ...ownFields } };
       }),
   },
   {
     method: 'PATCH',
     pattern: new RegExp(`^${ONE}$`),
     access: MANAGE,
-    run: (call, parts) =>
-      withId(parts, (id) =>
-        unlessMoved(
-          call.state.people.find((person) => person.id === id),
-          call.body,
-          (sent) =>
-            withBody(readChanges(sent), (given) =>
-              answerOf(updatePerson(sceneOf(call, MANAGE), id, given)),
-            ),
-        ),
-      ),
+    run: (call, parts) => withId(parts, (id) => change(call, id)),
   },
   {
     method: 'POST',
@@ -294,6 +313,7 @@ const ROUTES: Route[] = [
   ...COURSE_EMAIL_ROUTES,
   ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
+  ...OWN_FIELD_ROUTES,
 ];
 
 export function send(res: ServerResponse, { status, body }: Answer): void {
@@ -348,7 +368,9 @@ function control(state: State, command: PeopleControl): void {
   if (setAnswering(state, command)) {
     return;
   }
-  if (command.op === 'remove') {
+  if (command.op === 'ownFields') {
+    setOwnFields(state, command);
+  } else if (command.op === 'remove') {
     state.people = state.people.filter((person) => person.id !== command.id);
   } else if (command.op === 'removeGroup') {
     state.groups = state.groups.filter((group) => group.id !== command.id);
@@ -491,7 +513,7 @@ export function companyOf(token: string): string | undefined {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+  /^\/(?:people|groups|own-fields|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
     pathname,
   ) || pathname.startsWith('/__people/');
 

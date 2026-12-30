@@ -9,11 +9,16 @@ export async function forwardLessonFile(
   request: Request,
   context?: ApiCallContext,
 ): Promise<ApiResult<LessonFile>> {
-  const fileName = new URL(request.url).searchParams.get('fileName');
-  const query = UploadLessonFileQuery.safeParse({ fileName });
+  const params = new URL(request.url).searchParams;
+  const key = params.get('key');
+  const query = UploadLessonFileQuery.safeParse({
+    fileName: params.get('fileName'),
+    ...(key === null ? {} : { key }),
+  });
   if (!query.success) {
     const { failure } = failed('validation_failed', 400);
-    return { ok: false, failure: { ...failure, paths: ['query.fileName'] } };
+    const paths = query.error.issues.map(({ path }) => `query.${String(path[0])}`);
+    return { ok: false, failure: { ...failure, paths } };
   }
   if (request.body === null) {
     return failed('validation_failed', 400);

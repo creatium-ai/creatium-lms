@@ -33,3 +33,15 @@ export async function rolesNow(
     );
   return rows.map(({ role }) => role);
 }
+
+/** What a package calls the person who looks at it, as it would call a learner. */
+export async function previewerName(
+  tx: Transaction,
+  { userId }: Pick<Previewer, 'userId'>,
+): Promise<string> {
+  const [found] = await tx
+    .select({ name: users.displayName })
+    .from(users)
+    .where(eq(users.id, userId));
+  return found?.name ?? '';
+}

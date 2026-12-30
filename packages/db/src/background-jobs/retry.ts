@@ -19,6 +19,9 @@ export async function requestRetry(
   if (requested) {
     return 'requested';
   }
-  const [seen] = await db.select({ retry: jobs.retryRunId }).from(jobs).where(owner);
-  return seen?.retry === runId ? 'already_requested' : 'refused';
+  const [pending] = await db
+    .select({ runId: jobs.runId })
+    .from(jobs)
+    .where(and(owner, eq(jobs.retryRunId, jobs.runId)));
+  return pending ? 'already_requested' : 'refused';
 }

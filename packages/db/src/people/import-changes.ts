@@ -1,10 +1,11 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { type AuditEvent, type Transaction } from '../audit.js';
+import { type AuditEvent, type PersonField, type Transaction } from '../audit.js';
 import { MANUAL } from '../held-by-hand.js';
 import { isLive } from '../invites/end.js';
 import { orgUnitMembers, personInvites, users } from '../schema.js';
 import { roleNames, type Scene } from './change.js';
 import { hasIdOf, isOneOf, peopleById, type PersonHere } from './import-here.js';
+import { type OwnValueChange } from './import-own-values.js';
 import { type PeopleActor, type PeoplePolicy } from './types.js';
 
 /** What a file changes about someone who is here. What is left out stays as it is. */
@@ -17,7 +18,12 @@ export interface ImportedChange {
   role?: string;
   /** Takes the place of the one team they have, if any, which was given by hand. */
   unitId?: string;
+  /** Takes the place of what they have in these of the company's own fields. */
+  ownFields?: readonly OwnValueChange[];
 }
+
+/** Which of the company's own fields are something else by now, by person. */
+export type OwnFieldsWritten = ReadonlyMap<string, readonly string[]>;
 
 /**
  * Locks the caller and everyone the file changes, in the order every other change takes them, so
@@ -154,13 +160,13 @@ export async function endInvites(
 
 /** The records changing each of these by hand leaves. */
 export const changeRecords =
-  (ended: ReadonlySet<string>) =>
+  (ended: ReadonlySet<string>, own: OwnFieldsWritten) =>
   (change: ImportedChange): AuditEvent[] => {
     const { before, displayName, role, unitId } = change;
     const { id } = before;
     return [
-      ...(displayName === undefined ? [] : [updated(id, 'displayName')]),
-      ...(ended.has(id) ? [updated(id, 'invite')] : []),
+      ...updated(id, displayName === undefined ? [] : ['displayName'], own.get(id)),
+      ...updated(id, ended.has(id) ? ['invite'] : []),
       ...(role ? [{ action: 'role.given', targetId: id, details: { role } } as const] : []),
       ...(unitId
         ? [{ action: 'unit.member_added', targetId: id, details: { unitId } } as const]
@@ -172,8 +178,15 @@ export const changeRecords =
     ];
   };
 
-const updated = (targetId: string, field: 'displayName' | 'invite'): AuditEvent => ({
-  action: 'person.updated',
-  targetId,
-  details: { changed: [field] },
-});
+/** The record of an edit, or none when nothing is another. Own fields are named, not what is in them. */
+export function updated(
+  targetId: string,
+  parts: PersonField[],
+  own: readonly string[] = [],
+): AuditEvent[] {
+  const details =
+    own.length > 0
+      ? { changed: [...parts, 'ownFields' as const], ownFields: [...own] }
+      : { changed: parts };
+  return details.changed.length > 0 ? [{ action: 'person.updated', targetId, details }] : [];
+}

@@ -1,0 +1,9 @@
+/* Dark on white in every look: a camera cannot read it the other way around. */
+.code {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  border-radius: 8px;
+  background: white;
+  fill: #1a1d1c;
+}

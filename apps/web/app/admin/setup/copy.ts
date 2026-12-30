@@ -72,7 +72,7 @@ export const BRAND = {
   changeLogo: 'Change logo',
   color: 'Color',
   changePicture: 'Change',
-  ofPicture: 'the learner home picture',
+  ofPicture: 'the background picture',
   failed: 'The name could not be saved. Try again.',
   changed: 'Someone else changed the name. Reload this page and try again.',
   lost: lostPictures,

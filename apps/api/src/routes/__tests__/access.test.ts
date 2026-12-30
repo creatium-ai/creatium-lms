@@ -26,6 +26,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/publish', 'courses.manage'],
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
+  ['post', '/courses/drafts', 'courses.manage'],
   // The covers are on the progress pages too.
   ['get', '/courses/:courseId/picture/make', 'courses.manage'],
   ['post', '/courses/:courseId/picture/make', 'courses.manage'],
@@ -46,6 +47,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/content', 'courses.manage'],
   ['get', '/courses/:courseId/preview/outline', 'courses.manage'],
   ['post', '/courses/:courseId/preview/items/:itemId/open', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/items/:itemId/page', 'courses.manage'],
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],

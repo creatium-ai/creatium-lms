@@ -359,9 +359,11 @@ describe('a new course with nothing in it', () => {
     await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe(FIRST_COPY.title);
-    expect(document.activeElement).toBe(button(/^Video/));
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe(FIRST_COPY.title);
+      expect(document.activeElement).toBe(button(/^Video/));
+    });
   }, 60_000);
 
   it('starts with a page that is written at once, and saves it with the course', async () => {
@@ -373,8 +375,23 @@ describe('a new course with nothing in it', () => {
     const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
     await userEvent.type(name, 'Before the call');
     await press(WRITE_COPY.done);
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe('Price talk');
+    });
+    // "Done" made the draft, with the page in it.
+    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(saved()).toHaveLength(1);
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: PAGE_ID, revision: 1, doc: { type: 'doc', content: [] } },
+    });
+    await press(EDITOR_COPY.itemActions('Before the call'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: EDITOR_COPY.change }));
+    const again = within(await screen.findByRole('dialog', writer));
+    expect(await again.findByText('Saved')).toBeTruthy();
+    await press(WRITE_COPY.done);
     await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe('Price talk');
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };
@@ -758,6 +775,20 @@ describe('saving a new course', () => {
       { title: 'First steps', items: [{ title: 'Why price comes up' }] },
     ]);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('says which videos went with a draft that a try sent again finds deleted', async () => {
+    const items = [anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const sent = { key: ID, tries: [values] };
+    const edit = editOf(theModules({ courseId: ID, modules }));
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID, sent });
+    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
   });
 
   it('starts a new try when the course of the lost one was deleted since', async () => {

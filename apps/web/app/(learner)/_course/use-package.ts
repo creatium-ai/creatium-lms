@@ -2,7 +2,16 @@
 
 import type { LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { refreshAfterChange } from '../../_update/old-page';
 import {
   isTransient,
@@ -14,6 +23,7 @@ import { answerOrder, type AnswerOrder } from '../_player/answer-order';
 import { launchAlone } from '../_player/launch-alone';
 import { openingOf, type PackageOpening } from '../_player/package-launch';
 import { rereader, type Rereader } from '../_player/rereader';
+import { useCalls } from './calls';
 import type { CoverNote, LaunchProblem } from './package-copy';
 import type { LivePlayable, Playable } from './use-course';
 
@@ -61,24 +71,22 @@ const GONE = new Set([
   ACCESS_ENDED.code,
   'not_enrolled',
   'not_found',
+  'course_not_found',
   'deactivated',
   'company_closed',
   'company_changed',
 ]);
 const LAST_SAVE_WITHIN_MS = 1000;
 
-function problemOf(failure: ClientFailure): LaunchProblem | null {
-  if (failure.code === 'content_unavailable') {
-    return 'not_set_up';
-  }
-  if (failure.code === 'lti_unavailable') {
-    return 'tools_off';
-  }
-  if (failure.code === OFFLINE) {
-    return 'offline';
-  }
-  return isTransient(failure) ? 'busy' : null;
-}
+const PROBLEMS: Readonly<Record<string, LaunchProblem>> = {
+  content_unavailable: 'not_set_up',
+  lti_unavailable: 'tools_off',
+  launch_unavailable: 'no_key',
+  [OFFLINE]: 'offline',
+};
+
+const problemOf = (failure: ClientFailure): LaunchProblem | null =>
+  PROBLEMS[failure.code] ?? (isTransient(failure) ? 'busy' : null);
 
 function afterLaunch(now: State, result: ClientResult<LaunchResponse>): State {
   return result.ok
@@ -125,7 +133,7 @@ function useReads(live: LivePlayable, marks: RefObject<Marks>, order: AnswerOrde
       marks.current.gone = true;
       fail({ ...refusal, unsaved: marks.current.unsaved });
     } else if (result.ok && result.data.attempt !== null) {
-      took(result.data.attempt);
+      took(result.data.attempt, ...(result.data.outline ? [result.data.outline] : []));
     }
     return refusal === null;
   }, [read, marks, took, fail, order]);
@@ -151,6 +159,29 @@ function useStalePages(marks: RefObject<Marks>): void {
       }
     },
     [marks, router],
+  );
+}
+
+interface Stopping {
+  marks: RefObject<Marks>;
+  again: Rereader;
+  setState: Dispatch<SetStateAction<State>>;
+}
+
+/** Back to the start button, with what is said there, once the content is gone. */
+function useStop(lesson: Playable['course'], { marks, again, setState }: Stopping) {
+  const { closed } = useCalls();
+  return useCallback(
+    (note: CoverNote) => {
+      marks.current.open = false;
+      const { unsaved } = marks.current;
+      setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
+      if (note === 'closed') {
+        closed?.(lesson);
+      }
+      again.settle();
+    },
+    [again, marks, closed, lesson, setState],
   );
 }
 
@@ -185,14 +216,6 @@ export function usePackage(live: LivePlayable): PackageCourse {
     setState((now) => ({ ...now, opening: null, starting: true, problem: null, note: null }));
     void launchAndShow().finally(() => (busy.current = false));
   }, [launchAndShow]);
-  const stop = useCallback(
-    (note: CoverNote) => {
-      marks.current.open = false;
-      const { unsaved } = marks.current;
-      setState((now) => ({ ...COVER, run: now.run, note, unsaved }));
-      again.settle();
-    },
-    [again, marks],
-  );
+  const stop = useStop(live.course.course, { marks, again, setState });
   return { state, begin, stop, setUnsaved, check, again };
 }

@@ -59,14 +59,18 @@ function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
 function WritePage(props: WriteProps): JSX.Element {
   const { draft, stored = [], editor, packages, module, itemKey } = props;
   const item = itemAt(draft, itemKey);
+  // The saved lesson stays in the stored modules even when its draft moves or gets a new page.
+  const saved = item?.id ? itemAt(stored, item.id) : undefined;
   const packing = usePacking(props);
   const done = useWritingEnd({ draft, stored, editor, packages, module, itemKey });
   return (
     <Writer
       title={item?.title ?? ''}
       pageId={item ? pageOf(item.content) : null}
+      savedPageId={saved && pageOf(saved.content)}
       isCopy={item?.libraryItemId !== undefined}
       isInCourse={hasPage(itemAt(stored, itemKey), item)}
+      savesCourse={packages.isDraft}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
       onClose={done}

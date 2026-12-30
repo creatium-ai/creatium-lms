@@ -16,15 +16,14 @@ export interface UploadStepProps {
   onRename: (item: DraftItem, module: DraftModule) => void;
   /** Which module it goes to, where there is more than one. */
   into: ReactNode;
-  /** What happens before the file is sent. */
-  note: string | null;
   isFull: boolean;
 }
 
 /** A video to choose, which is sent at once, and then how far that is. */
 export function UploadStep(props: UploadStepProps): JSX.Element {
-  const { video, draft, module, onRename, into, note, isFull } = props;
-  const { stage } = video.state;
+  const { video, draft, module, onRename, into, isFull } = props;
+  const { note, state } = video;
+  const { stage } = state;
   const isAsking = stage.kind === 'choosing';
   const added = stage.kind === 'done' && stage.course.uploaded;
   const item = added ? itemAt(draft, added.itemId) : undefined;

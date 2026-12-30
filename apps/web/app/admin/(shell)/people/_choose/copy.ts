@@ -10,6 +10,7 @@ export const CHOOSE_COPY = {
   done: 'Done',
   retry: ENROL_COPY.retry,
   failures: 'Not done',
+  results: ENROL_COPY.reviewTitle,
   enrolSend: 'Enroll',
   groupSend: 'Add to group',
   groupField: 'Group',

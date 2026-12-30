@@ -152,6 +152,16 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.notificationReceipts,
+    time: schema.notificationReceipts.sentAt,
+    file: 'person',
+    as: 'notifications',
+    why: 'when they received and opened notifications',
+    gives: columns('sent_at opened_at'),
+    leaves: [...PLACE, 'notification_id'],
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',

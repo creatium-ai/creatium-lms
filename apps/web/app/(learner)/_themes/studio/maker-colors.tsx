@@ -69,6 +69,7 @@ const colors = {
       paper: { 400: 'rgb(255 255 255 / 22%)' },
     },
     additive: {
+      overlay: { closeColor: SOFT },
       notice: { info: notice, neutral: notice, warning: { ...notice, bar: '#E3C98E' } },
       skeleton: { highlight: LINE },
       card: { surface: surface.card, edge: CLEAR, shadow: { outer: 'none' } },

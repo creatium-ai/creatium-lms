@@ -70,15 +70,26 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/launch.ts newestPackage',
     'lti/launches.ts spendLtiStart',
   ],
+  'the preview, once it found the lesson in a course with the condition': [
+    'courses/preview/course.ts lessonsAtCreatium',
+    'courses/preview/course.ts lessonsOnOtherSites',
+    'courses/preview/packages.ts previewCmi5File',
+    'courses/preview/packages.ts previewCmi5Package',
+    'courses/preview/packages.ts previewScormFile',
+    'courses/preview/packages.ts previewScormPackage',
+  ],
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     // The preview reads it without an enrolment, once it found the course with the condition.
-    'courses/items/outline.ts modulesOf',
+    'courses/items/outline.ts rowsOf',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
+  ],
+  'the join to the newest package, `currentPackage`, has the condition': [
+    'lesson-search/searched.ts withRules',
   ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
@@ -125,6 +136,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/findable.ts isOnPage',
     'lesson-pages/findable.ts shown',
   ],
+  'a reservation must find even a hidden attempt to prevent reuse. Replay checks fileCanBeFound before reading and returning it':
+    ['lesson-files/upload.ts claimLessonUpload'],
   'an upload that no lesson names yet': [
     'lesson-files/upload.ts dropLessonFile',
     'lesson-files/upload.ts finishLessonFile',

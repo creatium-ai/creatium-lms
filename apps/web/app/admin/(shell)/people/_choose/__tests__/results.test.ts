@@ -65,6 +65,19 @@ describe('what became of each person', () => {
     expect(lost).toMatchObject([{ id: 'a', kind: 'failed', again: true }]);
   });
 
+  it('separates uncertain enrollments from refusals and excludes them from retry', () => {
+    const answers = enrolledAnswers([
+      { userId: 'a', outcome: 'enrolled' },
+      { userId: 'b', outcome: 'due_unconfirmed' },
+      { userId: 'c', outcome: 'enrolment_unconfirmed' },
+      { userId: 'd', outcome: 'unreachable' },
+    ]);
+    expect(summaryOf(answers, ENROLLED, 'Fire safety')).toBe(
+      '1 enrolled in Fire safety, 1 could not be enrolled, 2 enrollments not confirmed.',
+    );
+    expect(retryIds(answers)).toEqual(['d']);
+  });
+
   it('tries again only those that can end differently, and keeps the other answers', () => {
     const first: Answer[] = [
       { id: 'a', kind: 'done' },
