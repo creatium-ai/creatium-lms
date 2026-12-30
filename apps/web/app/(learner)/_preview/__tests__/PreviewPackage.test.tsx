@@ -295,6 +295,50 @@ describe('a cmi5 package in the preview', () => {
     expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Your progress here/);
   });
+
+  it('drops an unopened cmi5 window link when the author returns after its expiry', async () => {
+    const opening = { name: /^Open the lesson/ };
+    const startsAt = Date.now();
+    const next = vi
+      .fn<() => string>()
+      .mockReturnValueOnce(CONTENT_ORIGIN)
+      .mockReturnValue('https://new-package.example.test');
+    await show(
+      answers({
+        item: { kind: 'cmi5' },
+        open: () => {
+          const launch = cmi5Answer('OwnWindow', next());
+          const lastActivityAt = new Date().toISOString();
+          const expiresAt = new Date(Date.now() + 2 * HOUR).toISOString();
+          return Response.json({
+            ...opened(),
+            content: launch.content,
+            scorm: null,
+            attempt: attemptProgress({ lastActivityAt }),
+            cmi5: { ...launch.cmi5, expiresAt },
+          });
+        },
+      }),
+    );
+    await press(START);
+    expect(screen.getByRole('link', opening).getAttribute('href')).toContain(CONTENT_ORIGIN);
+    vi.setSystemTime(startsAt + 2 * HOUR + 1);
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(screen.queryByRole('link', opening)).toBeNull();
+    expect(screen.getByText(OVER)).toBeTruthy();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    expect(next).toHaveBeenCalledTimes(1);
+
+    await press(START);
+    const fresh = screen.getByRole('link', opening);
+    expect(fresh.getAttribute('href')).toContain('https://new-package.example.test');
+    fireEvent.click(fresh);
+    await pass(CLOSING);
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(asked().filter((call) => call.startsWith('POST'))).toEqual(
+      Array<string>(2).fill(`POST ${ASKED}/items/${ITEMS.pricing}/open`),
+    );
+  });
 });
 
 /** The author is signed in, and may do much more than a learner. */
