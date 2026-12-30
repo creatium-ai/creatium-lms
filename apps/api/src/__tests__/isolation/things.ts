@@ -106,7 +106,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
-    notification: (await first(schema.notifications, (row) => row.sentAt !== null)).id,
+    notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
+      .notificationId as string,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
@@ -265,14 +266,6 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
   await db
     .insert(schema.groups)
     .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
-  await db.insert(schema.notifications).values({
-    organisationId,
-    title: 'Scheduled',
-    message: 'Later',
-    audience: 'everyone',
-    audienceName: 'Everyone',
-    sendAt: new Date(Date.now() + 86400000),
-  });
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
   const { lead } = things;

@@ -10,6 +10,7 @@ import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -282,22 +283,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     groupsOff: ['people'],
     version: 1,
   });
-  const [notice] = await db
-    .insert(schema.notifications)
-    .values({
-      organisationId: org,
-      title: 'Welcome',
-      message: 'Hello',
-      audience: 'everyone',
-      audienceName: 'Everyone',
-      sentAt: new Date(),
-    })
-    .returning();
-  await db.insert(schema.notificationReceipts).values({
-    organisationId: org,
-    notificationId: notice.id,
-    userId: lead,
-  });
+  await seedInbox(db, org, lead, course.id);
   await db.insert(schema.courseEmailSettings).values({ organisationId: org });
   await db
     .insert(schema.dueReminderSettings)
