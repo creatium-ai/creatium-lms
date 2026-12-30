@@ -1,5 +1,5 @@
 {
-  "id": "dcc8fc7c-37a0-48c7-af61-0bb3e96c35df",
+  "id": "21f148e2-ae55-421c-9a8f-25d1ce8f346e",
   "prevId": "b0c75f35-7d01-414d-ad13-b935dd9d5f5a",
   "version": "7",
   "dialect": "postgresql",
@@ -4219,6 +4219,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lesson_page_versions_organisation": {
+          "name": "lesson_page_versions_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"lesson_page_versions\".\"kept_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -14046,12 +14062,6 @@
         },
         "claim": {
           "name": "claim",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_delivery": {
-          "name": "last_delivery",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false

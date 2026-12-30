@@ -34,7 +34,7 @@ import { notDeleted } from './course-not-deleted.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
 import { courseOfRequest } from './course-try.js';
 import { registerCoursePublishing } from './course-publishing.js';
-import { REFUSED, refusedChange } from './course-refused.js';
+import { publishedMeanwhile, REFUSED, refusedChange } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
 import { type OnNewCourse } from './made-pictures.js';
@@ -47,6 +47,9 @@ const ONE = '/courses/:courseId';
 function changed(result: CourseUpdateResult): CourseRow {
   if (result.status === 'updated') {
     return result.course;
+  }
+  if (result.status === 'published_meanwhile') {
+    throw publishedMeanwhile();
   }
   throw result.status === 'changed_meanwhile'
     ? changedMeanwhile(result.fields)
@@ -105,15 +108,14 @@ function registerChange(api: Api, db: GetDb, lti: () => LtiContext): void {
     response: Course,
     errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, params, body, log }) => {
-      const { content, was } = body;
+      const { content, was, wasPublished } = body;
       const changes = {
         ...changesOf(body),
         ...(content === undefined ? {} : { content: await valuesOf(db, principal, content, lti) }),
       };
       const actor = actorOf(principal, requestId);
-      const course = changed(
-        await updateCourse(db(), actor, params.courseId, changes, was && seenOf(was)),
-      );
+      const seen = { ...(was && seenOf(was)), wasPublished };
+      const course = changed(await updateCourse(db(), actor, params.courseId, changes, seen));
       logChanged(log, course, body);
       return describeCourse(db(), course);
     },

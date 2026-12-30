@@ -105,6 +105,31 @@ it('limits the list and prunes in the save transaction, without billing for text
   expect(await storage()).toEqual(before);
 });
 
+async function expiredVersion() {
+  await save(1, other);
+  const [{ id: versionId }] = await history();
+  await t.db
+    .update(lessonPageVersions)
+    .set({ keptAt: sql`now() - interval '91 days'` })
+    .where(eq(lessonPageVersions.id, versionId));
+  expect(await keptCount()).toBe(1);
+  return versionId;
+}
+
+it('refuses to read an expired version by id before cleanup', async () => {
+  expect(await read(await expiredVersion())).toBeUndefined();
+});
+
+it('refuses to restore an expired version by id before cleanup', async () => {
+  const versionId = await expiredVersion();
+  const page = { id, revision: 2 };
+  const result = await savePage(t.db, org, page, {
+    versionId,
+    read: (doc) => ({ doc, pictureIds: [] }),
+  });
+  expect(result).toEqual({ status: 'not_found' });
+});
+
 it.each(['save', 'sweep'])('expires versions after 90 days on %s', async (how) => {
   await many();
   await t.db

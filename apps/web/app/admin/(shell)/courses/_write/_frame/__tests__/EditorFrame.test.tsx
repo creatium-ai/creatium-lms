@@ -249,6 +249,37 @@ describe('lesson editor frame', () => {
     expect(calls.save).not.toHaveBeenCalled();
   });
 
+  it('keeps what is beside the page below the bar when finding words makes that taller', async () => {
+    const told: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly tell: () => void) {}
+        observe({ tagName }: Element) {
+          if (tagName === 'HEADER') {
+            told.push(this.tell);
+          }
+        }
+        disconnect() {}
+      },
+    );
+    await show();
+    await choose('View', 'Show outline');
+    const beside = [
+      screen.getByRole('navigation', { name: 'Lesson outline' }),
+      screen.getByRole('group', { name: 'Chapters' }),
+    ];
+    const bar = screen.getByRole('dialog', { name: C.screen }).querySelector('header')!;
+    const tall = (height: number) => {
+      Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: height });
+      told.forEach((tell) => tell());
+      return beside.map((panel) => panel.style.getPropertyValue('--below-bar'));
+    };
+    expect(tall(112)).toEqual(['152px', '152px']);
+    expect(tall(213)).toEqual(['221px', '221px']);
+    expect(tall(112)).toEqual(['152px', '152px']);
+  });
+
   it('opens and closes a live outline without writing content', async () => {
     await show();
     await choose('View', 'Show outline');

@@ -3,17 +3,13 @@ import { type ImportedChange, type PersonHere } from '@open-lms/db';
 import { isAdmin, readCells, type Cells, type Known } from './cells.js';
 import { type ImportLine } from './lines.js';
 
-// A name typed by hand and one from a sync can write the same letter in two ways.
-const sameName = (one: string, other: string | null): boolean =>
-  one.normalize('NFC') === other?.normalize('NFC');
-
 /** Only what differs from what they have. A role read here is one they do not hold. */
 function changeOf(
   before: PersonHere,
   { displayName, role, unitId }: Cells,
 ): ImportedChange | undefined {
   const change: Omit<ImportedChange, 'before'> = {
-    ...(displayName !== null && !sameName(displayName, before.displayName) && { displayName }),
+    ...(displayName !== null && { displayName }),
     ...(role && { role }),
     ...(unitId && !before.unitIds.includes(unitId) && { unitId }),
   };
@@ -54,7 +50,7 @@ export function judgeHere(
   if (before.status === 'deactivated') {
     return 'deactivated';
   }
-  const cells = readCells(line, known, before.roles);
+  const cells = readCells(line, known, before);
   if (typeof cells === 'string') {
     return cells;
   }

@@ -9,15 +9,17 @@ import {
   LtiInput,
   PageInput,
 } from './courses/content.js';
-import { CourseListQuery, Title } from './courses/course.js';
+import { CourseListQuery, NewTitle, Title } from './courses/course.js';
 import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
-/** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
+/** The kinds supported by generic library forms. Packages use their own upload flow. */
 export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
+export const LIBRARY_READ_KINDS = [...LIBRARY_KINDS, 'scorm', 'cmi5'] as const;
+export const LibraryReadKind = z.enum(LIBRARY_READ_KINDS);
 
 /**
  * What learners can open inside a course today. A coach or roleplay only opens as a whole course.
@@ -73,6 +75,7 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
+const LibraryReadContent = z.union([LibraryContent, z.object({ kind: z.enum(['scorm', 'cmi5']) })]);
 
 export const LibraryItemParams = z.object({ libraryItemId: z.guid() });
 export type LibraryItemParams = z.infer<typeof LibraryItemParams>;
@@ -81,7 +84,7 @@ export type LibraryItemParams = z.infer<typeof LibraryItemParams>;
 const Thumbnail = ContentUrl.nullable();
 
 export const AddLibraryItemBody = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: ItemDescription.default(null),
   content: LibraryContentInput,
   thumbnailUrl: Thumbnail.default(null),
@@ -118,7 +121,7 @@ export const LibraryItem = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
-  content: LibraryContent,
+  content: LibraryReadContent,
   thumbnailUrl: z.string().nullable(),
   /** How many courses have it now. One that has it twice counts once. */
   usedInCourses: z.int().min(0),
@@ -156,6 +159,8 @@ export const LibraryListQuery = CourseListQuery.pick({
   forCourse: Flag,
 });
 export type LibraryListQuery = z.infer<typeof LibraryListQuery>;
+export const LibraryReadListQuery = LibraryListQuery.extend({ kind: LibraryReadKind.optional() });
+export type LibraryReadListQuery = z.infer<typeof LibraryReadListQuery>;
 
 /** Newest first. `total` counts what fits the search and the type, over all pages. */
 export const LibraryList = pageOf(LibraryItem).extend({ total: z.int().min(0) });

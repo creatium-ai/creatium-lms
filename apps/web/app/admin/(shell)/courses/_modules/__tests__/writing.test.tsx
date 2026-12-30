@@ -40,11 +40,11 @@ vi.mock('../../_actions/actions', () => ({
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 
 /** The course, with the writing screen open for a new lesson in its first module. */
-async function openWriter() {
+async function openWriter(published = true) {
   const modules = theModules();
   const screenOf = renderInTheme(
     <ContentScreen
-      course={{ id: COURSE_ID, title: 'Price talk', published: true }}
+      course={{ id: COURSE_ID, title: 'Price talk', published }}
       owner={OWNER}
       view={{ kind: 'modules', modules }}
     />,
@@ -77,11 +77,68 @@ it('saves a lesson that is written in a course with its page', async () => {
   await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
   await press(W.done);
   await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
-  await press(C.save);
+  await userEvent.click(await screen.findByRole('button', { name: C.save }));
   const [, body] = vi.mocked(saveModulesAction).mock.calls[0] ?? [];
   expect((body as SaveModulesBody).modules[0]?.items.at(-1)).toMatchObject({
     title: 'Before the call',
     content: { kind: 'page', pageId: PAGE },
+  });
+});
+
+describe('a page of a course that is a draft', () => {
+  const lastSent = (call = -1) => {
+    const [, body] = vi.mocked(saveModulesAction).mock.calls.at(call) ?? [];
+    return (body as SaveModulesBody).modules[0]?.items.at(-1);
+  };
+  const write = async () => {
+    await openWriter(false);
+    await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
+    await press(W.done);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+  };
+
+  it('is saved with its course by "Done", and with nothing left to save', async () => {
+    await write();
+    expect(saveModulesAction).toHaveBeenCalledOnce();
+    const content = { kind: 'page', pageId: PAGE };
+    expect(lastSent()).toMatchObject({ title: 'Before the call', content });
+    await waitFor(() => expect(readKeptEdit(OWNER, COURSE_ID)).toBeNull());
+    const menu = screen.getByRole('button', { name: E.itemActions('Before the call') });
+    await waitFor(() => expect(document.activeElement).toBe(menu));
+  });
+
+  it('takes no other title while it is saved', async () => {
+    let save = () => {};
+    vi.mocked(saveModulesAction).mockImplementation(async (_, body) => {
+      await new Promise<void>((resolve) => (save = resolve));
+      return { kind: 'modules', modules: savedModules(body as SaveModulesBody) };
+    });
+    await openWriter(false);
+    const title = screen.getByRole<HTMLTextAreaElement>('textbox', { name: W.title });
+    await userEvent.type(title, 'Before the call');
+    await press(W.done);
+    await waitFor(() => expect(saveModulesAction).toHaveBeenCalledOnce());
+    await userEvent.type(title, ' and after');
+    expect(title.value).toBe('Before the call');
+    save();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+    expect(screen.getByRole('button', { name: E.itemActions('Before the call') })).toBeTruthy();
+  });
+
+  it('stays in the list with the reason when the course could not be saved', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValue({ kind: 'unreachable' });
+    await write();
+    expect(screen.getByRole('button', { name: E.itemActions('Before the call') })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+    expect(readKeptEdit(OWNER, COURSE_ID)?.draft[0]?.items.at(-1)?.title).toBe('Before the call');
+  });
+
+  it('is not saved by itself in a course that learners have', async () => {
+    await openWriter();
+    await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
+    await press(W.done);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+    expect(saveModulesAction).not.toHaveBeenCalled();
   });
 });
 

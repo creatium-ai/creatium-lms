@@ -93,6 +93,9 @@ export const lessonPageVersions = pgTable(
       .on(t.pageId)
       .where(sql`${t.keptAt} is null`),
     index('lesson_page_versions_page').on(t.pageId, t.writtenAt, t.id),
+    index('lesson_page_versions_organisation')
+      .on(t.organisationId)
+      .where(sql`${t.keptAt} is not null`),
     index('lesson_page_versions_author').on(t.authorId),
     check('lesson_page_versions_kept', sql`(${t.keptAt} is null) = (${t.doc} is null)`),
     check(

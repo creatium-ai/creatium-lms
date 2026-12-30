@@ -1,7 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
+import { lessonPageVersions } from '../schema.js';
 import { holdPages } from './hold.js';
+import { finishVersion, pruneVersions } from './versions.js';
 
 /**
  * The same words under a new id. The pictures are the organisation's, so both show the same ones.
@@ -32,7 +34,7 @@ export async function copyPages(tx: Transaction, pageIds: readonly string[]): Pr
 }
 
 /** Whether another lesson of a course, or another item of the library, has this page. */
-export async function isPageTaken(
+async function isPageTaken(
   tx: Transaction,
   pageId: string,
   itemId: string | null,
@@ -46,6 +48,26 @@ export async function isPageTaken(
           as "taken"`,
   );
   return row.taken;
+}
+
+/** Both pages are held. Keep the words the item showed, even for a quick edit by the same writer. */
+export async function replacePage(
+  tx: Transaction,
+  itemId: string | null,
+  previous: string | null,
+  next?: string,
+) {
+  if (!previous || previous === next || (await isPageTaken(tx, previous, itemId))) {
+    return;
+  }
+  const old = eq(lessonPageVersions.pageId, previous);
+  if (!next) {
+    await tx.delete(lessonPageVersions).where(old);
+    return;
+  }
+  await finishVersion(tx, previous);
+  await tx.update(lessonPageVersions).set({ pageId: next }).where(old);
+  await pruneVersions(tx, next);
 }
 
 /** A page that a lesson or an item of the library is to have. `itemId` is null for a new one. */
