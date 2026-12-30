@@ -1,5 +1,6 @@
 'use client';
 import { styled } from '@mui/material/styles';
+import { belowBarTop } from './below-bar';
 import { Field } from './write-styles';
 
 const responsive = {
@@ -8,8 +9,8 @@ const responsive = {
     gridRow: 1,
     marginInlineEnd: 12,
     position: 'sticky',
-    top: 152,
-    '& [data-list]': { maxHeight: 'calc(100dvh - 412px)', minHeight: 90 },
+    top: belowBarTop,
+    '& [data-list]': { maxHeight: `calc(100dvh - ${belowBarTop} - 260px)`, minHeight: 90 },
   },
   '@media (pointer:coarse)': {
     '& [data-row]': { gridTemplateColumns: '44px minmax(0,1fr)' },

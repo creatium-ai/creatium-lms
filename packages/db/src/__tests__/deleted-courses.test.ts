@@ -20,7 +20,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
     'courses/modules/own-packages.ts haveAllPackages',
-    'courses/modules/own-pages.ts replace',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/revision.ts nextRevision',
@@ -46,8 +45,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',
   ],
-  'the caller holds the library item that is giving up the page': [
-    'library/own-page.ts withOwnPage',
+  'the caller holds the course or library item giving up the page': [
+    'lesson-pages/copy.ts replacePage',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
@@ -74,12 +73,15 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     // The preview reads it without an enrolment, once it found the course with the condition.
-    'courses/items/outline.ts modulesOf',
+    'courses/items/outline.ts rowsOf',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
+  ],
+  'the join to the newest package, `currentPackage`, has the condition': [
+    'lesson-search/searched.ts withRules',
   ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',

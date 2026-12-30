@@ -1,4 +1,4 @@
-import type { EnrolmentRuleDryRun } from '@open-lms/contracts';
+import { summarizeCourseCircle, type EnrolmentRuleDryRun } from '@open-lms/contracts';
 import { people } from '../_enrol/enrol-copy';
 
 /** The words for a course that whoever finishes another one gets. */
@@ -32,7 +32,10 @@ export function afterCountText(first: string, counts: EnrolmentRuleDryRun): stri
 }
 
 export function circleText(courses: readonly string[]): string {
-  const way = courses.length > 0 ? courses.join(', ') : 'that course already comes after this one';
+  const way =
+    courses.length > 0
+      ? summarizeCourseCircle(courses)
+      : 'that course already comes after this one';
   return `This would go in a circle: ${way}. Choose another course.`;
 }
 

@@ -148,7 +148,7 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     await signInAs('modules-learner');
     await learner.openCourse(MODULE_COURSES.grown);
-    await expect(learner.details).toContainText('Completed 8 Dec 2026');
+    await expect(learner.details).toContainText('Completed Dec 8, 2026');
     await expect(learner.details).toContainText('1 lesson was added since then.');
     await expectNoA11yViolations(page);
     await learner.link('Start New rules for photos').click();
@@ -159,7 +159,7 @@ test.describe('a course made of modules', () => {
     ]);
     await tab.close();
     await learner.button('I have finished').click(SAVE_WITHIN);
-    await expect(learner.completed).toContainText('on 8 Dec 2026');
+    await expect(learner.completed).toContainText('on Dec 8, 2026');
     await expect(learner.backToCourses).toBeVisible();
   });
 

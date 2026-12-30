@@ -73,7 +73,7 @@ it('names the entire family before deleting and allows cancellation', async () =
   await press('1 New chapter');
   await screen.findByLabelText('Chapter title');
   await press('Delete chapter');
-  await screen.findByText(/1 New chapter, 1.1 New chapter/);
+  await screen.findByText('You will delete 1 New chapter, 1.1 New chapter and all their content.');
   await press('Cancel');
   expect(screen.getByText('1.1 New chapter')).toBeTruthy();
   await press('Delete chapter');
@@ -81,6 +81,17 @@ it('names the entire family before deleting and allows cancellation', async () =
   await screen.findByLabelText('Chapter title');
   expect(screen.queryByText('1.1 New chapter')).toBeNull();
   expect((await body()).textContent).toBe('');
+});
+
+it('asks about one chapter in the singular', async () => {
+  show({ pageId: ONE, title: 'Guide' });
+  await body();
+  await press('Make a book');
+  await screen.findByLabelText('Chapter title');
+  await press('Delete chapter');
+  expect(
+    await screen.findByText('You will delete 1 New chapter and all its content.'),
+  ).toBeTruthy();
 });
 
 it('keeps the same enabled control focused and inserts after a family', async () => {
@@ -441,6 +452,15 @@ describe('the writing screen', () => {
     expect(screen.getByText('1 of 2')).toBeTruthy();
     fireEvent.keyDown(page, { key: 'h', ctrlKey: true });
     expect(document.activeElement).toBe(input);
+  });
+
+  it('asks for the address of a link with Ctrl+K, and not with other keys held too', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    const page = await body();
+    fireEvent.keyDown(page, { key: 'k', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole('textbox', { name: C.linkAddress })).toBeNull();
+    expect(fireEvent.keyDown(page, { key: 'k', ctrlKey: true })).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.linkAddress }));
   });
 
   it('replaces words from its own panel, and says how many', async () => {

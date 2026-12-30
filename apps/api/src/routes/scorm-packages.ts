@@ -33,8 +33,9 @@ const toPackage = (row: ScormPackageRow): ScormPackage => ({
 const lessonsOf = (groups: readonly LessonGroup<Lesson>[]): LessonGroup<NewScormLesson>[] =>
   groups.map(({ title, lessons }) => ({
     title,
-    lessons: lessons.map(({ settings, launchHref, title: name }) => ({
+    lessons: lessons.map(({ settings, launchHref, title: name, lessonOrder }) => ({
       title: name,
+      lessonOrder,
       launchHref,
       settings: { ...settings },
     })),
@@ -75,7 +76,7 @@ const added = (
   db: Database,
   actor: AuditActor,
   { target, ...stored }: StoredPackage,
-  { title, launchHref, settings, warnings, groups }: PackageLaunch,
+  { title, launchHref, settings, warnings, groups, lessonOrder }: PackageLaunch,
 ) => {
   const all = { ...stored, scormVersion: settings.scormVersion, warnings };
   if (groups && target && 'moduleId' in target) {
@@ -88,6 +89,7 @@ const added = (
   return addScormPackage(db, actor, {
     ...all,
     target,
+    lessonOrder,
     title,
     launchHref,
     settings: { ...settings },

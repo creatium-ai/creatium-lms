@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { companyStorageBytes, schema } from '@open-lms/db';
 import {
@@ -23,8 +23,8 @@ import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
 
 const PATH = '/library-items/packages';
 const { libraryItems, scormPackages, cmi5Packages, packageLeftovers } = schema;
-const multiScorm = () =>
-  packageZip([{ name: 'two.html', data: 'Second SCO' }], manifest12('index.html', SECOND_SCO));
+const multiScorm = (second = SECOND_SCO) =>
+  packageZip([{ name: 'two.html', data: 'Second SCO' }], manifest12('index.html', second));
 
 let world: OpenTestDb;
 let org: string;
@@ -99,6 +99,22 @@ describe('library package uploads', () => {
     expect(rows.map(({ courseId }) => courseId)).toEqual([null, null]);
     expect(new Set(rows.map(({ storagePrefix }) => storagePrefix)).size).toBe(1);
     expect(store.objects.size).toBe(rows[0].fileCount);
+  });
+
+  it('keeps SCORM manifest identifiers and prerequisite rules on the stored lessons', async () => {
+    const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
+    const second = SECOND_SCO.replace('</item>', `${rule}</item>`);
+    expect((await upload('scorm', multiScorm(second))).status).toBe(201);
+    const [item] = await inLibrary();
+    const lessons = await world.db
+      .select({ order: scormPackages.lessonOrder })
+      .from(scormPackages)
+      .where(eq(scormPackages.libraryItemId, item.id))
+      .orderBy(asc(scormPackages.version));
+    expect(lessons.map(({ order }) => order)).toEqual([
+      { identifier: 'item1' },
+      { identifier: 'item2', rule: { id: 'item1' }, note: expect.stringContaining('Two') },
+    ]);
   });
 
   it('stores the cmi5 course structure as one launchable and returns only the item metadata', async () => {

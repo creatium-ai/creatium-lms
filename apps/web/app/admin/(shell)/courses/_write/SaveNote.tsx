@@ -21,6 +21,7 @@ interface SaveNoteProps extends WritingScreenProps {
 }
 
 const WITH_COURSE = 'Kept when you save the course';
+const WITH_DONE = '“Done” saves the whole course';
 const CALM: ReadonlySet<SaveState> = new Set(['quiet', 'saved']);
 
 interface Status {
@@ -38,12 +39,16 @@ function hintOf({ pictures, told }: SaveNoteProps) {
  * A page that was loaded and not touched since is saved, also before the first save. One that the
  * course does not have yet is found by nobody once the tab is closed, so it is never called saved.
  */
-function calmText(state: SaveState, { hasSavedPage, isInCourse = true }: SaveNoteProps): string {
+function calmText(state: SaveState, props: SaveNoteProps): string {
+  const { hasSavedPage, isInCourse = true, savesCourse = false } = props;
   const isSaved = state === 'saved' || hasSavedPage === true;
   if (!isSaved) {
     return STATE_TEXT[state];
   }
-  return isInCourse ? STATE_TEXT.saved : WITH_COURSE;
+  if (isInCourse) {
+    return STATE_TEXT.saved;
+  }
+  return savesCourse ? WITH_DONE : WITH_COURSE;
 }
 
 function statusOf(props: SaveNoteProps): Status {

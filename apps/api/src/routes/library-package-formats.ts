@@ -35,11 +35,12 @@ export async function unpackLibraryPackage(
       title: launch.title,
       storagePrefix,
       files: listedFiles(files),
-      entries: lessonsIn(launch).map(({ title, launchHref, settings }) => ({
+      entries: lessonsIn(launch).map(({ title, launchHref, settings, lessonOrder }) => ({
         title,
         scormVersion: settings.scormVersion,
         launchHref,
         settings: { ...settings },
+        lessonOrder,
         warnings: launch.warnings,
       })),
     };

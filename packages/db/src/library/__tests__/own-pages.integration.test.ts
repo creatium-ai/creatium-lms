@@ -6,7 +6,7 @@ import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../__tests__/test-db.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { saveCourseModules } from '../../courses/modules/index.js';
-import { findPage, savePage } from '../../lesson-pages/index.js';
+import { findPage, findPageVersion, pageVersions, savePage } from '../../lesson-pages/index.js';
 import { lessonPages } from '../../schema.js';
 import { addLibraryItem, updateLibraryItem } from '../index.js';
 
@@ -70,10 +70,8 @@ describe('a page of the library', () => {
   it('returns the version that can be edited immediately after copying a shared page', async () => {
     const { id, updatedAt } = await added((await lessonPage()).pageId);
     const changes = { title: 'Edited' };
-    expect(await updateLibraryItem(t.db, unnamed(org), id, changes, updatedAt)).toMatchObject({
-      id,
-      ...changes,
-    });
+    const saved = await updateLibraryItem(t.db, unnamed(org), id, changes, updatedAt);
+    expect(saved).toMatchObject({ id, ...changes });
   });
 
   it('is its own when it comes from a lesson, whichever of the two is written on', async () => {
@@ -90,7 +88,6 @@ describe('a page of the library', () => {
     const { pageId } = await lessonPage();
     const { id } = await added((await seedPage(t.db, org)).pageId);
     const { pageId: own } = await changedTo(id, pageId);
-
     await rewrite(pageId, 'For the course');
     expect(await wordsOf(own)).not.toEqual(pageDoc('For the course'));
   });
@@ -107,6 +104,22 @@ describe('a page of the library', () => {
     const { id, updatedAt } = await added(pageId);
     expect(await changedTo(id, pageId)).toMatchObject({ pageId, updatedAt });
   });
+});
+
+it('keeps earlier versions and the last words when a used library item gets a new page', async () => {
+  const { pageId, pictureId } = await seedPage(t.db, org);
+  const { id: libraryItemId } = await added(pageId);
+  const courseId = await seedCourse(t.db, org, EMPTY);
+  const modules = [{ title: 'One', items: [{ libraryItemId }] }];
+  const saved = await saveCourseModules(t.db, unnamed(org), { courseId, revision: 0, modules });
+  expect(saved.status).toBe('saved');
+  expect(await rewrite(pageId, 'Before')).toMatchObject({ status: 'saved' });
+  const { pageId: next } = await seedPage(t.db, org, 'After');
+  expect(await changedTo(libraryItemId, next)).toMatchObject({ pageId: next, usedInCourses: 1 });
+  const kept = (await pageVersions(t.db, org, next))!;
+  const read = kept.map(({ id }) => findPageVersion(t.db, org, next, id));
+  expect(await Promise.all(read)).toEqual([pageDoc('Before'), pageDoc('Real words', [pictureId])]);
+  expect(await pageVersions(t.db, org, pageId)).toEqual([]);
 });
 
 const pages = () => t.db.$count(lessonPages);

@@ -228,6 +228,18 @@ describe('a lesson before its turn', () => {
     const open = screen.getByRole('button', { name: /^Open the page/ });
     expect(document.activeElement?.contains(open)).toBe(true);
   });
+
+  it('says why a package closed one for good, which can be opened anyway too', async () => {
+    const condition = 'You already completed "Price objections"';
+    const before = { id: ITEMS.objections, title: 'Price objections' };
+    await show(course({ opensAfter: { ...before, condition, alternatives: [] } }));
+    expect(screen.getByText('This lesson is closed')).toBeTruthy();
+    expect(screen.getByText(`${condition}.`)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Go to/ })).toBeNull();
+    await press('Open it anyway');
+    expect(screen.queryByText('This lesson is closed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  });
 });
 
 describe('a course that changed while its preview was open', () => {

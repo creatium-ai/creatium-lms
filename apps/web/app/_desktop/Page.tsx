@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { learnerPage } from '../_phone/home';
 import { loadBrand } from '../_api/brand';
 import { companyAddresses } from '../_api/company';
 import { desktopHome } from './company';
@@ -7,6 +8,7 @@ import { classify, type Device } from './device';
 import { Download, NotConfigured } from './Download';
 import { ADMIN_DOWNLOADS, LEARNER_DOWNLOADS } from './links';
 import { canEmailLink } from './mail';
+import { PhoneCard } from './PhoneCard';
 import { Preview } from './Preview';
 import { release } from './release';
 import { testApp } from './staging';
@@ -33,10 +35,21 @@ async function offerEmail(device: Device, admin: boolean) {
   return (device === 'phone' || device === 'mac') && (await canEmailLink(admin).catch(() => false));
 }
 
+const phoneCode = (address: string | null) =>
+  address && <PhoneCard address={learnerPage(address)} />;
+
+const thisDevice = async () => classify((await headers()).get('user-agent') ?? '', 0);
+
+/** Nobody scans the screen of the phone they hold. */
+async function noDownload(id: string) {
+  const isPhone = (await thisDevice()) === 'phone';
+  return <NotConfigured>{isPhone ? null : phoneCode(await desktopHome(id))}</NotConfigured>;
+}
+
 export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
-    return admin ? <NotConfigured /> : notFound();
+    return admin ? noDownload(id) : notFound();
   }
   const brand = await loadBrand();
   if (brand.isUnread) {
@@ -46,8 +59,7 @@ export async function desktopPage(admin: boolean, id: string) {
     return notFound();
   }
   const address = await desktopHome(id);
-  const agent = (await headers()).get('user-agent') ?? '';
-  const initial = classify(agent, 0);
+  const initial = await thisDevice();
   const email = !('test' in files) && (await offerEmail(initial, admin));
   return (
     <Download
@@ -59,6 +71,7 @@ export async function desktopPage(admin: boolean, id: string) {
       admin={admin}
       visible={!!brand.desktopApp}
       canEmail={email}
+      code={phoneCode(address)}
     >
       <Preview name={brand.name} />
     </Download>
