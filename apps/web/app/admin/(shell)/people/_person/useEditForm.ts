@@ -67,15 +67,22 @@ const isHalfTyped = (id: string): boolean => {
   return input instanceof HTMLInputElement && input.validity.badInput;
 };
 
-/** What is wrong before anything is sent. */
-function wrongIn(values: Values, fields: readonly OwnField[], idOf: (key: EditKey) => string) {
-  const { displayName, email } = values;
+/**
+ * What is wrong before anything is sent. Only what this save changes is looked at: something old that
+ * nobody touched stops no other field. A date that is half typed can look like no change.
+ */
+function wrongIn(
+  change: Partial<Values>,
+  fields: readonly OwnField[],
+  idOf: (key: EditKey) => string,
+) {
+  const { displayName, email } = change;
   const errors: Errors = {};
   for (const field of fields) {
     const key = ownKey(field.id);
     if (isHalfTyped(idOf(key))) {
       errors[key] = HALF_A_DATE;
-    } else if (!canHold(field, values[key] ?? '')) {
+    } else if (!canHold(field, change[key] ?? '')) {
       errors[key] = OWN_VALUE_COPY[field.kind];
     }
   }
@@ -119,7 +126,7 @@ export function useEditForm({ person, fields: now, changes, onClose }: EditFormP
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const mine = cleaned(form.values, fields);
-    const wrong = wrongIn(mine, fields, form.idOf);
+    const wrong = wrongIn(seen.changeOf(mine, parts) ?? {}, fields, form.idOf);
     setErrors(wrong);
     if (Object.keys(wrong).length > 0) {
       return;

@@ -45,10 +45,13 @@ async function choose(option: string): Promise<void> {
   await userEvent.click(screen.getByRole('combobox', { name: /Office/ }));
   await userEvent.click(screen.getByRole('option', { name: option }));
 }
-async function open(fields: OwnField[] = [NUMBER, HOURS, OFFICE, START]): Promise<void> {
+async function open(
+  fields: OwnField[] = [NUMBER, HOURS, OFFICE, START],
+  person = personOf(),
+): Promise<void> {
   renderInTheme(
     <PersonScreen
-      view={{ kind: 'person', person: personOf() }}
+      view={{ kind: 'person', person }}
       viewer={personWith('admin')}
       added={false}
       ownFields={{ kind: 'fields', fields }}
@@ -285,5 +288,57 @@ describe('a field that another admin changed while the form was open', () => {
     await click('Save');
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByText(/Someone else changed this person while/)).toBeTruthy();
+  });
+});
+
+describe('what nobody touched', () => {
+  const NAMELESS = { ...personOf(), displayName: null, hasSignedIn: false };
+  const isOpen = () => screen.queryByRole('form', { name: 'Edit details' }) !== null;
+
+  it('does not stop a save: a person without a name', async () => {
+    await open(undefined, NAMELESS);
+    await type('Employee number', 'E-2');
+    await click('Save');
+    const [to, from] = ['E-2', 'E-1'].map((value) => [{ id: NUMBER.id, value }]);
+    expect(action.mock.calls).toEqual([
+      [PERSON_ID, { kind: 'edit', changes: { ownFields: to, was: { ownFields: from } } }],
+    ]);
+  });
+
+  it('does not keep the form open when nothing was changed', async () => {
+    await open(undefined, NAMELESS);
+    await click('Save');
+    expect(isOpen()).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('does not stop a save: a number from before, longer than one can be now', async () => {
+    const old = [{ id: HOURS.id, value: 0.123456 }];
+    await open(undefined, personOf(old));
+    await type('Employee number', 'E-2');
+    await click('Save');
+    expect(sent()?.[1]).toMatchObject({
+      changes: { ownFields: [{ id: NUMBER.id, value: 'E-2' }] },
+    });
+  });
+
+  it('is not a date half typed in a field that was empty, with no other change', async () => {
+    await open();
+    const date = screen.getByLabelText<HTMLInputElement>('Start date');
+    Object.defineProperty(date, 'validity', { value: { badInput: true } });
+    await click('Save');
+    expect(screen.getByText('Enter the whole date, or clear it.')).toBeTruthy();
+    expect(date.getAttribute('aria-invalid')).toBe('true');
+    expect(isOpen()).toBe(true);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('is not a name that was there and is emptied', async () => {
+    await open();
+    await type('Name', '');
+    await click('Save');
+    expect(box('Name').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(box('Name'));
+    expect(action).not.toHaveBeenCalled();
   });
 });
