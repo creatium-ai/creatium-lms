@@ -56,6 +56,59 @@ function player(
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const valuesOf = ({ calls }: Sent) => calls.map((call) => call.value);
 
+describe('when the connection comes back', () => {
+  it('wakes a failed send once and retains the next retry delay', async () => {
+    const timer = Promise.withResolvers<void>();
+    const p = player(['unreachable', 'unreachable'], timer.promise);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000]);
+
+    p.sender.online();
+    p.sender.online();
+    await settled();
+    expect(p.sent.map(valuesOf)).toEqual([['bookmark'], ['bookmark']]);
+    expect(p.waits).toEqual([1_000, 2_000]);
+    timer.resolve();
+    await settled();
+    expect(p.sent).toHaveLength(3);
+    expect(p.events.at(-1)).toEqual({ event: 'saved' });
+    p.sender.online();
+    await settled();
+    expect(p.sent).toHaveLength(3);
+  });
+
+  it.each([429, 503])('keeps the delay requested by HTTP %s', async (status) => {
+    const timer = Promise.withResolvers<void>();
+    const p = player([{ status }], timer.promise);
+    p.add('bookmark');
+    p.sender.commit(false);
+    await settled();
+    expect(p.waits).toEqual([1_000]);
+    p.sender.online();
+    await settled();
+    expect(p.sent).toHaveLength(1);
+    timer.resolve();
+    await settled();
+    expect(p.sent).toHaveLength(2);
+  });
+
+  it('does not overlap a send or send again after terminal refusal', async () => {
+    const answer = Promise.withResolvers<Answer>();
+    const p = player([answer.promise]);
+    p.add('bookmark');
+    p.sender.commit(false);
+    p.sender.online();
+    expect(p.sent).toHaveLength(1);
+    answer.resolve({ status: 403, code: 'not_enrolled' });
+    await settled();
+    p.sender.online();
+    expect(p.sent).toHaveLength(1);
+    expect(p.events.at(-1)).toMatchObject({ event: 'stopped', reason: 'not_allowed' });
+  });
+});
+
 describe('sending what the content set', () => {
   it('resumes after a hidden save without waiting for the old retry timer', async () => {
     const timer = Promise.withResolvers<void>();

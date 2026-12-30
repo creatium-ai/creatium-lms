@@ -30,4 +30,17 @@ try {
   Invoke-TestProgram (Join-Path $location 'Uninstall Your LMS Test.exe') '/S'
 }
 if (Get-TestInstall) { throw 'Uninstall entry remains' }
+
+# The way a person installs: one press, no questions, and the app opens by itself.
+Start-Process -FilePath $setup
+$opened = $null
+foreach ($second in 1..120) {
+  $opened = Get-Process 'Your LMS Test' -ErrorAction SilentlyContinue | Where-Object MainWindowTitle
+  if ($opened) { break }
+  Start-Sleep -Seconds 1
+}
+if (!$opened) { throw 'The app did not open after the install' }
+Write-Output "Opened by itself after $second seconds"
+Get-Process 'Your LMS Test' | Stop-Process -Force
+Invoke-TestProgram (Join-Path $location 'Uninstall Your LMS Test.exe') '/S'
 Invoke-TestProgram (Get-Item "$folder/Your-LMS-Test-Portable-*.exe").FullName '--sample-lesson'
