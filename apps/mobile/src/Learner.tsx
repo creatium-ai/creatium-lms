@@ -53,6 +53,7 @@ function events(page: Page, openTab: OpenTab): WebViewProps {
         }
         return;
       }
+      page.checkReturn(url);
       current.current = url;
     },
     onLoad: ({ nativeEvent }) => page.loaded(nativeEvent),

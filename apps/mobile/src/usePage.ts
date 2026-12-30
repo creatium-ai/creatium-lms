@@ -3,12 +3,13 @@ import { BackHandler } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
 import { navigation, back, failure, retryUrl } from './navigation';
 import { companyBase, learnerAddress, type Site, pageName } from './company';
-import { verification } from './verify';
+import { afterSignIn, verification } from './verify';
 export type Props = {
   site: Site;
   offline: boolean;
   entry?: string;
   setup?: { failed?: boolean; retry: () => void };
+  onSignIn?: (address: string) => void;
   recheck?: (match: boolean, slug?: string) => void;
   checkActive?: (slug?: string) => void;
   save: (site: Site, page?: boolean) => void;
@@ -120,6 +121,7 @@ function useCompanyCheck(
 ) {
   const { site, checkActive, recheck, setup, offline } = props;
   const { current, loading, problem } = state;
+  const confirmed = useRef<string | undefined>(undefined);
   const [check] = useState(() => verification(site));
   const inject = (script: string) => view.current?.injectJavaScript(script);
   const active = loading && !problem ? undefined : checkActive;
@@ -128,6 +130,7 @@ function useCompanyCheck(
     if (state.failed.current) {
       return;
     }
+    confirmed.current = match ? current.current : undefined;
     if (recheck) {
       recheck(match, slug);
     } else if (!match) {
@@ -137,7 +140,7 @@ function useCompanyCheck(
     }
   }
   function start(url: string) {
-    if (!offline && loading) {
+    if (!offline) {
       check.start(url, inject, verified);
     }
   }
@@ -147,7 +150,7 @@ function useCompanyCheck(
     }
     return !!(setup || recheck) && check.answer(url, current.current, verified);
   }
-  return { start, answer };
+  return { start, answer, confirmed };
 }
 
 export function usePage(props: Props) {
@@ -155,8 +158,15 @@ export function usePage(props: Props) {
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
   const state = useRecovery(props, guard, history);
-  const { start, answer } = useCompanyCheck(props, view, state);
+  const { start, answer, confirmed } = useCompanyCheck(props, view, state);
   const screen = useShown(site.address);
+  function checkReturn(url: string) {
+    if (!recheck && afterSignIn(confirmed.current, url)) {
+      props.onSignIn?.(site.address);
+      return true;
+    }
+    return false;
+  }
   function loaded({ url, title }: WebViewNavigation) {
     if (state.failed.current || !guard.trusted(url)) {
       return;
@@ -166,12 +176,12 @@ export function usePage(props: Props) {
     screen.setTitle(title);
     state.setLoading(false);
     state.setRefreshing(false);
-    if (recheck || (setup && companyBase(site.address))) {
+    if (recheck || (setup && companyBase(site.address)) || checkReturn(url)) {
       start(url);
       return;
     }
     const name = pageName(site, url, title);
     save(!site.name && name ? { ...site, name } : site, true);
   }
-  return { ...state, ...screen, view, history, guard, loaded, answer };
+  return { ...state, ...screen, view, history, guard, loaded, answer, checkReturn };
 }

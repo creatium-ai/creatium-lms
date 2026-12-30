@@ -33,6 +33,13 @@ function discard(home: Home): Home {
   return { ...empty, discard: true, pending: home.pending ?? home.checking };
 }
 
+export function requireCheck(home: Home, address: string): Home {
+  if (home.opened && home.site?.address === address) {
+    return { ...home, recheck: true };
+  }
+  return home.previous?.address === address ? { ...home, previousRecheck: true } : home;
+}
+
 export function rechecked(home: Home, match: boolean, slug?: string): Home {
   if (!home.recheck) {
     return home;

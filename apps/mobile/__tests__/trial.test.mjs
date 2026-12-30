@@ -94,12 +94,7 @@ test('a different company sign-in page cannot confirm a scan', () => {
   }
 });
 
-test('a scan keeps the old home until the new entry opens', () => {
-  const saved = { site, opened: true };
-  const again = checked(choose(saved, entry, address), 'harbor', address);
-  assert.equal(again.entry, entry);
-  const back = cancel(again);
-  assert.deepEqual(update(back, back.site, true), saved);
+test('the scanner rejects malformed learner pages', () => {
   for (const bad of [
     entry + '/',
     entry + '?x',

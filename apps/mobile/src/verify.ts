@@ -44,14 +44,24 @@ function signInCheck(page: URL, reply: string, slug: string) {
   `;
 }
 
+/** A verified form identifies the requested company until sign-in opens the shared home. */
+export function afterSignIn(confirmed: string | undefined, url: string) {
+  if (!confirmed) {
+    return false;
+  }
+  const form = new URL(confirmed);
+  const page = new URL(url);
+  return !!pageSlug(form.pathname) && page.origin === form.origin && page.pathname === '/learner';
+}
+
 type Result = (match: boolean, slug?: string) => void;
 type Inject = (script: string) => void;
 
 export function verification(site: Site) {
   const { origin } = new URL(site.address);
-  let pending = '';
+  let pending: string | undefined;
   let sequence = 0;
-  let checking = '';
+  let checking: string;
   function read(url: string, inject: Inject, page?: URL) {
     checking = url;
     pending = `lms-check://account/${++sequence}/`;
@@ -59,7 +69,7 @@ export function verification(site: Site) {
     inject(page && slug ? signInCheck(page, pending, slug) : accountCheck(origin, pending, !!page));
   }
   function start(url: string, inject: Inject, done: Result) {
-    pending = '';
+    pending = undefined;
     const page = new URL(url);
     if (page.origin !== origin) {
       done(false);
@@ -77,7 +87,7 @@ export function verification(site: Site) {
       return false;
     }
     const path = url.slice(pending.length).replace(/^%2F/i, '/');
-    pending = '';
+    pending = undefined;
     const slug = current === checking ? companySlug(path) : undefined;
     done(!!slug && pageCompany(site, origin, slug), slug);
     return true;

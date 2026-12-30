@@ -1,16 +1,47 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicLook } from '../src/company.ts';
-import { checked, choose, decide, retrySetup, update } from '../src/home.ts';
-import { lookFailed, rechecked, restoreHome, savedHome } from '../src/saved.ts';
+import { cancel, checked, choose, decide, retrySetup, update } from '../src/home.ts';
+import { lookFailed, rechecked, requireCheck, restoreHome, savedHome } from '../src/saved.ts';
 import { signIn } from './sign-in.mjs';
 
 const address = 'https://learn.example/harbor';
 const entry = address + '/learner';
 const other = 'https://learn.example/bay';
+const inactive = 'bay';
+const active = 'harbor';
 const site = { address, name: 'Evening classes' };
 const json = JSON.stringify({ ...site, entry });
 const current = { site, entry, opened: true };
+
+test('a scan and a setup link for the active company keep the same view', () => {
+  const linked = { site, opened: true };
+  for (const [home, link] of [
+    [linked, entry],
+    [current, address],
+    [current, address + '/'],
+  ]) {
+    const result = checked(choose(home, link, address), active, address);
+    assert.deepEqual(result, home);
+    assert.equal(result.site, site);
+  }
+});
+
+test('going back from another host during startup still requires the saved company check', () => {
+  const next = 'https://other.example/';
+  const trial = decide(choose(restoreHome(json), next, null), true);
+  const back = cancel(retrySetup(trial));
+  assert.equal(back.recheck, true);
+  assert.equal(back.entry, entry);
+  assert.equal(rechecked(back, false).failed, true);
+  assert.equal(savedHome(rechecked(back, false, inactive)), null);
+  assert.equal(rechecked(back, true).recheck, false);
+});
+
+test('a sign-in that finishes behind another host also needs a check on return', () => {
+  const trial = decide(choose(current, 'https://other.example/', null), true);
+  assert.equal(cancel(requireCheck(trial, address)).recheck, true);
+});
 
 test('a company error page cannot replace a working LMS', () => {
   for (const url of [address, entry]) {
@@ -35,7 +66,7 @@ test('a failed account check keeps the saved entry for retry', () => {
   assert.equal(retry.recheck, true);
   assert.equal(retry.entry, entry);
   assert.equal(rechecked(retry, true).recheck, false);
-  assert.equal(rechecked(retry, false, 'bay').site, null);
+  assert.equal(rechecked(retry, false, inactive).site, null);
 });
 
 test('only a six-digit company color reaches the restored screen', () => {
@@ -50,14 +81,14 @@ test('going offline before, during or after the account check keeps the same pag
   assert.equal(choose(current, other, address, true), current);
   const checking = choose(current, other, address);
   assert.deepEqual(checked(checking, undefined, address, true), current);
-  const prompt = checked(checking, 'harbor', null);
+  const prompt = checked(checking, active, null);
   assert.deepEqual(decide(prompt, true, true), current);
-  assert.equal(checked(checking, 'harbor', address).previous, site);
+  assert.equal(checked(checking, active, address).previous, site);
 });
 
 test('a new link on the same host goes through setup after the saved company is cleared', () => {
   const checking = choose(restoreHome(json), other, null);
-  for (const home of [lookFailed(checking, true), rechecked(checking, false, 'bay')]) {
+  for (const home of [lookFailed(checking, true), rechecked(checking, false, inactive)]) {
     assert.equal(savedHome(home), null);
     assert.equal(home.pending, other);
     const trial = decide(home, true);
