@@ -1,14 +1,21 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ItemLaunchResponse, ScormPlayerMessage } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attemptProgress, CONTENT_ORIGIN, COURSE_ID, scormAnswer } from '../../../../test/learning';
+import {
+  attemptProgress,
+  cmi5Answer,
+  CONTENT_ORIGIN,
+  COURSE_ID,
+  scormAnswer,
+} from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
+import { ItemView } from '../../_course/ItemView';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
-import { AT_CREATIUM, NOTHING_SAVED } from '../words';
+import { AT_CREATIUM, NOTHING_SAVED, OTHER_SITE } from '../words';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -242,4 +249,120 @@ describe('a SCORM package in the preview', () => {
     expect(screen.getByRole('button', { name: START })).toBeTruthy();
     expect(asked()).toEqual([`GET ${ASKED}/items/${ITEMS.pricing}/page`]);
   });
+});
+
+describe('a cmi5 package in the preview', () => {
+  const answersWith = (launch: ReturnType<typeof cmi5Answer>, item: object = {}) =>
+    answers({
+      item: { kind: 'cmi5', ...item },
+      open: () =>
+        Response.json({ ...opened(), content: launch.content, scorm: null, cmi5: launch.cmi5 }),
+    });
+
+  it('plays in its frame, and is done once it is closed', async () => {
+    const launch = cmi5Answer();
+    await show(answersWith(launch));
+    await press(START);
+    expect(frame()?.getAttribute('src')).toBe(launch.cmi5?.launchUrl);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(screen.getByText(CLOSED)).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+  });
+
+  it.each([
+    { place: 'its own files', item: {}, note: NOTHING_SAVED, other: OTHER_SITE },
+    { place: 'another site', item: { onOtherSite: true }, note: OTHER_SITE, other: NOTHING_SAVED },
+  ])('with $place: its note is there before, during and after it', async (its) => {
+    await show(answersWith(cmi5Answer(), its.item));
+    const notes = () => [its.note, its.other].map((text) => screen.queryAllByText(text).length);
+    expect(notes()).toEqual([1, 0]);
+    await press(START);
+    expect(notes()).toEqual([1, 0]);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(notes()).toEqual([1, 0]);
+  });
+
+  it('is done once it is opened, where it needs a tab of its own', async () => {
+    await show(answersWith(cmi5Answer('OwnWindow')));
+    await press(START);
+    expect(screen.getByText('This is a preview, so nothing is saved here.')).toBeTruthy();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /^Open the lesson/ }));
+    await pass(CLOSING);
+    expect(screen.getByText(/In this preview it is done once you opened it\.$/)).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Your progress here/);
+  });
+
+  it('drops an unopened cmi5 window link when the author returns after its expiry', async () => {
+    const opening = { name: /^Open the lesson/ };
+    const startsAt = Date.now();
+    const next = vi
+      .fn<() => string>()
+      .mockReturnValueOnce(CONTENT_ORIGIN)
+      .mockReturnValue('https://new-package.example.test');
+    await show(
+      answers({
+        item: { kind: 'cmi5' },
+        open: () => {
+          const launch = cmi5Answer('OwnWindow', next());
+          const lastActivityAt = new Date().toISOString();
+          const expiresAt = new Date(Date.now() + 2 * HOUR).toISOString();
+          return Response.json({
+            ...opened(),
+            content: launch.content,
+            scorm: null,
+            attempt: attemptProgress({ lastActivityAt }),
+            cmi5: { ...launch.cmi5, expiresAt },
+          });
+        },
+      }),
+    );
+    await press(START);
+    expect(screen.getByRole('link', opening).getAttribute('href')).toContain(CONTENT_ORIGIN);
+    vi.setSystemTime(startsAt + 2 * HOUR + 1);
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(screen.queryByRole('link', opening)).toBeNull();
+    expect(screen.getByText(OVER)).toBeTruthy();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    expect(next).toHaveBeenCalledTimes(1);
+
+    await press(START);
+    const fresh = screen.getByRole('link', opening);
+    expect(fresh.getAttribute('href')).toContain('https://new-package.example.test');
+    fireEvent.click(fresh);
+    await pass(CLOSING);
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(asked().filter((call) => call.startsWith('POST'))).toEqual(
+      Array<string>(2).fill(`POST ${ASKED}/items/${ITEMS.pricing}/open`),
+    );
+  });
+});
+
+/** The author is signed in, and may do much more than a learner. */
+it('holds a package to the same rules as for a learner', async () => {
+  const rules = () =>
+    Object.fromEntries(
+      ['sandbox', 'allow', 'referrerpolicy'].map((name) => [name, frame()?.getAttribute(name)]),
+    );
+  await show();
+  await press(START);
+  const inPreview = rules();
+  cleanup();
+
+  const learners = source();
+  fetched.mockImplementation(async (to) =>
+    Response.json(String(to).endsWith('/launch') ? opened() : learners),
+  );
+  renderInTheme(<ItemView outline={learners} itemId={ITEMS.pricing} paths={PATHS} />);
+  await press(START);
+  expect(asked().at(-1)).toContain('/me/courses/');
+  // The check after each test is about previews.
+  fetched.mockClear();
+
+  expect(inPreview).toEqual(rules());
+  expect(inPreview.sandbox).toContain('allow-scripts');
+  expect(inPreview.sandbox).not.toContain('top-navigation');
 });

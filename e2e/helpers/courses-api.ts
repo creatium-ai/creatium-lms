@@ -92,6 +92,18 @@ export async function publishElsewhere(
   expect(response.ok(), 'mock API published it').toBe(true);
 }
 
+/** Someone else takes a course back to a draft. */
+export async function unpublishElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${id}/unpublish`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(response.ok(), 'mock API unpublished it').toBe(true);
+}
+
 /** Someone else gives a person another due date in a course, or takes it away. */
 export async function redateElsewhere(
   request: APIRequestContext,

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { ItemLaunchResponse } from '@open-lms/contracts';
+import { type OpenTestDb } from '@open-lms/db/testing';
 import { type Actor } from '../../../__tests__/world.js';
 import { secretBox } from '../../../modules/secrets/secret-box.js';
 import {
@@ -14,8 +15,12 @@ import {
 } from '../../__tests__/player-world.js';
 
 /** An install with a key, so that packages play in the preview. */
-export async function openPreviewWorld(settings = SETTINGS): Promise<PlayerWorld> {
-  const w = await openPlayerWorld(settings, undefined, { box: secretBox(randomBytes(32)) });
+export async function openPreviewWorld(
+  settings = SETTINGS,
+  on?: OpenTestDb,
+  box = secretBox(randomBytes(32)),
+): Promise<PlayerWorld> {
+  const w = await openPlayerWorld(settings, undefined, { box, on });
   // The first request after a sign-in may keep the roles that came with it, whatever it asks for.
   await w.author.call('get', '/me');
   return w;
@@ -53,7 +58,7 @@ export const load = (w: PlayerWorld, { path, host }: Played, file: string) =>
 export type Answered = Pick<request.Response, 'status' | 'headers'>;
 
 // These say which answer it is, and not what a browser lets a script do.
-const OF_ITS_OWN = new Set(['date', 'etag', 'content-length', 'x-request-id']);
+const OF_ITS_OWN = new Set(['date', 'etag', 'last-modified', 'content-length', 'x-request-id']);
 /** What an answer lets a browser and the scripts in it do. */
 export const rulesOf = ({ status, headers }: Answered) => ({
   status,

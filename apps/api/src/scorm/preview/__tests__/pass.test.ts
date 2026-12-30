@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { secretBox, type SecretOwner } from '../../../modules/secrets/secret-box.js';
 import { newToken } from '../../content/token.js';
-import { openPass, PREVIEW_SECONDS, sealPass } from '../pass.js';
+import { openPass, type PassUse, PREVIEW_SECONDS, sealPass } from '../pass.js';
 
 const NOW = Date.parse('2026-12-28T10:00:00.000Z');
 const key = randomBytes(32);
@@ -13,6 +13,7 @@ const seen = {
   courseId: randomUUID(),
   itemId: randomUUID(),
   packageId: randomUUID(),
+  launchId: randomUUID(),
 };
 const sealed = () => sealPass(box, 'scorm', seen, NOW);
 
@@ -73,6 +74,31 @@ it.each<Pick<SecretOwner, 'secretFor'>>([
     openPass(box, 'scorm', [organisationId, sealedWith, sealedKey].join('.'), NOW),
   ).toBeUndefined();
   expect(box.open({ sealedKey: pass, sealedWith: keyId }, owner)).toBeUndefined();
+});
+
+it.each([
+  {
+    what: 'without a launch',
+    text: JSON.stringify({ ...seen, launchId: undefined, endsAt: NOW + 1 }),
+  },
+  { what: 'without an end', text: JSON.stringify(seen) },
+  { what: 'that is no JSON', text: 'x' },
+])('is not one $what, though the install sealed it', ({ text }) => {
+  const { organisationId } = seen;
+  const owner: SecretOwner = { organisationId, provider: 'scorm', secretFor: 'course-preview' };
+  const { sealedKey, sealedWith } = box.seal(text, owner);
+  const pass = [organisationId, sealedWith, sealedKey].join('.');
+
+  expect(box.open({ sealedKey, sealedWith }, owner)).toBe(text);
+  expect(openPass(box, 'scorm', pass, NOW)).toBeUndefined();
+});
+
+it('opens for its own use alone', () => {
+  const uses: PassUse[] = ['scorm', 'cmi5-files', 'cmi5-records'];
+  for (const use of uses) {
+    const pass = sealPass(box, use, seen, NOW);
+    expect(uses.filter((other) => openPass(box, other, pass, NOW))).toEqual([use]);
+  }
 });
 
 it.each([undefined, '', 'x', ['a', 'b'], newToken().token])('is not %j', (sent) => {

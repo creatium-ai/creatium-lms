@@ -203,6 +203,18 @@ describe('the frame', () => {
     expect(mark()).toBe(shown);
   });
 
+  it("fills the window with the company's own photo, once", () => {
+    renderInTheme(
+      <AdminShell data={MANAGER} background="/office.webp">
+        <p>Page</p>
+      </AdminShell>,
+    );
+    const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
+    expect(shell?.getAttribute('data-picture')).toBe('own');
+    expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe('url("/office.webp")');
+    expect(shell?.style.getPropertyValue('--maker-ground-size')).toBe('cover');
+  });
+
   it('paints the sketch ground behind the page', () => {
     renderShell(MANAGER);
     const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
