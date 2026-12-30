@@ -39,7 +39,8 @@ function startAttempt(
   const run: Attempt = {
     ...choice,
     controller: new AbortController(),
-    sent: false,
+    // A retry already has an unresolved send, even during ZIP inspection.
+    sent: recovering,
     uncertain: false,
   };
   active.current = run;

@@ -300,3 +300,61 @@ it('cancels the old run without showing its late result or losing the safe retry
   await act(async () => result.current.retry());
   expect(keyOf(1)).toBe(keyOf());
 });
+
+it.each(['inspection', 'send'] as const)(
+  'keeps a possibly committed upload after the file becomes unreadable during %s',
+  async (where) => {
+    const file = chooseFile();
+    const send = vi.mocked(putFile);
+    send.mockResolvedValueOnce({ kind: 'lost' });
+    if (where === 'inspection') {
+      vi.mocked(lookAt)
+        .mockResolvedValueOnce({ ok: true, kind: 'scorm' })
+        .mockResolvedValueOnce({ ok: false, problem: 'unreadable' });
+    } else {
+      send.mockResolvedValueOnce({ kind: 'file_unreadable' });
+    }
+    send.mockResolvedValue(answer(200, stored('scorm')));
+    const { result } = renderHook(useLibraryPackageUpload);
+    await act(async () => result.current.choose(file));
+    expect(result.current.stage.kind).toBe('uncertain');
+    const original = keyOf();
+    await act(async () => result.current.retry());
+    expect(result.current.stage.kind).toBe('uncertain');
+    expect(result.current.refused?.reasons).toEqual([expect.any(String)]);
+    const sends = where === 'inspection' ? 1 : 2;
+    expect(send).toHaveBeenCalledTimes(sends);
+    await act(async () => result.current.retry());
+    expect(send).toHaveBeenCalledTimes(sends + 1);
+    expect(send.mock.calls[sends]?.[0].bytes).toBe(file);
+    expect(keyOf(sends)).toBe(original);
+    expect(result.current.stage.kind).toBe('done');
+  },
+);
+
+it('cancels retry inspection without forgetting the unresolved upload', async () => {
+  let finishLooking: () => void = () => undefined;
+  vi.mocked(lookAt)
+    .mockResolvedValueOnce({ ok: true, kind: 'scorm' })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishLooking = () => resolve({ ok: true, kind: 'scorm' });
+        }),
+    );
+  vi.mocked(putFile)
+    .mockResolvedValueOnce({ kind: 'lost' })
+    .mockResolvedValueOnce(answer(200, stored('scorm')));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  await act(async () => result.current.retry());
+  expect(result.current.stage.kind).toBe('looking');
+  act(() => result.current.cancel());
+  await act(async () => finishLooking());
+  expect(putFile).toHaveBeenCalledOnce();
+  expect(result.current.stage.kind).toBe('uncertain');
+  await act(async () => result.current.retry());
+  expect(putFile).toHaveBeenCalledTimes(2);
+  expect(keyOf(1)).toBe(keyOf());
+  expect(result.current.stage.kind).toBe('done');
+});

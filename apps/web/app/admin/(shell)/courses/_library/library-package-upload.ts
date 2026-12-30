@@ -38,17 +38,29 @@ function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStore
     teller(run).refuse(reasons);
     return;
   }
-  // A temporary refusal of this send does not answer what happened to the previous send.
+  showUncertain(run, reasons);
+}
+
+function showUncertain(run: LibraryPackageRun, reasons: string[]) {
   if (!run.signal.aborted) {
     const fileName = run.file.name;
     run.onChange({ stage: { kind: 'uncertain', fileName }, refused: { fileName, reasons } });
   }
 }
 
+// A local read failure says nothing about an earlier send of the same file and key.
+function showReadFailure(run: LibraryPackageRun, reasons: string[]) {
+  if (run.recovering) {
+    showUncertain(run, reasons);
+    return;
+  }
+  teller(run).refuse(reasons);
+}
+
 function showAnswer(run: LibraryPackageRun, kind: UploadedLibraryPackage['kind'], end: PutEnd) {
-  const { show, refuse } = teller(run);
+  const { show } = teller(run);
   if (end.kind === 'file_unreadable') {
-    refuse(libraryRefusalTexts('file_unreadable', []));
+    showReadFailure(run, libraryRefusalTexts('file_unreadable', []));
     return;
   }
   if (end.kind === 'answered' && end.good) {
@@ -104,7 +116,11 @@ export async function runLibraryPackage(run: LibraryPackageRun): Promise<void> {
     return;
   }
   if (!look.ok) {
-    refuse([lookText(look.problem)]);
+    if (look.problem === 'unreadable') {
+      showReadFailure(run, [lookText(look.problem)]);
+    } else {
+      refuse([lookText(look.problem)]);
+    }
     return;
   }
   if (!companyIsCurrent()) {
