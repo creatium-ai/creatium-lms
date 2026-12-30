@@ -10,6 +10,8 @@ export interface Refused {
   limit?: number;
   refused?: number;
   problems: string[];
+  /** The line of the file that a problem is on, when it is known. */
+  line?: number;
 }
 export type SendEnd<T> = { ok: true; answer: T } | Refused;
 export type Send<T> = (bytes: Blob, signal: AbortSignal) => Promise<SendEnd<T>>;
@@ -50,8 +52,8 @@ export const sender =
     if (!said.success) {
       return refusal('unexpected');
     }
-    const { code, paths, limit, refused } = said.data.error;
-    return { ...refusal(code, paths), limit, refused };
+    const { code, paths, line, limit, refused } = said.data.error;
+    return { ...refusal(code, paths), line, limit, refused };
   };
 
 const UPDATE = 'updateExisting=true';
