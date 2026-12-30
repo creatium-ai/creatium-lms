@@ -10,6 +10,8 @@ The command uses `DATABASE_URL` or reads the database address from the checkout'
 
 The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
 
+The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
+
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, resume it from the company move screen.
 
 To ask for one more round of a failed or stopped job, use its current name and run ID from the list:
