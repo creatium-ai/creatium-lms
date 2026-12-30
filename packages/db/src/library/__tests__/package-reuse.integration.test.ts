@@ -18,6 +18,7 @@ import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import * as totals from '../../courses/items/total.js';
 import { publishModules } from '../../courses/modules/publish.js';
 import { findCourseModules } from '../../courses/modules/read.js';
+import { findMovedFile, readMovedFiles, sizeOfMovedFiles } from '../../move/files.js';
 import {
   attempts,
   auditEvents,
@@ -355,7 +356,7 @@ it('cannot attach a library package to a deleted course', async () => {
 
 type PackageKind = 'scorm' | 'cmi5';
 
-async function attachCopies(kind: PackageKind, organisationId: string) {
+async function libraryHolder(kind: PackageKind, organisationId: string) {
   const actor = { organisationId, id: null, requestId: null };
   const prefix = `${kind}/${organisationId}/${randomUUID()}/${randomUUID()}/`;
   const common = { title: 'Safety', storagePrefix: prefix, files };
@@ -375,6 +376,11 @@ async function attachCopies(kind: PackageKind, organisationId: string) {
           entries: [{ ...entry, structure: { id: 'https://example.test/course' } }],
         },
   );
+  return { actor, prefix, holder };
+}
+
+async function attachCopies(kind: PackageKind, organisationId: string) {
+  const { actor, prefix, holder } = await libraryHolder(kind, organisationId);
   const copies = [];
   for (const { courseId, id: moduleId } of [
     await moduleFor(organisationId),
@@ -511,5 +517,55 @@ it.each([
     await erase(remaining.courseId);
     expect(await test.db.$count(table, eq(table.storagePrefix, prefix))).toBe(0);
     expect(await leftovers()).toContain(prefix);
+  },
+);
+
+it.each([
+  { kind: 'scorm', table: scormPackages },
+  { kind: 'cmi5', table: cmi5Packages },
+] as const)(
+  'exports the archived $kind holder once after its only course is purged',
+  async ({ kind, table }) => {
+    const organisationId = await seedOrganisation(test.db);
+    const { actor, prefix, holder } = await libraryHolder(kind, organisationId);
+    const expectOneFile = async () => {
+      const page = await readMovedFiles(db(), organisationId);
+      expect(page).toMatchObject({
+        files: [
+          { of: kind, path: files[0].pathKey, key: prefix + files[0].path, size: files[0].size },
+        ],
+        next: null,
+      });
+      const [file] = page.files;
+      expect(await findMovedFile(db(), organisationId, file)).toEqual(file);
+      expect(await sizeOfMovedFiles(db(), organisationId)).toEqual({
+        files: 1,
+        bytes: files[0].size,
+      });
+      return file;
+    };
+    const before = await expectOneFile();
+    const { courseId, id: moduleId } = await moduleFor(organisationId);
+    expect(
+      await attachLibraryPackage(db(), actor, {
+        libraryItemId: holder.id,
+        courseId,
+        moduleId,
+        revision: 0,
+        wasPublished: false,
+      }),
+    ).toMatchObject({ status: 'attached' });
+    expect(await test.db.$count(table, eq(table.storagePrefix, prefix))).toBe(2);
+    await expectOneFile();
+
+    expect(await setLibraryItemArchived(db(), actor, holder.id, true)).toMatchObject({
+      archivedAt: expect.any(Date),
+    });
+    await expectOneFile();
+    expect(await deleteCourse(db(), actor, courseId)).toBe('deleted');
+    const deletion = await stored.deletion(test.db, courseId);
+    expect(await deleteCourseForGood(db(), actor, courseId, deletion)).toBe('deleted');
+    expect(await test.db.$count(table, eq(table.storagePrefix, prefix))).toBe(1);
+    expect(await expectOneFile()).toEqual(before);
   },
 );
