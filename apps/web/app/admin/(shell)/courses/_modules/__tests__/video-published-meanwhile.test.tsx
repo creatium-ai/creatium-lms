@@ -119,7 +119,7 @@ it.each([
     const question = await asked();
     expect(document.activeElement).toBe(question);
     expect(screen.getByRole('dialog').textContent).toContain(U.liveBody);
-  expect(screen.getByRole('dialog').textContent).toContain(E.uploadLive);
+    expect(screen.getByRole('dialog').textContent).toContain(E.uploadLive);
     expect(said()).toEqual([false]);
 
     await press(U.putIn);
