@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type ImportChange } from '@open-lms/contracts';
+import { type ImportChange, type ImportOwnChange } from '@open-lms/contracts';
 import { type ImportedChange, type OwnFieldRow, type Value } from '@open-lms/db';
 
 /**
@@ -17,30 +17,29 @@ export function changesKey(changes: readonly ImportedChange[]): string {
   return createHash('sha256').update(JSON.stringify(said)).digest('hex');
 }
 
-/** What the ids in a change stand for. */
-export interface Names {
-  team: (id: string) => string;
-  ownFields: readonly OwnFieldRow[];
-}
-
 const textOf = ({ options }: OwnFieldRow, value: Value): string =>
   options.find(({ id }) => id === value)?.name ?? String(value);
 
-const ownShown = ({ ownFields = [] }: ImportedChange, fields: readonly OwnFieldRow[]) =>
-  fields.flatMap((field) =>
+/** What becomes of own fields. `fields` are those of the file, in its order. */
+export const ownChangesShown = (
+  { ownFields = [] }: ImportedChange,
+  fields: readonly OwnFieldRow[],
+): ImportOwnChange[] =>
+  fields.flatMap((field, at) =>
     ownFields
       .filter(({ id }) => id === field.id)
-      .map(({ was, value }) => ({
-        what: 'own_field' as const,
-        field: field.name,
-        from: was === null ? [] : [textOf(field, was)],
-        to: [textOf(field, value)],
-      })),
+      .map(({ was, value }): ImportOwnChange => [
+        at,
+        was === null ? null : textOf(field, was),
+        textOf(field, value),
+      ]),
   );
 
 /** The same for a person to read, with every role they have before and after. */
-export function changesShown(change: ImportedChange, names: Names): ImportChange[] {
-  const { before, displayName, role, unitId } = change;
+export function changesShown(
+  { before, displayName, role, unitId }: ImportedChange,
+  teamName: (id: string) => string,
+): ImportChange[] {
   const { roles } = before;
   const name = before.displayName === null ? [] : [before.displayName];
   return [
@@ -48,9 +47,8 @@ export function changesShown(change: ImportedChange, names: Names): ImportChange
       ? []
       : [{ what: 'name' as const, from: name, to: [displayName] }]),
     ...(unitId
-      ? [{ what: 'team' as const, from: before.unitIds.map(names.team), to: [names.team(unitId)] }]
+      ? [{ what: 'team' as const, from: before.unitIds.map(teamName), to: [teamName(unitId)] }]
       : []),
     ...(role ? [{ what: 'role' as const, from: roles, to: [...roles, role] }] : []),
-    ...ownShown(change, names.ownFields),
   ];
 }

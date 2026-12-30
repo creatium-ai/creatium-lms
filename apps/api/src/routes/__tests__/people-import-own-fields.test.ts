@@ -102,12 +102,12 @@ describe('a file with columns for own fields', () => {
       ownColumns: ['Hours', 'Site', 'First day', 'Badge'],
     });
     expect(answer.rows[0]).toMatchObject({
-      ownFields: ['40', 'south', '1998-03-01', 'a-1'],
-      changes: [
-        { what: 'own_field', field: 'Hours', from: ['38.5'], to: ['40'] },
-        { what: 'own_field', field: 'Site', from: ['North'], to: ['South'] },
-        { what: 'own_field', field: 'First day', from: [], to: ['1998-03-01'] },
-        { what: 'own_field', field: 'Badge', from: [], to: ['a-1'] },
+      changes: [],
+      ownChanges: [
+        [0, '38.5', '40'],
+        [1, 'North', 'South'],
+        [2, null, '1998-03-01'],
+        [3, null, 'a-1'],
       ],
     });
     const keys = `&changes=${answer.changesKey}&columns=${answer.columnsKey}`;
@@ -123,7 +123,9 @@ describe('a file with columns for own fields', () => {
   it('leaves what a person has when the cell is empty', async () => {
     await run(badges({ ada: '1' })).expect(200);
     const file = `email,name,badge\n${mail('ada')},Ada,`;
-    expect((await check(file)).rows[0].changes).toEqual([{ what: 'name', from: [], to: ['Ada'] }]);
+    const [row] = (await check(file)).rows;
+    expect(row.changes).toEqual([{ what: 'name', from: [], to: ['Ada'] }]);
+    expect(row).not.toHaveProperty('ownChanges');
     await run(file).expect(200);
     expect(await valuesOf('ada')).toEqual(['1']);
   });
@@ -133,11 +135,39 @@ describe('a file with columns for own fields', () => {
     const file = `email,badge,hours\n${mail('ada')},1,many\n${mail('bo')},2,40`;
     const { rows, counts } = await check(file);
     expect(counts).toMatchObject({ new: 1, refused: 1 });
-    expect(rows[0]).toMatchObject({ reason: 'own_invalid', reasonField: 'Hours' });
+    expect(rows[0]).toMatchObject({
+      ...{ reason: 'own_not_number', reasonField: 'Hours', ownFields: ['1', 'many'] },
+    });
+    // The cells are only for the file of the lines left out.
+    expect(rows[1]).toMatchObject({ outcome: 'new' });
+    expect(rows[1]).not.toHaveProperty('ownFields');
     await run(file).expect(409);
     await run(file, `${UPDATE}&skipRefused=true`).expect(200);
     expect(await idOf('ada')).toBe('');
     expect(await valuesOf('bo')).toEqual(['2', 40]);
+  });
+
+  it('answers a file without such a column as it always did', async () => {
+    await seedPerson(t.db, org, { email: mail('ada'), displayName: 'A' });
+    const { rows } = await check(`email,name\n${mail('ada')},Ada\n${mail('bo')},Bo\nnobody,`);
+    const known = ['line', 'email', 'displayName', 'team', 'role', 'outcome', 'reason', 'changes'];
+    expect(rows.map(({ outcome }) => outcome)).toEqual(['refused', 'changed', 'new']);
+    expect(rows.flatMap((row) => Object.keys(row)).filter((key) => !known.includes(key))).toEqual(
+      [],
+    );
+  });
+
+  it('stays short for a full file: a changed line does not name its fields', async () => {
+    const names = Array.from({ length: 19 }, (_, n) => `A field with a long name ${n}`);
+    for (const name of names) {
+      await made(name);
+    }
+    const first = ['email', ...names].join(',');
+    const cells = (text: string) => names.map((_, n) => `${text}${n}`).join(',');
+    await run(`${first}\n${mail('ada')},${cells('old')}`).expect(200);
+    const { rows } = await check(`${first}\n${mail('ada')},${cells('new')}`);
+    expect(rows[0].ownChanges).toHaveLength(names.length);
+    expect(JSON.stringify(rows[0]).length).toBeLessThan(names.length * 25 + 200);
   });
 
   it('shows a change of these values as another set of changes', async () => {
@@ -193,7 +223,7 @@ describe('the headings', () => {
     const raw = { length: file.length, open: () => Readable.from([file]) };
     const answer = await checkImport(t.db, caller, { updateExisting: true }, raw);
     expect(answer).toMatchObject({ ignoredColumns: ['badge'], ownColumns: ['Desk'] });
-    expect(answer.rows[0]).toMatchObject({ outcome: 'new', ownFields: ['1'] });
+    expect(answer.rows[0]).toMatchObject({ outcome: 'new' });
     expect(JSON.stringify(answer)).not.toMatch(/secret/i);
   });
 });

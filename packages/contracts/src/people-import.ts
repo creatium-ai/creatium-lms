@@ -67,6 +67,10 @@ export const IMPORT_REASONS = [
   'admin_role',
   /** These are about one of the company's own fields, which `reasonField` names. */
   'own_invalid',
+  /** Not digits and a point, or more digits than `OWN_VALUE_LIMITS` has. */
+  'own_not_number',
+  /** Not a day of the calendar, or written in a way that is not read. */
+  'own_not_day',
   /** The day can be read in two ways, and no other day in the column tells which is meant. */
   'own_unclear_date',
   'own_unknown_choice',
@@ -80,17 +84,25 @@ export type ImportReason = z.infer<typeof ImportReason>;
 
 /**
  * What an import would make of one thing about a person. A name is replaced, and a team takes the
- * place of the one they have. A role is added, so `to` holds all of `from`. What they have in an
- * own field of the company is replaced. An empty list: none.
+ * place of the one they have. A role is added, so `to` holds all of `from`. An empty list: none.
  */
 export const ImportChange = z.object({
-  what: z.enum(['name', 'team', 'role', 'own_field']),
-  /** The name of the field, for `own_field` only. */
-  field: z.string().optional(),
+  what: z.enum(['name', 'team', 'role']),
   from: z.array(z.string()),
   to: z.array(z.string()),
 });
 export type ImportChange = z.infer<typeof ImportChange>;
+
+/**
+ * What becomes of one own field of the company: its place in `ownColumns`, what the person has now
+ * or null, and what they get. A list and not names, as a file can hold 20 of these for each person.
+ */
+export const ImportOwnChange = z.tuple([
+  z.number().int().min(0),
+  z.string().nullable(),
+  z.string(),
+]);
+export type ImportOwnChange = z.infer<typeof ImportOwnChange>;
 
 /** One person of the file. Every cell is text as it was typed, whatever character it starts with. */
 export const ImportRow = z.object({
@@ -100,15 +112,17 @@ export const ImportRow = z.object({
   displayName: z.string(),
   team: z.string(),
   role: z.string(),
-  /** The cells of `ownColumns`, in that order. Left out when the file has none. */
-  ownFields: z.array(z.string()).optional(),
   outcome: ImportOutcome,
   /** Set for `refused` only. */
   reason: ImportReason.optional(),
   /** The name of the own field that the reason is about. */
   reasonField: z.string().optional(),
+  /** The cells of `ownColumns`, in that order. Set for `refused` only, in a file that has some. */
+  ownFields: z.array(z.string()).optional(),
   /** Set for `changed` only. */
   changes: z.array(ImportChange).optional(),
+  /** The same for own fields. Left out when none of them changes. */
+  ownChanges: z.array(ImportOwnChange).optional(),
 });
 export type ImportRow = z.infer<typeof ImportRow>;
 

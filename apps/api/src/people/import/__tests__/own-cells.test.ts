@@ -38,8 +38,19 @@ it('reads a number with a point, and refuses one that would be another when stor
   expect(
     read('number', '12', '-5', "'-5", '+7', '0012.50', '99999999999.1234', '1.500000'),
   ).toEqual([12, -5, -5, 7, 12.5, 99999999999.1234, 1.5]);
-  const refused = ['1,234', '1.23456', '100000000000', '1e3', '12 %', 'NaN', '.5', '5.', '0x10'];
-  expect(read('number', ...refused)).toEqual(refused.map(() => 'own_invalid'));
+  const refused = [
+    '1,234',
+    '3,5',
+    '1.23456',
+    '100000000000',
+    '1e3',
+    '12 %',
+    'NaN',
+    '.5',
+    '5.',
+    '0x10',
+  ];
+  expect(read('number', ...refused)).toEqual(refused.map(() => 'own_not_number'));
 });
 
 it('reads a day of any year as a file of assignments does', () => {
@@ -47,8 +58,8 @@ it('reads a day of any year as a file of assignments does', () => {
     ...['1998-03-01', '1998-03-01', '1998-03-01', '1998-03-01', '1998-03-14'],
   ]);
   expect(read('date', '3/1/1998')).toEqual(['own_unclear_date']);
-  expect(read('date', '1998-02-30', '0998-01-01', '35855', 'soon')).toEqual(
-    Array.from({ length: 4 }, () => 'own_invalid'),
+  expect(read('date', '1998-02-30', '31.02.2026', '0998-01-01', '35855')).toEqual(
+    Array.from({ length: 4 }, () => 'own_not_day'),
   );
 });
 

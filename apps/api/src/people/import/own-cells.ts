@@ -21,13 +21,21 @@ const NUMBER = new RegExp(`^[+-]?0*\\d{1,${before}}(\\.\\d{1,${after}}0*)?$`);
 /** Every year of four digits: a first day at work can be long ago. */
 const YEARS = { first: 1000, last: 9999 };
 
+/** Why a value is refused that the field cannot hold, so that it says how to write it. */
+const UNFIT: Readonly<Record<OwnFieldRow['kind'], ImportReason>> = {
+  text: 'own_invalid',
+  number: 'own_not_number',
+  date: 'own_not_day',
+  choice: 'own_invalid',
+};
+
 /** How the cells of a column are read. `column` holds all of them, for what only they tell. */
 function readerOf({ kind, options }: OwnFieldRow, column: () => string[]): (cell: string) => Read {
   switch (kind) {
     case 'text':
       return (cell) => ({ is: cell });
     case 'number':
-      return (cell) => (NUMBER.test(cell) ? { is: Number(cell) } : 'own_invalid');
+      return (cell) => (NUMBER.test(cell) ? { is: Number(cell) } : 'own_not_number');
     case 'date': {
       const place = dayPlaceIn(column(), YEARS);
       return (cell) => {
@@ -35,7 +43,7 @@ function readerOf({ kind, options }: OwnFieldRow, column: () => string[]): (cell
         if (typeof read === 'object') {
           return { is: read.day };
         }
-        return read === 'unclear' ? 'own_unclear_date' : 'own_invalid';
+        return read === 'unclear' ? 'own_unclear_date' : 'own_not_day';
       };
     }
     case 'choice': {
@@ -58,7 +66,7 @@ function columnReader(field: OwnFieldRow, column: () => string[]) {
     }
     const given = GivenValue.safeParse(found.is);
     const fits = given.success && (given.data === null || fitsKind(field.kind, given.data));
-    return fits ? { is: given.data } : 'own_invalid';
+    return fits ? { is: given.data } : UNFIT[field.kind];
   };
 }
 

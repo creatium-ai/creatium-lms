@@ -25,14 +25,14 @@ export const WHAT: Readonly<Record<ImportChange['what'], string>> = {
   name: 'Name',
   team: 'Team',
   role: 'Role',
-  own_field: 'Field',
 };
 const NONE: Readonly<Record<ImportChange['what'], string>> = {
   name: 'no name',
   team: 'no team',
   role: LEARNER,
-  own_field: 'nothing',
 };
+/** For an own field in which someone has nothing yet. */
+export const NOTHING = 'nothing';
 /** Said between the two instead of the arrow, which a screen reader may leave out. */
 export const BECOMES = 'becomes';
 

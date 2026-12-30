@@ -1,5 +1,6 @@
 import {
   IMPORT_LIMITS,
+  OWN_VALUE_LIMITS,
   type ImportCheckResponse,
   type ImportReason,
   type ImportResponse,
@@ -104,6 +105,8 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
   above_you: 'This person may do more than you, so you cannot change them.',
   admin_role: 'A file cannot make someone who is here an admin. Do that on their page.',
   own_invalid: 'This field cannot hold what the file has.',
+  own_not_number: `This number cannot be used. Write it with digits and a point, such as 1234.5. It can have ${OWN_VALUE_LIMITS.digits.before} digits before the point and ${OWN_VALUE_LIMITS.digits.after} after it.`,
+  own_not_day: 'This is not a day, or not one we can read. Write it as 2026-12-28.',
   own_unclear_date: 'This day can be read in two ways. Write it as 2026-12-28.',
   own_unknown_choice: 'The list has no such choice.',
   own_taken: 'Somebody else has this already, and no two people can have the same.',

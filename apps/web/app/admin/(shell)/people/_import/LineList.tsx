@@ -1,26 +1,45 @@
 'use client';
 
-import type { ImportChange, ImportRow } from '@open-lms/contracts';
+import type { ImportRow } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import * as C from '../_copy/import';
-import { BECOMES, heldText, WHAT } from '../_copy/import-change';
+import { BECOMES, heldText, NOTHING, WHAT } from '../_copy/import-change';
 import { LEARNER } from '../_copy/roles';
 import { MoreLines, type MoreLinesProps } from './MoreLines';
 import * as S from './styles';
 
-export type LineListProps = Omit<MoreLinesProps<ImportRow>, 'keyOf' | 'lineOf'>;
+export interface LineListProps extends Omit<MoreLinesProps<ImportRow>, 'keyOf' | 'lineOf'> {
+  /** The own fields that the changes of a line name by their place. */
+  ownColumns?: readonly string[];
+}
+
+interface LineProps extends Pick<LineListProps, 'ownColumns'> {
+  row: ImportRow;
+}
 
 // Someone added without a role is a learner. For any other line it is only what the file says.
 const restOf = ({ team, role, outcome }: ImportRow): string =>
   [role || (outcome === 'new' ? LEARNER : ''), team].filter(Boolean).join(' · ');
 
-const OneChange = ({ what, field, from, to }: ImportChange): JSX.Element => (
+const OneChange = (props: { of: string; from: string; to: string }): JSX.Element => (
   <span>
-    {field ?? WHAT[what]}: {heldText(what, from)} <span aria-hidden="true">→</span>{' '}
+    {props.of}: {props.from} <span aria-hidden="true">→</span>{' '}
     <VisuallyHidden>{BECOMES} </VisuallyHidden>
-    <b>{heldText(what, to)}</b>
+    <b>{props.to}</b>
   </span>
+);
+
+/** Every change of a line, each on its own. */
+const Changes = ({ row, ownColumns = [] }: LineProps): JSX.Element => (
+  <>
+    {row.changes?.map(({ what, from, to }) => (
+      <OneChange key={what} of={WHAT[what]} from={heldText(what, from)} to={heldText(what, to)} />
+    ))}
+    {row.ownChanges?.map(([at, from, to]) => (
+      <OneChange key={at} of={ownColumns[at] ?? ''} from={from ?? NOTHING} to={to} />
+    ))}
+  </>
 );
 
 // Someone who is renamed is found by the name they have, not by the one they will have.
@@ -30,7 +49,7 @@ function nameOf({ displayName, changes }: ImportRow): string {
 }
 
 /** What a line says of a person, and why it cannot be used when it cannot. */
-function LineOf({ row }: { row: ImportRow }): JSX.Element {
+function LineOf({ row, ownColumns }: LineProps): JSX.Element {
   const name = nameOf(row);
   const rest = row.changes ? '' : restOf(row);
   return (
@@ -43,15 +62,17 @@ function LineOf({ row }: { row: ImportRow }): JSX.Element {
       <S.Who>
         {row.reason ? <b>{C.reasonText(row)}</b> : null}
         {rest ? <span>{rest}</span> : null}
-        {row.changes?.map((change) => (
-          <OneChange key={change.field ?? change.what} {...change} />
-        ))}
+        <Changes row={row} ownColumns={ownColumns} />
       </S.Who>
     </>
   );
 }
 
 /** Some lines of the file, the first few until more are asked for. */
-export const LineList = (props: LineListProps): JSX.Element => (
-  <MoreLines {...props} keyOf={({ line }) => line} lineOf={(row) => <LineOf row={row} />} />
+export const LineList = ({ ownColumns, ...props }: LineListProps): JSX.Element => (
+  <MoreLines
+    {...props}
+    keyOf={({ line }) => line}
+    lineOf={(row) => <LineOf row={row} ownColumns={ownColumns} />}
+  />
 );

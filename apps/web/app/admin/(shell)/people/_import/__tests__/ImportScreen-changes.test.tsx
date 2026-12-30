@@ -92,12 +92,12 @@ describe('people a file changes', () => {
   });
 
   it("says what becomes of the company's own fields, by their names", async () => {
-    const own = { what: 'own_field' as const, to: ['South'] };
-    const changes = [
-      { ...own, field: 'Site', from: ['North'] },
-      { ...own, field: 'Office', from: [] },
+    const ownChanges: ImportRow['ownChanges'] = [
+      [0, 'North', 'South'],
+      [2, null, 'South'],
     ];
-    await checked(aCheck([row(2, { changes })]));
+    const check = aCheck([row(2, { changes: [], ownChanges })]);
+    await checked({ ...check, ownColumns: ['Site', 'Hours', 'Office'] });
     expect(lines()).toEqual([
       'Line 2person2@example.orgSite: North → becomes SouthOffice: nothing → becomes South',
     ]);
@@ -109,6 +109,14 @@ describe('people a file changes', () => {
     const check = aCheck([RENAMED], 0, 1);
     await checked({ ...check, rows: [refused, RENAMED] });
     expect(screen.getByText(`Badge: ${C.REASONS.own_taken}`)).toBeTruthy();
+  });
+
+  it.each([
+    ['own_not_number', 'such as 1234.5'],
+    ['own_not_day', 'as 2026-12-28'],
+    ['own_unclear_date', 'as 2026-12-28'],
+  ] as const)('says how to write a value that is refused as %s', (reason, how) => {
+    expect(C.reasonText({ ...RENAMED, reason, reasonField: 'Hours' })).toContain(how);
   });
 
   it('tells a screen reader all four counts', async () => {
