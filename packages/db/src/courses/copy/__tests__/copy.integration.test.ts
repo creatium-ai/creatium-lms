@@ -15,7 +15,7 @@ import {
   storedModules,
   VIDEO_ITEM,
 } from '../../../__tests__/module-seeds.js';
-import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
+import { PAGE_ITEM, sampleBook, seedPage } from '../../../__tests__/page-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
 import { savePage } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
@@ -150,6 +150,10 @@ describe('its modules and lessons', () => {
   it('have pages that can be changed without changing the first course', async () => {
     const { courseId, module } = await divided();
     const { pageId, pictureId } = await seedPage(t.db, org, 'First words');
+    const doc = sampleBook([pictureId]);
+    expect(
+      await savePage(t.db, org, { id: pageId, revision: 1 }, { doc, pictureIds: [pictureId] }),
+    ).toMatchObject({ status: 'saved' });
     await seedItem(t.db, module, 0, { ...PAGE_ITEM, pageId });
     const copy = await copied(courseId);
     const [{ pageId: copiedId }] = await storedModules.itemsOf(t.db, copy.id);
@@ -162,11 +166,26 @@ describe('its modules and lessons', () => {
       pictureIds: [pictureId],
       revision: 1,
     });
-    await savePage(t.db, org, copiedId ?? '', {
-      revision: 1,
-      doc: { type: 'doc', content: [] },
-      pictureIds: [],
-    });
+    expect(
+      (
+        await savePage(
+          t.db,
+          org,
+          { id: copiedId ?? '', revision: 1 },
+          { doc: { type: 'doc', content: [] }, pictureIds: [] },
+        )
+      ).status,
+    ).toBe('book');
+    await savePage(
+      t.db,
+      org,
+      { id: copiedId ?? '', revision: 1 },
+      {
+        doc: sampleBook(),
+        pictureIds: [],
+      },
+    );
+    expect((await read(copiedId ?? '')).revision).toBe(2);
     expect(await read(pageId)).toEqual(before);
   });
 

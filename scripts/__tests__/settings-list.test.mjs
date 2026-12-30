@@ -72,7 +72,7 @@ function inSecret(name) {
 
 /** What Compose gives to the API or the web app, and the chart does not take. */
 function leftOutByChart() {
-  const config = JSON.parse(read(`${CHART}/values.schema.json`)).properties.config.properties;
+  const { config, desktopTest } = JSON.parse(read(`${CHART}/values.schema.json`)).properties;
   const templates = ['_helpers.tpl', 'configmap.yaml', 'deployment.yaml']
     .map((file) => read(`${CHART}/templates/${file}`))
     .join('\n');
@@ -82,7 +82,9 @@ function leftOutByChart() {
   return listed.filter(
     (name) =>
       given.has(name) &&
-      !(name in config) &&
+      !(name in config.properties) &&
+      // The web template renders these keys in a loop, so their names never appear there.
+      !(name in desktopTest.properties && templates.includes('.root.Values.desktopTest')) &&
       !inSecret(name) &&
       !new RegExp(`\\b${name}\\b`).test(templates),
   );

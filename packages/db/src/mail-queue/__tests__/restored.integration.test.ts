@@ -113,3 +113,30 @@ it.each([
     .where(eq(dueReminderSettings.organisationId, organisationId));
   expect(settings.lookedAt.toISOString()).toBe(`${tomorrow}T00:00:00.000Z`);
 });
+
+it('resumes at Monday midnight UTC after a Sunday restore when local clocks fall back', async () => {
+  const { organisationId } = await rowOf();
+  await t.db.insert(dueReminderSettings).values({
+    organisationId,
+    enabled: true,
+    daysBefore: [1],
+    daysAfter: [],
+    managersSince: new Date(0),
+  });
+  await look();
+  await t.db.update(mailQueueLook).set({ writtenBy: sql`'1'` });
+  await t.db.execute(sql`set time zone 'America/New_York'`);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-01T12:00:00Z'));
+  try {
+    await look();
+    const [settings] = await t.db
+      .select()
+      .from(dueReminderSettings)
+      .where(eq(dueReminderSettings.organisationId, organisationId));
+    expect(settings.lookedAt.toISOString()).toBe('2026-11-02T00:00:00.000Z');
+    expect(settings.managersSince).toEqual(new Date(0));
+  } finally {
+    clock.mockRestore();
+    await t.db.execute(sql`reset time zone`);
+  }
+});

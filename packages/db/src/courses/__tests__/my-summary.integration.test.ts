@@ -128,20 +128,22 @@ describe('what a person’s own courses add up to', () => {
     ]);
   });
 
-  it('uses the marked day only for recent courses without a visit, keeping their order', async () => {
+  it('counts both marks in the chosen month and keeps only the visit in recent activity', async () => {
     const me = await seedPerson(t.db, organisationId);
-    const completedAt = new Date('2027-01-10T22:00:00Z');
-    const completedDay = '2027-01-11';
+    const completedAt = new Date('2026-12-31T22:00:00Z');
+    const completedDay = '2027-01-01';
     const mark = { completedAt, completedDay, completedReason: 'Seen in class' };
     await enrol(me, { title: 'Unopened', ...mark });
-    const lastActivityAt = new Date('2027-01-10T23:00:00Z');
+    const lastActivityAt = new Date('2026-12-31T20:00:00Z');
     const attempt = { progress: 0.5, timeSpentSeconds: 10, lastActivityAt };
     await enrol(me, { title: 'Visited', ...mark, attempt });
-    const { recent } = await summaryOf(me);
-    expect(recent).toMatchObject([
-      { title: 'Visited', lastActivityAt },
-      { title: 'Unopened', lastActivityAt: completedAt, completedDay },
+    const { courses, months, recent } = await summaryOf(me);
+    expect(courses.completed).toBe(2);
+    expect(months.slice(-2)).toEqual([
+      { month: '2026-12', completed: 0 },
+      { month: '2027-01', completed: 2 },
     ]);
+    expect(recent).toMatchObject([{ title: 'Visited', lastActivityAt }]);
     expect(recent[0]).not.toHaveProperty('completedDay');
   });
 

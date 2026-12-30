@@ -1,4 +1,4 @@
-import { MAX_PAGE_EMBEDS, type PageDoc } from '@open-lms/contracts';
+import { bookDoc, MAX_PAGE_EMBEDS, type PageDoc } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageCalls } from '../pages-client';
 import { RETRY_AFTER_MS, SAVE_AFTER_MS, Saver, TRIES_AFTER_LEAVING } from '../saver';
@@ -33,6 +33,25 @@ beforeEach(() => {
   calls.add.mockResolvedValue(kept(ONE, 1));
 });
 afterEach(() => vi.useRealTimers());
+
+it('cannot overwrite a new book by choosing Keep mine on an older page', async () => {
+  const saver = saverFor({ id: ONE, revision: 1 });
+  calls.save.mockResolvedValue(refused('page_changed'));
+  calls.read.mockResolvedValue({
+    ok: true,
+    data: {
+      id: ONE,
+      revision: 2,
+      doc: bookDoc([{ id: 'first', title: 'New', level: 1, content: [] }]),
+    },
+  });
+  saver.write(says('My words'));
+  await saver.flush();
+  await saver.keepMine();
+  expect(calls.save).toHaveBeenCalledOnce();
+  expect(states.at(-1)).toBe('now_book');
+  expect(saver.isStuck).toBe(true);
+});
 
 describe('saving while someone writes', () => {
   it('makes a page of the first words, and then writes over it', async () => {

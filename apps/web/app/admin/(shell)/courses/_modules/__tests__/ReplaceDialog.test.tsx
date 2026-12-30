@@ -45,6 +45,7 @@ function Page() {
       setCourse(stored);
     },
     read,
+    refresh: vi.fn(),
   };
   const item = itemAt(draftOf(course), itemId(2)) as DraftItem;
   const back = { current: null };
@@ -119,6 +120,7 @@ it('names what it opened on, also when the course is read again before a file is
     ready: async () => ({ ok: true, courseId: COURSE_ID, saved: null }),
     take: vi.fn(),
     read,
+    refresh: vi.fn(),
   };
   const dialogOn = (now: typeof FIRST) => {
     const item = itemAt(draftOf(courseWith(now)), itemId(2)) as DraftItem;

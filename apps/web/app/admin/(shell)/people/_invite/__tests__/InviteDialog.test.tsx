@@ -1,5 +1,5 @@
 import type { InviteResult } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERSON_ID } from '../../../../../../test/people';
@@ -324,10 +324,62 @@ describe('sending', () => {
     invite.mockResolvedValue({ kind: 'refused', reason: 'team_gone', requestId: null });
     const dialog = await open();
     type('ana@example.com');
+    await userEvent.click(dialog.getByRole('button', { name: TEAM }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Sales' }));
     await send();
     expect(await dialog.findByText(C.SEND_REFUSED.team_gone)).toBeTruthy();
+    type('ben@example.com');
+    expect(dialog.getByText(C.SEND_REFUSED.team_gone)).toBeTruthy();
     expect(dialog.queryByRole('alert')).toBeNull();
   });
+
+  it.each([
+    ['before', 'removed'],
+    ['after', 'removed'],
+    ['before', 'invalid'],
+    ['after', 'invalid'],
+  ] as const)(
+    'clears the team error when West is picked %s the reply that Sales was %s',
+    async (when, problem) => {
+      const reply = Promise.withResolvers<SendResult>();
+      invite.mockReturnValueOnce(reply.promise);
+      const west = { ...UNIT, id: '33333333-3333-4333-8333-000000000002', name: 'West' };
+      findUnits.mockResolvedValue({ kind: 'found', items: [UNIT, west], next: null });
+      const dialog = await open();
+      const choose = async (name: string) => {
+        await userEvent.click(dialog.getByRole('button', { name: TEAM }));
+        await userEvent.click(await screen.findByRole('option', { name }));
+      };
+      type('ana@example.com');
+      await choose('Sales');
+      await send();
+      if (when === 'before') {
+        await choose('West');
+      }
+      const removed = problem === 'removed';
+      const reason = removed ? C.SEND_REFUSED.team_gone : C.FIELD_COPY.unitId;
+      await act(async () =>
+        reply.resolve(
+          removed
+            ? { kind: 'refused', reason: 'team_gone', requestId: null }
+            : { kind: 'invalid', fields: ['unitId', 'role'] },
+        ),
+      );
+      if (when === 'after') {
+        expect(await dialog.findByText(reason)).toBeTruthy();
+        await choose('West');
+      }
+      expect(dialog.getByRole('button', { name: TEAM }).textContent).toContain('West');
+      expect(dialog.queryByText(reason)).toBeNull();
+      expect(Boolean(dialog.queryByText(C.TEAM_CHANGED_NOT_SENT))).toBe(when === 'before');
+      expect(Boolean(dialog.queryByText(C.FIELD_COPY.role))).toBe(!removed);
+      expect(invite).toHaveBeenCalledExactlyOnceWith({
+        emails: ['ana@example.com'],
+        role: null,
+        unitId: UNIT.id,
+      });
+    },
+  );
 
   it('puts what the server found wrong next to its field', async () => {
     invite.mockResolvedValue({ kind: 'invalid', fields: ['emails'] });

@@ -51,13 +51,6 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(outline({ dueAt: null }), null).due).toBeNull();
   });
 
-  it('shows the marked day on a course with modules', () => {
-    const completedAt = '2027-01-10T22:00:00.000Z';
-    const completedDay = '2027-01-11';
-    const course = outline({ state: 'completed', completedAt, completedDay });
-    expect(toCourse(course, null).finishedOn).toBe(completedDay);
-  });
-
   it('locks nothing: items open in any order', () => {
     const waits = toCourse(outline(), null).modules.map(({ opensAfter }) => opensAfter);
     expect(waits).toEqual([null, null]);
@@ -79,6 +72,23 @@ describe('a course of the API on the course screen', () => {
       toCourse(outline({ ...finished, itemCounts: { total: 4, completed } }), null);
     expect(percentAt(4)).toMatchObject({ percent: 100, finishedOn: finished.completedAt });
     expect(percentAt(3)).toMatchObject({ percent: 75, finishedOn: finished.completedAt });
+  });
+
+  it('is all of it once somebody marked it as completed, whatever was not opened', () => {
+    const finishedOn = '2026-12-08T09:00:00.000Z';
+    const marked = { state: 'completed', completedByHand: true, completedAt: finishedOn } as const;
+    const itemCounts = { total: 4, completed: 1 };
+    expect(toCourse(outline({ ...marked, itemCounts }), null)).toMatchObject({
+      percent: 100,
+      finishedOn,
+      marked: true,
+    });
+  });
+
+  it('has the day somebody marked, not the date of the time that was kept for it', () => {
+    const marked = { completedAt: '2026-12-25T20:00:00.000Z', completedDay: '2026-12-26' };
+    const course = toCourse(outline({ ...marked, state: 'completed' }), null);
+    expect(course.finishedOn).toBe('2026-12-26');
   });
 
   it('carries on with an item already begun before one that is not', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+import { useCalls } from './calls';
 
 /** What a player calls the thing it plays. */
 export type Played = 'course' | 'item';
@@ -13,5 +14,6 @@ export const inWordsOf = (played: Played, text: string): string =>
 
 export function useWords(): (text: string) => string {
   const played = useContext(PlayedContext);
-  return (text) => inWordsOf(played, text);
+  const { instead } = useCalls();
+  return (text) => inWordsOf(played, instead?.get(text) ?? text);
 }

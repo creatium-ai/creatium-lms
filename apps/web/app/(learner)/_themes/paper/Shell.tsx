@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, BarActions, NotificationStatus } from '../../learner/notifications/Bell';
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { CoverLight } from '../../../_brand/CoverLight';
@@ -74,7 +75,8 @@ function PaperHeader({
   brand,
   signOutPath,
   homeHasCoach,
-}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath'> & {
+  phone,
+}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath' | 'phone'> & {
   homeHasCoach: boolean;
 }): JSX.Element {
   return (
@@ -83,49 +85,57 @@ function PaperHeader({
         <Logo brand={brand} />
         {person === null ? null : <Navigation />}
       </div>
-      <BarCoach homeHasCoach={homeHasCoach} />
-      {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
+      <BarActions>
+        <BarCoach homeHasCoach={homeHasCoach} />
+        {usePathname() === LEARNER_HOME ? phone : null}
+        {person && (
+          <>
+            <Bell />
+            <AccountMenu person={person} signOutPath={signOutPath} />
+          </>
+        )}
+      </BarActions>
     </header>
   );
 }
 
+const Footer = ({ owner }: { owner: string }): JSX.Element => (
+  <footer className={styles.footer}>
+    © {new Date().getFullYear()} {owner}
+  </footer>
+);
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
-export function Shell({
-  person,
-  brand,
-  look,
-  background,
-  signOutPath,
-  coach = null,
-  homeHasCoach = true,
-  frameClass = '',
-  children,
-}: PaperShellProps): JSX.Element {
+export function Shell(props: PaperShellProps): JSX.Element {
+  const { person, brand, look, background, signOutPath, coach = null, children } = props;
+  const { homeHasCoach = true, frameClass = '', phone } = props;
   useFocusMainOnNavigate();
   return (
     <div
       className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
+      data-contained={frameClass === '' || undefined}
       data-company-look={hasCompanyLook(look) || undefined}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
       <CoverLight look={look} />
-      <CoachTalk coach={coach}>
-        <SkipLink className={styles.skip} />
-        <PaperHeader
-          person={person}
-          brand={brand}
-          signOutPath={signOutPath}
-          homeHasCoach={homeHasCoach}
-        />
-        <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
-          <MakerColors>{children}</MakerColors>
-        </main>
-        <footer className={styles.footer}>
-          © {new Date().getFullYear()} {brand.owner}
-        </footer>
-      </CoachTalk>
+      <NotificationStatus signedIn={person !== null}>
+        <CoachTalk coach={coach}>
+          <SkipLink className={styles.skip} />
+          <PaperHeader
+            person={person}
+            brand={brand}
+            signOutPath={signOutPath}
+            homeHasCoach={homeHasCoach}
+            phone={phone}
+          />
+          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+            <MakerColors>{children}</MakerColors>
+          </main>
+          <Footer owner={brand.owner} />
+        </CoachTalk>
+      </NotificationStatus>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { type ListedCompany } from './company.js';
 /** What somebody else does to a list while a person goes through its pages. */
 export interface Changes {
   /** Gives a row another place: before all others, or after them. */
-  move?: (id: string, to: 'first' | 'last') => SQL;
+  move?: (id: string, to: 'first' | 'last', company: ListedCompany) => SQL;
   /** Its cursor ends with 400 once the last one shown was moved, instead of going on. */
   startsAgain?: true;
   remove?: (id: string, company: ListedCompany) => SQL;
@@ -81,9 +81,33 @@ const ENROLMENTS = { remove: removeFrom('enrolments') };
 const renamed = (table: string) => ({ move: rename(table, 'name'), ...addNamed(table, 'name') });
 
 const DUE = { first: '2020-01-01T00:00:00Z', last: null } as const;
+const ENROLLED = { first: '2100-01-01T00:00:00Z', last: '2000-01-01T00:00:00Z' } as const;
+const MINE = ({ learner }: ListedCompany) => sql`user_id = ${learner.id}`;
 
-/** By route. A list left out here counts its rows from the first one, and cannot promise this. */
+/** One more course with the same words, given to the learner before or after all others. */
+const oneMoreCourse = (company: ListedCompany, at: string) => sql`
+  with made as (${copyOf('courses', sql`${company.course}`, {})} returning id)
+  insert into enrolments (organisation_id, user_id, course_id, created_at)
+  select ${company.organisationId}, ${company.learner.id}, id, ${at}::timestamptz from made`;
+
+const TARGETS: Changes = {
+  move: rename('skills', 'name'),
+  remove: (id, { job }) =>
+    sql`delete from role_skill_targets where job_role_id = ${job} and skill_id = ${id}`,
+  add: ({ organisationId, job }) => [
+    sql`with made as (insert into skills (organisation_id, name)
+      values (${organisationId}, ${PLACE.first}), (${organisationId}, ${PLACE.last}) returning id)
+      insert into role_skill_targets (organisation_id, job_role_id, skill_id, target_level)
+      select ${organisationId}, ${job}, id, 3 from made`,
+  ],
+};
+
+/** By route and cursor. */
 export const CHANGES: Readonly<Record<string, Changes>> = {
+  '/admin/notifications': {
+    remove: removeFrom('notifications'),
+    ...addTimed('notifications', 'send_at'),
+  },
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
   '/courses': {
@@ -116,6 +140,16 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
       sql`delete from group_members where group_id = ${group} and user_id = ${id}`,
   },
   '/job-roles': renamed('job_roles'),
+  '/job-roles/:id': {
+    ...PEOPLE,
+    remove: (id, { job }) =>
+      sql`update learner_profiles set job_role_id = null where job_role_id = ${job} and user_id = ${id}`,
+    add: ({ organisationId, job, admin }) => [
+      sql`insert into learner_profiles (organisation_id, job_role_id, user_id)
+        values (${organisationId}, ${job}, ${admin.id})`,
+    ],
+  },
+  '/job-roles/:id?targetCursor': TARGETS,
   '/learning-paths': PATHS,
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
@@ -124,6 +158,16 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     move: (id, to) =>
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
     remove: removePath,
+  },
+  '/me/notifications': { remove: removeFrom('notifications') },
+  '/me/lesson-search': {
+    move: (id, to, company) =>
+      sql`update enrolments set created_at = ${ENROLLED[to]} where course_id = ${id}
+        and ${MINE(company)}`,
+    startsAgain: true,
+    remove: (id, company) =>
+      sql`delete from enrolments where course_id = ${id} and ${MINE(company)}`,
+    add: (company) => Object.values(ENROLLED).map((at) => oneMoreCourse(company, at)),
   },
   '/org-units': UNITS,
   '/org-units/:id/members': {
@@ -142,6 +186,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     ...addNamed('users', 'display_name', person),
   },
   '/people/:id/groups': GROUPS,
+  '/people/:id/job-title': TARGETS,
   '/progress/courses': COURSES,
   '/progress/courses/:courseId/learners': ENROLMENTS,
   '/progress/learning-paths': PATHS,
@@ -154,5 +199,6 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   },
   '/progress/people/:id/courses': ENROLMENTS,
   '/progress/units': UNITS,
+  '/assessment-skills': renamed('skills'),
   '/skills': renamed('skills'),
 };

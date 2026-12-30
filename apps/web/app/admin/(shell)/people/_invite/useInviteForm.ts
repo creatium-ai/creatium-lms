@@ -18,16 +18,29 @@ export interface Team {
 type Errors = Partial<Record<InviteField, string>>;
 interface FormState {
   errors: Errors;
+  submittedTeam?: string | null;
   /** A problem that is not about one field. */
   problem: string | null;
 }
 const CLEAN: FormState = { errors: {}, problem: null };
 
 /** What was said about the addresses was about those before the typing went on. */
-const withoutEmailsError = ({ errors, problem }: FormState): FormState => ({
-  errors: { ...errors, emails: undefined },
-  problem,
+const withoutEmailsError = (before: FormState): FormState => ({
+  ...before,
+  errors: { ...before.errors, emails: undefined },
 });
+
+const withoutTeamError = (before: FormState): FormState => ({
+  ...before,
+  errors: { ...before.errors, unitId: undefined },
+  submittedTeam: undefined,
+});
+
+function stateForTeam(state: FormState, team: Team | null): FormState {
+  return state.errors.unitId && state.submittedTeam !== (team?.id ?? null)
+    ? { ...withoutTeamError(state), problem: state.problem ?? C.TEAM_CHANGED_NOT_SENT }
+    : state;
+}
 
 type NotSent = Exclude<SendResult, { kind: 'sent' }>;
 
@@ -40,16 +53,20 @@ export function emailsProblem(parsed: ParsedEmails): string | null {
   return parsed.tooMany ? C.tooManyCopy(typed - EMAIL_LIMIT) : null;
 }
 
-function stateOf(result: NotSent): FormState {
+function stateOf(result: NotSent, submittedTeam: string | null): FormState {
   if (result.kind === 'company_limit') {
     return { ...CLEAN, problem: result.message };
   }
   if (result.kind === 'invalid') {
     const wrong = INVITE_FIELDS.filter((field) => result.fields.includes(field));
-    return { ...CLEAN, errors: Object.fromEntries(wrong.map((f) => [f, C.FIELD_COPY[f]])) };
+    return {
+      ...CLEAN,
+      submittedTeam,
+      errors: Object.fromEntries(wrong.map((f) => [f, C.FIELD_COPY[f]])),
+    };
   }
   if (result.reason === 'team_gone') {
-    return { ...CLEAN, errors: { unitId: C.SEND_REFUSED.team_gone } };
+    return { ...CLEAN, submittedTeam, errors: { unitId: C.SEND_REFUSED.team_gone } };
   }
   return { ...CLEAN, problem: C.withReference(C.SEND_REFUSED[result.reason], result.requestId) };
 }
@@ -95,35 +112,45 @@ export interface InviteFormOptions {
   onSent: (sent: SentInvites) => void;
 }
 
+function useInviteFields() {
+  const [role, setRole] = useState(LEARNER_VALUE);
+  const [team, setTeam] = useState<Team | null>(null);
+  const [state, setState] = useState<FormState>(CLEAN);
+  const pickTeam = (picked: Team | null): void => {
+    setTeam(picked);
+    setState(withoutTeamError);
+  };
+  const emails = useEmails(() => setState(withoutEmailsError));
+  return { fields: { emails, role, setRole, team, setTeam: pickTeam }, state, setState };
+}
+
 /** What is typed and picked for an invite, and the one send it makes. */
 export function useInviteForm({ field, onSent }: InviteFormOptions) {
   const router = useRouter();
   const busy = useRef(false);
-  const [role, setRole] = useState(LEARNER_VALUE);
-  const [team, setTeam] = useState<Team | null>(null);
   const [sending, setSending] = useState(false);
-  const [state, setState] = useState<FormState>(CLEAN);
-  const emails = useEmails(() => setState(withoutEmailsError));
-  const { parsed } = emails;
+  const { fields, state, setState } = useInviteFields();
+  const { emails, role, team } = fields;
   const invite = async (): Promise<void> => {
     busy.current = true;
     setSending(true);
     setState(CLEAN);
-    const result = await send(bodyOf(parsed, role, team));
+    const body = bodyOf(emails.parsed, role, team);
+    const result = await send(body);
     busy.current = false;
     setSending(false);
     if (result.kind === 'sent') {
       onSent(result);
       return;
     }
-    setState(stateOf(result));
+    setState(stateOf(result, body.unitId));
     if (result.kind === 'refused' && result.reason === 'signed_out') {
       router.refresh();
     }
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    const problem = emailsProblem(parsed);
+    const problem = emailsProblem(emails.parsed);
     if (problem !== null) {
       setState({ ...CLEAN, errors: { emails: problem } });
       field.current?.focus();
@@ -132,7 +159,7 @@ export function useInviteForm({ field, onSent }: InviteFormOptions) {
       void invite();
     }
   };
-  return { emails, role, setRole, team, setTeam, sending, state, submit };
+  return { ...fields, sending, state: stateForTeam(state, team), submit };
 }
 
 export type InviteForm = ReturnType<typeof useInviteForm>;

@@ -76,7 +76,8 @@ describe('a learner in the report', () => {
     const marked = { completedAt: '2027-01-10T22:00:00.000Z', completionMark };
     expect(toRow(aLearner({ ...marked, attempt: null }))).toMatchObject({
       completedAt: day,
-      lastActiveAt: day,
+      lastActiveAt: null,
+      progress: 'Completed by hand',
     });
     expect(toRow(aLearner(marked)).lastActiveAt).toBe(attempt.lastActivityAt);
   });

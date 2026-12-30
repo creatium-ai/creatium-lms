@@ -71,11 +71,18 @@ async function attemptOf(db: Database, address: ScormAddress): Promise<string> {
   return attemptId;
 }
 
-const toPage = (session: ScormSession, { maxStateBytes }: ContentSettings) => ({
+type Paged = Pick<
+  ScormSession,
+  'base' | 'settings' | 'learner' | 'launchHref' | 'mayRecord' | 'page' | 'finished'
+>;
+
+/** A session as its page reads it. */
+export const toPage = (session: Paged, { maxStateBytes }: ContentSettings) => ({
   stored: session.base,
   settings: settingsOf(session),
   learner: session.learner,
   launchHref: session.launchHref,
+  mayRecord: session.mayRecord,
   page: session.page,
   finished: session.finished,
   maxStateBytes,
@@ -94,7 +101,7 @@ export function openSession({ db, settings, atOnce }: SessionOptions): RequestHa
   };
 }
 
-function parseCommit(body: unknown) {
+export function parseCommit(body: unknown) {
   const parsed = CommitBody.safeParse(body);
   if (!parsed.success) {
     throw new ApiError('validation_failed', 'Some of the input is not valid');
@@ -122,7 +129,7 @@ const runOver = (calls: readonly SetCall[], options: ReplayOptions, log: Log) =>
 export function commitSession({ db, settings, atOnce, log }: SessionOptions): RequestHandler {
   return async (req, res) => {
     const address = launchOf(settings, req);
-    const { page, from, calls, end } = parseCommit(await readBody(req, res));
+    const { page, from, calls, end } = parseCommit(await readBody(req, res, 'content'));
     const finish = end === 'finish';
     const maxBytes = settings.maxStateBytes + LEEWAY_BYTES;
     const run = runOver(calls, { finish, maxBytes }, log);

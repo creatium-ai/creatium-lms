@@ -1,17 +1,18 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { changeCourse, type CourseChangeResult, type CourseRow } from '../authoring.js';
+import { recordDetached } from '../change-records.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
 import { holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
-import { itemColumns } from './values.js';
+import { itemsWhere, roomIn } from './room.js';
+import { type CourseItemRow, itemColumns } from './values.js';
 
-const { attempts, courseItems, courses, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } =
-  schema;
+const { attempts, courseItems, courses } = schema;
 
 /** Where an upload goes in a course made of modules: a new item at the end, or an item's place. */
 export type PackageTarget = { moduleId: string } | { itemId: string };
@@ -46,108 +47,146 @@ export type PlacedPackage =
 export const uploaded = (kind: PackagePlace['kind']) =>
   itemColumns({ kind, contentUrl: null, completionRule: 'content_reports' });
 
+/** What an upload puts in an item. */
+export interface UploadedContent {
+  kind: PackagePlace['kind'] | 'video';
+  /** A new item is called that. */
+  title: string;
+  /** Given the item it takes the place of, when there is one. */
+  columns: (held?: CourseItemRow) => ReturnType<typeof itemColumns>;
+}
+
+const UNNAMED = { scorm: 'SCORM package', cmi5: 'cmi5 package', video: 'Video' } as const;
+
 const MAX_TITLE = 200;
 const NOT_ONE_LINE = /[\p{Cc}\u2028\u2029]+/gu;
 const HALF_A_CHARACTER = /[\uD800-\uDBFF]$/;
 
-/** A title from a package, as an item's title may be: one line, not empty and not too long. */
-export function itemTitle(title: string, kind: PackagePlace['kind']): string {
-  const line = title.replace(NOT_ONE_LINE, ' ').trim().slice(0, MAX_TITLE);
-  return (
-    line.replace(HALF_A_CHARACTER, '').trim() ||
-    (kind === 'scorm' ? 'SCORM package' : 'cmi5 package')
-  );
+/** Text from elsewhere as one line that is not too long. */
+export const inOneLine = (text: string, most: number): string =>
+  text.replace(NOT_ONE_LINE, ' ').trim().slice(0, most).replace(HALF_A_CHARACTER, '').trim();
+
+/** A title from an upload, as an item's title may be: one line, not empty and not too long. */
+export const itemTitle = (title: string, kind: UploadedContent['kind']): string =>
+  inOneLine(title, MAX_TITLE) || UNNAMED[kind];
+
+/** An item that a file of this kind can go into. Only a SCORM package plays inside a written page. */
+async function itemFor(
+  tx: Transaction,
+  courseId: string,
+  itemId: string,
+  kind: UploadedContent['kind'],
+): Promise<CourseItemRow | undefined> {
+  const mine = and(itemsWhere(courseId), eq(courseItems.id, itemId));
+  const [item] = await tx.select().from(courseItems).where(mine);
+  // A video may take the place of what is written there: its author asked for that.
+  return item?.pageId && kind === 'cmi5' ? undefined : item;
 }
 
-/** The items of a course that were not taken out. */
-export const itemsWhere = (courseId: string) =>
-  and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt));
+/** The item an upload takes the place of, or why it cannot. The caller holds the course. */
+export async function itemToChange(
+  tx: Transaction,
+  courseId: string,
+  itemId: string,
+  kind: UploadedContent['kind'],
+): Promise<CourseItemRow | 'no_place' | 'kind_in_use'> {
+  const item = await itemFor(tx, courseId, itemId, kind);
+  if (!item) {
+    return 'no_place';
+  }
+  const isStarted = async () => (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0;
+  return item.kind !== kind && (await isStarted()) ? 'kind_in_use' : item;
+}
+
+type Put = { itemId: string; replacedVideoId: string | null };
+type PutRefusal = 'no_place' | 'module_full' | 'course_full' | 'kind_in_use';
 
 async function addItem(
   tx: Transaction,
-  { organisationId, courseId, kind, title }: PackagePlace,
+  { id: courseId, organisationId }: CourseRow,
   moduleId: string,
-): Promise<string> {
-  const [module] = await tx
-    .select({ id: courseModules.id })
-    .from(courseModules)
-    .where(and(eq(courseModules.id, moduleId), eq(courseModules.courseId, courseId)));
-  if (!module) {
-    return 'no_place';
-  }
-  const inModule = and(itemsWhere(courseId), eq(courseItems.moduleId, moduleId));
-  const position = await tx.$count(courseItems, inModule);
-  if (position >= MAX_MODULE_ITEMS) {
-    return 'module_full';
-  }
-  if ((await tx.$count(courseItems, itemsWhere(courseId))) >= MAX_COURSE_ITEMS) {
-    return 'course_full';
+  { kind, title, columns }: UploadedContent,
+): Promise<Put | PutRefusal> {
+  const position = await roomIn(tx, courseId, moduleId);
+  if (typeof position === 'string') {
+    return position;
   }
   const place = { organisationId, courseId, moduleId, position };
   const [item] = await tx
     .insert(courseItems)
-    .values({ ...place, ...uploaded(kind), title: itemTitle(title, kind) })
+    .values({ ...place, ...columns(), title: itemTitle(title, kind) })
     .returning({ id: courseItems.id });
-  return item.id;
+  return { itemId: item.id, replacedVideoId: null };
 }
 
-async function changeItem(tx: Transaction, place: PackagePlace, itemId: string): Promise<string> {
-  const { courseId, kind } = place;
-  const mine = and(itemsWhere(courseId), eq(courseItems.id, itemId));
-  const [item] = await tx
-    .select({ kind: courseItems.kind, pageId: courseItems.pageId })
-    .from(courseItems)
-    .where(mine);
-  if (!item || (item.pageId !== null && kind !== 'scorm')) {
-    return 'no_place';
+async function changeItem(
+  tx: Transaction,
+  { id: courseId }: CourseRow,
+  itemId: string,
+  { kind, columns }: UploadedContent,
+): Promise<Put | PutRefusal> {
+  const item = await itemToChange(tx, courseId, itemId, kind);
+  if (typeof item === 'string') {
+    return item;
   }
-  if (await isPackageReplaced(tx, { ...place, itemId, kind: item.kind })) {
-    return 'package_changed';
-  }
-  if (item.kind !== kind && (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0) {
-    return 'kind_in_use';
-  }
-  // What is written there stays, with the package in it.
-  const pageId = item.pageId;
   await tx
     .update(courseItems)
-    .set({ ...uploaded(kind), pageId, libraryItemId: null })
-    .where(mine);
-  return itemId;
+    .set({ ...columns(item), libraryItemId: null })
+    .where(eq(courseItems.id, item.id));
+  await tx.delete(schema.assessmentSkills).where(eq(schema.assessmentSkills.courseItemId, item.id));
+  return { itemId: item.id, replacedVideoId: item.videoId };
 }
 
-const REFUSALS = [
-  'no_place',
-  'module_full',
-  'course_full',
-  'package_changed',
-  'kind_in_use',
-] as const;
-const isRefusal = (result: string): result is (typeof REFUSALS)[number] =>
-  (REFUSALS as readonly string[]).includes(result);
-
-async function placeInModules(
+/** Puts an upload in a course made of modules. The caller has the course from `holdForItems`. */
+export async function placeInModules(
   tx: Transaction,
-  place: PackagePlace,
+  course: CourseRow,
   target: PackageTarget,
-  published: boolean,
-): Promise<PlacedPackage> {
+  content: UploadedContent,
+): Promise<({ status: 'placed'; course: CourseRow } & Put) | { status: PutRefusal }> {
   const result = await ('moduleId' in target
-    ? addItem(tx, place, target.moduleId)
-    : changeItem(tx, place, target.itemId));
-  if (isRefusal(result)) {
+    ? addItem(tx, course, target.moduleId, content)
+    : changeItem(tx, course, target.itemId, content));
+  if (typeof result === 'string') {
     return { status: result };
   }
-  if (published) {
-    await settleCourse(tx, place.courseId);
+  if (course.published) {
+    await settleCourse(tx, course.id);
   }
-  return { status: 'placed', course: await nextRevision(tx, place.courseId), itemId: result };
+  return { status: 'placed', course: await nextRevision(tx, course.id), ...result };
+}
+
+async function placeInItem(
+  tx: Transaction,
+  place: PackagePlace,
+  course: CourseRow,
+  target: PackageTarget,
+): Promise<PlacedPackage> {
+  const { kind, title, actor } = place;
+  if ('itemId' in target) {
+    const held = await itemFor(tx, course.id, target.itemId, kind);
+    if (held && (await isPackageReplaced(tx, { ...place, itemId: held.id, kind: held.kind }))) {
+      return { status: 'package_changed' };
+    }
+  }
+  const placed = await placeInModules(tx, course, target, {
+    kind,
+    title,
+    // What is written there stays, with the package in it.
+    columns: (held) => ({ ...uploaded(kind), pageId: held?.pageId ?? null }),
+  });
+  if (placed.status === 'placed' && actor) {
+    const { itemId, replacedVideoId } = placed;
+    await recordDetached(tx, actor, course.id, replacedVideoId, itemId);
+  }
+  return placed;
 }
 
 /** The content of a course without modules, which is also the item under the course's own id. */
 async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<PlacedPackage> {
   const { organisationId, courseId, kind, actor } = place;
   // `changeCourse` asks for the same row, which is ours by then.
+  // No key update, as there: a rule that enrols someone in it holds the company, asked for next.
   const theCourse = and(
     eq(courses.id, courseId),
     eq(courses.organisationId, organisationId),
@@ -157,7 +196,7 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
     .select({ kind: courses.kind, hasModules: courses.hasModules })
     .from(courses)
     .where(theCourse)
-    .for('update');
+    .for('no key update');
   if (!held || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
@@ -186,7 +225,7 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
     return { status: 'not_found' };
   }
   if (course.hasModules) {
-    return placeInModules(tx, place, target, course.published);
+    return placeInItem(tx, place, course, target);
   }
   if ('moduleId' in target) {
     return { status: 'not_divided' };

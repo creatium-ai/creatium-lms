@@ -57,13 +57,15 @@ export function MoreLines<Row>(props: MoreLinesProps<Row>): JSX.Element {
         {action}
       </S.HeadingRow>
       {note}
-      <S.Lines aria-label={title}>
-        {rows.slice(0, shown).map((row, at) => (
-          <Line key={keyOf(row)} focused={at === next}>
-            {lineOf(row)}
-          </Line>
-        ))}
-      </S.Lines>
+      {rows.length > 0 ? (
+        <S.Lines aria-label={title}>
+          {rows.slice(0, shown).map((row, at) => (
+            <Line key={keyOf(row)} focused={at === next}>
+              {lineOf(row)}
+            </Line>
+          ))}
+        </S.Lines>
+      ) : null}
       {more > 0 ? (
         <S.Buttons>
           <Button variant="secondary" onClick={() => setShown(shown + more)}>
@@ -71,7 +73,9 @@ export function MoreLines<Row>(props: MoreLinesProps<Row>): JSX.Element {
           </Button>
         </S.Buttons>
       ) : null}
-      {more <= 0 && total > rows.length ? <S.Soft>{C.notShown(total - rows.length)}</S.Soft> : null}
+      {more <= 0 && total > rows.length ? (
+        <S.Soft>{rows.length > 0 ? C.notShown(total - rows.length) : C.noneShown(total)}</S.Soft>
+      ) : null}
     </S.Panel>
   );
 }

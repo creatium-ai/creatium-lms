@@ -1,24 +1,28 @@
-import { ErrorBody, type ReportCourseList } from '@open-lms/contracts';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { type JobRoleList, type ReportCourseList } from '@open-lms/contracts';
+import { decodeJwt } from 'jose';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Actor } from '../world.js';
 import { ROWS } from './alike.js';
-import { CHANGES, type Changes } from './changes.js';
+import { checkChanges } from './check-changes.js';
+import { CHANGES } from './changes.js';
 import { openListedCompany, type ListedCompany } from './company.js';
+import { keepListSession } from './session.js';
 import {
   answerOf,
   cursorGuard,
   LISTS,
+  listName,
+  PAGE,
   pagedRoutes,
   pageOf,
-  partsOf,
   restOf,
   rowsOf,
   type List,
 } from './table.js';
 import { SELECTED } from './selected.js';
-import { openCase } from './undo.js';
 
-const PAGE = { limit: 17 };
+const cases = LISTS.map((list) => ({ ...list, name: listName(list) }));
 const SMALL = { limit: 5 };
 
 let company: ListedCompany;
@@ -27,17 +31,17 @@ beforeAll(async () => {
   company = await openListedCompany();
   const { world } = company;
   strangers = {
-    admin: await world.actor(['admin'], world.otherOrg),
-    learner: await world.actor([], world.otherOrg),
+    admin: keepListSession(await world.actor(['admin'], world.otherOrg)),
+    learner: keepListSession(await world.actor([], world.otherOrg)),
   };
 }, 120_000);
 afterAll(() => company.world.close());
 
 it('is asked of every list the app gives a page at a time', () => {
-  expect(LISTS.map(({ route }) => route).sort()).toEqual(pagedRoutes());
+  expect(LISTS.map(listName).sort()).toEqual(pagedRoutes());
 });
 
-describe.each(LISTS)('$route', (list) => {
+describe.each(cases)('$name', (list) => {
   const largest = { limit: list.largest ?? 100 };
 
   it('gives every row once, in one order, however many a page has', async () => {
@@ -75,7 +79,7 @@ describe.each(LISTS)('$route', (list) => {
   });
 });
 
-const listAt = (route: string): List => LISTS.find((list) => list.route === route)!;
+const listAt = (route: string): List => LISTS.find((list) => listName(list) === route)!;
 
 describe('a filter', () => {
   it('is compared with the rows as they were made, in every list that takes one', () => {
@@ -95,6 +99,7 @@ describe('a filter', () => {
 /** Where a number is said, and the list with a row for each one counted. */
 const COUNTS = [
   ['/groups/:id', 'memberCount', '/groups/:id/members', {}],
+  ['/job-roles/:id', 'peopleCount', '/job-roles/:id', {}],
   ['/org-units/:id', 'memberCount', '/org-units/:id/members', {}],
   ['/progress/learning-paths/:pathId', 'learners', '/progress/learning-paths/:pathId/learners', {}],
   [
@@ -105,7 +110,32 @@ const COUNTS = [
   ],
 ] as const;
 
+async function itemsOf<T extends JobRoleList | ReportCourseList>(route: string) {
+  const report = listAt(route);
+  const check = cursorGuard(report);
+  const items: T['items'][number][] = [];
+  let cursor: string | null = null;
+  do {
+    check(cursor);
+    const { body } = await answerOf(company, report, { limit: 100, cursor });
+    const page = body as T;
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return items;
+}
+
 describe('a number beside a list', () => {
+  it('counts the people and skills of a job title', async () => {
+    const jobs = await itemsOf<JobRoleList>('/job-roles');
+    const people = await restOf(company, listAt('/job-roles/:id'), PAGE);
+    const skills = await restOf(company, listAt('/job-roles/:id?targetCursor'), PAGE);
+    expect(jobs.find(({ id }) => id === company.job)).toMatchObject({
+      peopleCount: people.length,
+      skillCount: skills.length,
+    });
+  });
+
   it.each(COUNTS)('of %s, %s, is the rows of the list', async (route, name, rows, asked) => {
     const list = listAt(rows);
     const { body } = await answerOf(company, { ...list, route }, {});
@@ -115,18 +145,7 @@ describe('a number beside a list', () => {
 
   it('of a course is its learners, finished or not', async () => {
     const list = listAt('/progress/courses/:courseId/learners');
-    const courses: ReportCourseList['items'] = [];
-    const report = listAt('/progress/courses');
-    const check = cursorGuard(report);
-    let cursor: string | null = null;
-    do {
-      check(cursor);
-      const asked = { limit: 100, cursor };
-      const { body } = await answerOf(company, report, asked);
-      const page = body as ReportCourseList;
-      courses.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor !== null);
+    const courses = await itemsOf<ReportCourseList>('/progress/courses');
     const finished = await restOf(company, list, { ...PAGE, status: 'finished' });
     const others = await restOf(company, list, { ...PAGE, status: 'not_finished' });
     expect(courses.find(({ id }) => id === company.course)).toMatchObject({
@@ -140,11 +159,11 @@ describe('a cursor in another place', () => {
   const cursors = new Map<string, string | null>();
   beforeAll(async () => {
     for (const list of LISTS) {
-      cursors.set(list.route, (await pageOf(company, list, PAGE)).next);
+      cursors.set(listName(list), (await pageOf(company, list, PAGE)).next);
     }
   });
 
-  it.each(LISTS)('of any other list gives $route its own rows, or 400', async (list) => {
+  it.each(cases)('of any other list gives $name its own rows, or 400', async (list) => {
     const own = new Set(await restOf(company, list, { limit: list.largest ?? 100 }));
     for (const [route, cursor] of cursors) {
       const res = await answerOf(company, list, { ...PAGE, cursor });
@@ -153,8 +172,8 @@ describe('a cursor in another place', () => {
     }
   });
 
-  it.each(LISTS)('gives nobody of another company a row of $route', async (list) => {
-    const asked = { ...PAGE, cursor: cursors.get(list.route) };
+  it.each(cases)('gives nobody of another company a row of $name', async (list) => {
+    const asked = { ...PAGE, cursor: cursors.get(listName(list)) };
     const res = await answerOf(company, list, asked, strangers[list.who]);
     const own = new Set(await restOf(company, list, { limit: list.largest ?? 100 }));
     expect([200, 400, 404]).toContain(res.status);
@@ -162,101 +181,60 @@ describe('a cursor in another place', () => {
   });
 });
 
-const changing = LISTS.filter(({ route }) => route in CHANGES);
-
-it('changes every list but the one whose pages are counted from the first row', () => {
-  // A lesson that goes moves the ones after it up, so the first of the next page is left out.
-  const left = LISTS.filter((list) => !changing.includes(list)).map(({ route }) => route);
-  expect(left).toEqual(['/me/lesson-search']);
+it('changes every list between pages, including lesson search', () => {
+  expect(Object.keys(CHANGES).sort()).toEqual(LISTS.map(listName).sort());
 });
 
-describe.each(changing)('$route, changed between two pages', (list) => {
-  const { move, startsAgain, remove, add } = CHANGES[list.route];
+describe.each(cases)('$name, changed between two pages', (list) => {
+  checkChanges(list, () => company);
+});
 
-  // Each case finds the company as it was made, whatever a case before it moved or removed. The log
-  // is read in a transaction of its own, which cannot be undone. It only gets more records.
-  let undo: (() => Promise<void>) | undefined;
-  beforeEach(async () => {
-    undo = move || remove ? await openCase(company.world.db) : undefined;
-  });
-  afterEach(() => undo?.());
-
-  const run = async (...statements: ReturnType<NonNullable<Changes['remove']>>[]) => {
-    for (const statement of statements) {
-      await company.world.db.execute(statement);
-    }
-  };
-
-  /** Without the person who asks, or what the list is of, there would be nothing to read on. */
-  async function takeAway(ids: string[]) {
-    const needed = [company[list.who].id, ...partsOf(company, list)];
-    const wrong = ids.find((id) => needed.includes(id));
-    if (wrong !== undefined) {
-      throw new Error(`${list.route} cannot be read any more without ${wrong}`);
-    }
-    await run(...ids.map((id) => remove!(id, company)));
-  }
-
-  /** Reads a page, lets something happen, reads on, and compares the rows it did not happen to. */
-  async function expectTheOthersOnce(
-    happens: (page: string[], later: string[]) => Promise<string[]>,
-  ) {
-    const before = await restOf(company, list, PAGE);
-    const { ids, next } = await pageOf(company, list, PAGE);
-    const changed = await happens(ids, before.slice(PAGE.limit));
-    const seen = [...ids, ...(await restOf(company, list, PAGE, next))];
-    const others = before.filter((id) => !changed.includes(id));
-    expect(seen.filter((id) => others.includes(id))).toEqual(others);
-  }
-
-  it.skipIf(!move || startsAgain).each(['first', 'last'] as const)(
-    'gives the others once when the last one shown is %s now',
-    async (to) => {
-      await expectTheOthersOnce(async (page) => {
-        const last = page.slice(-1);
-        await run(move!(last[0], to));
-        if (list.route === '/progress/learning-paths/:pathId/learners') {
-          const moved = await restOf(company, list, PAGE);
-          expect(moved.at(to === 'first' ? 0 : -1)).toBe(last[0]);
-        }
-        return last;
-      });
-    },
+it('keeps the existing admin and learner signed in after their list tokens expire', async () => {
+  const admin = listAt('/library-items');
+  const learner = listAt('/me/courses');
+  const before = [
+    await pageOf(company, admin, PAGE),
+    await pageOf(company, learner, PAGE),
+  ] as const;
+  const expired = company.admin.token;
+  const end = Math.max(
+    ...[expired, company.learner.token].map((token) => decodeJwt(token).exp ?? 0),
   );
+  expect(end).toBeGreaterThan(0);
 
-  it.runIf(startsAgain)('says so when it cannot go on after the last one shown', async () => {
-    const { ids, next } = await pageOf(company, list, PAGE);
-    await run(move!(ids.at(-1)!, 'last'));
-    const res = await answerOf(company, list, { ...PAGE, cursor: next });
-    expect(res.status).toBe(400);
-    expect(ErrorBody.parse(res.body).error.details).toMatchObject([{ path: 'query.cursor' }]);
-  });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime((end + 60) * 1000);
+    const raw = await request(company.world.server)
+      .get('/library-items?limit=1')
+      .set('authorization', `Bearer ${expired}`);
+    expect(raw.status).toBe(401);
+    expect(await pageOf(company, admin, PAGE)).toEqual(before[0]);
+    const after = await pageOf(company, learner, PAGE);
+    expect(after.ids).toEqual(before[1].ids);
+    expect(after.total).toBe(before[1].total);
+    expect(after.next === null).toBe(before[1].next === null);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
-  it.skipIf(!remove)('gives the others once when rows go, the last one shown too', async () => {
-    await expectTheOthersOnce(async (page, later) => {
-      const gone = [page[3], ...page.slice(-1), later[0], later[40]];
-      await takeAway(gone);
-      return gone;
-    });
-  });
-
-  it.skipIf(!add)('gives the others once when rows come', async () => {
-    await expectTheOthersOnce(async () => {
-      await run(...add!(company));
-      return [];
-    });
-  });
-
-  it.skipIf(!remove)('ends when every row after the page is gone', async () => {
-    const check = cursorGuard(list);
-    let page = await pageOf(company, list, PAGE);
-    let cursor = page.next;
-    while (page.next !== null) {
-      cursor = page.next;
-      check(cursor);
-      page = await pageOf(company, list, { ...PAGE, cursor });
-    }
-    await takeAway(page.ids);
-    expect(await pageOf(company, list, { ...PAGE, cursor })).toMatchObject({ ids: [], next: null });
-  });
+it('reissues a near-expiry list token once for parallel calls', async () => {
+  const admin = await company.world.actor(['admin']);
+  const expires = decodeJwt(admin.token).exp ?? 0;
+  expect(expires).toBeGreaterThan(0);
+  const signInAgain = vi.spyOn(admin, 'signInAgain');
+  const actor = keepListSession(admin);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime((expires - 2) * 1000);
+    const path = '/library-items?limit=1';
+    const answers = await Promise.all([actor.call('get', path), actor.call('get', path)]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect(signInAgain).toHaveBeenCalledOnce();
+    expect(actor.token).not.toBe(admin.token);
+    expect(decodeJwt(actor.token).sub).toBe(decodeJwt(admin.token).sub);
+  } finally {
+    vi.useRealTimers();
+  }
 });

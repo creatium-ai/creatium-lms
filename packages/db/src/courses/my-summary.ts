@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
-import { dueOfEnrolment, toDue } from './due.js';
+import { dueOfEnrolment, pathDayOfEnrolment } from './due.js';
 import { onlyMarked } from './mark-read.js';
 import {
   accessOfEnrolment,
@@ -42,7 +42,6 @@ interface RecentlyIn {
   /** Lessons added since it was completed. Left out when there are none. */
   added?: number;
   lastActivityAt: Date;
-  completedDay?: string;
 }
 
 // One statement, so every figure is of the same moment. The course's own attempt already holds
@@ -61,6 +60,7 @@ const mine = (db: Database, learner: Learner) =>
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
+      pathDay: pathDayOfEnrolment,
       access: accessOfEnrolment,
       countedAs,
     })
@@ -87,11 +87,12 @@ const DAY_MS = 86_400_000;
 
 /** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
 function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
-  const { dueAt } = toDue(row.due);
-  if (row.completedAt || hasEnded(row) || dueAt === null) {
+  if (row.completedAt || hasEnded(row)) {
     return false;
   }
-  const left = dueAt.getTime() - asOf.getTime();
+  const own = row.due === null ? Infinity : Date.parse(row.due.at);
+  const path = row.pathDay === null ? Infinity : Date.parse(row.pathDay);
+  const left = Math.min(own, path) - asOf.getTime();
   return left >= 0 && left <= dueSoonDays * DAY_MS;
 }
 
@@ -112,17 +113,14 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
   });
 }
 
-// Keep the instant for sorting even when a manual mark supplies the day to display.
-const dayOfMark = ({ lastActivityAt, completedDay }: Row) =>
-  lastActivityAt === null && completedDay ? { completedDay } : {};
-
 /**
- * Nothing for a course not started, nor for one left unfinished whose access ended: there is
- * nothing to carry on with. One completed without being opened was last seen then.
+ * Nothing for a course not started, for one only marked as completed by hand, nor for one left
+ * unfinished whose access ended: there is nothing to carry on with. One completed without being
+ * opened was last seen then.
  */
 function recentlyIn(row: Row): RecentlyIn[] {
   const { courseId, title, completedAt } = row;
-  const lastActivityAt = row.lastActivityAt ?? completedAt;
+  const lastActivityAt = row.lastActivityAt ?? (row.onlyMarked ? null : completedAt);
   if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }
@@ -135,7 +133,6 @@ function recentlyIn(row: Row): RecentlyIn[] {
       progress: completedAt ? 1 : (row.progress ?? 0),
       ...(added > 0 ? { added } : {}),
       lastActivityAt,
-      ...dayOfMark(row),
     },
   ];
 }

@@ -25,6 +25,8 @@ const MIDWAY: Readonly<Record<string, MessageKind>> = {
   course_not_published: 'unpublished_midway',
   access_ended: 'access_ended',
   not_found: 'course_not_found',
+  // Said by the preview, where a course can be gone while a lesson of it is opened.
+  course_not_found: 'course_not_found',
   item_not_found: 'item_not_found',
 };
 

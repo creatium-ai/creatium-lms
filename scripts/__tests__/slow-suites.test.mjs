@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { matchesGlob } from 'node:path';
 import { test } from 'node:test';
 import {
   callsOf,
@@ -59,6 +60,26 @@ test('every called suite gets the permissions it asks for, and no more', () => {
 test('no slow suite needs a secret', () => {
   for (const suite of [...SUITES, 'upgrade']) {
     assert.doesNotMatch(readWorkflow(suite), /\bsecrets\./, suite);
+  }
+});
+
+// Anyone can read the artifacts. Playwright's error-context.md can hold what was typed.
+test('a real install uploads its pictures and logs, but not a failed page as text', () => {
+  const [, paths] = readWorkflow('real-install').match(/^ {10}path: \|\n((?: {12}.*\n)+)/m);
+  const patterns = paths.trim().split(/\n\s*/);
+  // As upload-artifact reads them: a folder is all that is in it, and the last match decides.
+  const uploaded = (file) =>
+    patterns.reduce((kept, pattern) => {
+      const glob = pattern.replace(/^!/, '');
+      const matches = matchesGlob(file, glob) || matchesGlob(file, `${glob}/**`);
+      return matches ? glob === pattern : kept;
+    }, false);
+  const out = 'e2e/real-install/out';
+  for (const file of ['servers.log', '01-home.png', 'results/a-test/trace.zip']) {
+    assert.ok(uploaded(`${out}/${file}`), file);
+  }
+  for (const folder of ['a-test', 'a-test-retry1']) {
+    assert.ok(!uploaded(`${out}/results/${folder}/error-context.md`), folder);
   }
 });
 

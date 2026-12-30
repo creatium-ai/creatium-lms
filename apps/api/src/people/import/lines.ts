@@ -1,5 +1,6 @@
-import { IMPORT_LIMITS, NewPersonBody, type ImportReason } from '@open-lms/contracts';
-import { readTable, type Columns } from './columns.js';
+import { IMPORT_LIMITS, NewPersonBody, textOfCell, type ImportReason } from '@open-lms/contracts';
+import { type OwnFieldRow } from '@open-lms/db';
+import { givenNames, readTable, type Columns } from './columns.js';
 import { decodeFile, type Encoding } from './decode.js';
 import { fileFault } from './fault.js';
 
@@ -18,11 +19,18 @@ const COLUMNS: Columns<Column> = {
   ]),
   needed: ['email'],
 };
+// Every name above is reserved, so no field of the company can take the place of one.
+const columnsWith = (fields: readonly OwnFieldRow[]): Columns<string> => ({
+  ...COLUMNS,
+  given: givenNames(fields.map(({ name }) => name)),
+});
 
 /** One person of the file: the cells as typed, and what could be read from them alone. */
 export interface ImportLine {
   line: number;
   cells: Record<Column, string>;
+  /** The cells of the company's own fields, in the order of the file's `ownFields`. */
+  own: string[];
   /** Set when the line can be read far enough to know who it is about. */
   email?: string;
   /** Why it cannot, when it cannot. */
@@ -32,6 +40,8 @@ export interface ImportLine {
 export interface ImportFile {
   encoding: Encoding;
   ignoredColumns: string[];
+  /** The own fields of the company that the file has a column for, in its order. */
+  ownFields: OwnFieldRow[];
   lines: ImportLine[];
 }
 
@@ -52,17 +62,29 @@ function whoIs(typed: string, seen: Set<string>): Pick<ImportLine, 'email' | 'pr
   return { email: email.data };
 }
 
-/** Reads the whole file, or throws what is wrong with it as a whole. Nothing is looked up. */
-export function readFile(bytes: Buffer): ImportFile {
+/** The own fields that have a column, in the order of the columns. */
+const ownFieldsAt = (fields: readonly OwnFieldRow[], places: ReadonlyMap<string, number>) =>
+  fields
+    .map((field) => ({ field, at: places.get(field.name) ?? -1 }))
+    .filter(({ at }) => at >= 0)
+    .sort((one, other) => one.at - other.at);
+
+/**
+ * Reads the whole file, or throws what is wrong with it as a whole. Nothing is looked up: `fields`
+ * are the company's own that a column may be for.
+ */
+export function readFile(bytes: Buffer, fields: readonly OwnFieldRow[] = []): ImportFile {
   const { text, encoding } = decodeFile(bytes);
-  const { places, width, ignored, records } = readTable(text, COLUMNS);
+  const { places, width, ignored, records } = readTable(text, columnsWith(fields));
+  const ownFields = ownFieldsAt(fields, places);
   const seen = new Set<string>();
   const lines: ImportLine[] = [];
   for (const { line, cells } of records) {
     if (lines.length === IMPORT_LIMITS.lines) {
       throw fileFault('file.lines', `A file can hold at most ${IMPORT_LIMITS.lines} people`);
     }
-    const cell = (column: Column): string => cells[places.get(column) ?? -1]?.trim() ?? '';
+    const cellAt = (at = -1): string => textOfCell(cells[at] ?? '').trim();
+    const cell = (column: Column): string => cellAt(places.get(column));
     const typed = {
       email: cell('email'),
       name: cell('name'),
@@ -71,10 +93,15 @@ export function readFile(bytes: Buffer): ImportFile {
     };
     const extra = cells.slice(width).some((more) => more.trim() !== '');
     const who = extra ? ({ problem: 'extra_cells' } as const) : whoIs(typed.email, seen);
-    lines.push({ line, cells: typed, ...who });
+    lines.push({ line, cells: typed, own: ownFields.map(({ at }) => cellAt(at)), ...who });
   }
   if (lines.length === 0) {
     throw fileFault('file.empty', 'The file names its columns but no people');
   }
-  return { encoding, ignoredColumns: ignored, lines };
+  return {
+    encoding,
+    ignoredColumns: ignored,
+    ownFields: ownFields.map(({ field }) => field),
+    lines,
+  };
 }

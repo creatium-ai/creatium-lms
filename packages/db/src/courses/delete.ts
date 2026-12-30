@@ -1,7 +1,13 @@
-import { eq, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { recordRulesGone } from '../enrolment-rules/after-course.js';
-import { enrolmentRules, enrolments, courses, learningPathCourses } from '../schema.js';
+import {
+  enrolmentRules,
+  enrolments,
+  courses,
+  learningPathCourses,
+  notifications,
+} from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { endUploadsOf } from '../videos/end-uploads.js';
 import { holdForItems } from './modules/publish.js';
@@ -31,6 +37,15 @@ export async function wasEnrolledIn(tx: Transaction, courseId: string): Promise<
  * for whoever finishes it would wait for nobody, and is recorded on the course it gave, too.
  */
 async function letGo(tx: Transaction, actor: AuditActor, courseId: string) {
+  const here = eq(notifications.organisationId, actor.organisationId);
+  await tx
+    .update(notifications)
+    .set({ courseId: null })
+    .where(and(here, eq(notifications.courseId, courseId)));
+  await tx
+    .update(notifications)
+    .set({ audienceCourseId: null })
+    .where(and(here, eq(notifications.audienceCourseId, courseId)));
   const { afterCourseId } = enrolmentRules;
   const rules = await tx
     .delete(enrolmentRules)
@@ -59,7 +74,7 @@ export const deleteCourse = (
 ): Promise<DeleteSeenResult> =>
   db.transaction(async (tx) => {
     // An enrolment asks for a share of the course, so none is written between this and the end.
-    const course = await holdForItems(tx, actor.organisationId, id);
+    const course = await holdForItems(tx, actor.organisationId, id, 'update');
     if (!course) {
       return 'not_found';
     }

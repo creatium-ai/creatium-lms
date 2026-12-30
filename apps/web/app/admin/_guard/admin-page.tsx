@@ -38,6 +38,7 @@ function contextFor(me: Me, key: string): AdminPageContext {
 export function adminPage<Props = unknown>(
   key: string,
   render: (context: AdminPageContext, props: Props | undefined) => ReactNode,
+  refusedLabel?: string,
 ) {
   const entry = entryByKey(key);
   // Next.js passes a page its `params` and `searchParams`; they go on to the page untouched.
@@ -47,7 +48,7 @@ export function adminPage<Props = unknown>(
       return refused(decision.state);
     }
     if (decision.kind === 'page_refused') {
-      return <PageRefused label={entry.label} />;
+      return <PageRefused label={refusedLabel ?? entry.label} />;
     }
     return render(contextFor(decision.me, key), props);
   };

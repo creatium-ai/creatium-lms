@@ -4,6 +4,7 @@ import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
 import { accessOf, type Access } from './access';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
+import { completedOn } from './completed-on';
 
 export type CourseState = MyCourse['state'];
 
@@ -38,6 +39,7 @@ export interface CourseRow {
 export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   link: 'Web page',
   page: 'Page',
+  file: 'File',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',
@@ -92,9 +94,14 @@ export function clockText(seconds: number): string {
 export const percentOf = (share: number): number =>
   share >= 1 ? FULL : Math.max(0, percentSoFar(share));
 
-/** What a finished course has that its learner has not done: the API keeps such a course completed. */
-const addedTo = ({ state, available, itemCounts }: MyCourse): number =>
-  state === 'completed' && available && itemCounts ? itemCounts.total - itemCounts.completed : 0;
+/**
+ * What a finished course has that its learner has not done: the API keeps such a course completed.
+ * One that was marked as completed by hand has nothing new.
+ */
+const addedTo = ({ state, available, completedByHand, itemCounts }: MyCourse): number =>
+  state === 'completed' && available && !completedByHand && itemCounts
+    ? itemCounts.total - itemCounts.completed
+    : 0;
 
 export const addedText = (added: number): string =>
   added === 1 ? '1 new lesson' : `${added} new lessons`;
@@ -110,15 +117,12 @@ function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | 
 
 type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 
-const completionOf = (item: MyCourse): string | null =>
-  item.completedDay ?? item.completedAt ?? item.attempt?.completedAt ?? null;
-
 // The state is the server's word; the page only adds how far, or when. The one exception is a
 // finished course with lessons added since: there is something to do in it again.
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
   const started = state === 'in_progress';
-  const completedAt = started ? null : completionOf(item);
+  const completedAt = started ? null : (completedOn(item) ?? item.attempt?.completedAt ?? null);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);

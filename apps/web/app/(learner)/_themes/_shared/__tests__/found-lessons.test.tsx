@@ -140,6 +140,106 @@ describe('the lessons found', () => {
     expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
   });
 
+  it('start again when the list cannot go on, as after a save of the last lesson shown', async () => {
+    const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const now = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'gone'), { ok: false, failure }, page([now, lesson()]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(vi.mocked(findLessons).mock.lastCall).toEqual(['box', null]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('2 lessons found.')).toBeTruthy();
+  });
+
+  it('keeps the matches if restarting after an expired cursor fails, then replaces them', async () => {
+    const failure = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'gone'), { ok: false, failure }, FAILED, page([replacement]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await press('Try again');
+    expect(vi.mocked(findLessons).mock.calls).toEqual([
+      ['box', null],
+      ['box', 'gone'],
+      ['box', null],
+      ['box', null],
+    ]);
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([401, 403])('clears the old matches if restarting returns %s', async (status) => {
+    const stale = { code: 'validation_failed', status: 400, requestId: null } as const;
+    const refusal = { code: 'not_allowed', status, requestId: null };
+    answers(
+      page([lesson()], 'gone'),
+      { ok: false, failure: stale },
+      { ok: false, failure: refusal },
+    );
+    show();
+    type('box');
+    await wait();
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    await press('Show more lessons');
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it.each([401, 403])(
+    'clears the matches and cursor when loading more returns %s',
+    async (status) => {
+      const refusal = { code: 'not_allowed', status, requestId: null };
+      const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+      answers(page([lesson()], 'next'), { ok: false, failure: refusal }, page([replacement]));
+      show();
+      type('box');
+      await wait();
+      expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+      await press('Show more lessons');
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+      await press('Try again');
+      expect(vi.mocked(findLessons).mock.calls).toEqual([
+        ['box', null],
+        ['box', 'next'],
+        ['box', null],
+      ]);
+      expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    },
+  );
+
+  it('ignores a delayed page after leaving All and starts from page one on return', async () => {
+    let late!: (answer: Answer) => void;
+    const replacement = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'next'));
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    answers(page([replacement]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    await press('In progress');
+    expect(group()).toBeNull();
+    await act(async () => late(page([lesson({ title: 'Late result' })])));
+    expect(screen.queryByRole('link', { name: 'Late result' })).toBeNull();
+    await press('All');
+    await wait();
+    expect(vi.mocked(findLessons).mock.calls).toEqual([
+      ['box', null],
+      ['box', 'next'],
+      ['box', null],
+    ]);
+    expect(screen.getByRole('link', { name: 'Box cutters' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+  });
+
   it('come once when a new course moved them on to the next page too', async () => {
     const next = lesson({ itemId: COURSE, title: 'Box cutters' });
     answers(page([lesson()], 'next'), page([lesson(), next]));
@@ -150,6 +250,21 @@ describe('the lessons found', () => {
     expect(screen.getAllByRole('link', { name: 'Lifting a box' })).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe('Box cutters');
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
+  });
+
+  it('come once when one shown earlier is found by its description now', async () => {
+    const last = lesson({ itemId: COURSE, title: 'Box cutters' });
+    const next = lesson({ itemId: crypto.randomUUID(), title: 'Boxes' });
+    const words = { text: 'About a box', marks: [[8, 11]] as [number, number][] };
+    const again = lesson({ title: 'Lifting', piece: words });
+    answers(page([lesson(), last], 'next'), page([next, again]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links.filter((href) => href?.endsWith(ITEM))).toHaveLength(1);
+    expect(screen.getByText('3 lessons found.')).toBeTruthy();
   });
 
   it('can be looked for again after it failed', async () => {
@@ -163,6 +278,30 @@ describe('the lessons found', () => {
     expect(document.activeElement?.textContent).toBe('Lifting a box');
     expect(group()).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([null, 'next'])('keeps focus while retrying cursor %s', async (cursor) => {
+    const result = cursor === null ? page([]) : page([lesson()]);
+    let finish!: (answer: Answer) => void;
+    const response = new Promise<Answer>((resolve) => {
+      finish = resolve;
+    });
+    answers(...(cursor === null ? [FAILED] : [page([lesson()], cursor), FAILED]));
+    vi.mocked(findLessons).mockReturnValueOnce(response);
+    show();
+    type('box');
+    await wait();
+    if (cursor !== null) {
+      await press('Show more lessons');
+    }
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(vi.mocked(findLessons).mock.lastCall).toEqual(['box', cursor]);
+    expect(document.activeElement).toBe(retry);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    await act(() => finish(result));
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
   });
 
   it('keeps retry focus after another failure and returns to search when empty', async () => {

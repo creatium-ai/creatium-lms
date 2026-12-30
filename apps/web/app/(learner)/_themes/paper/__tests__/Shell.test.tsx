@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Fragment } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
@@ -55,6 +56,26 @@ describe('the Paper frame', () => {
       expect(shell?.hasAttribute('data-picture')).toBe(background !== null);
     },
   );
+
+  it('has the phone button in the bar of the home, and on no other page', () => {
+    const page = (
+      <Shell
+        person={LEARNER}
+        brand={BRAND}
+        look={null}
+        background={null}
+        signOutPath={null}
+        phone={<button type="button">Mobile app</button>}
+      >
+        <h1>One</h1>
+      </Shell>
+    );
+    const { rerender } = renderInTheme(page);
+    expect(within(screen.getByRole('banner')).getByText('Mobile app')).toBeTruthy();
+    navigation.pathname = '/courses/abc';
+    rerender(<Fragment>{page}</Fragment>);
+    expect(screen.queryByText('Mobile app')).toBeNull();
+  });
 
   it('has one banner and one main landmark, with the page inside main', () => {
     renderInTheme(frame(LEARNER));

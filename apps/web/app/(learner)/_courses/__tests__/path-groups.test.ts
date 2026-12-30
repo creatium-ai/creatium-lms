@@ -35,19 +35,17 @@ describe('courses by learning path', () => {
     expect(singles).toEqual([]);
   });
 
+  it('has the day of a course somebody marked', () => {
+    const marked = { completedAt: '2026-12-25T20:00:00.000Z', completedDay: '2026-12-26' };
+    const whole = aLearnerPath('First month', [named(1)], { done: 1 });
+    const courses = whole.courses.map((course) => ({ ...course, ...marked }));
+    const [group] = groupCourses([], [{ ...whole, courses }]).groups;
+    expect(group?.steps[0]?.completedAt).toBe('2026-12-26');
+  });
+
   it('links a course that is further down the list than was read', () => {
     const { groups } = groupCourses([], [aLearnerPath('First month', [named(1)])]);
     expect(groups[0]?.steps[0]).toMatchObject({ row: null, href: `/courses/${id(1)}` });
-  });
-
-  it('keeps the marked day of a finished step outside the loaded course list', () => {
-    const completedAt = '2027-01-10T22:00:00.000Z';
-    const completedDay = '2027-01-11';
-    const path = aLearnerPath('First month', [named(1)], {
-      done: 1,
-      courses: [{ ...named(1), completedAt, completedDay }],
-    });
-    expect(groupCourses([], [path]).groups[0]?.steps[0]?.completedAt).toBe(completedDay);
   });
 
   it('gives the next course no number when the path was not read whole', () => {

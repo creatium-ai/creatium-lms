@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeUnitRoleAction } from '../_actions/actions';
 import type { UnitRoleChange, UnitRoleResult } from '../_actions/unit-role';
@@ -51,8 +52,10 @@ export function useUnitChange(unitId: string): UnitChanges {
     setPending(null);
     const done = unitChangeDone(result);
     setAnswer({ userId, text: unitResultCopy(result, name), done });
-    if (done || result.kind === 'signed_out' || result.kind === 'gone') {
+    if (result.kind === 'signed_out') {
       router.refresh();
+    } else if (done || result.kind === 'gone') {
+      refreshAfterChange(router);
     } else if (result.kind === 'unreachable') {
       leaveStale();
     }
