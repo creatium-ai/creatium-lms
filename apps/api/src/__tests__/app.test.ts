@@ -444,6 +444,7 @@ describe('the routes', () => {
       'get /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/preview/outline': 'courses.manage',
       'post /courses/:courseId/preview/items/:itemId/open': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/page': 'courses.manage',
       'get /courses/:courseId/preview/items/:itemId/video': 'courses.manage',
       'get /courses/:courseId/preview/items/:itemId/captions/:language': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',

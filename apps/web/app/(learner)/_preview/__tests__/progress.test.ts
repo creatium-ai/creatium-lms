@@ -65,22 +65,38 @@ describe('how far an author is in a preview', () => {
     expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
   });
 
-  it('keeps the rule of a package, which only learners can meet', () => {
-    const rule = {
-      ...{ id: objections, title: 'Price objections', alternatives: [objections] },
-      condition: 'you pass or complete "Price objections"',
+  describe('with the rule of a package', () => {
+    const ruled = (alternatives: string[]) => {
+      const before = { id: objections, title: 'Price objections', alternatives };
+      const rule = { ...before, condition: 'you pass or complete "Price objections"' };
+      const course = fresh(
+        changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: rule } : item)),
+      );
+      const progress = new PreviewProgress();
+      const left = () => itemsOf(progress.over(course)).find(({ id }) => id === game)?.opensAfter;
+      const finish = (id: string) => {
+        progress.opened(answer(id, link()));
+        progress.finish(id);
+      };
+      return { progress, rule, left, finish };
     };
-    const ruled = fresh(
-      changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: rule } : item)),
-    );
-    const progress = new PreviewProgress();
-    const ruleOf = () => itemsOf(progress.over(ruled)).find(({ id }) => id === game)?.opensAfter;
-    expect(ruleOf()).toEqual(rule);
-    progress.opened(answer(pricing, link()));
-    progress.finish(pricing);
-    expect(ruleOf()).toEqual(rule);
-    progress.openAnyway(game);
-    expect(ruleOf()).toBeUndefined();
+
+    it('waits until every lesson it names is done in this tab', () => {
+      const { rule, left, finish } = ruled([objections, pricing]);
+      expect(left()).toEqual(rule);
+      finish(pricing);
+      expect(left()).toEqual(rule);
+      finish(objections);
+      expect(left()).toBeUndefined();
+    });
+
+    it('opens one before its turn, also one that is closed for good', () => {
+      const { progress, rule, left, finish } = ruled([]);
+      finish(objections);
+      expect(left()).toEqual(rule);
+      progress.openAnyway(game);
+      expect(left()).toBeUndefined();
+    });
   });
 
   it('keeps a lesson done when it is opened again', () => {

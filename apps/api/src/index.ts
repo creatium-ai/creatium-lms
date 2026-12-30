@@ -109,7 +109,7 @@ const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
-const { scorm, withContent } = await startScorm(process.env, db, logTo(logger));
+const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
 const storageEndpoint = s3Endpoint();
 const storage = s3Settings(process.env);
@@ -165,8 +165,7 @@ http.server.requestTimeout = 60 * 60 * 1000;
 http.server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
-const { on: enabled } = connectors;
-const stopSync = enabled && startConnectorSync(db, enabled, logTo(logger));
+const stopSync = connectors.on && startConnectorSync(db, connectors.on, logTo(logger));
 const stopMovingIn = moveIn && startMovingIn(moveIn);
 const stopNotifications = startNotificationSweep(db, logTo(logger), push);
 const stopMail = startMailQueue({

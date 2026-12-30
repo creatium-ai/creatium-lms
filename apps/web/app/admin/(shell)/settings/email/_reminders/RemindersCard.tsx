@@ -1,9 +1,10 @@
 'use client';
 
 import type { Reminders, ReminderSettings } from '@open-lms/contracts';
+import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
-import { dayLabel, LEGENDS, NOTE, TITLE } from './copy';
+import { dayLabel, LEGENDS, MANAGERS, MANAGERS_NOTE, NOTE, TITLE } from './copy';
 import { choicesOf, withDay, type DaysKey } from './days';
 import { ReminderPreview } from './ReminderPreview';
 import * as S from './styles';
@@ -12,7 +13,7 @@ import { useReminders } from './useReminders';
 interface DaysProps {
   of: DaysKey;
   settings: ReminderSettings;
-  /** Every change is refused while no email can go out, but for turning them off. */
+  /** Days cannot change while the LMS cannot send email. */
   isRefused: boolean;
   onChange: (settings: ReminderSettings) => void;
 }
@@ -53,12 +54,19 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       <S.Days>
         <Days of="daysBefore" {...days} />
         <Days of="daysAfter" {...days} />
+        <Checkbox
+          label={MANAGERS}
+          description={MANAGERS_NOTE}
+          checked={shown.managers}
+          disabled={days.isRefused && !shown.managers}
+          onChange={(managers) => onChange({ ...shown, managers })}
+        />
       </S.Days>
       <ReminderPreview />
     </EmailsCard>
   );
 }
 
-/** Whether and when learners are reminded of a due date. Null when that could not be read. */
+/** Who gets reminders and when. Null when that could not be read. */
 export const RemindersCard = ({ current }: { current: Reminders | null }): JSX.Element =>
   current ? <Card current={current} /> : <UnreadableCard title={TITLE} />;

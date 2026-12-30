@@ -77,7 +77,7 @@ export function registerContentRoutes(
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
-  registerCoursePreviewRoutes(api, readOnly(db));
+  registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
   registerPageVersions(api, db);
   registerLessonPageMarkdown(api, db);

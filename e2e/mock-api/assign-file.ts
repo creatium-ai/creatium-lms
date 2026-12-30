@@ -123,7 +123,10 @@ function refusedDays(row: Row, held: Enrolled | undefined): Judged | null {
   if (!reason) {
     return null;
   }
-  return { ...refused(row, reason), ...(reason === 'due_after_end' && endsNow && { endsNow }) };
+  if (reason !== 'due_after_end' || !endsNow) {
+    return refused(row, reason);
+  }
+  return { ...refused(row, reason), endsNow, notes: isPast(endsNow) ? ['access_ended'] : [] };
 }
 
 /** A line whose person and course are found. */
