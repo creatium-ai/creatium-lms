@@ -48,9 +48,11 @@ const REASONS: Readonly<Record<AssignFileReason, string>> = {
 };
 const endsAlready = (day: string): string =>
   `Their access already ends on ${readableDate(day)}, before this due date. Write an earlier one, or first change that day on the People tab of the course.`;
-export const reasonText = ({ reason, otherLine, endsNow }: AssignFileRow): string => {
+const hasEnded = (day: string): string =>
+  `Their access ended on ${readableDate(day)}. To assign the course again, first change that day on the People tab of the course.`;
+export const reasonText = ({ reason, otherLine, endsNow, notes }: AssignFileRow): string => {
   if (endsNow) {
-    return endsAlready(endsNow);
+    return notes.includes('access_ended') ? hasEnded(endsNow) : endsAlready(endsNow);
   }
   if (reason === 'duplicate' && otherLine) {
     const other = lineLabel(otherLine).toLowerCase();

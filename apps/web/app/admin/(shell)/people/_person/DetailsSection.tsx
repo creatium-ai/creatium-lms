@@ -1,67 +1,16 @@
 'use client';
 
-import { PEOPLE_LIMITS, type Person } from '@open-lms/contracts';
-import { Avatar, SectionCard, TextField } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX, type ReactNode } from 'react';
-import { SavedByOthers } from '../../../_form/SavedByOthers';
+import type { OwnField, Person } from '@open-lms/contracts';
+import { Avatar, SectionCard } from '@open-lms/maker-ui';
+import type { JSX, ReactNode } from 'react';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { nameOf } from '../_copy/people';
-import { EMAIL_FIXED_HINT } from '../_copy/reasons';
 import { ActionMessage } from './ActionMessage';
+import { EditForm } from './EditForm';
 import { EmailText, isLongEmail } from './EmailText';
 import * as L from './layout';
-import * as S from './styles';
-import { useEditForm, type EditFormProps } from './useEditForm';
 import { useFocusBack } from './useFocusBack';
 import type { PersonChanges } from './usePersonChanges';
-
-function EditButtons({ saving, onClose }: { saving: boolean; onClose: () => void }): JSX.Element {
-  return (
-    <S.Buttons>
-      <TouchButton type="submit" loading={saving} busyLabel="Saving">
-        Save
-      </TouchButton>
-      <TouchButton variant="secondary" disabled={saving} onClick={onClose}>
-        Cancel
-      </TouchButton>
-    </S.Buttons>
-  );
-}
-
-function EditForm(props: EditFormProps): JSX.Element {
-  const { person, changes, onClose } = props;
-  const form = useEditForm(props);
-  const saving = changes.pending?.kind === 'edit';
-  const { inputs } = form;
-  useEffect(() => inputs.displayName.current?.focus(), [inputs]);
-  return (
-    <S.Form onSubmit={(event) => void form.submit(event)} noValidate aria-label="Edit details">
-      <TextField
-        ref={inputs.displayName}
-        label="Name"
-        value={form.name}
-        maxLength={PEOPLE_LIMITS.displayName}
-        autoComplete="off"
-        error={form.errors.displayName}
-        onChange={(event) => form.setName(event.target.value)}
-      />
-      <TextField
-        ref={inputs.email}
-        label="Email"
-        type="email"
-        value={form.email}
-        maxLength={PEOPLE_LIMITS.email}
-        autoComplete="off"
-        readOnly={person.hasSignedIn}
-        hint={person.hasSignedIn ? EMAIL_FIXED_HINT : undefined}
-        error={form.errors.email}
-        onChange={(event) => form.setEmail(event.target.value)}
-      />
-      <SavedByOthers what="person" theirs={form.theirs} />
-      <EditButtons saving={saving} onClose={onClose} />
-    </S.Form>
-  );
-}
 
 /** Their name with the email under it, or the email alone. */
 function WhoItIs({ person: { displayName, email } }: { person: Person }): JSX.Element {
@@ -84,6 +33,10 @@ export interface DetailsSectionProps {
   person: Person;
   canEdit: boolean;
   changes: PersonChanges;
+  /** The company's own fields, which are changed with the name. */
+  fields: readonly OwnField[];
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
   /** Over the name: the way back. */
   back: ReactNode;
   /** Under the name: what there is to know before anything else. */
@@ -95,15 +48,14 @@ export interface DetailsSectionProps {
  * "Edit details" when that ends.
  */
 export function DetailsSection(props: DetailsSectionProps): JSX.Element {
-  const { person, canEdit, changes, back, notes } = props;
-  const [editing, setEditing] = useState(false);
+  const { person, canEdit, changes, fields, editing, onEditing, back, notes } = props;
   const edit = useFocusBack(editing);
   const button = (
     <TouchButton
       ref={edit}
       variant="secondary"
       disabled={changes.pending !== null}
-      onClick={() => setEditing(true)}
+      onClick={() => onEditing(true)}
     >
       Edit details
     </TouchButton>
@@ -123,7 +75,7 @@ export function DetailsSection(props: DetailsSectionProps): JSX.Element {
       {notes}
       {editing ? (
         <SectionCard title="Details">
-          <EditForm person={person} changes={changes} onClose={() => setEditing(false)} />
+          <EditForm {...{ person, changes, fields }} onClose={() => onEditing(false)} />
         </SectionCard>
       ) : null}
     </>

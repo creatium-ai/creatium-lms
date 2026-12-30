@@ -130,7 +130,14 @@ export type AddPageBody = z.infer<typeof AddPageBody>;
  * Answers 409 `page_changed` when `revision` is not the current one, and `conflict` for a page of
  * a published course: learners are reading it, so a change to it goes into a new page.
  */
-export const SavePageBody = z.strictObject({ revision: Revision, doc: PageDocInput });
+export const SavePageBody = z.strictObject({
+  revision: Revision,
+  doc: PageDocInput,
+  keepPrevious: z
+    .boolean()
+    .optional()
+    .describe('Keep the previous page as a separate version even during the same editing session.'),
+});
 export type SavePageBody = z.infer<typeof SavePageBody>;
 
 export const SavedPage = LessonPage.pick({ id: true, revision: true });

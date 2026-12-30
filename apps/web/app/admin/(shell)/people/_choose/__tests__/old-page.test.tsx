@@ -105,7 +105,7 @@ describe('no answer for another reason', () => {
   it('says so of an enrolment', async () => {
     actions.enrol.mockImplementation(lost);
     await enrolInFireSafety();
-    expect(await screen.findByText('2 could not be enrolled in Fire safety.')).toBeTruthy();
+    expect(await screen.findByText('2 enrollments in Fire safety not confirmed.')).toBeTruthy();
   });
 
   it('says so of a group', async () => {

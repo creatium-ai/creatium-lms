@@ -62,6 +62,13 @@ function name(part: HTMLElement, kind: 'highlight' | 'cell', color: PageColor): 
 
 const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
 
+// Chrome adds the page background to the inline wrapper around a single-line selection.
+const isClipboardWrapper = (part: HTMLElement): boolean =>
+  part.tagName === 'SPAN' &&
+  part.style.display === 'inline' &&
+  part.style.getPropertyPriority('display') === 'important' &&
+  part.style.cssFloat === 'none';
+
 export function pageColors(body: HTMLElement): void {
   // What comes from a page of ours says its colors itself.
   if (body.querySelector('[data-pm-slice]')) {
@@ -74,6 +81,9 @@ export function pageColors(body: HTMLElement): void {
     }
   }
   for (const part of body.querySelectorAll<HTMLElement>('span, font, mark')) {
+    if (isClipboardWrapper(part)) {
+      continue;
+    }
     const isMarked = part.tagName === 'MARK' || groundOf(colorOf(part)) === 'colorful';
     if (isMarked && !part.querySelector(BLOCKS)) {
       const mark = part.ownerDocument.createElement('mark');
