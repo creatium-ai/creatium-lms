@@ -1,5 +1,8 @@
 import { WINDOW_HEIGHT, type MakerSkin } from '@open-lms/maker-ui';
 
+/** Buttons with light words on a color of their own. */
+const FILLED = '[data-variant="primary"], [data-variant="danger"]';
+
 /** Lists, pop-ups and messages. */
 export const surfaceSkin: MakerSkin = {
   table: ({ maker }) => ({
@@ -94,8 +97,9 @@ export const surfaceSkin: MakerSkin = {
     [breakpoints.down('sm')]: { fontSize: 22 },
   }),
   dialogFoot: ({ maker, breakpoints }) => ({
-    // The way out is a button too, with a line around it.
-    '&& > button:first-of-type:not(:last-of-type)': {
+    // The way out is a button too, with a line around it. A main button can come first as well,
+    // and keeps its own colors.
+    [`&& > button:first-of-type:not(:last-of-type, ${FILLED})`]: {
       paddingInline: 20,
       border: `1px solid ${maker.border.default}`,
       background: maker.surface.card,

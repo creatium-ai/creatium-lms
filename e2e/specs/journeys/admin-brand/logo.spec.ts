@@ -9,6 +9,7 @@ import {
   type LogoShape,
 } from '../../../helpers/brand';
 import { pickFile } from '../../../helpers/files';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 
@@ -76,6 +77,19 @@ test('a wide logo leaves the small square of the admin menu to the tab icon', as
   await page.reload();
   await atEverySize(page, async () => {
     await expect(inMenu(page).first()).toHaveAttribute('src', /\/me\/icon\?v=/);
+  });
+});
+
+test('the ways to change a logo of your own can be read', async ({ page, signInAs }) => {
+  await signInAs('it-admin');
+  await page.goto('/admin/brand');
+  await pickLogo(page, { ...SHAPES.wide, color: BLUE });
+  await page.getByRole('button', { name: 'Change Logo' }).click();
+  const popup = page.getByRole('dialog', { name: 'Logo' });
+  const upload = popup.getByRole('button', { name: 'Upload a logo' });
+  await expect(upload).toBeVisible();
+  await atEverySize(page, async () => {
+    await expectNoA11yViolations(page);
   });
 });
 
