@@ -6,8 +6,17 @@ import { COMPLETION_RULES } from './courses.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
-/** Not a SCORM or cmi5 package: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
+export const LIBRARY_KINDS = [
+  'link',
+  'video',
+  'coach',
+  'roleplay',
+  'page',
+  'file',
+  'lti',
+  'scorm',
+  'cmi5',
+] as const;
 
 /**
  * Something an author can add to any course of the organisation. Adding it copies it into the
@@ -49,6 +58,7 @@ export const libraryItems = pgTable(
   (t) => [
     // Target for the key that keeps a course's item in the organisation of what it was copied from.
     unique('library_items_id_organisation_id_unique').on(t.id, t.organisationId),
+    unique('library_items_package_owner_unique').on(t.id, t.organisationId, t.kind),
     // The list's order. Postgres puts nulls first when descending.
     index('library_items_org_newest').on(
       t.organisationId,
@@ -60,7 +70,7 @@ export const libraryItems = pgTable(
     check('library_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'library_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti', 'scorm', 'cmi5')`,
     ),
     check('library_items_content_url_http', httpAddress(t.contentUrl)),
     check('library_items_thumbnail_url_http', httpAddress(t.thumbnailUrl)),

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -6,7 +6,9 @@ import { isPackageKind, type PackageKind, packageNow, PACKAGES } from '../copy/c
 
 type ScormPackages = typeof schema.scormPackages;
 
-export type ShownPackage = Pick<ScormPackages['$inferSelect'], 'id' | 'title' | 'createdAt'>;
+export type ShownPackage = Pick<ScormPackages['$inferSelect'], 'id' | 'title' | 'createdAt'> & {
+  prerequisiteNote?: string;
+};
 /** The newest package of each kind a lesson had. It plays the one of its own kind. */
 export type ShownPackages = Partial<Record<PackageKind, ShownPackage>>;
 
@@ -57,14 +59,20 @@ export async function packagesPlayed(
   for (const kind of KINDS) {
     const packages = PACKAGES[kind] as ScormPackages;
     const { itemId, id, title, createdAt } = packages;
+    const note =
+      kind === 'scorm' ? sql<string | null>`${packages.lessonOrder}->>'note'` : sql<null>`null`;
     const newest = await db
-      .selectDistinctOn([itemId], { itemId, played: { id, title, createdAt } })
+      .selectDistinctOn([itemId], { itemId, note, played: { id, title, createdAt } })
       .from(packages)
       .where(and(eq(packages.organisationId, organisationId), eq(packages.courseId, courseId)))
       .orderBy(itemId, desc(packages.version));
     for (const row of newest) {
       const at = row.itemId ?? courseId;
-      played.set(at, { ...played.get(at), [kind]: row.played });
+      const prerequisiteNote = row.note;
+      played.set(at, {
+        ...played.get(at),
+        [kind]: { ...row.played, ...(prerequisiteNote && { prerequisiteNote }) },
+      });
     }
   }
   return played;

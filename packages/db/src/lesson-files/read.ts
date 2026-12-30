@@ -112,7 +112,7 @@ async function findFile(
     return undefined;
   }
   const { isInOrder, ...file } = found;
-  return isInOrder && (await opensLater(tx, request))
+  return isInOrder && (await opensLater(tx, request, isInOrder))
     ? undefined
     : { ...file, byteSize: Number(file.byteSize) };
 }

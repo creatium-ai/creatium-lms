@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { oneSpelling } from './one-spelling.js';
 import { OWN_FIELD_LIMITS, PeopleHash } from './own-fields.js';
-import { hasVisibleName } from './visible-name.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const OWN_VALUE_LIMITS = {
@@ -38,10 +38,7 @@ const Text = z
       .regex(/^[^\p{Cc}]*$/u, 'Control characters are not allowed')
       .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
       .refine(wholeCharacters, NO_HALF_CHARACTER)
-      .refine(
-        (text) => text === '' || hasVisibleName(text),
-        'Use at least one character that can be seen',
-      ),
+      .refine((text) => text === '' || canBeSeen(text), NOT_SEEN),
   )
   .transform((text) => (text === '' ? null : text));
 

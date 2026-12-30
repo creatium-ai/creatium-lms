@@ -2,6 +2,33 @@ import { expect, it } from 'vitest';
 import { GROUP_SCHEMA, USER_SCHEMA } from '../protocol.js';
 import { userInput, userPatch } from '../user-input.js';
 
+it('preserves a name part on disable but rejects a cancelled edit or malformed value', () => {
+  const start = userInput({ userName: 'login@example.test', name: { givenName: 'Ada' } });
+  const name = { op: 'replace', path: 'name.givenName', value: '\u200b' };
+  const off = { op: 'replace', path: 'active', value: false };
+  const on = { ...off, value: true };
+  const patch = (...Operations: object[]) => userPatch(start, { Operations });
+  expect(patch(name, off)).toMatchObject({ active: false, name: { givenName: 'Ada' } });
+  expect(() => patch(off, name, on)).toThrow();
+  expect(() => patch(off, { ...name, value: 7 })).toThrow();
+});
+
+it('ignores an invisible display name only alongside another effective edit', () => {
+  const userName = 'login@example.test';
+  const start = userInput({ userName, displayName: 'Ada', active: false });
+  const patch = (value: object) =>
+    userPatch(start, {
+      Operations: [{ op: 'replace', value: { displayName: '\u200b', ...value } }],
+    });
+  expect(patch({ active: true })).toMatchObject({ active: true, displayName: 'Ada' });
+  expect(() => patch({ userName })).toThrow(
+    expect.objectContaining({ issues: [expect.objectContaining({ path: ['displayName'] })] }),
+  );
+  expect(() => patch({ userName: 42 })).toThrow(
+    expect.objectContaining({ issues: [expect.objectContaining({ path: ['userName'] })] }),
+  );
+});
+
 it('defaults active on POST and keeps the current value on PUT unless supplied', () => {
   const body = { userName: 'login@example.test' };
   expect(userInput(body).active).toBe(true);

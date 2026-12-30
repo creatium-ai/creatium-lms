@@ -1,5 +1,5 @@
 import { logo, icon, look, key, read, result, content, site } from './website-kit';
-import { act, renderHook, screen } from '@testing-library/react';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
@@ -185,6 +185,6 @@ it('explains why the last tab icon cannot be saved again', async () => {
   const warning = await screen.findByText(/The tab icon changed/);
   expect(warning.closest('[role="status"]')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Save again' })).toBeNull();
-  expect(document.activeElement).toBe(heading());
+  await waitFor(() => expect(document.activeElement).toBe(heading()));
   expect(sessionStorage.getItem(key)).toBeNull();
 });
