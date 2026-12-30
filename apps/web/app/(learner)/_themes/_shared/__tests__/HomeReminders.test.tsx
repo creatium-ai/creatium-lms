@@ -48,7 +48,7 @@ it('shows each course only once and takes the learner to the selected course', (
 it.each([
   ['atlas', '1200px'],
   ['paper', '1200px'],
-  ['studio', '600px'],
+  ['studio', '560px'],
 ] as const)('has the width that suits the page in %s', (look, width) => {
   vi.spyOn(Date, 'now').mockReturnValue(now);
   const page = renderInTheme(
