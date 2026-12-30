@@ -73,6 +73,7 @@ describe('launching a SCORM course', () => {
       stored: null,
       page: 1,
       finished: false,
+      mayRecord: false,
       maxStateBytes: 20_000,
     });
   });
