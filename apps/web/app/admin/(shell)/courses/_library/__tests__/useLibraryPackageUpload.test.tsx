@@ -91,6 +91,34 @@ it.each([
   },
 );
 
+it.each([
+  [403, 'forbidden', 'You can no longer add to this library.'],
+  [404, 'not_found', 'This LMS does not accept packages in the library yet.'],
+] as const)(
+  'preserves the earlier uncertainty after a terminal %s response',
+  async (status, code, firstRefusal) => {
+    const refused = answer(status, { error: { code, requestId: null } });
+    vi.mocked(putFile)
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValueOnce({ kind: 'lost' })
+      .mockResolvedValueOnce(refused);
+    const { result } = renderHook(useLibraryPackageUpload);
+    const file = chooseFile();
+    await act(async () => result.current.choose(file));
+    expect(result.current.refused?.reasons).toEqual([firstRefusal]);
+    await act(async () => result.current.choose(file));
+    expect(result.current.stage.kind).toBe('uncertain');
+    await act(async () => result.current.retry());
+    expect(keyOf(2)).toBe(keyOf(1));
+    expect(result.current.stage.kind).toBe('choosing');
+    expect(result.current.refused?.reasons).toEqual([
+      'The earlier upload may have finished. Check the library or ask an admin before uploading again.',
+    ]);
+    await act(async () => result.current.retry());
+    expect(putFile).toHaveBeenCalledTimes(3);
+  },
+);
+
 it.each(['scorm', 'cmi5'] as const)('sends %s via POST and follows its progress', async (kind) => {
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind });
   const item = stored(kind);

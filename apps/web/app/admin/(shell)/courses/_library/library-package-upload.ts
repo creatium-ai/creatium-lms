@@ -22,6 +22,7 @@ const KNOWN_UNAVAILABLE = new Set([
   'content_unavailable',
   'storage_unavailable',
 ]);
+const STOPPED_RECOVERY = new Set([403, 404]);
 
 function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStored, status: number) {
   if (
@@ -30,6 +31,12 @@ function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStore
   ) {
     teller(run).refuse([
       'The earlier upload may have finished. Check the library after signing in.',
+    ]);
+    return;
+  }
+  if (run.recovering && STOPPED_RECOVERY.has(status)) {
+    teller(run).refuse([
+      'The earlier upload may have finished. Check the library or ask an admin before uploading again.',
     ]);
     return;
   }
