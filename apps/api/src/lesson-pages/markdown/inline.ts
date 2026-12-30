@@ -10,6 +10,8 @@ const SIGNS = [
 type Sign = (typeof SIGNS)[number];
 
 const BREAK = '\\\n';
+/** A gap holds only spaces and breaks, and the last break of a text has no line after it. */
+const hasBreak = (gap: string): boolean => gap.includes('\\');
 
 /** Words that wear the same marks. */
 interface Run {
@@ -105,7 +107,7 @@ function between(from: Run, to: Run): [string, string] {
   return [signsOf(closing) + linkEnd + notes, linkStart + signsOf(opening)];
 }
 
-const tidyGap = (gap: string): string => (gap.includes(BREAK) ? gap.replace(/[ \t]/g, '') : gap);
+const tidyGap = (gap: string): string => (hasBreak(gap) ? gap.replace(/[ \t]/g, '') : gap);
 
 /** The words of a paragraph or a heading. Empty when it has none. */
 export function inlineMarkdown(content: readonly unknown[]): string {
@@ -114,7 +116,7 @@ export function inlineMarkdown(content: readonly unknown[]): string {
   let last = NONE;
   const go = (to: Run) => {
     const [close, open] = between(last, to);
-    const space = written === '' && !gap.includes(BREAK) ? '' : tidyGap(gap);
+    const space = written === '' && !hasBreak(gap) ? '' : tidyGap(gap);
     written += close + space + open + to.text;
     gap = '';
     last = to;
