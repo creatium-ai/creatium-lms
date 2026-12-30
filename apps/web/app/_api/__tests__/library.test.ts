@@ -39,6 +39,18 @@ describe('the library API', () => {
     ]);
   });
 
+  it('preserves known package kinds and still falls back for future kinds', async () => {
+    const kinds = ['scorm', 'cmi5', 'hologram'];
+    const items = kinds.map((kind) => ({ ...aLibraryItem(), content: { kind } }));
+    const send = answering(200, { items, nextCursor: null, total: items.length });
+    const answer = await fetchLibrary('limit=6', session(send));
+    expect(answer.ok && answer.data.items.map((item) => item.content)).toEqual([
+      { kind: 'scorm' },
+      { kind: 'cmi5' },
+      { kind: 'other' },
+    ]);
+  });
+
   it('sends a new item', async () => {
     const send = answering(201, aLibraryItem());
     const body = {

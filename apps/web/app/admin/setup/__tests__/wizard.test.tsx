@@ -56,7 +56,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   followHistory();
   vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: DONE });
-  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COURSE });
+  vi.mocked(addSampleAction).mockResolvedValue({
+    kind: 'added',
+    course: COURSE,
+    title: 'A short welcome',
+  });
 });
 afterEach(() => {
   cleanup();
@@ -250,6 +254,7 @@ it('adds the sample course, and says so when it could not', async () => {
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/right company/));
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
+  expect(screen.getByText(/They also get the course “A short welcome”/)).toBeTruthy();
   expect(addSampleAction).toHaveBeenLastCalledWith(COMPANY);
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(READY));

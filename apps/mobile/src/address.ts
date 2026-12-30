@@ -83,6 +83,15 @@ export function scanAddress(value: string) {
   return base && companySlug(new URL(base).pathname) && !base.endsWith('/') ? base + LEARNER : null;
 }
 
+export function pageSlug(path: string) {
+  const base = path.endsWith(LEARNER) ? path.slice(0, -LEARNER.length) : path;
+  return base !== path && base.endsWith('/') ? undefined : companySlug(base);
+}
+
+export function learnerEntry(address: string, entry: unknown) {
+  return entry === address + LEARNER && scanAddress(entry) === entry ? entry : undefined;
+}
+
 export function companyHome(entry: string) {
   const { origin, pathname } = new URL(entry);
   const base = pathname.slice(0, -LEARNER.length);

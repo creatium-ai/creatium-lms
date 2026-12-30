@@ -1,10 +1,13 @@
 import { type JobRoleList, type ReportCourseList } from '@open-lms/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { decodeJwt } from 'jose';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Actor } from '../world.js';
 import { ROWS } from './alike.js';
 import { checkChanges } from './check-changes.js';
 import { CHANGES } from './changes.js';
 import { openListedCompany, type ListedCompany } from './company.js';
+import { keepListSession } from './session.js';
 import {
   answerOf,
   cursorGuard,
@@ -28,8 +31,8 @@ beforeAll(async () => {
   company = await openListedCompany();
   const { world } = company;
   strangers = {
-    admin: await world.actor(['admin'], world.otherOrg),
-    learner: await world.actor([], world.otherOrg),
+    admin: keepListSession(await world.actor(['admin'], world.otherOrg)),
+    learner: keepListSession(await world.actor([], world.otherOrg)),
   };
 }, 120_000);
 afterAll(() => company.world.close());
@@ -184,4 +187,54 @@ it('changes every list between pages, including lesson search', () => {
 
 describe.each(cases)('$name, changed between two pages', (list) => {
   checkChanges(list, () => company);
+});
+
+it('keeps the existing admin and learner signed in after their list tokens expire', async () => {
+  const admin = listAt('/library-items');
+  const learner = listAt('/me/courses');
+  const before = [
+    await pageOf(company, admin, PAGE),
+    await pageOf(company, learner, PAGE),
+  ] as const;
+  const expired = company.admin.token;
+  const end = Math.max(
+    ...[expired, company.learner.token].map((token) => decodeJwt(token).exp ?? 0),
+  );
+  expect(end).toBeGreaterThan(0);
+
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime((end + 60) * 1000);
+    const raw = await request(company.world.server)
+      .get('/library-items?limit=1')
+      .set('authorization', `Bearer ${expired}`);
+    expect(raw.status).toBe(401);
+    expect(await pageOf(company, admin, PAGE)).toEqual(before[0]);
+    const after = await pageOf(company, learner, PAGE);
+    expect(after.ids).toEqual(before[1].ids);
+    expect(after.total).toBe(before[1].total);
+    expect(after.next === null).toBe(before[1].next === null);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('reissues a near-expiry list token once for parallel calls', async () => {
+  const admin = await company.world.actor(['admin']);
+  const expires = decodeJwt(admin.token).exp ?? 0;
+  expect(expires).toBeGreaterThan(0);
+  const signInAgain = vi.spyOn(admin, 'signInAgain');
+  const actor = keepListSession(admin);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime((expires - 2) * 1000);
+    const path = '/library-items?limit=1';
+    const answers = await Promise.all([actor.call('get', path), actor.call('get', path)]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    expect(signInAgain).toHaveBeenCalledOnce();
+    expect(actor.token).not.toBe(admin.token);
+    expect(decodeJwt(actor.token).sub).toBe(decodeJwt(admin.token).sub);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -65,7 +65,7 @@ function Remove({ book }: Props): JSX.Element {
         open={asking}
         tone="danger"
         title="Delete chapter?"
-        message={'You will delete ' + names.join(', ') + ' and all their content.'}
+        message={`You will delete ${names.join(', ')} and all ${lost.length > 1 ? 'their' : 'its'} content.`}
         confirmLabel="Delete"
         onConfirm={remove}
         onClose={() => ask(false)}

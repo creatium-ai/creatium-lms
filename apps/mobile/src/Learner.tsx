@@ -1,6 +1,6 @@
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Platform, RefreshControl, ScrollView } from 'react-native';
+import { Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 import { openingIcon } from './company';
@@ -12,6 +12,7 @@ import { Tab } from './Tab';
 import { windowToken } from './tabNavigation';
 import { browser, settings } from './webView';
 import { SwitchButton } from './SwitchButton';
+import { visibility } from './visibility';
 import { switchPlace } from './switch';
 
 type Page = ReturnType<typeof usePage>;
@@ -86,12 +87,27 @@ type LmsProps = Props & { openTab: OpenTab; corner?: (page: Page) => ReactNode }
 function LmsPage({ openTab, corner, ...props }: LmsProps) {
   const page = usePage(props);
   const { site, change, leave } = props;
-  const [top, setTop] = useState(true);
-  const { problem, guard } = page;
+  const { problem } = page;
   if (problem) {
     const title = page.offline ? failure(true) : problem.title;
     return <StatusScreen title={title} retry={page.retry} leave={leave} change={change} />;
   }
+  return (
+    <>
+      <View style={s.fill} {...visibility(page.loading)}>
+        <Content page={page} openTab={openTab} corner={corner} />
+      </View>
+      {page.loading && (
+        <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
+      )}
+    </>
+  );
+}
+
+type ContentProps = Pick<LmsProps, 'openTab' | 'corner'> & { page: Page };
+
+function Content({ page, openTab, corner }: ContentProps) {
+  const [top, setTop] = useState(true);
   return (
     <>
       <SafeAreaView style={s.home}>
@@ -101,7 +117,7 @@ function LmsPage({ openTab, corner, ...props }: LmsProps) {
             {...events(page, openTab)}
             ref={page.view}
             // The native permission checks compare the top page with this fixed LMS origin.
-            source={{ ...page.source, baseUrl: guard.origin }}
+            source={{ ...page.source, baseUrl: page.guard.origin }}
             pullToRefreshEnabled
             onLoadProgress={({ nativeEvent: { canGoBack } }) => {
               page.history.current = canGoBack;
@@ -113,9 +129,6 @@ function LmsPage({ openTab, corner, ...props }: LmsProps) {
         </Refresh>
       </SafeAreaView>
       {top && corner?.(page)}
-      {page.loading && (
-        <StatusScreen icon={openingIcon(site)} title={site.name || new URL(site.address).host} />
-      )}
     </>
   );
 }
@@ -129,18 +142,16 @@ export function Learner(props: Props) {
   }
   const close = (key: string) => setTabs((stack) => stack.filter((id) => id !== key));
   const { site, change, offline } = props;
+  const under = props.under || tabs.length > 0;
   function corner(page: Page) {
     const place = switchPlace(page.shown, site.address, page.title);
     return place && change && <SwitchButton onPress={change} beside={place === 'beside'} />;
   }
   return (
     <>
-      <LmsPage
-        {...props}
-        under={props.under || tabs.length > 0}
-        openTab={openTab}
-        corner={corner}
-      />
+      <View style={s.fill} {...visibility(under)}>
+        <LmsPage {...props} under={under} openTab={openTab} corner={corner} />
+      </View>
       {tabs.map((token, index) => (
         <Tab
           key={token}

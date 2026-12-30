@@ -318,6 +318,50 @@ describe('what changed since the check', () => {
     expect(await held()).toEqual(before);
   });
 
+  const inAnHour = new Date(Date.now() + 60 * 60 * 1000);
+  const hadIt = (completedAt: Date | null) => () =>
+    w.db.insert(enrolments).values({
+      ...{ organisationId: org, userId: ana, courseId: fire, completedAt },
+      removedAt: completedAt ?? new Date(),
+    });
+  const byGroup = async () => {
+    const { enrolmentRules, groups, groupMembers } = schema;
+    const ofOrg = { organisationId: org };
+    const [{ id: groupId }] = await w.db
+      .insert(groups)
+      .values({ ...ofOrg, name: 'Night shift' })
+      .returning();
+    await w.db.insert(groupMembers).values({ ...ofOrg, groupId, userId: ana });
+    await w.db.insert(enrolmentRules).values({ ...ofOrg, courseId: fire, kind: 'group', groupId });
+  };
+
+  it.each([
+    ['they had it before', 'returns', hadIt(null)],
+    // Then it is taken away at the moment it was completed, each time.
+    ['they had completed it for later today', 'returns', hadIt(inAnHour)],
+    ['a group gives it too', 'also', byGroup],
+  ])(
+    'does not assign again what was taken away after it was saved: %s',
+    async (_what, outcome, begin) => {
+      await begin();
+      const one = csv('ana@example.test,Fire');
+      const { seen, rows } = await check(one);
+      expect(rows).toMatchObject([{ outcome }]);
+      await saved(saveAs(seen, one));
+      expect(await saved(saveAs(seen, one))).toEqual({ ...NOTHING, existing: 1 });
+
+      const taken = await admin.call('delete', `/courses/${fire}/enrolments/${ana}`);
+      expect(taken.status, JSON.stringify(taken.body)).toBeLessThan(300);
+      const before = await held();
+      await expectChanged(await saveAs(seen, one));
+      expect(await held()).toEqual(before);
+
+      // A new check shows it, so it can be assigned once more.
+      await save(one);
+      expect(await heldBy(ana, fire)).toMatchObject({ byHand: true, removedAt: null });
+    },
+  );
+
   it('finds everything there beside the same lines that cannot be used', async () => {
     const mixed = csv('ana@example.test,Fire', 'nobody@example.test,Fire');
     const { seen } = await check(mixed);

@@ -88,12 +88,18 @@ export function opensAfterIn(
   return waiting;
 }
 
-// Only those that waited for the finished one move: to another still to do before them, or to
-// none. A course that is not in order has none of them.
+// The client cannot see package statuses or tell when the course order must give way.
+export function needsOrderCheck(outline: MyOutline) {
+  return itemsOf(outline).some((item) => item.hasPrerequisites || item.opensAfter?.condition);
+}
+
 function unlockedBy(outline: MyOutline, finishedId: string): MyOutline {
+  if (needsOrderCheck(outline)) {
+    return outline;
+  }
   const waiting = opensAfterIn(itemsOf(outline));
   return mapItems(outline, (item) => {
-    if (item.opensAfter?.id !== finishedId) {
+    if (item.opensAfter?.alternatives || item.opensAfter?.id !== finishedId) {
       return item;
     }
     const { opensAfter: _gone, ...open } = item;

@@ -125,14 +125,19 @@ describe('a learner route', () => {
   it('passes on what the API named only on a route that asks for it', async () => {
     const failing = async (): Promise<ApiResult<never>> => ({
       ok: false,
-      failure: { code: 'package_refused', status: 422, requestId: null, paths: ['no_manifest'] },
+      failure: {
+        ...{ code: 'package_refused', status: 422, requestId: null },
+        ...{ paths: ['no_manifest'], line: 12 },
+      },
     });
     const error = { code: 'package_refused', requestId: null };
     const silent = await learnerRoute(failing)(sameOrigin(), params({}));
     expect(await silent.json()).toEqual({ error });
     const telling = await learnerRoute(failing, { paths: true })(sameOrigin(), params({}));
     expect(telling.status).toBe(422);
-    expect(await telling.json()).toEqual({ error: { ...error, paths: ['no_manifest'] } });
+    expect(await telling.json()).toEqual({
+      error: { ...error, paths: ['no_manifest'], line: 12 },
+    });
   });
 
   it('answers 500 with no detail when the call throws', async () => {

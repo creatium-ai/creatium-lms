@@ -121,6 +121,8 @@ export interface HomeProps {
   setup?: HomeSetup | null;
   /** The address of the learner pages, for a person who invites people or makes courses. */
   learnersLink?: string | null;
+  /** The same address as a code, for a phone. */
+  phoneCode?: ReactNode;
   /** Where Courses lives, when the person may open it. */
   coursesPath: string | null;
   /** The first few courses; null when they could not be read, undefined when the person may not see them. */
@@ -166,6 +168,7 @@ export function Home(props: HomeProps): JSX.Element {
         lead={leadFor(coursesPath !== null, analyticsPath !== null)}
         action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
         learnersLink={props.learnersLink}
+        phoneCode={props.phoneCode}
         photo={props.photo}
         canChange={props.canChangePhoto}
       />
@@ -185,6 +188,7 @@ export function HomeInShell(props: {
   name: string;
   setup?: HomeProps['setup'];
   learnersLink?: HomeProps['learnersLink'];
+  phoneCode?: ReactNode;
   courses: HomeProps['courses'];
   ofTeams?: boolean;
   activity: Promise<ActivityResult> | null;
@@ -202,6 +206,7 @@ export function HomeInShell(props: {
       name={name}
       setup={props.setup}
       learnersLink={props.learnersLink}
+      phoneCode={props.phoneCode}
       coursesPath={pathOf(COURSES_KEY)}
       courses={courses}
       ofTeams={props.ofTeams}
