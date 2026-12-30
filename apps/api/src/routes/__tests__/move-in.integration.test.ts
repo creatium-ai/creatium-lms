@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
+import { type RequestListener, type Server } from 'node:http';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readArrival, schema } from '@open-lms/db';
+import { isNewLms, readArrival, schema } from '@open-lms/db';
 import { seedPerson } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
@@ -12,11 +13,12 @@ import { secretBox } from '../../modules/secrets/secret-box.js';
 import { moveInDeps } from '../../move-in/settings.js';
 import { lookForArrival } from '../../move-in/worker.js';
 import { otherVersion, twoLmses, type TwoLmses } from '../../move-in/__tests__/two-lmses.js';
-import { memoryMediaStore } from '../../storage/memory-multipart.js';
+import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
 
 const { auditEvents, companyArrivals, companyMoves, organisations } = schema;
 const PATH = '/admin/move-in';
 const { signal } = new AbortController();
+const WAIT_FOR_SIZE_MS = 15_000;
 
 let lmses: TwoLmses;
 let signIn: SignIn;
@@ -60,6 +62,42 @@ async function ask(
 const connect = (changes = {}) =>
   ask('post', '/connect', { address: `${lmses.origin}/admin`, code: lmses.code, ...changes });
 const moveThere = async () => (await lmses.from.db.select().from(companyMoves))[0];
+
+/** The old LMS has redeemed the code by the time it answers this request. */
+function holdSourceSize(server: Server) {
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let reached = (): void => undefined;
+  const sized = new Promise<void>((resolve, reject) => {
+    reached = resolve;
+    deadline = setTimeout(
+      () => reject(new Error('The old LMS did not answer size')),
+      WAIT_FOR_SIZE_MS,
+    );
+  });
+  let resume = (): void => undefined;
+  const later = new Promise<void>((resolve) => (resume = resolve));
+  const listener: RequestListener = (req, res) => {
+    if (req.method !== 'POST' || req.url !== '/move/size') {
+      return;
+    }
+    const end = res.end.bind(res) as (body: unknown) => typeof res;
+    res.end = ((body: unknown) => {
+      clearTimeout(deadline);
+      reached();
+      void later.then(() => end(body));
+      return res;
+    }) as typeof res.end;
+  };
+  server.prependListener('request', listener);
+  return {
+    sized,
+    release: () => {
+      clearTimeout(deadline);
+      server.removeListener('request', listener);
+      resume();
+    },
+  };
+}
 
 describe('the first admin of a new LMS', () => {
   it('brings their LMS here with the code: connect, start, and it opens', async () => {
@@ -117,6 +155,46 @@ describe('the first admin of a new LMS', () => {
     await seedPerson(lmses.to.db, lmses.ownId);
     expect((await connect()).body.error.code).toBe('conflict');
     expect((await moveThere()).connectedAt).toBeNull();
+  });
+
+  it('cancels the source connection when the destination changes after preflight', async () => {
+    expect(await isNewLms(lmses.to.db, lmses.adminId)).toBe(true);
+    expect((await moveThere()).connectedAt).toBeNull();
+    const size = holdSourceSize(lmses.server);
+    const moving = connect();
+    const email = 'new-during-move@example.test';
+    const storage = deps.store as MemoryMediaStore;
+    try {
+      await size.sized;
+      expect((await moveThere()).connectedAt).toBeInstanceOf(Date);
+      expect((await moveThere()).canceledAt).toBeNull();
+      expect(await lmses.to.db.$count(companyArrivals)).toBe(0);
+      expect(storage.keys()).toHaveLength(1);
+      const token = await signIn.idp.token({
+        sub: 'new-account',
+        auth_time: Math.floor(Date.now() / 1000),
+        sign_in_service_reported: true,
+      });
+      const added = await request(world.app)
+        .post('/people')
+        .set({ authorization: `Bearer ${token}` })
+        .send({ email, displayName: 'New during transfer' })
+        .timeout(WAIT_FOR_SIZE_MS);
+      expect(added.status).toBe(201);
+    } finally {
+      size.release();
+      await moving.catch(() => undefined);
+    }
+
+    const refused = await moving;
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('conflict');
+    expect(await lmses.to.db.$count(companyArrivals)).toBe(0);
+    expect(await lmses.to.db.$count(organisations, eq(organisations.id, lmses.id))).toBe(0);
+    expect(await lmses.to.db.$count(schema.users, eq(schema.users.email, email))).toBe(1);
+    expect(await lmses.isClosed()).toBe(false);
+    expect((await moveThere()).canceledAt).toBeInstanceOf(Date);
+    expect(storage.keys()).toEqual([]);
   });
 
   it('keeps the code for another try when its own storage does not work', async () => {

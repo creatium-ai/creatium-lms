@@ -7,7 +7,7 @@ import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 const endsAt = '2026-01-14T23:59:59.000Z';
-const ENDED = 'Your access ended on 14 Jan 2026';
+const ENDED = 'Your access ended on Jan 14, 2026';
 /** All the courses of this person, and both are completed. */
 const FINISHED = [COURSE_IDS.induction, COURSE_IDS.conduct];
 

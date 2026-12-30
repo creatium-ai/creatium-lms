@@ -7,6 +7,7 @@ import { HomeCoach } from './HomeCoach';
 import { HomeCourse } from './HomeCourse';
 import { HomeFrame } from './HomeFrame';
 import { HomeModules } from './HomeModules';
+import { HomeOthers } from './HomeOthers';
 import { HomeSkills } from './HomeSkills';
 import { NoCourses } from './NoCourses';
 
@@ -25,7 +26,8 @@ function Unread({ talk }: { talk: JSX.Element | null }): JSX.Element {
 /** The course with its modules beside it, and the coach below. */
 function Main({ home }: { home: LearnerHome }): JSX.Element {
   const { active, coach, hasFinishedAll } = home;
-  const talk = coach === null ? null : <HomeCoach coach={coach} />;
+  // One that is not connected yet has nothing to open, so it has no row.
+  const talk = coach === null || coach.href === null ? null : <HomeCoach coach={coach} />;
   if (active === null) {
     return home.courses === null ? (
       <Unread talk={talk} />
@@ -49,6 +51,7 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
     <>
       <h1 className={styles.hidden}>Home</h1>
       <Main home={home} />
+      <HomeOthers home={home} />
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}
     </>
   );

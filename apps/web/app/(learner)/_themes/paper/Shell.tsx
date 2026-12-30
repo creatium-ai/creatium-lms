@@ -74,7 +74,8 @@ function PaperHeader({
   brand,
   signOutPath,
   homeHasCoach,
-}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath'> & {
+  phone,
+}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath' | 'phone'> & {
   homeHasCoach: boolean;
 }): JSX.Element {
   return (
@@ -84,10 +85,17 @@ function PaperHeader({
         {person === null ? null : <Navigation />}
       </div>
       <BarCoach homeHasCoach={homeHasCoach} />
+      {usePathname() === LEARNER_HOME ? phone : null}
       {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
     </header>
   );
 }
+
+const Footer = ({ owner }: { owner: string }): JSX.Element => (
+  <footer className={styles.footer}>
+    © {new Date().getFullYear()} {owner}
+  </footer>
+);
 
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
@@ -99,6 +107,7 @@ export function Shell({
   coach = null,
   homeHasCoach = true,
   frameClass = '',
+  phone,
   children,
 }: PaperShellProps): JSX.Element {
   useFocusMainOnNavigate();
@@ -106,6 +115,7 @@ export function Shell({
     <div
       className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
+      data-contained={frameClass === '' || undefined}
       data-company-look={hasCompanyLook(look) || undefined}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
@@ -118,13 +128,12 @@ export function Shell({
           brand={brand}
           signOutPath={signOutPath}
           homeHasCoach={homeHasCoach}
+          phone={phone}
         />
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <MakerColors>{children}</MakerColors>
         </main>
-        <footer className={styles.footer}>
-          © {new Date().getFullYear()} {brand.owner}
-        </footer>
+        <Footer owner={brand.owner} />
       </CoachTalk>
     </div>
   );

@@ -3,7 +3,6 @@
 import type { JSX } from 'react';
 import { DisconnectGoogle } from '../../../../_google/DisconnectGoogle';
 import { GOOGLE_COPY as C, useGoogleLink } from '../../../../_google/use-google-link';
-import { GoogleMark } from '../../../_entry/GoogleMark';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { Setting } from './Setting';
 
@@ -17,7 +16,6 @@ export function GoogleSetting({ since }: { since?: string }): JSX.Element | null
   const words = link.connected ? C.connected : C.notConnected;
   return (
     <Setting
-      icon={<GoogleMark />}
       name={C.name}
       state={
         <span ref={link.status} tabIndex={-1}>

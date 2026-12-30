@@ -12,6 +12,7 @@ export const PROGRESS_TITLE = 'How learning is going';
 export const COURSES_INTRO = 'Every course is made of lessons, grouped in modules.';
 export const PROGRESS_INTRO = 'Choose a course to see who is enrolled and how far they are.';
 export const NEW_COURSE = 'New course';
+export const SEE_AS_LEARNER = 'See it as a learner';
 export const REPORT_TITLE = 'Progress report';
 /** Names a course in a question when the API did not give its title. */
 export const THIS_COURSE = 'this course';
@@ -218,6 +219,7 @@ export const LIVE_COPY = {
 } as const;
 
 export const MARK_COPY = {
+  addedLive: 'Changes saved. Learners can see them now.',
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',

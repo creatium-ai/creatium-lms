@@ -20,6 +20,8 @@ interface SaveNoteProps extends WritingScreenProps {
   told: string | null;
 }
 
+const WITH_COURSE = 'Kept when you save the course';
+const WITH_DONE = '“Done” saves the whole course';
 const CALM: ReadonlySet<SaveState> = new Set(['quiet', 'saved']);
 
 interface Status {
@@ -33,9 +35,21 @@ function hintOf({ pictures, told }: SaveNoteProps) {
   return pictures.isAdding ? C.adding : (pictures.problem ?? told);
 }
 
-/** A page that was loaded and not touched since is saved, also before the first save. */
-const calmText = (state: SaveState, hasSavedPage?: boolean): string =>
-  STATE_TEXT[state === 'quiet' && hasSavedPage ? 'saved' : state];
+/**
+ * A page that was loaded and not touched since is saved, also before the first save. One that the
+ * course does not have yet is found by nobody once the tab is closed, so it is never called saved.
+ */
+function calmText(state: SaveState, props: SaveNoteProps): string {
+  const { hasSavedPage, isInCourse = true, savesCourse = false } = props;
+  const isSaved = state === 'saved' || hasSavedPage === true;
+  if (!isSaved) {
+    return STATE_TEXT[state];
+  }
+  if (isInCourse) {
+    return STATE_TEXT.saved;
+  }
+  return savesCourse ? WITH_DONE : WITH_COURSE;
+}
 
 function statusOf(props: SaveNoteProps): Status {
   const {
@@ -43,7 +57,6 @@ function statusOf(props: SaveNoteProps): Status {
     renamed,
     meanwhile,
     isStuck,
-    hasSavedPage,
   } = props;
   const isCalm = CALM.has(state);
   if (isCalm && renamed) {
@@ -57,7 +70,7 @@ function statusOf(props: SaveNoteProps): Status {
     return { text: isCalm ? C.notKept : STATE_TEXT[state] };
   }
   if (isCalm) {
-    return { text: hint ?? calmText(state, hasSavedPage) };
+    return { text: hint ?? calmText(state, props) };
   }
   return { text: STATE_TEXT[state], hint: state === 'waiting' ? hint : null };
 }

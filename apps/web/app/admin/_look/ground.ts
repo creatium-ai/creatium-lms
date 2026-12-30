@@ -6,12 +6,6 @@ export const companyGround = {
   filter: 'grayscale(1) brightness(1.03)',
 } as const;
 
-export const companyPhoto = {
-  backgroundSize: 'cover',
-  backgroundPosition: 'center',
-  backgroundRepeat: 'no-repeat',
-} as const;
-
 /** The page's picture is drawn for a desk this wide, and grows with a wider one. */
 const GROUND_SIZE = 'max(100%, 1440px) auto';
 

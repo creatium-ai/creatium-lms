@@ -46,7 +46,7 @@ export interface PackagePartProps {
 
 /** Choosing a package, sending it and what came of that, inside a dialog. */
 export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX.Element {
-  const { stage, refused, said, choose, retry, cancel } = upload;
+  const { stage, refused, said, choose, forget, retry, cancel } = upload;
   const isWorking = stage.kind !== 'choosing' && stage.kind !== 'done';
   return (
     <S.PackageArea>
@@ -55,7 +55,7 @@ export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX
         <>
           {lead ? <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft> : null}
           <S.Plain>
-            <Choosing onChoose={choose} hint={hint} takeFocus={said !== ''} />
+            <Choosing onChoose={choose} onWrong={forget} hint={hint} takeFocus={said !== ''} />
           </S.Plain>
         </>
       ) : null}

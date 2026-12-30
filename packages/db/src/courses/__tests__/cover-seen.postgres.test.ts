@@ -47,8 +47,8 @@ describe.skipIf(!url)(
       const mine = { ...THEIRS, bytes: Buffer.from('mine') };
       const result = await whileChanging(
         pg,
-        (other) => saveCoursePicture(partOf(other), actor, id, THEIRS, null),
-        () => saveCoursePicture(db, actor, id, mine, null),
+        (other) => saveCoursePicture(partOf(other), actor, id, THEIRS, { coverVersion: null }),
+        () => saveCoursePicture(db, actor, id, mine, { coverVersion: null }),
       );
       expect(result).toEqual({ status: 'changed_meanwhile', fields: ['coverVersion'] });
       expect((await findCoursePicture(db, actor.organisationId, id))?.bytes.toString()).toBe(

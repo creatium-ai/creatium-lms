@@ -3,6 +3,7 @@ import {
   AddLibraryItemBody,
   LibraryItem,
   LibraryListQuery,
+  LibraryReadListQuery,
   UpdateLibraryItemBody,
 } from '../library.js';
 
@@ -33,7 +34,8 @@ describe('adding to the library', () => {
 
   it.each([
     ['no content', undefined],
-    ['a package, which belongs to one course', { kind: 'scorm' }],
+    ['a SCORM package', { kind: 'scorm' }],
+    ['a cmi5 package', { kind: 'cmi5' }],
     ['an outside tool without its id', { kind: 'lti', url: 'https://tool.example.test' }],
     ['a text, which nothing plays', { kind: 'text', url: 'https://example.test' }],
     ['a script address', { kind: 'link', url: 'javascript:alert(1)' }],
@@ -70,6 +72,10 @@ describe('changing a library item', () => {
       expect(UpdateLibraryItemBody.safeParse(body).success).toBe(false);
     },
   );
+
+  it.each(['scorm', 'cmi5'])('refuses generic edits that send %s package content', (kind) => {
+    expect(UpdateLibraryItemBody.safeParse({ content: { kind } }).success).toBe(false);
+  });
 });
 
 describe('the library list', () => {
@@ -84,10 +90,18 @@ describe('the library list', () => {
 
   it('is filtered by a kind the library can hold', () => {
     expect(LibraryListQuery.safeParse({ kind: 'coach' }).success).toBe(true);
-    expect(LibraryListQuery.safeParse({ kind: 'scorm' }).success).toBe(false);
   });
 
-  it('never answers a package', () => {
+  it.each(['scorm', 'cmi5'])('accepts %s filters only in the management read query', (kind) => {
+    expect(LibraryListQuery.safeParse({ kind }).success).toBe(false);
+    expect(LibraryReadListQuery.parse({ kind })).toMatchObject({ kind, forCourse: false });
+    expect(LibraryReadListQuery.parse({ kind, forCourse: 'true' })).toMatchObject({
+      kind,
+      forCourse: true,
+    });
+  });
+
+  it.each(['scorm', 'cmi5'])('answers %s package kind without private package fields', (kind) => {
     const item = {
       id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01',
       title: 'Guide',
@@ -100,6 +114,11 @@ describe('the library list', () => {
       updatedAt: '2026-12-23T10:00:00.000Z',
     };
     expect(LibraryItem.safeParse(item).success).toBe(true);
-    expect(LibraryItem.safeParse({ ...item, content: { kind: 'scorm' } }).success).toBe(false);
+    expect(
+      LibraryItem.parse({
+        ...item,
+        content: { kind, storagePrefix: 'example/prefix/', launchHref: 'index.html', manifest: {} },
+      }),
+    ).toEqual({ ...item, content: { kind } });
   });
 });

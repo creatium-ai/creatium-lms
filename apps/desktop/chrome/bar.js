@@ -21,11 +21,18 @@ function identity(state) {
 }
 function render(state) {
   identity(state);
-  for (const key of ['back', 'forward', 'reload']) {
+  for (const key of ['back', 'forward']) {
     button(key).disabled = !state[key];
   }
+  for (const key of ['find', 'today']) {
+    button(key).hidden = !state.signedIn;
+  }
+  for (const key of ['back', 'forward']) {
+    button(key).hidden = !state.signedIn && !state[key];
+  }
   document.body.classList.toggle('mac', Boolean(state.mac));
-  document.querySelector('kbd').textContent = state.mac ? 'Cmd K' : 'Ctrl K';
+  const find = button('find');
+  find.title = find.getAttribute(label) + (state.mac ? ' (Cmd K)' : ' (Ctrl K)');
   const today = button('today');
   today.classList.toggle('due', state.due);
   today.title = 'Today and next' + (state.due ? ', due today or overdue' : '');
@@ -37,4 +44,4 @@ function render(state) {
   document.querySelector('main img').toggleAttribute('hidden', !state.company);
   button('retry').hidden = !state.message;
 }
-window.bar.subscribe(render, () => button('find').focus());
+window.bar.subscribe(render, () => button(button('find').hidden ? 'settings' : 'find').focus());

@@ -107,6 +107,28 @@ describe('a new item from the library', () => {
 });
 
 describe('what the library does not offer', () => {
+  it.each(['scorm', 'cmi5'] as const)(
+    'refuses %s through ordinary copy without changing the course',
+    async (kind) => {
+      const libraryItemId = await seedLibraryItem(t.db, org, {
+        kind,
+        contentUrl: null,
+        completionRule: 'content_reports',
+      });
+      const courseId = await seedCourse(t.db, org, EMPTY);
+      const offered = await seedLibraryItem(t.db, org);
+      expect(await save(courseId, [{ libraryItemId: offered }, { libraryItemId }])).toEqual({
+        status: 'not_offered',
+        at: { module: 0, item: 1 },
+      });
+      expect(await itemsOf(courseId)).toEqual([]);
+      expect(await findCourseModules(t.db, org, courseId)).toMatchObject({
+        revision: 0,
+        modules: [],
+      });
+    },
+  );
+
   const elsewhere = async () => seedLibraryItem(t.db, await seedOrganisation(t.db));
   const putAway = async () => {
     const id = await seedLibraryItem(t.db, org);

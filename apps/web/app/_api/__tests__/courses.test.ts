@@ -15,6 +15,7 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../courses';
+import { saveCoursePicture } from '../course-pictures';
 import { fetchLessonHistory } from '../lesson-history';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -151,6 +152,17 @@ describe('the courses API: changes', () => {
     expect(request(gone)).toEqual(['DELETE', `${ONE}?wasPublished=false`]);
     const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
     expect(await deleteCourse(COURSE_ID, true, session(kept))).toMatchObject({ kind: 'conflict' });
+  });
+
+  it('sends a picture, with whether the page showed a published course when it knows', async () => {
+    const picture = { contentType: 'image/png', data: 'eA==' } as const;
+    const send = answering(200, COURSE);
+    await saveCoursePicture(COURSE_ID, picture, false, session(send));
+    expect(request(send)).toEqual(['PUT', `${ONE}/picture?wasPublished=false`]);
+    expect(JSON.parse(String(sent(send)[1].body))).toEqual(picture);
+    const silent = answering(200, COURSE);
+    await saveCoursePicture(COURSE_ID, picture, undefined, session(silent));
+    expect(request(silent)).toEqual(['PUT', `${ONE}/picture`]);
   });
 
   it('enrols and removes one person', async () => {

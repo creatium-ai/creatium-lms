@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { CourseModules } from '../../../../../_api/course-shape';
 import { NO_NAME } from '../../../../../_api/module-name';
 import { applyChange } from '../changes';
-import { draftOf, FIRST_DRAFT, isWhatWasSent, nextKey, sameDraft, savedOf } from '../draft';
+import {
+  draftOf,
+  FIRST_DRAFT,
+  hasPage,
+  isWhatWasSent,
+  nextKey,
+  sameDraft,
+  savedOf,
+  type DraftItem,
+} from '../draft';
 
 const ids = (last: number): string => `22222222-2222-4222-8222-${String(last).padStart(12, '0')}`;
 const [BASICS, WELCOME, GAME] = [ids(1), ids(2), ids(3)];
@@ -31,6 +40,22 @@ const STORED: Pick<CourseModules, 'modules'> = {
     },
   ],
 };
+
+it('has a page only under the name and with the words that are stored', () => {
+  const page = (pageId: string, title = 'Before the call'): DraftItem => ({
+    key: WELCOME,
+    id: WELCOME,
+    title,
+    description: null,
+    content: { kind: 'page', pageId },
+    started: false,
+  });
+  expect(hasPage(page('one'), page('one'))).toBe(true);
+  expect(hasPage(undefined, page('one'))).toBe(false);
+  expect(hasPage(page('one'), page('one', 'After the call'))).toBe(false);
+  // A page that learners were reading is written over by a new one.
+  expect(hasPage(page('one'), page('two'))).toBe(false);
+});
 
 describe('a draft of what a course is made of', () => {
   it('sends nothing about what an item opens when that did not change', () => {

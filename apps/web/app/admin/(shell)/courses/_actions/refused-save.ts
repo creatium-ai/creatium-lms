@@ -1,7 +1,8 @@
 import 'server-only';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { errorsOfPaths, type FieldErrors } from '../_form/course-form';
-import type { Failure } from './outcome';
+import { CHANGE_COPY } from '../_tool/change-copy';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 
 export type AtFields = { kind: 'invalid'; errors: FieldErrors };
 
@@ -19,4 +20,16 @@ export function atFields(answer: ApiFailure): AtFields | Failure | null {
   return answer.kind === 'conflict' && answer.companyLimit?.of === 'categories'
     ? { kind: 'invalid', errors: { category: answer.companyLimit.message } }
     : null;
+}
+
+export function refusedToolCreation(answer: ApiFailure): AtFields | Failure {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
+  if (answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('content.url'))) {
+    return { kind: 'invalid', errors: { url: CHANGE_COPY.urlWrong } };
+  }
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
+    ? { kind: 'conflict' }
+    : (atFields(answer) ?? failureOf(answer));
 }

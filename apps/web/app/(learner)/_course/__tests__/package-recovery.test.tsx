@@ -138,7 +138,7 @@ it('warns about pending work when a fresh course read shows that access ended', 
   expect(screen.getByText('This course has closed for you')).toBeTruthy();
   expect(
     screen.getByText(
-      /Your access ended on 1 Dec\. Your latest work here may not have been saved\./,
+      /Your access ended on Dec 1\. Your latest work here may not have been saved\./,
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/is saved/)).toBeNull();
