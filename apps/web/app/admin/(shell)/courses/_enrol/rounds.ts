@@ -13,7 +13,8 @@ export type EnrolOutcome =
   | 'forbidden'
   | 'signed_out'
   | 'not_enrolled'
-  /** The date may have been saved; repeating it could undo someone else's changes. */
+  /** The enrolment may have been saved; repeating it could undo someone else's changes. */
+  | 'enrolment_unconfirmed'
   | 'due_unconfirmed'
   | 'unreachable'
   | 'failed';
@@ -39,6 +40,9 @@ const WORTH_RETRYING: ReadonlySet<EnrolOutcome> = new Set([
 
 export const canRetry = ({ outcome }: Enrolled): boolean => WORTH_RETRYING.has(outcome);
 
+export const unconfirmedOutcome = (dated: boolean) =>
+  dated ? 'due_unconfirmed' : 'enrolment_unconfirmed';
+
 function roundsOf(userIds: readonly string[]): string[][] {
   const rounds: string[][] = [];
   for (let start = 0; start < userIds.length; start += ROUND_SIZE) {
@@ -55,11 +59,10 @@ async function answersFor(
   send: SendRound,
   dated: boolean,
 ): Promise<Enrolled[] | null> {
-  const lost = dated ? 'due_unconfirmed' : 'unreachable';
-  const missing = dated ? 'due_unconfirmed' : 'failed';
-  const answers = await unlessOld(send(round), allWith(round, lost));
+  const uncertain = unconfirmedOutcome(dated);
+  const answers = await unlessOld(send(round), allWith(round, uncertain));
   const byId = new Map(answers?.map((answer) => [answer.userId, answer]));
-  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: missing });
+  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: uncertain });
 }
 
 /**

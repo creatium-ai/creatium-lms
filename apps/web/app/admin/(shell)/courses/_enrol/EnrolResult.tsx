@@ -16,7 +16,9 @@ export function EnrolResult({ results, chosen }: EnrolResultProps): JSX.Element 
   const summary = useRef<HTMLParagraphElement>(null);
   useEffect(() => summary.current?.focus(), []);
   const refused = results.filter(({ outcome }) => outcome !== 'enrolled');
-  const uncertain = refused.filter(({ outcome }) => outcome === 'due_unconfirmed').length;
+  const uncertain = refused.filter(
+    ({ outcome }) => outcome === 'due_unconfirmed' || outcome === 'enrolment_unconfirmed',
+  ).length;
   return (
     <S.Stack>
       <S.Summary ref={summary} tabIndex={-1}>

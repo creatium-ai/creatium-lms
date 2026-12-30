@@ -218,12 +218,14 @@ describe('enrolling people', () => {
     });
   });
 
-  it('asks for review instead of offering Try again after a dated round loses the reply', async () => {
+  it.each([true, false])('asks for review after a lost reply (dated: %s)', async (dated) => {
     vi.mocked(enrolRoundAction).mockRejectedValueOnce(new Error('Connection lost'));
     const dialog = await open();
     fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));
-    fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
-    fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    if (dated) {
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+      fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    }
     fireEvent.click(dialog.getByRole('button', { name: 'Enroll 1 person' }));
     await dialog.findByText(/Grace Mbeki:.*Check the learners list/i);
     expect(dialog.getByText('Enrollment not confirmed.')).toBeTruthy();
