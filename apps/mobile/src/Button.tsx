@@ -1,5 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { styles as s } from './tokens';
+import { useBrand } from './brand';
+
 function ScanIcon() {
   return (
     <View style={s.scan}>
@@ -15,16 +17,21 @@ function ScanIcon() {
 type Action = { label: string; onPress: () => void; secondary?: boolean; scan?: boolean };
 
 export function Button({ label, onPress, secondary, scan }: Action) {
+  const { fill, words } = useBrand();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [s.button, secondary && s.secondary, pressed && s.pressed]}
+      style={({ pressed }) => [
+        s.button,
+        secondary ? s.secondary : fill,
+        pressed && (fill && !secondary ? s.dim : s.pressed),
+      ]}
     >
       {({ pressed }) => (
         <>
           {scan && <ScanIcon />}
-          <Text style={[s.label, secondary && !pressed && s.alt]}>{label}</Text>
+          <Text style={[s.label, secondary && !pressed && [s.alt, words]]}>{label}</Text>
         </>
       )}
     </Pressable>

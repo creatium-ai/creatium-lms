@@ -1,6 +1,9 @@
 import { companySlug, setupAddress, webUrl } from './address.ts';
 
-export type Site = { address: string; name?: string; icon?: string | null };
+export type Site = { address: string; name?: string; icon?: string | null; color?: string };
+
+const validColor = (value: unknown) =>
+  isText(value) && /^#[\da-f]{6}$/i.test(value) ? { color: value } : {};
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
@@ -48,7 +51,9 @@ function displayName(value: unknown, address: string) {
   }
 }
 
-export function publicLook(site: Site, raw: { name?: unknown; icon?: unknown } | null) {
+type Look = { name?: unknown; icon?: unknown; colors?: { main?: unknown } | null };
+
+export function publicLook(site: Site, raw: Look | null): Site {
   const base = companyBase(site.address);
   const name = displayName(raw?.name, site.address);
   if (!base || !name) {
@@ -56,7 +61,12 @@ export function publicLook(site: Site, raw: { name?: unknown; icon?: unknown } |
   }
   const url = new URL(base);
   const icon = validIcon(base, isText(raw?.icon) ? url.origin + raw.icon : undefined);
-  return { address: site.address, name, icon: raw?.icon === null ? null : (icon ?? site.icon) };
+  return {
+    address: site.address,
+    name,
+    icon: raw?.icon === null ? null : (icon ?? site.icon),
+    ...validColor(raw?.colors?.main),
+  };
 }
 
 export function restoreSite(json: string | null): Site | null {
@@ -71,6 +81,7 @@ export function restoreSite(json: string | null): Site | null {
       address,
       name: site.name === address ? address : cleanName(site.name),
       icon: site.icon === null ? null : base && validIcon(base, site.icon),
+      ...validColor(site.color),
     };
   } catch {
     return null;

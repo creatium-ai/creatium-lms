@@ -76,6 +76,7 @@ export const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pressed: { backgroundColor: colors.pressed, backgroundImage: 'none' },
+  dim: { opacity: 0.85 },
   label: { ...body, fontWeight: '500', color: colors.paper },
   alt: { color: colors.action },
   switch: {

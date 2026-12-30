@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
+import { useBrand } from './brand';
 import office from '../assets/office.webp';
 import team from '../assets/team.webp';
 import book from '../assets/icon.png';
@@ -38,6 +39,7 @@ type Status = {
 
 export function StatusScreen({ title, icon, retry, leave, change }: Status) {
   const [failed, setFailed] = useState<string>();
+  const { words } = useBrand();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
     <View style={s.cover}>
@@ -50,7 +52,7 @@ export function StatusScreen({ title, icon, retry, leave, change }: Status) {
                 source={remote ? { uri: remote } : book}
                 onError={() => setFailed(remote)}
               />
-              <Text accessibilityRole="header" style={[s.title, s.small, s.centered]}>
+              <Text accessibilityRole="header" style={[s.title, s.small, s.centered, words]}>
                 {title}
               </Text>
             </View>

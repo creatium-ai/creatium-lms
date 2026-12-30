@@ -7,6 +7,7 @@ import { useNetworkState } from 'expo-network';
 import { cancel, checked, choose, decide, empty, retrySetup, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
+import { Brand } from './brand';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
 import { Learner } from './Learner';
@@ -142,16 +143,18 @@ function pages(app: ReturnType<typeof useApp>) {
     ([each, entry, index]) =>
       each && (
         <View key={index + ':' + (entry ?? each.address)} style={s.layer}>
-          <Current
-            site={each}
-            entry={entry}
-            setup={each === site ? setup : undefined}
-            under={each !== site}
-            checkActive={home?.checking && each === site ? checkActive : undefined}
-            leave={leave}
-            save={each === site ? save : () => {}}
-            {...{ offline, open }}
-          />
+          <Brand value={each.color}>
+            <Current
+              site={each}
+              entry={entry}
+              setup={each === site ? setup : undefined}
+              under={each !== site}
+              checkActive={home?.checking && each === site ? checkActive : undefined}
+              leave={leave}
+              save={each === site ? save : () => {}}
+              {...{ offline, open }}
+            />
+          </Brand>
         </View>
       ),
   );
