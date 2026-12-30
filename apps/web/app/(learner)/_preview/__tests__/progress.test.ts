@@ -1,7 +1,7 @@
 import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
-import { changed, inOrder, itemAnswer, ITEMS } from '../../../../test/outline';
+import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
 import { itemsOf } from '../../_course/outline-model';
 import { PreviewProgress } from '../progress';
@@ -63,6 +63,40 @@ describe('how far an author is in a preview', () => {
     const progress = new PreviewProgress();
     progress.openAnyway(game);
     expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
+  });
+
+  describe('with the rule of a package', () => {
+    const ruled = (alternatives: string[]) => {
+      const before = { id: objections, title: 'Price objections', alternatives };
+      const rule = { ...before, condition: 'you pass or complete "Price objections"' };
+      const course = fresh(
+        changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: rule } : item)),
+      );
+      const progress = new PreviewProgress();
+      const left = () => itemsOf(progress.over(course)).find(({ id }) => id === game)?.opensAfter;
+      const finish = (id: string) => {
+        progress.opened(answer(id, link()));
+        progress.finish(id);
+      };
+      return { progress, rule, left, finish };
+    };
+
+    it('waits until every lesson it names is done in this tab', () => {
+      const { rule, left, finish } = ruled([objections, pricing]);
+      expect(left()).toEqual(rule);
+      finish(pricing);
+      expect(left()).toEqual(rule);
+      finish(objections);
+      expect(left()).toBeUndefined();
+    });
+
+    it('opens one before its turn, also one that is closed for good', () => {
+      const { progress, rule, left, finish } = ruled([]);
+      finish(objections);
+      expect(left()).toEqual(rule);
+      progress.openAnyway(game);
+      expect(left()).toBeUndefined();
+    });
   });
 
   it('keeps a lesson done when it is opened again', () => {

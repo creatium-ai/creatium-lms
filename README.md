@@ -74,7 +74,7 @@ steps. A draft stays hidden until you publish.
 
 - **Reuse:** keep an item in the [library](https://lms.creatium.com/docs/library) and add it to many courses.
 - **Big packages:** a SCORM package with several lessons becomes several lessons, each with its own
-  progress.
+  progress. [SCORM 1.2 lesson rules](docs/scorm-packages.md) can require finishing one lesson before another opens.
 - **Safe changes:** edit a published course whenever you like. What learners have done is kept.
 - **New versions:** people in the middle of a package finish the one they started.
 

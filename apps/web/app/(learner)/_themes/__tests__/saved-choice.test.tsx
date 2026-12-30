@@ -110,20 +110,20 @@ describe('"Change course" on the home of Paper', () => {
 
   it('saves the course picked there', async () => {
     renderInTheme(<PaperHome home={HOME} />);
-    changeTo(/^Second/);
+    changeTo(/^Second Not started/);
     await waitFor(() => expect(save.mock.calls).toEqual([[id(2)]]));
   });
 
   it('says so when it cannot be saved', async () => {
     save.mockResolvedValue({ ok: false, failure: { code: 'offline', status: 0, requestId: null } });
     renderInTheme(<PaperHome home={HOME} />);
-    changeTo(/^Second/);
+    changeTo(/^Second Not started/);
     expect(await screen.findByText(DOUBT)).toBeTruthy();
   });
 
   it('stays quiet with an API that does not keep the choice', async () => {
     renderInTheme(<PaperHome home={{ ...HOME, keepsChoice: false }} />);
-    changeTo(/^Second/);
+    changeTo(/^Second Not started/);
     await Promise.resolve();
     expect(save).not.toHaveBeenCalled();
   });
