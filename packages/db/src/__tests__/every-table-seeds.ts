@@ -282,6 +282,22 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     groupsOff: ['people'],
     version: 1,
   });
+  const [notice] = await db
+    .insert(schema.notifications)
+    .values({
+      organisationId: org,
+      title: 'Welcome',
+      message: 'Hello',
+      audience: 'everyone',
+      audienceName: 'Everyone',
+      sentAt: new Date(),
+    })
+    .returning();
+  await db.insert(schema.notificationReceipts).values({
+    organisationId: org,
+    notificationId: notice.id,
+    userId: lead,
+  });
   await db.insert(schema.courseEmailSettings).values({ organisationId: org });
   await db
     .insert(schema.dueReminderSettings)

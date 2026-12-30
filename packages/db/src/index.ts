@@ -11,6 +11,7 @@ export * from './ai-provider.js';
 export * from './audit.js';
 export * from './course-emails/index.js';
 export * from './due-reminders/index.js';
+export * from './notifications/index.js';
 export * from './mail-queue/index.js';
 export * from './mail-settings.js';
 export * from './mcp-settings.js';
