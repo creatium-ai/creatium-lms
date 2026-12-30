@@ -10,7 +10,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/company', () => ({ companyAddresses: () => false }));
-vi.mock('../../_phone/home', () => ({ phoneHome: async () => 'https://learn.example.org/acme' }));
+vi.mock('../company', () => ({ desktopHome: async () => 'https://learn.example.org/acme' }));
 vi.mock('../mail', () => ({ canEmailLink: vi.fn() }));
 vi.mock('../release', () => ({ release: () => null }));
 vi.mock('../staging', () => ({ testApp: () => null }));
@@ -23,5 +23,7 @@ it.each([
 ])('without a desktop download, on %s', async (_name, userAgent, hasCode) => {
   agent.value = userAgent;
   render(<MakerProvider>{await desktopPage(true, 'acme')}</MakerProvider>);
-  expect(screen.queryByRole('img', { name: /^Code that opens / }) !== null).toBe(hasCode);
+  expect(
+    screen.queryByRole('img', { name: 'Code that opens learn.example.org/acme/learner' }) !== null,
+  ).toBe(hasCode);
 });
