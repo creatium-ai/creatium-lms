@@ -57,7 +57,13 @@ async function nameOf(tx: Transaction, organisationId: string, audience: Draft['
       const [team] = await tx
         .select({ name: orgUnits.name })
         .from(orgUnits)
-        .where(and(eq(orgUnits.organisationId, organisationId), eq(orgUnits.id, audience.id)))
+        .where(
+          and(
+            eq(orgUnits.organisationId, organisationId),
+            eq(orgUnits.id, audience.id),
+            eq(orgUnits.kind, teamKind),
+          ),
+        )
         .for('share');
       return team?.name;
     }

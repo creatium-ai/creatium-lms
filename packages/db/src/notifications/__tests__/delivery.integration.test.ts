@@ -39,6 +39,7 @@ const later = new Date(Date.now() + 86400000).toISOString();
 const draft = { title: 'Update', message: 'Welcome' };
 const everyone = { kind: 'everyone' } as const;
 const courseAudience = (id: string) => ({ kind: 'course', id }) as const;
+const teamAudience = (id: string) => ({ kind: 'team', id }) as const;
 const rights = policy('roles');
 
 async function setup() {
@@ -88,7 +89,7 @@ it('uses direct team membership at send time and counts two sources once', async
   const { admin, organisationId, person, inbox, teamId } = await setup();
   const member = { organisationId, orgUnitId: teamId, userId: admin.id };
   await db.insert(orgUnitMembers).values(member);
-  const audience = { kind: 'team', id: teamId } as const;
+  const audience = teamAudience(teamId);
   await createNotification(db, admin, rights, { ...draft, audience, sendAt: later });
   expect(await sendDueNotifications(db)).toBe(0);
   await db.delete(orgUnitMembers).where(eq(orgUnitMembers.orgUnitId, teamId));
@@ -98,6 +99,22 @@ it('uses direct team membership at send time and counts two sources once', async
   expect(await due(organisationId)).toBe(1);
   expect(await inbox()).toHaveLength(1);
   expect(await myNotifications(db, admin, { limit: 5 })).toEqual([]);
+});
+
+it('rejects a division as a team audience', async () => {
+  const { admin, organisationId } = await setup();
+  const audience = teamAudience(await seedUnit(db, organisationId, { kind: 'division' }));
+  expect(await createNotification(db, admin, rights, { ...draft, audience })).toBe('not_found');
+});
+
+it('skips direct members when a scheduled team becomes a division', async () => {
+  const { admin, organisationId, person, inbox, teamId } = await setup();
+  const audience = teamAudience(teamId);
+  await db.insert(orgUnitMembers).values({ organisationId, orgUnitId: teamId, userId: person.id });
+  await createNotification(db, admin, rights, { ...draft, audience, sendAt: later });
+  await db.update(orgUnits).set({ kind: 'division' }).where(eq(orgUnits.id, teamId));
+  expect(await due(organisationId)).toBe(1);
+  expect(await inbox()).toEqual([]);
 });
 
 it('excludes removed, expired and deactivated learners and includes a late enrollment', async () => {
@@ -129,7 +146,7 @@ it('excludes removed, expired and deactivated learners and includes a late enrol
 
 it('keeps history and never broadens a deleted audience', async () => {
   const { admin, organisationId, courseId, teamId, inbox } = await setup();
-  const team = { kind: 'team', id: teamId } as const;
+  const team = teamAudience(teamId);
   const course = courseAudience(courseId);
   for (const audience of [team, course, everyone]) {
     await createNotification(db, admin, rights, { ...draft, courseId, audience, sendAt: later });
