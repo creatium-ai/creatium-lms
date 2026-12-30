@@ -169,6 +169,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
+  'notification.created': ['notification', { title: 'Welcome' }],
+  'notification.deleted': ['notification', { title: 'Welcome' }],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
   'job_role.deleted': ['job_role', { name: 'Dock worker' }],

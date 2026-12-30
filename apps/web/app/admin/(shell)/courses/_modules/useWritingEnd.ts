@@ -20,9 +20,14 @@ interface WritingEnd {
 async function saveWith(end: WritingEnd, item: DraftItem): Promise<void> {
   const { draft, editor, packages, module, itemKey } = end;
   const ready = await packages.ready();
-  if (!ready.ok || !ready.saved) {
+  if (!ready.ok) {
+    editor.stopUnsaved();
+    ready.tell();
+    return;
+  }
+  if (!ready.saved) {
     editor.stopWriting(itemKey, module.key, item.title);
-    return ready.ok ? undefined : ready.tell();
+    return;
   }
   const { saved } = ready;
   packages.take(saved);

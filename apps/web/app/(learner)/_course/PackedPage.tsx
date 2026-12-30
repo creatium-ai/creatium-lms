@@ -105,6 +105,7 @@ function AwaitingWords({ words, player, pinned, pinPackage }: AwaitingWordsProps
       {showPackage ? (
         <PackagePlayer
           {...player}
+          inPage
           canBegin={doc !== null || !player.hasPage || status === 'outage'}
           onBegin={pinPackage}
         />
@@ -128,7 +129,9 @@ export function PackedPage(props: PlayerProps): JSX.Element {
     return <PackagePlayer {...props} />;
   }
   if (doc !== null && !startedDuringOutage) {
-    return <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} />} />;
+    return (
+      <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} inPage />} />
+    );
   }
   return (
     <AwaitingWords

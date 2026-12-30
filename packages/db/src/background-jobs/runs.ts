@@ -14,6 +14,7 @@ export const JOB_NAMES = [
   'video-files',
   'package-files',
   'old-mail',
+  'notifications',
   'lesson-pages',
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];

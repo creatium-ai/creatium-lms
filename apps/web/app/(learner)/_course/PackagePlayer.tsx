@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
+import { useLessonFrame } from './look';
 import { MAYBE_LOST } from './midway';
 import {
   CONTINUE_HERE,
@@ -15,11 +16,12 @@ import {
   START_LABEL,
   type CoverNote,
 } from './package-copy';
+import { PackageCover } from './PackageCover';
 import { PackageStage } from './PackageStage';
 import { PackageWindow } from './PackageWindow';
 import type { PlayerProps } from './players';
 import { ProgressBar } from './ProgressBar';
-import { shareOf, type Playable } from './use-course';
+import { shareOf, type LivePlayable, type Playable } from './use-course';
 import { usePackage, type PackageCourse } from './use-package';
 import { CoverBox, Stage } from './Video.styles';
 import { useWords } from './words';
@@ -38,32 +40,60 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
   );
 }
 
-function Cover({
-  course,
-  play,
-  begin,
-}: {
+interface CoverProps {
   course: Playable;
   play: PackageCourse;
   begin: () => void;
-}): JSX.Element {
+}
+
+interface CoverHere {
+  live: LivePlayable;
+  play: PackageCourse;
+  begin: () => void;
+  inPage: boolean;
+}
+
+/** What says how it counts, until it is done. */
+function Counts({ course }: { course: Playable }): JSX.Element | null {
   const say = useWords();
+  return course.state === 'completed' ? null : (
+    <Lines>
+      <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
+    </Lines>
+  );
+}
+
+function PlainCover({ course, label, play, begin }: CoverProps & { label: string }): JSX.Element {
+  return (
+    <CoverBox>
+      <LessonMark course={course} />
+      <Button size="lg" startIcon={<PlayIcon />} loading={play.state.starting} onClick={begin}>
+        {label}
+      </Button>
+      <Counts course={course} />
+      {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
+    </CoverBox>
+  );
+}
+
+function Cover({ live, play, begin, inPage }: CoverHere): JSX.Element {
+  const say = useWords();
+  const { course } = live;
   const { note, unsaved, problem, starting } = play.state;
+  const label = note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state]);
+  // A theme that shows lessons in a frame of its own has no pictures.
+  const hasPicture = useLessonFrame() === null && inPage;
   return (
     <Stage>
       {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
-      <CoverBox>
-        <LessonMark course={course} />
-        <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={begin}>
-          {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
-        </Button>
-        {course.state === 'completed' ? null : (
-          <Lines>
-            <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
-          </Lines>
-        )}
-        {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
-      </CoverBox>
+      {hasPicture ? (
+        <>
+          <PackageCover live={live} label={label} starting={starting} onPlay={begin} />
+          <Counts course={course} />
+        </>
+      ) : (
+        <PlainCover course={course} label={label} play={play} begin={begin} />
+      )}
       <div role="status">
         {problem === null ? null : <Notice tone="warning">{say(LAUNCH_PROBLEM[problem])}</Notice>}
       </div>
@@ -71,12 +101,20 @@ function Cover({
   );
 }
 
+interface PackagePlayerProps extends PlayerProps {
+  /** Among the words of a page: it shows its course's picture there. */
+  inPage?: boolean;
+  onBegin?: () => void;
+  canBegin?: boolean;
+}
+
 /** A SCORM, cmi5 or outside tool course: a cover until the learner starts it, then its content. */
 export function PackagePlayer({
   live,
   onBegin,
   canBegin = true,
-}: PlayerProps & { onBegin?: () => void; canBegin?: boolean }): JSX.Element | null {
+  inPage = false,
+}: PackagePlayerProps): JSX.Element | null {
   const play = usePackage(live);
   const { opening, run } = play.state;
   if (opening === null) {
@@ -87,7 +125,7 @@ export function PackagePlayer({
       onBegin?.();
       play.begin();
     };
-    return <Cover course={live.course} play={play} begin={begin} />;
+    return <Cover live={live} play={play} begin={begin} inPage={inPage} />;
   }
   const Open = opening.ownWindow ? PackageWindow : PackageStage;
   return <Open key={run} opening={opening} course={play} live={live} />;

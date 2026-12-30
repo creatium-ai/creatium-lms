@@ -145,6 +145,8 @@ export const AUDIT_ACTIONS = [
   'mail_settings.removed',
   'course_emails.changed',
   'reminders.changed',
+  'notification.created',
+  'notification.deleted',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

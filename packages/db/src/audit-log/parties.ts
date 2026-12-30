@@ -66,7 +66,7 @@ const coursesNamed: Lookup = async (tx, organisationId, ids) => {
 };
 
 const titlesOf =
-  (table: typeof learningPaths | typeof libraryItems): Lookup =>
+  (table: typeof learningPaths | typeof libraryItems | typeof schema.notifications): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, title, organisationId: owner } = table;
     const rows = await tx
@@ -154,6 +154,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['video', uploadsOf(videos)],
   ['lesson_file', uploadsOf(lessonFiles)],
   ['library_item', titlesOf(libraryItems)],
+  ['notification', titlesOf(schema.notifications)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { scormAnswer } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -27,9 +27,17 @@ const answers = (...content: unknown[]) =>
     data: { page: { type: 'doc', content } },
   } as never);
 
-const show = () => {
+const attemptAt = {
+  attemptId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  timeSpentSeconds: 60,
+  startedAt: '2026-12-28T09:00:00.000Z',
+  lastActivityAt: '2026-12-28T09:00:00.000Z',
+  completedAt: null,
+};
+
+const show = (given: object = {}) => {
   const source = changed(outline(), (item) =>
-    item.id === ITEMS.game ? { ...item, hasPage: true } : item,
+    item.id === ITEMS.game ? { ...item, hasPage: true, ...given } : item,
   );
   const paths = { signInPath: null, signOutPath: null };
   return act(async () => {
@@ -64,6 +72,26 @@ it('shows the words with the package in its place, and starts nothing by itself'
   fireEvent.click(start);
   // It asks the other tabs first whether it is open there.
   await waitFor(() => expect(launchItem).toHaveBeenCalledOnce(), { timeout: 5000 });
+});
+
+it('shows the picture of the course on the package, with how far the learner is', async () => {
+  answers(says('Read this first'), { type: 'package' });
+  await show({ state: 'in_progress', attempt: { ...attemptAt, progress: 0.4 } });
+  await screen.findByText('Read this first');
+  const start = screen.getByRole('button', { name: 'Continue the lesson' });
+  const cover = start.parentElement as HTMLElement;
+  expect(cover.querySelector('img')).not.toBeNull();
+  expect(within(cover).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');
+  expect(within(cover).queryByText('Done')).toBeNull();
+});
+
+it('says on the picture that the package is done, without a line that is full', async () => {
+  answers({ type: 'package' });
+  await show({ state: 'completed', attempt: { ...attemptAt, progress: 1 } });
+  const again = await screen.findByRole('button', { name: 'Open the lesson again' });
+  const cover = again.parentElement as HTMLElement;
+  expect(within(cover).getByText('Done')).toBeDefined();
+  expect(within(cover).queryByRole('progressbar')).toBeNull();
 });
 
 it('has the package after the words where the page does not say its place', async () => {

@@ -21,6 +21,8 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  notification: string;
+  scheduled: string;
   iconVersion: string;
   lead: string;
   leadEmail: string;
@@ -104,6 +106,9 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
+      .notificationId as string,
+    scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     leadEmail: email as string,
