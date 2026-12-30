@@ -43,6 +43,9 @@ export const canRetry = ({ outcome }: Enrolled): boolean => WORTH_RETRYING.has(o
 export const unconfirmedOutcome = (dated: boolean) =>
   dated ? 'due_unconfirmed' : 'enrolment_unconfirmed';
 
+export const isUnconfirmed = (outcome: EnrolOutcome): boolean =>
+  outcome === 'due_unconfirmed' || outcome === 'enrolment_unconfirmed';
+
 function roundsOf(userIds: readonly string[]): string[][] {
   const rounds: string[][] = [];
   for (let start = 0; start < userIds.length; start += ROUND_SIZE) {

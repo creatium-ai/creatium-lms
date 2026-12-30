@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type JSX } from 'react';
 import { doneText, ENROL_COPY as C, outcomeText } from './enrol-copy';
-import type { Enrolled } from './rounds';
+import { isUnconfirmed, type Enrolled } from './rounds';
 import * as S from './styles';
 import type { Enrolment } from './useEnrolment';
 
@@ -16,9 +16,7 @@ export function EnrolResult({ results, chosen }: EnrolResultProps): JSX.Element 
   const summary = useRef<HTMLParagraphElement>(null);
   useEffect(() => summary.current?.focus(), []);
   const refused = results.filter(({ outcome }) => outcome !== 'enrolled');
-  const uncertain = refused.filter(
-    ({ outcome }) => outcome === 'due_unconfirmed' || outcome === 'enrolment_unconfirmed',
-  ).length;
+  const uncertain = refused.filter(({ outcome }) => isUnconfirmed(outcome)).length;
   return (
     <S.Stack>
       <S.Summary ref={summary} tabIndex={-1}>

@@ -90,7 +90,7 @@ it('lists everyone when no answer came for another reason', async () => {
   vi.mocked(enrolRoundAction).mockRejectedValue(new Error('network'));
   const dialog = await enrolEveryone();
   expect(await dialog.findByText('Enrollment not confirmed.')).toBeTruthy();
-  expect(dialog.getAllByText(/the due date may have been saved/)).toHaveLength(12);
+  expect(dialog.getAllByText(/the enrollment and due date may have been saved/)).toHaveLength(12);
   expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
   expect(router.refresh).toHaveBeenCalledTimes(1);
 });

@@ -67,8 +67,9 @@ const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   signed_out: 'your session has ended. Reload the page to sign in again.',
   not_enrolled: 'not enrolled because the LMS was updated.',
   enrolment_unconfirmed:
-    'the enrollment may have been saved. Check the learners list before trying again.',
-  due_unconfirmed: 'the due date may have been saved. Check the learners list before changing it.',
+    'the enrollment may have been saved. Check the learners list for this course before trying again.',
+  due_unconfirmed:
+    'the enrollment and due date may have been saved. Check the learners list for this course before making changes.',
   unreachable: 'the LMS could not be reached, so this may not have been saved.',
   failed: 'something went wrong on our side.',
 };
