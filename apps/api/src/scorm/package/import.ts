@@ -38,6 +38,8 @@ export interface ImportRequest<L extends Launchable> {
   limits?: PackageLimits;
   /** Check what is in it before writing any files to storage. */
   beforeStore?: (found: FoundPackage<L>) => Promise<void>;
+  /** Extends the time to store files, or throws if the sweep may have taken them. */
+  renew?: () => Promise<void>;
   /** Told when files stored before a failure could not be removed again. */
   onLeftover?: (err: unknown) => void;
 }
@@ -92,12 +94,12 @@ export async function readManifest<L extends Launchable, F extends { name: strin
   return read(manifestText(Buffer.concat(chunks), name), limits);
 }
 
-async function storeOrRemove(
-  { store, prefix, onLeftover }: Pick<ImportRequest<Launchable>, 'store' | 'prefix' | 'onLeftover'>,
+async function storeOrRemove<L extends Launchable>(
+  { store, prefix, renew, onLeftover }: ImportRequest<L>,
   listing: ZipListing,
 ): Promise<StoredFile[]> {
   try {
-    return await storeFiles(listing, store, prefix);
+    return await storeFiles(listing, store, prefix, renew);
   } catch (err) {
     // The failure that matters is the first one, so a failed clean-up is only reported.
     await store.deletePrefix(prefix).catch((leftover: unknown) => onLeftover?.(leftover));

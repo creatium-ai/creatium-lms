@@ -1,10 +1,12 @@
 import 'server-only';
 import {
   BRAND_PICTURES,
-  BrandLook,
+  BrandLookChange,
+  COMPANY_HEADERS,
   LearnerThemeChoice,
   PictureBody,
   type Brand,
+  type BrandLook,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -15,14 +17,17 @@ import type {
   CompanyLimit,
 } from '../../../../_api/admin-call';
 import {
+  readBrandToEdit,
   removePicture,
   saveLook,
   savePicture,
   saveTheme,
-  viewOf,
+  viewFor,
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
+import { companyHeaders } from '../../../../_lms/open-lms';
 import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
@@ -76,7 +81,7 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
-function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
+async function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): Promise<BrandResult> {
   if (!answer.ok) {
     if (kind === 'icon' && answer.kind === 'conflict' && !answer.companyLimit) {
       return { kind: 'icon_changed' };
@@ -85,7 +90,8 @@ function outcomeOf(answer: ApiResult<Brand>, kind?: PictureKind): BrandResult {
   }
   // Every page the browser keeps was drawn in the old look.
   revalidatePath('/', 'layout');
-  return { kind: 'done', brand: viewOf(answer.data) };
+  const page = (await companyHeaders())[COMPANY_HEADERS.page] ?? null;
+  return { kind: 'done', brand: viewFor(answer.data, page) };
 }
 
 const isKind = (kind: unknown): kind is PictureKind =>
@@ -93,9 +99,39 @@ const isKind = (kind: unknown): kind is PictureKind =>
 
 // The inputs are read as untrusted, like any server action's.
 
-export async function changeLook(input: unknown): Promise<BrandResult> {
-  const look = BrandLook.safeParse(input);
-  return look.success ? outcomeOf(await saveLook(look.data)) : INVALID;
+export async function changeLook(input: unknown, expectedOther?: string): Promise<BrandResult> {
+  const look = BrandLookChange.safeParse(input);
+  if (!look.success) {
+    return INVALID;
+  }
+  const { mainColor, accentColor } = look.data;
+  const answer = await saveLook(look.data);
+  if (answer.ok || answer.kind !== 'invalid' || (mainColor && accentColor) || !expectedOther) {
+    return outcomeOf(answer);
+  }
+  return retryLook(look.data, expectedOther);
+}
+
+// Older APIs require both colors. Check the untouched one again before sending a pair.
+async function retryLook(
+  { mainColor, accentColor }: Partial<BrandLook>,
+  expectedOther: string,
+): Promise<BrandResult> {
+  const latest = await readBrandToEdit();
+  if (!latest.ok) {
+    return INVALID;
+  }
+  const current = latest.data.look ?? STANDARD_LOOK;
+  const other = mainColor ? current.accentColor : current.mainColor;
+  if (other !== expectedOther) {
+    return INVALID;
+  }
+  return outcomeOf(
+    await saveLook({
+      mainColor: mainColor ?? current.mainColor,
+      accentColor: accentColor ?? current.accentColor,
+    }),
+  );
 }
 
 export async function changeTheme(theme: unknown): Promise<BrandResult> {

@@ -5,10 +5,14 @@ import { app, Menu, nativeImage, nativeTheme, screen, Tray } from 'electron';
 
 const mac = process.platform === 'darwin';
 
+export function trayTone(mac, dark) {
+  return !mac && dark ? 'light' : 'dark';
+}
+
 function icon() {
-  const light = !mac && nativeTheme.shouldUseDarkColorsForSystemIntegratedUI;
+  const tone = trayTone(mac, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI);
   if (app.isPackaged) {
-    const asset = path.join(process.resourcesPath, light ? 'tray-light.png' : 'tray-dark.png');
+    const asset = path.join(process.resourcesPath, 'tray-' + tone + '.png');
     if (existsSync(asset)) {
       const image = nativeImage.createFromPath(asset);
       if (!image.isEmpty()) {
@@ -19,7 +23,7 @@ function icon() {
       }
     }
   }
-  const name = light ? 'book-light.png' : 'book-dark.png';
+  const name = 'book-' + tone + '.png';
   const image = nativeImage.createFromPath(path.join(import.meta.dirname, name));
   if (mac) {
     image.setTemplateImage(true);
@@ -42,7 +46,10 @@ export function place(panel, bounds) {
 function openMenu(actions) {
   const sites = actions.sites();
   if (sites.length < 2) {
-    return { label: 'Open LMS', click: () => actions.open() };
+    return {
+      label: (sites[0] ? 'Open ' + sites[0].label() : 'Open LMS').replaceAll('&', '&&'),
+      click: () => actions.open(),
+    };
   }
   return {
     label: 'Open LMS',
@@ -55,6 +62,12 @@ function openMenu(actions) {
 
 export function createTray(actions) {
   const tray = new Tray(icon());
+  let company;
+  function brand(name, image) {
+    company = image?.resize({ width: 18, height: 18 });
+    tray.setToolTip(name);
+    tray.setImage(company ?? icon());
+  }
   tray.setToolTip(app.name);
   const today = () => actions.today(tray.getBounds());
   tray.on('click', today);
@@ -78,8 +91,8 @@ export function createTray(actions) {
   });
   nativeTheme.on('updated', () => {
     if (!tray.isDestroyed()) {
-      tray.setImage(icon());
+      tray.setImage(company ?? icon());
     }
   });
-  return tray;
+  return Object.assign(tray, { brand });
 }

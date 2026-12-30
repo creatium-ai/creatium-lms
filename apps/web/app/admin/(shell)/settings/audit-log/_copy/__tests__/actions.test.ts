@@ -53,6 +53,14 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps the files of lessons in their own filter', () => {
+    expect(GROUP_LABELS.files).toBe('Files for lessons');
+    expect([...ACTION_GROUPS.files].sort()).toEqual([
+      'lesson_file.refused',
+      'lesson_file.uploaded',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
@@ -88,6 +96,9 @@ describe('what the log calls each change', () => {
       'ai_provider.removed',
       'ai_provider.chosen',
       'ai_provider.new_course_pictures_set',
+      'creatium.key_saved',
+      'creatium.key_removed',
+      'creatium.course_asked',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });

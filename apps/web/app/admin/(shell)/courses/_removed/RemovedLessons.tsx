@@ -26,11 +26,11 @@ function Row({ lesson, busy, restore, published }: RowProps): JSX.Element {
         <S.Facts>
           {KIND_LABEL[kind] ? <S.Fact>{KIND_LABEL[kind]}</S.Fact> : null}{' '}
           <S.Fact>
-            {C.removed} <LocalDate iso={removedAt} brief />
+            {C.removed} <LocalDate iso={removedAt} short dayFirst />
           </S.Fact>
         </S.Facts>
         <S.Facts>
-          {C.keptUntil} <LocalDate iso={keptUntil} brief />
+          {C.keptUntil} <LocalDate iso={keptUntil} short dayFirst />
         </S.Facts>
         {started ? <S.Facts>{C.started}</S.Facts> : null}
       </S.About>

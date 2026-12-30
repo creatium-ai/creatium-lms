@@ -167,6 +167,7 @@ describe('the add menu', () => {
   it('gives a table tools of its own, which Escape goes to', async () => {
     const onClose = await openWith('/ta');
     fireEvent.keyDown(body(), { key: 'Enter' });
+    await userEvent.click(await screen.findByRole('button', { name: '3 columns, 3 rows' }));
     const tools = await screen.findByRole('toolbar', { name: C.tableTools });
     fireEvent.keyDown(body(), { key: 'Escape' });
     expect(tools.contains(document.activeElement)).toBe(true);

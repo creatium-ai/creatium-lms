@@ -20,3 +20,17 @@
     line-height: 42px;
   }
 }
+
+@media (width < 700px) {
+  .courses.screen {
+    gap: 14px;
+    margin: 5px 0 0;
+  }
+
+  .courses h1 {
+    padding-inline: 4px;
+    font-size: 1.625rem;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+  }
+}

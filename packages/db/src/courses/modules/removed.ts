@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, notExists, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNotNull, notExists, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { isHeldOpen, openOrganisation } from '../../company-access.js';
 import { pagesAreGone } from '../../lesson-pages/gone.js';
@@ -18,7 +18,11 @@ const { attempts, courseItems, courses } = schema;
 export const REMOVED_ITEM_DAYS = 30;
 
 const keptSince = daysAgo(REMOVED_ITEM_DAYS);
-export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}`;
+// Before media references were retained, hidden uploads could lose their only source.
+export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}
+  and (${courseItems.kind} <> 'file' or ${courseItems.fileId} is not null)
+  and (${courseItems.kind} <> 'video' or ${courseItems.videoId} is not null
+    or ${courseItems.contentUrl} is not null)`;
 
 const startedBy = (db: Database | Transaction) =>
   db.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id));
@@ -78,52 +82,83 @@ export interface OldItem {
   organisationId: string;
 }
 
-/** What the clean-up may take. It is asked for the list, and again for each when it goes. */
-const isOld = (db: Database | Transaction) =>
-  and(sql`${courseItems.removedAt} < ${keptSince}`, notExists(startedBy(db)));
+const expired = sql`${courseItems.removedAt} < ${keptSince}`;
+const hasMedia = or(isNotNull(courseItems.fileId), isNotNull(courseItems.videoId));
 
 function oldOnes(db: Database, limit: number, after?: EnrolmentKey) {
   const { id, courseId, organisationId, removedAt } = courseItems;
   return db
     .select({ one: { itemId: id, courseId, organisationId }, id, at: timeText(sql`${removedAt}`) })
     .from(courseItems)
-    .where(and(isOld(db), openOrganisation(organisationId), isAfter(removedAt, id, after)))
+    .where(
+      and(
+        expired,
+        or(notExists(startedBy(db)), hasMedia),
+        openOrganisation(organisationId),
+        isAfter(removedAt, id, after),
+      ),
+    )
     .orderBy(asc(removedAt), asc(id))
     .limit(limit);
 }
 
-/**
- * Deletes what was taken out a month ago and nobody had started. One that somebody did stays
- * hidden, with their work. Safe on several servers at once. Answers how many went.
- */
-export async function deleteOldItems(
-  db: Database,
-  onFailed: OnFailed<OldItem>,
-  limit = A_RUN,
-): Promise<number> {
-  const remove = (one: OldItem) =>
-    db.transaction(async (tx) => {
-      // It can close since the list was read, and keeps everything then.
-      if (!(await isHeldOpen(tx, one.organisationId))) {
-        return false;
-      }
-      // Permanent course deletion locks the course before touching its pages and lessons.
-      const [course] = await tx
-        .select({ id: courses.id })
-        .from(courses)
-        .where(eq(courses.id, one.courseId))
-        .for('update', { skipLocked: true });
-      if (!course) {
-        return false;
-      }
-      const gone = await tx
-        .delete(courseItems)
-        .where(and(eq(courseItems.id, one.itemId), isOld(tx)))
-        .returning({ pageId: courseItems.pageId });
-      const pages = gone.flatMap(({ pageId }) => pageId ?? []);
-      await pagesAreGone(tx, pages);
-      return gone.length > 0;
-    });
+async function cleanOne(tx: Transaction, one: OldItem) {
+  if (!(await isHeldOpen(tx, one.organisationId))) {
+    return;
+  }
+  // Restore and permanent course deletion both hold the course before changing its items.
+  const [course] = await tx
+    .select({ id: courses.id })
+    .from(courses)
+    .where(eq(courses.id, one.courseId))
+    .for('update', { skipLocked: true });
+  if (!course) {
+    return;
+  }
+  const named = and(eq(courseItems.id, one.itemId), expired);
+  const gone = await tx
+    .delete(courseItems)
+    .where(and(named, notExists(startedBy(tx))))
+    .returning({ pageId: courseItems.pageId });
+  if (gone.length) {
+    await pagesAreGone(
+      tx,
+      gone.flatMap(({ pageId }) => pageId ?? []),
+    );
+    return 'deleted' as const;
+  }
+  const released = await tx
+    .update(courseItems)
+    .set({ fileId: null, videoId: null })
+    .where(and(named, exists(startedBy(tx)), hasMedia))
+    .returning({ id: courseItems.id });
+  return released.length ? ('released' as const) : undefined;
+}
+
+/** After the restore window, delete unused lessons and release media from lessons with attempts. */
+export async function cleanOldItems(db: Database, onFailed: OnFailed<OldItem>, limit = A_RUN) {
+  const outcome = { deleted: 0, released: 0 };
+  if (limit <= 0) {
+    return outcome;
+  }
   const all = allOf((batch, after) => oldOnes(db, batch, after), limit);
-  return oneByOne(all, remove, onFailed, limit);
+  await oneByOne(
+    all,
+    async (one) => {
+      const cleaned = await db.transaction((tx) => cleanOne(tx, one));
+      if (!cleaned) {
+        return false;
+      }
+      outcome[cleaned] += 1;
+      return true;
+    },
+    onFailed,
+    limit,
+  );
+  return outcome;
+}
+
+/** Counts the lessons that were permanently deleted. */
+export async function deleteOldItems(db: Database, onFailed: OnFailed<OldItem>, limit = A_RUN) {
+  return (await cleanOldItems(db, onFailed, limit)).deleted;
 }

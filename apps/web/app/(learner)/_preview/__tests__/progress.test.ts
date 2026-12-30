@@ -1,0 +1,171 @@
+import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
+import { describe, expect, it } from 'vitest';
+import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
+import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import type { MyOutline } from '../../../_api/my-outline';
+import { itemsOf } from '../../_course/outline-model';
+import { PreviewProgress } from '../progress';
+
+const DONE = '2026-12-05T10:00:00.000Z';
+const { welcome, objections, pricing, game } = ITEMS;
+
+/** The course as the API gives it for a preview: nothing is begun, and all but the first waits. */
+const fresh = (source: MyOutline = inOrder()): MyOutline => ({
+  ...changed(source, (item) => ({ ...item, state: 'not_started', attempt: null })),
+  state: 'not_started',
+  attempt: null,
+  itemCounts: { total: 4, completed: 0 },
+});
+const ordered = () =>
+  fresh(
+    changed(inOrder(), (item) =>
+      item.id === objections ? { ...item, opensAfter: { id: welcome, title: 'Welcome' } } : item,
+    ),
+  );
+const answer = (id: string, over: Partial<ItemLaunchResponse> = {}) =>
+  itemAnswer({ item: { id, title: 'A lesson' }, ...over });
+const link = (completedAt: string | null = null): Partial<ItemLaunchResponse> => ({
+  content: { kind: 'link', url: 'https://learn.example.org/', completionRule: 'on_confirm' },
+  attempt: attemptProgress({ completedAt }),
+});
+const report = (watchedSeconds: number, seen?: Stretch[]) => ({
+  launchId: LAUNCH_ID,
+  positionSeconds: watchedSeconds,
+  watchedSeconds,
+  ...(seen && { seen }),
+});
+const waiting = (seen: MyOutline) =>
+  itemsOf(seen).flatMap(({ id, opensAfter }) => (opensAfter ? [id] : []));
+
+describe('how far an author is in a preview', () => {
+  it('starts at nothing, with the lessons that wait as the server says', () => {
+    const seen = new PreviewProgress().over(ordered());
+    expect(seen).toEqual(ordered());
+    expect(waiting(seen)).toEqual([objections, pricing, game]);
+  });
+
+  it('opens the next lesson once the one before it is done', () => {
+    const progress = new PreviewProgress();
+    progress.opened(answer(welcome, link()));
+    expect(waiting(progress.over(ordered()))).toEqual([objections, pricing, game]);
+    expect(progress.finish(welcome)).toMatchObject({ attemptId: welcome, progress: 1 });
+    const seen = progress.over(ordered());
+    expect(waiting(seen)).toEqual([pricing, game]);
+    expect(seen).toMatchObject({
+      state: 'in_progress',
+      completedAt: null,
+      itemCounts: { total: 4, completed: 1 },
+      attempt: { progress: 0.25 },
+    });
+  });
+
+  it('opens a lesson before its turn, and only that one', () => {
+    const progress = new PreviewProgress();
+    progress.openAnyway(game);
+    expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
+  });
+
+  describe('with the rule of a package', () => {
+    const ruled = (alternatives: string[]) => {
+      const before = { id: objections, title: 'Price objections', alternatives };
+      const rule = { ...before, condition: 'you pass or complete "Price objections"' };
+      const course = fresh(
+        changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: rule } : item)),
+      );
+      const progress = new PreviewProgress();
+      const left = () => itemsOf(progress.over(course)).find(({ id }) => id === game)?.opensAfter;
+      const finish = (id: string) => {
+        progress.opened(answer(id, link()));
+        progress.finish(id);
+      };
+      return { progress, rule, left, finish };
+    };
+
+    it('waits until every lesson it names is done in this tab', () => {
+      const { rule, left, finish } = ruled([objections, pricing]);
+      expect(left()).toEqual(rule);
+      finish(pricing);
+      expect(left()).toEqual(rule);
+      finish(objections);
+      expect(left()).toBeUndefined();
+    });
+
+    it('opens one before its turn, also one that is closed for good', () => {
+      const { progress, rule, left, finish } = ruled([]);
+      finish(objections);
+      expect(left()).toEqual(rule);
+      progress.openAnyway(game);
+      expect(left()).toBeUndefined();
+    });
+  });
+
+  it('keeps a lesson done when it is opened again', () => {
+    const progress = new PreviewProgress();
+    progress.opened(answer(pricing, link()));
+    progress.finish(pricing);
+    expect(progress.opened(answer(pricing, link())).attempt.completedAt).not.toBeNull();
+  });
+
+  it('counts a page that is done by opening it', () => {
+    const progress = new PreviewProgress();
+    progress.sentTo({ id: pricing, completion: { rule: 'on_open' } });
+    progress.sentTo({ id: game, completion: { rule: 'on_confirm' } });
+    const states = itemsOf(progress.over(ordered())).map(({ state }) => state);
+    expect(states).toEqual(['not_started', 'not_started', 'completed', 'in_progress']);
+    expect(progress.opened(answer(welcome, link(DONE))).attempt.completedAt).not.toBeNull();
+  });
+
+  it('completes the course with its last lesson', () => {
+    const progress = new PreviewProgress();
+    for (const id of Object.values(ITEMS)) {
+      progress.opened(answer(id, link()));
+      progress.finish(id);
+    }
+    const seen = progress.over(ordered());
+    expect(seen.state).toBe('completed');
+    expect(seen.completedAt).not.toBeNull();
+    expect(waiting(seen)).toEqual([]);
+  });
+});
+
+describe('a video in a preview', () => {
+  // The answer's video takes 720 seconds and is done at 90 percent.
+  const playing = () => {
+    const progress = new PreviewProgress();
+    progress.opened(answer(objections));
+    return progress;
+  };
+
+  it('counts each part once, also over two times of playing it', () => {
+    const progress = playing();
+    expect(progress.watched(objections, report(360, [[0, 360]]))?.progress).toBe(0.5);
+    expect(progress.opened(answer(objections)).resumePositionSeconds).toBe(360);
+    const again = progress.watched(objections, report(700, [[0, 340]]));
+    expect(again).toMatchObject({ progress: 0.5, completedAt: null, timeSpentSeconds: 700 });
+    const more = progress.watched(objections, report(1000, [[340, 648]]));
+    expect(more?.completedAt).not.toBeNull();
+  });
+
+  it('counts the play time where no parts are told', () => {
+    expect(playing().watched(objections, report(600))?.completedAt).toBeNull();
+    expect(playing().watched(objections, report(648))?.completedAt).not.toBeNull();
+  });
+
+  it('counts nothing while its author has not said how long it is', () => {
+    const progress = new PreviewProgress();
+    const { content } = itemAnswer();
+    progress.opened(
+      answer(objections, { content: { ...content, durationSeconds: null } as never }),
+    );
+    expect(progress.watched(objections, report(700, [[0, 700]]))).toMatchObject({
+      progress: 0,
+      completedAt: null,
+    });
+  });
+});
+
+it('knows no lesson that was not opened in this tab', () => {
+  const progress = new PreviewProgress();
+  expect(progress.finish(pricing)).toBeNull();
+  expect(progress.watched(pricing, report(10))).toBeNull();
+});

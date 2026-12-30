@@ -102,6 +102,9 @@ const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === 
 
 /** What was just done. A copied coach starts without what the first one may read of a learner. */
 function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  if (mark === 'added' && course.published) {
+    return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
+  }
   return mark === null || mark === 'enrol' ? null : (
     <Notice tone="info">
       {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}

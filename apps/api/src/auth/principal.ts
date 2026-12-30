@@ -20,6 +20,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
+import { actingAs, type ActingAssistant } from './assistant-grant.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
@@ -48,6 +49,8 @@ export interface Principal {
   rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
   toolsOff?: readonly McpToolGroup[];
+  /** Set when an AI assistant is calling for the person. Never answered. */
+  assistant?: ActingAssistant;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -228,7 +231,7 @@ export async function loadAssistantPrincipal(
       throw denied();
     }
     // Added to the same object, which is what the sign-in is remembered by.
-    return Object.assign(principal, { toolsOff: settings.groupsOff });
+    return Object.assign(principal, actingAs(client, settings, claims.assistantWrites));
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

@@ -48,6 +48,25 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.personFieldValues,
+    time: schema.personFieldValues.updatedAt,
+    file: 'person',
+    as: 'own_fields',
+    why: 'what the company keeps about them in fields of its own',
+    gives: columns('updated_at'),
+    leaves: [
+      ...PLACE,
+      ...columns('field_id about kind is_unique text_value number_value date_value option_id'),
+    ],
+    // Every field, also one that managers do not see: it is about the person.
+    reads: {
+      field: sql`(select f.name from own_fields f where f.id = field_id)`,
+      value: sql`coalesce(text_value, trim_scale(number_value)::text, date_value::text,
+        (select o.name from own_field_options o where o.id = option_id))`,
+    },
+    whose: own,
+  },
+  {
     table: schema.roleAssignments,
     time: schema.roleAssignments.createdAt,
     file: 'person',
@@ -133,6 +152,16 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.notificationReceipts,
+    time: schema.notificationReceipts.sentAt,
+    file: 'person',
+    as: 'notifications',
+    why: 'when they received and opened notifications',
+    gives: columns('sent_at opened_at'),
+    leaves: [...PLACE, 'notification_id'],
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',
@@ -141,7 +170,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('kind state created_at ended_at'),
     leaves: columns(
       `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
-       failure`,
+       last_delivery failure`,
     ),
     reads: { course: courseTitle(sql`course_id`) },
     whose: own,

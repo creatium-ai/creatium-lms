@@ -7,6 +7,7 @@ export function testAccess(authenticate: Authenticate): AssistantAccess {
     name: 'Your LMS',
     resource: 'https://learn.example.test/mcp',
     issuer: 'https://issuer.example.test',
+    writes: false,
     authenticate,
   };
 }

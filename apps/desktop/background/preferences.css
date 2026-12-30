@@ -1,40 +1,34 @@
 @import url('base.css');
-header,
+main header,
 li div,
 label:not([hidden]),
-#times {
+#times,
+section,
+.keys {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-}
-header,
-li div,
-#times {
   flex-wrap: wrap;
 }
-header,
-label {
+main header,
+.master,
+.choices label,
+section {
   justify-content: space-between;
 }
-.master,
-fieldset,
-section {
-  margin: var(--space-lg) 0;
+main header h1 {
+  margin: 0;
 }
 .master,
-.choices,
+.choices label,
+section {
+  font-weight: 500;
+  min-height: 52px;
+}
+.choices label,
 section,
 li {
-  background: var(--surface-actionSecondary);
-  border: var(--borderWidth-default) solid var(--border-default);
-  border-radius: var(--corner-container);
-}
-label,
-li {
-  padding: var(--space-sm) var(--space-md);
-}
-label + label {
-  border-top: var(--borderWidth-default) solid var(--border-default);
+  border-top: 1px solid #efeae0;
 }
 fieldset,
 legend,
@@ -43,16 +37,25 @@ ul {
   padding: 0;
   min-width: 0;
 }
-legend {
-  margin-bottom: var(--space-sm);
+fieldset small {
+  color: var(--text-secondary);
+  margin-top: 2px;
+  font:
+    450 13px Inter,
+    system-ui,
+    sans-serif;
 }
 ul {
   margin: 0;
   list-style: none;
 }
+li {
+  padding-block: var(--space-md);
+}
 li,
 #status:not(:empty),
-dialog p {
+dialog p,
+.keys {
   margin-top: var(--space-sm);
 }
 strong {
@@ -77,36 +80,80 @@ li button {
   display: grid;
   align-items: center;
   background: var(--border-input);
-  width: var(--controlHeight-md);
-  height: var(--controlHeight-xs);
+  width: 36px;
+  height: 20px;
   min-height: 0;
   border: 0;
-  border-radius: var(--corner-overlay);
-  padding: 0 calc((var(--controlHeight-xs) - var(--iconSize-sm)) / 2);
+  border-radius: var(--corner-controlMd);
+  padding: 0 2px;
   margin: 0;
 }
-[role='switch']::after {
+[role='switch']:after {
   content: '';
-  width: var(--iconSize-sm);
-  height: var(--iconSize-sm);
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--surface-actionSecondary);
 }
 [role='switch']:checked {
   background: var(--surface-action);
 }
-[role='switch']:checked::after {
+[role='switch']:checked:after {
   justify-self: end;
 }
 #times {
-  padding: 0 var(--space-md) var(--space-md);
-  font: var(--bodySm);
-  color: var(--text-secondary);
+  font-weight: 450;
 }
-#times input {
-  flex: 1;
-  min-width: 0;
+#times input[type='time'],
+select {
+  min-height: var(--controlHeight-sm);
+  border: 1px solid var(--border-input);
+  border-radius: var(--corner-controlSm);
+  background: var(--surface-actionSecondary);
+  padding: 0 10px;
 }
-section:has(#quiet:not(:checked)) #times {
+#times input::-webkit-calendar-picker-indicator {
+  background: none;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  padding: 0;
+  margin: -3px 1px 0 6px;
+  cursor: pointer;
+}
+fieldset:has(#quiet:not(:checked)) #times input[type='time'] {
   display: none;
+}
+fieldset:has(#quiet:not(:checked)) #times {
+  font-size: 0;
+}
+form:has(#enabled[role='switch']):not(.changed) footer {
+  display: none;
+}
+body > p:not(:empty) {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: var(--space-sm);
+  background: var(--paper-50);
+}
+@media (forced-colors: active) {
+  [role='switch'] {
+    appearance: auto;
+  }
+}
+
+#times input[type='time'] {
+  width: max(104px, 7.42em);
+}
+@media (max-width: 510px) {
+  #times input[type='time'] {
+    width: max(94px, 6.71em);
+  }
+}
+dialog {
+  margin: auto;
 }

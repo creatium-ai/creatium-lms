@@ -54,3 +54,21 @@ it('trusts one client IP from the private web server, never from a public peer o
   expect(clientAddress('192.0.2.30', '192.0.2.40')).toBe('192.0.2.30');
   expect(clientAddress('::1', '2001:db8::abcd')).toBe('2001:db8::abcd');
 });
+
+it('counts an IPv6 network once, whichever of its addresses is used', () => {
+  const limit = signUpLimits({
+    COMPANY_SIGN_UP_LOOKUPS_PER_IP: '1',
+    COMPANY_SIGN_UP_CONFIRMS_PER_IP: '1',
+    COMPANY_SIGN_UP_MAILS_PER_IP: '1',
+  });
+  const mail = (address: string, email: string) => () => limit.mail(address, email, vi.fn());
+  limit.lookup('2001:db8:1:2::1');
+  limit.confirm('2001:db8:1:2::1');
+  mail('2001:db8:1:2::1', 'a@example.test')();
+  expect(() => limit.lookup('2001:db8:1:2::2')).toThrow();
+  expect(() => limit.confirm('2001:db8:1:2::2')).toThrow();
+  expect(mail('2001:db8:1:2::2', 'b@example.test')).toThrow();
+  expect(() => limit.lookup('2001:db8:1:3::1')).not.toThrow();
+  expect(() => limit.confirm('2001:db8:1:3::1')).not.toThrow();
+  expect(mail('2001:db8:1:3::1', 'c@example.test')).not.toThrow();
+});

@@ -42,15 +42,24 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   await brand.look('Room').check({ force: true });
   await expect(brand.state).toHaveText(ONE);
   await expect(waiting).toBeVisible();
+  const note = await waiting.boundingBox();
+  const heading = await brand.title.boundingBox();
+  const undo = await brand.undo.boundingBox();
+  if (page.viewportSize()!.width <= 700) {
+    expect(note!.x).toBeCloseTo(heading!.x);
+    expect(note!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+  } else {
+    expect(note!.x + note!.width).toBeLessThanOrEqual(undo!.x);
+  }
   expect(await brand.cardTops(), 'nothing jumps as Undo appears').toEqual(before);
   await brand.scrollTo('top');
   const title = await boxOf(brand.title);
   const publish = await boxOf(brand.publish);
   expect(title.top).toBeLessThan(publish.bottom);
   expect(title.bottom).toBeGreaterThan(publish.top);
-  const [toCard, toNext] = await brand.gaps();
-  expect(toCard).toBeGreaterThanOrEqual(toNext);
-  expect(toNext).toBeGreaterThan(0);
+  const website = await boxOf(page.getByRole('form', { name: 'Start from your website' }));
+  expect(website.top).toBeGreaterThan(publish.bottom);
+  expect(before[0]).toBeGreaterThan(website.bottom);
   await brand.scrollTo('foot');
   await expect(brand.undo).toBeInViewport({ ratio: 1 });
   await expect(brand.publish).toBeInViewport({ ratio: 1 });

@@ -242,28 +242,3 @@
     background: var(--gold-soft);
   }
 }
-
-/* On a phone a card nobody has started is its name and number: the words stay for a screen reader. */
-@media (width < 700px) {
-  .card:has([data-quiet]) .number {
-    display: block;
-    order: 1;
-    align-self: flex-start;
-    margin-top: auto;
-    font-size: 16px;
-    color: var(--number);
-  }
-
-  .card:has([data-quiet]) .low {
-    min-height: 0;
-    margin: 0;
-  }
-
-  .low p[data-quiet] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}

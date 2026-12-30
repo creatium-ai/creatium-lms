@@ -11,6 +11,10 @@ export type Copy = Record<string, MovedRow[]>;
 /** A company with something in every table, and a place one of its people left a course at. */
 export async function seedCompany(db: TestDb): Promise<string> {
   const organisationId = await seedEveryTable(db);
+  await db
+    .update(schema.scormPackages)
+    .set({ lessonOrder: { identifier: 'B', rule: { id: 'A' } } })
+    .where(eq(schema.scormPackages.organisationId, organisationId));
   const [at] = await db
     .select({ registrationId: schema.cmi5Registrations.id, userId: schema.enrolments.userId })
     .from(schema.cmi5Registrations)

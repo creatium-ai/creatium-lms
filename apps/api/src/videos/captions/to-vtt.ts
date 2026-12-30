@@ -22,6 +22,7 @@ interface Line {
 }
 
 interface Cue extends Timing {
+  line: number;
   lines: string[];
 }
 
@@ -72,7 +73,7 @@ function cueOf(block: readonly Line[], timed: number): Cue {
   if (second) {
     throw new NotCaptions(second.number);
   }
-  return { ...timing, lines: words.map(({ text }) => safeLine(text)) };
+  return { ...timing, line: block[timed].number, lines: words.map(({ text }) => safeLine(text)) };
 }
 
 /** SubRip has no rule against an empty line inside a cue, and some files end with a lone number. */
@@ -117,7 +118,7 @@ function written({ start, end, settings, lines }: Cue): string {
  * Reads a WebVTT or SubRip file and writes a WebVTT file of our own from its cues. Nothing of the
  * file is passed on as it came. Throws `NotCaptions` for anything that is not one of the two.
  */
-export function toVtt(bytes: Uint8Array): string {
+export function captionsFrom(bytes: Uint8Array) {
   const lines = textOf(bytes)
     .split(LINE_BREAK)
     .map((text, index) => ({ text, number: index + 1 }));
@@ -127,5 +128,13 @@ export function toVtt(bytes: Uint8Array): string {
   if (cues.length === 0) {
     throw new NotCaptions();
   }
-  return ['WEBVTT\n', ...cues.map(written)].join('\n');
+  return {
+    vtt: ['WEBVTT\n', ...cues.map(written)].join('\n'),
+    firstLineStartingAtOrAfter: (startMs: number) =>
+      cues.find((cue) => cue.startMs >= startMs)?.line,
+  };
+}
+
+export function toVtt(bytes: Uint8Array): string {
+  return captionsFrom(bytes).vtt;
 }

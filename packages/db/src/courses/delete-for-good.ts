@@ -1,8 +1,8 @@
-import { and, asc, eq, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import { pagesAreGone } from '../lesson-pages/gone.js';
-import { courseItems, courses, enrolments } from '../schema.js';
+import { courseItems, courses, enrolments, lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
@@ -15,6 +15,28 @@ import { holdDeleted } from './restore.js';
 
 /** How many days a deleted course can be brought back. */
 export const DELETED_COURSE_DAYS = 30;
+
+/**
+ * Held in the order in which a save holds them, and after the pages, so that neither waits for the
+ * other.
+ */
+async function hideFilesOf(tx: Transaction, courseId: string): Promise<void> {
+  const itsFiles = tx
+    .select({ id: courseItems.fileId })
+    .from(courseItems)
+    .where(eq(courseItems.courseId, courseId));
+  const held = await tx
+    .select({ id: lessonFiles.id })
+    .from(lessonFiles)
+    .where(inArray(lessonFiles.id, itsFiles))
+    .orderBy(asc(lessonFiles.id))
+    .for('no key update');
+  const ids = held.map(({ id }) => id);
+  await tx
+    .update(lessonFiles)
+    .set({ courseGoneAt: sql`now()` })
+    .where(inArray(lessonFiles.id, ids));
+}
 
 /** The one way a course goes for good. Its files follow: the sweeps find that nothing names them. */
 async function removeHeld(
@@ -31,6 +53,7 @@ async function removeHeld(
     .from(courseItems)
     .where(eq(courseItems.courseId, id));
   await pagesAreGone(tx, itsPages);
+  await hideFilesOf(tx, id);
   await tx.delete(courses).where(eq(courses.id, id));
   const details = { name };
   await recordAudit(tx, actor, { action: 'course.deleted_for_good', targetId: id, details });

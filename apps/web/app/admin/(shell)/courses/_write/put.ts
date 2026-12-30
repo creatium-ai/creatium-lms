@@ -94,14 +94,21 @@ export function putFold(editor: Editor): void {
   }
 }
 
-const rowOf = (type: 'tableHeader' | 'tableCell') => ({
+export interface TableSize {
+  columns: number;
+  rows: number;
+}
+
+const rowOf = (type: 'tableHeader' | 'tableCell', columns: number) => ({
   type: 'tableRow',
-  content: Array.from({ length: 3 }, () => ({ type, content: [LINE] })),
+  content: Array.from({ length: columns }, () => ({ type, content: [LINE] })),
 });
 
-/** Three by three, with a row of headings. */
-export function putTable(editor: Editor): void {
+/** A table with a row of headings. */
+export function putTable(editor: Editor, { columns, rows }: TableSize): void {
   leaveBox(editor);
-  const content = [rowOf('tableHeader'), rowOf('tableCell'), rowOf('tableCell')];
+  const content = Array.from({ length: rows }, (_, row) =>
+    rowOf(row === 0 ? 'tableHeader' : 'tableCell', columns),
+  );
   putBox(editor, { type: 'table', content });
 }

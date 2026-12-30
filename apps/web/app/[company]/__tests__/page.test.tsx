@@ -1,12 +1,14 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../test/me';
+import { managerOfATeam, signedInAs } from '../../../test/me';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
+import CompanyLearnerPage from '../learner/page';
+import CompanySignInPage from '../sign-in/page';
 
 vi.mock(
   'next/navigation',
@@ -42,7 +44,8 @@ const COMPANY = {
   signIn: null,
 };
 const send = vi.fn<typeof fetch>();
-const page = (company = 'north-1') => CompanyPage({ params: Promise.resolve({ company }) });
+const page = (company = 'north-1', to?: string) =>
+  CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
 
 beforeEach(() => {
   resetNavigation('/north-1');
@@ -60,6 +63,45 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
+  it.each([
+    ['north-1', 'NEXT_REDIRECT /north-1'],
+    ['North-1', 'NEXT_REDIRECT /north-1'],
+    ['/example.org', 'NEXT_NOT_FOUND'],
+    ['%2Fexample.org', 'NEXT_NOT_FOUND'],
+    ['health', 'NEXT_NOT_FOUND'],
+  ])('is found from "sign-in" typed after %s, if a company can have it', async (company, end) => {
+    const typed = CompanySignInPage({ params: Promise.resolve({ company }) });
+    await expect(typed).rejects.toThrow(end);
+  });
+
+  it('signs in at "learner" typed after it, and comes back there', async () => {
+    resetNavigation('/north-1/learner');
+    await act(async () => {
+      renderInTheme(await CompanyLearnerPage({ params: Promise.resolve({ company: 'north-1' }) }));
+    });
+    expect(screen.getByRole('img', { name: COMPANY.name })).toBeTruthy();
+    for (const name of ['Continue', 'SSO']) {
+      const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+      expect(new FormData(form!).get('returnTo')).toBe('/north-1/learner');
+    }
+  });
+
+  it.each([
+    ['North-1', 'NEXT_REDIRECT /north-1'],
+    ['/example.org', 'NEXT_NOT_FOUND'],
+  ])('is where "learner" typed after %s leads to who is signed out', async (company, end) => {
+    const typed = CompanyLearnerPage({ params: Promise.resolve({ company }) });
+    await expect(typed).rejects.toThrow(end);
+  });
+
+  it('opens the learner pages from "learner" typed after it, for an admin too', async () => {
+    for (const who of [signedInAs(), signedInAs('it_admin')]) {
+      vi.mocked(loadMe).mockResolvedValue(who);
+      const typed = CompanyLearnerPage({ params: Promise.resolve({ company: 'north-1' }) });
+      await expect(typed).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
+    }
+  });
+
   it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());
@@ -144,6 +186,32 @@ describe('a company sign-in address', () => {
   it('sends an admin to the admin area', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
     await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
+  });
+
+  it('keeps the manager link through sign-in, then checks the team manager’s company', async () => {
+    const link = '/north-1?to=analytics';
+    window.history.replaceState(null, '', link);
+    try {
+      await act(async () => {
+        renderInTheme(await page('north-1', 'analytics'));
+      });
+      for (const name of ['Continue', 'SSO']) {
+        const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+        fireEvent.submit(form!);
+        expect(new FormData(form!).get('returnTo')).toBe(link);
+      }
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: managerOfATeam() });
+    await expect(page('north-1', 'analytics')).rejects.toThrow(
+      /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
+    );
+  });
+
+  it('ignores unknown destinations', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+    await expect(page('north-1', '//other.example')).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
   });
 
   it.each([undefined, 'false', '1'])(

@@ -25,9 +25,13 @@ export function EnrollChosen({ chosen, onClose }: ChosenDialogProps): JSX.Elemen
     const own = due.read();
     const sent = own === null || own.kind === 'none' ? undefined : own;
     const id = course?.id ?? '';
-    return enrolledAnswers(
-      await enrolInRounds(ids, (round) => enrolRoundAction(id, round, sent), onProgress),
+    const results = await enrolInRounds(
+      ids,
+      (round) => enrolRoundAction(id, round, sent),
+      onProgress,
+      sent !== undefined,
     );
+    return results && enrolledAnswers(results);
   });
   const send = (): void => {
     if (course !== null && due.read() !== null) {

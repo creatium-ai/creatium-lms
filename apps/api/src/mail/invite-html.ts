@@ -1,4 +1,5 @@
 import { escapeHtml } from './escape.js';
+import { logoHtml, type MailLogo } from './logo.js';
 import { type Sentence } from './sentence.js';
 import { MAIL_FONT, MAIL_THEME } from './theme.js';
 
@@ -44,7 +45,7 @@ export interface InviteColours {
 export interface MailLinks {
   /** Where the button leads. */
   url: string;
-  logoUrl?: string;
+  logo?: MailLogo;
 }
 
 const T = MAIL_THEME;
@@ -72,9 +73,6 @@ table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
 .hairline{border-top-color:${T.darkHairline}!important}
 }
 </style>`;
-
-const logo = (words: MailWords, logoUrl: string): string =>
-  `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(words.title)}" height="32" style="display:block;height:32px;width:auto;border:0;margin:0 0 32px">`;
 
 /** `mark` is what the bold words carry besides being bold. */
 function sentence({ before, strong, after = '' }: Sentence, mark = ''): string {
@@ -132,14 +130,14 @@ const preheader = (words: MailHead): string =>
 export const buttonHtml = (
   words: ButtonWords,
   colours: InviteColours,
-  { url, logoUrl }: MailLinks,
+  { url, logo }: MailLinks,
   hints: string[] = [],
 ): string =>
   layout(
     words,
     colours,
     [button(words.button, colours, url), helper(hints, words, colours, url)],
-    logoUrl,
+    logo,
   );
 
 export const inviteHtml = (words: InviteWords, colours: InviteColours, links: MailLinks): string =>
@@ -153,10 +151,10 @@ export function layout(
   words: MailWords,
   colours: InviteColours,
   actions: string[],
-  logoUrl?: string,
+  logo?: MailLogo,
 ): string {
   const column = [
-    ...(logoUrl ? [logo(words, logoUrl)] : []),
+    ...logoHtml(words.title, logo),
     message(words, colours),
     ...details(words),
     ...actions,

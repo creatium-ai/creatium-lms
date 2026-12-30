@@ -91,7 +91,7 @@ describe('My courses', () => {
     showFinished();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 
@@ -127,7 +127,7 @@ describe('a finished course with a lesson added since', () => {
   it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
     show(list([course(1, 'First'), course(2, SECOND, grown)]));
     expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
-    expect(row(SECOND).textContent).toContain('Completed 5 Dec 2026');
+    expect(row(SECOND).textContent).toContain('Completed Dec 5, 2026');
     showFinished();
     expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
   });
@@ -223,6 +223,32 @@ describe('Show more courses', () => {
     await waitFor(() => expect(titles()).toEqual(['First', SECOND]));
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
+
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const filter = screen.getByRole('button', { name: 'To do' });
+      if (moved) {
+        filter.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull();
+        const target = moved ? filter : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+      expect(titles()).toEqual(['First']);
+    },
+  );
 
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });

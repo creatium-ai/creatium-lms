@@ -81,13 +81,20 @@ describe('the removed lessons', () => {
   it('say what they are, until when they are kept, and that work comes back', async () => {
     show([LADDERS, ROPES]);
     await open();
-    const [ladders, ropes] = dialog()
-      .getAllByRole('listitem')
-      .map((row) => row.textContent);
-    expect(ladders).toContain('Video Removed 5 Nov 2024Kept until 5 Dec 2024');
-    expect(ladders).toContain(C.started);
-    expect(ropes).toContain('Page Removed 5 Nov 2024');
-    expect(ropes).not.toContain(C.started);
+    const [ladders, ropes] = dialog().getAllByRole('listitem');
+    if (!ladders || !ropes) {
+      throw new Error('Expected both removed lessons');
+    }
+    expect(ladders.textContent).toMatch(
+      /Video Removed \d{1,2} Nov 2024Kept until \d{1,2} Dec 2024/,
+    );
+    expect(ladders.textContent).toContain(C.started);
+    expect(ropes.textContent).toMatch(/Page Removed \d{1,2} Nov 2024/);
+    expect(ropes.textContent).not.toContain(C.started);
+    expect(Array.from(ladders.querySelectorAll('time'), (time) => time.dateTime)).toEqual([
+      TIMES.removedAt,
+      TIMES.keptUntil,
+    ]);
   });
 
   it('come back one by one; what is said has the focus, and the way in stays', async () => {

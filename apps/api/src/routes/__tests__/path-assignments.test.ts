@@ -3,12 +3,15 @@ import {
   Assignment,
   AssignmentSaved,
   AssignmentsPage,
+  MyCourse,
+  MyCourseList,
   MyPathDetail,
   MyPaths,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedOrganisation, seedPerson, seedUnit } from '@open-lms/db/testing';
+import { seedOrganisation, seedPerson, seedUnit, stored } from '@open-lms/db/testing';
 import { errorOf, NO_DUE, pathCalls, toPerson, UNKNOWN } from '../../__tests__/learning-paths.js';
+import { finish } from '../../__tests__/same-counts/doings.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 let w: World;
@@ -27,8 +30,56 @@ afterAll(async () => {
 
 const at = (when: string) => ({ kind: 'fixed', at: when });
 const assignments = (pathId: string, rest = '') => `/learning-paths/${pathId}/assignments${rest}`;
+const seenAt = (path: string, id: string, dueWas: unknown) =>
+  assignments(path, `/${id}?${new URLSearchParams({ dueWas: JSON.stringify(dueWas) })}`);
 const mineOf = async (person: Actor) =>
   MyPaths.parse((await person.call('get', '/me/learning-paths')).body).items;
+
+it('withdraws path-only access without losing a direct enrollment, its due date or completion', async () => {
+  const learner = await w.actor();
+  const kept = await to.course('Direct and path');
+  const removed = await to.course('Path only');
+  const path = await to.path([kept, removed]);
+  const own = at('2099-03-01T23:59:59.000Z');
+  const pathDue = at('2099-02-01T23:59:59.000Z');
+  const direct = await admin.call('put', `/courses/${kept}/enrolments/${learner.id}`, { due: own });
+  expect(direct.status).toBe(200);
+  const given = await to.give(path, toPerson(learner.id), pathDue);
+  const read = async (id: string) =>
+    MyCourse.parse((await learner.call('get', `/me/courses/${id}`)).body);
+  expect(await read(kept)).toMatchObject({ available: true, dueAt: own.at });
+  expect(await read(removed)).toMatchObject({
+    available: true,
+    dueAt: null,
+    pathDueAt: pathDue.at,
+  });
+  await finish(learner, kept);
+  const rows = await stored.enrolmentsOf(w.db, learner.id);
+  const before = rows.find(({ courseId }) => courseId === kept);
+  const byPath = rows.find(({ courseId }) => courseId === removed);
+  expect(byPath).toMatchObject({ byHand: false, removedAt: null });
+  expect(before).toMatchObject({
+    byHand: true,
+    completedAt: expect.any(Date),
+    dueAt: new Date(own.at),
+  });
+
+  expect((await admin.call('delete', assignments(path, `/${given}`))).status).toBe(204);
+  expect(await mineOf(learner)).toHaveLength(0);
+  expect(await read(kept)).toMatchObject({ available: true, dueAt: own.at });
+  const after = await stored.enrolmentsOf(w.db, learner.id);
+  expect(after.find(({ courseId }) => courseId === kept)).toEqual(before);
+  expect(after.find(({ courseId }) => courseId === removed)).toMatchObject({
+    id: byPath?.id,
+    removedAt: expect.any(Date),
+  });
+  const listing = MyCourseList.parse((await learner.call('get', '/me/courses')).body);
+  expect(listing.items.map(({ course, countedAs }) => [course.id, countedAs])).toEqual([
+    [kept, 'completed'],
+  ]);
+  const denied = await learner.call('post', `/me/courses/${removed}/launch`);
+  expect([denied.status, errorOf(denied).code]).toEqual([403, 'not_enrolled']);
+});
 
 describe('giving a learning path', () => {
   it('to a unit puts its people on the path and in its courses at once', async () => {
@@ -201,6 +252,59 @@ describe('an assignment', () => {
     expect(MyPathDetail.parse(again.body)).toMatchObject({ completedCourses: 1, totalCourses: 1 });
   });
 
+  it('keeps a rescheduled assignment until the administrator reviews and retries', async () => {
+    const learner = await w.actor();
+    const path = await to.path([await to.course('Safety')]);
+    const id = await to.give(path, toPerson(learner.id));
+    const due = at('2099-06-10T09:00:00.000Z');
+    const update = await admin.call('patch', assignments(path, `/${id}`), { due, dueWas: NO_DUE });
+    expect(update.status).toBe(200);
+    const before = w.logLines().length;
+
+    const rejected = await admin.call('delete', seenAt(path, id, NO_DUE));
+    expect([rejected.status, errorOf(rejected).code]).toEqual([409, 'conflict']);
+    expect(errorOf(rejected).details).toMatchObject([{ path: 'query.dueWas' }]);
+    expect(
+      w
+        .logLines()
+        .slice(before)
+        .some(({ msg }) => msg === 'learning path unassigned'),
+    ).toBe(false);
+    expect((await mineOf(learner)).map(({ id: owned }) => owned)).toEqual([path]);
+
+    const refreshed = AssignmentsPage.parse((await admin.call('get', assignments(path))).body);
+    expect(refreshed.items).toMatchObject([{ id, due }]);
+    expect((await admin.call('delete', seenAt(path, id, refreshed.items[0].due))).status).toBe(204);
+    expect(await mineOf(learner)).toEqual([]);
+  });
+
+  it('accepts an equivalent fixed instant with an encoded positive offset', async () => {
+    const path = await to.path();
+    const learner = await w.actor();
+    const due = at('2099-06-10T09:00:00.000Z');
+    const { id } = AssignmentSaved.parse((await to.assign(path, toPerson(learner.id), due)).body);
+    expect(
+      (await admin.call('delete', seenAt(path, id, at('2099-06-09T14:30:00+05:30')))).status,
+    ).toBe(409);
+    expect(
+      (await admin.call('delete', seenAt(path, id, at('2099-06-10T14:30:00+05:30')))).status,
+    ).toBe(204);
+  });
+
+  it('rejects malformed or wrongly shaped dates and accepts an explicit no due date', async () => {
+    const path = await to.path();
+    const id = await to.give(path, toPerson((await w.actor()).id));
+    const invalidJson = assignments(path, `/${id}?dueWas=broken`);
+    for (const url of [
+      invalidJson,
+      seenAt(path, id, null),
+      seenAt(path, id, { kind: 'relative', days: 0 }),
+    ]) {
+      expect((await admin.call('delete', url)).status).toBe(400);
+    }
+    expect((await admin.call('delete', seenAt(path, id, NO_DUE))).status).toBe(204);
+  });
+
   it('is found only under its own path and organisation', async () => {
     const path = await to.path();
     const id = await to.give(path, toPerson((await w.actor()).id));
@@ -210,6 +314,7 @@ describe('an assignment', () => {
       await admin.call('patch', elsewhere, { due: NO_DUE }),
       await admin.call('delete', elsewhere),
       await other.call('delete', assignments(path, `/${id}`)),
+      await other.call('delete', seenAt(path, id, NO_DUE)),
       await other.call('patch', assignments(path, `/${id}`), { due: NO_DUE }),
       await other.call('get', assignments(path)),
     ]) {

@@ -1,6 +1,7 @@
 import {
   NO_LONGER_GIVEN,
   permissionsOf,
+  type OwnValue,
   type Permission,
   type Person,
   type Role,
@@ -13,11 +14,18 @@ export interface Viewer {
   permissions: readonly Permission[];
 }
 
+/** What a person gets in one of the company's own fields. Null takes it away. */
+export interface GivenValue {
+  id: string;
+  value: OwnValue['value'] | null;
+}
+
 export interface PersonEdit {
   displayName?: string;
   email?: string;
-  /** The email the page showed. */
-  was?: { email?: string };
+  ownFields?: GivenValue[];
+  /** What the page showed of them. */
+  was?: { email?: string; ownFields?: GivenValue[] };
 }
 
 export type PersonAction =
@@ -39,6 +47,11 @@ export type Reason =
   | 'email_fixed'
   /** Someone else changed it since the page showed it. */
   | 'email_moved'
+  | 'own_moved'
+  /** Somebody has the same, in a field where no two people can. */
+  | 'own_taken'
+  | 'own_choice_gone'
+  | 'own_field_gone'
   | 'deactivated'
   | 'conflict';
 
@@ -178,64 +191,4 @@ export function roleBlocked(viewer: Viewer, target: Person, role: Role): RoleBlo
     return 'not_by_hand';
   }
   return isOwnLastManagerRole(viewer, target, role) ? 'own_last_manager' : null;
-}
-
-interface Visible {
-  displayName: string | null;
-  email: string;
-  status: Person['status'];
-  hasSignedIn: boolean;
-  roles: Record<string, string[]>;
-}
-
-const visible = (person: Person): Visible => ({
-  displayName: person.displayName,
-  email: person.email,
-  status: person.status,
-  hasSignedIn: person.hasSignedIn,
-  roles: Object.fromEntries(person.roles.map(({ role, sources }) => [role, [...sources].sort()])),
-});
-
-function withRole(
-  roles: Record<string, string[]>,
-  role: Role,
-  held: boolean,
-): Record<string, string[]> {
-  const others = (roles[role] ?? []).filter((source) => source !== BY_HAND);
-  const sources = held ? [...others, BY_HAND].sort() : others;
-  const rest = Object.entries(roles).filter(([name]) => name !== role);
-  return Object.fromEntries(sources.length > 0 ? [...rest, [role, sources]] : rest);
-}
-
-function expected(shown: Visible, action: PersonAction): Visible {
-  switch (action.kind) {
-    case 'edit':
-      return {
-        ...shown,
-        displayName: action.changes.displayName?.trim() ?? shown.displayName,
-        email: action.changes.email?.trim().toLowerCase() ?? shown.email,
-      };
-    case 'deactivate':
-      return { ...shown, status: 'deactivated' };
-    case 'reactivate':
-      return { ...shown, status: shown.hasSignedIn ? 'active' : 'invited' };
-    default:
-      return { ...shown, roles: withRole(shown.roles, action.role, action.kind === 'give_role') };
-  }
-}
-
-const sorted = (state: Visible): string =>
-  JSON.stringify({ ...state, roles: Object.entries(state.roles).sort() });
-
-/**
- * True when the fresh person is not what the page showed plus the viewer's own change (pass null
- * for a change that was refused): someone else changed them meanwhile.
- */
-export function changedBehindYou(
-  shown: Person,
-  action: PersonAction | null,
-  fresh: Person,
-): boolean {
-  const before = visible(shown);
-  return sorted(action ? expected(before, action) : before) !== sorted(visible(fresh));
 }

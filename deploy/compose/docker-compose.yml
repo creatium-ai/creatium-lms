@@ -143,6 +143,8 @@ services:
 
   api:
     restart: unless-stopped
+    # What it has begun may end, such as a list of invites. Nothing to do: it stops at once.
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/api.Dockerfile }
     environment:
       DATABASE_URL: postgres://lms:${POSTGRES_PASSWORD}@postgres:5432/lms
@@ -153,12 +155,17 @@ services:
       S3_ANONYMOUS: 'true'
       # Largest uploaded video in bytes. Empty means 20 GiB.
       VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
+      # Largest PDF, Word file or slide deck of a lesson, in MB. Empty means 100.
+      LESSON_FILE_MAX_MB: ${LESSON_FILE_MAX_MB:-}
       # Ready-made courses for every company. The file also has to be mounted here (docs/deploy.md).
       LMS_SAMPLE_COURSE_FILE: ${LMS_SAMPLE_COURSE_FILE:-}
       # Course packages play from a host name of their own: here the same port by another name.
       # With a real LMS_WEB_URL this must be set too, or SCORM courses stay off (docs/deploy.md).
       SCORM_CONTENT_ORIGIN: ${SCORM_CONTENT_ORIGIN:-http://127.0.0.1:4000}
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       SCORM_MAX_DATA_MB: ${SCORM_MAX_DATA_MB:-10}
       # The issuer is the address in tokens (KC_HOSTNAME above); the keys are fetched privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
@@ -193,6 +200,8 @@ services:
       MIGRATE_ON_START: 'true'
       # Serves AI assistants at /mcp when true; off by default (docs/architecture/mcp-server.md).
       MCP_ENABLED: ${MCP_ENABLED:-false}
+      # Also lets assistants create draft courses. Register them again first (docs/deploy.md).
+      MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-false}
       MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-}
       # Names the connector in an assistant, with "LMS" after it. Learners see the name itself.
       LMS_NAME: ${LMS_NAME:-}
@@ -243,6 +252,8 @@ services:
       CONNECTOR_APP_LINEAR_SECRET: ${CONNECTOR_APP_LINEAR_SECRET:-}
       CONNECTOR_APP_GITHUB_ID: ${CONNECTOR_APP_GITHUB_ID:-}
       CONNECTOR_APP_GITHUB_SECRET: ${CONNECTOR_APP_GITHUB_SECRET:-}
+      # Only when Creatium gives you another address (docs/creatium.md).
+      CREATIUM_API_URL: ${CREATIUM_API_URL:-}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_BASE_URL: ${AI_BASE_URL:-}
       COURSE_PICTURE_MODEL: ${COURSE_PICTURE_MODEL:-}
@@ -269,6 +280,7 @@ services:
 
   web:
     restart: unless-stopped
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
     environment:
       # Next's standalone server reads HOSTNAME. Listen on loopback as well as the container IP.
@@ -292,10 +304,19 @@ services:
       LMS_COACH_NAME: ${LMS_COACH_NAME:-}
       LMS_COACH_IMAGE: ${LMS_COACH_IMAGE:-}
       LEARNER_THEME: ${LEARNER_THEME:-}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       # Browsers sign in at the public issuer; the web server swaps the code for a token privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/lms
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      LMS_DEPLOYMENT_TIER: ${LMS_DEPLOYMENT_TIER:-}
+      DESKTOP_TEST_ORIGIN: ${DESKTOP_TEST_ORIGIN:-}
+      DESKTOP_TEST_ENABLED: ${DESKTOP_TEST_ENABLED:-}
+      DESKTOP_TEST_FILE: ${DESKTOP_TEST_FILE:-}
+      DESKTOP_TEST_NAME: ${DESKTOP_TEST_NAME:-}
+      DESKTOP_TEST_VERSION: ${DESKTOP_TEST_VERSION:-}
       # Shown under Settings > Sign-in, for the directory that syncs accounts.
       SCIM_BASE_URL: ${SCIM_BASE_URL:-}
     depends_on:

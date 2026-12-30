@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>Today and next</title>
     <link rel="stylesheet" href="schedule.css" />
-    <script defer src="../today/today.js"></script>
+    <script type="module" src="../today/today.js"></script>
+    <script type="module" src="../today/size.js"></script>
     <script type="module" src="quick.mjs"></script>
   </head>
   <body>
@@ -17,7 +18,7 @@
       <header>
         <div>
           <h1>Today and next</h1>
-          <p id="address"></p>
+          <p id="address" class="sr"></p>
         </div>
         <button id="refresh" type="button" aria-label="Refresh due dates" title="Refresh due dates">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -26,6 +27,7 @@
         </button>
       </header>
       <p id="status" role="status">Loading your courses…</p>
+      <button id="home" class="btn" type="button" hidden></button>
       <div id="empty" role="status" hidden>
         <span class="tile"
           ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -42,17 +44,16 @@
         <span class="tile"
           ><svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1ZM12 6v14" /></svg
-        ></span>
+          ><img alt="" hidden
+        /></span>
         <span class="details"
-          ><button class="open" type="button"><strong></strong></button><small></small
+          ><button class="open" type="button"><strong></strong></button><small></small>
+          <button type="button" class="remind" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" /></svg
+            ><span class="sr"></span></button
         ></span>
-        <button type="button" class="remind">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l4 2" /></svg
-          ><span></span>
-        </button>
-        <button class="continue" type="button" hidden>Continue</button>
+        <button class="continue btn" type="button">Open</button>
       </article>
     </template>
     <dialog aria-labelledby="title">

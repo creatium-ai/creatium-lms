@@ -23,6 +23,8 @@ const doc = {
   ],
 };
 const button = (name: string) => screen.getByRole('button', { name });
+/** The chapters have a status of their own, for a picture on its way. */
+const saveNote = () => screen.getAllByRole('status').find((status) => !status.closest('fieldset'));
 const choose = async (menu: string, command: string) => {
   await userEvent.click(button(menu));
   await userEvent.click(await screen.findByRole('menuitem', { name: command }));
@@ -161,10 +163,10 @@ describe('lesson editor frame', () => {
 
   it('shows Saved on a loaded page without writing it again', async () => {
     await show();
-    expect(screen.getByRole('status').textContent).toBe('Saved');
+    expect(saveNote()?.textContent).toBe('Saved');
     expect(calls.save).not.toHaveBeenCalled();
     await userEvent.type(screen.getByRole('textbox', { name: C.title }), ' more');
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(saveNote()?.textContent).toBe('');
   });
 
   it.each([
@@ -172,7 +174,7 @@ describe('lesson editor frame', () => {
     ['copied', ONE, true],
   ] as const)('does not announce an unsaved %s page as saved', async (_, id, copy) => {
     await show(id, copy);
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(saveNote()?.textContent).toBe('');
   });
 
   it('closes a menu with Escape and returns focus to its button', async () => {
@@ -245,6 +247,37 @@ describe('lesson editor frame', () => {
     ).toBe('1');
     expect(body.textContent).toContain('Keep these words.');
     expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is beside the page below the bar when finding words makes that taller', async () => {
+    const told: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly tell: () => void) {}
+        observe({ tagName }: Element) {
+          if (tagName === 'HEADER') {
+            told.push(this.tell);
+          }
+        }
+        disconnect() {}
+      },
+    );
+    await show();
+    await choose('View', 'Show outline');
+    const beside = [
+      screen.getByRole('navigation', { name: 'Lesson outline' }),
+      screen.getByRole('group', { name: 'Chapters' }),
+    ];
+    const bar = screen.getByRole('dialog', { name: C.screen }).querySelector('header')!;
+    const tall = (height: number) => {
+      Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: height });
+      told.forEach((tell) => tell());
+      return beside.map((panel) => panel.style.getPropertyValue('--below-bar'));
+    };
+    expect(tall(112)).toEqual(['152px', '152px']);
+    expect(tall(213)).toEqual(['221px', '221px']);
+    expect(tall(112)).toEqual(['152px', '152px']);
   });
 
   it('opens and closes a live outline without writing content', async () => {

@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
+import { refreshAfterChange, unlessOld } from '../../../../_update/old-page';
 import * as Choice from '../../people/_choose/styles';
 import { useHeight } from '../../people/_choose/useHeight';
 import { changeBulkDueAction } from '../_actions/actions';
@@ -104,7 +105,7 @@ function useEditor({ courseId, people, onClose }: EditorProps) {
       due,
       people: people.map(({ userId, own }) => ({ userId, dueWas: own.due })),
     };
-    setAnswers(await changeBulkDueAction(input).catch(() => []));
+    setAnswers(await unlessOld(changeBulkDueAction(input), []));
     setSaving(false);
   };
   return { draft, change, wrong, saving, answers, close, save };
@@ -176,7 +177,7 @@ export function BulkDates({ courseId, listRef, ...list }: BulkProps): JSX.Elemen
     setEditing(null);
     if (finished) {
       setPicked([]);
-      router.refresh();
+      refreshAfterChange(router);
     }
   };
   const show = courseId && chosen.length > 0;

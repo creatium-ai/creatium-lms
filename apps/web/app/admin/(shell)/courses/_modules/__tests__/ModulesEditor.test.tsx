@@ -27,6 +27,7 @@ const packages: PackageHost = {
   ready: vi.fn(),
   take: vi.fn(),
   read: vi.fn(),
+  refresh: vi.fn(),
 };
 const GUIDE: LibraryPick = {
   id: 'library-1',
@@ -233,12 +234,30 @@ describe('the items of a module', () => {
     expect(outline()[0]).toBe('The basics: Data safety');
   });
 
-  it('go at once while they are not saved, a package too', async () => {
+  it('lets an unsaved library package go at once', async () => {
     const [module] = opened(anItem(1, 'Game', { content: { kind: 'scorm' } }));
-    show(module ? [{ ...module, items: module.items.map((item) => ({ ...item, id: null })) }] : []);
+    show(
+      module
+        ? [
+            {
+              ...module,
+              items: module.items.map((item) => ({ ...item, id: null, libraryItemId: item.key })),
+            },
+          ]
+        : [],
+    );
     await fromMenu(C.itemActions('Game'), C.remove);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(outline()).toEqual(['One: ']);
+  });
+
+  it('warns before removing an unsaved package that would need another upload', async () => {
+    const [module] = opened(anItem(1, 'Game', { content: { kind: 'scorm' } }));
+    show(module ? [{ ...module, items: module.items.map((item) => ({ ...item, id: null })) }] : []);
+    await fromMenu(C.itemActions('Game'), C.remove);
+    const question = screen.getByRole('alertdialog').textContent;
+    expect(question).toContain('upload');
+    expect(question).not.toContain(C.comesBack);
   });
 
   it('say first that progress can go down, once people have opened them', async () => {

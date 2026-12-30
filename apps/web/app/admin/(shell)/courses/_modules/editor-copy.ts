@@ -32,6 +32,8 @@ export const EDITOR_COPY = {
     takesPackages ? 'Add a page, PDF, video or package.' : 'Add a page, PDF or video.',
   change: 'Change',
   replace: 'Replace the package',
+  replaceFileLead: (title: string): string =>
+    `“${title}” keeps its name and its place. Learners get the new file once you save.`,
   up: 'Move up',
   down: 'Move down',
   elsewhere: 'Move to another module',
@@ -54,7 +56,18 @@ export const EDITOR_COPY = {
   another: 'Add another lesson',
   packageSaves: 'Everything you changed here is saved first.',
   packageSavesLive:
-    'Everything you changed here is saved first. Learners see your changes and the package right away.',
+    'Everything you changed here is saved first. Learners see your changes and the new file right away.',
+  uploadLive: 'This course is published, so learners get the file as soon as it is added.',
+  /** Of another video for a lesson that has one. */
+  startAgain: 'People in the middle start again. People who finished stay finished.',
+  carryOnTitle: 'Carry on with the video',
+  sameFile: (fileName: string): string => `Choose ${quoted(fileName)} again.`,
+  uploadInto: (module: string): string => `New lesson in ${module}`,
+  uploadFor: (title: string): string => `New video for ${quoted(title)}`,
+  finishedFirst: 'This video is in the course already. Load this page again if you do not see it.',
+  uploadNowhere: 'The module or lesson it was for is gone.',
+  closeCheckingTitle: 'Close before the check is done?',
+  closeChecking: 'The video may still be added. Load this page again to see it.',
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,
@@ -63,6 +76,11 @@ export const EDITOR_COPY = {
   openedModule: 'People who finished a lesson in it may see their progress go down.',
   /** The course page has the way to them, once the change is saved. */
   comesBack: `You can bring it back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
+  removePackage: (takesPackages: boolean): string =>
+    takesPackages
+      ? 'You would have to upload its package again to get it back.'
+      : 'Packages are not set up on this LMS, so its package cannot be uploaded again.',
+  removeVideo: 'You would have to upload its video again to get it back.',
   comeBack: `You can bring saved lessons back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
@@ -88,6 +106,18 @@ export const LIMIT_COPY = {
   course: `A course holds up to ${MAX_COURSE_ITEMS} lessons.`,
   module: `A module holds up to ${MAX_MODULE_ITEMS} lessons.`,
 } as const;
+
+/** Why an uploaded video did not get to its module or lesson, where a course has other reasons. */
+export const VIDEO_WORDS: Readonly<Record<string, string>> = {
+  module_full: `${LIMIT_COPY.module} Make room there first, or upload the video to another module instead.`,
+  course_full: LIMIT_COPY.course,
+  not_found:
+    'This upload has ended: it was canceled, or its module, lesson or course was removed. Load this page again to see what is there.',
+  item_changed:
+    'This lesson was changed after the upload started, so it keeps what it has now. Upload the video again to replace that.',
+  conflict:
+    'This video cannot be added now. Too many uploads may be open, or the lesson may have changed. Cancel an open upload, or load this page again.',
+};
 
 /** The course form's errors, where they are about an item instead. */
 export const ITEM_ERRORS: FieldErrors = {

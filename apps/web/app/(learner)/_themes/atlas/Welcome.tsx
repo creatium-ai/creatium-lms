@@ -26,7 +26,7 @@ export function Welcome({ coach, loading = false }: Props): JSX.Element {
   const talk = coach === undefined ? connected : coach;
   const message = `You don’t have any courses yet.${hint(admin?.add)}`;
   return (
-    <Page data-shows-picture>
+    <Page data-shows-picture data-no-courses>
       <header>
         <div inert={loading}>
           <h2>{loading ? <Shape isText>{title}</Shape> : title}</h2>

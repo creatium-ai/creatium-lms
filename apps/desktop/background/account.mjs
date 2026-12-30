@@ -1,5 +1,22 @@
+import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
-import { validId } from './reader.mjs';
+import { needsMembership } from './company.mjs';
+
+const AUTH_COOKIE = 'lms_refresh_token';
+
+export function pauseUnverified(data) {
+  if (!needsMembership(data)) {
+    return;
+  }
+  if (!data.paused) {
+    pauseReminders(data, data.id, data.rows ?? []);
+  }
+  data.rows = [];
+  delete data.id;
+  delete data.name;
+  delete data.color;
+  delete data.publicName;
+}
 
 export function pauseReminders(site, id, rows) {
   site.paused = { id, rows };
@@ -37,22 +54,22 @@ export function wantsReminders(site) {
   return site.options?.enabled || site.alarms?.length > 0;
 }
 
-async function identify(site) {
-  const { data, window } = site;
-  if (data.id || data.signedOut || !window || window.isDestroyed()) {
-    return;
+// Only a successful course request can establish the home or resume a paused learner.
+function identify({ data, window, monitor }) {
+  if (!data.id && !data.signedOut && window && !window.isDestroyed()) {
+    void monitor.refresh(true).catch(() => {});
   }
-  const [company] = await site.session.cookies.get({ url: data.address, name: 'lms_company' });
-  if (!validId(company?.value) || window.isDestroyed() || data.signedOut || data.id) {
-    return;
-  }
-  data.id = company.value;
-  await site.monitor.tick();
 }
 
 export function watchWindow(site) {
-  const page = site.window.webContents;
-  page.on('did-finish-load', () => identify(site));
+  const page = pageOf(site.window);
+  page.on('did-finish-load', () => {
+    identify(site);
+    if (site.refreshOnLoad) {
+      site.refreshOnLoad = false;
+      refreshPanels(site);
+    }
+  });
   page.on('did-start-navigation', (event) => {
     if (!event.isMainFrame) {
       return;
@@ -65,16 +82,35 @@ export function watchWindow(site) {
       site.monitor.reset(false, true);
     }
   });
-  void identify(site);
+  identify(site);
 }
 
 function belongs(cookie, hostname) {
   return cookie.domain?.replace(/^\./, '') === hostname && cookie.path === '/';
 }
 
-function changedCompany(data, cookie) {
-  const id = data.id ?? data.paused?.id;
-  return id && cookie.value !== id;
+/** The sign-in itself, also while the first course check has not worked yet. */
+export async function hasSession(site) {
+  const url = site.data.address;
+  const cookies = await site.session.cookies.get({ url, name: AUTH_COOKIE }).catch(() => []);
+  return cookies.length > 0;
+}
+
+function refreshPanels(site) {
+  site.today?.webContents.send('refresh-today');
+  site.refreshReminders?.();
+}
+
+function companyChanged(site, value) {
+  if (value === site.lastCompany) {
+    return;
+  }
+  site.lastCompany = value;
+  site.companyChange = Symbol();
+  site.monitor.invalidate();
+  site.refreshBar?.();
+  site.refreshOnLoad = true;
+  refreshPanels(site);
 }
 
 export function watchAccount(site) {
@@ -83,23 +119,15 @@ export function watchAccount(site) {
     if (!belongs(cookie, hostname)) {
       return;
     }
-    const auth = cookie.name === 'lms_refresh_token';
+    const auth = cookie.name === AUTH_COOKIE;
     const company = cookie.name === 'lms_company';
-    if (!auth && !company) {
-      return;
-    }
-    if (removed) {
-      if (cause !== 'overwrite') {
-        site.monitor.reset(false, cause === 'expired');
-      }
-      return;
-    }
-    if (company && changedCompany(site.data, cookie)) {
-      site.monitor.reset();
-    }
-    if (auth && site.data.signedOut) {
+    if (company) {
+      companyChanged(site, removed ? null : cookie.value);
+    } else if (auth && removed && cause !== 'overwrite') {
+      site.monitor.reset(false, cause === 'expired');
+    } else if (auth && !removed && site.data.signedOut) {
       site.data.signedOut = false;
-      void identify(site);
+      identify(site);
     }
   };
   site.session.cookies.on('changed', changed);
