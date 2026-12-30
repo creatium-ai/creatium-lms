@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { phoneHome } from '../_phone/home';
+import { learnerPage } from '../_phone/home';
 import { loadBrand } from '../_api/brand';
 import { companyAddresses } from '../_api/company';
 import { desktopHome } from './company';
@@ -35,20 +35,21 @@ async function offerEmail(device: Device, admin: boolean) {
   return (device === 'phone' || device === 'mac') && (await canEmailLink(admin).catch(() => false));
 }
 
-const phoneCode = (address: string | null) => address && <PhoneCard address={address} />;
+const phoneCode = (address: string | null) =>
+  address && <PhoneCard address={learnerPage(address)} />;
 
 const thisDevice = async () => classify((await headers()).get('user-agent') ?? '', 0);
 
 /** Nobody scans the screen of the phone they hold. */
-async function noDownload() {
+async function noDownload(id: string) {
   const isPhone = (await thisDevice()) === 'phone';
-  return <NotConfigured>{isPhone ? null : phoneCode(await phoneHome())}</NotConfigured>;
+  return <NotConfigured>{isPhone ? null : phoneCode(await desktopHome(id))}</NotConfigured>;
 }
 
 export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
-    return admin ? noDownload() : notFound();
+    return admin ? noDownload(id) : notFound();
   }
   const brand = await loadBrand();
   if (brand.isUnread) {
@@ -70,7 +71,7 @@ export async function desktopPage(admin: boolean, id: string) {
       admin={admin}
       visible={!!brand.desktopApp}
       canEmail={email}
-      code={phoneCode(address && (await phoneHome()))}
+      code={phoneCode(address)}
     >
       <Preview name={brand.name} />
     </Download>

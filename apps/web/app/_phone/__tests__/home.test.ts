@@ -5,7 +5,11 @@ import { phoneHome } from '../home';
 vi.mock('../../_lms/learners-link', () => ({ learnersLink: vi.fn() }));
 
 it.each([
-  ['the address of a company', 'https://learn.example.org/acme', 'https://learn.example.org/acme'],
+  [
+    'the learner page of a company',
+    'https://learn.example.org/acme',
+    'https://learn.example.org/acme/learner',
+  ],
   [
     'the learner page of one',
     'https://learn.example.org/learner',
