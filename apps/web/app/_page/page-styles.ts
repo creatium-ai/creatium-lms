@@ -6,9 +6,11 @@ import { lineLooks } from './line-look';
 import { CORNER, fold, lead, note, table } from './part-styles';
 import { wordMarks } from './word-colors';
 
+const BORDER_BOX = 'border-box';
+
 const media: CSSObject = {
   display: 'block',
-  boxSizing: 'border-box',
+  boxSizing: BORDER_BOX,
   width: '100%',
   aspectRatio: '16 / 9',
   border: 0,
@@ -93,7 +95,7 @@ export const Picture = styled('img')(({ theme }) => ({
   maxWidth: '100%',
   height: 'auto',
   marginInline: 'auto',
-  boxSizing: 'border-box',
+  boxSizing: BORDER_BOX,
   border: `1px solid var(--line, ${theme.maker.border.default})`,
   borderRadius: CORNER,
   '&[data-size="small"]': { maxWidth: '40%' },
@@ -114,7 +116,7 @@ export const Caption = styled('figcaption')(({ theme }) => ({
 /** A link in the look of a button, in the main color of whoever shows the page. */
 export const GoTo = styled('a')(({ theme }) => ({
   ...theme.typography.buttonMd,
-  boxSizing: 'border-box',
+  boxSizing: BORDER_BOX,
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
