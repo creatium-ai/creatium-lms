@@ -33,9 +33,9 @@ it('shows the company’s picture, and no button to someone who may not change i
 it('has a button on the picture that opens the phone code', async () => {
   show({ phoneCode: <svg role="img" /> });
   const banner = document.querySelector('[data-home-banner]');
-  expect(banner?.contains(screen.getByRole('button', { name: 'Phone app' }))).toBe(true);
+  expect(banner?.contains(screen.getByRole('button', { name: 'Mobile app' }))).toBe(true);
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Phone app' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mobile app' }));
   const dialog = await screen.findByRole('dialog', { name: 'On your phone' });
   expect(dialog.querySelector('svg[role=img]')).not.toBeNull();
 });

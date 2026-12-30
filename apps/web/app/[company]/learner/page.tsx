@@ -6,7 +6,8 @@ import { loadMe } from '../../_api/me';
 import { findAnotherOfMine } from '../../_lms/address';
 import { openLmsPath } from '../../_lms/paths';
 import { CompanyMessage } from '../message';
-import { toOwnAddress } from '../own-address';
+import { ownAddress, toOwnAddress } from '../own-address';
+import CompanyPage from '../page';
 
 interface PageProps {
   params: Promise<{ company: string }>;
@@ -15,11 +16,15 @@ interface PageProps {
 /**
  * The learner pages have no company in their address, but people put one there. Someone who is
  * signed in gets their learner pages, admins too, in that company when it is another of theirs.
- * The company's own address does the rest.
+ * Someone who is signed out signs in right here, so sign-in leads back to this address and not to
+ * the admin area. The company's own address does the rest.
  */
 export default async function CompanyLearnerPage({ params }: PageProps): Promise<ReactNode> {
   const { company } = await params;
   const who = companyAddresses() ? await loadMe() : null;
+  if (who?.kind === 'signed_out' && ownAddress(company) === company) {
+    return CompanyPage({ params });
+  }
   if (who?.kind !== 'ok') {
     return toOwnAddress(company);
   }

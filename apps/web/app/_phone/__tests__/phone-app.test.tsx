@@ -11,7 +11,7 @@ it('shows the code once asked, and gives the focus back when closed', async () =
       <svg role="img" aria-label="Code" />
     </PhoneApp>,
   );
-  const button = screen.getByRole('button', { name: 'Phone app' });
+  const button = screen.getByRole('button', { name: 'Mobile app' });
   expect(screen.queryByRole('img')).toBeNull();
   button.focus();
   fireEvent.click(button);
