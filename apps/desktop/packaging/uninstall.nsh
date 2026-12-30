@@ -20,7 +20,11 @@
       DeleteRegKey HKCU "Software\Classes\yourlms"
     ${EndIf}
   ${EndIf}
-  ${IfNot} ${Silent}
+  ; A one-click uninstaller is always silent here, so only /S itself means "do not ask".
+  ClearErrors
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/S" $R1
+  ${If} ${Errors}
   ${AndIfNot} ${isUpdated}
     MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Also remove sign-in data and settings for Your LMS Test on this computer?" IDNO keepProfile
     RMDir /r "$APPDATA\Your LMS Test"

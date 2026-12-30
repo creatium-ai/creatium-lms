@@ -211,6 +211,17 @@ describe('what the check says', () => {
     expect(ofTheFile).toContain('access ends \u201c2027-12-31\u201d');
   });
 
+  it('asks for no earlier due date when their access has ended', async () => {
+    const typed = { email: 'ana@example.com', course: 'Fire', due: '2027-06-01', ends: '' };
+    const ended = { endsNow: '2026-03-01', notes: ['access_ended' as const] };
+    const refused = { outcome: 'refused', reason: 'due_after_end', typed } as const;
+    await checked(checkOf([row(2, { ...refused, ...ended })]));
+    const [line] = lines(C.REFUSED_TITLE);
+    expect(line).toContain('Their access ended on 1 Mar 2026');
+    expect(line).toContain('People tab');
+    expect(line).not.toContain('earlier');
+  });
+
   it('says nothing of the dates when something else is wrong with the line', async () => {
     const typed = { email: 'x@example.com', course: 'Fire safety', due: '2027-03-04', ends: '' };
     await checked(checkOf([row(2, { outcome: 'refused', reason: 'unknown_person', typed })]));

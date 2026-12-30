@@ -6,6 +6,7 @@ import { createTokenVerifier } from '../../auth/token.js';
 import { discoverIssuer } from '../../config.js';
 import { googlePerson } from '../../google-sign-in/provider.js';
 import { callProvider } from '../../modules/ai-provider/call.js';
+import { readCreatium } from '../../modules/creatium/call.js';
 import { fetchHttp } from '../../sign-in-accounts/http.js';
 import { limitedFetch, SIGN_IN_ANSWER_BYTES } from '../limited-fetch.js';
 
@@ -46,6 +47,8 @@ const askAi = (at: string) =>
     { timeoutMs: 6000 },
   );
 
+const askCreatium = (address: string) => readCreatium('', { address, key: 'key', timeoutMs: 6000 });
+
 const encoded = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
 const TOKEN = `${encoded({ alg: 'RS256', kid: 'k1' })}.${encoded({ sub: 'x' })}.AAAA`;
 const checkToken = (at: string) =>
@@ -66,6 +69,7 @@ const READERS: [string, (at: string) => Promise<unknown>, object][] = [
   ['the sign-in keys', checkToken, { code: 'auth_unavailable' }],
   ['Google', google, { code: 'validation_failed' }],
   ['an AI provider', askAi, { reason: 'unreachable' }],
+  ['Creatium', askCreatium, { reason: 'unreachable' }],
 ];
 
 describe.each(READERS)(

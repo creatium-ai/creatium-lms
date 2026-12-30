@@ -193,6 +193,30 @@ describe('the lessons found', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each([null, 'next'])('keeps focus while retrying cursor %s', async (cursor) => {
+    const result = cursor === null ? page([]) : page([lesson()]);
+    let finish!: (answer: Answer) => void;
+    const response = new Promise<Answer>((resolve) => {
+      finish = resolve;
+    });
+    answers(...(cursor === null ? [FAILED] : [page([lesson()], cursor), FAILED]));
+    vi.mocked(findLessons).mockReturnValueOnce(response);
+    show();
+    type('box');
+    await wait();
+    if (cursor !== null) {
+      await press('Show more lessons');
+    }
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(vi.mocked(findLessons).mock.lastCall).toEqual(['box', cursor]);
+    expect(document.activeElement).toBe(retry);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    await act(() => finish(result));
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  });
+
   it('keeps retry focus after another failure and returns to search when empty', async () => {
     answers(FAILED, FAILED, page([]));
     show();
