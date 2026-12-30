@@ -30,6 +30,8 @@ export const lessonFiles = pgTable(
     /** Learned from the file's bytes, never from its name or the uploader. */
     contentType: text('content_type', { enum: LESSON_FILE_TYPES }),
     storageKey: text('storage_key').notNull().unique(),
+    /** A retry names this upload only while its row exists. Storage always gets a fresh id. */
+    uploadAttemptId: uuid('upload_attempt_id').unique(),
     uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     readyAt: timestamp('ready_at', { withTimezone: true }),

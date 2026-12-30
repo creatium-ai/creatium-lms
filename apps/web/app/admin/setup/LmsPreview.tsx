@@ -14,7 +14,7 @@ export interface LmsPreviewProps {
   company: string;
   logo: string | null;
   look: BrandLook;
-  /** The learner home picture. Null: a photo of ours. */
+  /** The background picture. Null: a photo of ours. */
   picture: string | null;
   person: string;
   firstName: string | null;

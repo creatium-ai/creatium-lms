@@ -39,6 +39,8 @@ const MAY = [
   'allow-downloads',
 ].join(' ');
 
+const PLAYS = 'fullscreen; autoplay; unload *';
+
 const WARNINGS: ReadonlySet<string> = new Set([
   STAGE_NOTE.offline,
   STAGE_NOTE.offline_untold,
@@ -88,11 +90,19 @@ interface ContentFrameProps {
   frame: RefObject<HTMLIFrameElement | null>;
   title: string;
   url: string;
+  mayRecord: boolean;
   loading: boolean;
   onLoad: () => void;
 }
 
-function ContentFrame({ frame, title, url, loading, onLoad }: ContentFrameProps): JSX.Element {
+function ContentFrame({
+  frame,
+  title,
+  url,
+  mayRecord,
+  loading,
+  onLoad,
+}: ContentFrameProps): JSX.Element {
   const say = useWords();
   return (
     <FrameBox>
@@ -101,7 +111,7 @@ function ContentFrame({ frame, title, url, loading, onLoad }: ContentFrameProps)
         title={title}
         src={url}
         sandbox={MAY}
-        allow="fullscreen; autoplay; unload *"
+        allow={mayRecord ? `microphone; ${PLAYS}` : PLAYS}
         referrerPolicy="no-referrer"
         onLoad={onLoad}
       />
@@ -138,6 +148,7 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
         frame={frame}
         title={live.course.course.title}
         url={opening.url}
+        mayRecord={opening.mayRecord}
         loading={note === null && state.wait === 'loading'}
         onLoad={state.onLoad}
       />

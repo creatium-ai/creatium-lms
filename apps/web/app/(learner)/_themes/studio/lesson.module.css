@@ -152,6 +152,11 @@
   border: 1px solid rgb(255 255 255 / 20%);
 }
 
+/* Keep a dark edge beyond the light focus outline against either color of the lesson frame. */
+.window[data-talks] .leave:focus-visible {
+  box-shadow: 0 0 0 7px var(--night);
+}
+
 .under {
   display: grid;
   grid-row: 3;
@@ -172,6 +177,7 @@
   gap: 12px;
   align-items: center;
   justify-content: center;
+  justify-self: stretch;
 }
 
 .finish > div {
@@ -233,6 +239,10 @@
 
     grid-template-rows: 0 minmax(0, var(--tall)) 1fr;
     padding-top: 12px;
+  }
+
+  .player:has([data-package]) {
+    padding-block: 12px;
   }
 }
 

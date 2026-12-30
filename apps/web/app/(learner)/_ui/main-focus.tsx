@@ -31,8 +31,14 @@ export function useFocusMainOnNavigate(): void {
   useEffect(() => {
     if (previous.current !== pathname) {
       previous.current = pathname;
-      // Back keeps its place in the page, so it returns to the same row.
-      focusMain({ preventScroll: true });
+      // A page that opens at one of its fields has put the focus there already.
+      if (
+        window.location.hash === '' ||
+        window.location.hash !== `#${document.activeElement?.id}`
+      ) {
+        // Back keeps its place in the page, so it returns to the same row.
+        focusMain({ preventScroll: true });
+      }
       if (returnedTo.current !== pathname && window.location.hash === '') {
         window.scrollTo(0, 0);
       }

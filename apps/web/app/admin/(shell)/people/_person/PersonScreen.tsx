@@ -95,6 +95,18 @@ interface OnePersonProps {
   ownFields?: OwnFieldsView | null;
 }
 
+/** The company's own fields in the form while it is open, and beside the courses otherwise. */
+function useOwnFields(view: OwnFieldsView | null | undefined) {
+  const [editing, onEditing] = useState(false);
+  const isRead = view?.kind === 'fields';
+  return {
+    editing,
+    onEditing,
+    fields: isRead ? view.fields : [],
+    beside: editing && isRead ? null : view,
+  };
+}
+
 function hasMain({ person, courses, job }: OnePersonProps) {
   return (
     courses || isWaiting(person) || (job && job !== 'error' && (job.title || job.skills.length > 0))
@@ -110,6 +122,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
   const changes = usePersonChanges(person, invites.forget);
   const abilities = abilitiesFor(viewer, person);
   const note = accessNote(abilities);
+  const { beside, ...form } = useOwnFields(ownFields);
   useAddedMark(added);
   if (changes.outcome?.result.kind === 'gone') {
     return <Missing title={GONE} />;
@@ -120,7 +133,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
       <DetailsSection
         person={person}
         canEdit={abilities.canEdit}
-        changes={changes}
+        {...{ changes, ...form }}
         back={BACK}
         notes={<Notes added={added} stale={changes.stale} note={note} />}
       />
@@ -131,7 +144,10 @@ function OnePerson(props: OnePersonProps): JSX.Element {
           <PersonSkills {...skills} />
           <InviteSection {...invite} />
         </L.Main>
-        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups, job, ownFields }} />
+        <SideCard
+          {...{ person, viewer, abilities, changes, teamRoles, groups, job }}
+          ownFields={beside}
+        />
       </L.Columns>
     </L.Page>
   );

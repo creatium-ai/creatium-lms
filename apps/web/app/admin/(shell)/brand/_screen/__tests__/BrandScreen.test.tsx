@@ -137,8 +137,8 @@ describe('the Brand page', () => {
         expect(sourceOf(background)).toBe('/room.webp');
       } else {
         expect(sourceOf(background)).toBeUndefined();
-        expect(button('Change standard learner home picture')?.textContent).toBe(
-          'Standard Learner home',
+        expect(button('Change standard background picture')?.textContent).toBe(
+          'Standard Background',
         );
       }
     },
@@ -224,7 +224,7 @@ describe('the Brand page', () => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
     show({ [kind]: '/own' });
     await goBack(kind);
-    const label = kind === 'background' ? 'Change standard learner home picture' : changeName(name);
+    const label = kind === 'background' ? 'Change standard background picture' : changeName(name);
     expect(button(label)).toBe(document.activeElement);
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(sourceOf(name)).toBe(original);
@@ -259,7 +259,7 @@ describe('the Brand page', () => {
       <BrandScreen current={NONE} themes={THEMES} fallback="atlas" logo="/original.svg" />,
     );
     expect(button(changeName(signIn))).toBeNull();
-    expect(button('Change standard learner home picture')).toBeTruthy();
+    expect(button('Change standard background picture')).toBeTruthy();
   });
 
   it.each(['unreadable', 'tooLarge'] as const)(
@@ -384,7 +384,7 @@ describe('what is not live yet', () => {
     expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Atlas');
     await choose(background);
     await waitFor(() =>
-      expect(bar()).toBe('2 changes are not live yet: Learner theme, Learner home'),
+      expect(bar()).toBe('2 changes are not live yet: Learner theme, Background'),
     );
     expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe(bar());
     expect(screen.getAllByText(COPY.notLive)).toHaveLength(3);

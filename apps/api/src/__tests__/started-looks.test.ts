@@ -16,6 +16,7 @@ describe('the server', () => {
     'startNotificationSweep',
     'startReadyCourses',
     'startConnectorSync',
+    'startCreatiumCourses',
     'startMoveLimit',
     'startVideoSweep',
     'startPackageSweep',
