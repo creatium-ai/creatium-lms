@@ -15,6 +15,10 @@ vi.mock(
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
+// The bell asks for the unread ones by itself; that is not what this file is about.
+vi.mock('../../(learner)/notifications/client', () => ({
+  readCount: async () => ({ ok: true, data: { count: 0 } }),
+}));
 vi.mock('../../_auth/kept-sign-in-ways', () => ({
   keptSignInWays: async () => ({
     kind: 'known',

@@ -46,6 +46,11 @@ const ADMIN_SECTIONS: readonly Section[] = [
     path: '/admin/settings/audit-log',
     heading: 'Audit log',
   },
+  {
+    name: 'admin notifications',
+    path: '/admin/settings/notifications',
+    heading: 'Notifications',
+  },
 ];
 const PEOPLE_PAGES: readonly Section[] = [
   { name: 'admin add a person', path: '/admin/people/new', heading: 'Add a person' },

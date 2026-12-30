@@ -8,6 +8,10 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
+// The bell asks for the unread ones by itself; that is not what this file is about.
+vi.mock('../../../notifications/client', () => ({
+  readCount: async () => ({ ok: true, data: { count: 0 } }),
+}));
 
 afterEach(() => {
   cleanup();
