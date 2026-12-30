@@ -148,14 +148,20 @@ export function AskCoach(): JSX.Element | null {
   }
   if (isHere(coach)) {
     return (
-      <ShellLink className={styles.ask} href={coach.href}>
+      <ShellLink className={styles.ask} data-ask-coach="" href={coach.href}>
         <CoachPicture coach={coach} />
         <span>Ask your coach</span>
       </ShellLink>
     );
   }
   return (
-    <button type="button" className={styles.ask} aria-expanded={isOpen} onClick={toggle}>
+    <button
+      type="button"
+      className={styles.ask}
+      data-ask-coach=""
+      aria-expanded={isOpen}
+      onClick={toggle}
+    >
       <CoachPicture coach={coach} />
       <span>Ask your coach</span>
     </button>

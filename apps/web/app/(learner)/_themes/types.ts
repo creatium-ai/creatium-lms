@@ -39,6 +39,8 @@ export interface ShellProps {
   signOutPath: string | null;
   /** The coach to reach from every page, or null when none is set. */
   coach?: Coach | null;
+  /** The code that opens this LMS on a phone, for the bar of the home. */
+  phone?: ReactNode;
   children: ReactNode;
 }
 

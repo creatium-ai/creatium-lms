@@ -63,6 +63,39 @@ it.skipIf(!url)('a scheduled start and a retry poll launch only one pending retr
   );
 });
 
+it.skipIf(!url)('lets an operator retry a failed retry using its new run ID', async () => {
+  const name = 'course-previews';
+  const lastSuccess = new Date('2020-01-01T00:00:00Z');
+  const original = await startJob(pg.db, name);
+  if (!original) {
+    throw new Error('Scheduled job did not start');
+  }
+  await pg.db.update(backgroundJobs).set({ lastSuccess }).where(eq(backgroundJobs.name, name));
+  await finishJob(pg.db, name, original, { outcome: 'failed', failures: 1 });
+  expect(await requestRetry(pg.db, name, original)).toBe('requested');
+
+  const retry = await startJob(pg.db, name, true);
+  if (!retry) {
+    throw new Error('Retry did not start');
+  }
+  await finishJob(pg.db, name, retry, { outcome: 'failed', failures: 2 });
+  const read = async () => (await readJobs(pg.db)).find((job) => job.name === name);
+  expect(await read()).toMatchObject({ runId: retry, outcome: 'failed', failures: 2, lastSuccess });
+  expect(await requestRetry(pg.db, name, original)).toBe('refused');
+  expect(await requestRetry(pg.db, name, retry)).toBe('requested');
+  expect(await requestRetry(pg.db, name, retry)).toBe('already_requested');
+
+  const claims = await Promise.all([startJob(pg.db, name, true), startJob(pg.db, name, true)]);
+  const recovered = claims.find(Boolean);
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  expect(recovered).not.toBe(retry);
+  await finishJob(pg.db, name, recovered ?? null, { outcome: 'worked', failures: 0 });
+  const job = await read();
+  expect(job).toMatchObject({ runId: recovered, outcome: 'worked', failures: 0, retryRunId: null });
+  expect(job?.lastSuccess?.getTime()).toBeGreaterThan(lastSuccess.getTime());
+  expect(await requestRetry(pg.db, name, retry)).toBe('refused');
+});
+
 async function staleRetry(name: JobName) {
   const run = await startJob(pg.db, name);
   if (!run) {

@@ -133,7 +133,7 @@ function useReads(live: LivePlayable, marks: RefObject<Marks>, order: AnswerOrde
       marks.current.gone = true;
       fail({ ...refusal, unsaved: marks.current.unsaved });
     } else if (result.ok && result.data.attempt !== null) {
-      took(result.data.attempt);
+      took(result.data.attempt, ...(result.data.outline ? [result.data.outline] : []));
     }
     return refusal === null;
   }, [read, marks, took, fail, order]);

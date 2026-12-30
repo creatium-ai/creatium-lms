@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countMovedRows,
@@ -10,7 +10,7 @@ import {
   startMoveIn,
   type MovedFile,
 } from '@open-lms/db';
-import { type OpenTestDb } from '@open-lms/db/testing';
+import { type OpenTestDb, storeLibraryPackage } from '@open-lms/db/testing';
 import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
 import { copyFiles } from '../copy-files.js';
 import { copyRows, firstRows, type RowsPlace } from '../copy-rows.js';
@@ -19,6 +19,34 @@ import { bytesOf, PART, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
 
 const { videos } = schema;
 const { signal } = new AbortController();
+const HOLDER_FILE = {
+  path: 'Index.html',
+  pathKey: 'index.html',
+  size: 31,
+  contentType: 'text/html',
+};
+const holderPrefix = (kind: 'scorm' | 'cmi5', organisationId: string) =>
+  `${kind}/${organisationId}/move-library-probe/`;
+
+async function seedLibraryHolders(db: OpenTestDb['db'], organisationId: string): Promise<void> {
+  const actor = { organisationId, id: null, requestId: null };
+  const title = 'Library holder';
+  const files = [HOLDER_FILE];
+  await storeLibraryPackage(db, actor, {
+    kind: 'scorm',
+    title,
+    storagePrefix: holderPrefix('scorm', organisationId),
+    files,
+    entries: [{ title, scormVersion: '1.2', launchHref: 'Index.html', settings: {}, warnings: [] }],
+  });
+  await storeLibraryPackage(db, actor, {
+    kind: 'cmi5',
+    title,
+    storagePrefix: holderPrefix('cmi5', organisationId),
+    files,
+    entries: [{ title, structure: { id: 'https://example.test/move-probe' }, warnings: [] }],
+  });
+}
 
 let lmses: TwoLmses;
 let from: OpenTestDb;
@@ -34,7 +62,7 @@ const patience = { signal, onWait: (reason: unknown) => void waits.push(reason),
 
 beforeAll(async () => {
   vi.stubEnv('MOVE_OUT', 'true');
-  lmses = await twoLmses();
+  lmses = await twoLmses({ prepareSource: seedLibraryHolders });
   ({ from, to, id, key, files, adminId } = lmses);
   old = oldLms(lmses.origin, { allowThisMachine: true }, signal);
   await old.pause(key);
@@ -54,6 +82,33 @@ afterEach(() => vi.restoreAllMocks());
 const everyRow = async ({ db }: OpenTestDb, table: string) =>
   (await readMovedPage(db, id, table)).rows;
 
+async function expectCopiedLibraryHolders() {
+  const packageTables = [
+    [schema.scormPackages, schema.scormPackageFiles],
+    [schema.cmi5Packages, schema.cmi5PackageFiles],
+  ] as const;
+  for (const [packages, files] of packageTables) {
+    const source = await from.db.select().from(packages).where(isNotNull(packages.libraryItemId));
+    expect(source).toHaveLength(1);
+    const [holder] = source;
+    expect(holder.courseId).toBeNull();
+    const libraryId = holder.libraryItemId;
+    if (!libraryId) {
+      throw new Error('The source package must be a library holder');
+    }
+    const [target] = await to.db.select().from(packages).where(eq(packages.id, holder.id));
+    expect(target).toEqual(holder);
+    const [libraryItem] = await to.db
+      .select()
+      .from(schema.libraryItems)
+      .where(eq(schema.libraryItems.id, libraryId));
+    expect(libraryItem.kind).toBe(holder.libraryKind);
+    expect(await to.db.select().from(files).where(eq(files.packageId, holder.id))).toMatchObject([
+      HOLDER_FILE,
+    ]);
+  }
+}
+
 describe('copying a company from one LMS to another', () => {
   it('copies every row, also when it stopped half way', async () => {
     const places: (RowsPlace | null)[] = [];
@@ -72,6 +127,7 @@ describe('copying a company from one LMS to another', () => {
     const place = places.at(-1) as RowsPlace;
     await copyRows({ ...copy, reached: until('nothing') }, place);
     expect(places.at(-1)).toBeNull();
+    await expectCopiedLibraryHolders();
     const counts = await countMovedRows(from.db, id);
     expect(await countMovedRows(to.db, id)).toEqual(counts);
     for (const table of Object.keys(counts)) {
@@ -92,6 +148,12 @@ describe('copying a company from one LMS to another', () => {
   it('copies every file, large ones in parts, and none of them twice', async () => {
     await copyAll();
     expect(store.keys().sort()).toEqual(files.map((file) => file.key).sort());
+    for (const kind of ['scorm', 'cmi5'] as const) {
+      const key = `${holderPrefix(kind, id)}${HOLDER_FILE.path}`;
+      const holderFiles = files.filter((file) => file.key === key);
+      expect(holderFiles).toHaveLength(1);
+      expect(await whole(holderFiles[0])).toBe(true);
+    }
     for (const file of files) {
       expect(await whole(file), file.key).toBe(true);
     }
