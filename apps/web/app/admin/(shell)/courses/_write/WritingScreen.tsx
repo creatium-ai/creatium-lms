@@ -37,24 +37,17 @@ export interface WritingScreenProps {
 
 /** A calm sheet to write a lesson on. It is kept while it is written. */
 export function WritingScreen(props: WritingScreenProps): JSX.Element {
-  const { writing, onClose } = props;
+  const { writing } = props;
   const pictures = usePictures();
   const editor = usePageEditor(writing, pictures);
-  const [isStuck, setStuck] = useState(false);
+  const { isStuck, done } = useDone(props);
   const pack = usePack(props, editor);
   const history = useHistory(props, editor);
-  const { isClosing, setClosing } = writing;
+  const { isClosing } = writing;
   // The lesson may be called after a heading in the words, and it is saved under that name now.
   useEffect(() => {
     editor?.setEditable(!isClosing, false);
   }, [editor, isClosing]);
-  const done = async () => {
-    setClosing(true);
-    const isKept = (await writing.keep(false)) && (await onClose()) !== false;
-    // Left when it is kept. This only counts while the screen stays.
-    setClosing(false);
-    setStuck(!isKept);
-  };
   const note = (
     <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={history.note ?? pack.told} />
   );
@@ -78,6 +71,20 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
       {out}
     </S.LoadingBar>
   );
+}
+
+/** Keeps the words and then closes. The screen stays, and is stuck, when that did not work. */
+function useDone({ writing, onClose }: WritingScreenProps) {
+  const { setClosing } = writing;
+  const [isStuck, setStuck] = useState(false);
+  const done = async () => {
+    setClosing(true);
+    const isKept = (await writing.keep(false)) && (await onClose()) !== false;
+    // Left when it is kept. This only counts while the screen stays.
+    setClosing(false);
+    setStuck(!isKept);
+  };
+  return { isStuck, done };
 }
 
 /** Asks for a package once everything written is kept, and then shows where it plays. */
