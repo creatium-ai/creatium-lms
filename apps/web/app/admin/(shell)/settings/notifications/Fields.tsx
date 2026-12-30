@@ -131,6 +131,9 @@ export function Choices(fields: WithPicker) {
 function Options({ draft, set, disabled, pick }: WithPicker) {
   function select(value: string) {
     const kind = audiences.find((option) => option.value === value)?.value ?? everyone;
+    if (kind === group && draft.kind !== group) {
+      return set({ kind, group: null, pendingGroupId: draft.group?.id ?? draft.pendingGroupId });
+    }
     set({ kind: kind as Fields['draft']['kind'] });
     if (kind === people) {
       pick();
@@ -176,7 +179,7 @@ function Footer({ draft, set, disabled }: Fields) {
       >
         {draft.linking ? 'Remove link' : 'Link a course'}
       </Button>
-      <Button type="submit" disabled={disabled}>
+      <Button type="submit" disabled={disabled || (draft.kind === group && !draft.group)}>
         Send
       </Button>
     </S.Buttons>

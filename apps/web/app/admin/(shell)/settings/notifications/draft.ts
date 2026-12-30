@@ -21,6 +21,7 @@ export interface Draft {
   kind: CreateNotificationBody['audience']['kind'];
   people: Person[];
   group: NotificationGroup | null;
+  pendingGroupId?: string;
   team: Audience | null;
   course: CoursePick | null;
   linking: boolean;
@@ -29,9 +30,10 @@ export interface Draft {
   local: string;
 }
 
+const empty = '';
 export const blank: Draft = {
-  title: '',
-  message: '',
+  title: empty,
+  message: empty,
   kind: everyone,
   people: [],
   group: null,
@@ -40,7 +42,7 @@ export const blank: Draft = {
   linking: false,
   link: null,
   later: false,
-  local: '',
+  local: empty,
 };
 
 export type Fields = {

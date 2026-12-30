@@ -6,6 +6,7 @@ const renamed = 'notification_group.renamed';
 const deleted = 'notification_group.deleted';
 const notice = 'notification';
 const group = 'notification_group';
+const none = (): Record<string, never> => ({});
 type Name = { name: string };
 function onlyName({ name }: Name) {
   if (typeof name !== 'string' || !name.trim() || name.length > 60) {
@@ -18,8 +19,8 @@ export interface Title {
 }
 export interface NotificationAudit {
   [reminder]: Title;
-  [saved]: Name;
-  [renamed]: Name;
+  [saved]: Record<string, never>;
+  [renamed]: Record<string, never>;
   [deleted]: Name;
   [created]: Title;
   [removed]: Title;
@@ -33,8 +34,8 @@ function onlyTitle({ title }: Title) {
 }
 
 export const details = {
-  [saved]: onlyName,
-  [renamed]: onlyName,
+  [saved]: none,
+  [renamed]: none,
   [deleted]: onlyName,
   [reminder]: onlyTitle,
   [created]: onlyTitle,

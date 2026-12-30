@@ -32,7 +32,7 @@ function choices(label: string, load: (request: RemotePageRequest) => Promise<Re
 
 function Pickers({ value, change }: Props) {
   const teams = useAudiencePages({ teamsOnly: true });
-  const courses = useCoursePages();
+  const courses = useCoursePages(undefined, true);
   const { teamId, courseId } = value;
 
   return (

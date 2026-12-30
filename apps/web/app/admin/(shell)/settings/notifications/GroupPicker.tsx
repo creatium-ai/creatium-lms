@@ -1,11 +1,12 @@
 import type { NotificationGroup } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Dialog, Notice, Select, TextField } from '@open-lms/maker-ui';
-import { useEffect, useEffectEvent, useState } from 'react';
-import { deleteGroupAction, groupAction, groupsAction } from './audience-actions';
+import { useState } from 'react';
+import { deleteGroupAction, groupAction } from './audience-actions';
 import { SelectionWarning, rejected, type Problem, type Selection } from './SelectionWarning';
 import { save } from './copy';
 import type { Fields } from './draft';
 import { Buttons } from './styles';
+import { useGroups } from './useGroups';
 
 interface Props {
   group?: NotificationGroup;
@@ -13,20 +14,21 @@ interface Props {
   close: (saved?: NotificationGroup) => void;
 }
 
+const noError = '';
 function useName({ group, selection, close }: Props) {
   const [name, set] = useState(group?.name ?? '');
-  const [error, say] = useState<Problem>('');
+  const [error, say] = useState<Problem>(noError);
   const [busy, lock] = useState(false);
   const people = selection?.people ?? [];
   const change = (remaining: typeof people) => {
-    say('');
+    say(noError);
     selection?.change(remaining);
   };
   async function submit() {
     if (busy || !name.trim()) {
       return;
     }
-    say('');
+    say(noError);
     lock(true);
     const input = group ? name : { name, ids: people.map((p) => p.id) };
     const result = await groupAction(input, group?.id).catch(() => null);
@@ -146,43 +148,26 @@ function Manage({ group, close }: Selected) {
   );
 }
 
-function useGroups(group: NotificationGroup | null, set: Fields['set']) {
-  const [items, update] = useState<NotificationGroup[] | null>();
-  const loaded = useEffectEvent((rows: NotificationGroup[] | null) => {
-    update(rows);
-    const current = rows?.find((item) => item.id === group?.id);
-    if (rows && current?.name !== group?.name) {
-      set({ group: current ?? null });
-    }
-  });
-  useEffect(() => {
-    let live = true;
-    void groupsAction()
-      .catch(() => null)
-      .then((rows) => live && loaded(rows));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return { items, update };
-}
-export function GroupPicker({ draft, set, disabled }: Fields) {
-  const { items, update } = useGroups(draft.group, set);
+export function GroupPicker(fields: Fields) {
+  const { draft, set, disabled } = fields;
+  const { items, retry, changed } = useGroups(fields);
+  if (items === null) {
+    return (
+      <Buttons>
+        <span role="status">Could not load groups.</span>
+        <Button variant="secondary" disabled={disabled} onClick={retry}>
+          Try again
+        </Button>
+      </Buttons>
+    );
+  }
   if (!items) {
-    const status = items === null ? 'Could not load groups.' : 'Loading groups';
-    return <span role="status">{status}</span>;
+    return <span role="status">Loading groups</span>;
   }
   if (!items.length) {
     return <span>Choose people to save your first group.</span>;
   }
-  const selected = items.find((g) => g.id === draft.group?.id);
-  function changed(group?: NotificationGroup) {
-    update(items?.flatMap((g) => (g.id === selected?.id ? (group ?? []) : g)));
-    set({ group: group ?? null });
-    if (!group) {
-      requestAnimationFrame(() => document.getElementById('send-to')?.focus());
-    }
-  }
+  const selected = draft.group;
   return (
     <>
       <Select

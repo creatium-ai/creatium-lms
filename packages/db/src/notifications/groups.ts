@@ -107,37 +107,41 @@ async function saveGroup(
   await recordAudit(tx, actor, {
     action: 'notification_group.saved',
     targetId: group.id,
-    details: { name: group.name },
+    details: {},
   });
   return group;
 }
 
 async function validateGroup(tx: Transaction, org: string, input: Change) {
+  if (!('name' in input)) {
+    return;
+  }
   if ('ids' in input) {
     const refused = await checkPeople(tx, org, input.ids);
     if (refused) {
       return refused;
     }
-  } else if (!(await tx.$count(groups, owned(org, input.id)))) {
-    return missing;
-  }
-  if ('name' in input) {
-    const other = 'id' in input ? sql`and id<>${input.id}` : sql``;
-    const duplicate = await rowsOf(
-      tx,
-      sql`select id from notification_groups where organisation_id=${org}
- and lower(name)=lower(${input.name}) ${other}`,
-    );
-    if (duplicate.length) {
-      return 'duplicate' as const;
+  } else {
+    const [current] = await tx.select(fields).from(groups).where(owned(org, input.id));
+    if (!current || current.name === input.name) {
+      return current ?? missing;
     }
+  }
+  const other = 'id' in input ? sql`and id<>${input.id}` : sql``;
+  const duplicate = await rowsOf(
+    tx,
+    sql`select id from notification_groups where organisation_id=${org}
+ and lower(name)=lower(${input.name}) ${other}`,
+  );
+  if (duplicate.length) {
+    return 'duplicate' as const;
   }
 }
 async function changeGroup(tx: Transaction, actor: PeopleActor, input: Change) {
   const { organisationId: org } = actor;
-  const refused = await validateGroup(tx, org, input);
-  if (refused) {
-    return refused;
+  const result = await validateGroup(tx, org, input);
+  if (result) {
+    return result;
   }
   if ('ids' in input) {
     return saveGroup(tx, actor, input);
@@ -150,8 +154,14 @@ async function changeGroup(tx: Transaction, actor: PeopleActor, input: Change) {
   if (!group) {
     return missing;
   }
-  const action = rename ? 'notification_group.renamed' : 'notification_group.deleted';
-  await recordAudit(tx, actor, { action, targetId: group.id, details: { name: group.name } });
+  const targetId = group.id;
+  await recordAudit(
+    tx,
+    actor,
+    rename
+      ? { action: 'notification_group.renamed', targetId, details: {} }
+      : { action: 'notification_group.deleted', targetId, details: { name: group.name } },
+  );
   return group;
 }
 

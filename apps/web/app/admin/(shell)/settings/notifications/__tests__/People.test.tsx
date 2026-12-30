@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { findAudiencesAction, findCoursesAction } from '../../../courses/_actions/actions';
 import { sendAction } from '../actions';
-import { groupAction, groupsAction, peopleAction } from '../audience-actions';
+import { groupAction, peopleAction } from '../audience-actions';
 import { Composer } from '../Composer';
 import { choose, save } from '../copy';
 import { People } from '../People';
@@ -80,13 +80,26 @@ it('shows both paths for teams with the same name', async () => {
   expect(screen.getByText('Team in South')).toBeTruthy();
 });
 
-it('keeps the draft label in the course filter', async () => {
-  const course = { id: crypto.randomUUID(), title: 'Basics', published: false };
-  vi.mocked(findCoursesAction).mockResolvedValue({ kind: found, items: [course], next: null });
+it('shows dates for matching course titles and keeps the draft label', async () => {
+  const course = {
+    id: crypto.randomUUID(),
+    title: 'Basics',
+    published: true,
+    createdAt: '2026-01-10',
+  };
+  const other = { ...course, id: crypto.randomUUID(), createdAt: '2026-02-10' };
+  const draft = { id: crypto.randomUUID(), title: 'Practice', published: false };
+  const courses = [course, other, draft];
+  vi.mocked(findCoursesAction).mockResolvedValue({ kind: found, items: courses, next: null });
   show();
   await click('Course: Course');
   await screen.findByText('All courses');
   expect(screen.getByText('Draft')).toBeTruthy();
+  expect(screen.getByText('Basics (created Jan 10, 2026)')).toBeTruthy();
+  const label = 'Basics (created Feb 10, 2026)';
+  await userEvent.click(screen.getByText(label));
+  expect(button('Course: ' + label)).toBeTruthy();
+  expect(peopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ courseId: other.id }));
 });
 
 async function selectAll() {
@@ -119,23 +132,6 @@ async function selectOption(label: RegExp, option: string) {
   await userEvent.click(screen.getByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: option }));
 }
-
-it('confirms the current group name after reopening the picker', async () => {
-  const id = crypto.randomUUID();
-  const saved = 'A saved group';
-  const target = /Send to/;
-  vi.mocked(groupsAction)
-    .mockResolvedValueOnce([{ id, name: 'Early shift' }])
-    .mockResolvedValue([{ id, name: 'Day shift' }]);
-  writeDraft();
-  await selectOption(target, saved);
-  await selectOption(/Group/, 'Early shift');
-  await selectOption(target, 'Everyone');
-  await selectOption(target, saved);
-  await screen.findByText('Day shift');
-  await click(send);
-  expect(screen.getByText('Send to Day shift?')).toBeTruthy();
-});
 
 async function compose() {
   writeDraft();

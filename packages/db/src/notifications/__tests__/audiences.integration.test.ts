@@ -2,12 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import { policy, seedActor, seedSignedIn } from '../../__tests__/people.js';
-import {
-  openTestDb,
-  seedOrganisation,
-  seedUnit,
-  type OpenTestDb,
-} from '../../__tests__/test-db.js';
+import { openTestDb, seedOrganisation, seedUnit, type TestDb } from '../../__tests__/test-db.js';
 import {
   attempts,
   auditEvents,
@@ -26,8 +21,8 @@ import {
   sendDueNotifications,
 } from '../index.js';
 
-let db: OpenTestDb['db'];
-let close: OpenTestDb['close'];
+let db: TestDb;
+let close: () => Promise<void>;
 beforeAll(async () => {
   ({ db, close } = await openTestDb());
 });
@@ -106,7 +101,20 @@ it('keeps a deleted group snapshot and skips a person who left', async () => {
     .from(auditEvents)
     .where(eq(auditEvents.targetId, saved.id))
     .orderBy(auditEvents.createdAt);
-  expect(events.map((e) => e.details)).toEqual([{ name: crew }, { name: north }, { name: north }]);
+  expect(events.map((e) => e.details)).toEqual([{}, {}, { name: north }]);
+});
+
+it('skips the update and audit entry for an unchanged group name', async () => {
+  const { ids, group } = await setup();
+  const saved = requireRow(await group({ name: crew, ids }));
+  const version = async () => {
+    const query = sql`select xmin from notification_groups where id = ${saved.id}`;
+    return (await db.execute(query)).rows;
+  };
+  const before = await version();
+  expect(await group(saved)).toEqual(saved);
+  expect(await version()).toEqual(before);
+  expect(await db.$count(auditEvents, eq(auditEvents.targetId, saved.id))).toBe(1);
 });
 
 it('stops at 50 saved groups', async () => {
