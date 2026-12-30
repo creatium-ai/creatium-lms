@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
+import { useLessonFrame } from './look';
 import { MAYBE_LOST } from './midway';
 import {
   CONTINUE_HERE,
@@ -15,11 +16,12 @@ import {
   START_LABEL,
   type CoverNote,
 } from './package-copy';
+import { PackageCover } from './PackageCover';
 import { PackageStage } from './PackageStage';
 import { PackageWindow } from './PackageWindow';
 import type { PlayerProps } from './players';
 import { ProgressBar } from './ProgressBar';
-import { shareOf, type Playable } from './use-course';
+import { shareOf, type LivePlayable, type Playable } from './use-course';
 import { usePackage, type PackageCourse } from './use-package';
 import { CoverBox, Stage } from './Video.styles';
 import { useWords } from './words';
@@ -39,24 +41,58 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
   );
 }
 
-function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX.Element {
+interface CoverProps {
+  course: Playable;
+  play: PackageCourse;
+}
+
+interface CoverHere {
+  live: LivePlayable;
+  play: PackageCourse;
+  inPage: boolean;
+}
+
+/** What says how it counts, until it is done. */
+function Counts({ course }: { course: Playable }): JSX.Element | null {
   const say = useWords();
+  return course.state === 'completed' ? null : (
+    <Lines>
+      <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
+    </Lines>
+  );
+}
+
+function PlainCover({ course, label, play }: CoverProps & { label: string }): JSX.Element {
+  return (
+    <CoverBox>
+      <LessonMark course={course} />
+      <Button size="lg" startIcon={<PlayIcon />} loading={play.state.starting} onClick={play.begin}>
+        {label}
+      </Button>
+      <Counts course={course} />
+      {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
+    </CoverBox>
+  );
+}
+
+function Cover({ live, play, inPage }: CoverHere): JSX.Element {
+  const say = useWords();
+  const { course } = live;
   const { note, unsaved, problem, starting } = play.state;
+  const label = note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state]);
+  // A theme that shows lessons in a frame of its own has no pictures.
+  const hasPicture = useLessonFrame() === null && inPage;
   return (
     <Stage>
       {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
-      <CoverBox>
-        <LessonMark course={course} />
-        <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>
-          {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
-        </Button>
-        {course.state === 'completed' ? null : (
-          <Lines>
-            <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
-          </Lines>
-        )}
-        {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
-      </CoverBox>
+      {hasPicture ? (
+        <>
+          <PackageCover live={live} label={label} starting={starting} onPlay={play.begin} />
+          <Counts course={course} />
+        </>
+      ) : (
+        <PlainCover course={course} label={label} play={play} />
+      )}
       <div role="status">
         {problem === null ? null : <Notice tone="warning">{say(LAUNCH_PROBLEM[problem])}</Notice>}
       </div>
@@ -64,12 +100,17 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
   );
 }
 
+interface PackagePlayerProps extends PlayerProps {
+  /** Among the words of a page: it shows its course's picture there. */
+  inPage?: boolean;
+}
+
 /** A SCORM, cmi5 or outside tool course: a cover until the learner starts it, then its content. */
-export function PackagePlayer({ live }: PlayerProps): JSX.Element {
+export function PackagePlayer({ live, inPage = false }: PackagePlayerProps): JSX.Element {
   const play = usePackage(live);
   const { opening, run } = play.state;
   if (opening === null) {
-    return <Cover course={live.course} play={play} />;
+    return <Cover live={live} play={play} inPage={inPage} />;
   }
   const Open = opening.ownWindow ? PackageWindow : PackageStage;
   return <Open key={run} opening={opening} course={play} live={live} />;

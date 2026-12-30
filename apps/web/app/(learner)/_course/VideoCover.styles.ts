@@ -18,6 +18,14 @@ export const CoverFrame = styled('div')(({ theme }) => ({
   ...fitsScreen(theme.maker.space.md),
   ...frameCorner(theme),
   background: theme.maker.scale.ink['900'],
+  // Among words it is as round as their pictures, with its button in the corner, off any face.
+  '&[data-in-page]': {
+    borderRadius: 16,
+    '& > button': { zIndex: 1, placeItems: 'end', padding: 16 },
+    '& > button > span': { width: 52, height: 52 },
+    '& > div': { minHeight: 84, paddingBlock: '32px 16px', paddingInlineEnd: 88 },
+    '& > div > :last-child': { marginInlineStart: 0 },
+  },
   '&:has(button:focus-visible)': { outline: `3px solid ${FILL}`, outlineOffset: 3 },
 }));
 
@@ -100,6 +108,15 @@ export const Tag = styled('span')(({ theme }) => ({
     left: 10,
     padding: '3px 9px',
   },
+}));
+
+/** What the picture stands for, where nothing else around it says so. */
+export const CoverName = styled('b')(({ theme }) => ({
+  fontSize: 20,
+  fontWeight: 500,
+  lineHeight: 1.25,
+  overflowWrap: 'anywhere',
+  [theme.breakpoints.down('sm')]: { fontSize: 16 },
 }));
 
 /** Along the bottom of the picture: where it goes on, how far it is and how long it takes. */

@@ -93,6 +93,8 @@ export const Picture = styled('img')(({ theme }) => ({
   maxWidth: '100%',
   height: 'auto',
   marginInline: 'auto',
+  boxSizing: 'border-box',
+  border: `1px solid var(--line, ${theme.maker.border.default})`,
   borderRadius: CORNER,
   '&[data-size="small"]': { maxWidth: '40%' },
   '&[data-size="medium"]': { maxWidth: '70%' },

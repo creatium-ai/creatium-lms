@@ -57,6 +57,6 @@ export function PackedPage(props: PlayerProps): JSX.Element {
   return doc === null ? (
     <NotOpen what="page" failed={failed} again={again} />
   ) : (
-    <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} />} />
+    <Written live={live} doc={withPlace(doc)} packaged={<PackagePlayer {...props} inPage />} />
   );
 }
