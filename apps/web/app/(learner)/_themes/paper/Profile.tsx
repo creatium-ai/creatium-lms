@@ -1,7 +1,7 @@
 'use client';
 
 import { initialsOf } from '@open-lms/maker-ui';
-import type { JSX, KeyboardEvent } from 'react';
+import type { ComponentType, JSX, KeyboardEvent, ReactNode } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { LearnerPerson } from '../types';
 import { useAccount, useSelf } from '../_shared/account-context';
@@ -12,8 +12,14 @@ import ui from './ui.module.css';
 import { useNameButton } from '../_shared/use-name-button';
 import { useOwnName, type OwnName } from '../_shared/use-own-name';
 
+interface KnownProps {
+  own: OwnName;
+  email: string | null;
+  download?: ReactNode;
+}
+
 /** The name with its email, and a way to change it for whoever may. */
-function Known({ own, email }: { own: OwnName; email: string | null }): JSX.Element {
+function Known({ own, email, download = <DownloadMyData /> }: KnownProps): JSX.Element {
   const account = useAccount();
   const button = useNameButton(own.editing);
   if (own.editing) {
@@ -29,7 +35,7 @@ function Known({ own, email }: { own: OwnName; email: string | null }): JSX.Elem
         <h2>{own.name}</h2>
         {email === null ? null : <p className={styles.email}>{email}</p>}
         <NameDoubt own={own} />
-        <DownloadMyData />
+        {download}
       </div>
       {account?.canChangeName ? (
         <button
@@ -46,7 +52,11 @@ function Known({ own, email }: { own: OwnName; email: string | null }): JSX.Elem
   );
 }
 
-function Card({ person }: { person: LearnerPerson }): JSX.Element {
+interface ProfileSlots {
+  Details?: ComponentType<{ name: string; email?: string; editing: boolean; children: ReactNode }>;
+}
+
+function Card({ person, Details }: ProfileSlots & { person: LearnerPerson }): JSX.Element {
   const email = useAccount()?.email;
   const own = useOwnName(person.name, email);
   const onKeyDown = ({ key }: KeyboardEvent): void => {
@@ -54,7 +64,8 @@ function Card({ person }: { person: LearnerPerson }): JSX.Element {
       own.cancel();
     }
   };
-  return (
+  const address = email === own.name ? undefined : email;
+  const content = (
     <section
       className={styles.card}
       aria-label="Your profile"
@@ -65,14 +76,21 @@ function Card({ person }: { person: LearnerPerson }): JSX.Element {
         {initialsOf(own.name)}
       </span>
       {/* Someone without a name goes by their email, which then shows once. */}
-      <Known own={own} email={email === undefined || email === own.name ? null : email} />
+      <Known own={own} email={address ?? null} download={Details ? null : undefined} />
       <VisuallyHidden role="status">{own.said}</VisuallyHidden>
     </section>
+  );
+  return Details ? (
+    <Details name={own.name} email={address} editing={own.editing}>
+      {content}
+    </Details>
+  ) : (
+    content
   );
 }
 
 /** Who is signed in, as the frame knows them. */
-export function Profile(): JSX.Element | null {
+export function Profile(slots: ProfileSlots): JSX.Element | null {
   const person = useSelf();
-  return person === null ? null : <Card person={person} />;
+  return person === null ? null : <Card person={person} {...slots} />;
 }

@@ -1,7 +1,10 @@
-import { useRef, type JSX } from 'react';
+import { createContext, useContext, useEffect, useRef, type JSX } from 'react';
 import type { Connections } from '../../_connections/use-connections';
 import { LookAgain } from './LookAgain';
 import { useLook } from './look';
+
+/** Optional slot for a count outside the list, including changes since the page opened. */
+export const ConnectedCount = createContext<((count: number) => void) | null>(null);
 
 interface ConnectorNewsProps {
   connections: Connections;
@@ -14,6 +17,10 @@ export function ConnectorNews({ connections, news }: ConnectorNewsProps): JSX.El
   const { settings: styles } = useLook();
   const { failure, done, busy, unsure, lookAgain } = connections;
   const box = useRef<HTMLDivElement>(null);
+  const report = useContext(ConnectedCount);
+  useEffect(() => {
+    report?.(connections.items.filter(({ connected }) => connected).length);
+  }, [connections.items, report]);
   const again = async (): Promise<void> => {
     if (await lookAgain()) {
       // The button is gone then, and the focus was on it.
