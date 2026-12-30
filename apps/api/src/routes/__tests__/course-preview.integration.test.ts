@@ -12,6 +12,7 @@ import {
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  FILE_ITEM,
   hideItem,
   PAGE_ITEM,
   pageDoc,
@@ -19,6 +20,7 @@ import {
   seedCourse,
   type seedInModules,
   seedItem,
+  seedLessonFile,
   seedLtiTool,
   seedModule,
   seedPage,
@@ -77,6 +79,8 @@ const pageItem = async (): Promise<NewItem> => {
 
 // Every kind is named here: a new one fails this file until someone says what the preview does.
 // This server plays no packages. One that does is in scorm/preview.
+const fileItem = async () => ({ ...FILE_ITEM, fileId: await seedLessonFile(w.db, w.org) });
+
 const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }> = {
   link: { answer: 200, item: async () => LINK },
   page: { answer: 200, item: pageItem },
@@ -86,6 +90,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   lti: { answer: 409, item: async () => toolItem((await seedLtiTool(w.db, w.org)).id) },
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
+  file: { answer: 409, item: fileItem },
 };
 
 describe('the outline of a course in the preview', () => {
@@ -146,10 +151,12 @@ describe('a lesson in the preview', () => {
     const { courseId, items } = await draftOf([await item()]);
     const before = await everyRow(w);
 
-    await outline(courseId);
+    const seen = await outline(courseId);
     const res = await open(courseId, items[0]);
 
     expect(changedIn(before, await everyRow(w))).toEqual([]);
+    expect(seen.status).toBe(200);
+    expect(MyOutline.parse(seen.body).modules[0].items).toMatchObject([{ id: items[0], kind }]);
     expect(res.status).toBe(answer);
     if (answer === 200) {
       const opened = ItemLaunchResponse.parse(res.body);

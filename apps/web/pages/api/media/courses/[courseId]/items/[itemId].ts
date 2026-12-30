@@ -8,6 +8,8 @@ const one = (value: string | string[] | undefined): string =>
   typeof value === 'string' ? value : '';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
-  const { courseId, itemId } = req.query;
-  await answerLesson(req, res, { courseId: one(courseId), itemId: one(itemId) });
+  const { courseId, itemId, file } = req.query;
+  const at = { courseId: one(courseId), itemId: one(itemId) };
+  // Two of them, or an empty one, is not the same as none: that is refused.
+  await answerLesson(req, res, file === undefined ? at : { ...at, file: one(file) });
 }

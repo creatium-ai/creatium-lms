@@ -8,8 +8,10 @@ import * as C from './copy';
 import { Row, SavedKey, Stack } from './styles';
 import type { ProviderForm } from './useProviderForm';
 
-const errorOf = ({ answer }: ProviderForm, field: AiField): string | undefined =>
-  answer?.kind === 'invalid' && answer.fields.includes(field) ? C.FIELD_ERRORS[field] : undefined;
+const errorOf = ({ answer, shown }: ProviderForm, field: AiField): string | undefined =>
+  answer?.kind === 'invalid' && answer.fields.includes(field)
+    ? C.fieldError(field, shown.provider, answer.feedback)
+    : undefined;
 
 function KeyField({ form }: { form: ProviderForm }): JSX.Element {
   const { shown, values } = form;
@@ -54,7 +56,7 @@ export function SavedKeyRow({
           <span>{C.LOST_KEY}</span>
         ) : (
           <span>
-            Changed <LocalDate iso={key.changedAt} /> {C.changedByText(key)}
+            Changed <LocalDate iso={key.changedAt} dayFirst /> {C.changedByText(key)}
           </span>
         )}
       </SavedKey>

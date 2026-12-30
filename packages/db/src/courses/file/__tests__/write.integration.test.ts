@@ -4,16 +4,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { storedModules } from '../../../__tests__/module-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
-import { PART } from '../../../__tests__/video-seeds.js';
 import { companyStorageBytes } from '../../../company-storage.js';
 import * as schema from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { packageLeftoversOf } from '../../package-leftovers.js';
-import { type CourseFromFile, type NewVideoFile } from '../new-course.js';
+import { type CourseFromFile } from '../new-course.js';
 import { expectFiles } from '../new-files.js';
 import { fromFileId } from '../once.js';
 import { addCourseFromFile } from '../write.js';
-import { bareCourse, scormRow, wholeCourse } from './new-course.js';
+import { bareCourse, playing, scormRow, videoFile, wholeCourse } from './new-course.js';
 
 const { auditEvents, coursePictures, courses, lessonPages, lessonPictures } = schema;
 const { organisations, packageLeftovers, scormPackageFiles, scormPackages } = schema;
@@ -50,22 +49,6 @@ async function expectNothingMade() {
   }
 }
 
-const video = (): NewVideoFile => {
-  const id = randomUUID();
-  return {
-    ...{
-      id,
-      storageKey: `videos/${org}/${id}`,
-      fileName: 'video.mp4',
-      byteSize: 50,
-      partSize: PART,
-    },
-    ...{ contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 7 },
-    completionPercent: 80,
-    captions: [{ language: 'en', vtt: 'WEBVTT\n' }],
-  };
-};
-
 describe('a course from a file', () => {
   it('is a draft with its modules, lessons, page, pictures and package', async () => {
     const files = place();
@@ -76,6 +59,11 @@ describe('a course from a file', () => {
       status: 'made',
       course: { id: made.id, published: false, hasModules: true, coverVersion: made.cover?.id },
     });
+    const [book] = await t.db
+      .select()
+      .from(lessonPages)
+      .where(eq(lessonPages.id, made.pages[0].id));
+    expect(book).toMatchObject(await made.pages[0].read());
     const modules = await storedModules.modulesOf(t.db, made.id);
     expect(modules.map(({ title }) => title)).toEqual(['First steps', 'Nothing yet']);
     const items = await storedModules.itemsOf(t.db, made.id);
@@ -112,9 +100,9 @@ describe('a course from a file', () => {
   });
 
   it('plays its uploaded video, with captions', async () => {
-    const file = video();
+    const file = videoFile(org);
     await expectFiles(t.db, org, [file.storageKey]);
-    const made = bareCourse({ video: file, bytes: 57 });
+    const made = bareCourse({ content: playing(file), videos: [file], bytes: 57 });
     const result = await add(made);
     expect(result).toMatchObject({
       course: {
@@ -126,6 +114,35 @@ describe('a course from a file', () => {
     expect(row).toMatchObject({ courseId: made.id, state: 'ready' });
     expect(await t.db.$count(videoCaptions, eq(videoCaptions.videoId, file.id))).toBe(1);
     expect(await usedBytes()).toBe(57);
+  });
+
+  it('has a video once that two lessons play, each with a share to watch of its own', async () => {
+    const [shared, other] = [videoFile(org), videoFile(org)];
+    await expectFiles(t.db, org, [shared.storageKey, other.storageKey]);
+    const lesson = (file: typeof shared, percent: number) => ({
+      ...{ id: randomUUID(), title: 'Watch this', description: null },
+      content: playing(file, percent),
+    });
+    const items = [lesson(shared, 80), lesson(other, 90), lesson(shared, 60)];
+    const modules = [{ title: 'Films', items }];
+    const made = bareCourse({ modules, videos: [shared, other], bytes: 114 });
+    expect(await add(made)).toMatchObject({
+      status: 'made',
+      course: { kind: null, videoId: null },
+    });
+    const lesson1 = { kind: 'video', contentUrl: null, durationSeconds: 7 };
+    expect(await storedModules.itemsOf(t.db, made.id)).toMatchObject([
+      { ...lesson1, videoId: shared.id, completionPercent: 80 },
+      { ...lesson1, videoId: other.id, completionPercent: 90 },
+      { ...lesson1, videoId: shared.id, completionPercent: 60 },
+    ]);
+    const rows = await t.db.select().from(videos).where(eq(videos.organisationId, org));
+    expect(rows.map(({ courseId, state }) => [courseId, state])).toEqual([
+      [made.id, 'ready'],
+      [made.id, 'ready'],
+    ]);
+    expect(await usedBytes()).toBe(114);
+    expect(await noted()).toBe(0);
   });
 
   it('is made once under one id: again it is the same, however it was changed since', async () => {
@@ -167,7 +184,7 @@ describe('nothing is made', () => {
   const later = (hours: number) =>
     t.db
       .update(packageLeftovers)
-      .set({ removedAt: sql`now() - make_interval(hours => ${hours})` })
+      .set({ removedAt: sql`now() - ${hours} * interval '1 hour'` })
       .where(eq(packageLeftovers.organisationId, org));
 
   it('when storing the files took so long that they may be swept away', async () => {
@@ -226,9 +243,9 @@ describe('files that are being stored', () => {
   });
 
   it('are left alone for good when a video plays them', async () => {
-    const file = video();
+    const file = videoFile(org);
     await expectFiles(t.db, org, [file.storageKey]);
-    await add(bareCourse({ video: file, bytes: 57 }));
+    await add(bareCourse({ content: playing(file), videos: [file], bytes: 57 }));
     await expectFiles(t.db, org, [file.storageKey]);
     await now();
     expect(await swept()).toEqual([]);

@@ -1,3 +1,4 @@
+import { pageOf } from './chrome/page.mjs';
 import { setTimeout } from 'node:timers';
 
 // Quit asks every window at once. Their answers arrive within this time of the first one.
@@ -40,7 +41,6 @@ export function guardUnloads(app, dialog) {
   let quitting = false;
   const question = oneQuestion(dialog);
   let stayed = false;
-
   app.on('before-quit', (event) => {
     if (question.isOpen()) {
       event.preventDefault();
@@ -49,7 +49,6 @@ export function guardUnloads(app, dialog) {
     quitting = true;
     stayed = false;
   });
-
   // One Stay answers for every window of that quit.
   function cancelQuit() {
     quitting = false;
@@ -60,8 +59,8 @@ export function guardUnloads(app, dialog) {
   }
 
   function watch(win) {
-    win.webContents.on('did-create-window', watch);
-    win.webContents.on('will-prevent-unload', (event) => {
+    pageOf(win).on('did-create-window', watch);
+    pageOf(win).on('will-prevent-unload', (event) => {
       if (stayed) {
         return;
       }
@@ -74,6 +73,5 @@ export function guardUnloads(app, dialog) {
       }
     });
   }
-
   return { watch, isQuitting: () => quitting };
 }

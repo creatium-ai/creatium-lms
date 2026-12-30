@@ -9,7 +9,11 @@ import type { MenuState } from './useMenu';
 import { MoreIcon } from '../../../icons';
 
 const NEAR = 4;
-const away = (distance: number) => [{ name: 'offset', options: { offset: [0, distance] } }];
+const placed = (distance: number) => [
+  { name: 'offset', options: { offset: [0, distance] } },
+  // Where it fits on neither side it moves over its trigger, so no item is past the edge.
+  { name: 'preventOverflow', options: { padding: 8, altAxis: true } },
+];
 
 function triggerProps(menu: MenuState, disabled?: boolean): MenuTriggerProps {
   return {
@@ -43,6 +47,7 @@ function MoreTrigger({ label, ...props }: MenuTriggerProps & { label: string }):
 export function Menu({
   label,
   items,
+  linkComponent = 'a',
   renderTrigger,
   header,
   placement,
@@ -60,7 +65,7 @@ export function Menu({
         open={menu.open}
         anchorEl={() => menu.trigger.current as HTMLElement}
         placement={placement ?? 'bottom-end'}
-        modifiers={away(distance)}
+        modifiers={placed(distance)}
       >
         <MenuPaper ref={menu.paper}>
           {header ? (
@@ -69,7 +74,7 @@ export function Menu({
               {header.caption ? <small>{header.caption}</small> : null}
             </MenuHeader>
           ) : null}
-          <MenuItems items={items} menu={menu} />
+          <MenuItems items={items} menu={menu} linkComponent={linkComponent} />
         </MenuPaper>
       </MenuPopper>
     </>

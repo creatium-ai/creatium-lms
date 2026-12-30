@@ -7,10 +7,12 @@ import {
   captionsAddress,
   confirmFinished,
   launchItem,
+  launchPractice,
   mediaAddress,
   readItemPage,
   readOutline,
   renewPlayback,
+  sendLaunchResult,
   sendProgress,
 } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
@@ -27,14 +29,19 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Whether a learner can use the regular launch while lesson words are unavailable. */
+  startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
+  /** Opens a coach or a roleplay. */
+  launchPractice: typeof launchPractice;
+  sendLaunchResult: typeof sendLaunchResult;
   /** The uploaded video itself. */
   mediaAddress: typeof mediaAddress;
   captionsAddress(playback: Playback, language: CaptionLanguage): string;
   /** A frame of the uploaded video, before anything plays. */
-  stillAddress(id: string): string;
+  stillAddress(at: string): string;
   coverOf: typeof coverOf;
   /** A picture in the words of a lesson. */
   pictureAddress(at: string, pictureId: string): string;
@@ -65,12 +72,15 @@ export const LEARNER_CALLS: LessonCalls = {
   readOutline,
   launchItem,
   readItemPage,
+  startWithoutPage: true,
   confirmFinished,
   sendProgress,
   renewPlayback,
+  launchPractice,
+  sendLaunchResult,
   mediaAddress,
   captionsAddress: ({ videoId }, language) => captionsAddress(videoId, language),
-  stillAddress: (id) => `/learner-api/media/courses/${encodeURIComponent(id)}/preview`,
+  stillAddress: (at) => `/learner-api/media/courses/${at}/preview`,
   coverOf,
   pictureAddress: (at, pictureId) => `/learner-api/me/courses/${at}/pictures/${pictureId}`,
   openAddress: (at) => `/learner-api/me/courses/${at}/open`,

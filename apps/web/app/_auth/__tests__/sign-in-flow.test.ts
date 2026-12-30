@@ -296,7 +296,8 @@ describe('signing in', () => {
 
   it('passes the chosen provider on to Keycloak, but no email from an address', () => {
     const { url } = begin('?email=ada%40example.test&provider=school');
-    expect(url.href).not.toContain('ada');
+    // The random codes in the address can spell a name, but never an @.
+    expect(url.href).not.toMatch(/ada(@|%(25)*40)/);
     expect(url.searchParams.get('kc_idp_hint')).toBe('school');
   });
 

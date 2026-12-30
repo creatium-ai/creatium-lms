@@ -6,6 +6,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
+import { CoursesPage } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -73,6 +74,52 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expect(page.getByLabel('Company name')).toHaveValue('North School');
 });
 
+test('an unnamed install can preview a website on a phone and save it with Continue', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('new-admin');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/admin/setup');
+  const address = page.getByRole('textbox', { name: 'Company website' });
+  const read = page.getByRole('button', { name: 'Get my brand' });
+  await expect(address).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  const field = await address.boundingBox();
+  expect((await read.boundingBox())!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
+  await address.fill('sample.example');
+  const logo = page.getByText('Logo', { exact: true });
+  await expect(logo).toBeVisible();
+  const before = await logo.boundingBox();
+  await address.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Logo and colors added' })).toBeVisible();
+  await expect(address).toHaveValue('sample.example');
+  await expect(read).toBeVisible();
+  expect(await logo.boundingBox()).toEqual(before);
+  await expect(page.getByRole('button', { name: 'Change logo' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await press(page, 'Continue', 'Start with a course');
+  await page.goto('/admin/brand');
+  await expect(page.getByRole('button', { name: 'Main color, #B84B21' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
+});
+
+test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
+  await signInAs('new-admin');
+  await page.goto('/admin/setup?step=content');
+  await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('They also get the course “A short welcome”.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Emails' }).fill('jo@example.org');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(READ_MS);
+  await page.getByRole('button', { name: 'Send invites' }).click();
+  await expect(page.getByText('Invite sent')).toBeVisible();
+  await press(page, 'Continue', 'Your LMS is ready');
+  await page.getByRole('link', { name: 'Open the sample course' }).click();
+  await new CoursesPage(page).openTab('People');
+  await expect(page.getByRole('main')).toContainText('jo@example.org');
+});
+
 test('every step can be skipped with the keyboard', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup');
@@ -124,7 +171,7 @@ test('a company without email can set it up on the way, or skip it', async ({
   await page.getByLabel('Email address', { exact: true }).fill('courses@example.org');
   await page.getByLabel('App password', { exact: true }).fill('only for the mock');
   await page.getByRole('button', { name: 'Send me a test email' }).click();
-  await expect(page.getByRole('status')).toContainText('Test email sent');
+  await expect(page.getByRole('status').filter({ hasText: 'Test email sent' })).toBeVisible();
   await press(page, 'Continue', 'Invite your team');
   await expect(page.getByText('They get an email with a link to join.')).toBeVisible();
 });

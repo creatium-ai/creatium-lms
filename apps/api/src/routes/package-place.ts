@@ -74,7 +74,8 @@ export async function askPlace(db: Database, actor: AuditActor, place: Place): P
   return { ...place, deletionSeen };
 }
 
-async function assertPlace(
+/** For an upload over several requests, which the deletion of its course ends. */
+export async function assertPlace(
   db: Database,
   organisationId: string,
   { courseId, target }: Place,

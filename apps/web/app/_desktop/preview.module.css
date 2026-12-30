@@ -1,0 +1,80 @@
+.preview {
+  display: grid;
+  gap: 0.95em;
+  padding: 5%;
+  font-size: 3.08cqw;
+  line-height: 1.4;
+  color: #5b605e;
+  pointer-events: none;
+  user-select: none;
+}
+.heading,
+.lesson,
+.reminder {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.heading {
+  min-height: 3.45em;
+  justify-content: space-between;
+  padding-right: 0.65em;
+  min-width: 0;
+}
+.heading > div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.heading strong {
+  display: block;
+  font-size: 1.65em;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  color: #10515a;
+}
+.heading svg {
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+  color: #10515a;
+}
+.lesson {
+  margin-top: 0.3em;
+  padding: 0 0.82em;
+  height: 4.18em;
+  box-sizing: border-box;
+  background: white;
+  border: 1px solid #e4ded2;
+  border-radius: 1.1em;
+}
+.lesson > svg {
+  width: 2.73em;
+  height: 2.73em;
+  box-sizing: border-box;
+  padding: 0.7em;
+  border-radius: 0.65em;
+  background: #edf3f2;
+  color: #1a1d1c;
+}
+.title {
+  display: block;
+  color: #1a1d1c;
+  font-size: 1.1em;
+}
+.reminder {
+  margin-left: auto;
+  color: #10515a;
+  font-weight: 500;
+}
+.reminder svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.resume {
+  background: #10515a;
+  color: white;
+  border-radius: 0.6em;
+  padding: 0.5em 0.9em;
+  font-size: 0.9em;
+}

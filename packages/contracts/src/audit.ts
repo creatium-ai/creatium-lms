@@ -13,6 +13,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'group_role_mapping',
   'scim_token',
   'course',
+  'lesson_file',
   'library_item',
   'lti_tool',
   'lti_platform_key',
@@ -20,6 +21,8 @@ export const AUDIT_SUBJECT_TYPES = [
   'skill',
   'unit',
   'job_role',
+  'notification',
+  'own_field',
   'connector',
   'connector_app',
   'ai_provider',
@@ -110,7 +113,8 @@ export type AuditExportQuery = z.infer<typeof AuditExportQuery>;
 
 /**
  * Who did it, or what it was done to, named as it is today. `deleted`: no such row any more, so a
- * course, a learning path, a unit or a group has the name it was deleted with, and the rest none.
+ * course, a learning path, a unit, a group or a field of the company's own has the name it was
+ * deleted with, and the rest none.
  * `unknown`: a kind of party this version cannot look up.
  */
 export const AuditParty = z.object({
@@ -133,8 +137,8 @@ export const AuditEvent = z.object({
   within: AuditParty.optional(),
   /**
    * Names of changed fields, a role, a status, a kind or a file type, ids of things, and counts as
-   * text. A mapping over the whole organisation has `organisation` as its unit. Only the deletion of
-   * a course, a learning path, a unit or a group keeps a name.
+   * text. A mapping over the whole organisation has `organisation` as its unit. Some deletions keep a name.
+   * Notification changes keep the title.
    */
   details: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
   requestId: z.string().nullable(),

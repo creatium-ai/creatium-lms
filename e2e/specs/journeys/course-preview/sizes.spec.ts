@@ -1,4 +1,5 @@
 // The preview at every size, and in each look that a company can give its learners.
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { changeElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
@@ -13,6 +14,25 @@ import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 const PREVIEW = `/courses/${COURSES.divided}/preview`;
 const LOCKED = `${PREVIEW}/items/${LAB_ID}`;
 const NOTHING_SAVED = 'Preview. Nothing is saved.';
+// The page of a course in Studio. The other looks give it more.
+const NARROWEST = 720;
+
+/** The frame of a look centers its pages: one that says no width gets as narrow as its words. */
+async function expectFullWidth({ main }: LearnerModulesPage): Promise<void> {
+  const parts = [main, main.locator(':scope > *').first(), main.locator(':scope > *').last()];
+  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+  const [room, note, course] = boxes.map((box) => box!.width);
+  expect(course, 'width of the course').toBeGreaterThanOrEqual(Math.min(room, NARROWEST) - 1);
+  expect(Math.abs(note - course), `note ${note} px, course ${course} px`).toBeLessThanOrEqual(1);
+}
+
+/** Side by side, and not one a little higher than the other. */
+async function expectLevel(page: Page, ...parts: Locator[]): Promise<void> {
+  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+  const middles = boxes.map((box) => box!.y + box!.height / 2);
+  const apart = Math.max(...middles) - Math.min(...middles);
+  expect(apart, `${middles.join(', ')} at ${page.viewportSize()?.width} px`).toBeLessThanOrEqual(1);
+}
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -32,7 +52,14 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
     const anyway = learner.button('Open it anyway');
 
     await learner.open(PREVIEW);
-    await atEverySize(page, () => expect(note).toBeVisible());
+    await atEverySize(page, async () => {
+      await expect(note).toBeVisible();
+      await expectFullWidth(learner);
+    });
+    for (const width of [768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectLevel(page, note, learner.link('Back to the course'));
+    }
     await learner.open(LOCKED);
     await atEverySize(page, async () => {
       await expect(note).toBeVisible();
@@ -48,3 +75,19 @@ for (const look of ['studio', 'paper', 'atlas'] as const) {
     }
   });
 }
+
+test('the buttons of a course stay in one row beside its picture', async ({ page, signInAs }) => {
+  await signInAs('author');
+  await page.goto(`/admin/courses/${COURSES.divided}`);
+  const main = page.getByRole('main');
+  const look = main.getByRole('link', { name: 'See it as a learner' });
+  await expect(look).toBeVisible();
+  for (const [width, height] of [
+    [844, 390],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const next = main.getByRole('button', { name: 'Next: review' });
+    await expectLevel(page, next, look, main.getByRole('button', { name: /^More: / }));
+  }
+});

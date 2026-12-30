@@ -5,12 +5,29 @@ import type { Step } from './steps';
 const CHOICES = {
   name: 'company name',
   logo: 'logo',
+  icon: 'tab icon',
   look: 'color',
   background: 'picture',
 } as const;
 type Choices = readonly (keyof typeof CHOICES)[];
 const LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
 const naming = (choices: Choices): string => LIST.format(choices.map((choice) => CHOICES[choice]));
+
+function lostPictures(pictures: Choices): string {
+  const others = pictures.filter((kind) => kind !== 'icon');
+  const messages = [];
+  if (pictures.includes('icon')) {
+    messages.push('Your tab icon was too large to keep in this tab. Read your website again.');
+  }
+  if (others.length) {
+    messages.push(
+      others.length === 1
+        ? `Your ${naming(others)} was too large to keep in this tab. Choose it again.`
+        : `Your ${naming(others)} were too large to keep in this tab. Choose them again.`,
+    );
+  }
+  return messages.join(' ');
+}
 
 export const COPY = {
   title: 'Set up your LMS',
@@ -58,10 +75,7 @@ export const BRAND = {
   ofPicture: 'the learner home picture',
   failed: 'The name could not be saved. Try again.',
   changed: 'Someone else changed the name. Reload this page and try again.',
-  lost: (pictures: Choices) =>
-    pictures.length === 1
-      ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`
-      : `Your ${naming(pictures)} were too large to keep in this tab. Choose them again.`,
+  lost: lostPictures,
   skipKeeps: (choices: Choices) =>
     choices.length === 1
       ? `If you skip, your ${naming(choices)} stays in this tab, and you can save it on the last page.`
@@ -91,6 +105,8 @@ export const PEOPLE = {
   title: 'Invite your team',
   lead: 'They get an email with a link to join.',
   noMail: 'You get a link to copy for each person.',
+  course: (title: string) => `They also get the course “${title}”.`,
+  forGood: 'Once someone has it, you can unpublish it but not delete it.',
   field: 'Emails',
   hint: 'Separate emails with commas.',
   example: 'noah@company.com, priya@company.com',
@@ -101,6 +117,18 @@ export const PEOPLE = {
   refused: 'Your account may not invite people. Press Skip to go on.',
   unclear:
     'We did not get a clear answer from the server, so some invites may have been created. Look in People before you try again.',
+} as const;
+
+const NAMED = 3;
+const named = (emails: readonly string[]): string => {
+  const more = emails.length - NAMED;
+  return emails.slice(0, NAMED).join(', ') + (more > 0 ? ` and ${more} more` : '');
+};
+export const COURSE = {
+  left: (emails: readonly string[]) => `Without a course yet: ${named(emails)}`,
+  enroll: 'Enroll people',
+  draft: 'The people you invited get the course once it is published.',
+  publish: 'Publish the course',
 } as const;
 
 export const READY = {

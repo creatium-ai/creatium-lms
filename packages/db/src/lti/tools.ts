@@ -6,6 +6,7 @@ import { recordAudit, type Transaction } from '../audit.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
@@ -21,6 +22,7 @@ export type LtiToolValues = Pick<
   | 'jwksUrl'
   | 'publicJwk'
   | 'targetLinkUri'
+  | 'deepLinkUrl'
   | 'custom'
   | 'allowedFields'
 >;
@@ -32,6 +34,7 @@ const FIELDS: readonly LtiToolField[] = [
   'jwksUrl',
   'publicJwk',
   'targetLinkUri',
+  'deepLinkUrl',
   'custom',
   'allowedFields',
 ];
@@ -95,25 +98,6 @@ export async function findLtiToolByClientId(
   return tool;
 }
 
-export function createLtiTool(
-  db: Database,
-  actor: PeopleActor,
-  policy: PeoplePolicy,
-  values: LtiToolValues,
-): Promise<LtiToolRow | undefined> {
-  return db.transaction(async (tx) => {
-    if (!(await openScene(tx, actor, policy))) {
-      return undefined;
-    }
-    const [tool] = await tx
-      .insert(ltiTools)
-      .values({ ...values, organisationId: actor.organisationId })
-      .returning();
-    await recordAudit(tx, actor, { action: 'lti_tool.registered', targetId: tool.id, details: {} });
-    return tool;
-  });
-}
-
 function changedFields(before: LtiToolRow, changes: Partial<LtiToolValues>): LtiToolField[] {
   return FIELDS.filter(
     (field) => field in changes && !isDeepStrictEqual(changes[field], before[field]),
@@ -153,25 +137,33 @@ export function changeLtiTool(
     if (!before) {
       return { status: 'not_found' };
     }
-    const clash = changedMeanwhile(before, changes.allowedFields, was);
+    const clash = changedMeanwhile(before, changes, was);
     if (clash) {
       return clash;
     }
-    const changed = changedFields(before, changes);
-    if (changed.length === 0) {
-      return { status: 'changed', tool: before };
-    }
-    const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
-    if (changed.some((field) => KEY_FIELDS.includes(field))) {
-      await dropTokens(tx, id);
-    }
-    await recordAudit(tx, actor, {
-      action: 'lti_tool.changed',
-      targetId: id,
-      details: { changed },
-    });
-    return { status: 'changed', tool };
+    requireSeen('name', changes.name, before.name);
+    return { status: 'changed', tool: await writeTool(tx, actor, before, changes) };
   });
+}
+
+/** Writes what differs from the tool as it is held. The caller has locked its row. */
+async function writeTool(
+  tx: Transaction,
+  actor: PeopleActor,
+  before: LtiToolRow,
+  changes: Partial<LtiToolValues>,
+): Promise<LtiToolRow> {
+  const { id } = before;
+  const changed = changedFields(before, changes);
+  if (changed.length === 0) {
+    return before;
+  }
+  const [tool] = await tx.update(ltiTools).set(changes).where(eq(ltiTools.id, id)).returning();
+  if (changed.some((field) => KEY_FIELDS.includes(field))) {
+    await dropTokens(tx, id);
+  }
+  await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: id, details: { changed } });
+  return tool;
 }
 
 /** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */

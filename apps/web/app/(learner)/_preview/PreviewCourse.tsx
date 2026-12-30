@@ -9,10 +9,10 @@ import { previewCalls } from './calls';
 import { PreviewNote } from './PreviewNote';
 import { usePreviewProgress } from './room';
 
-const Root = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: theme.maker.space.md,
+/** As wide as the course under it, which stands in the frame of its theme like a learner's. */
+const Above = styled('div')(({ theme }) => ({
+  width: 'min(100%, var(--course-width, 1200px))',
+  marginBottom: theme.maker.space.md,
 }));
 
 interface PreviewCourseProps {
@@ -31,9 +31,11 @@ export function PreviewCourse({ outline, about, screen: Screen }: PreviewCourseP
     [progress, outline, about, courseId],
   );
   return (
-    <Root>
-      <PreviewNote courseId={courseId} />
+    <>
+      <Above>
+        <PreviewNote courseId={courseId} />
+      </Above>
       <Screen course={course} />
-    </Root>
+    </>
   );
 }

@@ -16,6 +16,7 @@ import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
 import { useIsOnLight } from '../../_brand/logo-ground';
+import { useSquareMark } from '../../_brand/tab-logo';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
@@ -97,8 +98,9 @@ function closeDrawerAround(event: MouseEvent<HTMLElement>): void {
     ?.click();
 }
 
-function Lockup({ logo }: { logo: string | null }): JSX.Element {
-  const isOnLight = useIsOnLight(logo);
+function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'icon'>): JSX.Element {
+  const own = useSquareMark(logo, icon);
+  const isOnLight = useIsOnLight(own);
   return (
     <ShellLockup
       href={ADMIN_HOME}
@@ -106,10 +108,10 @@ function Lockup({ logo }: { logo: string | null }): JSX.Element {
       word=""
       isOnLight={isOnLight}
       mark={
-        logo === null ? (
+        own === null ? (
           <img src={(logoMark as StaticImageData).src} alt="" />
         ) : (
-          <img src={logo} alt="" style={OWN_LOGO} />
+          <img src={own} alt="" style={OWN_LOGO} />
         )
       }
       linkComponent={ShellLink}
@@ -122,9 +124,9 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
+  /** Its tab icon, in the menu when the logo is too wide for the square there. */
+  icon?: string | null;
   look?: BrandLook | null;
-  /** The same versioned picture as on learner pages. */
-  background?: string | null;
   /** The install's name or logo, for a page that has no menu. */
   brand?: EntryBrand | null;
   /** The way to connect an assistant, once it is known. */
@@ -132,16 +134,9 @@ export interface AdminShellProps {
   children: ReactNode;
 }
 
-function shellGround({ look, background }: AdminShellProps) {
-  if (!hasCompanyLook(look ?? null)) {
-    return { ground: makerGround.src };
-  }
-  return {
-    ground: background ?? makerGround.src,
-    'data-company-look': true,
-    'data-company-photo': background ? true : undefined,
-  };
-}
+/** Marks the page for a company with colors of its own. */
+const companyLook = (look: AdminShellProps['look']): true | undefined =>
+  hasCompanyLook(look ?? null) || undefined;
 
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
 export function AdminShell(props: AdminShellProps): JSX.Element {
@@ -158,7 +153,7 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       nav={data.groups.map(toNavGroup)}
       activeKey={activeKey}
       linkComponent={ShellLink}
-      brand={<Lockup logo={logo} />}
+      brand={<Lockup logo={logo} icon={props.icon} />}
       phoneTitle={section ?? ADMIN_BAR_NAME}
       account={<AccountMenu person={person} signOutPath={signOutPath} connect={connect} />}
       accountPlacement="rail"
@@ -169,7 +164,8 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       phoneTabs={PHONE_TABS}
       chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
-      {...shellGround(props)}
+      ground={makerGround.src}
+      data-company-look={companyLook(props.look)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
       <CoverLight look={props.look ?? null} />

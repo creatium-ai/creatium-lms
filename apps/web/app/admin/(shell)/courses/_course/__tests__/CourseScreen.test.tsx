@@ -68,6 +68,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('confirms a live save when the new course is already published', () => {
+    show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
+    expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
+    expect(screen.queryByText(/saved as a draft/)).toBeNull();
+  });
+
   it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
     show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
     openTab(tabName);
@@ -77,6 +83,7 @@ describe('one course', () => {
     const menu = openMore();
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Copy course',
+      'Download course',
       'Unpublish',
       'Audit log',
       'Delete course',
@@ -102,13 +109,13 @@ describe('one course', () => {
     expect(look()).toBeNull();
   });
 
-  it('offers only copy and delete for a draft without a tool or audit access', () => {
+  it('offers copy, download and delete for a draft without a tool or audit access', () => {
     show({ view: { kind: 'course', course: aCourse({ published: false }) }, abilities: AUTHOR });
     expect(
       openMore()
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Copy course', 'Delete course']);
+    ).toEqual(['Copy course', 'Download course', 'Delete course']);
   });
 
   it('omits More without rights, including when tools have been loaded', () => {

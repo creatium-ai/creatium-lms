@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import { aMapping, MAPPING_ID } from '../../../../../../../test/sign-in';
+import { MAYBE_YOURS } from '../../../../../../_ui/lost-answer';
 import {
   addMappingAction,
   changeMappingRoleAction,
@@ -94,6 +95,23 @@ describe('adding a mapping', () => {
     await click(dialog().getByRole('button', { name: 'Add mapping' }));
     expect((await dialog().findByRole('alert')).textContent).toMatch(/already gives that role/);
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('shows a saved mapping after retrying a try without an answer', async () => {
+    vi.mocked(addMappingAction).mockRejectedValueOnce(new Error('lost'));
+    const { rerender } = show([]);
+    await click(button('Add a mapping'));
+    await userEvent.type(dialog().getByRole('textbox', { name: 'Group path' }), '/LMS-Admins');
+    await choose(/^Admin/);
+    await click(dialog().getByRole('button', { name: 'Add mapping' }));
+    await dialog().findByText(/do not know whether this was saved/);
+    vi.mocked(addMappingAction).mockResolvedValue(refused('duplicate'));
+    await click(dialog().getByRole('button', { name: 'Add mapping' }));
+    await waitFor(() => expect(dialog().getByRole('alert').textContent).toContain(MAYBE_YOURS));
+    expect(router.refresh).toHaveBeenCalledOnce();
+    rerender(card([ROW]));
+    await click(dialog().getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText(ROW.groupPath)).toBeTruthy();
   });
 
   it('puts the field the API refused on that field', async () => {

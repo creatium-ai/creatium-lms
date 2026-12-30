@@ -4,9 +4,10 @@ import Modal from '@mui/material/Modal';
 import type { LessonPage } from '@open-lms/contracts';
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
+import { useOldPage } from '../../../../_update/old-page';
 import { placed, type Packing } from './packing';
 import { PAGE_CALLS } from './pages-client';
-import { useWriting, type Written } from './useWriting';
+import { useWriting, type Renamed, type Written } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 import { WritingScreen } from './WritingScreen';
@@ -18,12 +19,19 @@ export interface PageWriterProps {
   pageId: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  /** False while the course does not have it yet: the words are kept, and the course is not. */
+  isInCourse?: boolean;
+  /** "Done" saves the course too, with everything that was changed in it. */
+  savesCourse?: boolean;
+  renamed?: Renamed;
   /** Left out where a page can have no package. */
   packing?: Packing;
   /** Each time something was kept, and once at the end. */
   onWritten: (written: Written) => void;
   onClose: () => void | Promise<boolean>;
   onLeave: () => void;
+  /** What holds the page was changed by somebody else: said here, over the words. */
+  meanwhile?: string | null;
 }
 
 type Opened = { page: LessonPage | null } | 'opening' | 'failed';
@@ -53,7 +61,14 @@ function Open(props: OpenProps): JSX.Element {
   );
   const writing = useWriting({ title, page, isCopy, onWritten });
   const hasSavedPage = page !== null && !isCopy && writing.title === title;
-  return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;
+  return (
+    <WritingScreen
+      key={writing.book.current?.id}
+      {...props}
+      writing={writing}
+      hasSavedPage={hasSavedPage}
+    />
+  );
 }
 
 function NotOpen({ opened, onAgain, onLeave }: NotOpenProps): JSX.Element {
@@ -84,10 +99,19 @@ export default function PageWriter(props: PageWriterProps): JSX.Element {
   // What is being written keeps its place, whatever its holder calls its page meanwhile.
   const [{ pageId, round }, setReading] = useState({ pageId: props.pageId, round: 0 });
   const again = () => setReading({ pageId: props.pageId, round: round + 1 });
+  // Both would hold the focus, and take it from each other without an end.
+  const { isAsked: hasNotice } = useOldPage();
   return (
     // The menu's Escape listener runs on document. Let the event reach it.
-    <Modal open hideBackdrop disableEscapeKeyDown aria-label={C.screen}>
-      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+    <Modal
+      open
+      hideBackdrop
+      disableEnforceFocus={hasNotice}
+      disableEscapeKeyDown
+      aria-label={C.screen}
+      data-lesson-print
+    >
+      <S.Screen data-lesson-print role="dialog" aria-modal="true" aria-label={C.screen}>
         <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
       </S.Screen>
     </Modal>

@@ -1,5 +1,7 @@
+import { inArray } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
-import { ownPages } from '../../lesson-pages/copy.js';
+import { courseItems } from '../../schema.js';
+import { ownPages, replacePage } from '../../lesson-pages/copy.js';
 import { type ModulePlan, type PlacedItem } from './plan.js';
 
 /**
@@ -15,11 +17,23 @@ export async function withOwnPages(
   const wanted = [...changed, ...added].flatMap(({ id, pageId }) =>
     pageId ? [{ pageId, itemId: id }] : [],
   );
-  const pages = await ownPages(tx, wanted);
+  const touched = [...removed, ...changed.map(({ id }) => id)];
+  const before = await tx
+    .select({ id: courseItems.id, pageId: courseItems.pageId })
+    .from(courseItems)
+    .where(inArray(courseItems.id, touched));
+  const pages = await ownPages(
+    tx,
+    wanted,
+    before.flatMap(({ pageId }) => pageId ?? []),
+  );
   if (!pages) {
     return undefined;
   }
   const pageOf = new Map(wanted.map(({ itemId }, at) => [itemId, pages[at]]));
+  for (const { id, pageId } of before) {
+    await replacePage(tx, id, pageId, pageOf.get(id));
+  }
   const withOwn = (item: PlacedItem): PlacedItem => ({
     ...item,
     pageId: pageOf.get(item.id) ?? item.pageId,

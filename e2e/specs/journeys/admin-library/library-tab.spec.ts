@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { controlLibrary } from '../../../helpers/library-api';
+import { controlCourses } from '../../../helpers/courses-api';
+import { controlLibrary, usesOf } from '../../../helpers/library-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -12,7 +13,7 @@ const POLICY = 'Travel policy';
 const PAGE = 20;
 const TWO_PAGES = 40;
 // The videos and links of the mock library: a course cannot take a coach or a roleplay from here.
-const FOR_A_COURSE = 10;
+const FOR_A_COURSE = 11;
 /** What a wide window still shows of the page above and under the dialog, in px. */
 const AROUND = 64;
 /** However high the window is, the dialog is not higher than this, in px. */
@@ -49,6 +50,24 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await courses.dialogButton('Add lesson').click();
   await modules.leaveLibrary('Done').click();
   await expect(modules.itemMenu('Handout 40')).toBeVisible();
+});
+
+test('a course that is deleted no longer counts as one that uses a video', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const token = await signInAs('author');
+  const uses = () => usesOf(request, token, 'Warehouse safety');
+  await modules.open(COURSES.divided);
+  await modules.addFromLibrary('Warehouse safety', D.practice);
+  expect(await uses()).toBe(0);
+  await modules.next.click();
+  await expect(modules.courses.heading('Review and publish')).toBeVisible();
+  expect(await uses()).toBe(1);
+  await controlCourses(request, token, { op: 'delete', id: COURSES.divided });
+  expect(await uses()).toBe(0);
 });
 
 test('the items are side by side, and only they scroll', async ({

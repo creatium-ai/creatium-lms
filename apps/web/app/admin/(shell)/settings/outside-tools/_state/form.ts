@@ -10,6 +10,7 @@ export interface ToolValues {
   name: string;
   loginUrl: string;
   targetLinkUri: string;
+  deepLinkUrl: string;
   /** One on each line; empty means the launch address. */
   redirectUris: string;
   keyKind: KeyKind;
@@ -25,6 +26,7 @@ const PLAIN_FIELDS = [
   'name',
   'loginUrl',
   'targetLinkUri',
+  'deepLinkUrl',
   'redirectUris',
   'keyUrl',
   'keyText',
@@ -38,6 +40,7 @@ const EMPTY: ToolValues = {
   name: '',
   loginUrl: '',
   targetLinkUri: '',
+  deepLinkUrl: '',
   redirectUris: '',
   keyKind: 'jwks_url',
   keyUrl: '',
@@ -46,8 +49,9 @@ const EMPTY: ToolValues = {
   allowedFields: [],
 };
 
+const customIsEditable = (tool: OutsideTool | null): boolean => !tool || fitsLines(tool.custom);
 const shownCustom = (tool: OutsideTool | null): string =>
-  tool && fitsLines(tool.custom) ? customLines(tool.custom) : '';
+  tool && customIsEditable(tool) ? customLines(tool.custom) : '';
 
 export function valuesOf(tool: OutsideTool | null): ToolValues {
   if (tool === null) {
@@ -57,6 +61,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
     name: tool.name,
     loginUrl: tool.loginUrl,
     targetLinkUri: tool.targetLinkUri,
+    deepLinkUrl: tool.deepLinkUrl ?? '',
     redirectUris: tool.redirectUris.join('\n'),
     keyKind: tool.keyUrl === null ? 'public_key' : 'jwks_url',
     keyUrl: tool.keyUrl ?? '',
@@ -66,7 +71,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
   };
 }
 
-const linesOf = (text: string): string[] => [
+export const linesOf = (text: string): string[] => [
   ...new Set(
     text
       .split('\n')
@@ -95,6 +100,7 @@ function bodyOf(values: ToolValues) {
     name: values.name.trim(),
     loginUrl: values.loginUrl.trim(),
     targetLinkUri: launch,
+    deepLinkUrl: values.deepLinkUrl.trim() || undefined,
     redirectUris: redirects.length > 0 ? redirects : [launch],
     // In one order, so that ticking a box twice is no change.
     allowedFields: LTI_FIELDS.filter((field) => values.allowedFields.includes(field)),
@@ -107,12 +113,30 @@ function bodyOf(values: ToolValues) {
  * Only what this form changed, so nobody else's change is undone, and what the box of the custom
  * parameters cannot show is never lost. `tried` was sent and got no answer, so it may be saved.
  */
-function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolValues[]) {
+function changedOf(
+  values: ToolValues,
+  tool: OutsideTool,
+  tried: readonly ToolValues[],
+  canEditCustom: boolean,
+) {
   const body: Partial<ReturnType<typeof bodyOf>> = bodyOf(values);
+  if (!canEditCustom) {
+    delete body.custom;
+  }
   const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
     (field) => !(field === 'key' && keepsKey(values, tool)),
   );
-  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+  const change = Object.fromEntries(
+    fields.map((field) => [field, field === 'deepLinkUrl' ? (body[field] ?? null) : body[field]]),
+  );
+  const was = seenOf(tool, fields);
+  return was ? { ...change, was } : change;
+}
+
+/** These are sent whole, so the API is told what was seen: it saves over nothing else. */
+function seenOf(tool: OutsideTool, fields: readonly string[]) {
+  const sent = (['redirectUris', 'custom'] as const).filter((field) => fields.includes(field));
+  return sent.length > 0 ? Object.fromEntries(sent.map((field) => [field, tool[field]])) : null;
 }
 
 const KEY_FIELDS: Readonly<Record<string, PlainField>> = {
@@ -157,8 +181,9 @@ export function checkTool(
   tool: OutsideTool | null,
   tried: readonly ToolValues[] = [],
 ): ToolCheck {
-  const body = tool ? changedOf(values, tool, tried) : bodyOf(values);
-  const isCustomRight = readCustom(values.custom).ok;
+  const canEditCustom = customIsEditable(tool);
+  const body = tool ? changedOf(values, tool, tried, canEditCustom) : bodyOf(values);
+  const isCustomRight = !canEditCustom || readCustom(values.custom).ok;
   const checked = tool ? readChange(body) : LtiToolInput.safeParse(body);
   if (checked.success && isCustomRight) {
     return { ok: true, body: checked.data };

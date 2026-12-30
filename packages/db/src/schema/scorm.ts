@@ -21,6 +21,7 @@ import { attempts } from './attempts.js';
 import { courseItems } from './course-modules.js';
 import { courses } from './courses.js';
 import { organisations } from './organisations.js';
+import { packageOwner } from './package-owner.js';
 import { users } from './people.js';
 
 export const SCORM_VERSIONS = ['1.2', '2004'] as const;
@@ -35,7 +36,9 @@ export const scormPackages = pgTable(
     organisationId: uuid('organisation_id')
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
-    courseId: uuid('course_id').notNull(),
+    courseId: uuid('course_id'),
+    libraryItemId: uuid('library_item_id'),
+    libraryKind: text('library_kind'),
     /** The item that plays it. Empty for the content of a course without modules. */
     itemId: uuid('item_id'),
     /** Counted for the item, or for the course when there is none. */
@@ -55,6 +58,7 @@ export const scormPackages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    ...packageOwner('scorm_packages', 'scorm', t),
     uniqueIndex('scorm_packages_course_version')
       .on(t.courseId, t.version)
       .where(sql`${t.itemId} is null`),

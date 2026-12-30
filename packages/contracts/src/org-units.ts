@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
 import { oneSpelling } from './one-spelling.js';
 import { PersonLearning } from './people.js';
-import { hasVisibleName, VISIBLE_NAME_REQUIRED } from './visible-name.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
 export const OrgUnitKind = z.enum(ORG_UNIT_KINDS);
@@ -42,7 +42,7 @@ export const OrgUnitParams = z.object({ id: Id });
 export const JobRole = z.object({ id: Id, name: z.string(), manual: z.boolean() });
 export type JobRole = z.infer<typeof JobRole>;
 export const JobRoleBody = z.strictObject({
-  name: OrgUnitName.refine(hasVisibleName, VISIBLE_NAME_REQUIRED),
+  name: OrgUnitName.refine(canBeSeen, NOT_SEEN),
 });
 // Compare exactly what was read, even for titles saved before name normalization.
 export const RenameJobRoleBody = JobRoleBody.extend({
@@ -52,7 +52,12 @@ export const RenameJobRoleBody = JobRoleBody.extend({
     .refine((name) => OrgUnitName.safeParse(name).success),
 });
 export const ListJobRolesQuery = z.strictObject({ cursor: Cursor.optional(), limit: Limit });
-export const JobRoleList = z.object({ items: z.array(JobRole), nextCursor: z.string().nullable() });
+const Count = z.number().int().nonnegative();
+const ListedTitle = JobRole.extend({ skillCount: Count, peopleCount: Count });
+export const JobRoleList = z.object({
+  items: z.array(ListedTitle),
+  nextCursor: z.string().nullable(),
+});
 export type JobRoleList = z.infer<typeof JobRoleList>;
 
 export const OrgUnitMemberParams = z.object({ id: Id, userId: Id });
@@ -99,7 +104,7 @@ export const ListOrgUnitsQuery = z.strictObject({
 export type ListOrgUnitsQuery = z.infer<typeof ListOrgUnitsQuery>;
 
 export const CreateOrgUnitBody = z.strictObject({
-  name: OrgUnitName,
+  name: OrgUnitName.refine(canBeSeen, NOT_SEEN),
   kind: OrgUnitKind,
   /** Left out or null: at the top. */
   parentId: Id.nullish(),

@@ -21,7 +21,7 @@ it('requires the last name seen only when renaming a title', () => {
   expect(JobRoleBody.safeParse(rename).success).toBe(false);
 });
 
-it.each(['\u200b', '\u200d', '\u2800', '\u200b \u2800'])(
+it.each(['\u200b', '\u200d', '\u2800', '\u200b \u2800', '\ud800'])(
   'rejects a title with no visible characters while allowing it as the last name seen (%j)',
   (name) => {
     expect(JobRoleBody.safeParse({ name }).success).toBe(false);

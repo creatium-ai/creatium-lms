@@ -15,7 +15,14 @@ import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts'
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
 import { Under, useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
+import {
+  isMarkedSingle,
+  isSingle,
+  itemsOf,
+  placeOf,
+  playableOf,
+  type Place,
+} from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -69,7 +76,8 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
-  return outline.state === 'completed' && place.item.state !== 'completed' ? (
+  const isFinished = outline.state === 'completed' && !outline.completedByHand;
+  return isFinished && place.item.state !== 'completed' ? (
     <Notice tone="info">
       You have completed this course. This item was added later, and your course stays completed.
     </Notice>
@@ -112,10 +120,13 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
     return player;
   }
   const title = single ? outline.title : item.title;
+  const lesson = playableOf(outline, item);
+  // The frame shows the course's completion. The player still uses the lesson's own attempt.
+  const { state, completedAt, completedDay } = outline;
   return (
     <Frame
       title={title}
-      lesson={playableOf(outline, item)}
+      lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
     >

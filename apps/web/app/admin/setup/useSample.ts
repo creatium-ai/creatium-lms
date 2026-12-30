@@ -11,7 +11,7 @@ const WORDS: Readonly<Record<Exclude<SampleResult['kind'], 'added'>, string>> = 
 };
 
 /** Adds the sample, then goes on with the course to open. Asking again never makes a second one. */
-export function useSample(organisationId: string, onDone: (course: string) => void) {
+export function useSample(organisationId: string, onDone: (course: string, title: string) => void) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function useSample(organisationId: string, onDone: (course: string) => vo
     sending.current = false;
     setBusy(false);
     if (result.kind === 'added') {
-      onDone(result.course);
+      onDone(result.course, result.title);
     } else {
       setProblem(WORDS[result.kind]);
     }

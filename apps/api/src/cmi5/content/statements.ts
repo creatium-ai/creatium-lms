@@ -55,7 +55,7 @@ type Take = (res: Response, statements: xapi.Statement[]) => Promise<void>;
 export const takePosted =
   (take: Take): RequestHandler =>
   async (req, res) => {
-    const statements = readStatements(await readBody(req, res));
+    const statements = readStatements(await readBody(req, res, 'content'));
     await take(res, statements);
     res.json(statements.map(({ id }) => id));
   };
@@ -65,7 +65,7 @@ export const takePut =
   (take: Take): RequestHandler =>
   async (req, res) => {
     const id = statementId(neededParameter(req, STATEMENT_ID));
-    const body = await readBody(req, res);
+    const body = await readBody(req, res, 'content');
     if (Array.isArray(body)) {
       throw notValid('body', 'It must be one statement');
     }
@@ -112,5 +112,8 @@ export const getStatement =
     if (found?.registrationId !== session.registrationId) {
       throw noSuchStatement();
     }
-    res.set(CONSISTENT, new Date(now).toISOString()).json(found.statement);
+    // The statement store writes validated xAPI statements, with LMS-assigned metadata.
+    const statement = found.statement as xapi.Statement;
+    const body = req.query.format === 'ids' ? xapi.statementIdentifiers(statement) : statement;
+    res.set(CONSISTENT, new Date(now).toISOString()).json(body);
   };

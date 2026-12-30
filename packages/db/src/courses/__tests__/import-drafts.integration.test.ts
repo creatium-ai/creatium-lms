@@ -7,7 +7,7 @@ import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
 import { deleteCourse } from '../delete.js';
 import { titlesHere, importDrafts } from '../import-drafts.js';
-import { sameId } from '../sample.js';
+import { sameId } from '../../same-id.js';
 import { draft, importOf } from './drafts-to-make.js';
 
 const { auditEvents, courseItems, courseModules, courses, enrolments, libraryItems } = schema;

@@ -1,12 +1,14 @@
 import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
-import type { ChangeFailure, PictureFailure } from './change';
+import type { BrandFailure, ChangeFailure } from './change';
+import type { Message } from './Outcome';
 
 export const COPY = {
   title: 'Brand',
   publish: 'Publish',
   publishing: 'Publishing…',
+  publishAgain: 'Your changes are ready to review. Select Publish to try again.',
   published: 'Published. People see it from the next page they open.',
   leaving: {
     title: 'Leave without publishing?',
@@ -30,7 +32,7 @@ export const COPY = {
   themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
   website: 'Start from your website',
-  yourLogo: 'Your logo',
+  yourLogo: 'Logo',
   icon: 'Tab icon',
   color: 'Color',
   pictures: 'Pictures',
@@ -77,12 +79,35 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
 
 export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
 
+export const WEBSITE_PROBLEMS = {
+  company_closed: failureOf('company_closed'),
+  company_changed: failureOf('company_changed'),
+  deactivated: failureOf('deactivated'),
+  invalid: 'Check the website address and try again.',
+  busy: 'Please wait a moment before trying again.',
+  refused: 'Ask an administrator for permission to read website suggestions.',
+  signed_out: 'Sign in again to look up a website.',
+  failed: 'We could not read this website. Check the address, or add your logo below.',
+};
+
 const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
 
 /** Why it was not saved. A company's own limit comes with its own words. */
-export function wordsFor(failure: PictureFailure, someSaved = false): string {
+export function wordsFor(failure: BrandFailure, someSaved = false): string {
+  if (failure.kind === 'icon_changed') {
+    const changed = 'The tab icon changed. Reload the page to see the current icon.';
+    return someSaved ? `Some changes were saved. ${changed}` : changed;
+  }
   if (failure.kind === 'company_limit') {
     return failure.message;
   }
   return failure.kind === 'company_changed' && someSaved ? PARTLY_SAVED : failureOf(failure.kind);
 }
+
+/** What the page says when publishing did not work. */
+export const messageOf = (failure: BrandFailure, someSaved: boolean): NonNullable<Message> => ({
+  tone: 'failed',
+  text: wordsFor(failure, someSaved),
+  reload: failure.kind === 'company_changed' || failure.kind === 'icon_changed',
+  unsure: failure.kind === 'unreachable',
+});
