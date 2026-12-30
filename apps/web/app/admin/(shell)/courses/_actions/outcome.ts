@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import { WAS_PUBLISHED } from '../../../../_api/course-modules';
 import type { SeenForm } from '../_form/seen-form';
 
 /** Why an action did not happen, in the few words the screens have for it. */
@@ -13,8 +14,15 @@ export type Failure =
   | { kind: 'conflict' }
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
+  | { kind: 'no_such_skill' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
+  | { kind: 'file_gone'; title: string | null }
+  /** Someone wrote on the page after the file that would replace it was uploaded. */
+  | { kind: 'page_changed'; title: string | null }
+  /** What the author chose in the tool's own window can no longer be saved. */
+  | { kind: 'choice_expired' }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
   /** This server opens no outside tools. `title`: the lesson that would open one, when known. */
@@ -32,20 +40,27 @@ export type Failure =
   | { kind: 'unreachable'; requestId?: string | null }
   | { kind: 'failed'; requestId: string | null };
 
-/** Every reason but those that only a save of the modules, of a tool, or of the picture, has. */
-export function failureOf(failure: ApiFailure): Exclude<
-  Failure,
-  {
-    kind:
-      | 'published_meanwhile'
-      | 'not_in_library'
-      | 'tool_refused'
-      | 'tools_off'
-      | 'no_picture'
-      | 'category_moved'
-      | 'changed_meanwhile';
-  }
-> {
+type OfOneScreen =
+  | 'published_meanwhile'
+  | 'no_such_skill'
+  | 'not_in_library'
+  | 'file_gone'
+  | 'page_changed'
+  | 'choice_expired'
+  | 'tool_refused'
+  | 'tools_off'
+  | 'no_picture'
+  | 'category_moved'
+  | 'changed_meanwhile';
+
+/** The path of the uploaded file the API no longer has, when that is why a save was refused. */
+export const goneFile = (failure: ApiFailure): string | undefined =>
+  failure.kind === 'not_found'
+    ? failure.paths?.find((path) => path.endsWith('content.fileId'))
+    : undefined;
+
+/** Every reason but those that only a save of some content, of a tool, or of the picture, has. */
+export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneScreen }> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':
@@ -65,4 +80,12 @@ export function failureOf(failure: ApiFailure): Exclude<
     default:
       return { kind: 'failed', requestId: null };
   }
+}
+
+/** The page said that the course is a draft, and somebody has published it since. */
+export const isPublishedMeanwhile = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' && (failure.paths?.includes(WAS_PUBLISHED) ?? false);
+
+export function expiredChoice(answer: ApiFailure): boolean {
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));
 }

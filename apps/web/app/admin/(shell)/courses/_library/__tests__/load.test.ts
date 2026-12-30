@@ -41,6 +41,8 @@ describe('loading the library', () => {
 
   it.each([
     ['of a newer type', { kind: 'other' } as const],
+    ['that is SCORM', { kind: 'scorm' } as const],
+    ['that is cmi5', { kind: 'cmi5' } as const],
     ['that is an outside tool', { kind: 'lti', toolId: 'tool-1', url: 'https://t.test/' } as const],
   ])('leaves out what an item %s opens, which cannot be changed here', async (_, content) => {
     const item = aLibraryItem({ content });

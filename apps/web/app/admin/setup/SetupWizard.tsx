@@ -30,6 +30,7 @@ export interface SetupWizardProps {
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
+  canReadWebsite: boolean;
   /** The learner theme while none was picked. */
   fallback: LearnerThemeId;
   /** The learner theme's own picture. */
@@ -39,6 +40,10 @@ export interface SetupWizardProps {
   /** Where the company's people sign in. */
   address: string | null;
   mailReady: boolean;
+  /** The name of the course in the address, after a reload. */
+  courseTitle?: string;
+  /** Without this right the people invited are not given a course. */
+  canEnrol: boolean;
   /** The mail account, where the company may set it up itself. Without it there is no such step. */
   mail: MailSettings | null;
 }
@@ -77,46 +82,32 @@ function useWizard(props: SetupWizardProps) {
   const steps = stepsFor(isNew, mail.settings !== null);
   const screen = screenFrom(params, saved, steps);
   // The address only has to survive a reload: it changes a moment after a click.
-  const [kept, setKept] = useState(() => keptFrom(params));
+  const [kept, setKept] = useState<Kept>(() => ({ ...keptFrom(params), title: props.courseTitle }));
   const heading = useHeadingFocus(screen);
-  const brand = useSetupBrand(owner, props.brand, props.fallback);
+  const brand = useSetupBrand(owner, props.brand, props.fallback, screen === 'ready');
   const name = useName({ company: organisationId, owner, setup: saved, onSaved: accept });
   const invited = useInvited(owner);
   const finish = useFinish(organisationId, (setup) => {
     accept(setup);
     goTo('ready', kept);
   });
-  /** Skip saves nothing, so what was only tried must not be kept either. */
-  const forget = () => {
-    brand.skip();
-    name.skip();
-  };
   const at = { screen, steps, isNew, kept, setKept, heading };
-  return { ...at, saved, mail, brand, name, invited, finish, forget };
+  return { ...at, saved, mail, brand, name, invited, finish };
 }
 
-type Wizard = ReturnType<typeof useWizard>;
+/** The course for the people who are invited, when it can be given to them. */
+const courseFor = ({ canEnrol }: SetupWizardProps, { course, title }: Kept) =>
+  canEnrol && course && title ? { id: course, title } : null;
 
-const between = (
-  base: Pick<StepBase, 'steps' | 'product' | 'heading'>,
-  back: Screen,
-  on: Screen,
-  kept: Kept,
-): StepBase => ({
-  ...base,
-  onBack: () => goTo(back, kept),
-  onSkip: () => goTo(on, kept),
-  onNext: () => goTo(on, kept),
-});
-
-type StepProps = SetupWizardProps & { wizard: Wizard };
+type StepProps = SetupWizardProps & { wizard: ReturnType<typeof useWizard> };
 
 /** The way on and back from a step. */
 const around = ({ product, wizard }: StepProps, step: Step): StepBase => {
   const { heading, steps, kept } = wizard;
   const at = steps.indexOf(step);
-  const back = steps[at - 1] ?? step;
-  return between({ steps, product, heading }, back, steps[at + 1] ?? 'ready', kept);
+  const onNext = () => goTo(steps[at + 1] ?? 'ready', kept);
+  const onBack = () => goTo(steps[at - 1] ?? step, kept);
+  return { steps, product, heading, onBack, onSkip: onNext, onNext };
 };
 
 /** Before the brand of one more LMS comes its name. Otherwise setup starts here. */
@@ -128,10 +119,12 @@ function Brand(props: StepProps): JSX.Element {
       {...around(props, 'brand')}
       {...(isNew ? {} : { onBack: () => window.location.assign(ADMIN_HOME) })}
       onSkip={() => {
-        wizard.forget();
+        brand.skip();
+        name.skip();
         goTo('content', kept);
       }}
       {...{ brand, standard }}
+      canReadWebsite={props.canReadWebsite}
       preview={{ company: saved.name, person, firstName }}
       name={saved.slug === null ? name : null}
     />
@@ -161,12 +154,18 @@ function CurrentStep(props: StepProps): JSX.Element {
   const preview = { company: saved.name, person, firstName };
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, name, brand, kept, address }} />;
+      return (
+        <Ready
+          {...{ heading, preview, standard, name, brand, kept, address }}
+          given={invited.sent?.course}
+        />
+      );
     case 'people':
       return (
         <PeopleStep
           {...around(props, 'people')}
           {...{ organisationId, finish, invited, mailReady: wizard.mail.ready }}
+          course={courseFor(props, kept)}
         />
       );
     case 'content':

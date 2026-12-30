@@ -31,6 +31,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   last_activity: { title: 'Last activity', columns: [['last_active_at', 'Last active']] },
   job_role: { title: 'Job role', columns: [['name', 'Job role'], CHANGED] },
+  own_fields: {
+    title: 'Details your company added',
+    columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },

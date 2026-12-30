@@ -71,7 +71,7 @@ export const REFUSED_FOR_LIMIT =
   'For people over the limit, try those lines again when there is room. Fix any other errors in the file first.';
 /** Only a file with such a cell needs this said. */
 export const MARKED =
-  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. Take the ' out before you import that line again.";
+  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. You can leave it there: it is taken off when you use the file again.";
 export const NEW_TITLE = 'People to add';
 export const EXISTING_TITLE = 'Already here';
 export const EXISTING_ABOUT = 'Nothing about them is changed.';
@@ -81,6 +81,8 @@ export const getLeftOut = (count: number): string =>
 export const lineLabel = (line: number): string => `Line ${number(line)}`;
 export const showMore = (count: number): string => `Show ${number(count)} more`;
 export const notShown = (count: number): string => `${number(count)} more in the file, not shown.`;
+/** For a list none of whose lines came. */
+export const noneShown = (count: number): string => `${lines(count)}, not shown here.`;
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {

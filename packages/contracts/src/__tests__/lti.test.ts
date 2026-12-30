@@ -21,11 +21,20 @@ describe('the custom parameters of an outside tool', () => {
   );
 });
 
-describe('the personal fields an admin saw before a change', () => {
+describe('what an admin saw before changing an outside tool', () => {
   const was = { allowedFields: ['email'] };
 
   it('go with a change', () => {
     const change = { allowedFields: [], was };
+    expect(LtiToolChange.parse(change)).toEqual(change);
+  });
+
+  it.each([
+    {},
+    { was: { redirectUris: ['https://example.test/launch'] } },
+    { was: { custom: {} } },
+  ])('accepts a change without was or with one previously seen value: %j', (seen) => {
+    const change = { name: 'x', ...seen };
     expect(LtiToolChange.parse(change)).toEqual(change);
   });
 

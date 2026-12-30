@@ -59,6 +59,20 @@ describe('changing the tool of a course', () => {
     expect(changeCourseTool).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { kind: 'unreadable', requestId: 'req-4' },
+    { kind: 'error', requestId: 'req-5' },
+    { kind: 'unavailable', reason: 'network' },
+  ] as const)('sends nothing when the course check returns $kind', async (failure) => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, ...failure });
+    expect(await changeTool(COURSE_ID, chosen())).toEqual({
+      kind: 'not_checked',
+      requestId: 'requestId' in failure ? failure.requestId : null,
+    });
+    expect(changeCourseTool).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it('says that this server opens no tools', async () => {
     vi.mocked(changeCourseTool).mockResolvedValue({ ok: false, kind: 'tools_off' });
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'tools_off', title: null });
@@ -87,5 +101,16 @@ describe('changing the tool of a course', () => {
   it('says when the course is gone', async () => {
     vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
     expect(await changeTool(COURSE_ID, chosen())).toEqual({ kind: 'gone' });
+  });
+});
+
+it('distinguishes an expired choice from a missing tool', async () => {
+  vi.mocked(changeCourseTool).mockResolvedValue({
+    ok: false,
+    kind: 'invalid',
+    paths: ['content.choiceId'],
+  });
+  expect(await changeTool(COURSE_ID, { ...chosen(), choiceId: crypto.randomUUID() })).toEqual({
+    kind: 'choice_expired',
   });
 });

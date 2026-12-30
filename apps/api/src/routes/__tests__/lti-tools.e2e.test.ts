@@ -147,6 +147,36 @@ describe('changing what a tool is told, with what was seen', () => {
   });
 });
 
+describe('changing the redirect addresses and custom parameters, with what was seen', () => {
+  const [A, B, C] = ['a', 'b', 'c'].map((name) => `https://tool.example.org/${name}`);
+  const change = async (body: object) => {
+    const seen = { redirectUris: [A], custom: { level: 'one' } };
+    const made = await admin.call('post', '/admin/lti/tools', tool.registration(seen));
+    const path = `/admin/lti/tools/${(made.body as { id: string }).id}`;
+    const theirs = { redirectUris: [A, B], custom: { level: 'two' } };
+    await admin.call('patch', path, theirs);
+    const res = await admin.call('patch', path, body);
+    return { res, seen, theirs, saved: (await admin.call('get', path)).body };
+  };
+  const mine = { redirectUris: [A, C], custom: { level: 'three' } };
+
+  it('is refused by name, and writes nothing, when someone else changed them first', async () => {
+    const was = { redirectUris: [A], custom: { level: 'one' } };
+    const { res, saved, theirs } = await change({ ...mine, was });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      error: { code: 'conflict', details: [{ path: 'redirectUris' }, { path: 'custom' }] },
+    });
+    expect(saved).toMatchObject(theirs);
+  });
+
+  it('is saved as before when the caller does not say what it saw of them', async () => {
+    const { res, saved } = await change({ ...mine, was: { allowedFields: [] } });
+    expect(res.status).toBe(200);
+    expect(saved).toMatchObject(mine);
+  });
+});
+
 describe('a registered tool', () => {
   it('is offered to course authors by name only', async () => {
     await admin.call('post', '/admin/lti/tools', tool.registration({ name: 'Roleplay studio' }));

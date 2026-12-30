@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { aCourse, aToolCourse } from '../../../../test/courses';
+import { useAssign, type Choice } from '../courses/_assigned/useAssign';
 import { useUnassign } from '../courses/_assigned/useUnassign';
 import { useCopyCourse } from '../courses/_course/useCopyCourse';
 import { useDeleteCourse } from '../courses/_course/useDeleteCourse';
@@ -9,13 +10,17 @@ import { useChangeDue } from '../courses/_due/useChangeDue';
 import { useDates, type DatesAsked } from '../courses/_learners/useDates';
 import { useItemChanges } from '../courses/_library/change/useItemChanges';
 import type { LibraryCard, LibraryView } from '../courses/_library/load';
+import { useSaveMark, type SaveMarkProps } from '../courses/_mark/useSaveMark';
 import { useChangeTool } from '../courses/_tool/useChangeTool';
 
 const { answer, describeBackAfterNoAnswer, router, screenOf } = await vi.hoisted(
   () => import('../../../../test/left-after-no-answer'),
 );
+const COUNTS = vi.hoisted(() => ({ people: 3, alreadyEnrolled: 0, wouldEnrol: 3 }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../courses/_actions/actions', () => ({
+  assignCourseAction: answer,
+  countAssignmentAction: () => Promise.resolve({ kind: 'counted', ...COUNTS }),
   publishCourseAction: answer,
   unassignCourseAction: answer,
   copyCourseAction: answer,
@@ -25,6 +30,8 @@ vi.mock('../courses/_actions/actions', () => ({
 vi.mock('../courses/_library/change/actions', () => ({ archiveItemAction: answer }));
 
 const ROW = { id: 'r1', name: 'Sales', caption: 'Group', due: { kind: 'none' } } as const;
+const GROUP = { kind: 'group', id: 'g1', name: 'Sales', memberCount: 3 } as const;
+const CHOICE: Choice = { courseId: 'c1', audience: GROUP, includeBelow: true, picked: 'Sales' };
 const ITEM = { id: 'i1', title: 'Our pricing page' } as LibraryCard;
 const FORBIDDEN = { refused: { kind: 'forbidden' } };
 const closing = { onSaved: vi.fn(), onClose: vi.fn() };
@@ -35,6 +42,11 @@ const DUE: ChangeDueProps = {
 const DATES: DatesAsked = {
   ...{ due: { kind: 'none' }, endsAt: '2099-01-01T00:00:00.000Z', ...closing },
   send: answer as DatesAsked['send'],
+};
+
+const MARK: SaveMarkProps = {
+  ...{ name: 'Grace Mbeki', now: null, onMarked: vi.fn() },
+  send: answer as SaveMarkProps['send'],
 };
 
 describeBackAfterNoAnswer([
@@ -69,6 +81,12 @@ describeBackAfterNoAnswer([
     FORBIDDEN,
   ),
   screenOf(
+    'giving a course to a group',
+    () => useAssign(vi.fn()),
+    (now) => now.save(),
+    { ...FORBIDDEN, first: (now) => now.choose(CHOICE) },
+  ),
+  screenOf(
     'taking a course from a group',
     () => useUnassign('c1', [ROW]),
     (now) => now.remove(),
@@ -85,5 +103,11 @@ describeBackAfterNoAnswer([
     () => useDates(DATES),
     (now) => now.save(),
     { ...FORBIDDEN, first: (now) => now.change({ end: { on: false, date: '' } }) },
+  ),
+  screenOf(
+    'a learner who is marked as complete',
+    () => useSaveMark(MARK),
+    (now) => now.save({ day: '2026-12-01', reason: 'On site' }),
+    { refused: { kind: 'to_come' } },
   ),
 ]);

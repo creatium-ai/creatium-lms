@@ -17,8 +17,11 @@ export const putMyTwoStep = (context?: ApiCallContext): Promise<ApiResult<MySign
   callApi({ method: 'PUT', path: '/me/two-step', shape: MySignIn }, context);
 
 /** Google no longer opens the caller's account. */
-export const deleteMyGoogle = (context?: ApiCallContext): Promise<ApiResult<MySignIn>> =>
-  callApi({ method: 'DELETE', path: '/me/google', shape: MySignIn }, context);
+export const deleteMyGoogle = (
+  since: string,
+  context?: ApiCallContext,
+): Promise<ApiResult<MySignIn>> =>
+  callApi({ method: 'DELETE', path: '/me/google', query: { since }, shape: MySignIn }, context);
 
 export const deleteMyTwoStep = (context?: ApiCallContext): Promise<ApiResult<MySignIn>> =>
   callApi({ method: 'DELETE', path: '/me/two-step', shape: MySignIn }, context);

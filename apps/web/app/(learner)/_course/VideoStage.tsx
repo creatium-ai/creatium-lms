@@ -3,6 +3,7 @@
 import type { CourseContent, LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type JSX, type RefObject } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
@@ -138,7 +139,9 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
   // Not after a refusal: its message says the progress is kept, and a fresh page would replace it.
-  const pagesAreStale = useEffectEvent(() => (refused.current ? undefined : router.refresh()));
+  const pagesAreStale = useEffectEvent(() =>
+    refused.current ? undefined : refreshAfterChange(router),
+  );
   useEffect(() => {
     const element = video.current;
     if (element === null) {

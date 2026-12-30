@@ -11,12 +11,12 @@ import { rowsIn } from './launches.js';
  */
 export const LIVE_LINE_ITEMS: SQL = sql`(
   select li.id, li.tool_id, li.organisation_id, li.score_maximum, li.created_at,
-    c.id as course_id, null::uuid as item_id, c.title as label
+    c.id as course_id, null::uuid as item_id, c.title as label, c.lti_params
   from lti_line_items li
   join courses c on c.id = li.course_id and c.lti_tool_id = li.tool_id and ${notDeletedIn('c')}
   union all
   select li.id, li.tool_id, li.organisation_id, li.score_maximum, li.created_at,
-    i.course_id, i.id, i.title
+    i.course_id, i.id, i.title, i.lti_params
   from lti_line_items li
   join course_items i on i.id = li.item_id and i.lti_tool_id = li.tool_id and i.removed_at is null
   join courses c on c.id = i.course_id and ${notDeletedIn('c')}

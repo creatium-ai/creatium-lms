@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
+import type { ElementType, KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
 
 export interface MenuItemEntry {
   kind?: 'item';
@@ -15,6 +15,8 @@ export interface MenuItemEntry {
   hint?: string;
   /** One of several choices: true for the one that holds. It is drawn with a check. */
   checked?: boolean;
+  /** Makes the item a real link (open in a new tab, copy the address), drawn through `linkComponent`. */
+  href?: string;
   onSelect?: () => void;
 }
 
@@ -55,6 +57,8 @@ export interface MenuProps {
   /** Accessible name of the default "more" trigger, such as "Actions for Riverside Middle". */
   label: string;
   items: readonly MenuEntry[];
+  /** Element for items with an `href`, such as a router Link. Defaults to `a`. */
+  linkComponent?: ElementType;
   /** Custom trigger; spread the props onto a Button or IconButton. Defaults to a ghost "more" IconButton. */
   renderTrigger?: (props: MenuTriggerProps) => ReactNode;
   /** v14 `.mh` heading above the items, such as the row's name and email. */

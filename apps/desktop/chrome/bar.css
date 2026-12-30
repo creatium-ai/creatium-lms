@@ -1,0 +1,94 @@
+@import url('status.css');
+header:not([hidden]) + main {
+  min-height: calc(100vh - 48px);
+}
+body {
+  overflow: hidden;
+  user-select: none;
+}
+header {
+  height: var(--controlHeight-lg);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-left: var(--space-sm);
+  border-bottom: 1px solid var(--border-default);
+  app-region: drag;
+}
+div,
+button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+button {
+  height: var(--controlHeight-sm);
+  min-width: var(--controlHeight-sm);
+  border-radius: var(--corner-controlSm);
+  justify-content: center;
+  color: var(--text-secondary);
+  padding: 0;
+  position: relative;
+}
+button:disabled {
+  color: #c4beb1;
+}
+span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(#switch, #company) {
+  font-weight: 500;
+  color: var(--text-primary);
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs);
+  max-width: calc(100% - 112px);
+}
+.end {
+  justify-content: flex-end;
+  margin-right: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + var(--space-xs));
+}
+.mac header {
+  padding-left: 84px;
+}
+.mac .end {
+  margin-right: var(--space-sm);
+}
+.due:after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--status-error-fg);
+  border: 1.5px solid var(--paper-50);
+}
+@media (max-width: 560px) {
+  :is(#switch, #company) span,
+  :is(#switch, #company) svg {
+    display: none;
+  }
+  :is(#switch, #company) {
+    padding: 0;
+  }
+}
+@media (max-width: 430px) {
+  header {
+    padding-left: 4px;
+  }
+  div,
+  header {
+    gap: 0;
+  }
+  button {
+    min-width: 28px;
+  }
+  .end {
+    margin-right: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)));
+  }
+}

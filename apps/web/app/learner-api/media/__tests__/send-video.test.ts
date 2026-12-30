@@ -218,11 +218,12 @@ describe('over a real connection', () => {
 
 describe('the video a still picture is drawn from', () => {
   const COURSE = '33333333-3333-4333-8333-333333333315';
+  const FILE = '5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b';
   const range = { headers: { range: 'bytes=0-4', cookie: 'secret' } };
 
   it('is asked for as the person signed in, with their token and nothing else of theirs', async () => {
     const { source, sent } = api(new Response('bytes', { status: 206, headers: VIDEO }));
-    const got = await sendPreview(ask(range), COURSE, THEM, source);
+    const got = await sendPreview(ask(range), { courseId: COURSE }, THEM, source);
     expect(got.status).toBe(206);
     expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/video-preview`);
     expect(sent().headers.get('authorization')).toBe('Bearer their-token');
@@ -230,10 +231,21 @@ describe('the video a still picture is drawn from', () => {
     expect(sent().headers.has('cookie')).toBe(false);
   });
 
+  it('is that of a lesson, for a course made of modules', async () => {
+    const itemId = '66666666-6666-4666-8666-666666666603';
+    const { source, sent } = api(new Response('bytes', { headers: VIDEO }));
+    await sendPreview(ask(), { courseId: COURSE, itemId }, THEM, source);
+    expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/items/${itemId}/video-preview`);
+  });
+
   it('is refused here without a sign-in, or for anything but an id', async () => {
     const { source, send } = api(new Response());
-    expect((await sendPreview(ask(range), COURSE, { signIn: null }, source)).status).toBe(401);
-    expect((await sendPreview(ask(range), '../me', THEM, source)).status).toBe(404);
+    expect(
+      (await sendPreview(ask(range), { courseId: COURSE }, { signIn: null }, source)).status,
+    ).toBe(401);
+    for (const none of [{ courseId: '../me' }, { courseId: COURSE, itemId: '../me' }]) {
+      expect((await sendPreview(ask(range), none, THEM, source)).status).toBe(404);
+    }
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -248,6 +260,27 @@ describe('the video a still picture is drawn from', () => {
     const wrong = { ...at, itemId: '../me' };
     expect((await sendLesson(ask(range), wrong, THEM, source)).status).toBe(404);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is the file the player began with, where the address names one', async () => {
+    const at = { courseId: COURSE, itemId: LMS };
+    const { source, sent, send } = api(new Response('bytes', { status: 206, headers: VIDEO }));
+    expect((await sendLesson(ask(range), { ...at, file: FILE }, THEM, source)).status).toBe(206);
+    const lesson = `http://api.test/courses/${COURSE}/preview/items/${LMS}/video`;
+    expect(sent().url).toBe(`${lesson}?file=${FILE}`);
+    send.mockClear();
+    for (const file of ['', 'fire.mp4', '../me', `${FILE}&a=b`]) {
+      expect((await sendLesson(ask(range), { ...at, file }, THEM, source)).status).toBe(404);
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is not there any more once another file took its place', async () => {
+    const gone = Response.json({ error: { code: 'not_found', message: 'words' } }, { status: 404 });
+    const at = { courseId: COURSE, itemId: LMS, file: FILE };
+    const got = await sendLesson(ask(range), at, THEM, api(gone).source);
+    expect(got.status).toBe(404);
+    expect(await codeOf(got)).toBe('not_found');
   });
 
   it('sends no sign-in with the address of a launch', async () => {

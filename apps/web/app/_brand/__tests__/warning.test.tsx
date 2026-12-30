@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Track } from '../../admin/(shell)/analytics/_screen/styles';
+import { Words } from '../../admin/(shell)/courses/_write/words-styles';
 import { CourseMenu } from '../../admin/(shell)/courses/_course/CourseMenu';
 import { Facts, RemoveButton } from '../../admin/(shell)/courses/_learners/dialog-styles';
 import { Word } from '../../admin/(shell)/courses/_learners/styles';
@@ -58,6 +59,24 @@ const BAD: [string, ReactNode, 'color' | 'backgroundColor'][] = [
   ['removing a learner', <RemoveButton data-testid="x" key="4" />, 'color'],
   ['a change that is seldom made', <QuietButton data-testid="x" key="6" />, 'color'],
 ];
+
+it('keeps the current search match readable on blue', () => {
+  const look = { mainColor: '#10515A', accentColor: '#0000FF' };
+  const match = (
+    <Words>
+      <div className="ProseMirror">
+        <span className="is-now" data-testid="x" />
+      </div>
+    </Words>
+  );
+  const color = (name: 'color' | 'backgroundColor') =>
+    '#' +
+    drawn(look, match, name)
+      .match(/\d+/g)!
+      .map((n) => Number(n).toString(16).padStart(2, '0'))
+      .join('');
+  expect(contrastRatio(color('color'), color('backgroundColor'))).toBeGreaterThanOrEqual(4.5);
+});
 
 describe('what asks for attention', () => {
   it('keeps the danger color on Delete course in every company', () => {

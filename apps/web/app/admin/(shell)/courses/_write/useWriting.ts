@@ -1,7 +1,8 @@
 'use client';
 
-import { hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
+import { cutText, hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBook } from './useBook';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
 import { WRITE_COPY, type SaveState } from './write-copy';
@@ -18,6 +19,13 @@ export interface Written {
   hasPackage?: true;
 }
 
+/** Someone else gave the page this name while it was written. */
+export interface Renamed {
+  title: string;
+  /** Takes the name that was chosen, or that of the writer when it is left out. */
+  settle: (chosen?: string) => void;
+}
+
 export interface WritingOptions {
   title: string;
   /** The page as it is now. Null: the first words make one. */
@@ -28,7 +36,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
+  cutText(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE).trimEnd();
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {
@@ -108,6 +116,7 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
   const [state, setState] = useState<SaveState>('quiet');
+  const [isClosing, setClosing] = useState(false);
   const { page, isCopy } = options;
   const { now, tell } = useTelling(options, title);
   const [saver] = useState(
@@ -135,7 +144,8 @@ export function useWriting(options: WritingOptions) {
     [saver, now],
   );
   const keep = useKeep(saver, { now, tell });
-  return { title, setTitle, state, saver, write, keep, start: page?.doc ?? EMPTY_DOC };
+  const part = useBook(page?.doc ?? EMPTY_DOC, write);
+  return { title, setTitle, state, saver, keep, isClosing, setClosing, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

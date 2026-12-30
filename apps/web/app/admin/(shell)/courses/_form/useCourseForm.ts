@@ -49,6 +49,8 @@ export interface CourseFormOptions {
   hasMore?: boolean;
   /** The page to go on to, in place of the course's own. */
   next?: (id: string) => string;
+  /** What the form takes over when the course was found changed by somebody else. */
+  taken?: () => Partial<FormValues>;
   /** Sends the form; the server checks it again. */
   save: (values: FormValues) => Promise<SaveResult>;
 }
@@ -120,7 +122,7 @@ export function useCourseForm(options: CourseFormOptions) {
     if (result.kind === 'invalid') {
       showErrors(result.errors);
     } else {
-      set(storedOf(result));
+      set(result.kind === 'changed_meanwhile' ? (options.taken?.() ?? {}) : storedOf(result));
       setProblem(result);
       focusSubmit();
     }

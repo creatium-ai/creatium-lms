@@ -4,11 +4,11 @@ import { CMI5_MANIFEST } from '../cmi5/course-structure.js';
 import { type Api } from '../http/route.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
-import { registerPackageUpload } from './package-upload.js';
+import { registerPackageUpload, uploadedCourseId } from './package-upload.js';
 
 const toPackage = (row: Cmi5PackageRow): Cmi5Package => ({
   id: row.id,
-  courseId: row.courseId,
+  courseId: uploadedCourseId(row),
   version: row.version,
   title: row.title,
   fileCount: row.fileCount,

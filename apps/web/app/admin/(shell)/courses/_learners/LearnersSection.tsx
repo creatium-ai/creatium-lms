@@ -8,6 +8,7 @@ import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
+import { MarkDialogs } from '../_mark/MarkDialogs';
 import { Card } from '../../../_ui/parts';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
@@ -84,15 +85,14 @@ function freshOf(view: LearnersSectionProps['view'], row: LearnerRow) {
 }
 
 function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element | null {
-  const { dating: row, changeDue, say } = actions;
-  const close = () => changeDue(null);
+  const { dating: row, closeDates: close, say } = actions;
   if (!row) {
     return null;
   }
   const { own, end } = freshOf(view, row);
   const saved = (words: string) => () => {
     say(words);
-    actions.datesSaved();
+    close();
   };
   if (end) {
     return (
@@ -180,6 +180,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
+      <MarkDialogs marks={actions.marks} rows={view.kind === 'learners' ? view.rows : []} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

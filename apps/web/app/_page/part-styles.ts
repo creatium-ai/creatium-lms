@@ -71,6 +71,8 @@ export const table = (theme: Theme): CSSObject => ({
   borderRadius: CORNER,
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   '& table': { width: '100%', borderCollapse: 'collapse', fontSize: 16, lineHeight: 1.45 },
+  // With a width for each column the table can be narrower than the page, and so is its frame.
+  '&:has(> table[style^="width"])': { width: 'fit-content', maxWidth: '100%' },
   // A column with a width keeps it, whatever is in it.
   '& table:has(col[style^="width"])': { tableLayout: 'fixed' },
   '& :is(td, th)': {
