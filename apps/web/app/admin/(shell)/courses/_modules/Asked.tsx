@@ -28,11 +28,12 @@ import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
+import { useWritingEnd } from './useWritingEnd';
 import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   draft: Draft;
-  /** The modules as they are stored. Left out for a course that is still to be made. */
+  /** The modules as they are stored. */
   stored?: Draft;
   editor: Editor;
   packages: PackageHost;
@@ -56,10 +57,10 @@ function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
 }
 
 function WritePage(props: WriteProps): JSX.Element {
-  const { draft, stored = [], editor, module, itemKey } = props;
+  const { draft, stored = [], editor, packages, module, itemKey } = props;
   const item = itemAt(draft, itemKey);
   const packing = usePacking(props);
-  const stop = () => editor.stopWriting(itemKey, module.key);
+  const done = useWritingEnd({ draft, stored, editor, packages, module, itemKey });
   return (
     <Writer
       title={item?.title ?? ''}
@@ -68,8 +69,8 @@ function WritePage(props: WriteProps): JSX.Element {
       isInCourse={hasPage(itemAt(stored, itemKey), item)}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
-      onClose={stop}
-      onLeave={stop}
+      onClose={done}
+      onLeave={() => editor.stopWriting(itemKey, module.key, item?.title)}
     />
   );
 }

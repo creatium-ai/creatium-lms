@@ -39,7 +39,7 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const editor = usePageEditor(writing, pictures);
   const [isStuck, setStuck] = useState(false);
   const pack = usePack(props, editor);
-  const [isClosing, setClosing] = useState(false);
+  const { isClosing, setClosing } = writing;
   const done = async () => {
     setClosing(true);
     const isKept = (await writing.keep(false)) && (await onClose()) !== false;

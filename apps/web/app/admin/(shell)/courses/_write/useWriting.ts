@@ -116,6 +116,7 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
 export function useWriting(options: WritingOptions) {
   const [title, setTitle] = useState(options.title);
   const [state, setState] = useState<SaveState>('quiet');
+  const [isClosing, setClosing] = useState(false);
   const { page, isCopy } = options;
   const { now, tell } = useTelling(options, title);
   const [saver] = useState(
@@ -144,7 +145,7 @@ export function useWriting(options: WritingOptions) {
   );
   const keep = useKeep(saver, { now, tell });
   const part = useBook(page?.doc ?? EMPTY_DOC, write);
-  return { title, setTitle, state, saver, keep, ...part };
+  return { title, setTitle, state, saver, keep, isClosing, setClosing, ...part };
 }
 
 export type Writing = ReturnType<typeof useWriting>;
