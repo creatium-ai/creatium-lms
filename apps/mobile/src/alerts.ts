@@ -1,7 +1,6 @@
 import { webUrl } from './address.ts';
 import { alertBridge, onCompany, type Inject } from './alertBridge.ts';
-import { learnerAddress } from './company.ts';
-import { Registration, type Device } from './registration.ts';
+import { Registration, signedIn, type Device } from './registration.ts';
 import { signOut } from './verify.ts';
 
 function signOutPost(target: URL, from?: string) {
@@ -34,9 +33,9 @@ function navigate(origin: string, url: string) {
   return onCompany(origin, `location.assign(${JSON.stringify(url)});`);
 }
 
-function openNotifications(address: string, inject: Inject) {
-  const target = learnerAddress(address) + '/notifications';
-  inject(navigate(new URL(address).origin, target));
+// Every company has its inbox at this address. The open session says which company it is.
+function openNotifications(origin: string, inject: Inject) {
+  inject(navigate(origin, origin + '/learner/notifications'));
   return true;
 }
 
@@ -70,7 +69,8 @@ function companyPage(address: string, inject: Inject, device: Device) {
     page = url;
     entry.start(url);
   }
-  const tap = () => visible && openNotifications(address, inject);
+  // Before that, the page may be the company's own sign-in.
+  const tap = () => visible && !!page && signedIn(page) && openNotifications(origin, inject);
   const intercept = departure(address, inject, leave);
   const change = (token: string) => entry.change(token, visible ? page : undefined);
   return { origin, show, pause, leave, tap, change, intercept, answer: bridge.answer };

@@ -13,8 +13,10 @@ type Bridge = ReturnType<typeof alertBridge>;
 type Current = () => boolean;
 
 // The signed-in pages. The script also looks for their main part before it sends anything.
-const signedIn =
+const signedInPath =
   /^\/(learner|admin|courses|coach|skills|analytics|connections|settings|play)(\/|$)/;
+
+export const signedIn = (page: URL) => signedInPath.test(page.pathname);
 
 const ok = (status: number) => status >= 200 && status < 300;
 
@@ -89,7 +91,7 @@ export class Registration {
   }
 
   start(page: URL) {
-    if (this.stopped || (this.registered && !this.changed) || !signedIn.test(page.pathname)) {
+    if (this.stopped || (this.registered && !this.changed) || !signedIn(page)) {
       return;
     }
     const attempt = ++this.generation;

@@ -94,7 +94,7 @@ test('a closed app consumes one tap after the company is ready and ignores the p
   const { show, opened } = web([404], phone);
   assert.deepEqual(opened, []);
   await show();
-  assert.deepEqual(opened, [site.address + '/learner/notifications']);
+  assert.deepEqual(opened, [learner + '/notifications']);
   assert.equal(notifications.clearLastNotificationResponse.mock.callCount(), 1);
   events.open(first);
   await show();
@@ -104,6 +104,19 @@ test('a closed app consumes one tap after the company is ready and ignores the p
   await next.show();
   events.open(response('second'));
   assert.deepEqual(next.opened, [learner + '/notifications']);
+  assert.equal(opened.length, 1);
+});
+
+test('a tap before sign-in waits on the company page and opens the inbox after it', async (t) => {
+  const { phone, events } = native(t);
+  const { show, opened } = web([404], phone);
+  await show(site.address + '/learner');
+  events.open(response('early'));
+  await show(origin + '/sign-in');
+  assert.deepEqual(opened, []);
+  await show();
+  assert.deepEqual(opened, [learner + '/notifications']);
+  await show();
   assert.equal(opened.length, 1);
 });
 
