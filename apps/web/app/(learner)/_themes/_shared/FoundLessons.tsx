@@ -77,26 +77,16 @@ interface MoreProps {
 
 function More({ found, button, more }: MoreProps): JSX.Element | null {
   const { courses, ui } = useLook();
-  if (found.status === 'failed') {
-    return (
-      <div className={courses.more} role="alert">
-        <p>Lessons could not be searched.</p>
-        <button type="button" className={ui.button} ref={button} onClick={more}>
-          Try again
-        </button>
-      </div>
-    );
+  const failed = found.status === 'failed';
+  const loading = found.status === 'loading';
+  if (!failed && !loading && found.cursor === null) {
+    return null;
   }
-  return found.cursor === null ? null : (
+  return (
     <div className={courses.more}>
-      <button
-        type="button"
-        className={ui.button}
-        aria-busy={found.status === 'loading'}
-        ref={button}
-        onClick={more}
-      >
-        Show more lessons
+      {failed ? <p role="alert">Lessons could not be searched.</p> : null}
+      <button type="button" className={ui.button} aria-busy={loading} ref={button} onClick={more}>
+        {failed || found.cursor === null ? 'Try again' : 'Show more lessons'}
       </button>
     </div>
   );
