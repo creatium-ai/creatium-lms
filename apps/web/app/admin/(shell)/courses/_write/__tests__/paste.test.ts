@@ -239,6 +239,26 @@ describe('what another program has colored', () => {
     ]);
   });
 
+  it.each(['rgb(255, 241, 229)', '#fbf0d9', '#334155'])(
+    'ignores the page tint %s on a Chrome clipboard wrapper',
+    (color) => {
+      const style = `background-color: ${color}; display: inline !important; float: none`;
+      expect(pasted(`<span style="${style}">Gloves</span>`)).toEqual([line(words('Gloves'))]);
+    },
+  );
+
+  it('keeps a real highlight inside the clipboard wrapper', () => {
+    const style = 'float: none; display: inline !important; background-color: #fff1e5';
+    expect(pasted(`<span style="${style}">Wear <mark>gloves</mark></span>`)).toEqual([
+      line(words('Wear '), highlighted('gloves')),
+    ]);
+  });
+
+  it('keeps a colored span with ordinary inline display', () => {
+    const style = 'background-color: #fce5cd; display: inline; float: none';
+    expect(pasted(`<span style="${style}">Gloves</span>`)).toEqual([line(highlighted('Gloves'))]);
+  });
+
   it.each(['transparent', 'rgba(0, 0, 0, 0)', '#ffffff', 'rgb(13, 17, 23)', '#f6f8fa'])(
     'takes %s behind words for the sheet they were on',
     (color) => {
