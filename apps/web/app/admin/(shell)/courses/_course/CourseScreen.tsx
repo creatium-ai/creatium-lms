@@ -1,20 +1,18 @@
 'use client';
 
-import { AlertIcon, EmptyState, Notice, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { COPY_COURSE } from '../_copy/copy';
-import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
+import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
-import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
@@ -23,7 +21,14 @@ import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
+import {
+  CourseNotices,
+  MarkNotice,
+  RefusedFile,
+  Trail,
+  type CourseNoticesProps,
+  type Mark,
+} from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -34,8 +39,7 @@ import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
 
-/** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
+export type { Mark } from './CourseNotices';
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
 function useMarkOnce(isMarked: boolean): void {
@@ -96,21 +100,6 @@ export interface CourseScreenProps {
   removed?: RemovedView | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
-}
-
-const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
-
-/** What was just done. A copied coach starts without what the first one may read of a learner. */
-function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
-  if (mark === 'added' && course.published) {
-    return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
-  }
-  return mark === null || mark === 'enrol' ? null : (
-    <Notice tone="info">
-      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
-      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
-    </Notice>
-  );
 }
 
 type OneCourseProps = CourseScreenProps & {
