@@ -41,7 +41,16 @@ const toItem = (
   left: leftOf(item),
   href: places.itemPath(courseId, item.id),
   // Once access ended nothing opens, so nothing waits for another lesson either.
-  ...(item.opensAfter && !ended && { opensAfter: item.opensAfter.title }),
+  ...(item.opensAfter &&
+    !ended && {
+      opensAfter: item.opensAfter.title,
+      ...(item.opensAfter.condition && {
+        condition:
+          item.opensAfter.alternatives?.length === 0
+            ? item.opensAfter.condition
+            : 'Opens when ' + item.opensAfter.condition,
+      }),
+    }),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */

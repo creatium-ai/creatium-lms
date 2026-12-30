@@ -8,7 +8,7 @@ import { launchCourse } from '../../courses/launch.js';
 import { findMyCourse } from '../../courses/my-course.js';
 import { reportProgress } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
-import { previewFor } from '../playback.js';
+import { previewFor } from '../preview.js';
 
 const { attempts, courses, organisations } = schema;
 

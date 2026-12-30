@@ -1,0 +1,80 @@
+/* Nobody scans the screen of the phone they hold. */
+.place {
+  display: none;
+}
+
+@media (width >= 700px) {
+  .place {
+    position: absolute;
+    top: 20px;
+    right: 54px;
+    display: block;
+  }
+
+  .button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--on-teal, #1a1817);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--teal, #fff);
+    border: 0;
+    border-radius: 10px;
+  }
+
+  .button:hover {
+    background: var(--teal-mid, rgb(255 255 255 / 88%));
+  }
+
+  /* A coach in the bar stands on the other side of it. */
+  header:has(> .place) > div > [data-ask-coach] {
+    right: 106px;
+  }
+}
+
+/* The words show from here on, and beside a coach once there is room for both. */
+@media (700px <= width < 900px) {
+  .button span {
+    display: none;
+  }
+}
+
+@media (900px <= width < 1180px) {
+  header:has([data-ask-coach]) .button span {
+    display: none;
+  }
+}
+
+@media (width >= 1180px) {
+  header:has(> .place) > div > [data-ask-coach] {
+    right: 196px;
+  }
+}
+
+/* The menu of the Room is wider, and so is the ring around its account. */
+@media (width >= 700px) {
+  [data-learner-theme='studio'] .place {
+    top: 6px;
+    right: 66px;
+  }
+}
+
+@media (700px <= width < 1180px) {
+  [data-learner-theme='studio'] .button span {
+    display: none;
+  }
+}
+
+/* A phone on its side is as wide as a small computer, but not as high. */
+@media (pointer: coarse) and (height < 500px) {
+  .place {
+    display: none;
+  }
+}

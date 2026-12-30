@@ -23,6 +23,7 @@ import {
   seedLtiTool,
   seedModule,
   seedPage,
+  seedScormPackage,
   toolItem,
   unnamed,
   VIDEO_ITEM,
@@ -109,6 +110,31 @@ describe('the outline of a course in the preview', () => {
       { id: items[0], linkHost: 'example.test', state: 'not_started', attempt: null },
       { id: items[1], completion: { rule: 'watched_share', percent: 90 }, attempt: null },
     ]);
+  });
+
+  it('shows a package wait before enrollment just as it shows course order', async () => {
+    const { courseId, items } = await draftOf([await KINDS.scorm.item(), await KINDS.scorm.item()]);
+    const first = await seedScormPackage(w.db, w.org, courseId, {
+      target: { itemId: items[0] },
+      lessonOrder: { identifier: 'A' },
+    });
+    await seedScormPackage(w.db, w.org, courseId, {
+      target: { itemId: items[1] },
+      storagePrefix: first.storagePrefix,
+      lessonOrder: { identifier: 'B', rule: { id: 'A' } },
+    });
+    const [prior, next] = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    expect(prior.opensAfter).toBeUndefined();
+    expect(next).toMatchObject({
+      attempt: null,
+      hasPrerequisites: true,
+      opensAfter: {
+        id: prior.id,
+        title: prior.title,
+        alternatives: [prior.id],
+        condition: 'you pass or complete "Play"',
+      },
+    });
   });
 
   it('says which lessons wait for another one', async () => {

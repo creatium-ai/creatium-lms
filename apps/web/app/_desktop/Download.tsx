@@ -22,6 +22,8 @@ interface Props {
   admin: boolean;
   visible: boolean;
   canEmail?: boolean;
+  /** Opens the LMS on a phone. Not shown on a phone itself. */
+  code?: ReactNode;
   children: ReactNode;
 }
 
@@ -66,11 +68,17 @@ function Header({ admin }: { admin: boolean }) {
   );
 }
 
-export function NotConfigured() {
+export function NotConfigured({ children }: { children?: ReactNode }) {
+  // An iPad says it is a Mac, and only the page can tell.
+  const [isPhone, setPhone] = useState(false);
+  useEffect(() => {
+    void device().then((found) => setPhone(found === 'phone'));
+  }, []);
   return (
     <section className={s.page}>
       <Header admin />
       <div className={s.empty}>No desktop download is available right now.</div>
+      {isPhone ? null : children}
     </section>
   );
 }
@@ -155,6 +163,7 @@ export function Download(props: Props) {
         </div>
         <Actions {...props} platform={platform} />
       </div>
+      {platform !== 'phone' && props.code}
       <Features />
       <div className={s.controls}>
         {showAddress && address ? (
