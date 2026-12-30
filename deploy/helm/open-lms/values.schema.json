@@ -262,6 +262,11 @@
         "OIDC_AUDIENCE": { "type": "string", "pattern": "\\S" },
         "CONNECTORS_ENABLED": { "enum": ["true", "false"] },
         "CONNECTOR_RETURN_URL": { "$ref": "#/definitions/optionalUrl" },
+        "CREATIUM_API_URL": {
+          "description": "Where Creatium is called: an https address at creatium.com, without a port.",
+          "type": "string",
+          "pattern": "^(https://([a-z0-9-]+\\.)*creatium\\.com(/[^\\s?#\\\\]*)?)?$"
+        },
         "AI_ENABLED": { "enum": ["true", "false"] },
         "AI_BASE_URL": { "$ref": "#/definitions/optionalUrl" },
         "COURSE_PICTURE_MODEL": {

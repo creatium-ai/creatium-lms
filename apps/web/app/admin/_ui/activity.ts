@@ -9,6 +9,7 @@ import {
   pageOf,
   type ActivityMark,
 } from './activity-view';
+import { AI_DID } from './ai-words';
 import { BRAND_DID } from './brand-words';
 import { COURSE_DID } from './course-words';
 import {
@@ -100,10 +101,7 @@ const DID: Readonly<Record<string, string>> = {
   'reminders.changed': 'changed the due date reminders of',
   'notification.created': 'created the notification',
   'notification.deleted': 'deleted the notification',
-  'ai_provider.saved': 'changed the AI settings for',
-  'ai_provider.removed': 'removed the key for',
-  'ai_provider.chosen': 'chose the AI provider',
-  'ai_provider.new_course_pictures_set': 'changed the pictures for new courses of',
+  ...AI_DID,
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
   'learning_path.deleted': 'deleted',

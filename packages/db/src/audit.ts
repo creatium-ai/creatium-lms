@@ -3,6 +3,7 @@ import { AI_COACH_DETAILS, AI_COACH_TARGETS, type AiCoachAudit } from './audit-a
 import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js';
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
 import * as ai from './audit-ai-provider.js';
+import * as creatium from './audit-creatium.js';
 import { type ContextPolicyChange, contextPolicyChange } from './audit-context.js';
 import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
@@ -30,7 +31,7 @@ export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 export type { PersonField } from './audit-people.js';
 
-const { mapping, mappingUpdate, oneOf, role, roleName, unitRole } = roles;
+const { MAPPING, oneOf, role, roleName, unitRole } = roles;
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
@@ -44,9 +45,11 @@ export interface AuditDetails
     ai.AiProviderDetails,
     CourseAudit,
     emails.CourseEmailsAudit,
+    creatium.CreatiumAudit,
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
+    roles.MappingAudit,
     organisation.OrganisationAudit,
     own.OwnAudit,
     PathAuditDetails,
@@ -58,9 +61,6 @@ export interface AuditDetails
   'mcp.settings_updated': McpSettingsChange;
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
-  'group_role_mapping.created': roles.MappingDetails;
-  'group_role_mapping.updated': roles.MappingUpdate;
-  'group_role_mapping.deleted': roles.MappingDetails;
   'person.removed': Record<string, never>;
   'person.restored': Record<string, never>;
   'person.created': Record<string, never>;
@@ -92,9 +92,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'mcp.settings_updated': mcpSettingsChange,
   'scim_token.created': none,
   'scim_token.revoked': none,
-  'group_role_mapping.created': mapping,
-  'group_role_mapping.updated': mappingUpdate,
-  'group_role_mapping.deleted': mapping,
+  ...roles.MAPPING_DETAILS,
   'person.removed': none,
   'person.restored': none,
   'person.created': none,
@@ -122,9 +120,9 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...UNIT_DETAILS,
   ...CONNECTOR_DETAILS,
   ...ai.AI_PROVIDER_DETAILS,
+  ...creatium.CREATIUM_DETAILS,
 };
 
-const MAPPING = 'group_role_mapping';
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
@@ -133,9 +131,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'mcp.settings_updated': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',
-  'group_role_mapping.created': MAPPING,
-  'group_role_mapping.updated': MAPPING,
-  'group_role_mapping.deleted': MAPPING,
+  ...roles.MAPPING_TARGETS,
   'person.removed': 'person',
   'person.restored': 'person',
   'person.created': 'person',
@@ -163,6 +159,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...UNIT_TARGETS,
   ...CONNECTOR_TARGETS,
   ...ai.AI_PROVIDER_TARGETS,
+  ...creatium.CREATIUM_TARGETS,
 };
 
 /** Every action the writer records, and every kind of target, for readers and their tests. */
