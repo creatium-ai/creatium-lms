@@ -69,3 +69,4 @@ Send the file as `text/csv`. It needs the permission `enrolments.manage`.
 - `POST /enrolments/spreadsheet/check` says what each line would do, and gives a key, `seen`.
 - `POST /enrolments/spreadsheet?seen=...` saves it. When the file would by now do something else, the
   answer is `409` and nothing is saved. Sent again after a lost answer, it finds everything there.
+  A course that somebody took away in between is not given back: that is a `409` too.

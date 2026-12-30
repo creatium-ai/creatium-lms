@@ -122,6 +122,15 @@ describe('choosing a file', () => {
     expect(await screen.findByText(words)).toBeTruthy();
   });
 
+  it('says on which line a quote is never closed', async () => {
+    const refused = { ...refusal('validation_failed', ['file.quotes']), line: 1204 };
+    vi.mocked(sendCheck).mockResolvedValue(refused);
+    choose(show());
+    expect(
+      await screen.findByText(/A quote that opens on line 1,204 is never closed/),
+    ).toBeTruthy();
+  });
+
   it('checks the same file again after a lost connection, without choosing it', async () => {
     vi.mocked(sendCheck).mockResolvedValueOnce(refusal('unreachable'));
     choose(show());
