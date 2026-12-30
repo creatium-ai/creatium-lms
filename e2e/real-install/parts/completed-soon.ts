@@ -1,4 +1,5 @@
 import type { Page, Response } from '@playwright/test';
+import { LearnerPage } from '../../pages/learner-page';
 
 const SOON_MS = 15_000;
 
@@ -25,7 +26,7 @@ export async function secondsUntilCompleted(
     if (!saved.ok()) {
       throw new Error(`the server refused "completed": ${saved.status()}`);
     }
-    await page.getByText('Course completed').waitFor({ timeout: SOON_MS });
+    await new LearnerPage(page).completed.waitFor({ timeout: SOON_MS });
     return performance.now() - savedAt;
   });
   const [took] = await Promise.all([shown, lastStep()]);
