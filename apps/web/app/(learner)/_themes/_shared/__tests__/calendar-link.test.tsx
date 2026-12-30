@@ -26,6 +26,15 @@ const LATER = '2026-12-20T09:00:00.000Z';
 const linkTo = (key: string) => `https://lms.example.org/learner-api/calendar/${key}.ics`;
 const ANYONE = 'Anyone with the link can see the course titles and dates.';
 
+/** An answer that comes when the test says so. */
+function later<T>() {
+  let answer: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => {
+    answer = done;
+  });
+  return { promise, answer: (value: T) => act(async () => answer(value)) };
+}
+
 describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => {
   const user = userEvent.setup();
   const open = (since: string | null) =>
@@ -85,6 +94,30 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     expect(card().getByText(ANYONE)).toBeTruthy();
     // Other pages the browser keeps would still say that there is none.
     expect(navigation.refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the keyboard where the learner moved it while a link is being made', async () => {
+    const making = later<Awaited<ReturnType<typeof makeCalendarLink>>>();
+    vi.mocked(makeCalendarLink).mockReturnValueOnce(making.promise);
+    renderInTheme(
+      <>
+        <Settings connectors={[]} calendar={{ since: null }} />
+        <button type="button">Next setting</button>
+      </>,
+    );
+    const make = card().getByRole('button', { name: 'Make a link' });
+    make.focus();
+    await user.keyboard('{Enter}');
+    expect(makeCalendarLink).toHaveBeenCalledTimes(1);
+    await user.tab();
+    const movedTo = document.activeElement;
+    expect(movedTo?.tagName).toBe('BUTTON');
+    expect(movedTo).not.toBe(make);
+
+    await making.answer({ ok: true, data: { since: SINCE, url: linkTo('one') } });
+
+    expect(button('Copy link')).not.toBeNull();
+    expect(document.activeElement).toBe(movedTo);
   });
 
   it('copies the whole link, and says that it did', async () => {
@@ -257,14 +290,6 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
       const read = (since: string | null): Read => ({ ok: true, data: { since } });
       const made: Made = { ok: true, data: { since: SINCE, url: linkTo('one') } };
 
-      /** An answer that comes when the test says so. */
-      function later<T>() {
-        let answer: (value: T) => void = () => undefined;
-        const promise = new Promise<T>((done) => {
-          answer = done;
-        });
-        return { promise, answer: (value: T) => act(async () => answer(value)) };
-      }
       const readsLater = () => {
         const reading = later<Read>();
         vi.mocked(readCalendarLink).mockReturnValueOnce(reading.promise);
