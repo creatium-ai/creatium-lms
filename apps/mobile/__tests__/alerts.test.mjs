@@ -176,7 +176,7 @@ test('switching while permission is pending cannot send credentials to either vi
   await service.leave();
   allow(true);
   await tick();
-  assert.deepEqual(calls, [get]);
+  assert.deepEqual(calls, [get, 'forget']);
 });
 
 test('navigation cancels a pending check before a late success can ask', async (t) => {
@@ -233,4 +233,32 @@ test('a token that has to go is remembered until Firebase took it back', async (
   await next.finish();
   await next.finish();
   assert.equal(unregister.mock.callCount(), 3);
+});
+
+test('signing out after a restart ends alerts even if the registration check failed', async () => {
+  const { calls, show, service } = web([0]);
+  await show();
+  await service.leave();
+  assert.deepEqual(calls, [get, 'forget']);
+});
+
+test('a token from before a restart is taken back once, an unused one never', async (t) => {
+  const store = storage();
+  const unregister = t.mock.fn(async () => {});
+  await retirement(store, unregister).forget();
+  assert.equal(unregister.mock.callCount(), 0);
+  await retirement(store, unregister).use();
+  const next = retirement(store, unregister);
+  await next.forget();
+  await next.forget();
+  assert.equal(unregister.mock.callCount(), 1);
+});
+
+test('a token change during a lesson is sent from the lesson', async () => {
+  const { calls, show, service } = web();
+  await show();
+  await show(origin + '/courses/safety/lessons/welcome');
+  service.change(fresh);
+  await tick();
+  assert.deepEqual(calls, [get, put(token), put(fresh)]);
 });

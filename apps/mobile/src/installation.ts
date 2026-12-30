@@ -7,6 +7,7 @@ type Storage = {
 const keyName = 'alerts.key';
 const asked = 'alerts.asked';
 const retired = 'alerts.retired';
+const used = 'alerts.used';
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 function encode(bytes: Uint8Array) {
@@ -77,6 +78,7 @@ export function retirement(store: Storage, unregister: () => Promise<void>) {
   let work = Promise.resolve();
   async function takeBack() {
     await unregister();
+    await store.deleteItemAsync(used);
     await store.deleteItemAsync(retired);
   }
   function next(step: () => Promise<void>) {
@@ -84,13 +86,22 @@ export function retirement(store: Storage, unregister: () => Promise<void>) {
     work = done.catch(() => {});
     return done;
   }
+  async function end() {
+    await store.setItemAsync(retired, 'yes');
+    await takeBack();
+  }
   /** Takes the token back now. */
-  function retire() {
+  const retire = () => next(end);
+  /** Takes back a token that a server may have from before a restart. */
+  function forget() {
     return next(async () => {
-      await store.setItemAsync(retired, 'yes');
-      await takeBack();
+      if (await store.getItemAsync(used)) {
+        await end();
+      }
     });
   }
+  /** Notes that a token goes to a server from now on. */
+  const use = () => next(() => store.setItemAsync(used, 'yes'));
   /** Finishes what failed before. A new token waits for it. */
   function finish() {
     return next(async () => {
@@ -99,5 +110,5 @@ export function retirement(store: Storage, unregister: () => Promise<void>) {
       }
     });
   }
-  return { retire, finish };
+  return { retire, forget, finish, use };
 }

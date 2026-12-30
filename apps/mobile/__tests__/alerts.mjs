@@ -52,6 +52,7 @@ export function web(statuses = [], phone, address = site.address) {
     key: async (at) => (at === new URL(address).origin ? 'test-key' : 'wrong-key'),
     token: async (renew) => (renew ? fresh : token),
     retire: async () => calls.push('retire'),
+    forget: async () => calls.push('forget'),
   };
   const service = phone ?? alerts(device);
   const location = new URL(learner);

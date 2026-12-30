@@ -6,10 +6,15 @@ export type Device = {
   key: (origin: string) => Promise<string>;
   token: (renew: boolean) => Promise<string>;
   retire: () => Promise<void>;
+  forget: () => Promise<void>;
 };
 
 type Bridge = ReturnType<typeof alertBridge>;
 type Current = () => boolean;
+
+// The signed-in pages. The script also looks for their main part before it sends anything.
+const signedIn =
+  /^\/(learner|admin|courses|coach|skills|analytics|connections|settings|play)(\/|$)/;
 
 const ok = (status: number) => status >= 200 && status < 300;
 
@@ -84,11 +89,7 @@ export class Registration {
   }
 
   start(page: URL) {
-    if (
-      this.stopped ||
-      (this.registered && !this.changed) ||
-      !/^\/(learner|admin)(\/|$)/.test(page.pathname)
-    ) {
+    if (this.stopped || (this.registered && !this.changed) || !signedIn.test(page.pathname)) {
       return;
     }
     const attempt = ++this.generation;
@@ -128,5 +129,7 @@ export class Registration {
     if (token) {
       return this.removeToken(page, token);
     }
+    // The app may have registered this phone before it was started again.
+    void this.device.forget().catch(() => {});
   }
 }

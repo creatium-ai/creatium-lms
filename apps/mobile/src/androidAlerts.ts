@@ -12,6 +12,7 @@ const old = retirement(SecureStore, () => Notifications.unregisterForNotificatio
 
 async function token(renew: boolean) {
   await (renew ? old.retire() : old.finish());
+  await old.use();
   const result = await Notifications.getDevicePushTokenAsync();
   return result.type === android ? result.data : '';
 }
@@ -27,7 +28,8 @@ function device() {
     await ready;
     return current() && install.permission(Notifications, current);
   }
-  return { key: install.key, id: Crypto.randomUUID, token, permission, retire: old.retire };
+  const { retire, forget } = old;
+  return { key: install.key, id: Crypto.randomUUID, token, permission, retire, forget };
 }
 
 export function start() {
