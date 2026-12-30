@@ -375,6 +375,19 @@ describe('a new course with nothing in it', () => {
     await press(WRITE_COPY.done);
     await waitFor(() => expect(dialog()).toBeNull());
     expect(title()).toBe('Price talk');
+    // "Done" made the draft, with the page in it.
+    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(saved()).toHaveLength(1);
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: PAGE_ID, revision: 1, doc: { type: 'doc', content: [] } },
+    });
+    await press(EDITOR_COPY.itemActions('Before the call'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: EDITOR_COPY.change }));
+    const again = within(await screen.findByRole('dialog', writer));
+    expect(await again.findByText('Saved')).toBeTruthy();
+    await press(WRITE_COPY.done);
+    await waitFor(() => expect(dialog()).toBeNull());
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };

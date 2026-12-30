@@ -155,6 +155,9 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   };
 }
 
+/** Where the page says why a save did not work. It is over the list, often out of sight. */
+const REASON = '[role="alert"][tabindex="-1"]';
+
 /** A lesson that is written here is in the draft from its first words on. */
 function writeActions({ draft, apply, tell, ask, close }: Desk) {
   return {
@@ -172,6 +175,11 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
     stopWriting: (key: string, moduleKey: string, title?: string) => {
       const isThere = title !== undefined;
       tell(isThere ? SAID.changed(title) : '', menuOf(isThere ? key : moduleKey));
+      close();
+    },
+    /** The course could not be saved with it. */
+    stopUnsaved: () => {
+      tell('', REASON);
       close();
     },
   };
