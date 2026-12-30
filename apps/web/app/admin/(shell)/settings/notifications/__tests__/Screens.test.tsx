@@ -118,7 +118,10 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   vi.mocked(resultAction).mockResolvedValue({
     ...row,
     started: 12,
-    teams: [{ name: 'West', percent: 79 }],
+    teams: [
+      { name: 'Sales', path: 'North', percent: 79 },
+      { name: 'Sales', path: 'South', percent: 25 },
+    ],
     reminder: 'ready',
   });
   vi.mocked(remindAction).mockResolvedValue(null);
@@ -127,7 +130,8 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   await press(button(how));
   const back = screen.getByRole('link', { name: 'Notifications' });
   await focus(back);
-  expect(await screen.findByText('79%')).toBeTruthy();
+  expect((await screen.findByText('North / Sales')).parentElement?.textContent).toContain('79%');
+  expect(screen.getByText('South / Sales').parentElement?.textContent).toContain('25%');
   expect(screen.getByText('Started the course')).toBeTruthy();
   expect(screen.getByText('7 have not opened it')).toBeTruthy();
   expect(screen.queryByText(person.name)).toBeNull();

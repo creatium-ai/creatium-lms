@@ -101,7 +101,9 @@ export function openedByTeam(ids: string[], opened: Set<string>) {
   return [...teams].flatMap((name) => {
     const team = members.filter((p) => p.team === name);
     const count = team.filter((p) => opened.has(p.id)).length;
-    return team.length < 3 ? [] : [{ name, percent: Math.round((100 * count) / team.length) }];
+    return team.length < 3
+      ? []
+      : [{ name, path: '', percent: Math.round((100 * count) / team.length) }];
   });
 }
 export function reminderState(

@@ -44,7 +44,7 @@ export async function atLimit(tx: Transaction, organisationId: string) {
   return count >= DAILY_NOTIFICATIONS;
 }
 
-async function courseName(tx: Transaction, organisationId: string, id: string) {
+export async function courseName(tx: Transaction, organisationId: string, id: string) {
   const [course] = await tx
     .select({ title: courses.title })
     .from(courses)

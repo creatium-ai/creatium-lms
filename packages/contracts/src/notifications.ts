@@ -122,7 +122,7 @@ export const NotificationResult = z.object({
   recipients: count,
   opened: count,
   started: count.optional(),
-  teams: z.array(z.object({ name: z.string(), percent: count.max(100) })),
+  teams: z.array(z.object({ name: z.string(), path: z.string(), percent: count.max(100) })),
   reminder: z.enum(['ready', 'early', 'sent', 'none']),
 });
 export type NotificationResult = z.infer<typeof NotificationResult>;

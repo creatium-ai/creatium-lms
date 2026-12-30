@@ -98,22 +98,45 @@ describe.skipIf(!url)('concurrent servers', () => {
     expect(await db.$count(notificationReceipts, receiptsFor(organisationId))).toBe(1);
   });
   it('releases the first company and skips the next if a move pauses it', duringMove);
+  it('locks the linked course before the notification and company for a reminder', duringReminder);
   checkReminders();
   checkLimits();
 });
+
+function sentRow(row: Awaited<ReturnType<typeof createNotification>>) {
+  if (typeof row === 'string' || !('id' in row)) {
+    throw new Error('Expected a sent notification');
+  }
+  return row;
+}
+
+async function duringReminder() {
+  const org = await seedOrganisation(db);
+  const actor = await seedActor(db, org, role);
+  const courseId = await seedCourse(db, org);
+  const audience = { kind: everyone } as const;
+  const input = { ...draft, audience, courseId };
+  const row = sentRow(await createNotification(db, actor, access, input));
+  const sentAt = new Date(0);
+  await db.update(notifications).set({ sentAt }).where(eq(notifications.id, row.id));
+  let sent: ReturnType<typeof remindNotification> | undefined;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select id from courses where id = ${courseId} for update`);
+    sent = remindNotification(db, actor, access, row.id);
+    await expect.poll(() => rowsOf(tx, blocked)).toHaveLength(1);
+    await tx.execute(sql`select id from notifications where id = ${row.id} for update nowait`);
+    await tx.execute(sql`select id from organisations where id = ${org} for share nowait`);
+  });
+  expect(await sent).toMatchObject({ reminder: true });
+}
 
 function checkReminders() {
   it('sends one reminder to unopened recipients after 24 hours across two admins', async () => {
     const org = await seedOrganisation(db);
     const one = await seedActor(db, org, role);
     const two = await seedActor(db, org, role);
-    const result = await createNotification(db, one, access, {
-      ...draft,
-      audience: { kind: everyone },
-    });
-    if (typeof result === 'string' || !('id' in result)) {
-      throw new Error('Expected a sent notification');
-    }
+    const input = { ...draft, audience: { kind: everyone } } as const;
+    const result = sentRow(await createNotification(db, one, access, input));
     await openNotification(db, one, result.id);
     const press = (actor: typeof one) => remindNotification(db, actor, access, result.id);
     const age = (hours: number) =>
@@ -141,10 +164,7 @@ function checkLimits() {
     const admin = await seedActor(db, org, role);
     const send = () =>
       createNotification(db, admin, access, { ...draft, audience: { kind: everyone } });
-    const first = await send();
-    if (typeof first === 'string' || !('id' in first)) {
-      throw new Error('Expected a sent notification');
-    }
+    const first = sentRow(await send());
     await db
       .update(notifications)
       .set({ sentAt: new Date(0) })

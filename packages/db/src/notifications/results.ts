@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
+import { pathOf, type UnitStep } from '../org-units-read.js';
 import { openScene } from '../people/change.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import type { Database } from '../sign-in.js';
-import { atLimit } from './change.js';
+import { wholeOrganisation } from '../unit-scope.js';
+import { atLimit, courseName } from './change.js';
 import { listNotifications } from './read.js';
 import { active } from './send.js';
 
@@ -13,17 +15,19 @@ interface Result {
   recipients: number;
   opened: number;
   started: number | null;
-  teams: { name: string; percent: number }[];
+  teams: { name: string; path: UnitStep[]; percent: number }[];
   reminder: 'none' | 'ready' | 'early' | 'sent';
 }
 const early = sql`n.sent_at>now()-interval '24 hours'`;
-const teamShares = sql`(select coalesce(jsonb_agg(jsonb_build_object('name',name,'percent',percent)
+const teamShares = (org: string) => sql`(select coalesce(jsonb_agg(
+ jsonb_build_object('name',name,'path',path,'percent',percent)
  order by name,id),'[]'::jsonb) from (
- select t.id,t.name,round(100.0*count(distinct r.user_id) filter(where r.opened_at is not null)
+ select org_units.id,org_units.name,${pathOf(wholeOrganisation(org))} as path,
+ round(100.0*count(distinct r.user_id) filter(where r.opened_at is not null)
  /count(distinct r.user_id))::int as percent from received r
  join org_unit_members m on m.organisation_id=r.organisation_id and m.user_id=r.user_id
- join org_units t on t.organisation_id=m.organisation_id and t.id=m.org_unit_id and t.kind='team'
- group by t.id,t.name having count(distinct r.user_id)>=3) shares)`;
+ join org_units on org_units.organisation_id=m.organisation_id and org_units.id=m.org_unit_id
+ where org_units.kind='team' group by org_units.id having count(distinct r.user_id)>=3) shares)`;
 const starts = sql`(select min(a.started_at) from enrolments e join attempts a
  on a.enrolment_id=e.id and a.organisation_id=e.organisation_id and a.item_id is null
  where e.user_id=r.user_id and e.organisation_id=r.organisation_id and e.course_id=n.course_id)`;
@@ -35,7 +39,7 @@ export async function notificationResult(db: Database, org: string, id: string) 
  with received as (select * from notification_receipts where organisation_id=${org} and notification_id=${id})
  select n.title,count(r.user_id)::int as recipients,count(r.opened_at)::int as opened,
  case when n.course_id is not null then count(*) filter(where ${starts}>n.sent_at)::int end as started,
- ${teamShares} as teams,
+ ${teamShares(org)} as teams,
  case when n.reminded then 'sent'
  when n.reminder or not coalesce(bool_or(r.opened_at is null and ${active}),false) then 'none'
  when ${early} then 'early' else 'ready' end as reminder
@@ -46,8 +50,12 @@ export async function notificationResult(db: Database, org: string, id: string) 
   if (!row) {
     return;
   }
-  const { started, ...rest } = row;
-  return started === null ? rest : { ...rest, started };
+  const { started, teams, ...rest } = row;
+  const shares = teams.map(({ path, ...team }) => ({
+    ...team,
+    path: path.map((step) => step.name).join(' / '),
+  }));
+  return { ...rest, teams: shares, ...(started === null ? {} : { started }) };
 }
 
 // Claim the original and copy only unopened receipts in the same statement.
@@ -88,12 +96,17 @@ export function remindNotification(
       return 'not_allowed' as const;
     }
     const org = actor.organisationId;
-    const limited = await atLimit(tx, org);
-    const original = await rowsOf(
+    const [original] = await rowsOf<{ course_id: string | null }>(
       tx,
-      sql`select id from notifications where organisation_id=${org} and id=${id} and sent_at is not null`,
+      sql`select course_id from notifications
+          where organisation_id=${org} and id=${id} and sent_at is not null`,
     );
-    if (!original.length) {
+    // Course deletion can clear the link while we wait. Delivery reads it again.
+    if (original?.course_id) {
+      await courseName(tx, org, original.course_id);
+    }
+    const limited = await atLimit(tx, org);
+    if (!original) {
       return 'not_found' as const;
     }
     if (limited) {

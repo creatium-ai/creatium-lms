@@ -12,9 +12,9 @@ function TeamShares({ teams }: Pick<NotificationResult, 'teams'>) {
   }
   return (
     <S.Teams role="group" aria-label="Share opened by team">
-      {teams.map(({ name, percent }, i) => (
+      {teams.map(({ name, path, percent }, i) => (
         <div key={i}>
-          <span>{name}</span>
+          <span>{path ? `${path} / ${name}` : name}</span>
           <i aria-hidden="true">
             <b style={{ width: percent + '%' }} />
           </i>

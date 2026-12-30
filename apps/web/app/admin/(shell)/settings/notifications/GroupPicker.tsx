@@ -1,6 +1,6 @@
 import type { NotificationGroup } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Dialog, Notice, Select, TextField } from '@open-lms/maker-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { deleteGroupAction, groupAction, groupsAction } from './audience-actions';
 import { SelectionWarning, rejected, type Problem, type Selection } from './SelectionWarning';
 import { save } from './copy';
@@ -146,17 +146,20 @@ function Manage({ group, close }: Selected) {
   );
 }
 
-function useGroups() {
+function useGroups(group: NotificationGroup | null, set: Fields['set']) {
   const [items, update] = useState<NotificationGroup[] | null>();
+  const loaded = useEffectEvent((rows: NotificationGroup[] | null) => {
+    update(rows);
+    const current = rows?.find((item) => item.id === group?.id);
+    if (rows && current?.name !== group?.name) {
+      set({ group: current ?? null });
+    }
+  });
   useEffect(() => {
     let live = true;
     void groupsAction()
       .catch(() => null)
-      .then((rows) => {
-        if (live) {
-          update(rows);
-        }
-      });
+      .then((rows) => live && loaded(rows));
     return () => {
       live = false;
     };
@@ -164,19 +167,17 @@ function useGroups() {
   return { items, update };
 }
 export function GroupPicker({ draft, set, disabled }: Fields) {
-  const { items, update } = useGroups();
+  const { items, update } = useGroups(draft.group, set);
   if (!items) {
-    return (
-      <span role="status">{items === null ? 'Could not load groups.' : 'Loading groups'}</span>
-    );
+    const status = items === null ? 'Could not load groups.' : 'Loading groups';
+    return <span role="status">{status}</span>;
   }
   if (!items.length) {
     return <span>Choose people to save your first group.</span>;
   }
   const selected = items.find((g) => g.id === draft.group?.id);
   function changed(group?: NotificationGroup) {
-    const replacement = group ? [group] : [];
-    update(items?.flatMap((g) => (g.id === selected?.id ? replacement : [g])));
+    update(items?.flatMap((g) => (g.id === selected?.id ? (group ?? []) : g)));
     set({ group: group ?? null });
     if (!group) {
       requestAnimationFrame(() => document.getElementById('send-to')?.focus());

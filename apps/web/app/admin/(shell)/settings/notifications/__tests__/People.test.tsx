@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { findAudiencesAction, findCoursesAction } from '../../../courses/_actions/actions';
 import { sendAction } from '../actions';
-import { groupAction, peopleAction } from '../audience-actions';
+import { groupAction, groupsAction, peopleAction } from '../audience-actions';
 import { Composer } from '../Composer';
 import { choose, save } from '../copy';
 import { People } from '../People';
@@ -14,7 +14,7 @@ vi.mock('../../../courses/_actions/actions', () => ({
   findCoursesAction: vi.fn(),
 }));
 vi.mock('../actions', () => ({ sendAction: vi.fn() }));
-vi.mock('../audience-actions', () => ({ peopleAction: vi.fn(), groupAction: vi.fn() }));
+vi.mock('../audience-actions');
 
 const name = 'Rin Vale';
 const items = ['first', 'second', 'third'].map((key) => ({
@@ -105,7 +105,7 @@ async function confirm() {
 
 const title = 'Practice';
 const message = 'Meet at noon.';
-async function compose() {
+function writeDraft() {
   vi.mocked(peopleAction).mockResolvedValue({ items, nextCursor: null });
   renderInTheme(
     <Composer backLink={{ current: null }} blocked={false} review={false} finish={vi.fn()}>
@@ -114,8 +114,32 @@ async function compose() {
   );
   fill(/Title/, title);
   fill(/Message/, message);
-  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
-  await userEvent.click(await screen.findByRole('option', { name: choose }));
+}
+async function selectOption(label: RegExp, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+it('confirms the current group name after reopening the picker', async () => {
+  const id = crypto.randomUUID();
+  const saved = 'A saved group';
+  const target = /Send to/;
+  vi.mocked(groupsAction)
+    .mockResolvedValueOnce([{ id, name: 'Early shift' }])
+    .mockResolvedValue([{ id, name: 'Day shift' }]);
+  writeDraft();
+  await selectOption(target, saved);
+  await selectOption(/Group/, 'Early shift');
+  await selectOption(target, 'Everyone');
+  await selectOption(target, saved);
+  await screen.findByText('Day shift');
+  await click(send);
+  expect(screen.getByText('Send to Day shift?')).toBeTruthy();
+});
+
+async function compose() {
+  writeDraft();
+  await selectOption(/Send to/, choose);
   await selectAll();
   await click('Use 3 people');
   await confirm();

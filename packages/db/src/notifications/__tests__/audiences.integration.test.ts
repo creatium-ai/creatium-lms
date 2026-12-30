@@ -118,6 +118,31 @@ it('stops at 50 saved groups', async () => {
   expect(await group({ name: 'Extra', ids })).toBe('full');
 });
 
+it('keeps opening rates with the right division for teams with the same name', async () => {
+  const { organisationId, actor, ids, send } = await setup();
+  const name = 'Sales';
+  const south = 'South';
+  const other = await seedSignedIn(db, organisationId);
+  async function addTeam(division: string, members: string[]) {
+    const parentId = await seedUnit(db, organisationId, { name: division, kind: 'division' });
+    const orgUnitId = await seedUnit(db, organisationId, { parentId, name });
+    await db
+      .insert(orgUnitMembers)
+      .values(members.map((userId) => ({ organisationId, orgUnitId, userId })));
+  }
+  await addTeam(north, ids);
+  await addTeam(south, [other, ...ids.slice(1)]);
+  const row = requireRow(await send([...ids, other]));
+  await openNotification(db, actor, row.id);
+  const result = await notificationResult(db, organisationId, row.id);
+  expect(result?.teams).toEqual(
+    expect.arrayContaining([
+      { name, path: north, percent: 33 },
+      { name, path: south, percent: 0 },
+    ]),
+  );
+});
+
 async function enrolledTeam() {
   const { organisationId: org, actor, ids, send } = await setup();
   const courseId = await seedCourse(db, org);
@@ -160,7 +185,7 @@ it('filters by progress and counts first starts after delivery without naming pe
     recipients: 3,
     opened: 1,
     started: 1,
-    teams: [{ name: 'West', percent: 33 }],
+    teams: [{ name: 'West', path: '', percent: 33 }],
     reminder: 'early',
   });
 });
