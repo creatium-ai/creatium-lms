@@ -68,6 +68,7 @@ export function useAudiencePages({ groups = true, teamsOnly = false } = {}): {
     const first = groups && !teamsOnly ? FIRST_PAGE : FIRST_OF_TEAMS;
     const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
     const { items: read, rest, hasMore } = await readPage(start, request, teamsOnly);
+    request.signal.throwIfAborted();
     starts.current.set(`${page + 1}:${query}`, rest);
     read.forEach((audience) => originals.current.set(audience.id, audience));
     const all = [...originals.current.values()];

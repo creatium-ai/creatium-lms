@@ -204,6 +204,30 @@ describe('the headings', () => {
     expect(await valuesOf('ada')).toEqual(['dash', 'space']);
   });
 
+  it('fill their fields in a file of the lines left out, which marks a formula', async () => {
+    await made('+Allowance');
+    const file = `left out line,email,'+Allowance\n2,${mail('ada')},'+5`;
+    expect(await check(file)).toMatchObject({
+      ...{ ownColumns: ['+Allowance'], ignoredColumns: ['left out line'] },
+    });
+    await run(file).expect(200);
+    expect(await valuesOf('ada')).toEqual(['+5']);
+  });
+
+  it('that two fields can have are refused, with nobody saved', async () => {
+    await made("'+A");
+    await made('+A');
+    const file = `email,'+A\n${mail('ada')},5`;
+    for (const path of ['/people/import/check', '/people/import']) {
+      const { body } = await send(path, file).expect(400);
+      expect(errorOf(body).details).toMatchObject([{ path: 'file.columns', column: 2 }]);
+    }
+    expect(await idOf('ada')).toBe('');
+
+    await run(`email,+A\n${mail('ada')},5`).expect(200);
+    expect(await valuesOf('ada')).toEqual(['5']);
+  });
+
   it('are not used when they name no field, or one of another company', async () => {
     const other = await seedOrganisation(t.db);
     const theirs = await seedPrincipal(t, other, 'admin');

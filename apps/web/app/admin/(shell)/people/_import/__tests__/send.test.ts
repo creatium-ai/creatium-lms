@@ -23,6 +23,11 @@ it('hands on what is wrong with a file and on which line, for the page to say', 
   });
 });
 
+it('hands on which column of a file is meant', async () => {
+  answered(false, { error: { code: 'validation_failed', paths: ['file.columns'], column: 5 } });
+  expect(await send()).toMatchObject({ problems: ['file.columns'], column: 5 });
+});
+
 it.each([
   [{}, ''],
   [{ columnsKey: 'c' }, '?columns=c'],

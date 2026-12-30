@@ -47,9 +47,10 @@ export function useCoursePages(
   const seen = useRef(new Map<string, CoursePick>());
   const starts = useRef(new Map<string, string>());
   const originals = useRef(new Map<string, CoursePick>());
-  const loadPage = async ({ query, page }: RemotePageRequest): Promise<RemotePage> => {
+  const loadPage = async ({ query, page, signal }: RemotePageRequest): Promise<RemotePage> => {
     const after = page > 1 ? (starts.current.get(`${page}:${query}`) ?? null) : null;
     const answer = await findCoursesAction(query, after);
+    signal.throwIfAborted();
     if (answer.kind === 'failed') {
       throw new Error('search failed');
     }

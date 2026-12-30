@@ -22,12 +22,8 @@ export function usePeopleSearch(): {
   found: (id: string) => Person | undefined;
 } {
   const seen = useRef(new Map<string, Person>());
-  const loadPage = useCursorPages(async (query, after) => {
-    const result = await findPeopleAction(query, after);
-    if (result.kind === 'found') {
-      result.items.forEach((person) => seen.current.set(person.id, person));
-    }
-    return result;
-  }, optionOf);
+  const loadPage = useCursorPages(findPeopleAction, optionOf, (people) => {
+    people.forEach((person) => seen.current.set(person.id, person));
+  });
   return { loadPage, found: (id) => seen.current.get(id) };
 }

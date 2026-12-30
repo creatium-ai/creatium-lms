@@ -131,6 +131,16 @@ describe('choosing a file', () => {
     ).toBeTruthy();
   });
 
+  it('says which column could fill two fields, and what to do', async () => {
+    const refused = { ...refusal('validation_failed', ['file.columns']), column: 5 };
+    vi.mocked(sendCheck).mockResolvedValue(refused);
+    choose(show());
+    expect(
+      await screen.findByText(/^Column 5 could fill more than one .* Rename one of those fields/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/has to be email/)).toBeNull();
+  });
+
   it('checks the same file again after a lost connection, without choosing it', async () => {
     vi.mocked(sendCheck).mockResolvedValueOnce(refusal('unreachable'));
     choose(show());
