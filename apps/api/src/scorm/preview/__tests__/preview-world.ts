@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { ItemLaunchResponse } from '@open-lms/contracts';
+import { type OpenTestDb } from '@open-lms/db/testing';
 import { type Actor } from '../../../__tests__/world.js';
 import { secretBox } from '../../../modules/secrets/secret-box.js';
 import {
@@ -14,8 +15,8 @@ import {
 } from '../../__tests__/player-world.js';
 
 /** An install with a key, so that packages play in the preview. */
-export async function openPreviewWorld(settings = SETTINGS): Promise<PlayerWorld> {
-  const w = await openPlayerWorld(settings, undefined, { box: secretBox(randomBytes(32)) });
+export async function openPreviewWorld(settings = SETTINGS, on?: OpenTestDb): Promise<PlayerWorld> {
+  const w = await openPlayerWorld(settings, undefined, { box: secretBox(randomBytes(32)), on });
   // The first request after a sign-in may keep the roles that came with it, whatever it asks for.
   await w.author.call('get', '/me');
   return w;
