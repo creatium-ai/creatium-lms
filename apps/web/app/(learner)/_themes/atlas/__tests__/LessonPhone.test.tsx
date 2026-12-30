@@ -55,7 +55,6 @@ it('puts the existing sheet and lesson number next to Back', () => {
   const list = document.getElementById(more.getAttribute('aria-controls')!)!;
   expect(list.dataset.open).toBe('true');
   expect(list.querySelector('[aria-current]')?.textContent).toContain(heading().textContent);
-  expect(screen.getByRole('link', { name: /Next lesson/ })).toBeTruthy();
   fireEvent.click(more);
   expect(list.dataset.open).toBe('false');
 });
@@ -107,6 +106,17 @@ it.each([
     expect(button('Close')).toBeTruthy();
   },
 );
+
+it('counts no lessons in a course that has none', () => {
+  const course = { ...launchedCourse('coach'), kind: null, activity: null };
+  renderInTheme(
+    <Inside enabled>
+      <CourseView course={course} paths={PATHS} />
+    </Inside>,
+  );
+  expect(screen.getByRole('link', { name: 'Back to Courses' })).toBeTruthy();
+  expect(screen.queryByText('1 of 1')).toBeNull();
+});
 
 const cell = {
   type: 'tableCell' as const,

@@ -82,6 +82,21 @@ it('explains locked lessons and never links to them', () => {
   expect(screen.queryByText(ABOUT)).toBeNull();
 });
 
+it('says the rule of a lesson that never opens', () => {
+  const condition = 'Not available after you complete Warm-up';
+  const [first, ...others] = course.modules;
+  const items = first!.items.map((item) => ({
+    ...item,
+    done: false,
+    opensAfter: 'Warm-up',
+    condition,
+  }));
+  renderInTheme(<Course course={{ ...course, modules: [{ ...first!, items }, ...others] }} />);
+  toggle(BASICS);
+  expect(screen.getAllByText(`Locked. ${condition}`)).toHaveLength(items.length);
+  expect(screen.queryByText(/Opens after/)).toBeNull();
+});
+
 it('keeps the completion, added lessons, certificate and expired access', () => {
   const access = { endsAt: DATE, ended: true };
   renderInTheme(<Course course={{ ...course, access, finishedOn: DATE, certificateAt: 80 }} />);

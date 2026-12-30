@@ -71,6 +71,11 @@
   }
 
   .column:has([data-variant='primary'], form, .stage):not(:has(article, .poster))
+    [data-in-reach]::before {
+    content: none;
+  }
+
+  .column:has([data-variant='primary'], form, .stage):not(:has(article, .poster))
     [data-in-reach]
     [data-main] {
     color: var(--teal);
