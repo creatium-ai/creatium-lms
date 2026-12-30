@@ -70,7 +70,7 @@ function refused(answer: unknown) {
   );
 }
 
-const holdSeconds = 3600;
+const holdSeconds = 1200;
 
 interface Transport {
   request?: typeof fetch;
@@ -90,7 +90,7 @@ export function fcmClient(settings: PushSettings, transport: Transport = {}) {
     return async (token: string, title: string) => {
       const signal = AbortSignal.timeout(5000);
       const data = { path: '/learner/notifications' };
-      // A phone that is off gets it within the hour, or finds it in the list later.
+      // A phone that is off gets it within 20 minutes, or finds it in the list later.
       const ends = String(Math.floor(Date.now() / 1000) + holdSeconds);
       const android = { ttl: `${holdSeconds}s` };
       const apns = { headers: { 'apns-expiration': ends } };

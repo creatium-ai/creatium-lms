@@ -11,6 +11,7 @@ const { notificationReceipts, notifications, pushDevices, organisations, users }
 const tokyo = 'Asia/Tokyo';
 const active = { status: 'active' } as const;
 const title = 'New lesson';
+const one = '1 new notification';
 const name = 'orchid';
 const key = 'A'.repeat(43);
 const log = vi.fn();
@@ -67,8 +68,8 @@ it('delivers at 9 in Chicago and waits from 23 until 9 in Tokyo', async () => {
   expect(fake.messages).toEqual([
     {
       token: name,
-      notification: { title },
-      android: { ttl: '3600s' },
+      notification: { title: one },
+      android: { ttl: '1200s' },
       apns: { headers: { 'apns-expiration': expect.stringMatching(/^\d{10}$/) } },
       data: { path: '/learner/notifications' },
     },
@@ -91,7 +92,7 @@ it('groups only recent unread receipts and waits exactly 20 minutes', async () =
   await run(fake, minutes(19));
   expect(fake.messages).toHaveLength(1);
   expect(await run(fake, minutes(20))).toEqual(ok);
-  expect(fake.messages[1].notification).toEqual({ title });
+  expect(fake.messages[1].notification).toEqual({ title: one });
   expect(fake.assertions).toHaveLength(1);
 });
 

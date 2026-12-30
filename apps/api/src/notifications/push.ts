@@ -28,9 +28,13 @@ async function deliver(db: Database, send: Send, alert: PhoneAlert, pass: Pass) 
     pass.deferred.push(alert);
     return;
   }
-  const { token, seenAt, count, title } = current;
+  const { token, seenAt, count } = current;
   pass.untried.delete(alert.userId);
-  const result = await send(token, count === 1 ? title : `${count} new notifications`);
+  // Never the title itself: the phone may have a new owner before it gets there.
+  const result = await send(
+    token,
+    count === 1 ? '1 new notification' : `${count} new notifications`,
+  );
   if (result === 'remove') {
     await forgetRefusedDevice(db, alert.deviceId, seenAt);
   }

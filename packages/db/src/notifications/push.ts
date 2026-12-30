@@ -66,7 +66,6 @@ export async function claimPhoneAlerts(db: Database, now?: Date) {
 interface Delivery {
   token: string;
   seenAt: string;
-  title: string;
   count: number;
 }
 
@@ -75,11 +74,10 @@ export async function currentPhoneAlert(db: Database, alert: PhoneAlert, now?: D
   const [row] = await rowsOf<Delivery>(
     db,
     sql`
-    select d.token, ${timeText(sql`d.seen_at`)} as "seenAt", min(n.title) as title, count(*)::int as count
+    select d.token, ${timeText(sql`d.seen_at`)} as "seenAt", count(*)::int as count
     from push_devices d
     join users u on u.id=d.user_id and u.organisation_id=d.organisation_id
     join notification_receipts r on ${awake(at)}
-    join notifications n on n.id=r.notification_id and n.organisation_id=r.organisation_id
     where d.id=${alert.deviceId} and d.user_id=${alert.userId}
       and d.organisation_id=${alert.organisationId} and ${openOrganisation(sql`d.organisation_id`)}
       and u.status='active' and u.scim_deleted_at is null

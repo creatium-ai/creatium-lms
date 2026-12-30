@@ -78,7 +78,7 @@ async function quietHours() {
   const morning = new Date('2026-06-19T09:00:00Z');
   const fake = google();
   await pushAlerts(db, vi.fn(), fake.authorize, morning);
-  expect(fake.messages).toMatchObject([{ notification: { title } }]);
+  expect(fake.messages).toMatchObject([{ notification: { title: '1 new notification' } }]);
 }
 
 async function deadline(shared: boolean) {
@@ -124,7 +124,7 @@ async function refresh() {
     return fake.authorize();
   };
   await pushAlerts(db, vi.fn(), authorize, now);
-  expect(fake.messages).toMatchObject([{ notification: { title } }]);
+  expect(fake.messages).toMatchObject([{ notification: { title: '1 new notification' } }]);
   expect(await db.select().from(pushDevices)).toMatchObject([{ id: first.id }]);
 }
 

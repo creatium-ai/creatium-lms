@@ -1438,8 +1438,8 @@ Send it as `key` with `token`, `platform` and `timeZone` on every `PUT /me/devic
 Keep the same key when switching accounts. The server stores only its SHA-256 hash.
 When the answer is 409, ask Firebase for a new token and register that one.
 
-A phone may show the notification title on its lock screen. Keep sensitive details in the
-message. Several unread notifications produce one count. The API skips phones from 11 PM
+An alert only says how many new notifications there are, never what they say. Several unread
+notifications produce one alert. The API skips phones from 11 PM
 until 9 AM local time and waits 20 minutes between alerts for a person. It only considers
 unopened notifications from the last 24 hours. A failed alert is not retried. The inbox
 still holds the notification. Phones must register again after a move to another server.
