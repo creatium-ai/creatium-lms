@@ -10,7 +10,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/company', () => ({ companyAddresses: () => false }));
-vi.mock('../company', () => ({ desktopHome: async () => 'https://learn.example.org/acme' }));
+vi.mock('../../_phone/home', () => ({ phoneHome: async () => 'https://learn.example.org/acme' }));
 vi.mock('../mail', () => ({ canEmailLink: vi.fn() }));
 vi.mock('../release', () => ({ release: () => null }));
 vi.mock('../staging', () => ({ testApp: () => null }));

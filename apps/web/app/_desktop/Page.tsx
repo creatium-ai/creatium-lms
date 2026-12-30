@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { phoneHome } from '../_phone/home';
 import { loadBrand } from '../_api/brand';
 import { companyAddresses } from '../_api/company';
 import { desktopHome } from './company';
@@ -39,15 +40,15 @@ const phoneCode = (address: string | null) => address && <PhoneCard address={add
 const thisDevice = async () => classify((await headers()).get('user-agent') ?? '', 0);
 
 /** Nobody scans the screen of the phone they hold. */
-async function noDownload(id: string) {
+async function noDownload() {
   const isPhone = (await thisDevice()) === 'phone';
-  return <NotConfigured>{isPhone ? null : phoneCode(await desktopHome(id))}</NotConfigured>;
+  return <NotConfigured>{isPhone ? null : phoneCode(await phoneHome())}</NotConfigured>;
 }
 
 export async function desktopPage(admin: boolean, id: string) {
   const files = await availableFiles(admin);
   if (!files) {
-    return admin ? noDownload(id) : notFound();
+    return admin ? noDownload() : notFound();
   }
   const brand = await loadBrand();
   if (brand.isUnread) {
@@ -69,7 +70,7 @@ export async function desktopPage(admin: boolean, id: string) {
       admin={admin}
       visible={!!brand.desktopApp}
       canEmail={email}
-      code={phoneCode(address)}
+      code={phoneCode(address && (await phoneHome()))}
     >
       <Preview name={brand.name} />
     </Download>
