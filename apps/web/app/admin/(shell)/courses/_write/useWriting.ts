@@ -114,6 +114,7 @@ const useKeep = (saver: Saver, { now, tell }: Now) =>
   );
 
 function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage | null) {
+  const [fromLibrary] = useState(original !== null && !saver.saved);
   // A restore can replace the chapter and remount its editor.
   const [note, setNote] = useState<string | null>(null);
   const returnFocus = useRef(false);
@@ -124,8 +125,9 @@ function useHistoryPage(saver: Saver, { now, tell }: Now, original: LessonPage |
     }
     const { doc, options } = now.current;
     const source = options.savedPageId ?? original?.id;
-    const savedPageId = source === page.id ? null : source;
-    return { ...page, doc, isCopy: !saver.saved, savedPageId };
+    const sourcePageId = source === page.id ? null : source;
+    const savedPageId = fromLibrary && !options.savedPageId ? null : sourcePageId;
+    return { ...page, doc, isCopy: !saver.saved, sourcePageId, savedPageId };
   };
   const restored = ({ id, revision, doc }: LessonPage) => {
     saver.restored({ id, revision });

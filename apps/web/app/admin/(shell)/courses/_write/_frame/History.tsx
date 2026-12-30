@@ -51,7 +51,10 @@ function useVersions(page: HistoryPage) {
     const source = version ?? page;
     setDoc('doc' in source ? source.doc : 'loading');
   };
-  return { ...list, selected, doc, choose };
+  const current = list.versions.find(
+    (row) => row.pageId === selected?.pageId && row.id === selected.id,
+  );
+  return { ...list, selected: current ?? selected, doc, choose };
 }
 
 function useRestore(props: Props, { selected, doc }: ReturnType<typeof useVersions>) {

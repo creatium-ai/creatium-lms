@@ -6,6 +6,7 @@ import { VERSION_COPY as C } from '../../_copy/course-page';
 import { WRITE_COPY } from '../write-copy';
 import { Quiet } from '../write-styles';
 import { List } from './history-styles';
+import type { useVersionList } from './useVersionList';
 import { versionLabel, type Version } from './version-date';
 
 export function LoadFailure({
@@ -44,13 +45,9 @@ function move(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
-interface Props {
-  versions: Version[] | 'loading' | 'failed';
-  saved: Version | null | 'loading' | 'failed';
-  retrySaved: () => void;
+interface Props extends ReturnType<typeof useVersionList> {
   selected: Version | null;
   choose: (version: Version | null) => void;
-  retry: () => void;
   busy: boolean;
 }
 
@@ -63,7 +60,8 @@ function useListFocus() {
   return list;
 }
 
-export function VersionList({ versions, selected, choose, retry, busy, saved, retrySaved }: Props) {
+export function VersionList(props: Props) {
+  const { versions, selected, choose, retry, busy, saved, retrySaved, loading } = props;
   const list = useListFocus();
   const row = (version: Version | null) => {
     const chosen = selected === version;
@@ -88,10 +86,10 @@ export function VersionList({ versions, selected, choose, retry, busy, saved, re
       {row(null)}
       {saved === 'failed' && <LoadFailure message={C.savedFailed} retry={retrySaved} />}
       {saved && typeof saved === 'object' && row(saved)}
-      {[versions, saved].includes('loading') && <Spinner label={C.loading} />}
-      {versions === 'failed' && <LoadFailure retry={retry} />}
-      {Array.isArray(versions) && versions.map(row)}
-      {versions.length === 0 && saved === null && <p>{C.empty}</p>}
+      {loading && <Spinner label={C.loading} />}
+      {retry && <LoadFailure retry={retry} />}
+      {versions.map(row)}
+      {!loading && !retry && versions.length === 0 && saved === null && <p>{C.empty}</p>}
     </List>
   );
 }

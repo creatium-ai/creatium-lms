@@ -26,6 +26,27 @@ function lists() {
   answer({ versions: [older, version] });
 }
 
+it.each([true, false])('retries only the failed list (draft failed: %s)', async (draftFailed) => {
+  await show(false, id, page.doc, savedPageId);
+  answer({ versions: [draft] }, draftFailed ? 503 : 200);
+  answer({ versions: [version] }, draftFailed ? 200 : 503);
+  answer(saved);
+  await open();
+  await screen.findByRole('alert');
+  const available = draftFailed ? /Mina/ : /Sam/;
+  answer({ doc: doc('Earlier') });
+  press(available);
+  await screen.findByText('Earlier');
+  const before = send.mock.calls.length;
+  answer({ versions: [draftFailed ? draft : version] });
+  press('Try again');
+  await screen.findByText(draftFailed ? 'Sam' : 'Mina');
+  expect(button(available).getAttribute('aria-current')).toBe('true');
+  expect(send.mock.calls.slice(before).map(([url]) => url)).toEqual([
+    `/admin-api/lesson-pages/${draftFailed ? id : savedPageId}/versions`,
+  ]);
+});
+
 it('interleaves the two histories and previews and restores a draft version on its own page', async () => {
   await show(false, id, page.doc, savedPageId);
   lists();

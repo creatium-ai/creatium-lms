@@ -79,14 +79,10 @@ function columns(view: FrameView): CSSProperties {
 
 export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.Element {
   const view = useFrameView(desk, writing.title);
-  if (history.screen) {
-    return history.screen(view.zoom);
-  }
   const { editor } = desk;
   return (
     <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
-      <PrintPage />
-      <S.Header ref={history.header}>
+      <S.Header ref={history.header} hidden={!!history.screen}>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
           {note}
@@ -98,9 +94,16 @@ export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.E
         </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
-      <Workspace desk={desk} writing={writing} view={view} />
-      <SelectionTools desk={desk} />
-      <PageMenu desk={desk} />
+      {history.screen ? (
+        history.screen(view.zoom)
+      ) : (
+        <>
+          <PrintPage />
+          <Workspace desk={desk} writing={writing} view={view} />
+          <SelectionTools desk={desk} />
+          <PageMenu desk={desk} />
+        </>
+      )}
     </S.Frame>
   );
 }

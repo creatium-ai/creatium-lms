@@ -5,25 +5,27 @@ import type { Editor } from '@tiptap/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { placed } from '../packing';
 import { PAGE_CALLS, VERSION_CALLS } from '../pages-client';
-import type { Saver } from '../saver';
 import type { WritingScreenProps } from '../WritingScreen';
 import { History } from './History';
 import { restoredMessage, type Version } from './version-date';
 
-export type HistoryPage = LessonPage & { isCopy: boolean; savedPageId?: string | null };
+export type HistoryPage = LessonPage & {
+  isCopy: boolean;
+  sourcePageId?: string | null;
+  savedPageId?: string | null;
+};
 type Open = { page: HistoryPage; height: number };
-type Result = 'changed' | 'failed' | 'copy' | LessonPage;
+type Result = 'changed' | 'failed' | 'uncertain' | 'copy' | LessonPage;
 
 /** The answer may have been lost after the restore was kept. The page itself knows. */
 async function afterDoubt(
   page: LessonPage,
   doc: PageDoc,
   failure: { code: string; passes: boolean },
-  saver: Saver,
 ) {
   const read = await PAGE_CALLS.read(page.id);
   if (!read.ok && failure.passes) {
-    saver.rememberUnanswered(doc);
+    return 'uncertain';
   }
   if (!read.ok || read.data.revision === page.revision) {
     return failure.code === 'page_changed' ? 'changed' : 'failed';
@@ -34,12 +36,7 @@ async function afterDoubt(
   return isRestored ? read.data : 'changed';
 }
 
-async function restore(
-  page: HistoryPage,
-  version: Version,
-  doc: PageDoc,
-  saver: Saver,
-): Promise<Result> {
+async function restore(page: HistoryPage, version: Version, doc: PageDoc): Promise<Result> {
   // A library page may accept a write, but that would change the original.
   if (page.isCopy) {
     return 'copy';
@@ -52,7 +49,7 @@ async function restore(
     if (saved.code === 'conflict') {
       return 'copy';
     }
-    return afterDoubt(page, doc, saved, saver);
+    return afterDoubt(page, doc, saved);
   }
   const read = await PAGE_CALLS.read(saved.data.id);
   // The write was confirmed. A lost read must not cause a second restore.
@@ -137,12 +134,17 @@ export function useHistory(props: WritingScreenProps, editor: Editor | null) {
     }
     const packed = packing?.has === true;
     const source = version.pageId === open.page.id ? doc : placed(doc, packed);
-    const result = await restore(open.page, version, source, writing.saver);
+    const load = (page: LessonPage | 'copy') =>
+      loadRestored(writing, editor, page, placed(page === 'copy' ? doc : page.doc, packed));
+    const result = await restore(open.page, version, source);
+    if (result === 'uncertain') {
+      writing.saver.rememberUnanswered(source, load);
+      return 'failed' as const;
+    }
     if (result === 'changed' || result === 'failed') {
       return result;
     }
-    const next = placed(result === 'copy' ? doc : result.doc, packed);
-    loadRestored(writing, editor, result, next);
+    load(result);
     setNote(restoredMessage(version));
     close();
     return null;

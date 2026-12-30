@@ -53,6 +53,7 @@ export async function show(
     answer({ ...page, doc: initial });
   }
   const onWritten = vi.fn();
+  const onClose = vi.fn();
   renderInTheme(
     <PageWriter
       title="Climbing"
@@ -61,7 +62,7 @@ export async function show(
       isCopy={isCopy}
       onWritten={onWritten}
       onLeave={vi.fn()}
-      onClose={vi.fn()}
+      onClose={onClose}
     />,
   );
   const { editor } = (await body()) as HTMLElement & { editor: Editor };
@@ -69,7 +70,7 @@ export async function show(
     act(() => {
       editor.commands.setContent('<p>Just typed</p>');
     });
-  return { onWritten, write };
+  return { onWritten, onClose, write };
 }
 
 export async function open() {

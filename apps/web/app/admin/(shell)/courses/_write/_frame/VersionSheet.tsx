@@ -2,7 +2,7 @@
 
 import type { PageBlock, PageDoc } from '@open-lms/contracts';
 import { Spinner } from '@open-lms/maker-ui';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { PageBody } from '../../../../../_page/PageBody';
 import { pictureAt } from '../pages-client';
 import { WRITE_COPY as C } from '../write-copy';
@@ -27,7 +27,7 @@ interface Props {
 
 export function VersionSheet({ title, doc, retry }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Nothing here does anything, so the Tab key does not stop at it.
     sheet.current?.querySelectorAll<HTMLElement>('a, input').forEach((one) => {
       one.tabIndex = -1;

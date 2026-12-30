@@ -4,6 +4,7 @@ import {
   answer,
   body,
   button,
+  choose,
   doc,
   entry,
   id,
@@ -15,6 +16,45 @@ import {
   show,
   versions,
 } from './history-setup';
+
+it('checks an unanswered restore before Done can close the editor', async () => {
+  const { onClose } = await show();
+  await choose();
+  answer({}, 503);
+  answer({}, 503);
+  press(restore);
+  await screen.findByText(/could not be restored/);
+  press('Back to editing');
+  await body();
+  expect(screen.queryByText('Saved')).toBeNull();
+  answer({}, 503);
+  press('Done');
+  await screen.findByText('Leave without saving');
+  expect(onClose).not.toHaveBeenCalled();
+  answer({ id, revision: 4, doc: doc('Earlier words') });
+  press('Done');
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect((await body()).textContent).toBe('Earlier words');
+  expect(send.mock.calls.slice(-2).map(([, init]) => init?.method)).toEqual(['GET', 'GET']);
+});
+
+it.each([
+  ['Footnote', 'What the footnote says'],
+  ['Equation', 'Equation in LaTeX'],
+])('keeps unfinished %s input when visiting history', async (panel, name) => {
+  await show();
+  press('Insert');
+  fireEvent.click(await screen.findByRole('menuitem', { name: panel }));
+  fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: 'x + 1' } });
+  answer(versions);
+  await open();
+  await screen.findByText('Mina');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(document.activeElement).toBe(button(now));
+  press('Back to editing');
+  expect(await screen.findByRole('textbox', { name })).toHaveProperty('value', 'x + 1');
+  expect(document.activeElement).toBe(button('File'));
+});
 
 it('disables history until the first save, then shows the newly saved page', async () => {
   const { write } = await show(false, null);

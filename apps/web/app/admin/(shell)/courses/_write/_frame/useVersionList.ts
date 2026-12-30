@@ -1,23 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PAGE_CALLS, VERSION_CALLS } from '../pages-client';
 import type { HistoryPage } from './useHistory';
 import { distinguish, type Version } from './version-date';
 
-async function listVersions({ id, savedPageId }: HistoryPage) {
-  const pages = savedPageId ? [id, savedPageId] : [id];
-  const lists = await Promise.all(
-    pages.map(async (pageId) => {
-      const answer = await VERSION_CALLS.list(pageId);
-      return answer.ok ? answer.data.versions.map((row) => ({ ...row, pageId })) : null;
-    }),
-  );
-  if (lists.includes(null)) {
-    return 'failed' as const;
+async function listVersions(pageId?: string | null) {
+  if (!pageId) {
+    return [];
   }
-  const versions = lists
-    .flatMap((list) => list ?? [])
-    .sort((a, b) => Date.parse(b.writtenAt) - Date.parse(a.writtenAt));
-  return distinguish(versions);
+  const answer = await VERSION_CALLS.list(pageId);
+  return answer.ok ? answer.data.versions.map((row) => ({ ...row, pageId })) : ('failed' as const);
 }
 
 async function savedVersion({ doc, savedPageId }: HistoryPage): Promise<Version | null | 'failed'> {
@@ -33,7 +24,7 @@ async function savedVersion({ doc, savedPageId }: HistoryPage): Promise<Version 
     : { id: 'saved', pageId: savedPageId, doc: saved.data.doc };
 }
 
-function useLoad<T>(page: HistoryPage, read: (page: HistoryPage) => Promise<T>) {
+function useLoad<P, T>(page: P, read: (page: P) => Promise<T>) {
   const [value, setValue] = useState<T | 'loading'>('loading');
   useEffect(() => {
     if (value !== 'loading') {
@@ -53,7 +44,23 @@ function useLoad<T>(page: HistoryPage, read: (page: HistoryPage) => Promise<T>) 
 }
 
 export function useVersionList(page: HistoryPage) {
-  const [versions, retry] = useLoad(page, listVersions);
+  const [current, retryCurrent] = useLoad(page.id, listVersions);
+  const [source, retrySource] = useLoad(page.sourcePageId, listVersions);
   const [saved, retrySaved] = useLoad(page, savedVersion);
-  return { versions, retry, saved, retrySaved };
+  const versions = useMemo(() => {
+    const rows = [current, source].flatMap((list) => (Array.isArray(list) ? list : []));
+    rows.sort((a, b) => Date.parse(b.writtenAt) - Date.parse(a.writtenAt));
+    return distinguish(rows.map((row) => ({ ...row })));
+  }, [current, source]);
+  const loading = [current, source, saved].includes('loading');
+  const retry = () => {
+    if (current === 'failed') {
+      retryCurrent();
+    }
+    if (source === 'failed') {
+      retrySource();
+    }
+  };
+  const failed = current === 'failed' || source === 'failed';
+  return { versions, loading, retry: failed ? retry : null, saved, retrySaved };
 }

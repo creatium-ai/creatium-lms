@@ -158,9 +158,10 @@ it('keeps the history of the page it copied, and restores into the same copy', a
   answer({ id: copy, revision: 1 });
   answer({ versions: [] });
   answer({ versions: [version] });
-  answer(page);
+  send.mockResolvedValue(Response.json(page));
   await open();
   await screen.findByText('Mina');
+  expect(screen.queryByText('Last saved with the course')).toBeNull();
   answer({ doc: doc('Earlier words') });
   press(/Mina/);
   await screen.findByText('Earlier words');
