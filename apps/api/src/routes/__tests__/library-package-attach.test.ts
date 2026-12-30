@@ -51,7 +51,7 @@ type Kind = 'scorm' | 'cmi5';
 const scormFixture = SCORM_MANIFEST.read(manifest12(), DEFAULT_LIMITS);
 const cmi5Fixture = CMI5_MANIFEST.read(courseXml(), DEFAULT_LIMITS);
 
-async function seedPackage(org: string, kind: Kind) {
+async function seedPackage(org: string, kind: Kind, ordered = false) {
   const db = fixture.db;
   const libraryItemId = await seedLibraryItem(db, org, {
     kind,
@@ -89,6 +89,9 @@ async function seedPackage(org: string, kind: Kind) {
         scormVersion: scormFixture.settings.scormVersion,
         launchHref: scormFixture.launchHref,
         settings: scormFixture.settings,
+        ...(ordered && {
+          lessonOrder: index === 0 ? { identifier: 'A' } : { identifier: 'B', rule: { id: 'A' } },
+        }),
       });
       await db.insert(schema.scormPackageFiles).values(file);
     } else {
@@ -264,6 +267,107 @@ it.skipIf(!POSTGRES_URL).each(['scorm', 'cmi5'] as const)(
     ).toBe(titles.length);
   },
 );
+
+it('refuses an ordered package already in this course without changing it', async () => {
+  const { db, org } = fixture;
+  const source = await seedPackage(org, 'scorm', true);
+  const destination = await target(org);
+  const attach = await sender(org);
+  const body = bodyFor(source.libraryItemId);
+  const first = await attach(destination, body);
+  expect(first.status).toBe(200);
+  const { revision } = CourseModules.parse(first.body);
+  const other = await target(org);
+  expect((await attach(other, body)).status).toBe(200);
+
+  const { courseItems, scormPackages, courses, auditEvents } = schema;
+  const sameCourse = eq(courseItems.courseId, destination.courseId);
+  const auditCount = () => db.$count(auditEvents, eq(auditEvents.targetId, destination.courseId));
+  const auditsBefore = await auditCount();
+  expect(
+    (await attach({ ...destination, moduleId: other.moduleId }, { ...body, revision })).status,
+  ).toBe(404);
+  const refused = await attach(destination, { ...body, revision });
+  expect(refused.status).toBe(422);
+  expect(ErrorBody.parse(refused.body).error).toMatchObject({
+    code: 'package_refused',
+    details: [{ path: 'ordered_package_already_in_course' }],
+  });
+  expect(await auditCount()).toBe(auditsBefore);
+  expect(await db.$count(courseItems, sameCourse)).toBe(2);
+  expect(await db.$count(scormPackages, eq(scormPackages.courseId, destination.courseId))).toBe(2);
+  expect(
+    await db
+      .select({ revision: courses.modulesRevision })
+      .from(courses)
+      .where(eq(courses.id, destination.courseId)),
+  ).toEqual([{ revision }]);
+});
+
+it.skipIf(!POSTGRES_URL)(
+  'checks an ordered attachment again after its concurrent predecessor',
+  async () => {
+    if (!real) {
+      throw new Error('The native PostgreSQL fixture was not opened');
+    }
+    const { db, org } = fixture;
+    const source = await seedPackage(org, 'scorm', true);
+    const destination = await target(org);
+    const attach = await sender(org);
+    const body = bodyFor(source.libraryItemId);
+    const [first, second] = await meetAt(real, 'course_items', [
+      () => attach(destination, body),
+      () => attach(destination, { ...body, revision: 1 }),
+    ]);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(422);
+    expect(ErrorBody.parse(second.body).error.details).toMatchObject([
+      { path: 'ordered_package_already_in_course' },
+    ]);
+    expect(
+      await db.$count(schema.courseItems, eq(schema.courseItems.courseId, destination.courseId)),
+    ).toBe(2);
+  },
+);
+
+it.each(['scorm', 'cmi5'] as const)(
+  'can attach the same unordered %s package twice',
+  async (kind) => {
+    const { org } = fixture;
+    const source = await seedPackage(org, kind);
+    const destination = await target(org);
+    const attach = await sender(org);
+    const body = bodyFor(source.libraryItemId);
+    const one = await attach(destination, body);
+    expect(one.status).toBe(200);
+    const { revision } = CourseModules.parse(one.body);
+    const two = await attach(destination, { ...body, revision });
+    expect(two.status).toBe(200);
+    const saved = CourseModules.parse(two.body);
+    expect(saved.revision).toBe(revision + 1);
+    expect(saved.modules[0].items.map(({ title }) => title)).toEqual([...titles, ...titles]);
+  },
+);
+
+it('can reattach an ordered package after its previous lessons have been removed', async () => {
+  const { db, org } = fixture;
+  const source = await seedPackage(org, 'scorm', true);
+  const destination = await target(org);
+  const attach = await sender(org);
+  const body = bodyFor(source.libraryItemId);
+  const first = await attach(destination, body);
+  expect(first.status).toBe(200);
+  const { revision } = CourseModules.parse(first.body);
+  await db
+    .update(schema.courseItems)
+    .set({ moduleId: null, removedAt: new Date() })
+    .where(eq(schema.courseItems.courseId, destination.courseId));
+  const next = await attach(destination, { ...body, revision });
+  expect(next.status).toBe(200);
+  const saved = CourseModules.parse(next.body);
+  expect(saved.revision).toBe(revision + 1);
+  expect(saved.modules[0].items.map(({ title }) => title)).toEqual(titles);
+});
 
 it('refuses forbidden, foreign, archived and stale attachments without course changes', async () => {
   const db = fixture.db;
