@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -82,7 +83,7 @@ describe('passing the file of a lesson on to the API', () => {
   });
 
   it('forwards a validated upload key while preserving the file stream', async () => {
-    const key = '3f16f604-1ba6-4843-83f8-cb10c759f228';
+    const key = randomUUID();
     const file = upload(CHUNK, '?fileName=Safety+%26+training.pdf&key=' + key);
     const { seen, context } = await api(file.given);
     expect(await forwardLessonFile(file.request, context)).toMatchObject({ ok: true });

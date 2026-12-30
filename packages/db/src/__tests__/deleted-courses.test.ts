@@ -128,6 +128,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/findable.ts isOnPage',
     'lesson-pages/findable.ts shown',
   ],
+  'a reservation must find even a hidden attempt to prevent reuse. Replay checks fileCanBeFound before reading and returning it':
+    ['lesson-files/upload.ts claimLessonUpload'],
   'an upload that no lesson names yet': [
     'lesson-files/upload.ts dropLessonFile',
     'lesson-files/upload.ts finishLessonFile',
