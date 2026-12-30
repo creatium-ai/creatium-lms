@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -11,6 +12,16 @@ import { LearnerPage } from '../../../pages/learner-page';
 const ALL = 'All lessons';
 const BACK = 'Back to Courses';
 const BRAND = { mainColor: '#7B2CBF', accentColor: '#000000' };
+
+/** Opens the list. A press before the page is alive does nothing, so it is pressed until it opens. */
+async function openList(button: Locator): Promise<void> {
+  await expect(async () => {
+    if ((await button.getAttribute('aria-expanded')) === 'false') {
+      await button.click();
+    }
+    await expect(button).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 test.skip(noMockApi, 'signs in through the mock API');
 test.use({ viewport: { width: 390, height: 844 } });
@@ -70,7 +81,7 @@ test('opens a long list at the current lesson without moving the page', async ({
   await signInAs('modules-learner');
   const learner = new LearnerModulesPage(page);
   await learner.open(`/courses/${MODULE_COURSES.biggest}/items/${itemId('biggest', 95)}`);
-  await learner.button(ALL).click();
+  await openList(learner.button(ALL));
   await expect(learner.current).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
@@ -92,7 +103,7 @@ test('reads a written lesson and opens its list at large text sizes', async ({
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await learner.button(ALL).click();
+  await openList(learner.button(ALL));
   await expect(learner.main.locator('[data-curriculum] [aria-current]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
