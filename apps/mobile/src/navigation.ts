@@ -137,10 +137,3 @@ export function signInTab(value: string) {
   const path = webUrl(value)?.pathname ?? '';
   return /^\/(?:auth|sign-in)(?:\/|$)/.test(path) || !!companySlug(path);
 }
-
-export type Source = { uri: string; method?: 'GET' };
-
-export function nextSource(previous: Source, uri: string): Source {
-  // Alternate explicit and default GET so repeated presses change the native source.
-  return previous.uri === uri && !previous.method ? { uri, method: 'GET' } : { uri };
-}

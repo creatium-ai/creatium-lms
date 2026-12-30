@@ -82,7 +82,9 @@ function Aim() {
         <View style={c.frameBl} />
         <View style={c.frameBr} />
       </View>
-      <Text style={[s.copy, c.light]}>Press Phone app at the top of your LMS on a computer.</Text>
+      <Text style={[s.copy, c.light]}>
+        On your computer, select Phone app at the top of the home page.
+      </Text>
     </View>
   );
 }

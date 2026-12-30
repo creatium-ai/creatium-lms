@@ -37,6 +37,7 @@ export const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flexGrow: 1 },
   paper: { flex: 1, backgroundColor: colors.paper },
+  tabBack: { alignSelf: 'flex-start', paddingHorizontal: 20, height: 64, justifyContent: 'center' },
   home: { flex: 1, backgroundColor: colors.home },
   cover: { ...StyleSheet.absoluteFill, backgroundColor: colors.paper },
 

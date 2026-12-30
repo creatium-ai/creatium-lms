@@ -14,6 +14,8 @@ const downloads = String.raw`val home = webView.lmsOrigin ?: return@DownloadList
                 Regex("""[\p{C}\p{Z}\\]""").containsMatchIn(url)) return@DownloadListener
             val module = webView.reactApplicationContext.getNativeModule`;
 
+const windows = module.require('./windows.cjs');
+
 function manager(source) {
   const code = replace(
     source,
@@ -24,7 +26,8 @@ function manager(source) {
     code,
     'val url = source.getString("uri")',
     `view.lmsOrigin = source.getString("baseUrl")
-                val url = source.getString("uri")`,
+                val url = source.getString("uri")
+                ${windows.attach}`,
   );
 }
 
@@ -47,7 +50,7 @@ const confirmCapture = `Activity owner = mWebView.getThemedReactContext().getCur
 
 function chrome(source) {
   const guarded = replace(
-    source,
+    windows.chrome(source, replace),
     'grantedPermissions = new ArrayList<>();',
     `String page = mWebView.getUrl();
         String home = mWebView.lmsOrigin;
@@ -80,7 +83,7 @@ const forms = `@Override
         }
         java.util.concurrent.FutureTask<Boolean> blocked = new java.util.concurrent.FutureTask<>(
             () -> checkNavigation(view, request.getUrl().toString(),
-                "POST".equals(request.getMethod()) ? view.getUrl() : null));
+                "POST".equals(request.getMethod()) ? java.util.Objects.toString(view.getUrl(), "about:blank") : null));
         view.post(blocked);
         try {
             if (!blocked.get(2, java.util.concurrent.TimeUnit.SECONDS)) return null;
@@ -161,7 +164,7 @@ function android(read, write) {
 }
 
 function apple(source) {
-  return module.require('./apple.cjs')(source, replace);
+  return module.require('./apple.cjs')(windows.apple(source, replace), replace);
 }
 
 module.exports = { android, apple, replace };

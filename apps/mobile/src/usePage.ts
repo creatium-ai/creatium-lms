@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { WebView, WebViewNavigation } from 'react-native-webview';
-import { navigation, back, failure, retryUrl, type Source } from './navigation';
-import { type Site, pageCompany, pageName } from './company';
+import { navigation, back, failure, retryUrl } from './navigation';
+import { companyBase, type Site, pageName } from './company';
+import { verification } from './verify';
 export type Props = {
   site: Site;
   offline: boolean;
-  /** `page` says which company the loaded page belongs to. */
-  save: (site: Site, page?: string | boolean, url?: string) => void;
+  entry?: string;
+  setup?: { failed?: boolean; retry: () => void };
+  save: (site: Site, page?: boolean) => void;
   /** Opens the way to another LMS. */
   change?: () => void;
   /** Back to where the person came from. */
@@ -17,7 +19,7 @@ export type Props = {
 };
 type Problem = { url: string; title: string };
 
-function useHistory({ leave, under }: Pick<Props, 'leave' | 'under'>) {
+export function useHistory({ leave, under }: Pick<Props, 'leave' | 'under'>) {
   const view = useRef<WebView<object>>(null);
   const history = useRef(false);
   const out = useRef(leave);
@@ -35,7 +37,7 @@ function useHistory({ leave, under }: Pick<Props, 'leave' | 'under'>) {
   return { view, history };
 }
 
-function useLoadLimit(waiting: boolean, offline: boolean, fail: () => void) {
+export function useLoadLimit(waiting: boolean, offline: boolean, fail: () => void) {
   const latest = useRef(fail);
   latest.current = fail;
   useEffect(() => {
@@ -58,43 +60,72 @@ function useShown(address: string) {
   return { shown, setShown, title, setTitle };
 }
 
-export function usePage({ site, save, offline, leave, under }: Props) {
-  const { view, history } = useHistory({ leave, under });
-  const [guard] = useState(() => navigation(site.address));
-  const current = useRef(site.address);
-  const [source, setSource] = useState<Source>({ uri: site.address });
+function useRecovery(
+  props: Props,
+  guard: ReturnType<typeof navigation>,
+  history: { current: boolean },
+) {
+  const { site, entry = site.address, offline, setup } = props;
+  const current = useRef(entry);
+  const [source, setSource] = useState({ uri: entry });
   const [loading, setLoading] = useState(true);
   const failed = useRef(false);
-  const [problem, setProblem] = useState<Problem>();
+  const [error, setProblem] = useState<Problem>();
   const [refreshing, setRefreshing] = useState(false);
-  const screen = useShown(site.address);
+  const problem = setup?.failed ? { url: entry, title: failure(offline) } : error;
   function fail(url: string, code?: number) {
     failed.current = true;
-    const target = retryUrl(url, current.current, guard, site.address);
+    const target = retryUrl(url, current.current, guard, entry);
     setProblem({ url: target, title: failure(offline, code) });
     setRefreshing(false);
   }
-  useLoadLimit(!problem && (loading || refreshing), offline, () => fail(current.current));
+  const waiting = loading || !!setup;
+  useLoadLimit(!problem && (waiting || refreshing), offline, () => fail(current.current));
   function retry() {
     failed.current = false;
     history.current = false;
-    current.current = retryUrl(problem?.url ?? '', current.current, guard, site.address);
+    current.current = setup ? entry : (problem?.url ?? entry);
+    setup?.retry();
     setSource({ uri: current.current });
     setProblem(undefined);
     setLoading(true);
   }
+  const state = { current, source, loading: waiting, problem, refreshing, failed, offline };
+  return { ...state, setLoading, setRefreshing, fail, retry };
+}
+
+export function usePage(props: Props) {
+  const { site, save, setup } = props;
+  const { view, history } = useHistory(props);
+  const [guard] = useState(() => navigation(site.address));
+  const [check] = useState(() => verification(site));
+  const state = useRecovery(props, guard, history);
+  const screen = useShown(site.address);
+  function verified(match: boolean) {
+    if (!match) {
+      state.fail(site.address);
+    } else if (!state.failed.current) {
+      save(site, true);
+    }
+  }
   function loaded({ url, title }: WebViewNavigation) {
-    if (failed.current || !guard.trusted(url)) {
+    if (state.failed.current || !guard.trusted(url)) {
       return;
     }
+    state.current.current = url;
     screen.setShown(url);
     screen.setTitle(title);
-    setLoading(false);
-    setRefreshing(false);
+    state.setLoading(false);
+    state.setRefreshing(false);
+    if (setup && companyBase(site.address)) {
+      check.start(url, (script) => view.current?.injectJavaScript(script), verified);
+      return;
+    }
     const name = pageName(site, url, title);
-    const next = !site.name && name ? { address: site.address, name } : { address: site.address };
-    save(next, pageCompany(site, url, title), url);
+    save(!site.name && name ? { ...site, name } : site, true);
   }
-  const state = { view, history, guard, current, source, setSource, loading, problem };
-  return { ...state, ...screen, refreshing, setRefreshing, fail, retry, loaded, offline };
+  function answer(url: string) {
+    return !!setup && check.answer(url, state.current.current, verified);
+  }
+  return { ...state, ...screen, view, history, guard, loaded, answer };
 }

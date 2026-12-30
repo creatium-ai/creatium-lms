@@ -28,18 +28,23 @@ test('leaving a trial goes back to the LMS that stayed open under it', () => {
   assert.deepEqual(cancel({ site: { address }, opened: false }), empty);
 });
 
-test('a company is saved only when its own pages open, not those of another company', () => {
+test('a shared name cannot confirm the company after a redirect', () => {
   const url = 'https://learn.example/learner';
   const start = decide(choose(saved, 'https://learn.example/bay', null), true);
-  const trial = update(start, publicLook(start.site, { name: 'Bay' }));
-  const page = (title, at = url) => update(trial, trial.site, pageCompany(trial.site, at, title));
-  assert.equal(page('Home · Harbor').opened, false);
-  assert.deepEqual(page('Home · Harbor').previous, saved.site);
-  assert.equal(page('Page not found').opened, false);
-  assert.equal(page('Home · Bay').opened, true);
-  assert.equal(page('Sign in · Bay', 'https://learn.example/bay').opened, true);
-  const late = update(start, start.site, pageCompany(start.site, url, 'Home · Harbor'));
-  assert.equal(update(late, publicLook(late.site, { name: 'Bay' })).opened, false);
+  const look = publicLook(start.site, { name: 'Harbor' });
+  const trial = update(start, look);
+  const page = (slug, at = url) => pageCompany(trial.site, at, slug);
+  assert.equal(page('Home \u00b7 Harbor'), false);
+  assert.equal(page('harbor'), false);
+  assert.equal(page(undefined), false);
+  assert.equal(page('bay'), true);
+  assert.equal(page('bay', address), false);
+  assert.equal(page('bay', 'https://other.example/bay'), false);
+  assert.equal(page(undefined, start.site.address), true);
+  assert.equal(update(trial, trial.site, page('bay')).opened, true);
+  const late = update(start, start.site, page('harbor'));
+  assert.equal(update(late, look).opened, false);
+  assert.equal(late.previous, saved.site);
 });
 
 test('scanning the LMS in use again changes nothing', () => {

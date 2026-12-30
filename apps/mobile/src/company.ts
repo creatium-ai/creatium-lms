@@ -65,14 +65,15 @@ export function restoreSite(json: string | null): Site | null {
   }
 }
 
-/** Which company a loaded page belongs to: true on the company's own address, else the name in its title. */
-export function pageCompany(site: Site, url: string, title: string): string | boolean {
-  const slug = companySlug(new URL(site.address).pathname);
+/** A shared home needs the address from the account's active LMS row. */
+export function pageCompany(site: Site, url: string, active?: string) {
+  const home = new URL(site.address);
+  const slug = companySlug(home.pathname);
   const page = webUrl(url);
-  if (!slug || (page && companySlug(page.pathname) === slug)) {
-    return true;
+  if (!page || page.origin !== home.origin) {
+    return false;
   }
-  return pageName(site, url, title) ?? false;
+  return !slug || (companySlug(page.pathname) ?? active) === slug;
 }
 
 export function pageName(site: Site, url: string, title: string) {

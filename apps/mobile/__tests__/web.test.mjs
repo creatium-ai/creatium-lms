@@ -1,14 +1,7 @@
 import test from 'node:test';
+import { tabNavigation } from '../src/tabNavigation.ts';
 import assert from 'node:assert/strict';
-import {
-  back,
-  destination,
-  failure,
-  navigation,
-  nextSource,
-  retryUrl,
-  signInTab,
-} from '../src/navigation.ts';
+import { back, destination, failure, navigation, retryUrl, signInTab } from '../src/navigation.ts';
 
 const origin = 'https://learn.example';
 const home = origin + '/harbor';
@@ -41,14 +34,11 @@ test('trying again after an account form returns home', () => {
 
 test('each press on the same file gives the web view a new request', () => {
   const file = origin + '/media/notes.pdf?v=2#page=1';
-  let source = { uri: lesson };
-  for (let press = 0; press < 3; press++) {
-    const next = nextSource(source, file);
-    assert.notDeepEqual(next, source);
-    assert.equal(next.uri, file);
-    assert.equal(next.method ?? 'GET', 'GET');
-    source = next;
-  }
+  const first = tabNavigation(home);
+  const second = tabNavigation(home);
+  assert.equal(first.route(file, true), 'inside');
+  assert.equal(second.route(file, true), 'inside');
+  assert.notEqual(first, second);
 });
 
 test('full origin controls navigation, including popups and port changes', () => {

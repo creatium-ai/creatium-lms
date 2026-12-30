@@ -1,69 +1,40 @@
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Alert, Linking, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { Platform, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewProps } from 'react-native-webview';
 import { openingIcon } from './company';
-import { destination, failure, nextSource, signInTab } from './navigation';
+import { failure } from './navigation';
 import { usePage, type Props } from './usePage';
 import { styles as s } from './tokens';
 import { StatusScreen } from './Screens';
-import { CloseButton } from './CloseButton';
+import { Tab } from './Tab';
+import { windowToken } from './tabNavigation';
+import { browser, settings } from './webView';
 import { SwitchButton } from './SwitchButton';
 import { switchPlace } from './switch';
-
-// The default whitelist sends unmatched schemes straight to Linking.
-// Route every request through our policy, including non-web schemes.
-const settings: WebViewProps = {
-  originWhitelist: ['*'],
-  allowFileAccess: false,
-  allowFileAccessFromFileURLs: false,
-  allowUniversalAccessFromFileURLs: false,
-  mixedContentMode: 'never',
-  thirdPartyCookiesEnabled: false,
-  sharedCookiesEnabled: false,
-  geolocationEnabled: false,
-  javaScriptCanOpenWindowsAutomatically: false,
-  allowsInlineMediaPlayback: true,
-  allowsFullscreenVideo: true,
-  allowsBackForwardNavigationGestures: true,
-  pullToRefreshEnabled: true,
-  automaticallyAdjustContentInsets: false,
-  contentInsetAdjustmentBehavior: 'never',
-};
-
-function browser(url: string) {
-  if (destination('', url) === 'browser') {
-    void Linking.openURL(url).catch(() => Alert.alert('This link could not be opened.'));
-  }
-}
 
 type Page = ReturnType<typeof usePage>;
 type OpenTab = (url: string) => void;
 
-function links(page: Page, openTab?: OpenTab): WebViewProps {
+function links(page: Page, openTab: OpenTab): WebViewProps {
   const { guard } = page;
   return {
     onShouldStartLoadWithRequest: ({ url, isTopFrame, mainDocumentURL }) => {
+      if (isTopFrame && page.answer(url)) {
+        return false;
+      }
       const route = guard.visit(url, isTopFrame, Date.now(), mainDocumentURL);
       if (route === 'browser') {
         browser(url);
       }
       return route === 'inside';
     },
-    onOpenWindow: ({ nativeEvent: { targetUrl } }) => {
-      if (destination(guard.origin, targetUrl) !== 'inside') {
-        browser(targetUrl);
-      } else if (openTab && signInTab(targetUrl)) {
-        openTab(targetUrl);
-      } else {
-        page.setSource((last) => nextSource(last, targetUrl));
-      }
-    },
+    onOpenWindow: ({ nativeEvent: { targetUrl } }) => openTab(targetUrl),
   };
 }
 
-function events(page: Page, openTab?: OpenTab): WebViewProps {
+function events(page: Page, openTab: OpenTab): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
     ...links(page, openTab),
@@ -110,7 +81,7 @@ function Refresh({ page, children, top }: { page: Page; children: ReactElement; 
   );
 }
 
-type LmsProps = Props & { openTab?: OpenTab; corner?: (page: Page) => ReactNode };
+type LmsProps = Props & { openTab: OpenTab; corner?: (page: Page) => ReactNode };
 
 function LmsPage({ openTab, corner, ...props }: LmsProps) {
   const page = usePage(props);
@@ -131,7 +102,7 @@ function LmsPage({ openTab, corner, ...props }: LmsProps) {
             ref={page.view}
             // The native permission checks compare the top page with this fixed LMS origin.
             source={{ ...page.source, baseUrl: guard.origin }}
-            mediaCapturePermissionGrantType="prompt"
+            pullToRefreshEnabled
             onLoadProgress={({ nativeEvent: { canGoBack } }) => {
               page.history.current = canGoBack;
             }}
@@ -149,31 +120,14 @@ function LmsPage({ openTab, corner, ...props }: LmsProps) {
   );
 }
 
-function sameSite(one: string, other: string) {
-  return new URL(one).origin === new URL(other).origin;
-}
-
-/** A sign-in beside the page that asked for it. It closes by itself once the person is in. */
-function SignInTab({ url, offline, close }: { url: string; offline: boolean; close: () => void }) {
-  return (
-    <View style={s.cover} accessibilityViewIsModal>
-      <LmsPage
-        site={{ address: url }}
-        offline={offline}
-        leave={close}
-        save={(_site, _page, shown = '') => {
-          if (shown && !signInTab(shown) && sameSite(shown, url)) {
-            close();
-          }
-        }}
-      />
-      <CloseButton onPress={close} />
-    </View>
-  );
-}
-
 export function Learner(props: Props) {
-  const [tab, setTab] = useState<string>();
+  const [tabs, setTabs] = useState<string[]>([]);
+  function openTab(key: string) {
+    if (windowToken(key)) {
+      setTabs((stack) => [...stack, key]);
+    }
+  }
+  const close = (key: string) => setTabs((stack) => stack.filter((id) => id !== key));
   const { site, change, offline } = props;
   function corner(page: Page) {
     const place = switchPlace(page.shown, site.address, page.title);
@@ -181,8 +135,23 @@ export function Learner(props: Props) {
   }
   return (
     <>
-      <LmsPage {...props} under={props.under || !!tab} openTab={setTab} corner={corner} />
-      {tab && <SignInTab url={tab} offline={offline} close={() => setTab(undefined)} />}
+      <LmsPage
+        {...props}
+        under={props.under || tabs.length > 0}
+        openTab={openTab}
+        corner={corner}
+      />
+      {tabs.map((token, index) => (
+        <Tab
+          key={token}
+          token={token}
+          address={site.address}
+          offline={offline}
+          under={props.under || index < tabs.length - 1}
+          openTab={openTab}
+          close={() => close(token)}
+        />
+      ))}
     </>
   );
 }

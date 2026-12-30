@@ -1,5 +1,6 @@
+import type { Home } from './home.ts';
 import { useEffect, useRef } from 'react';
-import { companyBase, publicLook, type Site } from './company';
+import { companyBase, publicLook, type Site } from './company.ts';
 
 async function getLook(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
@@ -40,7 +41,8 @@ async function readBody(response: Response) {
   }
 }
 
-export function useLook(site: Site | null | undefined, save: (next: Site) => void) {
+export function useLook(home: Home | undefined, save: (next: Site) => void, fail: () => void) {
+  const { site, entry, attempt } = home ?? {};
   const address = site?.address;
   const latest = useRef(site);
   latest.current = site;
@@ -49,24 +51,42 @@ export function useLook(site: Site | null | undefined, save: (next: Site) => voi
     if (!base) {
       return;
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    void getLook(base + '/look', controller.signal)
-      .then((raw) => {
-        const current = latest.current;
-        if (!current || controller.signal.aborted || current.address !== address) {
-          return;
-        }
-        const next = publicLook(current, raw);
-        if (current.name !== next.name || current.icon !== next.icon) {
-          save(next);
-        }
-      })
-      .catch(() => {})
-      .finally(() => clearTimeout(timer));
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [address]);
+    return lookup(base, () => latest.current, save, fail);
+  }, [address, entry, attempt]);
+}
+
+export function lookup(
+  base: string,
+  site: () => Site | null | undefined,
+  save: (next: Site) => void,
+  fail: () => void,
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+    fail();
+  }, 5000);
+  void getLook(base + '/look', controller.signal)
+    .then((raw) => {
+      const current = site();
+      if (!current || controller.signal.aborted || companyBase(current.address) !== base) {
+        return;
+      }
+      const next = publicLook(current, raw);
+      if (!next.name) {
+        fail();
+      } else if (current.name !== next.name || current.icon !== next.icon) {
+        save(next);
+      }
+    })
+    .catch(() => {
+      if (!controller.signal.aborted) {
+        fail();
+      }
+    })
+    .finally(() => clearTimeout(timer));
+  return () => {
+    controller.abort();
+    clearTimeout(timer);
+  };
 }

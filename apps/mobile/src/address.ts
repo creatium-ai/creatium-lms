@@ -75,9 +75,18 @@ export function setupLink(raw: string | null) {
 
 /** A code holds a company's learner page. Its LMS is the address before that. */
 export function scanAddress(value: string) {
-  return (
-    setupLink(value) ?? setupAddress(value.replace(/^(https:\/\/[^/]+\/[^/]+)\/learner$/i, '$1'))
-  );
+  const home = setupLink(value) ?? setupAddress(value);
+  if (home || value.length > 2048 || !value.endsWith(LEARNER)) {
+    return home;
+  }
+  const base = setupAddress(value.slice(0, -LEARNER.length));
+  return base && companySlug(new URL(base).pathname) && !base.endsWith('/') ? base + LEARNER : null;
+}
+
+export function companyHome(entry: string) {
+  const { origin, pathname } = new URL(entry);
+  const base = pathname.slice(0, -LEARNER.length);
+  return pathname.endsWith(LEARNER) && companySlug(base) ? origin + base : entry;
 }
 
 export function setupChoice(

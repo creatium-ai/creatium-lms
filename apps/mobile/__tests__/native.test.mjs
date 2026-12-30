@@ -81,3 +81,24 @@ test('iOS prebuild disables script handlers, uses the real frame, and keeps the 
   assert.match(impl, /decisionHandler\(WKPermissionDecisionPrompt\)/);
   assert.throws(() => native.apple('unknown version'));
 });
+
+test('Android hands the original popup request to the mounted WebView exactly once', () => {
+  const files = android();
+  const chrome = files['RNCWebChromeClient.java'];
+  assert.match(chrome, /windows.put\(key, resultMsg\)/);
+  assert.match(chrome, /putString\("targetUrl", key\)/);
+  assert.match(chrome, /Message result = windows.remove\(key\)/);
+  assert.match(chrome, /WebViewTransport\) result.obj\).setWebView\(view\)/);
+  assert.doesNotMatch(chrome, /new WebView\(|postUrl|loadUrl/);
+  assert.match(files['RNCWebViewManagerImpl.kt'], /attachWindow\(url, view\)[^]*?return/);
+});
+
+test('iOS adopts the WebKit window with its form submission still pending', () => {
+  const impl = native.apple(source('apple/RNCWebViewImpl.m'));
+  assert.match(impl, /configuration:configuration\]/);
+  assert.match(impl, /lmsWindows\[key\] = child;[^]*?return child;/);
+  assert.match(impl, /_webView = lmsWindows\[key\]/);
+  assert.match(impl, /_webView.resumeWindow\(self\)/);
+  assert.match(impl, /if \(!popup\) \[self visitSource\]/);
+  assert.doesNotMatch(impl, /loadRequest:navigationAction.request|request.HTTPBody/);
+});

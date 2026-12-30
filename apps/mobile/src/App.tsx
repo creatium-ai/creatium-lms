@@ -4,7 +4,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useNetworkState } from 'expo-network';
-import { cancel, choose, decide, empty, update, type Home } from './home';
+import { cancel, choose, decide, empty, retrySetup, update, type Home } from './home';
 import { setupAddress, setupLink } from './address';
 import { restoreSite, type Site } from './company';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
@@ -99,31 +99,57 @@ function Current(props: Omit<ComponentProps<typeof Learner>, 'change'> & { open:
   );
 }
 
-export function App() {
+function useApp() {
   const { home, setHome } = useHome();
   const site = home?.site;
   const offline = useOffline();
-  function save(next: Site, page: string | boolean = false) {
+  function save(next: Site, page = false) {
     setHome((last) => last && update(last, next, page, offline));
   }
   function open(address: string) {
     setHome((last) => choose(last ?? empty, address, work));
   }
-  useLook(offline ? null : site, save);
+  useLook(offline ? undefined : home, save, () => {
+    setHome((last) =>
+      last && !last.opened && last.site?.address === site?.address
+        ? { ...last, failed: true }
+        : last,
+    );
+  });
+  const setup =
+    home && !home.opened
+      ? {
+          failed: home.failed,
+          retry: () => setHome((last) => last && retrySetup(last)),
+        }
+      : undefined;
+  return { home, setHome, site, offline, save, open, setup };
+}
+
+export function App() {
+  const { home, setHome, site, offline, save, open, setup } = useApp();
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       {home?.site === null && !home.pending && <FindScreen work={work} open={open} />}
       {/* The LMS in use stays as it is under a new one, until that one opens. */}
-      {[home?.previous, site].map(
-        (each) =>
+      {(
+        [
+          [home?.previous, home?.previousEntry],
+          [site, home?.entry],
+        ] as const
+      ).map(
+        ([each, entry]) =>
           each && (
-            <View key={each.address} style={s.layer}>
+            <View key={entry ?? each.address} style={s.layer}>
               <Current
                 site={each}
+                entry={entry}
+                setup={each === site ? setup : undefined}
                 under={each !== site}
-                leave={home?.previous && (() => setHome((last) => last && cancel(last)))}
-                {...{ offline, save, open }}
+                leave={setup && (() => setHome((last) => last && cancel(last)))}
+                save={each === site ? save : () => {}}
+                {...{ offline, open }}
               />
             </View>
           ),
