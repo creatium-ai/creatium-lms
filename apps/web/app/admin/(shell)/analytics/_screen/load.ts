@@ -13,6 +13,7 @@ import {
   teamsApiQuery,
   type AnalyticsState,
   type ShownList,
+  withTeam,
 } from './address';
 
 export interface TeamPick {
@@ -74,7 +75,7 @@ export async function loadAnalytics(state: AnalyticsState): Promise<AnalyticsVie
     state.show === 'teams' ? null : loadCourses(state),
   ]);
   if (!answer.ok && answer.kind === 'not_found' && state.team !== null) {
-    const everyone = await loadAnalytics({ ...state, team: null, after: null });
+    const everyone = await loadAnalytics(withTeam(state, null));
     return { ...everyone, teamGone: true };
   }
   const listed = state.show === 'teams' ? teams : courses;
