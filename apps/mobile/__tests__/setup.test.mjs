@@ -106,6 +106,8 @@ test('setup and restore accept only LMS homes', () => {
 test('the learner page of a site with one company is a home of its own', () => {
   const learner = 'https://learn.example/learner';
   assert.equal(scanAddress(learner), learner);
+  assert.equal(scanAddress('https://learn.example/harbor/learner'), 'https://learn.example/harbor');
+  assert.equal(scanAddress('https://learn.example/courses/learner'), null);
   assert.equal(restoreSite(JSON.stringify({ address: learner })).address, learner);
   for (const path of ['/', '/courses', '?a=1']) {
     assert.equal(scanAddress(learner + path), null, path);

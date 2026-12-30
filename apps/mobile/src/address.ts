@@ -73,8 +73,11 @@ export function setupLink(raw: string | null) {
   }
 }
 
+/** A code holds a company's learner page. Its LMS is the address before that. */
 export function scanAddress(value: string) {
-  return setupLink(value) ?? setupAddress(value);
+  return (
+    setupLink(value) ?? setupAddress(value.replace(/^(https:\/\/[^/]+\/[^/]+)\/learner$/i, '$1'))
+  );
 }
 
 export function setupChoice(
