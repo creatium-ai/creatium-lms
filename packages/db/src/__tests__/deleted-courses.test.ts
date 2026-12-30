@@ -152,8 +152,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
-    // A lesson taken out of a course that was deleted since does not wait for the course.
-    'courses/modules/removed.ts deleteOldItems',
+    // The expiry job also handles a lesson whose course was deleted after removal.
+    'courses/modules/removed.ts cleanOne',
     'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
