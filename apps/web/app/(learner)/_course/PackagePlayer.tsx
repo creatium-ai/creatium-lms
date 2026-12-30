@@ -44,11 +44,13 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
 interface CoverProps {
   course: Playable;
   play: PackageCourse;
+  begin: () => void;
 }
 
 interface CoverHere {
   live: LivePlayable;
   play: PackageCourse;
+  begin: () => void;
   inPage: boolean;
 }
 
@@ -62,11 +64,11 @@ function Counts({ course }: { course: Playable }): JSX.Element | null {
   );
 }
 
-function PlainCover({ course, label, play }: CoverProps & { label: string }): JSX.Element {
+function PlainCover({ course, label, play, begin }: CoverProps & { label: string }): JSX.Element {
   return (
     <CoverBox>
       <LessonMark course={course} />
-      <Button size="lg" startIcon={<PlayIcon />} loading={play.state.starting} onClick={play.begin}>
+      <Button size="lg" startIcon={<PlayIcon />} loading={play.state.starting} onClick={begin}>
         {label}
       </Button>
       <Counts course={course} />
@@ -75,7 +77,7 @@ function PlainCover({ course, label, play }: CoverProps & { label: string }): JS
   );
 }
 
-function Cover({ live, play, inPage }: CoverHere): JSX.Element {
+function Cover({ live, play, begin, inPage }: CoverHere): JSX.Element {
   const say = useWords();
   const { course } = live;
   const { note, unsaved, problem, starting } = play.state;
@@ -87,11 +89,11 @@ function Cover({ live, play, inPage }: CoverHere): JSX.Element {
       {note === null ? null : <CoverNoteText note={note} unsaved={unsaved} />}
       {hasPicture ? (
         <>
-          <PackageCover live={live} label={label} starting={starting} onPlay={play.begin} />
+          <PackageCover live={live} label={label} starting={starting} onPlay={begin} />
           <Counts course={course} />
         </>
       ) : (
-        <PlainCover course={course} label={label} play={play} />
+        <PlainCover course={course} label={label} play={play} begin={begin} />
       )}
       <div role="status">
         {problem === null ? null : <Notice tone="warning">{say(LAUNCH_PROBLEM[problem])}</Notice>}
@@ -103,14 +105,28 @@ function Cover({ live, play, inPage }: CoverHere): JSX.Element {
 interface PackagePlayerProps extends PlayerProps {
   /** Among the words of a page: it shows its course's picture there. */
   inPage?: boolean;
+  onBegin?: () => void;
+  canBegin?: boolean;
 }
 
 /** A SCORM, cmi5 or outside tool course: a cover until the learner starts it, then its content. */
-export function PackagePlayer({ live, inPage = false }: PackagePlayerProps): JSX.Element {
+export function PackagePlayer({
+  live,
+  onBegin,
+  canBegin = true,
+  inPage = false,
+}: PackagePlayerProps): JSX.Element | null {
   const play = usePackage(live);
   const { opening, run } = play.state;
   if (opening === null) {
-    return <Cover live={live} play={play} inPage={inPage} />;
+    if (!canBegin) {
+      return null;
+    }
+    const begin = () => {
+      onBegin?.();
+      play.begin();
+    };
+    return <Cover live={live} play={play} begin={begin} inPage={inPage} />;
   }
   const Open = opening.ownWindow ? PackageWindow : PackageStage;
   return <Open key={run} opening={opening} course={play} live={live} />;

@@ -12,7 +12,7 @@ import { ModulesPage } from '../../../pages/modules-page';
 import { PackageUploadPage } from '../../../pages/package-upload-page';
 
 const NAME = 'Working safely at height';
-const NEW_NAME = 'Working at height';
+const NEW_NAME = 'QA review • Safe handling update';
 const RECOVERED_LIVE = 'This course was published since it was added.';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -45,6 +45,9 @@ test('a new name for a draft that someone else published is saved on purpose', a
 }, testInfo) => {
   const upload = new PackageUploadPage(page, 'dialog');
   const { courses } = upload;
+  await page.setViewportSize(
+    testInfo.project.use.isMobile ? { width: 390, height: 844 } : { width: 1272, height: 716 },
+  );
   const token = await signInAs('author');
   const patches = async () =>
     (await courseRequests(request, token)).filter((line) => line.startsWith('PATCH /courses/'));
@@ -69,6 +72,17 @@ test('a new name for a draft that someone else published is saved on purpose', a
     expect(await patches()).toHaveLength(before);
     await expectClearOfTabs(message);
     await expectSound(page);
+  });
+
+  await test.step('the published status can be read above the save button', async () => {
+    const status = courses.main.getByText('Published', { exact: true });
+    const save = courses.button('Save live changes');
+    await expect(status).toHaveCount(1);
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const statusBox = await status.boundingBox();
+    const saveBox = await save.boundingBox();
+    expect(statusBox && saveBox && statusBox.y + statusBox.height <= saveBox.y).toBe(true);
   });
 
   await test.step('it can be read at every size', async () => {
