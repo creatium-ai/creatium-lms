@@ -269,3 +269,12 @@ test('another account ends alerts from before a restart even when no page was re
   await tick();
   assert.deepEqual(calls, ['forget']);
 });
+
+test('a server that answers with a page of its own counts as one without alerts', async (t) => {
+  const { calls, device, show } = web(['page']);
+  device.permission = t.mock.fn();
+  await show();
+  await show(admin);
+  assert.deepEqual(calls, [get]);
+  assert.equal(device.permission.mock.callCount(), 0);
+});

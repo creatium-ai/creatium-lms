@@ -79,7 +79,7 @@ function run(script, target, main, { frame = false, signIn = false } = {}) {
   };
   const fetch = async (path, options) => {
     calls.push({ path, ...options });
-    return { status: 204 };
+    return { ok: true, status: 204, headers: new Map([['content-type', 'application/json']]) };
   };
   runInNewContext(script, { location: new URL(target), document, fetch, window });
   return { calls, responses };

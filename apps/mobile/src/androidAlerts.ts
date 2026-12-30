@@ -8,7 +8,25 @@ const android = 'android';
 // Reuse Expo's channel for messages sent without a channel ID.
 const channel = 'expo_notifications_fallback_notification_channel';
 
-const old = retirement(SecureStore, () => Notifications.unregisterForNotificationsAsync());
+const again = 30_000;
+let retry: ReturnType<typeof setTimeout> | undefined;
+
+// Without internet Firebase cannot take a token back, so the app tries until it did.
+async function unregister() {
+  clearTimeout(retry);
+  try {
+    await Notifications.unregisterForNotificationsAsync();
+  } catch (error) {
+    retry = setTimeout(finish, again);
+    throw error;
+  }
+}
+
+const old = retirement(SecureStore, unregister);
+
+function finish() {
+  void old.finish().catch(() => {});
+}
 
 async function token(renew: boolean) {
   await (renew ? old.retire() : old.finish());
@@ -34,7 +52,7 @@ function device() {
 
 export function start() {
   const phone = alerts(device());
-  void old.finish().catch(() => {});
+  finish();
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,

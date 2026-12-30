@@ -69,7 +69,11 @@ export function web(statuses = [], phone, address = site.address) {
   const fetch = async (_, { method, body }) => {
     calls.push([method, body && JSON.parse(body)]);
     const status = await (statuses.shift() ?? 200);
-    return { status };
+    const type = status === 'page' ? 'text/html' : 'application/json';
+    const headers = new Map([['content-type', type]]);
+    return status === 'page'
+      ? { ok: true, status: 200, headers }
+      : { ok: status < 300, status, headers };
   };
   const inject = (script) => runInNewContext(script, { window, fetch, document, location });
   const view = service.page(address, inject);

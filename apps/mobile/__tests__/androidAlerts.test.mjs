@@ -189,3 +189,31 @@ test('a loaded admin page waits for the company check and for the cover to close
   // Another company of the same LMS opens as it does without alerts. The saved one stays.
   assert.equal(check.mock.callCount(), 0);
 });
+
+test('without internet the phone keeps trying to give its token back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { phone, notifications } = native(t);
+  const { show } = web([200, 201, 0], phone);
+  let online = false;
+  notifications.unregisterForNotificationsAsync = t.mock.fn(async () => {
+    if (!online) {
+      throw new Error('offline');
+    }
+  });
+  const tries = () => notifications.unregisterForNotificationsAsync.mock.callCount();
+  await show();
+  await tick();
+  await phone.leave();
+  await tick();
+  assert.equal(tries(), 1);
+  t.mock.timers.tick(30_000);
+  await tick();
+  assert.equal(tries(), 2);
+  online = true;
+  t.mock.timers.tick(30_000);
+  await tick();
+  assert.equal(tries(), 3);
+  t.mock.timers.tick(90_000);
+  await tick();
+  assert.equal(tries(), 3);
+});

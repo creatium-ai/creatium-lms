@@ -39,7 +39,11 @@ function script(page: URL, id: string, request: Request) {
     if (location.pathname === ${JSON.stringify(page.pathname)} &&
         (${method === remove ? 'true' : signedIn})) {
       fetch('/learner-api/me/devices', ${JSON.stringify(options)})
-        .then(response => send(response.status)).catch(() => send(0));
+        .then(response => {
+          const type = response.headers.get('content-type') || '';
+          // A server without this address may answer with a page of its own.
+          send(response.ok && !type.includes('json') ? 404 : response.status);
+        }).catch(() => send(0));
     } else {
       send(0);
     }
