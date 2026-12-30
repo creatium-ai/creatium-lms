@@ -1,3 +1,4 @@
+import { textOfCell } from '@open-lms/contracts';
 import { sameText } from '@open-lms/db';
 import { fileFault } from './fault.js';
 import { recordsOf, type FileRecord } from './records.js';
@@ -45,13 +46,17 @@ const firstOf = (text: string, separator: string): string[] => {
   }
 };
 
+/** A given name as it is written, or as the LMS writes it into a file: `+A` is `'+A` there. */
+const givenAt = <Name>(given: ReadonlyMap<string, Name>, heading: string): Name | undefined =>
+  given.get(sameText(heading)) ?? given.get(sameText(textOfCell(heading)));
+
 /** The column each heading names, if it names one. */
 function namesOf<Name extends string>(
   headings: readonly string[],
   { knownAs, otherwise, given }: Columns<Name>,
 ): (Name | undefined)[] {
   const names = headings.map(
-    (heading) => knownAs.get(plain(heading)) ?? given?.get(sameText(heading)),
+    (heading) => knownAs.get(plain(heading)) ?? (given && givenAt(given, heading)),
   );
   const named = new Set(names);
   return headings.map((heading, at) => {

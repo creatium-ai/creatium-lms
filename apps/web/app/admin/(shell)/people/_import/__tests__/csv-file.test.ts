@@ -47,6 +47,11 @@ describe('a CSV file to save', () => {
     expect(line?.[1]).toBe(`Site: ${REASONS.own_unknown_choice}`);
   });
 
+  it('marks the name of an own field that could run as a formula, like any other cell', () => {
+    const file = csvText(leftOutRows({ rows: [], ownColumns: ['+Allowance', '＠Desk'] }));
+    expect(file).toContain(",role,'+Allowance,'＠Desk\r\n");
+  });
+
   it('gives its first columns names that no field of a company can have', () => {
     const [headings] = leftOutRows({ rows: [] });
     expect(headings?.every((name) => isReservedOwnFieldName('person', name))).toBe(true);
