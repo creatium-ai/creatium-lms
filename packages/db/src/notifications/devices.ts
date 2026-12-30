@@ -11,13 +11,15 @@ interface Owner {
 
 type Device = Pick<typeof pushDevices.$inferInsert, 'token' | 'platform' | 'timeZone'>;
 
+const sameOwner = sql`push_devices.user_id=excluded.user_id
+  and push_devices.organisation_id=excluded.organisation_id`;
+
 export async function registerDevice(db: Database, owner: Owner, device: Device) {
   const { organisationId, id } = owner;
   const { token, platform, timeZone } = device;
   return db.transaction(async (tx) => {
     await holdOpenCompany(tx, organisationId, 'share');
-    // Serialize the cap for this person. Refresh the row id so a late refusal cannot
-    // delete a new registration. Only the exact token can change hands.
+    // Serialize the device cap for this person.
     await tx.execute(sql`select id from users where id=${id}
       and organisation_id=${organisationId} for no key update`);
     // ICU and Postgres can ship different time zone lists. A zone unknown to
@@ -29,10 +31,11 @@ export async function registerDevice(db: Database, owner: Owner, device: Device)
       select ${organisationId},${id},${token},${platform},name,clock_timestamp()
       from pg_timezone_names where name=${timeZone}
       on conflict (md5(token)) do update set
-        id=excluded.id, organisation_id=excluded.organisation_id, user_id=excluded.user_id,
-        platform=excluded.platform, time_zone=excluded.time_zone, seen_at=excluded.seen_at,
-        created_at=case when push_devices.user_id=excluded.user_id
-          then push_devices.created_at else excluded.created_at end
+        id=case when ${sameOwner} then push_devices.id else excluded.id end,
+        organisation_id=excluded.organisation_id, user_id=excluded.user_id,
+        platform=excluded.platform, time_zone=excluded.time_zone,
+        seen_at=greatest(excluded.seen_at,push_devices.seen_at + interval '1 microsecond'),
+        created_at=case when ${sameOwner} then push_devices.created_at else excluded.created_at end
       where push_devices.token=excluded.token returning id`,
     );
     if (!saved.length) {
@@ -58,6 +61,7 @@ export async function removeDevice(db: Database, owner: Owner, token: string) {
     );
 }
 
-export async function forgetRefusedDevice(db: Database, id: string) {
-  await db.delete(pushDevices).where(eq(pushDevices.id, id));
+// Only remove the registration used for this request.
+export async function forgetRefusedDevice(db: Database, id: string, seenAt: string) {
+  await db.execute(sql`delete from push_devices where id=${id} and seen_at=${seenAt}::timestamptz`);
 }

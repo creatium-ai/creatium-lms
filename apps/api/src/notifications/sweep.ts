@@ -1,12 +1,12 @@
-import { sendDueNotifications, type Database } from '@open-lms/db';
+import { sendDueNotifications, type Database, type PhoneAlert } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import type { Log } from '../http/request-context.js';
 import { jobSchedule } from '../jobs/track.js';
-import { fcmClient, type Authorize } from './fcm.js';
+import { fcmClient } from './fcm.js';
 import { pushAlerts } from './push.js';
 import type { PushSettings } from './settings.js';
 
-async function sweep(db: Database, log: Log, authorize?: Authorize) {
+async function sweep(db: Database, log: Log) {
   let failed = 0;
   const onFailure = (error: unknown) => {
     failed += 1;
@@ -16,17 +16,30 @@ async function sweep(db: Database, log: Log, authorize?: Authorize) {
     onFailure(error);
     return 0;
   });
-  const alerts = authorize ? await pushAlerts(db, log, authorize) : { succeeded: 0, failed: 0 };
-  return { succeeded: succeeded + alerts.succeeded, failed: failed + alerts.failed };
+  return { succeeded, failed };
 }
 
 export function startNotificationSweep(db: Database, log: Log, settings?: PushSettings) {
   const authorize = settings && fcmClient(settings);
-  return jobSchedule({
+  const remaining: PhoneAlert[] = [];
+  let phones: Promise<void> | undefined;
+  const stop = jobSchedule({
     db,
     log,
     name: 'notifications',
     everyMs: 30_000,
-    work: () => sweep(db, log, authorize),
+    work: async () => {
+      const counts = await sweep(db, log);
+      if (authorize && !phones) {
+        phones = pushAlerts(db, log, authorize, undefined, remaining).then(() => {
+          phones = undefined;
+        });
+      }
+      return counts;
+    },
   });
+  return async () => {
+    await stop();
+    await phones;
+  };
 }

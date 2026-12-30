@@ -68,11 +68,14 @@ it('refreshes, transfers across companies, and removes only my device', async ()
   const [first] = await rows(me.id);
   const changed = { ...phone, platform: 'android', timeZone: 'Asia/Tokyo' };
   await me.put(changed).expect(204);
-  expect(await rows(me.id)).toMatchObject([{ ...changed, createdAt: first.createdAt }]);
+  expect(await rows(me.id)).toMatchObject([
+    { ...changed, id: first.id, createdAt: first.createdAt },
+  ]);
   await peer.remove({ token }).expect(204);
   await next.remove({ token }).expect(204);
   expect(await rows(me.id)).toHaveLength(1);
   await next.put(phone).expect(204);
+  expect((await rows(next.id))[0].id).not.toBe(first.id);
   await me.remove({ token }).expect(204);
   expect(await rows(me.id)).toEqual([]);
   expect(await rows(next.id)).toMatchObject([{ organisationId: other, userId: next.id, token }]);

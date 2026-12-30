@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { rowsOf } from '../courses/raw.js';
+import { openOrganisation } from '../company-access.js';
+import { rowsOf, timeText } from '../courses/raw.js';
 import type { Database } from '../sign-in.js';
 
 const waiting = (at: SQL) => sql`r.pushed_at is null and r.opened_at is null
@@ -30,7 +31,9 @@ async function lockOwners(db: Database, at: SQL) {
 
 export interface PhoneAlert {
   deviceId: string;
-  title: string;
+  userId: string;
+  organisationId: string;
+  pushedAt: string;
   count: number;
 }
 
@@ -50,26 +53,48 @@ export async function claimPhoneAlerts(db: Database, now?: Date) {
         where r.user_id in ${owners.map((owner) => owner.id)}
           and ${waiting(at)} and ${rested(at)}
           and exists (select 1 from push_devices d where ${awake(at)})
-        returning r.organisation_id,r.user_id,r.notification_id
+        returning r.organisation_id,r.user_id,r.pushed_at
       )
-      select d.id as "deviceId", min(n.title) as title, count(*)::int as count
-      from claimed r join notifications n
-        on n.organisation_id=r.organisation_id and n.id=r.notification_id
-      join push_devices d on ${awake(at)}
-      group by d.id`,
+      select d.id as "deviceId", d.user_id as "userId", d.organisation_id as "organisationId",
+        ${timeText(sql`r.pushed_at`)} as "pushedAt", count(*)::int as count
+      from claimed r join push_devices d on ${awake(at)}
+      group by d.id,r.pushed_at`,
     );
   });
 }
 
-// Look up the current registration just before sending. A refresh or transfer changes its id.
-export async function currentDeviceToken(db: Database, id: string) {
-  const [row] = await rowsOf<{ token: string }>(
+interface Delivery {
+  token: string;
+  seenAt: string;
+  title: string;
+  count: number;
+}
+
+export async function currentPhoneAlert(db: Database, alert: PhoneAlert, now?: Date) {
+  const at = now ? sql`${now.toISOString()}::timestamptz` : sql`clock_timestamp()`;
+  const [row] = await rowsOf<Delivery>(
     db,
     sql`
-    select d.token from push_devices d
+    select d.token, ${timeText(sql`d.seen_at`)} as "seenAt", min(n.title) as title, count(*)::int as count
+    from push_devices d
     join users u on u.id=d.user_id and u.organisation_id=d.organisation_id
-    join organisations o on o.id=d.organisation_id
-    where d.id=${id} and u.status='active' and u.scim_deleted_at is null and o.closed_at is null`,
+    join notification_receipts r on ${awake(at)}
+    join notifications n on n.id=r.notification_id and n.organisation_id=r.organisation_id
+    where d.id=${alert.deviceId} and d.user_id=${alert.userId}
+      and d.organisation_id=${alert.organisationId} and ${openOrganisation(sql`d.organisation_id`)}
+      and u.status='active' and u.scim_deleted_at is null
+      and r.pushed_at=${alert.pushedAt}::timestamptz and r.opened_at is null
+    group by d.id`,
   );
-  return row?.token;
+  return row;
+}
+
+// All receipts from one claim share a timestamp, down to the microsecond.
+export async function releasePhoneAlerts(db: Database, alerts: PhoneAlert[]) {
+  if (alerts.length) {
+    await db.execute(sql`update notification_receipts r set pushed_at=null
+      where r.user_id in ${alerts.map((alert) => alert.userId)}
+        and r.pushed_at=${alerts[0].pushedAt}::timestamptz
+        and ${openOrganisation(sql`r.organisation_id`)}`);
+  }
 }

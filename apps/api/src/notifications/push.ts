@@ -1,7 +1,8 @@
 import {
   claimPhoneAlerts,
-  currentDeviceToken,
+  currentPhoneAlert,
   forgetRefusedDevice,
+  releasePhoneAlerts,
   type Database,
   type PhoneAlert,
 } from '@open-lms/db';
@@ -11,46 +12,85 @@ import type { Authorize } from './fcm.js';
 type Send = Awaited<ReturnType<Authorize>>;
 const parallel = 4;
 
-async function deliver(db: Database, send: Send, alert: PhoneAlert) {
-  const { deviceId, count, title } = alert;
-  const token = await currentDeviceToken(db, deviceId);
-  if (!token) {
-    return 'skipped';
+interface Pass {
+  deadline: number;
+  now?: Date;
+  untried: Map<string, PhoneAlert>;
+  deferred: PhoneAlert[];
+}
+
+async function deliver(db: Database, send: Send, alert: PhoneAlert, pass: Pass) {
+  const current = await currentPhoneAlert(db, alert, pass.now);
+  if (!current) {
+    return;
   }
+  if (performance.now() >= pass.deadline) {
+    pass.deferred.push(alert);
+    return;
+  }
+  const { token, seenAt, count, title } = current;
+  pass.untried.delete(alert.userId);
   const result = await send(token, count === 1 ? title : `${count} new notifications`);
   if (result === 'remove') {
-    await forgetRefusedDevice(db, deviceId);
+    await forgetRefusedDevice(db, alert.deviceId, seenAt);
   }
   return result;
 }
 
-export async function pushAlerts(db: Database, log: Log, authorize: Authorize, now?: Date) {
+async function sendGroups(db: Database, send: Send, alerts: PhoneAlert[], pass: Pass) {
   let failed = 0;
   let succeeded = 0;
-  try {
-    const alerts = await claimPhoneAlerts(db, now);
-    if (!alerts.length) {
-      return { succeeded, failed };
+  for (let i = 0; i < alerts.length; i += parallel) {
+    if (performance.now() >= pass.deadline) {
+      pass.deferred.push(...alerts.slice(i));
+      break;
     }
-    failed = alerts.length;
-    const send = await authorize();
-    for (let i = 0; i < alerts.length; i += parallel) {
-      const group = alerts.slice(i, i + parallel);
-      const results = await Promise.allSettled(group.map((alert) => deliver(db, send, alert)));
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value === 'sent') {
-          succeeded++;
-          failed--;
-        } else if (result.status === 'fulfilled' && result.value === 'skipped') {
-          failed--;
-        }
+    const group = alerts.slice(i, i + parallel);
+    const results = await Promise.allSettled(group.map((alert) => deliver(db, send, alert, pass)));
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        failed++;
+      } else if (result.value === 'sent') {
+        succeeded++;
+      } else if (result.value) {
+        failed++;
       }
     }
-  } catch {
-    failed = Math.max(1, failed);
-  }
-  if (failed) {
-    log({ level: 'warn', msg: 'phone alerts failed', failed });
   }
   return { succeeded, failed };
+}
+
+export async function pushAlerts(
+  db: Database,
+  log: Log,
+  authorize: Authorize,
+  now?: Date,
+  remaining: PhoneAlert[] = [],
+) {
+  const deadline = performance.now() + 60_000;
+  let counts = { succeeded: 0, failed: 0 };
+  try {
+    const claimed = await claimPhoneAlerts(db, now);
+    const alerts = [...remaining, ...claimed];
+    if (!alerts.length) {
+      return counts;
+    }
+    const untried = new Map(claimed.map((alert) => [alert.userId, alert]));
+    const pass: Pass = { deadline, now, untried, deferred: [] };
+    if (performance.now() < deadline) {
+      counts.failed = alerts.length;
+      const send = await authorize();
+      remaining.length = 0;
+      counts = await sendGroups(db, send, alerts, pass);
+      // Phones share a receipt. Resume only the other phones of an attempted owner here.
+      remaining.push(...pass.deferred.filter((alert) => !untried.has(alert.userId)));
+    }
+    await releasePhoneAlerts(db, [...untried.values()]);
+  } catch {
+    counts.failed = Math.max(1, counts.failed);
+  }
+  if (counts.failed) {
+    log({ level: 'warn', msg: 'phone alerts failed', failed: counts.failed });
+  }
+  return counts;
 }
