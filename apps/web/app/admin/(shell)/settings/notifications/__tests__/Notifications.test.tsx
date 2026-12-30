@@ -30,11 +30,9 @@ const found = 'found';
 const sent = 'sent';
 const optionRole = 'option';
 const state = { after: null, q: null };
-const backToList = () => screen.getByRole('link', { name: 'Notifications' });
 const audience = { kind: team, name: 'Sales' } as const;
-const sendAt = new Date().toISOString();
-const counts = { recipients: 12, opened: 3 };
-const row: AdminNotification = { id, title, audience, sendAt, state: sent, ...counts };
+const counts = { recipients: 12, opened: 3, sendAt: new Date().toISOString() };
+const row: AdminNotification = { id, title, audience, state: sent, ...counts };
 const show = (rows: AdminNotification[] = [], next: string | null = null) =>
   renderInTheme(<Notifications view={{ kind: 'rows', rows, state, next, recovered: false }} />);
 const button = (name: string | RegExp) => screen.getByRole(role, { name });
@@ -42,6 +40,7 @@ const type = (name: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const dialogRole = 'alertdialog';
 const dialog = (name?: string) => within(screen.getByRole(dialogRole, { name }));
+const accept = (name?: string) => userEvent.click(dialog(name).getByRole(role, { name: send }));
 const closed = () => waitFor(() => expect(screen.queryByRole(dialogRole)).toBeNull());
 const titleField = /^Title/;
 const messageField = /^Message/;
@@ -95,7 +94,7 @@ it('shows an empty list and returns focus after closing the form', async () => {
   expect(screen.getByText('No notifications yet')).toBeTruthy();
   fireEvent.click(button(write));
   expect(document.activeElement).toBe(screen.getByLabelText(titleField));
-  fireEvent.click(backToList());
+  fireEvent.click(screen.getByRole('link', { name: 'Notifications' }));
   await waitFor(() => expect(document.activeElement).toBe(button(write)));
 });
 
@@ -135,25 +134,30 @@ it('keeps the draft but refreshes the list only after a lost answer', async () =
   for (const words of [/20 notifications.*midnight UTC/, /Check the list/]) {
     expect(navigation.refresh).not.toHaveBeenCalled();
     await userEvent.click(button(send));
-    await userEvent.click(dialog().getByRole(role, { name: send }));
+    await accept();
     await closed();
     expect((await screen.findByRole('alert')).textContent).toMatch(words);
     expect(screen.getByDisplayValue(message)).toBeTruthy();
     expect(screen.getByDisplayValue(title)).toBeTruthy();
   }
-  await userEvent.click(backToList());
   expect(navigation.refresh).toHaveBeenCalledOnce();
+  expect(screen.getByText('No notifications yet')).toBeTruthy();
+  await userEvent.click(button(send));
+  await accept('Send to everyone?');
+  expect(sendAction).toHaveBeenCalledTimes(2);
+  vi.mocked(sendAction).mockResolvedValue({ kind: sent });
+  await accept('Check the list first. Send again?');
+  await screen.findByText('Notification sent.');
+  expect(sendAction).toHaveBeenCalledTimes(3);
 });
 
 it('uses teams alone and lets a linked course differ from the audience', async () => {
   const unit = { id, kind: 'unit', unitKind: team, name: 'East', path: '' } as const;
   const division = { ...unit, id: 'west', name: 'West', unitKind: 'division' } as const;
   const link = { id: 'other', title: 'Basics', published: true };
-  vi.mocked(findAudiencesAction).mockResolvedValue({
-    kind: found,
-    groups: { items: [], next: null },
-    units: { items: [division, unit], next: null },
-  });
+  const groups = { items: [], next: null };
+  const units = { items: [division, unit], next: null };
+  vi.mocked(findAudiencesAction).mockResolvedValue({ kind: found, groups, units });
   vi.mocked(findCoursesAction).mockResolvedValue({ kind: found, items: [link], next: null });
   vi.mocked(sendAction).mockResolvedValue({ kind: sent });
   writeOne();
@@ -167,8 +171,7 @@ it('uses teams alone and lets a linked course differ from the audience', async (
   await userEvent.click(button(/^Linked course/));
   await userEvent.click(await screen.findByRole(optionRole, { name: /Basics/ }));
   await userEvent.click(button(send));
-  expect(screen.getByText('Send to East?')).toBeTruthy();
-  await userEvent.click(dialog().getByRole(role, { name: send }));
+  await accept('Send to East?');
   const audience = { kind: team, id };
   expect(sendAction).toHaveBeenCalledWith({ title, message, audience, courseId: link.id });
 });
@@ -182,13 +185,13 @@ it('schedules for course learners in local time', async () => {
   await userEvent.click(button(/^Course/));
   await userEvent.click(await screen.findByRole(optionRole, { name: /Training/ }));
   await choose(/When/, 'Schedule');
-  const local = new Date();
-  local.setDate(local.getDate() + 1);
+  const local = new Date(Date.now() + 86400000);
   local.setHours(14, 30, 0, 0);
   const wall = new Date(local.getTime() - local.getTimezoneOffset() * 60000);
   type(/Date and time/, wall.toISOString().slice(0, 16));
+  expect(screen.getByText('2:30 PM')).toBeTruthy();
   await userEvent.click(button(send));
-  await userEvent.click(dialog().getByRole(role, { name: send }));
+  await accept();
   await screen.findByText('Notification scheduled.');
   const audience = { kind: 'course', id };
   const sendAt = local.toISOString();

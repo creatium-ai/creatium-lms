@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { Notifications } from '../Notifications';
 import { peopleAction, groupAction, resultAction, remindAction } from '../audience-actions';
+import { sendAction } from '../actions';
 import { choose, how, save, write } from '../copy';
 vi.mock(
   'next/navigation',
@@ -120,4 +121,23 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   expect(remindAction).toHaveBeenCalledExactlyOnceWith(id);
   await press(back);
   await focus(button(how));
+});
+
+it('keeps the message while the admin checks a result after a lost answer', async () => {
+  vi.mocked(sendAction).mockRejectedValueOnce(new Error());
+  vi.mocked(resultAction).mockReturnValue(new Promise(() => {}));
+  show();
+  await press(button(write));
+  const words = 'Finish this week.';
+  fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Safety' } });
+  fireEvent.change(screen.getByLabelText(/Message/), { target: { value: words } });
+  await userEvent.click(button('Send'));
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Send' }),
+  );
+  await press((await screen.findByText(row.title)).closest('summary')!);
+  await press(button(how));
+  await press(screen.getByRole('link', { name: 'Notifications' }));
+  await focus(button(how));
+  expect(screen.getByDisplayValue(words)).toBeTruthy();
 });

@@ -3,7 +3,7 @@
 import type { AdminNotification } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState, useTransition, type RefObject } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
@@ -105,58 +105,74 @@ function useCancel(say: (value: Outcome) => void, focus: RefObject<HTMLButtonEle
 
 export function Notifications({ view }: { view: View }) {
   const [result, show] = useState<AdminNotification | null>(null);
-  if (result) {
-    return (
-      <Result
-        row={result}
-        close={() => {
-          show(null);
-          requestAnimationFrame(() => {
-            document.getElementById('notice-' + result.id)?.setAttribute('open', '');
-            const target =
-              document.getElementById('result-' + result.id) ??
-              document.getElementById('new-notice');
-            target?.focus();
-          });
-        }}
-      />
-    );
+  function close() {
+    const id = result?.id;
+    show(null);
+    requestAnimationFrame(() => {
+      document.getElementById('notice-' + id)?.setAttribute('open', '');
+      const target =
+        document.getElementById('result-' + id) ?? document.getElementById('new-notice');
+      target?.focus();
+    });
   }
-  return <List view={view} show={show} />;
+  // The list stays behind a result, so a message being written is kept.
+  return (
+    <>
+      {result && <Result row={result} close={close} />}
+      <div hidden={!!result}>
+        <List view={view} show={show} />
+      </div>
+    </>
+  );
 }
-function List({ view, show }: { view: View; show: (row: AdminNotification) => void }) {
+
+function useComposer(view: View) {
   const router = useRouter();
-  const [writing, setWriting] = useState(false);
+  const [editor, setEditor] = useState<{ review: boolean } | null>(null);
+  const review = editor?.review ?? false;
+  const [refreshing, start] = useTransition();
   const [said, say] = useState<Outcome | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const { ask, dialog } = useCancel(say, opener);
-  function close(outcome?: SendOutcome) {
-    setWriting(false);
-    const sent = outcome && outcome !== 'uncertain';
-    say(sent ? { text: `Notification ${outcome}.` } : null);
+  function finish(outcome?: SendOutcome) {
+    if (outcome === 'uncertain') {
+      setEditor({ review: true });
+      start(() => {
+        if (view.state.after) {
+          router.replace(path);
+        }
+        router.refresh();
+      });
+      return;
+    }
+    setEditor(null);
+    say(outcome ? { text: `Notification ${outcome}.` } : null);
     if (outcome && view.state.after) {
       router.replace(path);
     }
-    if (outcome === 'uncertain') {
-      router.refresh();
-    }
     requestAnimationFrame(() => opener.current?.focus());
   }
-  if (writing) {
-    return <Composer close={close} />;
-  }
-  return <Page {...{ opener, setWriting, said, view, show, ask, dialog }} />;
+  const blocked = review && (refreshing || view.kind === 'problem');
+  const compose = () => setEditor({ review: false });
+  const composer = { finish, review, blocked };
+  return { writing: editor !== null, compose, said, say, opener, refreshing, composer };
 }
-type PageProps = ReturnType<typeof useCancel> & {
-  opener: RefObject<HTMLButtonElement | null>;
-  setWriting: (value: boolean) => void;
-  said: Outcome | null;
-  view: View;
-  show: (row: AdminNotification) => void;
-};
-function Page({ opener, setWriting, said, view, show, ask, dialog }: PageProps) {
+
+type ListProps = { view: View; show: (row: AdminNotification) => void };
+
+function List({ view, show }: ListProps) {
+  const { writing, compose, said, say, opener, refreshing, composer } = useComposer(view);
+  const { ask, dialog } = useCancel(say, opener);
+  const list = (
+    <>
+      <Results view={view} ask={(row) => (row.state === 'sent' ? show(row) : ask(row))} />
+      {dialog}
+    </>
+  );
+  if (writing) {
+    return <Composer {...composer}>{composer.review && !refreshing && list}</Composer>;
+  }
   const button = (
-    <Button id="new-notice" ref={opener} onClick={() => setWriting(true)}>
+    <Button id="new-notice" ref={opener} onClick={compose}>
       {write}
     </Button>
   );
@@ -168,8 +184,7 @@ function Page({ opener, setWriting, said, view, show, ask, dialog }: PageProps) 
           {said.text}
         </Notice>
       )}
-      <Results view={view} ask={(row) => (row.state === 'sent' ? show(row) : ask(row))} />
-      {dialog}
+      {list}
     </Stack>
   );
 }

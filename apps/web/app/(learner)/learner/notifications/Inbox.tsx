@@ -109,7 +109,7 @@ export function Inbox({ first }: { first: InboxPage }) {
   const { page, status, pending, more } = actions;
   const { items, nextCursor } = page;
   return (
-    <div className={styles.inbox}>
+    <div ref={actions.inbox} className={styles.inbox}>
       <Tools actions={actions} />
       <VisuallyHidden role="status">
         {pending ? 'Updating notifications' : status.message}
@@ -128,7 +128,7 @@ export function Inbox({ first }: { first: InboxPage }) {
         <button
           className={styles.more}
           aria-disabled={pending}
-          onClick={() => void more(nextCursor)}
+          onClick={(event) => void more(nextCursor, event.currentTarget)}
         >
           Show more
         </button>
