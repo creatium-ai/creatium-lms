@@ -86,7 +86,8 @@ export function fcmClient(settings: PushSettings, transport: Transport = {}) {
     if (!cached || cached.refresh <= Date.now()) {
       cached = await exchange(settings, request, authUrl);
     }
-    const headers = { Authorization: 'Bearer ' + cached.token, 'Content-Type': 'application/json' };
+    const used = cached;
+    const headers = { Authorization: 'Bearer ' + used.token, 'Content-Type': 'application/json' };
     return async (token: string, title: string) => {
       const signal = AbortSignal.timeout(5000);
       const data = { path: '/learner/notifications' };
@@ -99,6 +100,10 @@ export function fcmClient(settings: PushSettings, transport: Transport = {}) {
       const res = await request(url, { method: post, redirect: 'error', headers, body, signal });
       if (res.status === 400 || res.status === 404) {
         return refused(await jsonWithin(res, { most: 65536, signal })) ? 'remove' : 'failed';
+      }
+      if (res.status === 401 && cached === used) {
+        // Google took this sign-in back before its time. The next round gets a new one.
+        cached = undefined;
       }
       await res.body?.cancel();
       return res.ok ? 'sent' : 'failed';

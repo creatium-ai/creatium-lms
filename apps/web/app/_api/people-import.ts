@@ -11,12 +11,13 @@ import { forwardFile, refusedHere } from './forward-file';
 const { bytes } = IMPORT_LIMITS;
 
 // Only what the page may ask for is handed on. Nothing asked is as the page works without it.
-const Asked = ImportQuery.pick({ updateExisting: true, changes: true });
+const Asked = ImportQuery.pick({ updateExisting: true, changes: true, columns: true });
 function askedOf(request: Request) {
   const asked = Asked.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   return asked.success
     ? {
         changes: asked.data.changes,
+        columns: asked.data.columns,
         updateExisting: asked.data.updateExisting ? 'true' : undefined,
       }
     : undefined;

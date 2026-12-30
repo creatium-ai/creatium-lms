@@ -243,3 +243,65 @@ it('is over at once when the right to change courses is taken away', async () =>
   const refused = await au.send('put', STATE, { query, body: 'x', headers: asText });
   expect([refused.status, codeOf(refused)]).toEqual([401, 'unauthenticated']);
 });
+
+it('keeps the author’s active learner bookmark and result separate from preview', async () => {
+  const courseId = await draft({ attributes: 'moveOn="CompletedAndPassed"' });
+  expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const learner = w.author;
+  await w.db.insert(schema.enrolments).values({
+    organisationId: w.org,
+    userId: learner.id,
+    courseId,
+  });
+  const manager = await w.actor(['admin']);
+  const progress = async () => {
+    const outline = await learner.call('get', `/me/courses/${courseId}/outline`);
+    const report = await manager.call('get', `/progress/courses/${courseId}/learners`);
+    expect([outline.status, report.status]).toEqual([200, 200]);
+    const { state, attempt, itemCounts, completedAt } = MyOutline.parse(outline.body);
+    return { state, attempt, itemCounts, completedAt, rows: report.body.items };
+  };
+  const active = await start(w, { courseId, learner });
+  expect((await active.post(active.says('initialized'))).status).toBe(200);
+  const bookmark = (au: Au) => ({ query: au.state('bookmark'), headers: asText });
+  const save = (au: Au, body: string) => au.send('put', STATE, { ...bookmark(au), body });
+  const read = (au: Au) => au.send('get', STATE, bookmark(au));
+  expect((await save(active, 'Learner page 3')).status).toBe(204);
+  const before = await progress();
+  expect(before).toMatchObject({ state: 'in_progress', completedAt: null });
+  expect(before.rows).toMatchObject([{ userId: learner.id, completedAt: null, scores: [] }]);
+  const rows = await everyRow(w);
+
+  const showing = await startOn(w, await preview(courseId));
+  expect(showing.opened.attemptId).not.toBe(active.opened.attemptId);
+  expect((await read(showing)).status).toBe(404);
+  expect((await save(showing, 'Preview page 7')).status).toBe(204);
+  const finish = (au: Au, scaled: number) =>
+    au.post(
+      au.says('completed', COMPLETED),
+      au.says('passed', { ...TIMED, success: true, score: { scaled } }),
+      au.says('terminated', TIMED),
+    );
+  expect((await showing.post(showing.says('initialized'))).status).toBe(200);
+  expect((await finish(showing, 0.99)).status).toBe(200);
+  expect((await read(await startOn(w, await preview(courseId)))).status).toBe(404);
+
+  const learnerState = await read(active);
+  expect(learnerState.status).toBe(200);
+  expect(learnerState.text).toBe('Learner page 3');
+  const afterPreview = await everyRow(w);
+  expect(changedIn(rows, afterPreview)).toEqual([]);
+  expect(await progress()).toEqual(before);
+  expect(changedIn(afterPreview, await everyRow(w))).toEqual([]);
+
+  const finished = await finish(active, 0.91);
+  expect(finished.status, finished.status === 400 ? codeOf(finished) : undefined).toBe(200);
+  const after = await progress();
+  expect(after.rows).toMatchObject([
+    {
+      userId: learner.id,
+      completedAt: expect.any(String),
+      scores: [{ scaled: 0.91, final: true }],
+    },
+  ]);
+});

@@ -210,6 +210,26 @@ test.describe('choosing several people', () => {
     await expect(bar(page)).toHaveCount(0);
   });
 
+  test('an enrollment without a clear answer is named, and is not sent again', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await controlCourses(request, token, { op: 'break_enrolment' });
+    await people.openList();
+    await ticks(people).nth(0).check();
+    await ticks(people).nth(1).check();
+    await enroll(page);
+    await expect(dialog(page)).toContainText(
+      `1 enrolled in ${COURSE}, 1 enrollment not confirmed.`,
+    );
+    await expect(dialog(page).getByRole('listitem')).toContainText('may have been saved');
+    await expect(dialog(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expectSound(page);
+  });
+
   test('an auditor gets no ticks', async ({ page, signInAs }) => {
     const people = new PeoplePage(page);
     await signInAs('auditor');
