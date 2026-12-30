@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { LessonFile } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedLessonFile } from '@open-lms/db/testing';
+import { DAYS_AGO, seedLessonFile } from '@open-lms/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openRealWorld, POSTGRES_URL } from '../../__tests__/at-once.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { pdf } from '../../lesson-files/__tests__/file-bytes.js';
+import { sweepLessonFiles } from '../../lesson-files/sweep.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 
 const store = memoryMediaStore();
@@ -216,4 +217,65 @@ it('first write validation GET failure can use the same key again after cleanup'
   } finally {
     get.mockRestore();
   }
+});
+
+async function ageForSweep(fileName: string) {
+  const [row] = await byName(fileName);
+  if (row?.state !== 'ready') {
+    throw new Error('Expected a ready file before the sweep');
+  }
+  await w.db
+    .update(schema.lessonFiles)
+    .set({ createdAt: DAYS_AGO, readyAt: DAYS_AGO, unusedSince: DAYS_AGO })
+    .where(eq(schema.lessonFiles.id, row.id));
+  return row.storageKey;
+}
+
+function latch() {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+it('refuses a matching retry when the sweeper removes the file during verification', async () => {
+  const key = randomUUID();
+  const fileName = 'Removed during retry.pdf';
+  kept(await upload(author, key, ORIGINAL, fileName));
+  const keysBefore = store.keys();
+  const storageKey = await ageForSweep(fileName);
+  const entered = latch();
+  const release = latch();
+  const get = store.get.bind(store);
+  const read = vi.spyOn(store, 'get').mockImplementationOnce(async (requestedKey) => {
+    expect(requestedKey).toBe(storageKey);
+    const object = await get(requestedKey);
+    expect(object).toBeDefined();
+    entered.resolve();
+    await release.promise;
+    return object;
+  });
+  const retry = upload(author, key, ORIGINAL, fileName);
+  try {
+    await Promise.race([
+      entered.promise,
+      retry.then(() => {
+        throw new Error('Retry ended before reading the file');
+      }),
+    ]);
+    await sweepLessonFiles(w.db, store, () => {});
+    expect(await byName(fileName)).toEqual([]);
+  } finally {
+    release.resolve();
+    read.mockRestore();
+  }
+  const response = await retry;
+  expect(response.status).toBe(409);
+  expect(response.body).toMatchObject({
+    error: { code: 'conflict', details: [{ path: 'upload_selection_changed' }] },
+  });
+  expect(await byName(fileName)).toEqual([]);
+  expect(store.keys()).not.toContain(storageKey);
+  expect(store.keys().filter((key) => !keysBefore.includes(key))).toEqual([]);
 });
