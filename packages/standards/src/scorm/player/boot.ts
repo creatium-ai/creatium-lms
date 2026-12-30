@@ -29,7 +29,12 @@ async function post(body: string, { leaving }: { leaving: boolean }): Promise<An
     body,
     keepalive: leaving,
   });
-  const { applied, finished, error } = (await answer.json()) as Body;
+  // A malformed response still needs a retry, but an online event will not fix the response.
+  const bodyOfAnswer = await (answer.json() as Promise<Body>).catch(() => null);
+  if (bodyOfAnswer === null) {
+    return { status: 503 };
+  }
+  const { applied, finished, error } = bodyOfAnswer;
   return { status: answer.status, code: error?.code, applied, finished };
 }
 
@@ -48,10 +53,16 @@ function show(session: PlayerSession): HTMLIFrameElement {
 }
 
 function saveOnTheWayOut(sender: Sender): void {
+  const online = () => sender.online();
+  window.addEventListener('online', online);
   setInterval(() => void sender.flush(), SAVE_EVERY);
-  window.addEventListener('pagehide', () => sender.leave(true));
+  window.addEventListener('pagehide', () => {
+    window.removeEventListener('online', online);
+    sender.leave(true);
+  });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      window.addEventListener('online', online);
       sender.comeBack();
     }
   });

@@ -63,7 +63,7 @@ describe('recordsOf', () => {
     }
     expect(fault).toMatchObject({
       code: 'validation_failed',
-      details: [{ path: 'file.quotes', message: expect.stringContaining('line 2') }],
+      details: [{ path: 'file.quotes', message: expect.stringContaining('line 2'), line: 2 }],
     });
     expect(JSON.stringify(fault)).not.toContain('secret');
   });
