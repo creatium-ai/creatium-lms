@@ -26,7 +26,10 @@ export interface NewCreatiumCourse {
 }
 
 type Started =
-  /** `again`: the same person asked for the same course, and it is still being made. */
+  /**
+   * `again`: the same person asked for the same course, and it is still being made. What learners
+   * read about it is only kept here, so a new description is taken without making it once more.
+   */
   { status: 'started' | 'again'; course: CreatiumCourseRow } | { status: 'too_many' };
 
 const making = (organisationId: string) =>
@@ -52,6 +55,26 @@ async function sameAsked(tx: Transaction, actor: PeopleActor, wish: NewCreatiumC
   return same as CreatiumCourseRow | undefined;
 }
 
+/**
+ * Nothing new when none was given: that is no wish to take the old one away. Not while the company
+ * is held: whoever brings the course in holds the course first, and the company after it.
+ */
+async function withNewest(
+  db: Database,
+  course: CreatiumCourseRow,
+  { description }: NewCreatiumCourse,
+): Promise<CreatiumCourseRow> {
+  if (description === null || description === course.description) {
+    return course;
+  }
+  const [row] = await db
+    .update(creatiumCourses)
+    .set({ description })
+    .where(and(eq(creatiumCourses.id, course.id), eq(creatiumCourses.status, 'making')))
+    .returning();
+  return row ?? course;
+}
+
 async function hasRoom(tx: Transaction, organisationId: string): Promise<boolean> {
   const [{ held }] = await tx
     .select({ held: count() })
@@ -60,12 +83,7 @@ async function hasRoom(tx: Transaction, organisationId: string): Promise<boolean
   return held < MOST_CREATIUM_COURSES_AT_ONCE;
 }
 
-/** Records the wish before Creatium hears of it. The caller holds it, and sends it next. */
-export function startCreatiumCourse(
-  db: Database,
-  actor: PeopleActor,
-  wish: NewCreatiumCourse,
-): Promise<Started> {
+function recordWish(db: Database, actor: PeopleActor, wish: NewCreatiumCourse): Promise<Started> {
   const { organisationId } = actor;
   return db.transaction(async (tx): Promise<Started> => {
     // One at a time, so that two chats, or one that tries again, are counted one after the other.
@@ -100,6 +118,18 @@ export function startCreatiumCourse(
     });
     return { status: 'started', course };
   });
+}
+
+/** Records the wish before Creatium hears of it. The caller holds it, and sends it next. */
+export async function startCreatiumCourse(
+  db: Database,
+  actor: PeopleActor,
+  wish: NewCreatiumCourse,
+): Promise<Started> {
+  const started = await recordWish(db, actor, wish);
+  return started.status === 'again'
+    ? { status: 'again', course: await withNewest(db, started.course, wish) }
+    : started;
 }
 
 /** Takes the one that has waited longest, so that no other server works on it too. */

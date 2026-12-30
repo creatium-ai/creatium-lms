@@ -15,6 +15,9 @@ export const creatiumCourseActor = (course: CreatiumCourseRow): AuditActor => ({
   ...(course.via && { via: course.via }),
 });
 
+/** Nobody changed anything about it since it was made. */
+const untouched = eq(courses.updatedAt, courses.createdAt);
+
 /** Nobody put anything in it, showed it to learners or deleted it. */
 const empty = (courseId: string) =>
   and(
@@ -41,7 +44,8 @@ export function draftForCreatiumCourse(
     if (now.courseId && (await tx.$count(courses, empty(now.courseId))) > 0) {
       return now.courseId;
     }
-    const { title, description } = course;
+    // As it is by now: the author may have asked again with another description.
+    const { title, description } = now;
     const draft = await createCourse(tx, creatiumCourseActor(course), {
       title,
       description,
@@ -74,6 +78,11 @@ export function fillCreatiumDraft<T extends { status: string }>(
     if (!mine) {
       return { status: 'not_found' };
     }
+    // The description may be newer than the draft. One that somebody worked on stays theirs.
+    await tx
+      .update(courses)
+      .set({ description: mine.description })
+      .where(and(eq(courses.id, courseId), untouched));
     const result = await put(tx);
     if (result.status === 'added') {
       await changeCreatiumCourse(tx, course, { status: 'ready', claim: null });
@@ -92,7 +101,7 @@ async function untouchedDraft(tx: Transaction, { id }: CreatiumCourseRow) {
     ? await tx
         .select({ id: courses.id })
         .from(courses)
-        .where(and(empty(now.courseId), eq(courses.updatedAt, courses.createdAt)))
+        .where(and(empty(now.courseId), untouched))
         .for('update')
     : [];
   return draft?.id;
