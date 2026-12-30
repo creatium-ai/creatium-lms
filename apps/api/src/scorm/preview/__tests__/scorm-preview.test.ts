@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ErrorBody, ItemLaunchResponse, MyOutline } from '@open-lms/contracts';
 import { deleteCourse, schema } from '@open-lms/db';
 import { hideItem, unnamed } from '@open-lms/db/testing';
 import { changedIn, everyRow } from '../../../__tests__/every-row.js';
+import { secretBox } from '../../../modules/secrets/secret-box.js';
 import {
   commit,
   openPlayerWorld,
@@ -23,9 +24,10 @@ import { askPreview, draft, load, openPreviewWorld, preview } from './preview-wo
 const { roleAssignments, scormPackages } = schema;
 const DONE = { 'cmi.core.lesson_status': 'completed', 'cmi.core.score.raw': '90' };
 
+const box = secretBox(randomBytes(32));
 let w: PlayerWorld;
 beforeAll(async () => {
-  w = await openPreviewWorld();
+  w = await openPreviewWorld(SETTINGS, undefined, box);
 });
 afterAll(() => w.close());
 
@@ -202,6 +204,23 @@ describe('who a preview of a package is for', () => {
     await w.db.delete(roleAssignments).where(eq(roleAssignments.userId, former.id));
 
     expect(await statusesOf(w, played)).toEqual([404, 404, 404, 404]);
+  });
+
+  it('is over when its address does not say which launch it is of', async () => {
+    const courseId = await draft(w);
+    const played = await preview(w, courseId);
+    const [organisationId] = played.path.split('/')[2].split('.');
+    const ids = { userId: w.author.id, courseId, itemId: courseId, packageId: randomUUID() };
+    const { sealedKey, sealedWith } = box.seal(
+      JSON.stringify({ ...ids, endsAt: Date.now() + 60_000 }),
+      { organisationId, provider: 'scorm', secretFor: 'course-preview' },
+    );
+    const path = `/p/${[organisationId, sealedWith, sealedKey].join('.')}/`;
+
+    const res = await sessionOf(w, { ...played, path });
+
+    expect(res.status).toBe(404);
+    expect(ErrorBody.parse(res.body).error.message).toMatch(/^This preview is over\./);
   });
 
   it('is over at once when the course is deleted', async () => {

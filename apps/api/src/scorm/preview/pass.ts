@@ -54,6 +54,15 @@ export function sealPass(
   return [organisationId, sealedWith, sealedKey].join('.');
 }
 
+/** Sealed by this install does not say that it fits: another version of it may have sealed it. */
+function readSealed(text: string): z.infer<typeof Sealed> | undefined {
+  try {
+    return Sealed.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What a pass says, or undefined for anything that is none, is for another use, or is over. */
 export function openPass(
   box: SecretBox,
@@ -67,9 +76,10 @@ export function openPass(
     return undefined;
   }
   const text = box.open({ sealedKey, sealedWith }, ownerOf(organisationId, use));
-  if (text === undefined) {
+  const sealed = text === undefined ? undefined : readSealed(text);
+  if (!sealed) {
     return undefined;
   }
-  const { endsAt, ...seen } = Sealed.parse(JSON.parse(text));
+  const { endsAt, ...seen } = sealed;
   return now < endsAt ? { organisationId, ...seen } : undefined;
 }
