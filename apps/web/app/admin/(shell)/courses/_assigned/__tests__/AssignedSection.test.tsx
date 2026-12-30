@@ -1,3 +1,4 @@
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +14,10 @@ import type { CountResult } from '../../_actions/assign';
 import { AssignedSection, type AssignedSectionProps } from '../AssignedSection';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
   changeRuleDueAction: vi.fn(),
@@ -161,16 +165,63 @@ describe('assigning to a group or team', () => {
     await screen.findByText(/2 people will get/);
   });
 
-  it('keeps the choice when saving gets no answer, and says it is safe to try again', async () => {
-    vi.mocked(assignCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
+  it.each([false, true])(
+    'requires a new choice after an uncertain assignment (dated: %s)',
+    async (dated) => {
+      vi.mocked(assignCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
+      await openAndPick(/Book club/);
+      await screen.findByText(/2 people will get/);
+      if (dated) {
+        fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+        fireEvent.change(dialog().getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+      }
+      fireEvent.click(save());
+      await screen.findByText(/check the current assignments/i);
+      expect(dialog().queryByRole('button', { name: 'Assign' })).toBeNull();
+      expect(assignCourseAction).toHaveBeenCalledOnce();
+      expect(router.refresh).not.toHaveBeenCalled();
+
+      const done = dialog().getByRole('button', { name: 'Done' });
+      expect(document.activeElement).toBe(done);
+      fireEvent.click(done);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(await screen.findByRole('button', { name: OPEN }));
+      expect(save().disabled).toBe(true);
+      await pick(/Book club/);
+      await screen.findByText(/2 people will get/);
+      fireEvent.click(save());
+      await screen.findByText('Book club now has this course.');
+      expect(assignCourseAction).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('lets the author retry a known authentication refusal without losing the choice', async () => {
+    vi.mocked(assignCourseAction)
+      .mockResolvedValueOnce({ kind: 'auth_unavailable' })
+      .mockResolvedValueOnce({ kind: 'assigned', created: false });
     await openAndPick(/Book club/);
     await screen.findByText(/2 people will get/);
     fireEvent.click(save());
-    await screen.findByText(/safe to try again/);
-    expect(router.refresh).not.toHaveBeenCalled();
-    vi.mocked(assignCourseAction).mockResolvedValueOnce({ kind: 'assigned', created: false });
+    await screen.findByText(/could not verify your sign-in/i);
+    expect(save().disabled).toBe(false);
     fireEvent.click(save());
     await screen.findByText('Book club had this course already, so nothing changed.');
+    expect(assignCourseAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the unsent choice when an older page action is refused', async () => {
+    vi.mocked(assignCourseAction).mockRejectedValueOnce(new UnrecognizedActionError('old action'));
+    await openAndPick(/Book club/);
+    await screen.findByText(/2 people will get/);
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.change(dialog().getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(save().disabled).toBe(false));
+    expect(dialog().getByLabelText<HTMLInputElement>('Due date').value).toBe('2999-01-12');
+    expect(dialog().queryByText(/check the current assignments/i)).toBeNull();
+    expect(assignCourseAction).toHaveBeenCalledOnce();
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('reads the page again on leaving when a save got no answer, and not otherwise', async () => {
@@ -183,8 +234,9 @@ describe('assigning to a group or team', () => {
     await pick(/Book club/);
     await screen.findByText(/2 people will get/);
     fireEvent.click(save());
-    await screen.findByText(/safe to try again/);
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await screen.findByText(/check the current assignments/i);
+    expect(dialog().queryByRole('button', { name: 'Assign' })).toBeNull();
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
