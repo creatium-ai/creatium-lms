@@ -5,7 +5,7 @@ import { pushAlerts } from '../push.js';
 import { google } from './google.js';
 
 const at = new Date('2026-05-01T14:00:00Z');
-const people = 85;
+const people = 125;
 const perRound = 40;
 let t: OpenTestDb;
 
@@ -37,9 +37,16 @@ it('stops after a round that Google refused, so the others are not lost with it'
   expect(log).toHaveBeenCalledOnce();
 });
 
+it('starts no new round once the server is told to stop', async () => {
+  const fake = google();
+  const stopping = () => fake.messages.length > 0;
+  const counts = await pushAlerts(t.db, vi.fn(), fake.authorize, at, [], stopping);
+  expect(counts).toEqual({ succeeded: perRound, failed: 0 });
+});
+
 it('goes on until everybody has it, each once', async () => {
   const fake = google();
-  const rest = people - perRound;
+  const rest = people - 2 * perRound;
   expect(rest).toBeGreaterThan(perRound);
   expect(await pushAlerts(t.db, vi.fn(), fake.authorize, at)).toEqual({
     succeeded: rest,
