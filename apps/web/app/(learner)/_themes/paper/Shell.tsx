@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, BarActions, NotificationStatus } from '../../notifications/Bell';
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { CoverLight } from '../../../_brand/CoverLight';
@@ -83,24 +84,23 @@ function PaperHeader({
         <Logo brand={brand} />
         {person === null ? null : <Navigation />}
       </div>
-      <BarCoach homeHasCoach={homeHasCoach} />
-      {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
+      <BarActions>
+        <BarCoach homeHasCoach={homeHasCoach} />
+        {person && (
+          <>
+            <Bell />
+            <AccountMenu person={person} signOutPath={signOutPath} />
+          </>
+        )}
+      </BarActions>
     </header>
   );
 }
 
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
-export function Shell({
-  person,
-  brand,
-  look,
-  background,
-  signOutPath,
-  coach = null,
-  homeHasCoach = true,
-  frameClass = '',
-  children,
-}: PaperShellProps): JSX.Element {
+export function Shell(props: PaperShellProps): JSX.Element {
+  const { person, brand, look, background, signOutPath, coach = null, children } = props;
+  const { homeHasCoach = true, frameClass = '' } = props;
   useFocusMainOnNavigate();
   return (
     <div
@@ -111,21 +111,23 @@ export function Shell({
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
       <CoverLight look={look} />
-      <CoachTalk coach={coach}>
-        <SkipLink className={styles.skip} />
-        <PaperHeader
-          person={person}
-          brand={brand}
-          signOutPath={signOutPath}
-          homeHasCoach={homeHasCoach}
-        />
-        <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
-          <MakerColors>{children}</MakerColors>
-        </main>
-        <footer className={styles.footer}>
-          © {new Date().getFullYear()} {brand.owner}
-        </footer>
-      </CoachTalk>
+      <NotificationStatus signedIn={person !== null}>
+        <CoachTalk coach={coach}>
+          <SkipLink className={styles.skip} />
+          <PaperHeader
+            person={person}
+            brand={brand}
+            signOutPath={signOutPath}
+            homeHasCoach={homeHasCoach}
+          />
+          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+            <MakerColors>{children}</MakerColors>
+          </main>
+          <footer className={styles.footer}>
+            © {new Date().getFullYear()} {brand.owner}
+          </footer>
+        </CoachTalk>
+      </NotificationStatus>
     </div>
   );
 }

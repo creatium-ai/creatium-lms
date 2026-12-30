@@ -1,0 +1,137 @@
+'use client';
+
+import type { LearnerNotification } from '@open-lms/contracts';
+import { ChevronLeftIcon } from '@open-lms/maker-ui';
+import { useEffect, useRef, useState } from 'react';
+import { ShellLink, VisuallyHidden } from '../../admin/_ui/parts';
+import { LEARNER_HOME } from '../_ui/routes';
+import { useInbox, type InboxPage } from './useInbox';
+import styles from './inbox.module.css';
+
+const minute = 60000;
+export function whenText(at: string, now: Date) {
+  const time = new Date(at);
+  if (now.getTime() - time.getTime() < minute) {
+    return 'Now';
+  }
+  if (time.toDateString() === now.toDateString()) {
+    return 'Today';
+  }
+  return time.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: time.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+}
+
+function useClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = setInterval(tick, minute);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+type Actions = ReturnType<typeof useInbox>;
+
+interface RowProps {
+  item: LearnerNotification;
+  actions: Actions;
+  now: Date | null;
+}
+function Row({ item, actions, now }: RowProps) {
+  const inactive = item.opened && !item.courseId;
+  const words = (
+    <>
+      <span className={styles.title}>
+        {item.title}
+        {!item.opened && (
+          <>
+            <span className={styles.dot} aria-hidden />
+            <VisuallyHidden>Unread</VisuallyHidden>
+          </>
+        )}
+      </span>
+      <span className={styles.message}>{item.message}</span>
+      <time dateTime={item.when}>{now ? whenText(item.when, now) : item.when.slice(0, 10)}</time>
+      {item.courseId && <VisuallyHidden>Open course</VisuallyHidden>}
+    </>
+  );
+  return (
+    <li>
+      <button
+        className={styles.card}
+        aria-disabled={inactive || actions.pending}
+        onClick={() => {
+          if (!inactive) {
+            void actions.mark(item);
+          }
+        }}
+      >
+        {words}
+      </button>
+    </li>
+  );
+}
+
+function Tools({ actions }: { actions: Actions }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  async function all() {
+    await actions.mark();
+    title.current?.focus();
+  }
+  return (
+    <>
+      <div className={styles.tools}>
+        <ShellLink className={styles.back} href={LEARNER_HOME} aria-label="Back to Home">
+          <ChevronLeftIcon size={20} />
+        </ShellLink>
+        {actions.any && (
+          <button aria-disabled={actions.pending} onClick={() => void all()}>
+            Mark all as read
+          </button>
+        )}
+      </div>
+      <h1 ref={title} tabIndex={-1}>
+        Notifications
+      </h1>
+    </>
+  );
+}
+
+export function Inbox({ first }: { first: InboxPage }) {
+  const actions = useInbox(first);
+  const now = useClock();
+  const { page, status, pending, more } = actions;
+  const { items, nextCursor } = page;
+  return (
+    <div className={styles.inbox}>
+      <Tools actions={actions} />
+      <VisuallyHidden role="status">
+        {pending ? 'Updating notifications' : status.message}
+      </VisuallyHidden>
+      {status.error && <p role="alert">{status.error}</p>}
+      {items.length === 0 ? (
+        <p className={styles.card}>Nothing new</p>
+      ) : (
+        <ul>
+          {items.map((item) => (
+            <Row key={item.id} item={item} actions={actions} now={now} />
+          ))}
+        </ul>
+      )}
+      {nextCursor && (
+        <button
+          className={styles.more}
+          aria-disabled={pending}
+          onClick={() => void more(nextCursor)}
+        >
+          Show more
+        </button>
+      )}
+    </div>
+  );
+}

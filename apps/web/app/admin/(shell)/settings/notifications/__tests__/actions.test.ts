@@ -1,0 +1,65 @@
+import { revalidatePath } from 'next/cache';
+import { afterEach, expect, it, vi } from 'vitest';
+import { callApi } from '../../../../../_api/call';
+import { cancelAction, sendAction } from '../actions';
+import { blank, prepare, schedule, course } from '../draft';
+import { path } from '../copy';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/call', () => ({ callApi: vi.fn() }));
+const api = vi.mocked(callApi);
+const id = '11111111-1111-4111-8111-111111111111';
+const title = 'Fire safety';
+const message = 'Read this.';
+const draft = { title, message, audience: { kind: 'everyone' } };
+const admin = '/admin/notifications';
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.useRealTimers();
+});
+
+it('uses the local wall clock and separates course recipients from the linked course', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 30, 9));
+  const selected = { title, id, published: true };
+  const local = '2026-12-31T14:30';
+  const sendAt = new Date(2026, 11, 31, 14, 30).toISOString();
+  const values = { ...blank, title, message, later: true, local, course: selected };
+  expect(prepare({ ...values, kind: course })).toEqual({
+    question: 'Send to people on Fire safety?',
+    body: { title, message, audience: { kind: course, id }, sendAt },
+  });
+  expect(prepare({ ...values, later: false })).toMatchObject({ body: draft });
+  expect(schedule(local, Date.now() - 91 * 86400000)).toBeNull();
+  expect(schedule('bad', Date.now())).toBeNull();
+});
+
+it('rejects missing choices, a past schedule and bad input before the API', async () => {
+  const values = { ...blank, title, message };
+  expect(prepare({ ...values, kind: course })).toBe('Choose a course.');
+  expect(prepare({ ...values, linking: true })).toMatch(/Choose a course/);
+  expect(prepare({ ...values, later: true, local: '2020-12-01T09:00' })).toMatch(/future/);
+  expect(await sendAction({ ...draft, title: ' ' })).toEqual({ kind: 'invalid' });
+  expect(await sendAction({ ...draft, sendAt: new Date(100000).toISOString() })).toEqual({
+    kind: 'past',
+  });
+  expect(await cancelAction('../bad')).toBe(false);
+  expect(api).not.toHaveBeenCalled();
+});
+
+it('uses the daily limit code and refreshes the list only on success', async () => {
+  api
+    .mockResolvedValueOnce({
+      ok: false,
+      failure: { code: 'too_many_requests', status: 429, requestId: null },
+    })
+    .mockResolvedValueOnce({ ok: true, data: { state: 'scheduled' } })
+    .mockResolvedValueOnce({ ok: true, data: null });
+  expect(await sendAction(draft)).toEqual({ kind: 'limit' });
+  expect(revalidatePath).not.toHaveBeenCalled();
+  expect(await sendAction(draft)).toEqual({ kind: 'scheduled' });
+  expect(api.mock.calls[1]?.[0]).toMatchObject({ method: 'POST', path: admin, body: draft });
+  expect(await cancelAction(id)).toBe(true);
+  expect(api.mock.calls[2]?.[0]).toMatchObject({ method: 'DELETE', path: admin + '/' + id });
+  expect(revalidatePath).toHaveBeenCalledWith(path);
+});

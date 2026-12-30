@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, BarActions, NotificationStatus } from '../../notifications/Bell';
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
@@ -60,8 +61,6 @@ export function Shell({
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
   useNotedPresses();
-  // The home has the coach in the page itself.
-  const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
       className={styles.shell}
@@ -70,23 +69,43 @@ export function Shell({
       data-picture={background === null ? undefined : 'own'}
       style={{ ...roomStyle(look), ...pictureStyle(background) }}
     >
-      <CoachTalk coach={coach}>
-        <SkipLink className={styles.skip} />
-        <header className={styles.header}>
-          <div className={styles.bar}>
-            <Logo brand={brand} />
-            {person === null ? null : <Navigation />}
-          </div>
-          {isHome ? null : <AskCoach />}
-          {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
-        </header>
-        <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
-          <MakerColors>{children}</MakerColors>
-        </main>
-        <footer className={styles.footer}>
-          © {new Date().getFullYear()} {brand.owner}
-        </footer>
-      </CoachTalk>
+      <NotificationStatus signedIn={person !== null}>
+        <CoachTalk coach={coach}>
+          <SkipLink className={styles.skip} />
+          <StudioHeader person={person} brand={brand} signOutPath={signOutPath} />
+          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+            <MakerColors>{children}</MakerColors>
+          </main>
+          <footer className={styles.footer}>
+            © {new Date().getFullYear()} {brand.owner}
+          </footer>
+        </CoachTalk>
+      </NotificationStatus>
     </div>
+  );
+}
+
+function StudioHeader({
+  person,
+  brand,
+  signOutPath,
+}: Pick<ShellProps, 'person' | 'brand' | 'signOutPath'>) {
+  const isHome = usePathname() === LEARNER_HOME;
+  return (
+    <header className={styles.header}>
+      <div className={styles.bar}>
+        <Logo brand={brand} />
+        {person === null ? null : <Navigation />}
+      </div>
+      <BarActions>
+        {isHome ? null : <AskCoach />}
+        {person && (
+          <>
+            <Bell />
+            <AccountMenu person={person} signOutPath={signOutPath} />
+          </>
+        )}
+      </BarActions>
+    </header>
   );
 }

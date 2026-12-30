@@ -6,6 +6,7 @@ import { SETTINGS_PATH, type SettingsTabKey } from './settings-tabs';
 
 /** A design-system glyph, or one of the few the admin area draws itself (see `_ui/AdminIcon`). */
 export type AdminOwnIconName =
+  | 'bell'
   | 'orgTree'
   | 'cog'
   | 'bars'
