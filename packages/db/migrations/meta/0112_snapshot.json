@@ -1,5 +1,5 @@
 {
-  "id": "c5132bfe-aee8-4dc8-b0f6-0bd46b2e65c1",
+  "id": "260de2b3-a247-4a9e-bb8f-3ecfaa192979",
   "prevId": "47088d69-c558-4d6d-9a85-5a63057c6603",
   "version": "7",
   "dialect": "postgresql",
@@ -14409,6 +14409,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "last_delivery": {
+          "name": "last_delivery",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "failure": {
           "name": "failure",
           "type": "text",
@@ -14820,12 +14826,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "pushed_at": {
-          "name": "pushed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -14880,50 +14880,6 @@
           ],
           "isUnique": false,
           "where": "\"notification_receipts\".\"opened_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "notification_receipts_pending_push": {
-          "name": "notification_receipts_pending_push",
-          "columns": [
-            {
-              "expression": "sent_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notification_receipts\".\"opened_at\" is null and \"notification_receipts\".\"pushed_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "notification_receipts_last_push": {
-          "name": "notification_receipts_last_push",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "pushed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notification_receipts\".\"pushed_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15241,157 +15197,6 @@
         "notifications_message": {
           "name": "notifications_message",
           "value": "char_length(\"notifications\".\"message\") between 1 and 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.push_devices": {
-      "name": "push_devices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token": {
-          "name": "token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_hash": {
-          "name": "key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "push_devices_token": {
-          "name": "push_devices_token",
-          "columns": [
-            {
-              "expression": "md5(\"token\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "push_devices_owner": {
-          "name": "push_devices_owner",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seen_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "push_devices_organisation_id_organisations_id_fk": {
-          "name": "push_devices_organisation_id_organisations_id_fk",
-          "tableFrom": "push_devices",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_devices_user_company_fk": {
-          "name": "push_devices_user_company_fk",
-          "tableFrom": "push_devices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "push_devices_platform": {
-          "name": "push_devices_platform",
-          "value": "\"push_devices\".\"platform\" in ('android', 'ios')"
-        },
-        "push_devices_token_length": {
-          "name": "push_devices_token_length",
-          "value": "length(\"push_devices\".\"token\") between 1 and 4096"
         }
       },
       "isRLSEnabled": false

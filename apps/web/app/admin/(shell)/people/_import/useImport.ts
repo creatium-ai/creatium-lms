@@ -154,7 +154,7 @@ async function importFile(
 ): Promise<void> {
   shown.show({ kind: 'importing', file: name, check });
   // Never stopped by leaving: the API saves everyone in one go, whether or not the page hears it.
-  const end = await sendImport(bytes, new AbortController().signal, check.changesKey);
+  const end = await sendImport(bytes, new AbortController().signal, check);
   if (end.ok) {
     shown.show({ kind: 'done', check, result: end.answer });
     return;

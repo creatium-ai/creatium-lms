@@ -1,20 +1,45 @@
 import { createHash } from 'node:crypto';
-import { type ImportChange } from '@open-lms/contracts';
-import { type ImportedChange } from '@open-lms/db';
+import { type ImportChange, type ImportOwnChange } from '@open-lms/contracts';
+import { type ImportedChange, type OwnFieldRow, type Value } from '@open-lms/db';
 
 /**
  * Stands for these changes and no others: who, what each thing is now, and what it becomes. The
  * check hands it out, and the import makes the changes only when it is given back.
  */
 export function changesKey(changes: readonly ImportedChange[]): string {
-  const said = changes.map(({ before, displayName, role, unitId }) => [
-    before.id,
-    displayName === undefined ? null : [before.displayName, displayName],
-    role === undefined ? null : [[...before.roles].sort(), role],
-    unitId === undefined ? null : [before.unitIds, unitId],
-  ]);
-  return createHash('sha256').update(JSON.stringify(said)).digest('hex');
+  const hash = createHash('sha256');
+  // One at a time: together they are a text several times as long as the file.
+  for (const [at, change] of changes.entries()) {
+    const { before, displayName, role, unitId, ownFields = [] } = change;
+    const said = [
+      before.id,
+      displayName === undefined ? null : [before.displayName, displayName],
+      role === undefined ? null : [[...before.roles].sort(), role],
+      unitId === undefined ? null : [before.unitIds, unitId],
+      ...ownFields.map(({ id, was, value }) => [id, was, value]),
+    ];
+    hash.update(`${at === 0 ? '[' : ','}${JSON.stringify(said)}`);
+  }
+  return hash.update(changes.length === 0 ? '[]' : ']').digest('hex');
 }
+
+const textOf = ({ options }: OwnFieldRow, value: Value): string =>
+  options.find(({ id }) => id === value)?.name ?? String(value);
+
+/** What becomes of own fields. `fields` are those of the file, in its order. */
+export const ownChangesShown = (
+  { ownFields = [] }: ImportedChange,
+  fields: readonly OwnFieldRow[],
+): ImportOwnChange[] =>
+  fields.flatMap((field, at) =>
+    ownFields
+      .filter(({ id }) => id === field.id)
+      .map(({ was, value }): ImportOwnChange => [
+        at,
+        was === null ? null : textOf(field, was),
+        textOf(field, value),
+      ]),
+  );
 
 /** The same for a person to read, with every role they have before and after. */
 export function changesShown(
