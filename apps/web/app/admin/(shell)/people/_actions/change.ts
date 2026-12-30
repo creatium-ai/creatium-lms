@@ -1,15 +1,12 @@
 import 'server-only';
 import {
   NewPersonBody,
-  PersonChangesBody,
   PersonParams,
-  Role,
   type Person,
   type PersonRoleGiven,
   type SignInCode,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
 import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
 import { loadMe } from '../../../../_api/me';
 import {
@@ -21,7 +18,18 @@ import {
 } from '../../../../_api/people';
 import { PEOPLE_PATH } from '../_list/list-state';
 import { isEmailMoved, plainReason, type Refusal } from './email-moved';
-import { FIELDS, type Field } from './fields';
+import type { EditKey, Field } from './fields';
+import { whyOwnRefused, type OwnRefusal } from './own-refusals';
+import {
+  Action,
+  apiNames,
+  FAILED,
+  invalid,
+  invalidEdit,
+  isAction,
+  issueNames,
+  readAction,
+} from './read-action';
 import { whyConflict, whyForbidden, type PersonAction, type Reason } from '../_person/rules';
 
 export type ChangeResult =
@@ -29,8 +37,8 @@ export type ChangeResult =
   /** `signInCode` after giving a role that needs a one-time code, when the API could see to it. */
   | { kind: 'done'; person: Person; signInCode?: SignInCode }
   /** The API said no. `person` is them as they are now, or null when that could not be read. */
-  | { kind: 'refused'; reason: Reason; person: Person | null }
-  | { kind: 'invalid'; fields: Field[] }
+  | { kind: 'refused'; reason: Reason; person: Person | null; keys?: EditKey[] }
+  | { kind: 'invalid'; fields: EditKey[] }
   | { kind: 'gone' }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
@@ -47,9 +55,7 @@ export type AddResult =
   | { kind: 'signed_out' }
   | { kind: 'failed'; requestId: string | null };
 
-const FAILED = { kind: 'failed', requestId: null } as const;
 const SIGNED_OUT = { kind: 'signed_out' } as const;
-const BODY_PREFIX = 'body.';
 // The states of `/me` that the shell answers with a page of its own.
 const NO_SESSION: ReadonlySet<string> = new Set([
   'signed_out',
@@ -59,47 +65,6 @@ const NO_SESSION: ReadonlySet<string> = new Set([
   'company_closed',
   'company_changed',
 ]);
-
-// A server action can be called with anything, so what arrives is read like any other input.
-const Action = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('edit'), changes: z.unknown() }),
-  z.strictObject({ kind: z.literal('deactivate') }),
-  z.strictObject({ kind: z.literal('reactivate') }),
-  z.strictObject({ kind: z.literal('give_role'), role: Role }),
-  z.strictObject({ kind: z.literal('remove_role'), role: Role }),
-]);
-
-const isField = (name: string): name is Field => (FIELDS as readonly string[]).includes(name);
-
-/** The fields a refused input names, or null when any of it cannot be put on a field. */
-function placed(names: readonly string[]): Field[] | null {
-  const allKnown = names.length > 0 && names.every(isField);
-  return allKnown ? FIELDS.filter((field) => names.includes(field)) : null;
-}
-
-const invalid = (
-  names: readonly string[],
-): { kind: 'invalid'; fields: Field[] } | typeof FAILED => {
-  const fields = placed(names);
-  return fields ? { kind: 'invalid', fields } : FAILED;
-};
-const issueNames = (error: z.ZodError): string[] =>
-  error.issues.map((issue) => issue.path.join('.'));
-const apiNames = (paths: readonly string[]): string[] =>
-  paths.map((path) => (path.startsWith(BODY_PREFIX) ? path.slice(BODY_PREFIX.length) : path));
-
-function readAction(raw: z.infer<typeof Action>): PersonAction | ChangeResult {
-  if (raw.kind !== 'edit') {
-    return raw;
-  }
-  const changes = PersonChangesBody.safeParse(raw.changes);
-  return changes.success
-    ? { kind: 'edit', changes: changes.data }
-    : invalid(issueNames(changes.error));
-}
-
-const isAction = (read: PersonAction | ChangeResult): read is PersonAction =>
-  read.kind !== 'invalid' && read.kind !== 'failed';
 
 function send(id: string, action: PersonAction): Promise<ApiResult<Person | PersonRoleGiven>> {
   switch (action.kind) {
@@ -114,17 +79,27 @@ function send(id: string, action: PersonAction): Promise<ApiResult<Person | Pers
   }
 }
 
+const ownRefusalOf = (action: PersonAction, why: Refusal): OwnRefusal | null =>
+  action.kind === 'edit' && why.kind === 'conflict'
+    ? whyOwnRefused(action.changes, why.paths ?? [])
+    : null;
+
 async function refusal(id: string, action: PersonAction, why: Refusal): Promise<ChangeResult> {
   const [me, fresh] = await Promise.all([loadMe(), fetchPerson(id)]);
   if (NO_SESSION.has(me.kind)) {
     return SIGNED_OUT;
   }
+  if (!fresh.ok && fresh.kind === 'not_found') {
+    return { kind: 'gone' };
+  }
+  const own = ownRefusalOf(action, why);
   if (!fresh.ok) {
-    return fresh.kind === 'not_found'
-      ? { kind: 'gone' }
-      : { kind: 'refused', reason: plainReason(why), person: null };
+    return { kind: 'refused', reason: plainReason(why), ...own, person: null };
   }
   const person = fresh.data;
+  if (own) {
+    return { kind: 'refused', person, ...own };
+  }
   if (why.kind === 'conflict') {
     const reason = isEmailMoved(why) ? 'email_moved' : whyConflict(action, person);
     return { kind: 'refused', reason, person };
@@ -176,7 +151,9 @@ async function outcomeOf(
   if (answer.kind === 'forbidden' || answer.kind === 'conflict') {
     return refusal(id, action, answer);
   }
-  return otherFailure(answer);
+  return answer.kind === 'invalid' && action.kind === 'edit'
+    ? invalidEdit(apiNames(answer.paths), action.changes)
+    : otherFailure(answer);
 }
 
 const SHOWS_FRESH_STATE: ReadonlySet<ChangeResult['kind']> = new Set(['done', 'refused', 'gone']);

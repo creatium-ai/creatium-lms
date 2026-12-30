@@ -54,6 +54,8 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
   same Creatium user. With another user's key it cannot be fetched, but its lesson stays in Creatium.
 - **Spoken practice works.** The browser asks the learner before it lets a lesson use the microphone.
   Only lessons fetched from Creatium may ask: a package that somebody uploads never can.
+- **Asking for the same again** while a course is being made does not make, or charge for, a second
+  one. A new description is taken over, unless somebody has already worked on the draft.
 - Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
   that Creatium did finish stays in your Creatium account.
 
