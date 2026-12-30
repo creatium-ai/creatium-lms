@@ -10,11 +10,12 @@ import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
 import { AccessibilityCheck } from './AccessibilityCheck';
 import { FindPanel } from './FindPanel';
-import { putFold, putNote, putPart, putQuote, putTable } from './put';
+import { putFold, putNote, putPart, putQuote } from './put';
 import { chosenPart } from './inline-parts';
 import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
+import { TablePanel } from './TablePanel';
 import { useAddMenu } from './useAddMenu';
 import { useDeskKeys } from './useDeskKeys';
 import type { Pictures } from './usePageEditor';
@@ -32,6 +33,7 @@ export type Panel =
   | 'find'
   | 'symbol'
   | 'math'
+  | 'table'
   | 'footnote';
 
 interface DeskOptions {
@@ -68,7 +70,7 @@ function usePanel(editor: Editor) {
   const [times, setTimes] = useState(0);
   const setPanel = (next: Panel | null) => {
     if (
-      (next === 'math' || next === 'footnote' || next === 'accessibility') &&
+      (next === 'math' || next === 'footnote' || next === 'accessibility' || next === 'table') &&
       chosenPart(editor)
     ) {
       editor.commands.setTextSelection(editor.state.selection.to);
@@ -94,9 +96,6 @@ export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
         break;
       case 'note':
         putNote(editor);
-        break;
-      case 'table':
-        putTable(editor);
         break;
       case 'fold':
         putFold(editor);
@@ -143,6 +142,8 @@ function Asked({ panel, times, ...rest }: AskedProps): JSX.Element | null {
       return <FindPanel {...rest} />;
     case 'symbol':
       return <SymbolPanel {...rest} />;
+    case 'table':
+      return <TablePanel {...rest} />;
     case 'footnote':
       return <FootnotePanel {...rest} />;
     case 'math':

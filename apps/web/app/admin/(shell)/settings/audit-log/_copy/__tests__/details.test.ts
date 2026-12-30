@@ -172,6 +172,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
+  'notification.created': ['notification', { title: 'Welcome' }],
+  'notification.deleted': ['notification', { title: 'Welcome' }],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
   'job_role.deleted': ['job_role', { name: 'Dock worker' }],
@@ -201,6 +203,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
   'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
+  'creatium.key_saved': ['organisation', {}],
+  'creatium.key_removed': ['organisation', {}],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',
@@ -555,6 +559,7 @@ describe('the details of a record', () => {
   });
 
   it('says which package was added', () => {
+    expect(linesOf({ prerequisite: 'followed' }, {}, 'course')).toEqual(['Lesson rule followed']);
     expect(linesOf({ version: '2', scormVersion: '2004' }, {}, 'course')).toEqual([
       'Package version 2',
       'SCORM 2004',

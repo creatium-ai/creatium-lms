@@ -50,6 +50,84 @@ const VIDEO = {
 };
 const COACH = { kind: 'coach', url: 'https://coach.example.test/', targetId: 'coach-7' };
 
+describe('package library readers', () => {
+  it('paginates packages and uploaded videos in the same management list', async () => {
+    const keyword = `Media-${crypto.randomUUID()}`;
+    const courseId = await seedCourse(w.db, w.org, { title: `${keyword} video`, published: false });
+    await seedCourseFile(w.db, w.org, courseId);
+    const packages = await Promise.all(
+      (['scorm', 'cmi5'] as const).map((kind) =>
+        seedLibraryItem(w.db, w.org, {
+          kind,
+          title: `${keyword} ${kind}`,
+          contentUrl: null,
+          completionRule: 'content_reports',
+        }),
+      ),
+    );
+    const query = `?search=${keyword}&limit=2`;
+    const first = await list(query);
+    expect(first).toMatchObject({ total: 3, nextCursor: expect.any(String) });
+    expect(first.items).toHaveLength(2);
+    const second = await list(`${query}&cursor=${encodeURIComponent(first.nextCursor ?? '')}`);
+    expect(second).toMatchObject({ total: 3, nextCursor: null });
+    expect(second.items).toHaveLength(1);
+    expect([...first.items, ...second.items].map(({ id }) => id).sort()).toEqual(
+      [courseId, ...packages].sort(),
+    );
+  });
+
+  it.each(['scorm', 'cmi5'] as const)('only offers %s in the management library', async (kind) => {
+    const title = `Pack-${crypto.randomUUID()}`;
+    const id = await seedLibraryItem(w.db, w.org, {
+      kind,
+      title,
+      contentUrl: null,
+      completionRule: 'content_reports',
+    });
+    const path = `/library-items/${id}`;
+    const search = `search=${title}`;
+    const detail = await author.call('get', path);
+    expect(detail.status).toBe(200);
+    const item = LibraryItem.parse(detail.body);
+    expect(item).toMatchObject({ id, title, usedInCourses: 0, archivedAt: null });
+    expect(detail.body).toEqual(item);
+    expect(item.content).toEqual({ kind });
+    expect(await list(`?${search}`)).toMatchObject({ items: [item], total: 1 });
+    expect(await list(`?${search}&kind=${kind}`)).toMatchObject({ items: [item], total: 1 });
+    expect(await list(`?${search}&forCourse=true`)).toMatchObject({ items: [], total: 0 });
+    expect(await list(`?${search}&forCourse=true&kind=${kind}`)).toMatchObject({
+      items: [],
+      total: 0,
+    });
+
+    const foreign = await seedLibraryItem(w.db, w.otherOrg, {
+      kind,
+      title,
+      contentUrl: null,
+      completionRule: 'content_reports',
+    });
+    expect((await author.call('get', `/library-items/${foreign}`)).status).toBe(404);
+    expect((await author.call('post', `/library-items/${foreign}/archive`)).status).toBe(404);
+    expect((await author.call('patch', path, { content: LINK })).status).toBe(404);
+
+    const archived = await author.call('post', `${path}/archive`);
+    expect(archived.status).toBe(200);
+    expect(LibraryItem.parse(archived.body)).toMatchObject({
+      content: { kind },
+      archivedAt: expect.any(String),
+    });
+    expect(await list(`?${search}`)).toMatchObject({ items: [], total: 0 });
+    expect(await list(`?${search}&archived=true&kind=${kind}`)).toMatchObject({
+      items: [{ id, content: { kind } }],
+      total: 1,
+    });
+    const restored = await author.call('post', `${path}/restore`);
+    expect(restored.status).toBe(200);
+    expect(LibraryItem.parse(restored.body)).toMatchObject({ content: { kind }, archivedAt: null });
+  });
+});
+
 describe('who may use the library', () => {
   const ROUTES = [
     ['get', '/library-items'],
@@ -107,8 +185,8 @@ describe('POST /library-items', () => {
 });
 
 describe('GET /library-items', () => {
-  it('leaves package storage out of pages and ordinary item operations', async () => {
-    const label = `Hidden packages ${crypto.randomUUID()}`;
+  it('keeps packages out of course picker pages and generic item changes', async () => {
+    const label = `Picker packages ${crypto.randomUUID()}`;
     const item = await seedLibraryItem(w.db, w.org, { title: label });
     const packages = await Promise.all(
       (['scorm', 'cmi5'] as const).map((kind) =>
@@ -123,7 +201,7 @@ describe('GET /library-items', () => {
 
     const res = await author.call(
       'get',
-      `/library-items?search=${encodeURIComponent(label)}&limit=1`,
+      `/library-items?search=${encodeURIComponent(label)}&limit=1&forCourse=true`,
     );
     expect(res.status).toBe(200);
     const page = LibraryList.parse(res.body);
@@ -132,10 +210,7 @@ describe('GET /library-items', () => {
 
     for (const id of packages) {
       const path = `/library-items/${id}`;
-      expect((await author.call('get', path)).status).toBe(404);
       expect((await author.call('patch', path, { title: 'Changed' })).status).toBe(404);
-      expect((await author.call('post', `${path}/archive`)).status).toBe(404);
-      expect((await author.call('post', `${path}/restore`)).status).toBe(404);
       expect(
         await w.db.select().from(schema.libraryItems).where(eq(schema.libraryItems.id, id)),
       ).toMatchObject([{ title: label, archivedAt: null }]);
@@ -173,7 +248,7 @@ describe('GET /library-items', () => {
     expect(await titles('forCourse=false')).toHaveLength(4);
   });
 
-  it.each(['?cursor=AAAA', '?kind=scorm', '?archived=maybe', '?forCourse=1'])(
+  it.each(['?cursor=AAAA', '?kind=unknown', '?archived=maybe', '?forCourse=1'])(
     'refuses %s',
     async (query) => {
       const res = await author.call('get', `/library-items${query}`);

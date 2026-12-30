@@ -44,7 +44,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
+import { publishedUnseen as publishedSince } from './delete-seen.ts';
 import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
@@ -92,6 +92,7 @@ import {
 import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
@@ -403,6 +404,9 @@ function startMaking({ token, state }: Call, course: Course): Answer {
   return ok({ available: true, state: 'making', problem: null, orderId });
 }
 
+const contentAfter = ({ content }: Course, sent: Pick<Call['body'], 'content'>) =>
+  sent.content === undefined ? content : stored(sent.content, content);
+
 function change(call: Call, course: Course): Answer {
   const refused =
     changedMeanwhile(course, call.body) ??
@@ -410,19 +414,24 @@ function change(call: Call, course: Course): Answer {
   if (refused) {
     return refused;
   }
-  const { was: _, ...body } = call.body as Call['body'] & SeenBefore;
-  const content =
-    body.content === undefined ? course.content : stored(body.content, course.content);
+  const {
+    was: _,
+    wasPublished,
+    ...body
+  } = call.body as Call['body'] & SeenBefore & { wasPublished?: boolean };
   const next = {
     ...course,
     ...body,
     ...onePicture(body),
-    content,
+    content: contentAfter(course, body),
     updatedAt: new Date().toISOString(),
   };
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
   if (kindFixed || (course.published && !canOpen(call.token, next))) {
     return failure('conflict');
+  }
+  if (goesLiveUnseen(course, next, wasPublished)) {
+    return publishedMeanwhile();
   }
   return ok(counted(call.token, Object.assign(course, next)));
 }
@@ -669,7 +678,10 @@ const fileCall = (call: Call): FileCall => ({
   courseEmails: false,
   people: peopleNow(call.token),
   courses: call.state.courses,
-  rowOf: (course, userId) => rowOf(call, course, userId),
+  rowOf: (course, userId) => {
+    const row = rowOf(call, course, userId);
+    return row && shown(call, row);
+  },
 });
 
 /** Null when the answer is to be lost: the courses are assigned all the same. */
@@ -911,7 +923,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => publishedSince(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {
@@ -942,7 +954,12 @@ const ROUTES: readonly Route[] = [
     method: 'PUT',
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedSince(course, call.query) ?? savePicture(call, course),
+      ),
   },
   {
     method: 'GET',

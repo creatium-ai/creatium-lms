@@ -5,7 +5,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { fileItem, READY, seedCaptions, seedVideo } from '../../__tests__/video-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { captionsFor } from '../captions.js';
-import { previewFor } from '../playback.js';
+import { previewFor } from '../preview.js';
 
 let t: OpenTestDb;
 let org: string;

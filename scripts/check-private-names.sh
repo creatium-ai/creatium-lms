@@ -20,7 +20,16 @@ if [ ! -s "$list" ]; then
   echo "No private-name list given (scripts/private-names.txt or PRIVATE_NAMES); skipping locally."
   exit 0
 fi
-if git grep -n -i -F -f "$list" -- .; then
+status=0
+found=$(git grep -n -i -F -f "$list" -- .) || status=$?
+# 1 means that nothing was found; anything higher means that the search itself failed.
+if [ "$status" -gt 1 ]; then exit "$status"; fi
+# A download checksum in a lockfile is random letters, which can spell a short name by chance.
+# Only a line that holds nothing but a checksum is left out: anything more on it still fails.
+checksum='^([^:]*/)?pnpm-lock\.yaml:[0-9]+: *resolution: \{integrity: sha512-[A-Za-z0-9+/]{86}==\}$'
+left=$(printf '%s\n' "$found" | sed -E "\\#$checksum#d")
+if [ -n "$left" ]; then
+  printf '%s\n' "$left"
   echo "Private names found above. Remove them before merging." >&2
   exit 1
 fi

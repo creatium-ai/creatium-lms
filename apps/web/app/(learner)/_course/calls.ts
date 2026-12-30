@@ -29,6 +29,8 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Whether a learner can use the regular launch while lesson words are unavailable. */
+  startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
@@ -66,6 +68,7 @@ export const LEARNER_CALLS: LessonCalls = {
   readOutline,
   launchItem,
   readItemPage,
+  startWithoutPage: true,
   confirmFinished,
   sendProgress,
   renewPlayback,

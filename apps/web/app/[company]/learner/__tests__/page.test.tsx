@@ -5,7 +5,8 @@ import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { loadMe } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
-import CompanyLearnerPage from '../page';
+import CompanyLearnerPage, { generateMetadata } from '../page';
+import { generateMetadata as signInTitle } from '../../page';
 
 vi.mock(
   'next/navigation',
@@ -35,6 +36,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+});
+
+it('has the tab title of the sign-in page', () => {
+  expect(generateMetadata).toBe(signInTitle);
 });
 
 it('opens another company of an admin at the learner pages', async () => {

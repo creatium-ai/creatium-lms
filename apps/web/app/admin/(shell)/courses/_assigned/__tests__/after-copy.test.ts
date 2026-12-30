@@ -36,4 +36,16 @@ describe('a circle', () => {
       'This would go in a circle: that course already comes after this one. Choose another course.',
     );
   });
+
+  it('keeps the full message for a circle of five entries', () => {
+    expect(circleText(['First', 'Second', 'Third', 'Fourth', 'First'])).toBe(
+      'This would go in a circle: First, Second, Third, Fourth, First. Choose another course.',
+    );
+  });
+
+  it('names the first three entries and counts the remaining steps in longer circles', () => {
+    expect(circleText(['First', 'Second', 'Third', 'Fourth', 'Fifth', 'First'])).toBe(
+      'This would go in a circle: First, Second, Third, and 3 more steps. Choose another course.',
+    );
+  });
 });
