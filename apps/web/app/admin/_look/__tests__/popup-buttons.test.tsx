@@ -7,8 +7,18 @@ import { ADMIN_LOOK } from '..';
 const theme = createMakerTheme(ADMIN_LOOK as object);
 type Variant = ComponentProps<typeof Button>['variant'];
 
-/** What is painted behind the first of two buttons of a popup. */
-function groundOf(variant: Variant): string {
+/**
+ * Which buttons under a popup are painted plain. jsdom does not weigh one style against another,
+ * so the color itself is checked in a browser, on the Brand page.
+ */
+function plainButtons(): string {
+  const styles = Object.entries(theme.maker.skin?.dialogFoot?.(theme, {}) ?? {});
+  const plain = styles.filter(([, style]) => Object.hasOwn(Object(style), 'background'));
+  expect(plain).toHaveLength(1);
+  return String(plain[0]?.[0]).replace('&&', '[data-overlay="foot"]');
+}
+
+function firstOfTwo(variant: Variant): HTMLElement {
   render(
     <MakerProvider theme={theme}>
       <Dialog
@@ -24,24 +34,17 @@ function groundOf(variant: Variant): string {
       />
     </MakerProvider>,
   );
-  return getComputedStyle(screen.getByRole('button', { name: 'First' })).backgroundColor;
-}
-
-function rgbOf(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-  return `rgb(${r}, ${g}, ${b})`;
+  return screen.getByRole('button', { name: 'First' });
 }
 
 afterEach(cleanup);
 
 describe('the first button of a popup', () => {
-  const card = rgbOf(theme.maker.surface.card);
-
   it.each(['primary', 'danger'] as const)('keeps its own color when it is %s', (variant) => {
-    expect(groundOf(variant)).not.toBe(card);
+    expect(firstOfTwo(variant).matches(plainButtons())).toBe(false);
   });
 
   it.each(['secondary', 'tertiary'] as const)('is a plain one when it is %s', (variant) => {
-    expect(groundOf(variant)).toBe(card);
+    expect(firstOfTwo(variant).matches(plainButtons())).toBe(true);
   });
 });
