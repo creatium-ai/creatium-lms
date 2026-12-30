@@ -53,8 +53,18 @@ function displayName(value: unknown, address: string) {
   }
 }
 
+/** Dark enough for our light words on it, and for its own words on our light pages. */
+function isDark(color: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const part = parseInt(color.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  // 4.5 to 1 against #FDFBF7.
+  return 1.0159 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5;
+}
+
 function brandColor(color: unknown) {
-  return isText(color) && /^#[\da-f]{6}$/i.test(color) ? { color } : {};
+  return isText(color) && /^#[\da-f]{6}$/i.test(color) && isDark(color) ? { color } : {};
 }
 
 type Look = { name?: unknown; icon?: unknown; colors?: { main?: unknown } | null };

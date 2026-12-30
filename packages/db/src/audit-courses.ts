@@ -13,6 +13,8 @@ import {
   fileCounts,
   type LearnersExported,
   learnersExported,
+  type PictureOrdered,
+  pictureOrdered,
 } from './audit-course-files.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -95,13 +97,6 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
   previousCategory: categoryName(given.previousCategory),
   courses: countOf(given.courses),
-});
-
-const ORDERED_BY = ['button', 'new_course'] as const;
-/** What asked for a made picture: a person's press, or the company's switch for new courses. */
-type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
-const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
-  asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
 });
 
 const KEEPERS = ['rule', 'path'] as const;

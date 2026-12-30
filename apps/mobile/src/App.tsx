@@ -8,6 +8,7 @@ import { cancel, checked, choose, decide, empty, retrySetup, update, type Home }
 import { setupAddress, setupLink } from './address';
 import type { Site } from './company';
 import { lookFailed, rechecked, requireCheck, restoreHome, savedHome } from './saved';
+import { Brand } from './brand';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
 import { useLook } from './look';
 import { visibility } from './visibility';
@@ -154,19 +155,21 @@ function pages(app: ReturnType<typeof useApp>) {
     ([each, entry, index]) =>
       each && (
         <View key={index + ':' + (entry ?? each.address)} style={s.layer}>
-          <Current
-            site={each}
-            previous={previous}
-            entry={entry}
-            setup={each === site ? setup : undefined}
-            under={each !== site || !!pending}
-            checkActive={checking && each === site ? checkActive : undefined}
-            onSignIn={app.onSignIn}
-            recheck={each === site ? app.recheck : undefined}
-            leave={leave}
-            save={each === site ? save : () => {}}
-            {...{ offline, open }}
-          />
+          <Brand value={each.color}>
+            <Current
+              site={each}
+              previous={previous}
+              entry={entry}
+              setup={each === site ? setup : undefined}
+              under={each !== site || !!pending}
+              checkActive={checking && each === site ? checkActive : undefined}
+              onSignIn={app.onSignIn}
+              recheck={each === site ? app.recheck : undefined}
+              leave={leave}
+              save={each === site ? save : () => {}}
+              {...{ offline, open }}
+            />
+          </Brand>
         </View>
       ),
   );

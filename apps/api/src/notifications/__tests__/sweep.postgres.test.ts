@@ -2,11 +2,14 @@ import { readJobs, requestRetry, schema, type Database } from '@open-lms/db';
 import { openRealPostgres } from '@open-lms/db/testing';
 import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
+import { settings } from './google.js';
+import * as phone from '../push.js';
 import { startNotificationSweep } from '../sweep.js';
 
 const { organisations, users, notifications, notificationReceipts } = schema;
 const url = process.env.TEST_POSTGRES_URL;
 const FAULTED_ORG = '628579c6-61aa-4b7e-be89-dd00cc5a575a';
+const worked = 'worked';
 const ROUND_MS = 30_000;
 
 async function enqueue(db: Database, name: string, sendAt: Date, id?: string) {
@@ -46,6 +49,20 @@ async function failReceiptsForOneCompany(db: Database) {
   );
 }
 
+async function checkPartialRun(db: Database, lastSuccess?: Date | null) {
+  await pollRun(db).toMatchObject({
+    outcome: 'partly',
+    failures: 1,
+    lastSuccess,
+  });
+  const partial = await currentRun(db);
+  if (!partial) {
+    throw new Error('Expected a partial notification run');
+  }
+  expect(await requestRetry(db, 'notifications', partial.runId)).toBe('refused');
+  return partial;
+}
+
 it.skipIf(!url)(
   'continues the sweep when a company fails and recovers without redelivery',
   async () => {
@@ -55,23 +72,14 @@ it.skipIf(!url)(
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const stop = startNotificationSweep(db, log);
     try {
-      await pollRun(db).toMatchObject({ outcome: 'worked', lastSuccess: expect.any(Date) });
+      await pollRun(db).toMatchObject({ outcome: worked, lastSuccess: expect.any(Date) });
       const before = await currentRun(db);
       const delayed = await enqueue(db, 'delayed', new Date(0), FAULTED_ORG);
       const healthy = await enqueue(db, 'healthy', new Date(1));
       await failReceiptsForOneCompany(db);
 
       await vi.advanceTimersByTimeAsync(ROUND_MS);
-      await pollRun(db).toMatchObject({
-        outcome: 'partly',
-        failures: 1,
-        lastSuccess: before?.lastSuccess,
-      });
-      const partial = await currentRun(db);
-      if (!partial) {
-        throw new Error('Expected a partial notification run');
-      }
-      expect(await requestRetry(db, 'notifications', partial.runId)).toBe('refused');
+      const partial = await checkPartialRun(db, before?.lastSuccess);
       expect(await receipts(db)).toMatchObject([healthy]);
       const [delivery] = await receipts(db);
       expect(log).toHaveBeenCalledExactlyOnceWith(
@@ -80,7 +88,7 @@ it.skipIf(!url)(
 
       await db.execute(sql`alter table notification_receipts drop constraint test_reject_receipt`);
       await vi.advanceTimersByTimeAsync(ROUND_MS);
-      await pollRun(db).toMatchObject({ outcome: 'worked', failures: 0, retryRunId: null });
+      await pollRun(db).toMatchObject({ outcome: worked, failures: 0, retryRunId: null });
       const recovered = await currentRun(db);
       expect(recovered?.runId).not.toBe(partial.runId);
       expect(recovered?.lastSuccess?.getTime()).toBeGreaterThan(
@@ -88,9 +96,8 @@ it.skipIf(!url)(
       );
       const delivered = await receipts(db);
       expect(delivered).toHaveLength(2);
-      expect(delivered).toEqual(
-        expect.arrayContaining([delivery, expect.objectContaining(delayed)]),
-      );
+      expect(delivered).toContainEqual(delivery);
+      expect(delivered).toContainEqual(expect.objectContaining(delayed));
     } finally {
       await stop();
       vi.useRealTimers();
@@ -98,3 +105,41 @@ it.skipIf(!url)(
     }
   },
 );
+
+it.skipIf(!url)('runs the next inbox sweep during a phone pass and waits on stop', async () => {
+  const pg = await openRealPostgres(url!, 'phone_pass');
+  const { db } = pg;
+  const first = await enqueue(db, 'first', new Date(0));
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const push = vi.spyOn(phone, 'pushAlerts').mockImplementation(async () => {
+    await pending;
+    return { succeeded: 0, failed: 0 };
+  });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const stop = startNotificationSweep(db, vi.fn(), settings);
+  try {
+    await expect.poll(() => push.mock.calls.length, { timeout: 10_000 }).toBe(1);
+    expect(await receipts(db)).toMatchObject([first]);
+    await pollRun(db).toMatchObject({ outcome: worked });
+    await enqueue(db, 'second', new Date(1));
+    await vi.advanceTimersByTimeAsync(ROUND_MS);
+    await expect.poll(() => receipts(db), { timeout: 10_000 }).toHaveLength(2);
+    const stopped = vi.fn();
+    const done = stop().then(stopped);
+    await pollRun(db).toMatchObject({ outcome: worked });
+    expect(push).toHaveBeenCalledOnce();
+    expect(stopped).not.toHaveBeenCalled();
+    finish();
+    await done;
+    expect(stopped).toHaveBeenCalledOnce();
+  } finally {
+    finish();
+    await stop();
+    push.mockRestore();
+    vi.useRealTimers();
+    await pg.close();
+  }
+});

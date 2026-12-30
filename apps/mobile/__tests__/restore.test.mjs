@@ -86,6 +86,19 @@ test('going offline before, during or after the account check keeps the same pag
   assert.equal(checked(checking, active, address).previous, site);
 });
 
+test('a color the company took away is gone after the next start', () => {
+  const branded = { ...current, site: publicLook(site, { ...site, colors: { main: '#1F7A5C' } }) };
+  const next = update(branded, publicLook(branded.site, { ...site, colors: null }));
+  assert.equal(restoreHome(savedHome(next)).site.color, undefined);
+});
+
+test('a color too light for our words is left out', () => {
+  for (const main of ['#FDFBF7', '#C9D645', '#8A8A8A']) {
+    assert.equal(publicLook(site, { ...site, colors: { main } }).color, undefined);
+  }
+  assert.equal(publicLook(site, { ...site, colors: { main: '#7B2CBF' } }).color, '#7B2CBF');
+});
+
 test('a new link on the same host goes through setup after the saved company is cleared', () => {
   const checking = choose(restoreHome(json), other, null);
   for (const home of [lookFailed(checking, true), rechecked(checking, false, inactive)]) {

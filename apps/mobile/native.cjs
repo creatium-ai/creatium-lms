@@ -31,22 +31,35 @@ function manager(source) {
   );
 }
 
-const confirmCapture = `Activity owner = mWebView.getThemedReactContext().getCurrentActivity();
-            String[] devices = grantedPermissions.toArray(new String[0]);
-            if (owner == null || devices.length == 0) {
-                request.deny();
-                return;
-            }
-            String device = devices.length > 1 ? "camera and microphone"
-                : (devices[0].equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) ? "microphone" : "camera");
-            new android.app.AlertDialog.Builder(owner)
-                .setMessage("Allow " + request.getOrigin().getAuthority() + " to use your " + device + "?")
-                .setNegativeButton("Cancel", (dialog, which) -> request.deny())
-                .setOnCancelListener(dialog -> request.deny())
-                .setPositiveButton("Allow", (dialog, which) -> {
-                    if (page.equals(mWebView.getUrl())) request.grant(devices);
-                    else request.deny();
-                }).show();`;
+// The scanner may already have the camera permission, and Android then asks for nothing or only
+// for the microphone. A page still needs a yes that names every device it gets.
+const answerCapture = `private String capturePage;
+    private boolean captureNamed;
+
+    private void answerCapture(PermissionRequest request, String page, boolean named) {
+        String[] devices = grantedPermissions.toArray(new String[0]);
+        Activity owner = mWebView.getThemedReactContext().getCurrentActivity();
+        if (owner == null || devices.length == 0 || !page.equals(mWebView.getUrl())) {
+            request.deny();
+            return;
+        }
+        if (named) {
+            request.grant(devices);
+            return;
+        }
+        String device = devices.length > 1 ? "camera and microphone"
+            : (devices[0].equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) ? "microphone" : "camera");
+        new android.app.AlertDialog.Builder(owner)
+            .setMessage("Allow " + request.getOrigin().getAuthority() + " to use your " + device + "?")
+            .setNegativeButton("Cancel", (dialog, which) -> request.deny())
+            .setOnCancelListener(dialog -> request.deny())
+            .setPositiveButton("Allow", (dialog, which) -> {
+                if (page.equals(mWebView.getUrl())) request.grant(devices);
+                else request.deny();
+            }).show();
+    }
+
+    `;
 
 function chrome(source) {
   const guarded = replace(
@@ -65,13 +78,22 @@ function chrome(source) {
         }
         grantedPermissions = new ArrayList<>();`,
   );
-  // The QR scanner may already have camera permission. A page still
-  // needs consent when Android would otherwise skip its system dialog.
-  return replace(
-    guarded,
-    'request.grant(grantedPermissions.toArray(new String[0]));',
-    confirmCapture,
-  );
+  const grant = 'request.grant(grantedPermissions.toArray(new String[0]));';
+  const edits = [
+    [grant, 'answerCapture(request, page, false);'],
+    [
+      'this.permissionRequest = request;',
+      `capturePage = page;
+        captureNamed = grantedPermissions.isEmpty();
+        $&`,
+    ],
+    [
+      'permissionR' + grant.slice(1),
+      'answerCapture(permissionRequest, capturePage, captureNamed);',
+    ],
+    ['private PermissionListener webviewPermissionsListener', answerCapture + '$&'],
+  ];
+  return edits.reduce((code, edit) => replace(code, ...edit), guarded);
 }
 
 // WebView skips shouldOverrideUrlLoading for POST. Run the same guard

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
+import { useBrand } from './brand';
 import office from '../assets/office.webp';
 import team from '../assets/team.webp';
 import book from '../assets/icon.png';
@@ -33,7 +34,6 @@ function Ground({ children }: { children: ReactNode }) {
 type Status = {
   title: string;
   icon?: string | null;
-  color?: string;
   retry?: () => void;
   signOut?: () => void;
   /** Back to the LMS that is still open under this one. */
@@ -41,8 +41,9 @@ type Status = {
   change?: () => void;
 };
 
-export function StatusScreen({ title, icon, color, retry, signOut, leave, change }: Status) {
+export function StatusScreen({ title, icon, retry, signOut, leave, change }: Status) {
   const [failed, setFailed] = useState<string>();
+  const { words } = useBrand();
   const remote = icon && icon !== failed ? icon : undefined;
   return (
     <View style={s.cover}>
@@ -55,10 +56,7 @@ export function StatusScreen({ title, icon, color, retry, signOut, leave, change
                 source={remote ? { uri: remote } : book}
                 onError={() => setFailed(remote)}
               />
-              <Text
-                accessibilityRole={heading}
-                style={[s.title, s.small, s.centered, color && { color }]}
-              >
+              <Text accessibilityRole={heading} style={[s.title, s.small, s.centered, words]}>
                 {title}
               </Text>
             </View>
