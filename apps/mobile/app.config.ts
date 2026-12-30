@@ -1,7 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 declare const process: { env: Record<string, string | undefined> };
 
-const { APP_NAME, APP_ICON, APP_ID } = process.env;
+const { APP_NAME, APP_ICON, APP_ID, GOOGLE_SERVICES_JSON } = process.env;
+const firebase = GOOGLE_SERVICES_JSON?.trim();
 const id = APP_ID || 'org.openlms.yourlms';
 
 export default {
@@ -11,14 +12,16 @@ export default {
   icon: APP_ICON || './assets/icon.png',
   scheme: 'yourlms',
   updates: { enabled: false },
+  ...(firebase && { extra: { alerts: true } }),
   ios: { bundleIdentifier: id, userInterfaceStyle: 'light' },
   android: {
     package: id,
+    ...(firebase && { googleServicesFile: firebase }),
     allowBackup: false,
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',
-      'android.permission.VIBRATE',
+      ...(firebase ? [] : ['android.permission.VIBRATE', 'android.permission.POST_NOTIFICATIONS']),
     ],
   },
   plugins: [

@@ -1,5 +1,6 @@
 /* global module, __dirname */
-const { withPodfile, withProjectBuildGradle } = module.require('expo/config-plugins');
+const { withPodfile, withProjectBuildGradle, withAndroidManifest, AndroidConfig } =
+  module.require('expo/config-plugins');
 const { join } = module.require('node:path');
 const { cpSync, readFileSync, writeFileSync } = module.require('node:fs');
 const { android, apple, replace } = module.require('./native.cjs');
@@ -54,6 +55,21 @@ function appleBuild(config) {
   return config;
 }
 
+// Background messages handled by Firebase use the same channel as Expo.
+function notificationChannel(config) {
+  const { getMainApplicationOrThrow, addMetaDataItemToMainApplication } = AndroidConfig.Manifest;
+  addMetaDataItemToMainApplication(
+    getMainApplicationOrThrow(config.modResults),
+    'com.google.firebase.messaging.default_notification_channel_id',
+    'expo_notifications_fallback_notification_channel',
+    'value',
+  );
+  return config;
+}
+
 module.exports = function withWebView(config) {
+  if (config.extra?.alerts === true) {
+    config = withAndroidManifest(config, notificationChannel);
+  }
   return withPodfile(withProjectBuildGradle(config, androidBuild), appleBuild);
 };

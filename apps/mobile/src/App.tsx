@@ -9,6 +9,7 @@ import { setupAddress, setupLink } from './address';
 import type { Site } from './company';
 import { lookFailed, rechecked, requireCheck, restoreHome, savedHome } from './saved';
 import { ConfirmScreen, FindScreen, SwitchScreen } from './Screens';
+import { useAlerts } from './useAlerts';
 import { useLook } from './look';
 import { visibility } from './visibility';
 import { Learner } from './Learner';
@@ -107,6 +108,7 @@ function useApp() {
   const offline = useOffline();
   const { home, setHome } = useHome(offline);
   const site = home?.site;
+  const phone = useAlerts(home);
   function save(next: Site, page = false) {
     setHome((last) => last && update(last, next, page, offline));
   }
@@ -137,7 +139,7 @@ function useApp() {
           retry: () => setHome((last) => last && retrySetup(last)),
         }
       : undefined;
-  return { home, setHome, site, offline, save, open, setup, checkActive, recheck, onSignIn };
+  return { home, setHome, site, offline, save, open, setup, checkActive, recheck, onSignIn, phone };
 }
 
 function pages(app: ReturnType<typeof useApp>) {
@@ -148,7 +150,7 @@ function pages(app: ReturnType<typeof useApp>) {
   // A saved page with a pending check gets a fresh load when it returns.
   const layers = [
     [previousRecheck ? undefined : previous, home?.previousEntry, slot - 1],
-    [site, home?.entry, slot],
+    [app.phone.waiting ? undefined : site, home?.entry, slot],
   ] as const;
   return layers.map(
     ([each, entry, index]) =>
@@ -156,6 +158,7 @@ function pages(app: ReturnType<typeof useApp>) {
         <View key={index + ':' + (entry ?? each.address)} style={s.layer}>
           <Current
             site={each}
+            alerts={app.phone.alerts}
             previous={previous}
             entry={entry}
             setup={each === site ? setup : undefined}

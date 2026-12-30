@@ -8,6 +8,10 @@ Open `yourlms://setup?site=https%3A%2F%2Flearn.example%2Fteam-1` or scan that li
 
 Run `pnpm test`, `pnpm lint` and `pnpm typecheck`.
 
+## Phone alerts
+
+For Android alerts, a company needs a Firebase project. Set `GOOGLE_SERVICES_JSON` to the path to its `google-services.json` when building the mobile app. Set up the server with a service account key from the same project. Without the file, alerts stay off. iPhone support comes later.
+
 ## What is not there yet
 
-Google sign-in and a company's own sign-in system need a server change. Reminders, notifications and app settings come later. On Android, **Download my data** does not save its file yet.
+Google sign-in and a company's own sign-in system need a server change. Reminders and app settings come later. On Android, **Download my data** does not save its file yet.

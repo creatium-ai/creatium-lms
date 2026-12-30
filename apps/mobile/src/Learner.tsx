@@ -27,6 +27,9 @@ function links(page: Page, openTab: OpenTab): WebViewProps {
       }
       const route = guard.visit(url, isTopFrame, Date.now(), mainDocumentURL);
       if (isTopFrame && route === inside) {
+        if (page.alerts?.intercept(url, mainDocumentURL)) {
+          return false;
+        }
         page.checkReturn(url);
       }
       if (route === 'browser') {
@@ -42,10 +45,12 @@ function events(page: Page, openTab: OpenTab, address: string): WebViewProps {
   const { guard, current, view, history, fail } = page;
   return {
     ...links(page, openTab),
+    onMessage: page.alerts && (({ nativeEvent }) => page.alerts?.answer(nativeEvent)),
     onNavigationStateChange: ({ canGoBack }) => {
       history.current = canGoBack;
     },
     onLoadStart: ({ nativeEvent }) => {
+      page.alerts?.pause();
       const { url, loading } = nativeEvent;
       // Also check history changes and native loads of the initial source.
       const route = guard.started(url);

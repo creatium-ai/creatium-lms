@@ -1,8 +1,38 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import test from 'node:test';
+import withWebView from '../withWebView.cjs';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
+
+test('alerts and the Android permission require the Firebase file', async () => {
+  const permission = 'android.permission.POST_NOTIFICATIONS';
+  delete process.env.GOOGLE_SERVICES_JSON;
+  const { default: off } = await import('../app.config.ts?off');
+  assert.equal(off.extra?.alerts, undefined);
+  assert.equal(off.android.googleServicesFile, undefined);
+  assert.ok(off.android.blockedPermissions.includes(permission));
+  process.env.GOOGLE_SERVICES_JSON = './harbor/google-services.json';
+  const { default: on } = await import('../app.config.ts?on');
+  assert.equal(on.android.googleServicesFile, process.env.GOOGLE_SERVICES_JSON);
+  assert.equal(on.extra.alerts, true);
+  assert.ok(!on.android.blockedPermissions.includes(permission));
+  delete process.env.GOOGLE_SERVICES_JSON;
+});
+
+test('Firebase background messages use the existing Android notification channel', async () => {
+  assert.equal(withWebView({}).mods.android.manifest, undefined);
+  const app = withWebView({ extra: { alerts: true } });
+  const application = { $: { 'android:name': '.MainApplication' } };
+  await app.mods.android.manifest({
+    modResults: { manifest: { application: [application] } },
+    modRequest: { platform: 'android', modName: 'manifest', introspect: false },
+  });
+  assert.deepEqual(application['meta-data'][0].$, {
+    'android:name': 'com.google.firebase.messaging.default_notification_channel_id',
+    'android:value': 'expo_notifications_fallback_notification_channel',
+  });
+});
 
 test('default identity, offline updates policy, and permission descriptions', async () => {
   delete process.env.APP_NAME;

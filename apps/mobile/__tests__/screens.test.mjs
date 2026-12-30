@@ -55,6 +55,7 @@ function firstSetup(offline) {
   modules.react.useState = () => [{ site: null }];
   Object.assign(modules, {
     'expo-network': { useNetworkState: () => ({ isConnected: !offline }) },
+    './useAlerts': { useAlerts: () => ({}) },
     './look': { useLook() {} },
     './saved': saved,
     './address': { ...address, setupAddress: () => site.address },
