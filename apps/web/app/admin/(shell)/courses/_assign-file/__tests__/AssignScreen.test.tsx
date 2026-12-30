@@ -312,7 +312,7 @@ describe('saving', () => {
       press.click();
     });
     const done = await heading('1 assignment saved');
-    expect(document.activeElement).toBe(done);
+    await waitFor(() => expect(document.activeElement).toBe(done));
     expect(screen.getByText('2 were assigned already. 1 line left out.')).toBeTruthy();
     expect(sendAssign).toHaveBeenCalledTimes(1);
     expect(vi.mocked(sendAssign).mock.calls[0]?.[1]).toBe(SEEN);
