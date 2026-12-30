@@ -1,0 +1,97 @@
+# A company runs this in its own copy of the repository, with its own Google Play account. It saves a
+# draft: a person at the company reads it in Play Console and presses the button there.
+name: Mobile app to Google Play (draft)
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: App ID, as in Play Console (org.example.learning)
+        required: true
+      app_name:
+        description: Name under the icon
+        required: true
+      lms_url:
+        description: Home of your LMS (https://learn.example.org/team)
+        required: true
+      version:
+        description: Version people see
+        required: true
+        default: 1.0.0
+      track:
+        description: Where the draft goes
+        type: choice
+        options: [production, internal]
+        default: production
+permissions:
+  contents: read
+concurrency:
+  group: google-play-${{ inputs.app_id }}
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: google-play
+    env:
+      APP_ID: ${{ inputs.app_id }}
+      APP_NAME: ${{ inputs.app_name }}
+      APP_VERSION: ${{ inputs.version }}
+      APP_ICON: ${{ vars.APP_ICON }}
+      LMS_URL: ${{ inputs.lms_url }}
+      EXPO_PUBLIC_LMS_URL: ${{ inputs.lms_url }}
+    steps:
+      - name: The keys are there
+        env:
+          GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
+          UPLOAD_KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          for name in GOOGLE_PLAY_KEY UPLOAD_KEYSTORE UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add the secret $name first. See apps/mobile/store/README.md."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: apps/mobile
+      - name: Make the Android project
+        # Minutes since 2026 began: every build has a higher number, which Google asks for.
+        run: |
+          export APP_BUILD=$(( ($(date +%s) - 1767225600) / 60 ))
+          pnpm exec expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      - name: Build
+        run: ./gradlew bundleRelease --no-daemon
+        working-directory: apps/mobile/android
+      - name: Sign with the upload key of the company
+        env:
+          UPLOAD_KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          # The build is signed with a key for tests. Google takes one signature only.
+          zip -q -d "$bundle" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || [ $? -eq 12 ]
+          alias=$(keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_KEY_PASSWORD | sed -n 's/,.*PrivateKeyEntry.*//p' | head -1)
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env UPLOAD_KEY_PASSWORD \
+            -keypass:env UPLOAD_KEY_PASSWORD "$bundle" "$alias" > /dev/null
+          jarsigner -verify "$bundle" > /dev/null
+        working-directory: apps/mobile
+      - name: Save the draft
+        env:
+          GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
+          APP_BUNDLE: android/app/build/outputs/bundle/release/app-release.aab
+          STORE_PAGE: ${{ vars.STORE_PAGE }}
+          STORE_TRACK: ${{ inputs.track }}
+        run: node store/google-play.mjs
+        working-directory: apps/mobile
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

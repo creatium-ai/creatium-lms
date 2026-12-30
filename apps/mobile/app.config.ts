@@ -1,19 +1,20 @@
 import type { ExpoConfig } from 'expo/config';
 declare const process: { env: Record<string, string | undefined> };
 
-const { APP_NAME, APP_ICON, APP_ID } = process.env;
+const { APP_NAME, APP_ICON, APP_ID, APP_VERSION, APP_BUILD } = process.env;
 const id = APP_ID || 'org.openlms.yourlms';
 
 export default {
   name: APP_NAME || 'Your LMS',
   slug: 'your-lms',
-  version: '0.1.0',
+  version: APP_VERSION || '0.1.0',
   icon: APP_ICON || './assets/icon.png',
   scheme: 'yourlms',
   updates: { enabled: false },
   ios: { bundleIdentifier: id, userInterfaceStyle: 'light' },
   android: {
     package: id,
+    versionCode: Number(APP_BUILD || 1),
     allowBackup: false,
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
