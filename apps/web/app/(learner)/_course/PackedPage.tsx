@@ -75,21 +75,33 @@ function WordsStatus({
   );
 }
 
-/** Keep the package in one slot when it starts before the surrounding words are available. */
+function PackageNotes({
+  words,
+  player,
+  showPackage,
+}: Pick<AwaitingWordsProps, 'words' | 'player'> & { showPackage: boolean }): JSX.Element | null {
+  const { doc, status, again } = words;
+  if (doc !== null) {
+    return <Written live={player.live} doc={doc} />;
+  }
+  return player.hasPage ? (
+    <WordsStatus
+      status={status}
+      again={again}
+      alongsidePlayer={showPackage && status !== 'failed'}
+    />
+  ) : null;
+}
+
+/** Keep the package still once it starts before the surrounding words are available. */
 function AwaitingWords({ words, player, pinned, pinPackage }: AwaitingWordsProps): JSX.Element {
   const { startWithoutPage } = useCalls();
-  const { doc, status, again } = words;
+  const { doc, status } = words;
   const showPackage = pinned || (startWithoutPage === true && status === 'outage');
+  const notes = <PackageNotes words={words} player={player} showPackage={showPackage} />;
   return (
     <>
-      {doc !== null ? <Written live={player.live} doc={doc} /> : null}
-      {doc === null && player.hasPage ? (
-        <WordsStatus
-          status={status}
-          again={again}
-          alongsidePlayer={showPackage && status !== 'failed'}
-        />
-      ) : null}
+      {!pinned && notes}
       {showPackage ? (
         <PackagePlayer
           {...player}
@@ -97,6 +109,7 @@ function AwaitingWords({ words, player, pinned, pinPackage }: AwaitingWordsProps
           onBegin={pinPackage}
         />
       ) : null}
+      {pinned && notes}
     </>
   );
 }

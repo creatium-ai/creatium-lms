@@ -154,9 +154,10 @@ it('keeps the retry message and offers an explicit launch during a page outage',
 
   answers(says('Recovered words'), { type: 'package' });
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('Recovered words')).toBeTruthy();
+  const recovered = await screen.findByText('Recovered words');
   expect(document.querySelectorAll('iframe')).toHaveLength(1);
   expect(document.querySelector('iframe')).toBe(frame);
+  expect(follows(frame!, recovered)).toBe(true);
   expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
   expect(launchItem).toHaveBeenCalledOnce();
 });
