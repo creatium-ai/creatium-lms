@@ -2,8 +2,9 @@
 
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { AdminIcon } from '../../admin/_ui/AdminIcon';
-import { ShellLink } from '../../admin/_ui/parts';
+import { AdminIcon } from '../../../admin/_ui/AdminIcon';
+import { ShellLink } from '../../../admin/_ui/parts';
+import { INBOX_PATH } from '../../_ui/routes';
 import { readCount } from './client';
 import styles from './inbox.module.css';
 
@@ -57,7 +58,8 @@ export function Bell() {
   const { count } = useUnread();
   return (
     <ShellLink
-      href="/notifications"
+      href={INBOX_PATH}
+      aria-current={usePathname() === INBOX_PATH ? 'page' : undefined}
       className={styles.bell}
       aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
     >

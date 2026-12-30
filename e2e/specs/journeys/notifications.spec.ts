@@ -7,18 +7,25 @@ import { noMockApi } from '../../helpers/mock-api';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PLACE = '/admin/settings/notifications';
+const INBOX = '/learner/notifications';
+const ADMIN = 'it-admin';
+const BUTTON = 'button';
+const MAIN = 'main';
+const NAME = 'Notifications';
 const TITLE = 'New safety course';
 const MESSAGE = 'Please finish it before Friday.';
 
 async function write(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New notification' }).click();
+  await page.getByRole(BUTTON, { name: 'New notification' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill(title);
   await page.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
 }
 
 async function send(page: Page): Promise<void> {
-  await page.getByRole('main').getByRole('button', { name: 'Send', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
+  const action = { name: 'Send', exact: true };
+  await page.getByRole(MAIN).getByRole(BUTTON, action).click();
+  const prompt = page.getByRole('alertdialog', { name: 'Send to everyone?' });
+  await prompt.getByRole(BUTTON, action).click();
 }
 
 /** A local time `days` from now, as the field for a date and time holds it. */
@@ -34,7 +41,7 @@ test('a message reaches a learner, who opens it, and the admin sees that', async
   page,
   signInAs,
 }) => {
-  await signInAs('it-admin');
+  await signInAs(ADMIN);
   await page.goto(PLACE);
   await expect(page.getByText('No notifications yet')).toBeVisible();
   await write(page, TITLE);
@@ -42,45 +49,48 @@ test('a message reaches a learner, who opens it, and the admin sees that', async
   await expectNoHorizontalOverflow(page);
   await send(page);
   await expect(page.getByText('Notification sent.')).toBeVisible();
-  await expect(page.getByRole('main')).toContainText('0 of 4 opened');
+  await expect(page.getByRole(MAIN)).toContainText('0 of 4 opened');
 
   await signInAs('learner');
   await page.goto('/learner');
   await page.getByRole('link', { name: 'Notifications, 1 unread' }).click();
-  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
-  await expect(page.getByRole('main')).toContainText(MESSAGE);
+  await expect(page).toHaveURL(INBOX);
+  await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
+  await expect(page.getByRole(MAIN)).toContainText(MESSAGE);
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('button', { name: 'Mark all as read' }).click();
-  await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+  await page.getByRole(BUTTON, { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('link', { name: NAME, exact: true })).toBeVisible();
 
-  await signInAs('it-admin');
+  await signInAs(ADMIN);
   await page.goto(PLACE);
-  await expect(page.getByRole('main')).toContainText('1 of 4 opened');
+  await expect(page.getByRole(MAIN)).toContainText('1 of 4 opened');
 });
 
 test('a message for later does not reach a learner, and can be canceled', async ({
   page,
   signInAs,
 }) => {
-  await signInAs('it-admin');
+  await signInAs(ADMIN);
   await page.goto(PLACE);
   await write(page, 'See you next week');
-  await page.getByLabel('When').click();
+  await page.getByRole('combobox', { name: 'When' }).click();
   await page.getByRole('option', { name: 'Schedule' }).click();
   await page.getByLabel('Date and time').fill(await localIn(page, 7));
   await send(page);
   await expect(page.getByText('Notification scheduled.')).toBeVisible();
 
   await signInAs('learner');
-  await page.goto('/notifications');
+  await page.goto(INBOX);
   await expect(page.getByText('Nothing new')).toBeVisible();
 
-  await signInAs('it-admin');
+  await signInAs(ADMIN);
   await page.goto(PLACE);
   await page.getByText('See you next week').click();
-  await page.getByRole('button', { name: 'Cancel notification' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel notification' }).click();
+  const action = { name: 'Cancel notification', exact: true };
+  await page.getByRole(BUTTON, action).click();
+  const prompt = page.getByRole('alertdialog', { name: 'Cancel this notification?' });
+  await prompt.getByRole(BUTTON, action).click();
   await expect(page.getByText('Notification canceled.')).toBeVisible();
   await expect(page.getByText('No notifications yet')).toBeVisible();
 });

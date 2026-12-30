@@ -20,7 +20,7 @@ export function AudiencePicker({
   onPick,
   teamsOnly,
 }: AudiencePickerProps): JSX.Element {
-  const search = useAudiencePages({ groups: !teamsOnly });
+  const search = useAudiencePages({ teamsOnly });
   return (
     <RemoteSearchSelect
       label={teamsOnly ? 'Team' : C.field}

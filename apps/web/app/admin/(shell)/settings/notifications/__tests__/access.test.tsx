@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../../../test/me';
 import { loadMe } from '../../../../../_api/me';
 import { listNotifications, myNotifications } from '../../../../../_api/notifications';
-import LearnerPage from '../../../../../(learner)/notifications/page';
+import LearnerPage from '../../../../../(learner)/learner/notifications/page';
 import AdminPage from '../page';
 
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));

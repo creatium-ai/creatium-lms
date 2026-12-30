@@ -3,8 +3,8 @@
 import type { LearnerNotification } from '@open-lms/contracts';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState } from 'react';
-import { ShellLink, VisuallyHidden } from '../../admin/_ui/parts';
-import { LEARNER_HOME } from '../_ui/routes';
+import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { LEARNER_HOME } from '../../_ui/routes';
 import { useInbox, type InboxPage } from './useInbox';
 import styles from './inbox.module.css';
 
@@ -64,6 +64,7 @@ function Row({ item, actions, now }: RowProps) {
     <li>
       <button
         className={styles.card}
+        autoFocus={item.id === actions.firstAdded}
         aria-disabled={inactive || actions.pending}
         onClick={() => {
           if (!inactive) {

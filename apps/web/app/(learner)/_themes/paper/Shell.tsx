@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, BarActions, NotificationStatus } from '../../notifications/Bell';
+import { Bell, BarActions, NotificationStatus } from '../../learner/notifications/Bell';
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { CoverLight } from '../../../_brand/CoverLight';

@@ -18,25 +18,44 @@ const optionOf = (audience: Audience): SelectOption => ({
   description: describe(audience),
 });
 
-/**
- * Groups and teams in one list, page by page, keeping each so the one picked can be used. Teams
- * alone without `groups`.
- */
-export function useAudiencePages({ groups = true } = {}): {
+const isTeam = (item: Audience) => item.kind === 'unit' && item.unitKind === 'team';
+
+async function readPage(
+  start: PageStart,
+  request: RemotePageRequest,
+  teamsOnly: boolean,
+): Promise<ReturnType<typeof takePage>> {
+  const { query, pageSize, signal } = request;
+  const asked = placesFor(start, pageSize);
+  const answer = await findAudiencesAction(query, asked);
+  if (answer.kind === 'failed') {
+    throw new Error('search failed');
+  }
+  const page = takePage(withAnswer(start, asked, answer), pageSize);
+  if (!teamsOnly) {
+    return page;
+  }
+  const items = page.items.filter(isTeam);
+  // A page of divisions can hide teams farther down the list.
+  if (!items.length && page.hasMore) {
+    signal.throwIfAborted();
+    return readPage(page.rest, request, teamsOnly);
+  }
+  return { ...page, items };
+}
+
+/** Hiding groups still allows divisions unless the picker asks for teams only. */
+export function useAudiencePages({ groups = true, teamsOnly = false } = {}): {
   loadPage: (request: RemotePageRequest) => Promise<RemotePage>;
   found: (id: string) => Audience | undefined;
 } {
   const seen = useRef(new Map<string, Audience>());
   const starts = useRef(new Map<string, PageStart>());
-  const loadPage = async ({ query, page, pageSize }: RemotePageRequest): Promise<RemotePage> => {
-    const first = groups ? FIRST_PAGE : FIRST_OF_TEAMS;
+  const loadPage = async (request: RemotePageRequest): Promise<RemotePage> => {
+    const { query, page } = request;
+    const first = groups && !teamsOnly ? FIRST_PAGE : FIRST_OF_TEAMS;
     const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
-    const asked = placesFor(start, pageSize);
-    const answer = await findAudiencesAction(query, asked);
-    if (answer.kind === 'failed') {
-      throw new Error('search failed');
-    }
-    const { items, rest, hasMore } = takePage(withAnswer(start, asked, answer), pageSize);
+    const { items, rest, hasMore } = await readPage(start, request, teamsOnly);
     starts.current.set(`${page + 1}:${query}`, rest);
     items.forEach((audience) => seen.current.set(audience.id, audience));
     return { options: items.map(optionOf), hasMore };

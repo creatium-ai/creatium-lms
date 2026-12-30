@@ -1,19 +1,19 @@
 import type { LearnerNotification } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { navigation, resetNavigation } from '../../../../test/next-navigation';
-import { renderInTheme } from '../../../../test/render';
-import { Frame as Atlas } from '../../_themes/atlas/Frame';
-import { Shell as Paper } from '../../_themes/paper/Shell';
-import { Shell as Studio } from '../../_themes/studio/Shell';
+import { navigation, resetNavigation } from '../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../test/render';
+import { Frame as Atlas } from '../../../_themes/atlas/Frame';
+import { Shell as Paper } from '../../../_themes/paper/Shell';
+import { Shell as Studio } from '../../../_themes/studio/Shell';
 import { Inbox, whenText } from '../Inbox';
 
 vi.mock(
   'next/navigation',
-  async () => (await import('../../../../test/next-navigation')).navigationMock,
+  async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
 
-const path = '/notifications';
+const path = '/learner/notifications';
 const name = 'Notifications';
 const all = 'Mark all as read';
 const unread = 'Unread';
@@ -56,6 +56,8 @@ it.each([Paper, Studio, Atlas])('links to the inbox beside the account in %s', a
   renderInTheme(<Shell {...props}>Home</Shell>);
   const control = await screen.findByRole(link, { name: 'Notifications, 3 unread' });
   expect(control.getAttribute('href')).toBe(path);
+  expect(control.getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole(link, { name: 'Home' }).hasAttribute('aria-current')).toBe(false);
   expect(control.nextElementSibling?.tagName).toBe('DETAILS');
   expect(fetcher.mock.calls[0]?.[0]).toBe(api + '/unopened');
 });
@@ -121,11 +123,15 @@ it('clears the bell and every row, then returns focus to the heading', async () 
   expect(bell().querySelector('span')).toBeNull();
 });
 
-it('appends older messages without losing the first page', async () => {
-  fetcher.mockResolvedValue(Response.json({ items: [item], nextCursor: null }));
+it('focuses the first added message even when Show more disappears', async () => {
+  const last = { ...item, id: '33333333-3333-4444-8555-666666666666', title: 'Last' };
+  fetcher.mockResolvedValue(Response.json({ items: [item, last], nextCursor: null }));
   show([{ ...item, id: 'a', title: 'Welcome', opened: true }], 'older+1');
-  press('Show more');
+  const more = screen.getByRole(button, { name: 'Show more' });
+  more.focus();
+  fireEvent.click(more);
   await screen.findByText(item.title);
+  expect(document.activeElement).toBe(screen.getByRole(button, { name: /Fire safety/ }));
   expect(screen.getByText('Welcome')).toBeTruthy();
   expect(fetcher.mock.calls[0]?.[0]).toBe(api + '?cursor=older%2B1');
 });

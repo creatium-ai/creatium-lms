@@ -11,6 +11,7 @@ import { useAudiencePages } from '../useAudiencePages';
 
 vi.mock('../../_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
 
+const targetName = 'Sales';
 const group = (name: string): Audience => ({ kind: 'group', id: anId(), name, memberCount: 1 });
 const team = (name: string): Audience => ({
   kind: 'unit',
@@ -51,13 +52,13 @@ afterEach(cleanup);
 
 describe('picking a group or team', () => {
   it.each([
-    ['group', group, team],
-    ['team', team, group],
+    ['a group', group, team],
+    ['a team', team, group],
   ])(
-    'reaches a %s whose exact name sorts after more than 20 other matches of both kinds',
+    'reaches %s whose exact name sorts after more than 20 other matches of both kinds',
     async (_kind, wanted, other) => {
-      const names = namesBefore('Sales', 50);
-      const target = wanted('Sales');
+      const names = namesBefore(targetName, 50);
+      const target = wanted(targetName);
       const same = [...names.filter((_, n) => n % 2 === 0).map(wanted), target];
       const others = names.filter((_, n) => n % 2 === 1).map(other);
       serve(
@@ -68,14 +69,33 @@ describe('picking a group or team', () => {
       );
       const onPick = vi.fn();
       renderInTheme(<AudiencePicker picked={null} disabled={false} onPick={onPick} />);
-      await pickFromLaterPage(PICKER, 'Sales', 2);
+      await pickFromLaterPage(PICKER, targetName, 2);
       expect(onPick).toHaveBeenCalledWith(target);
     },
   );
 });
 
+it('skips a page of divisions only for the notification picker', async () => {
+  const division = (name: string): Audience => ({
+    kind: 'unit',
+    id: anId(),
+    name,
+    unitKind: 'division',
+    path: '',
+  });
+  const divisions = namesBefore(targetName, 20).map(division);
+  serve([], [...divisions, team(targetName)]);
+  const request = { query: '', page: 1, pageSize: 20, signal: new AbortController().signal };
+  const units = renderHook(() => useAudiencePages({ groups: false })).result.current;
+  const teams = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  expect((await units.loadPage(request)).options).toHaveLength(20);
+  const result = await teams.loadPage(request);
+  expect(result.options.map(({ label }) => label)).toEqual([targetName]);
+  expect(result.hasMore).toBe(false);
+});
+
 describe('groups and teams page by page', () => {
-  const names = namesBefore('Sales', 100);
+  const names = namesBefore(targetName, 100);
 
   it.each([
     ['taking turns', (n: number) => n % 2 === 0],

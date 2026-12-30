@@ -2,13 +2,14 @@ import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/ma
 import { useRef, useState, type FormEvent } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
-import { errorText, heading, path, uncertain, write } from './copy';
+import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
 import { Choices, Words } from './Fields';
 import { Preview } from './Preview';
 import * as S from './styles';
 
-type Close = (message?: string) => void;
+export type SendOutcome = 'sent' | 'scheduled' | 'uncertain';
+type Close = (outcome?: SendOutcome) => void;
 
 function useDraft() {
   const [draft, change] = useState(blank);
@@ -38,6 +39,7 @@ function useSend(close: Close) {
   const { draft, set, ready, ask, error, say, submit } = useDraft();
   const [disabled, lock] = useState(false);
   const sending = useRef(false);
+  const checkList = useRef(false);
   async function confirm() {
     if (!ready || sending.current) {
       return;
@@ -46,13 +48,15 @@ function useSend(close: Close) {
     lock(true);
     const result = await sendAction(ready.body).catch(() => null);
     if (result?.kind === 'sent' || result?.kind === 'scheduled') {
-      close(`Notification ${result.kind}.`);
+      close(result.kind);
       return;
     }
     sending.current = false;
     lock(false);
     ask(null);
-    say(result ? errorText(result.kind) : uncertain);
+    const message = result && errors[result.kind];
+    checkList.current ||= !message;
+    say(message ?? uncertain);
   }
   return {
     fields: { draft, set, disabled },
@@ -60,16 +64,16 @@ function useSend(close: Close) {
     ready,
     submit,
     confirm,
+    back: () => close(checkList.current ? 'uncertain' : undefined),
     dismiss: () => ask(null),
   };
 }
 
 export function Composer({ close }: { close: Close }) {
-  const { fields, error, ready, submit, confirm, dismiss } = useSend(close);
-  const back = <WayBack disabled={fields.disabled} close={close} />;
+  const { fields, error, ready, submit, confirm, dismiss, back } = useSend(close);
   return (
     <S.Stack data-writing>
-      <PageHeader title={write} breadcrumbs={back} />
+      <PageHeader title={write} breadcrumbs={<WayBack disabled={fields.disabled} close={back} />} />
       <S.Columns>
         <S.FormCard>
           <form onSubmit={submit}>
@@ -97,7 +101,7 @@ export function Composer({ close }: { close: Close }) {
   );
 }
 
-function WayBack({ disabled, close }: { disabled: boolean; close: Close }) {
+function WayBack({ disabled, close }: { disabled: boolean; close: () => void }) {
   return (
     <Back
       href={path}

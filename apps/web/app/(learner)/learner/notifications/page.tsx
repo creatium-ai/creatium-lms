@@ -1,5 +1,5 @@
-import { myNotifications } from '../../_api/notifications';
-import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
+import { myNotifications } from '../../../_api/notifications';
+import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
 import { Inbox } from './Inbox';
 
 export const generateMetadata = learnerTitle('Notifications');

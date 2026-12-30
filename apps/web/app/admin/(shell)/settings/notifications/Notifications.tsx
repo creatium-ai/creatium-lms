@@ -16,7 +16,7 @@ import { Back } from '../../../_ui/settings-styles';
 import { SETTINGS_PATH } from '../../../_menu/settings-tabs';
 import { cancelAction } from './actions';
 import { heading, path, write } from './copy';
-import { Composer } from './Composer';
+import { Composer, type SendOutcome } from './Composer';
 import { Rows } from './Rows';
 import { Stack } from './styles';
 
@@ -108,11 +108,15 @@ export function Notifications({ view }: { view: View }) {
   const [said, say] = useState<Outcome | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const { ask, dialog } = useCancel(say, opener);
-  function close(text?: string) {
+  function close(outcome?: SendOutcome) {
     setWriting(false);
-    say(text ? { text } : null);
-    if (text && view.state.after) {
+    const sent = outcome && outcome !== 'uncertain';
+    say(sent ? { text: `Notification ${outcome}.` } : null);
+    if (outcome && view.state.after) {
       router.replace(path);
+    }
+    if (outcome === 'uncertain') {
+      router.refresh();
     }
     requestAnimationFrame(() => opener.current?.focus());
   }

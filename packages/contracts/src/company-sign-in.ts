@@ -20,7 +20,6 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'learner',
   'learner-api',
   'maker-icon.svg',
-  'notifications',
   'play',
   'settings',
   'sitemap.xml',

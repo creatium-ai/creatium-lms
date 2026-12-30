@@ -2,7 +2,7 @@ import type { LearnerNotification, LearnerNotifications } from '@open-lms/contra
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { z } from 'zod';
-import { coursePath } from '../_ui/routes';
+import { coursePath } from '../../_ui/routes';
 import { useUnread } from './Bell';
 import { markRead, readMore } from './client';
 
@@ -37,6 +37,7 @@ export function useInbox(first: InboxPage) {
   const router = useRouter();
   const unread = useUnread();
   const [page, setPage] = useState(first);
+  const [firstAdded, setFirstAdded] = useState<string>();
   const { pending, status, run } = useRequest();
   const mark = (item?: LearnerNotification) =>
     run(async () => {
@@ -63,9 +64,10 @@ export function useInbox(first: InboxPage) {
         return '';
       }
       const { items, nextCursor } = result.data;
+      setFirstAdded(items[0]?.id);
       setPage({ items: page.items.concat(items), nextCursor });
       return `${items.length} more loaded.`;
     }, 'Could not load more notifications. Try again.');
   const any = unread.count > 0 || page.items.some((item) => !item.opened);
-  return { page, pending, status, any, mark, more };
+  return { page, firstAdded, pending, status, any, mark, more };
 }

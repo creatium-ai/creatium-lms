@@ -1,6 +1,6 @@
 import { LearnerNotifications, UnopenedNotifications } from '@open-lms/contracts';
 import { z } from 'zod';
-import { callLearnerApi } from '../_client/learner-api';
+import { callLearnerApi } from '../../_client/learner-api';
 
 const path = '/me/notifications';
 export const readCount = () =>
