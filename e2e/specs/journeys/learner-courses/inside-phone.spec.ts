@@ -47,8 +47,10 @@ test('opens a module, a lesson and the curriculum on a phone', async ({ page, si
   await expectTouchTarget(more, ALL);
   const next = learner.link(/Next lesson/);
   await expect(next).toBeVisible();
-  // Under a video the way on is part of the page, without the fade over it.
+  // It waits at the bottom until the video plays, then it is part of the page, without the fade.
   const reach = learner.main.locator('[data-in-reach]');
+  await expect(reach).toHaveCSS('position', 'fixed');
+  await learner.button('Play video').click();
   await expect(reach).toHaveCSS('position', 'static');
   expect(await reach.evaluate((part) => getComputedStyle(part, '::before').content)).toBe('none');
   await more.click();
