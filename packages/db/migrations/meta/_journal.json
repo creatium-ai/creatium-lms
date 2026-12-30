@@ -736,6 +736,13 @@
       "when": 1798616137779,
       "tag": "0106_assistants_may_write",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798621806224,
+      "tag": "0107_lesson_file_retry",
+      "breakpoints": true
     }
   ]
 }

@@ -90,6 +90,10 @@ function registerUpload(api: Api, { db, store }: Context, maxBytes: number): voi
   /**
    * Keeps a file to make a lesson of. Name its `fileId` in the content of an item within a day:
    * a file nothing names is removed after that.
+   * Send a fresh UUID key per selection. While the file is retained, the same author in the same
+   * company can retry with the same key, name and bytes to recover the original file ID.
+   * A 409 with upload_in_progress can be retried. For upload_selection_changed, choose again.
+   * Without a key each request creates a new file.
    */
   api.route({
     method: 'post',
@@ -110,7 +114,7 @@ function registerUpload(api: Api, { db, store }: Context, maxBytes: number): voi
     handler: ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const upload = { db: db(), store: store(), actor, maxBytes, log };
-      return uploadLessonFile(upload, query.fileName, raw);
+      return uploadLessonFile(upload, query.fileName, raw, query.key);
     },
   });
 }

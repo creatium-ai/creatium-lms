@@ -1,5 +1,6 @@
 import { type LessonFile } from '@open-lms/contracts';
 import {
+  claimLessonUpload,
   dropLessonFile,
   finishLessonFile,
   forgetLessonFiles,
@@ -16,6 +17,7 @@ import { watchedUpload } from '../http/watched-upload.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { storedFile } from '../storage/read-range.js';
 import { notStored } from '../storage/storage-errors.js';
+import { replayLessonFile } from './replay.js';
 import { toLessonFile } from './shape.js';
 import { lessonFileTypeOf } from './type-of.js';
 
@@ -146,10 +148,17 @@ export async function uploadLessonFile(
   upload: LessonFileUpload,
   fileName: string,
   body: RawBody,
+  key?: string,
 ): Promise<LessonFile> {
   const { db, actor, log } = upload;
   const byteSize = announced(body, upload.maxBytes);
-  const row = await startLessonFile(db, actor, { fileName, byteSize });
+  const input = { fileName, byteSize };
+  const { row, replay } = key
+    ? await claimLessonUpload(db, actor, input, key)
+    : { row: await startLessonFile(db, actor, input), replay: false };
+  if (replay) {
+    return replayLessonFile(upload, row, fileName, body);
+  }
   const kept = await storeOrUndo(upload, row, body);
   const { contentType } = kept;
   log({ level: 'info', msg: 'lesson file uploaded', fileId: row.id, byteSize, contentType });
