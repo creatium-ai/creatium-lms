@@ -19,17 +19,29 @@ export interface DeletedSaid extends SectionMessage {
 }
 
 /** A row leaves the list, and focus with it: what is said gets it, unless a question has it. */
-function useFocusKept(view: DeletedView, asked: RestorableCourse | null) {
-  const left = useRef(false);
+function useFocusKept(view: DeletedView, asked: RestorableCourse | null, said: DeletedSaid | null) {
+  const left = useRef<Pick<RestorableCourse, 'id' | 'deletion'> | null>(null);
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (asked !== null) {
-      left.current = false;
-    } else if (left.current && isFocusLost()) {
-      left.current = false;
+      left.current = null;
+      return;
+    }
+    const course = left.current;
+    if (course === null || said === null) {
+      return;
+    }
+    if (
+      view.kind === 'rows' &&
+      view.rows.some((row) => row.id === course.id && row.deletion === course.deletion)
+    ) {
+      return;
+    }
+    left.current = null;
+    if (isFocusLost()) {
       message.current?.focus({ preventScroll: true });
     }
-  }, [view, asked]);
+  }, [view, asked, said]);
   return { left, message };
 }
 
@@ -66,7 +78,7 @@ export function useDeletedChanges(view: DeletedView) {
   /** The id of the course that is being changed. */
   const [busy, setBusy] = useState<string | null>(null);
   const sending = useRef(false);
-  const { left, message } = useFocusKept(view, asked);
+  const { left, message } = useFocusKept(view, asked, said);
 
   const run = async (
     course: RestorableCourse,
@@ -76,11 +88,12 @@ export function useDeletedChanges(view: DeletedView) {
       return;
     }
     sending.current = true;
+    left.current = null;
     setSaid(null);
     setBusy(course.id);
     const answer = await change(course);
     sending.current = false;
-    left.current = answer.hasLeft;
+    left.current = answer.hasLeft ? course : null;
     setBusy(null);
     // Another course can have been asked about meanwhile: that question stays.
     setAsked((now) => (now?.id === course.id ? null : now));

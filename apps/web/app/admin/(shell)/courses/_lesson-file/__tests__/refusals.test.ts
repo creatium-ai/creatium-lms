@@ -12,6 +12,9 @@ describe('why a file was not taken', () => {
     ['validation_failed', /Rename it/, false],
     ['interrupted', /connection was lost/, true],
     ['lost_after', /No clear answer came back.*may keep it for a day/, true],
+    ['upload_in_progress', /still being checked/, true],
+    ['upload_selection_changed', /Choose the file again/, false],
+    ['conflict', /our side/, true],
     ['a_new_code', /our side/, true],
     ['constructor', /our side/, true],
   ])('%s is said in one line, and can be tried again only when that helps', (code, text, retry) => {

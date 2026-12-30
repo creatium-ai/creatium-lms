@@ -252,8 +252,12 @@ describe('Show more courses', () => {
 
       await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
       expect(titles()).toEqual(['First']);
-      expect(document.activeElement).toBe(moved ? search : row('First').closest('[tabindex="-1"]'));
-      expect(document.activeElement).not.toBe(document.body);
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
     },
   );
 
@@ -342,8 +346,12 @@ describe('Show more courses', () => {
       response.resolve({ ok: true, data: list([first]) });
 
       await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
-      expect(document.activeElement).toBe(moved ? search : row('First').closest('[tabindex="-1"]'));
-      expect(document.activeElement).not.toBe(document.body);
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
     },
   );
 

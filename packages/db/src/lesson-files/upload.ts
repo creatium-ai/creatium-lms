@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { requireNoMoveFinishing } from '../company-access.js';
+import { holdOpenCompany, requireNoMoveFinishing } from '../company-access.js';
 import { holdCompanyStorage } from '../company-storage.js';
+import { idOfTry } from '../made-by-try.js';
 import { lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -23,28 +24,56 @@ async function holdRoom(tx: Transaction, organisationId: string, bytes: number):
   await requireNoMoveFinishing(tx, organisationId);
 }
 
-/** Writes the row before storage hears of the file, so every stored file has had a row. */
-export const startLessonFile = (
-  db: Database,
+async function reserve(
+  tx: Transaction,
   actor: AuditActor,
   { fileName, byteSize }: NewLessonFile,
-): Promise<LessonFileRow> =>
+  uploadAttemptId?: string,
+): Promise<LessonFileRow> {
+  // Held until the row is there: the next upload of the company counts this one too.
+  await holdRoom(tx, actor.organisationId, byteSize);
+  const id = randomUUID();
+  const [file] = await tx
+    .insert(lessonFiles)
+    .values({
+      id,
+      uploadAttemptId,
+      organisationId: actor.organisationId,
+      uploadedBy: actor.type === 'scim_token' ? null : actor.id,
+      storageKey: `lesson-files/${actor.organisationId}/${id}`,
+      fileName,
+      byteSize,
+    })
+    .returning();
+  return file;
+}
+
+export const startLessonFile = (db: Database, actor: AuditActor, input: NewLessonFile) =>
+  db.transaction((tx) => reserve(tx, actor, input));
+
+/** Serialize only the reservation, never the transfer. A swept file's storage key is never reused. */
+export const claimLessonUpload = (
+  db: Database,
+  actor: AuditActor,
+  input: NewLessonFile,
+  key: string,
+) =>
   db.transaction(async (tx) => {
-    // Held until the row is there: the next upload of the company counts this one too.
-    await holdRoom(tx, actor.organisationId, byteSize);
-    const id = randomUUID();
-    const [file] = await tx
-      .insert(lessonFiles)
-      .values({
-        id,
-        organisationId: actor.organisationId,
-        uploadedBy: actor.type === 'scim_token' ? null : actor.id,
-        storageKey: `lesson-files/${actor.organisationId}/${id}`,
-        fileName,
-        byteSize,
-      })
-      .returning();
-    return file;
+    const attempt = idOfTry('lesson-file-' + actor.type, actor, key);
+    await holdOpenCompany(tx, actor.organisationId, 'no key update');
+    await requireNoMoveFinishing(tx, actor.organisationId);
+    const [row] = await tx
+      .select()
+      .from(lessonFiles)
+      .where(
+        and(
+          eq(lessonFiles.organisationId, actor.organisationId),
+          eq(lessonFiles.uploadAttemptId, attempt),
+        ),
+      );
+    return row
+      ? { row, replay: true }
+      : { row: await reserve(tx, actor, input, attempt), replay: false };
   });
 
 /** The whole file is stored and known for what it is. Undefined when the sweep has it already. */
