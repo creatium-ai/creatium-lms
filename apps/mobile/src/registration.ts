@@ -77,7 +77,7 @@ export class Registration {
       const status = await this.bridge.request(page, { method: 'PUT', body });
       if (status !== 409) {
         // Without an answer the server may have it or not, so the next page sends it again.
-        this.registered = ok(status) && this.token === token;
+        this.registered = ok(status);
         return;
       }
     }
