@@ -73,8 +73,19 @@ describe('a company sign-in address', () => {
     await expect(typed).rejects.toThrow(end);
   });
 
+  it('signs in at "learner" typed after it, and comes back there', async () => {
+    resetNavigation('/north-1/learner');
+    await act(async () => {
+      renderInTheme(await CompanyLearnerPage({ params: Promise.resolve({ company: 'north-1' }) }));
+    });
+    expect(screen.getByRole('img', { name: COMPANY.name })).toBeTruthy();
+    for (const name of ['Continue', 'SSO']) {
+      const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+      expect(new FormData(form!).get('returnTo')).toBe('/north-1/learner');
+    }
+  });
+
   it.each([
-    ['north-1', 'NEXT_REDIRECT /north-1'],
     ['North-1', 'NEXT_REDIRECT /north-1'],
     ['/example.org', 'NEXT_NOT_FOUND'],
   ])('is where "learner" typed after %s leads to who is signed out', async (company, end) => {

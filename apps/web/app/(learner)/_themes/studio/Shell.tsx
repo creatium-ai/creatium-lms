@@ -48,6 +48,12 @@ function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
 const pictureStyle = (address: string | null): CSSProperties =>
   address === null ? {} : ({ '--picture': `url(${JSON.stringify(address)})` } as CSSProperties);
 
+const Footer = ({ owner }: { owner: string }): JSX.Element => (
+  <footer className={styles.footer}>
+    © {new Date().getFullYear()} {owner}
+  </footer>
+);
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
   person,
@@ -56,6 +62,7 @@ export function Shell({
   background,
   signOutPath,
   coach = null,
+  phone,
   children,
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
@@ -77,15 +84,13 @@ export function Shell({
             <Logo brand={brand} />
             {person === null ? null : <Navigation />}
           </div>
-          {isHome ? null : <AskCoach />}
+          {isHome ? phone : <AskCoach />}
           {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
         </header>
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <MakerColors>{children}</MakerColors>
         </main>
-        <footer className={styles.footer}>
-          © {new Date().getFullYear()} {brand.owner}
-        </footer>
+        <Footer owner={brand.owner} />
       </CoachTalk>
     </div>
   );

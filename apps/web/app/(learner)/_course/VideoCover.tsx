@@ -15,7 +15,13 @@ export const PLAY_LABEL: Readonly<Record<Playable['state'], string>> = {
   completed: 'Play video again',
 };
 
-function PlayButton(props: { label: string; again: boolean; starting: boolean; play: () => void }) {
+/** All of the picture, with a disc in its middle. */
+export function PlayButton(props: {
+  label: string;
+  again: boolean;
+  starting: boolean;
+  play: () => void;
+}) {
   const { label, again, starting, play } = props;
   const Icon = again ? RefreshIcon : PlayIcon;
   return (
@@ -32,7 +38,7 @@ function PlayButton(props: { label: string; again: boolean; starting: boolean; p
 }
 
 /** How far they are, as a line. */
-function WatchedLine({ percent }: { percent: number }): JSX.Element {
+export function WatchedLine({ percent }: { percent: number }): JSX.Element {
   return (
     <Watched
       role="progressbar"

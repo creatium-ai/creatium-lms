@@ -108,3 +108,12 @@ test('a new logo that is still loading may be dropped, and a broken one is told'
   const other = '/learner-api/me/background?v=2';
   assert.deepEqual(problemsAfter(['requestfailed', picture(other)]), left(other));
 });
+
+test('a font of the PDF viewer may be dropped, and one that is broken is told', () => {
+  const font = (url, errorText) => ({ ...request('', { errorText }), url: () => url });
+  const own = 'chrome://resources/fonts/roboto.woff2';
+  assert.deepEqual(problemsAfter(['requestfailed', font(own)]), []);
+  assert.equal(problemsAfter(['requestfailed', font(own, 'net::ERR_FAILED')]).length, 1);
+  const ours = `${HOST}/fonts/chrome://roboto.woff2`;
+  assert.equal(problemsAfter(['requestfailed', font(ours)]).length, 1);
+});

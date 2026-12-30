@@ -111,6 +111,38 @@ describe('a dialog that opened with the page', () => {
 });
 
 describe('enrolling people', () => {
+  it.each([
+    { from: 'the course link', startOpen: true },
+    { from: 'the button', startOpen: false },
+  ])('returns focus after successful enrollment from $from', async ({ startOpen }) => {
+    vi.mocked(enrolRoundAction).mockImplementation((_, ids) =>
+      Promise.resolve(ids.map((userId) => ({ userId, outcome: 'enrolled' as const }))),
+    );
+    renderInTheme(
+      <EnrolPeople
+        course={{ id: 'c1', title: 'Price talk' }}
+        startOpen={startOpen}
+        onSaid={said}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Enroll people' });
+    if (!startOpen) {
+      button.focus();
+      fireEvent.click(button);
+    }
+    const dialog = within(screen.getByRole('dialog', { name: 'Enroll people in Price talk' }));
+    await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    await dialog.findByText('2 people enrolled.');
+    const done = dialog.getByRole('button', { name: 'Done' });
+    done.focus();
+    expect(document.activeElement).toBe(done);
+    fireEvent.click(done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
   it('enrols everyone shown at once, but not a deactivated person', async () => {
     vi.mocked(enrolRoundAction).mockImplementation((_, ids) =>
       Promise.resolve(ids.map((userId) => ({ userId, outcome: 'enrolled' as const }))),

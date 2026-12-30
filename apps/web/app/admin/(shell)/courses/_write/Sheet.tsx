@@ -40,6 +40,8 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
       placeholder={C.title}
       rows={1}
       maxLength={MAX_TITLE_LENGTH}
+      // The course is saved with the name it has now, so one typed after "Done" would be lost.
+      readOnly={writing.isClosing}
       value={writing.title}
       onKeyDown={toWords}
       onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}

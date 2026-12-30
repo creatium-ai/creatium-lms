@@ -138,6 +138,7 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
   const { courseId, edit } = course;
   const packages: PackageHost = {
     note: noteOf(course, isLive),
+    isDraft: !isLive,
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
         return { ok: true, courseId, saved: null };

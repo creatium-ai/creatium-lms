@@ -5,8 +5,9 @@ import {
   LibraryItemParams,
   LIBRARY_KINDS,
   LIBRARY_KINDS_FOR_COURSES,
+  LIBRARY_READ_KINDS,
   LibraryList,
-  LibraryListQuery,
+  LibraryReadListQuery,
   UpdateLibraryItemBody,
 } from '@open-lms/contracts';
 import {
@@ -51,7 +52,7 @@ function registerList(api: Api, db: () => Database): void {
     method: 'get',
     path: LIBRARY,
     access: ACCESS,
-    query: LibraryListQuery,
+    query: LibraryReadListQuery,
     response: LibraryList,
     handler: async ({ principal, query }) => {
       const { cursor, kind, forCourse, ...filter } = query;
@@ -59,7 +60,7 @@ function registerList(api: Api, db: () => Database): void {
       const page = await list(db(), {
         ...filter,
         shownAs: kind,
-        kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : LIBRARY_KINDS,
+        kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : LIBRARY_READ_KINDS,
         organisationId: principal.organisationId,
         after: decodeCursor(EnrolmentListKey, cursor),
       });
@@ -82,7 +83,12 @@ function registerRead(api: Api, db: () => Database): void {
     errors: ['not_found'],
     handler: async ({ principal, params }) =>
       found(
-        await findLibraryItem(db(), principal.organisationId, params.libraryItemId, LIBRARY_KINDS),
+        await findLibraryItem(
+          db(),
+          principal.organisationId,
+          params.libraryItemId,
+          LIBRARY_READ_KINDS,
+        ),
       ),
   });
 }
@@ -169,7 +175,7 @@ function registerArchive(api: Api, db: () => Database): void {
           actor,
           params.libraryItemId,
           archived,
-          LIBRARY_KINDS,
+          LIBRARY_READ_KINDS,
         );
         if (item === 'no_such_tool') {
           throw new ApiError('conflict', 'The tool this item opens was removed');

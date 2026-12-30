@@ -1,5 +1,5 @@
 import { content, field, icon, key, live, logo, look, read, result, site } from './website-kit';
-import { act, fireEvent, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
@@ -22,7 +22,7 @@ it('shows the company name after an icon conflict and never retries the rejected
   await result();
   press('Continue');
   await screen.findByText(/The tab icon changed/);
-  expect(sessionStorage.getItem(key)).toBeNull();
+  await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
   reload({ brand: { ...PLAIN, icon: '/current', iconVersion: 'new' } });
   expect(preview().querySelector('img')).toBeNull();
   expect(preview().textContent).toContain(FRESH.name);

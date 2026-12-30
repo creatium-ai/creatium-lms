@@ -21,6 +21,8 @@ describe('finding items for a course', () => {
         items: [
           aLibraryItem({ content: page, thumbnailUrl: 'https://school.example.org/poster.webp' }),
           aLibraryItem({ content: { kind: 'other' } }),
+          aLibraryItem({ content: { kind: 'scorm' } }),
+          aLibraryItem({ content: { kind: 'cmi5' } }),
         ],
         nextCursor: 'n1',
         total: 40,

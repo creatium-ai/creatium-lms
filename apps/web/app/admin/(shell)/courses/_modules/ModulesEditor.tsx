@@ -18,7 +18,7 @@ import type { PackageHost } from './usePackageItem';
 
 export interface ModulesEditorProps {
   draft: Draft;
-  /** The modules as they are stored. Left out for a course that is still to be made. */
+  /** The modules as they are stored. */
   stored?: Draft;
   apply: (change: Change) => void;
   /** What the page does so that a package can go into a module. */
