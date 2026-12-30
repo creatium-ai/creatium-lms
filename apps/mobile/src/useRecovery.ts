@@ -22,6 +22,19 @@ export function useLoadLimit(waiting: boolean, offline: boolean, fail: () => voi
   }, [waiting, offline]);
 }
 
+/** Opens the page again by itself once the phone is back online. */
+function useBackOnline(offline: boolean, retry?: () => void) {
+  const latest = useRef(retry);
+  latest.current = retry;
+  const last = useRef(offline);
+  useEffect(() => {
+    if (last.current && !offline) {
+      latest.current?.();
+    }
+    last.current = offline;
+  }, [offline]);
+}
+
 function waitingForPage(loading: boolean, props: Props, account?: Account) {
   return !account?.hosted && (loading || !!props.setup || !!props.recheck);
 }
@@ -60,6 +73,7 @@ export function useRecovery(
     setAccount(undefined);
     setLoading(true);
   }
+  useBackOnline(offline, problem && retry);
   const state = { current, source, loading: waiting, problem, refreshing, failed, offline };
   return { ...state, account, setAccount, setLoading, setRefreshing, fail, retry };
 }
