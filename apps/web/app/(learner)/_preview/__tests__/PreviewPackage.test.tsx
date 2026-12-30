@@ -15,7 +15,7 @@ import type { MyItem } from '../../../_api/my-outline';
 import { ItemView } from '../../_course/ItemView';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
-import { AT_CREATIUM, NOTHING_SAVED } from '../words';
+import { AT_CREATIUM, NOTHING_SAVED, OTHER_SITE } from '../words';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -252,9 +252,9 @@ describe('a SCORM package in the preview', () => {
 });
 
 describe('a cmi5 package in the preview', () => {
-  const answersWith = (launch: ReturnType<typeof cmi5Answer>) =>
+  const answersWith = (launch: ReturnType<typeof cmi5Answer>, item: object = {}) =>
     answers({
-      item: { kind: 'cmi5' },
+      item: { kind: 'cmi5', ...item },
       open: () =>
         Response.json({ ...opened(), content: launch.content, scorm: null, cmi5: launch.cmi5 }),
     });
@@ -268,6 +268,20 @@ describe('a cmi5 package in the preview', () => {
     await pass(CLOSING);
     expect(screen.getByText(CLOSED)).toBeTruthy();
     expect(screen.getByText('Lesson completed')).toBeTruthy();
+  });
+
+  it.each([
+    { place: 'its own files', item: {}, note: NOTHING_SAVED, other: OTHER_SITE },
+    { place: 'another site', item: { onOtherSite: true }, note: OTHER_SITE, other: NOTHING_SAVED },
+  ])('with $place: its note is there before, during and after it', async (its) => {
+    await show(answersWith(cmi5Answer(), its.item));
+    const notes = () => [its.note, its.other].map((text) => screen.queryAllByText(text).length);
+    expect(notes()).toEqual([1, 0]);
+    await press(START);
+    expect(notes()).toEqual([1, 0]);
+    await press('Close the lesson');
+    await pass(CLOSING);
+    expect(notes()).toEqual([1, 0]);
   });
 
   it('is done once it is opened, where it needs a tab of its own', async () => {

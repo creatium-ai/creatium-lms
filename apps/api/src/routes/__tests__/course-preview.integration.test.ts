@@ -17,6 +17,7 @@ import {
   PAGE_ITEM,
   pageDoc,
   ROLEPLAY_ITEM,
+  seedCmi5Package,
   seedCourse,
   type seedInModules,
   seedItem,
@@ -156,6 +157,25 @@ describe('the outline of a course in the preview', () => {
     expect(mine.status).toBe(200);
     expect(MyOutline.parse(mine.body).itemCounts.total).toBe(3);
     expect(JSON.stringify(mine.body)).not.toContain('atCreatium');
+  });
+
+  it('says which cmi5 package plays from another site, and not to a learner', async () => {
+    const packed = await KINDS.cmi5.item();
+    const { courseId, items } = await draftOf([packed, packed, packed], { published: true });
+    const [outside, inside, replaced] = items.map((itemId) => ({ target: { itemId } }));
+    const warnings = ['external-url'];
+    await seedCmi5Package(w.db, w.org, courseId, { ...outside, warnings });
+    await seedCmi5Package(w.db, w.org, courseId, inside);
+    await seedCmi5Package(w.db, w.org, courseId, { ...replaced, warnings });
+    await seedCmi5Package(w.db, w.org, courseId, replaced);
+    await enrol(author, courseId);
+
+    const seen = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    const mine = await author.call('get', `/me/courses/${courseId}/outline`);
+
+    expect(seen.map(({ onOtherSite }) => onOtherSite)).toEqual([true, undefined, undefined]);
+    expect(MyOutline.parse(mine.body).itemCounts.total).toBe(3);
+    expect(JSON.stringify(mine.body)).not.toContain('onOtherSite');
   });
 
   it('says which lessons wait for another one', async () => {

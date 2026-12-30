@@ -11,11 +11,11 @@ import type { PreviewProgress } from './progress';
 import { usePreviewProgress } from './room';
 import { AT_CREATIUM, OTHER_SITE } from './words';
 
-function noteFor({ kind, atCreatium }: MyItem): string | undefined {
+function noteFor({ kind, atCreatium, onOtherSite }: MyItem): string | undefined {
   if (atCreatium) {
     return AT_CREATIUM;
   }
-  return kind === 'link' ? OTHER_SITE : undefined;
+  return kind === 'link' || onOtherSite ? OTHER_SITE : undefined;
 }
 
 const withNote = (progress: PreviewProgress, courseId: string): LessonCalls => ({

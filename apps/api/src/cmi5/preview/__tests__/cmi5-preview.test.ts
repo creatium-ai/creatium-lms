@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, ItemLaunchResponse } from '@open-lms/contracts';
+import { ErrorBody, ItemLaunchResponse, MyOutline } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { type cmi5 } from '@open-lms/standards';
 import { changedIn, everyRow } from '../../../__tests__/every-row.js';
@@ -70,6 +70,19 @@ describe('a cmi5 lesson in the preview', () => {
     expect([posted.status, posted.body]).toEqual([200, said.map((one) => one.id)]);
     expect([put.status, kept.status]).toEqual([204, 204]);
     expect(changedIn(before, await everyRow(w))).toEqual([]);
+  });
+
+  it.each([
+    { url: 'index.html', onOtherSite: undefined },
+    { url: 'https://content.example.test/ladders', onOtherSite: true },
+  ])('says before it opens whether $url is on another site', async ({ url, onOtherSite }) => {
+    const courseId = await draft({ url });
+    const seen = await w.author.call('get', `/courses/${courseId}/preview/outline`);
+    const [lesson] = MyOutline.parse(seen.body).modules[0].items;
+    const opened = await preview(courseId);
+
+    expect(lesson.onOtherSite).toBe(onOtherSite);
+    expect(opened.url.href.startsWith(url)).toBe(onOtherSite === true);
   });
 
   // Without this the test above could pass because the comparison sees nothing.
