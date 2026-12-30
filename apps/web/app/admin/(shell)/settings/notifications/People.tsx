@@ -131,16 +131,35 @@ function GoBack({ close }: Pick<Props, 'close'>) {
     </Back>
   );
 }
+function Saved({ text }: { text: string }) {
+  return (
+    text && (
+      <Notice role={status} tone="info">
+        {text}
+      </Notice>
+    )
+  );
+}
+function useSearchFocus() {
+  const area = useRef<HTMLDivElement>(null);
+  // The button that opened the dialog is off when nobody is left, so the search takes the focus.
+  const focus = () => requestAnimationFrame(() => area.current?.querySelector('input')?.focus());
+  return { area, focus };
+}
 export function People({ initial, close }: Props) {
   const [people, set] = useState(initial);
   const ids = new Set(people.map((p) => p.id));
   const [saving, ask] = useState(false);
   const [saved, say] = useState('');
+  const { area, focus } = useSearchFocus();
   const toggle = (person: Person) =>
     set(ids.has(person.id) ? people.filter((p) => p.id !== person.id) : [...people, person]);
   function change(remaining: Person[]) {
     set(remaining);
     ask(remaining.length > 0);
+    if (!remaining.length) {
+      focus();
+    }
   }
   function savedGroup(group?: { name: string }) {
     ask(false);
@@ -149,14 +168,10 @@ export function People({ initial, close }: Props) {
   return (
     <Screen>
       <PageHeader title={choose} breadcrumbs={<GoBack close={close} />} />
-      <div>
+      <div ref={area}>
         <Matches ids={ids} toggle={toggle} />
         {ids.size === max && <p role={status}>You can choose up to 500 people.</p>}
-        {saved && (
-          <Notice role={status} tone="info">
-            {saved}
-          </Notice>
-        )}
+        <Saved text={saved} />
         <Buttons style={{ marginTop: 24 }}>
           <Button variant="tertiary" edge="start" disabled={!ids.size} onClick={() => ask(true)}>
             {save}

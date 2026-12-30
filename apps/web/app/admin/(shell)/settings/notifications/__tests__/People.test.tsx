@@ -192,3 +192,19 @@ it('lets the admin retry a group save without losing the name or active people',
   );
   expect(button('Use 2 people')).toBeTruthy();
 });
+
+it('moves the focus to the search when nobody chosen can be saved', async () => {
+  show();
+  vi.mocked(groupAction).mockResolvedValue({
+    ok: false,
+    kind: missing,
+    paths: items.map((_, i) => `body.ids.${i}`),
+  });
+  await selectAll();
+  await click(save);
+  fill(/Group name/, 'Morning');
+  await click('Save');
+  await screen.findByRole(alertRole);
+  await click(remove);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Search people')));
+});

@@ -106,6 +106,22 @@ it.each([false, true])('offers Next only if a team follows the divisions (%s)', 
   }
 });
 
+it('tells synced teams with the same name and place apart', async () => {
+  const pair = [team('Sales'), team('Sales')].map((one, i) => ({
+    ...one,
+    id: `${i + 1}`.repeat(8) + '-0000-4000-8000-000000000000',
+  }));
+  serve([], [...pair, team('West')]);
+  const teams = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const { options } = await teams.loadPage({ ...request(), page: 1 });
+  expect(options.map(({ label }) => label)).toEqual([
+    'Sales (11111111)',
+    'Sales (22222222)',
+    'West',
+  ]);
+  expect(teams.found(pair[0]!.id)?.name).toBe('Sales (11111111)');
+});
+
 describe('groups and teams page by page', () => {
   const names = namesBefore(targetName, 100);
 

@@ -182,7 +182,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
   expect((await screen.findByText('North / Sales')).parentElement?.textContent).toContain('79%');
   expect(screen.getByText('South / Sales').parentElement?.textContent).toContain('25%');
   expect(screen.getByText('Started the course')).toBeTruthy();
-  expect(screen.getByText('6 have not opened it')).toBeTruthy();
+  expect(screen.getByText('6 active people have not opened it')).toBeTruthy();
   expect(screen.queryByText(person.name)).toBeNull();
   await press(button(remind));
   await focus(await screen.findByText('Reminder sent.'));

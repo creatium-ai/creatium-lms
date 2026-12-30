@@ -32,7 +32,7 @@ test('choose people, save a group and see only totals', async ({ page, signInAs 
   await expect(page.getByText('Notification sent.')).toBeVisible();
   await page.locator('summary').filter({ hasText: title }).click();
   await button('How it went').click();
-  await expect(page.getByText('1 has not opened it')).toBeVisible();
+  await expect(page.getByText('1 active person has not opened it')).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);

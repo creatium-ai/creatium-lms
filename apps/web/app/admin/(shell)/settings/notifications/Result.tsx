@@ -66,7 +66,7 @@ function Reminder(props: ReportProps) {
     <>
       <S.Reminder>
         <span>
-          {count} {count === 1 ? 'has' : 'have'} not opened it
+          {count} active {count === 1 ? 'person has' : 'people have'} not opened it
         </span>
         {sent ? (
           <span role="status" tabIndex={-1} ref={status}>
