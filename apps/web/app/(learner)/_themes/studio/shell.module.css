@@ -13,6 +13,7 @@
   --edge: rgb(255 255 255 / 50%);
   --gap: 10px;
   --tabs: 54px;
+  --course-width: 720px;
   /* The colours of the photo from top to bottom, for as long as it takes to load. */
   --room: linear-gradient(
     rgb(112 103 97),

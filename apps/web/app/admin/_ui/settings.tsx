@@ -3,7 +3,6 @@
 import { ChevronLeftIcon, ChevronRightIcon, PageHeader, SegmentedTabs } from '@open-lms/maker-ui';
 import { Suspense, use, type JSX, type ReactNode } from 'react';
 import { SETTINGS_TABS, tabsWith, type SettingsTabKey } from '../_menu/settings-tabs';
-import { AdminIcon } from './AdminIcon';
 import { Fact, ShellLink } from './parts';
 import * as S from './settings-styles';
 import { useShellMenu } from './shell-menu';
@@ -104,14 +103,11 @@ export function SettingsRows({
   const pages = useTabPages(tab, desktopApp);
   return (
     <S.Rows component="ul">
-      {pages.map(({ key, label, rowLabel, path, icon }) => {
+      {pages.map(({ key, label, rowLabel, path }) => {
         const state = states[key];
         return (
           <li key={key}>
             <S.RowLink href={path}>
-              <S.RowTile>
-                <AdminIcon name={icon} size={22} />
-              </S.RowTile>
               <S.RowWords>
                 <S.RowName>{rowLabel ?? label}</S.RowName>
                 {state ? (

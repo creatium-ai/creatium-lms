@@ -27,7 +27,8 @@ import * as schema from '../../schema.js';
 import { attachVideo } from '../attach.js';
 import { findAttachedItem } from '../attached.js';
 import { captionsFor, listCaptions, removeCaptions, saveCaptions } from '../captions.js';
-import { grantPlayback, mediaFor, previewFor } from '../playback.js';
+import { grantPlayback, mediaFor } from '../playback.js';
+import { previewFor } from '../preview.js';
 import { claimVideoGarbage, forgetVideos } from '../sweep.js';
 import { claimCompletion, startVideoUpload } from '../uploads.js';
 

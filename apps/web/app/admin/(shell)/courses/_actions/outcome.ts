@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import { WAS_PUBLISHED } from '../../../../_api/course-modules';
 import type { SeenForm } from '../_form/seen-form';
 
 /** Why an action did not happen, in the few words the screens have for it. */
@@ -80,6 +81,10 @@ export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: OfOneSc
       return { kind: 'failed', requestId: null };
   }
 }
+
+/** The page said that the course is a draft, and somebody has published it since. */
+export const isPublishedMeanwhile = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' && (failure.paths?.includes(WAS_PUBLISHED) ?? false);
 
 export function expiredChoice(answer: ApiFailure): boolean {
   return answer.kind === 'invalid' && answer.paths.some((path) => path.endsWith('.choiceId'));

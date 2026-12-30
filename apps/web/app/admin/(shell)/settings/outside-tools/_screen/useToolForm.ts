@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { newId } from '../../../../../_ui/new-id';
 import type { Changes } from '../../sign-in/_screen/useChanges';
-import { addToolAction, changeToolAction } from '../_actions/actions';
+import { addToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
 import { REGISTER_AGAIN } from '../_copy/form';
 import { reasonText } from '../_copy/reasons';
@@ -12,12 +12,19 @@ import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_stat
 import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
 import { useSeenTool } from './useSeenTool';
+import type { LtiToolChange } from '@open-lms/contracts';
+import type { Theirs } from '../../../../_form/save-seen';
 import type { Refused } from '../_actions/outcome';
+import type { Saved } from './save-change';
+
+type Answered = Omit<Saved, 'result'> & { result: AddResult | ChangeResult | null };
 
 interface FormState {
   wrong: readonly ToolField[];
   /** A problem that is not about one field. */
   problem: string | null;
+  /** What someone else saved first. Null: it could not be read. */
+  theirs?: Theirs | null;
 }
 const isEmpty = (body: object): boolean => Object.keys(body).length === 0;
 const CLEAN: FormState = { wrong: [], problem: null };
@@ -56,6 +63,7 @@ interface Heard {
   setState: (state: FormState) => void;
   onMoved: (tool: OutsideTool, isOtherKey: boolean) => void;
   onRefused: (refused: Refused) => void;
+  onMeanwhile: () => void;
 }
 
 /** What the form does with each answer. */
@@ -75,6 +83,8 @@ function answersOf(on: Heard) {
       on.setState({ wrong: result.fields, problem: null });
     } else if (result.kind === 'refused') {
       on.onRefused(result);
+    } else if (result.kind === 'meanwhile') {
+      on.onMeanwhile();
     }
   };
 }
@@ -82,9 +92,9 @@ function answersOf(on: Heard) {
 /** The tool the form changes: the given one, or one that an earlier try to add had made. */
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
-  const [addKey, setAddKey] = useState(newId);
-  const there = tool ?? met;
   const seen = useSeenTool(tool, met);
+  const there = seen.tool;
+  const [addKey, setAddKey] = useState(newId);
   const refusalText = (refused: Refused, values: ToolValues) => {
     if (!there && refused.reason === 'gone') {
       setAddKey(newId());
@@ -95,6 +105,45 @@ function useThere(tool: OutsideTool | null) {
   };
   return { there, seen, meet, addKey, refusalText };
 }
+
+interface Sent {
+  body: unknown;
+  values: ToolValues;
+  there: OutsideTool | null;
+  seen: ReturnType<typeof useSeenTool>;
+  addKey: string;
+}
+
+/** Adds the tool, or saves the change of it. */
+async function sendTool({ body, values, there, seen, addKey }: Sent): Promise<Answered> {
+  if (there) {
+    return seen.save(there.id, body as LtiToolChange, values);
+  }
+  const added = { ...(body as object), addKey };
+  return { result: await addToolAction(added), values };
+}
+
+interface Submitting {
+  seen: Sent['seen'];
+  values: ToolValues;
+  setState: (state: FormState) => void;
+  onChanged: () => void;
+  send: (body: unknown) => Promise<void>;
+}
+
+/** Sends what there is to send, or names the fields that are wrong. */
+const submitterOf =
+  ({ seen, values, setState, onChanged, send }: Submitting) =>
+  (event: FormEvent): void => {
+    event.preventDefault();
+    const checked = seen.check(values);
+    setState(checked.ok ? CLEAN : { wrong: checked.fields, problem: null });
+    if (checked.ok && isEmpty(checked.body)) {
+      onChanged();
+    } else if (checked.ok) {
+      void send(checked.body);
+    }
+  };
 
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
@@ -110,29 +159,23 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     setValues(moved.values);
     setState({ wrong: [], problem: moved.problem });
   };
-  const onRefused = (refused: Refused) => {
-    setState({ wrong: [], problem: refusalText(refused, values) });
-  };
-  const hear = answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused });
   const send = async (body: unknown): Promise<void> => {
-    hear(
-      await changes.run<AddResult | ChangeResult>(() =>
-        there
-          ? changeToolAction(there.id, body, seen.allowedBefore(values))
-          : addToolAction({ ...(body as object), addKey }),
-      ),
-    );
-  };
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
-    const checked = seen.check(values);
-    setState(checked.ok ? CLEAN : { wrong: checked.fields, problem: null });
-    if (checked.ok && isEmpty(checked.body)) {
-      onChanged();
-    } else if (checked.ok) {
-      void send(checked.body);
+    let saved: Answered = { result: null, values };
+    const result = await changes.run(async () => {
+      saved = await sendTool({ body, values, there, seen, addKey });
+      return saved.result as AddResult | ChangeResult;
+    });
+    const { values: sent, theirs, now } = saved;
+    // Only then, so that nothing typed while it was on its way is taken back.
+    if (now) {
+      setValues(sent);
     }
+    const onRefused = (refused: Refused) =>
+      setState({ wrong: [], problem: refusalText(refused, sent) });
+    const onMeanwhile = () => setState({ ...CLEAN, theirs });
+    answersOf({ changes, onChanged, setAdded, setState, onMoved, onRefused, onMeanwhile })(result);
   };
+  const submit = submitterOf({ seen, values, setState, onChanged, send });
   const set = (change: Partial<ToolValues>) => setValues((now) => ({ ...now, ...change }));
   return { values, set, idOf: (field) => `${base}-${field}`, ...state, submit, added, tool: there };
 }

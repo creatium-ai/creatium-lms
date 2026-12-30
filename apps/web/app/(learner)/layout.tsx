@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { companyFrame, companyPictures } from '../_brand/company-frame';
+import { PhoneCode } from '../_phone/Code';
+import { phoneHome } from '../_phone/home';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
 import { forLms } from '../_lms/page-param';
@@ -16,6 +18,7 @@ import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
+import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
@@ -89,6 +92,24 @@ const Unseen = ({
   </>
 );
 
+async function Phone() {
+  const address = await phoneHome();
+  return (
+    address && (
+      <BarPhone>
+        <PhoneCode address={address} />
+      </BarPhone>
+    )
+  );
+}
+
+/** It comes when its address is known, and holds up nothing else. */
+const PHONE = (
+  <Suspense fallback={null}>
+    <Phone />
+  </Suspense>
+);
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
   const { decision, account, brand: view, theme, coach } = await loadFrame();
@@ -120,6 +141,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         look={view.look}
         background={background}
         coach={coach}
+        phone={PHONE}
       >
         <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>

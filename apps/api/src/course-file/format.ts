@@ -13,11 +13,11 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
-  Title,
+  NewTitle,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
+import { MAX_COURSE_JSON } from './limits.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -30,8 +30,9 @@ const FORMAT = 'creatium-lms-course';
 const WRAPPED_SCORM_VERSION = 2;
 const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
+export const ORDER_VERSION = 5;
 /** The newest that is read here. */
-export const NEWEST_VERSION = FILE_LESSON_VERSION;
+export const NEWEST_VERSION = ORDER_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -50,8 +51,12 @@ const Scorm = z.strictObject({
   package: PackageFolder,
   /** Which lesson of the package it is, as its manifest has it: a package can have several. */
   launch: z.string().min(1),
-  /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
-  identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
+  prerequisites: z.literal(true).optional(),
+  /**
+   * Its item in the manifest: two lessons can have one address. Without it, their order says it.
+   * Rules need it whole, however long. `check-course.ts` holds the others to `MAX_IDENTIFIER`.
+   */
+  identifier: z.string().min(1).max(MAX_COURSE_JSON).optional(),
 });
 const ItemScorm = Scorm.extend({ page: PageFile.optional() });
 const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
@@ -113,11 +118,11 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
   content.kind === 'tool';
 
 const Lesson = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
 });
-const Module = z.strictObject({ title: Title, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
+const Module = z.strictObject({ title: NewTitle, lessons: z.array(Lesson).max(MAX_MODULE_ITEMS) });
 const Modules = z
   .array(Module)
   .max(MAX_COURSE_MODULES)
@@ -137,7 +142,7 @@ export const CourseFile = z
   .strictObject({
     format: z.literal(FORMAT),
     version: z.int().min(1).max(NEWEST_VERSION),
-    title: Title,
+    title: NewTitle,
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
     category: Category.nullable(),
@@ -158,8 +163,14 @@ export type CourseFile = z.infer<typeof CourseFile>;
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
 
+const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
+  content?.kind === 'scorm' && content.prerequisites === true;
+
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
+  if (hasOrder(content)) {
+    return ORDER_VERSION;
+  }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
   }
@@ -170,10 +181,11 @@ function versionOf(content: ItemContentInFile): number {
 }
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
-export function headerOf(modules: CourseFile['modules']) {
+export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
   const versions = lessons.map(({ content }) => versionOf(content));
-  return { ...HEADER, version: Math.max(HEADER.version, ...versions) };
+  const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
+  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
 }
 
 /** Whether it says it is a course file, of whichever version. */

@@ -14,6 +14,7 @@ import {
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
 import { libraryContent } from './library.ts';
+import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 import { withPackages } from './packages-played.ts';
@@ -272,7 +273,7 @@ export function saveModules(
     return failure('modules_changed');
   }
   if (read.data.wasPublished === false && course.published) {
-    return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
+    return publishedMeanwhile();
   }
   const refused = contentRefusal(token, now, read.data.modules);
   if (refused) {

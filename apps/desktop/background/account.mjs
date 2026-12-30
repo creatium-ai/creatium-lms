@@ -2,6 +2,8 @@ import { pageOf } from '../chrome/page.mjs';
 import { URL } from 'node:url';
 import { needsMembership } from './company.mjs';
 
+const AUTH_COOKIE = 'lms_refresh_token';
+
 export function pauseUnverified(data) {
   if (!needsMembership(data)) {
     return;
@@ -87,6 +89,13 @@ function belongs(cookie, hostname) {
   return cookie.domain?.replace(/^\./, '') === hostname && cookie.path === '/';
 }
 
+/** The sign-in itself, also while the first course check has not worked yet. */
+export async function hasSession(site) {
+  const url = site.data.address;
+  const cookies = await site.session.cookies.get({ url, name: AUTH_COOKIE }).catch(() => []);
+  return cookies.length > 0;
+}
+
 function refreshPanels(site) {
   site.today?.webContents.send('refresh-today');
   site.refreshReminders?.();
@@ -110,7 +119,7 @@ export function watchAccount(site) {
     if (!belongs(cookie, hostname)) {
       return;
     }
-    const auth = cookie.name === 'lms_refresh_token';
+    const auth = cookie.name === AUTH_COOKIE;
     const company = cookie.name === 'lms_company';
     if (company) {
       companyChanged(site, removed ? null : cookie.value);

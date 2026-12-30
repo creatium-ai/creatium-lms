@@ -100,6 +100,22 @@ describe('a new course that an earlier try made, with other words in the form by
     expect(updateCourse).not.toHaveBeenCalled();
   });
 
+  it('accepts the confirmed live picture retry only if its saved details still match', async () => {
+    there(made({ published: true }));
+    expect(await addCourse(FIRST, KEY, [FIRST], true, true)).toEqual({
+      kind: 'saved',
+      id: COURSE_ID,
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+
+    there(made({ published: true, title: 'Colleague title' }));
+    expect(await addCourse(FIRST, KEY, [FIRST], true, true)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { published: true, initial: { title: 'Colleague title' } },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
   it('returns an unseen uploaded cover for review before replacing it with a stock photo', async () => {
     const coverVersion = crypto.randomUUID();
     there(made({ coverPhoto: null, coverVersion }));

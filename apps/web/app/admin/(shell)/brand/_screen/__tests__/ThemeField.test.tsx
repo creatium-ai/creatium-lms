@@ -74,11 +74,20 @@ it.each([
 it.each(['Paper', 'Atlas'])('puts photos in %s in the light learners see them in', (name) => {
   renderInTheme(field(vi.fn(), '#7A1F2B'));
   const tile = screen.getByRole('radio', { name }).closest('label');
-  const light = tile?.querySelectorAll('filter feBlend') ?? [];
+  const light = tile?.querySelectorAll('filter feComponentTransfer') ?? [];
   expect(light).toHaveLength(1);
   // The same steps as on the learner pages.
   const { container } = render(<CoverLight look={{ ...STANDARD_LOOK, mainColor: '#7A1F2B' }} />);
   expect(light[0]?.parentElement?.innerHTML).toBe(container.querySelector('filter')?.innerHTML);
+});
+
+it('gives people in photos the same clothes in every brand', () => {
+  const [red, blue] = ['#C8102E', '#1D4ED8'].map((mainColor) => {
+    const { container } = render(<CoverLight look={{ ...STANDARD_LOOK, mainColor }} />);
+    return container.querySelector('filter')?.innerHTML;
+  });
+  expect(red).toBeTruthy();
+  expect(red).toBe(blue);
 });
 
 it('leaves the pictures alone in the standard look', () => {

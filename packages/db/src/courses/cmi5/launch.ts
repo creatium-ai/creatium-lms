@@ -77,8 +77,11 @@ export async function openCmi5Launch<O extends Cmi5Opening>(
   const { attemptId, organisationId, userId } = launch;
   const before = await begun(tx, attemptId);
   const chosen = before?.package ?? (await newestPackage(tx, launch));
+  if (chosen.courseId !== launch.courseId) {
+    throw new Error('the cmi5 package is not owned by the launched course');
+  }
   const course = await findCmi5CourseToLaunch(tx, chosen.id);
-  const opening = await open({ ...chosen, course }, before?.record);
+  const opening = await open({ ...chosen, courseId: launch.courseId, course }, before?.record);
   const { registrationId, record } = opening;
   await tx
     .insert(cmi5Registrations)

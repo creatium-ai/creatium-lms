@@ -12,6 +12,8 @@ const OURS = [
   'organisationId',
   'courseId',
   'itemId',
+  'libraryItemId',
+  'libraryKind',
   'version',
   'fileCount',
   'totalBytes',
@@ -23,7 +25,13 @@ const isOurs = (name: string): boolean => (OURS as readonly string[]).includes(n
 
 /** What one lesson keeps of the manifest of its package, as JSON: on the way in and out the same. */
 export const keptBytes = (row: object): number =>
-  jsonBytes(Object.fromEntries(Object.entries(row).filter(([name]) => !isOurs(name))));
+  jsonBytes(
+    Object.fromEntries(
+      Object.entries(row).filter(
+        ([name, value]) => !isOurs(name) && (name !== 'lessonOrder' || value !== null),
+      ),
+    ),
+  );
 
 /** The room for what the lessons of all packages keep. Each lesson is stored with all of its own. */
 export class Room {
