@@ -11,13 +11,15 @@ export function useCursorPages<T>(
   optionOf: (item: T) => SelectOption,
 ): (request: RemotePageRequest) => Promise<RemotePage> {
   const cursors = useRef(new Map<string, string | null>());
-  return async ({ query, page }) => {
+  return async ({ query, page, signal }) => {
     const after = page === 1 ? null : (cursors.current.get(`${page}:${query}`) ?? null);
     const found = await find(query, after);
     if (found.kind === 'failed') {
       throw new Error('search failed');
     }
-    cursors.current.set(`${page + 1}:${query}`, found.next);
+    if (!signal.aborted) {
+      cursors.current.set(`${page + 1}:${query}`, found.next);
+    }
     return { options: found.items.map(optionOf), hasMore: found.next !== null };
   };
 }
