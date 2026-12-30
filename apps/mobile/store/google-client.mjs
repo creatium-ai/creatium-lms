@@ -59,7 +59,9 @@ export async function connect({ key, appId, at = GOOGLE, now = Math.floor(Date.n
     grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion: signedRequest(key, now),
   });
-  const { access_token: token } = await answerOf(await globalThis.fetch(at.token, { method: 'POST', body }));
+  const { access_token: token } = await answerOf(
+    await globalThis.fetch(at.token, { method: 'POST', body }),
+  );
   const app = `androidpublisher/v3/applications/${encodeURIComponent(appId)}/edits`;
   const send = async (url, method, content, type) =>
     answerOf(
