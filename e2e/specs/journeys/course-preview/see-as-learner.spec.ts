@@ -85,10 +85,17 @@ test('an author goes through the lessons of a draft, and nothing is saved', asyn
     await expect.poll(() => learner.position()).toBeGreaterThan(1.5);
   });
 
-  await test.step('a package says that it does not play here', async () => {
+  await test.step('a package plays, and says that nothing of it is saved', async () => {
     await learner.link(`Skip to ${DIVIDED.lab}`).click();
     await learner.button('Open it anyway').click();
-    await expect(learner.main.getByText(/^Packages can.t be played in the preview/)).toBeVisible();
+    await learner.start('Start the lesson');
+    await learner.inLesson('Finish the lesson').click();
+    await expect(learner.main.getByText(/^You have finished in the lesson\./)).toBeVisible();
+    await learner.button('Close the lesson').click();
+    await expect(
+      learner.main.getByText('The lesson is closed. This is a preview, so nothing was saved here.'),
+    ).toBeVisible();
+    await expect(learner.itemCompleted).toBeVisible();
   });
 
   await test.step('no attempt was started, and no progress was sent', async () => {

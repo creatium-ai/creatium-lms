@@ -381,6 +381,9 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/preview/items/:itemId/open': at(
     (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
   ),
+  'GET /courses/:courseId/preview/items/:itemId/page': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
+  ),
   'GET /courses/:courseId/preview/items/:itemId/video': at(
     (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
   ),
