@@ -15,7 +15,7 @@ const NOT_HERE: Readonly<Record<MyCourseKind, string | null>> = {
   page: null,
   video: null,
   scorm: null,
-  cmi5: 'cmi5 packages can’t be played in the preview yet.',
+  cmi5: null,
   file: 'Uploaded files can’t be opened in the preview yet.',
   lti: 'This lesson opens in another tool, which keeps its own records. The preview doesn’t open it.',
   coach: 'Learners talk to a coach here. The preview doesn’t start a session.',
