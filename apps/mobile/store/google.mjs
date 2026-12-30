@@ -35,14 +35,28 @@ function tracksOf(response) {
 
 const isOut = (track) => (track.releases ?? []).some(({ status }) => status !== DRAFT);
 
+/** Saving the text replaces the whole page of that language, so the company's video goes along. */
+async function videoOf(google, edit, language) {
+  const response = await google.json('GET', `${edit}/listings`);
+  const isNew =
+    response?.kind === 'androidpublisher#listingsListResponse' && !('listings' in response);
+  const listings = isNew ? [] : response?.listings;
+  if (!Array.isArray(listings)) {
+    throw new Error('Google Play returned an invalid list of store pages.');
+  }
+  return listings.find((one) => one?.language === language)?.video;
+}
+
 async function fillPage(google, edit, page) {
   const { language, title, short, full, email, website, pictures } = page;
   const listing = `${edit}/listings/${language}`;
+  const video = await videoOf(google, edit, language);
   await google.json('PUT', listing, {
     language,
     title,
     shortDescription: short,
     fullDescription: full,
+    ...(video && { video }),
   });
   await google.json('PATCH', `${edit}/details`, {
     ...(page.makeDefault === true && { defaultLanguage: language }),

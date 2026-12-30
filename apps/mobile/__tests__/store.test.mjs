@@ -28,7 +28,7 @@ const PAGE = {
 };
 
 /** Keep every request in memory, including sign-in. */
-async function pretend(t, { tracks = [], trackBody, refuse } = {}) {
+async function pretend(t, { tracks = [], trackBody, pages = { listings: [] }, refuse } = {}) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, { method, body, headers }) => {
     const { origin, pathname, search } = new URL(url);
@@ -43,6 +43,9 @@ async function pretend(t, { tracks = [], trackBody, refuse } = {}) {
     }
     if (path.endsWith('/tracks') && trackBody !== undefined) {
       return new globalThis.Response(trackBody);
+    }
+    if (path.endsWith('/listings')) {
+      return globalThis.Response.json(pages);
     }
     return globalThis.Response.json({ id: '7', tracks, versionCode: 29700001 });
   });
@@ -81,6 +84,7 @@ test('saves the build and the page as a draft that is not sent for review', asyn
     'POST /edits',
     'GET /edits/7/tracks',
     'POST /upload/edits/7/bundles?uploadType=media',
+    'GET /edits/7/listings',
     'PUT /edits/7/listings/en-US',
     'PATCH /edits/7/details',
     'DELETE /edits/7/listings/en-US/phoneScreenshots',
@@ -179,6 +183,32 @@ test('an omitted listing language leaves the app default alone', async (t) => {
   await draft(google, { page: readPage(folder) });
   assert.ok(made().includes('PUT /edits/7/listings/en-US'));
   assert.deepEqual(details(calls), { contactEmail: PAGE.email });
+});
+
+test('new words keep the video of that language', async (t) => {
+  const video = 'https://www.youtube.com/watch?v=harbor';
+  const listings = [
+    { language: 'de-DE', video: 'https://www.youtube.com/watch?v=hafen' },
+    { language: PAGE.language, title: 'Old name', video },
+  ];
+  const { google, calls } = await pretend(t, { pages: { listings } });
+  await draft(google, { page: PAGE });
+  const sent = JSON.parse(calls.find(({ call }) => call === 'PUT /edits/7/listings/en-US').body);
+  assert.equal(sent.video, video);
+  assert.equal(sent.title, PAGE.title);
+});
+
+test('an app without a store page has no video, and an odd answer stops the upload', async (t) => {
+  const kind = 'androidpublisher#listingsListResponse';
+  const fresh = await pretend(t, { pages: { kind } });
+  await draft(fresh.google, { page: PAGE });
+  const put = fresh.calls.find(({ call }) => call.startsWith('PUT /edits/7/listings/'));
+  assert.equal('video' in JSON.parse(put.body), false);
+  for (const pages of [{}, { kind, listings: null }]) {
+    const { google, made } = await pretend(t, { pages });
+    await assert.rejects(draft(google, { page: PAGE }), /invalid list of store pages/);
+    assert.ok(!made().some((call) => call.startsWith('PUT') || call.includes(':commit')));
+  }
 });
 
 test('the company can make the listing language the app default', async (t) => {
