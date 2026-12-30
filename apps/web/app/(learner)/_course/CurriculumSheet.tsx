@@ -26,7 +26,7 @@ export function CurriculumSheet({ value, progress, children }: CurriculumSheetPr
   const list = useId();
   const [open, setOpen] = useState(false);
   const parts = useLessonParts();
-  useCurrentInView(parts.sheet ? lessons : sheet, !parts.sheet || open);
+  useCurrentInView(parts.sheet ? lessons : sheet, parts.sheet ? open : undefined);
   const panel = (
     <Sheet ref={sheet} aria-labelledby={title} data-curriculum>
       <Head>
