@@ -77,7 +77,7 @@
 
 @media (width < 700px) {
   .head .tabs,
-  .all {
+  .courses .all {
     display: none;
   }
 

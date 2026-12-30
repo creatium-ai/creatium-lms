@@ -35,6 +35,22 @@ test.describe('the home on a phone', () => {
     await expect(learner.link('Data privacy basics')).toBeVisible();
   });
 
+  test('has no search for someone without courses', async ({ page, signInAs }) => {
+    await signInAs('new-learner');
+    await new LearnerPage(page).open('/learner');
+    await expect(page.getByText('You don’t have any courses yet.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Search courses' })).toBeHidden();
+  });
+
+  test('says how a course is doing to a screen reader too', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open('/learner');
+    const state = learner.main.getByRole('listitem').getByText('In progress').first();
+    await expect(state).not.toHaveCSS('display', 'none');
+    await expect(state).toHaveCSS('width', '1px');
+  });
+
   for (const { button, shown, ...look } of BRANDS) {
     test(`takes the colors an admin picked: ${look.mainColor}`, async ({
       page,
