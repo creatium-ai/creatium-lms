@@ -4,12 +4,14 @@ import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { isPackageKind, type PackageKind } from '../courses/copy/contents.js';
 import { placeLessons } from '../courses/modules/lessons.js';
 import { holdForItems } from '../courses/modules/publish.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { copyPackageFiles } from '../courses/package-files.js';
 import { currentPackage } from '../courses/scorm/order.js';
 import {
   cmi5Packages,
   courseItems,
   courseModules,
+  courses,
   libraryItems,
   scormPackages,
 } from '../schema.js';
@@ -67,6 +69,14 @@ async function alreadyHasOrder(
   const [found] = await tx
     .select({ id: courseItems.id })
     .from(courseItems)
+    .innerJoin(
+      courses,
+      and(
+        eq(courses.id, courseItems.courseId),
+        eq(courses.organisationId, courseItems.organisationId),
+        notDeleted,
+      ),
+    )
     .innerJoin(scormPackages, currentPackage)
     // An invalid module still gets the normal placement refusal.
     .innerJoin(

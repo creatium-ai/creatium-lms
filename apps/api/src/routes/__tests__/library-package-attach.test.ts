@@ -304,6 +304,27 @@ it('refuses an ordered package already in this course without changing it', asyn
   ).toEqual([{ revision }]);
 });
 
+it('does not expose the ordered attachment of a deleted course', async () => {
+  const { db, org, author } = fixture;
+  const source = await seedPackage(org, 'scorm', true);
+  const destination = await target(org);
+  const attach = await sender(org);
+  const body = bodyFor(source.libraryItemId);
+  expect((await attach(destination, body)).status).toBe(200);
+  expect((await author.call('delete', `/courses/${destination.courseId}`)).status).toBe(200);
+
+  const { auditEvents, courses, scormPackages } = schema;
+  const auditCount = () => db.$count(auditEvents, eq(auditEvents.targetId, destination.courseId));
+  const before = await auditCount();
+  const [course] = await db.select().from(courses).where(eq(courses.id, destination.courseId));
+  expect(course.deletedAt).not.toBeNull();
+  const refused = await attach(destination, { ...body, revision: course.modulesRevision });
+  expect(refused.status).toBe(404);
+  expect(ErrorBody.parse(refused.body).error.code).toBe('not_found');
+  expect(await auditCount()).toBe(before);
+  expect(await db.$count(scormPackages, eq(scormPackages.courseId, destination.courseId))).toBe(2);
+});
+
 it.skipIf(!POSTGRES_URL)(
   'checks an ordered attachment again after its concurrent predecessor',
   async () => {
