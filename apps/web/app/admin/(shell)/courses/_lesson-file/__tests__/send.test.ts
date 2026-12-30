@@ -45,10 +45,26 @@ describe('one file on its way', () => {
       { code: 'validation_failed' },
     ],
     [
+      'a retry key that cannot be used',
+      answered(400, refusal('validation_failed', { paths: ['query.key'] })),
+      { code: 'validation_failed' },
+    ],
+    [
       'an upload that stopped arriving',
       answered(400, refusal('validation_failed')),
       { code: 'interrupted' },
     ],
+    [
+      'an earlier upload still in progress',
+      answered(409, refusal('conflict', { paths: ['upload_in_progress'] })),
+      { code: 'upload_in_progress' },
+    ],
+    [
+      'a selection that needs a new upload',
+      answered(409, refusal('conflict', { paths: ['upload_selection_changed'] })),
+      { code: 'upload_selection_changed' },
+    ],
+    ['an unclassified conflict', answered(409, refusal('conflict')), { code: 'conflict' }],
     ['a proxy that stopped it', answered(413, null), { code: 'over_limit' }],
     ['an answer it cannot read', answered(201, { fileId: 1 }), { code: 'unexpected' }],
     ['no answer', { kind: 'lost' }, { code: 'unreachable' }],

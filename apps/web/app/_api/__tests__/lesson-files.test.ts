@@ -81,6 +81,26 @@ describe('passing the file of a lesson on to the API', () => {
     });
   });
 
+  it('forwards a validated upload key while preserving the file stream', async () => {
+    const key = '3f16f604-1ba6-4843-83f8-cb10c759f228';
+    const file = upload(CHUNK, '?fileName=Safety+%26+training.pdf&key=' + key);
+    const { seen, context } = await api(file.given);
+    expect(await forwardLessonFile(file.request, context)).toMatchObject({ ok: true });
+    expect(seen.url).toBe('/lesson-files?fileName=Safety+%26+training.pdf&key=' + key);
+    expect(seen.bytes).toBe(CHUNK);
+  });
+
+  it('refuses an invalid upload key before sending any bytes', async () => {
+    const file = upload(CHUNK, '?fileName=Safety.pdf&key=not-a-uuid');
+    const { seen, context } = await api(file.given);
+    expect(await forwardLessonFile(file.request, context)).toMatchObject({
+      ok: false,
+      failure: { code: 'validation_failed', status: 400, paths: ['query.key'] },
+    });
+    expect(seen.url).toBe('');
+    expect(seen.bytes).toBe(0);
+  });
+
   it('gives the code of a refusal, and none of its text', async () => {
     const file = upload(CHUNK);
     const error = { code: 'unsupported_file', message: 'SECRET', requestId: 'req-7' };

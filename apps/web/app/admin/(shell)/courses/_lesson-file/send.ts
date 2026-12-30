@@ -9,10 +9,21 @@ export type SendFile = (
   file: File,
   onSent: (bytes: number) => void,
   signal: AbortSignal,
+  key?: string,
 ) => Promise<FileEnd>;
 
 const TOO_LARGE = 413;
-const NAME = 'query.fileName';
+const FORM_FIELDS = new Set(['query.fileName', 'query.key']);
+const REPLAY_REASONS = new Set(['upload_in_progress', 'upload_selection_changed']);
+
+function refusalCode(status: number, code: string, paths?: string[]): string {
+  if (status === 409 && code === 'conflict') {
+    return paths?.find((path) => REPLAY_REASONS.has(path)) ?? code;
+  }
+  // The API also uses validation_failed when a file stops arriving.
+  const isCut = code === 'validation_failed' && !paths?.some((path) => FORM_FIELDS.has(path));
+  return isCut ? 'interrupted' : code;
+}
 
 function endOf({ good, status, json }: Extract<PutEnd, { kind: 'answered' }>): FileEnd {
   if (good) {
@@ -22,16 +33,15 @@ function endOf({ good, status, json }: Extract<PutEnd, { kind: 'answered' }>): F
   const refusal = UploadRefusal.safeParse(json);
   if (refusal.success) {
     const { code, limit, paths } = refusal.data.error;
-    // The API says it of a name it does not take, and also of a file that stopped arriving.
-    const isCut = code === 'validation_failed' && !paths?.includes(NAME);
-    return { ok: false, code: isCut ? 'interrupted' : code, limit };
+    return { ok: false, code: refusalCode(status, code, paths), limit };
   }
   return { ok: false, code: status === TOO_LARGE ? 'over_limit' : 'unexpected' };
 }
 
 /** Sends a file in one go. The answer comes once the LMS knows what it is and has kept it. */
-export const sendFile: SendFile = async (file, onSent, signal) => {
-  const url = `/admin-api/lesson-files?${new URLSearchParams({ fileName: file.name }).toString()}`;
+export const sendFile: SendFile = async (file, onSent, signal, key) => {
+  const query = new URLSearchParams({ fileName: file.name, ...(key ? { key } : {}) });
+  const url = `/admin-api/lesson-files?${query}`;
   const what = { url, method: 'POST', type: 'application/octet-stream', bytes: file } as const;
   const end = await putFile(what, onSent, signal);
   if (end.kind === 'answered') {
