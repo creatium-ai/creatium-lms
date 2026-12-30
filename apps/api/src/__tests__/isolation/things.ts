@@ -21,6 +21,8 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  notification: string;
+  scheduled: string;
   iconVersion: string;
   lead: string;
   leadEmail: string;
@@ -104,6 +106,9 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
+      .notificationId as string,
+    scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     leadEmail: email as string,
@@ -294,6 +299,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   const bytes = Buffer.from('theirs');
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
+  await db.update(schema.creatiumKeys).set({ lastFour: 'them' }).where(own(schema.creatiumKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));

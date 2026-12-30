@@ -77,7 +77,7 @@ it('saves a lesson that is written in a course with its page', async () => {
   await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
   await press(W.done);
   await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
-  await press(C.save);
+  await userEvent.click(await screen.findByRole('button', { name: C.save }));
   const [, body] = vi.mocked(saveModulesAction).mock.calls[0] ?? [];
   expect((body as SaveModulesBody).modules[0]?.items.at(-1)).toMatchObject({
     title: 'Before the call',
@@ -131,6 +131,60 @@ describe('a page of a course that is a draft', () => {
     expect(screen.getByRole('button', { name: E.itemActions('Before the call') })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
     expect(readKeptEdit(OWNER, COURSE_ID)?.draft[0]?.items.at(-1)?.title).toBe('Before the call');
+    // It is over a list that can be long.
+    expect(document.activeElement).toBe(screen.getByRole('alert'));
+  });
+
+  it('takes no other words while it is saved, as it may be called after them', async () => {
+    let save = () => {};
+    vi.mocked(saveModulesAction).mockImplementation(async (_, body) => {
+      await new Promise<void>((resolve) => (save = resolve));
+      return { kind: 'modules', modules: savedModules(body as SaveModulesBody) };
+    });
+    await openWriter(false);
+    const words = screen.getByRole('textbox', { name: W.body });
+    await userEvent.type(screen.getByRole('textbox', { name: W.title }), 'Before the call');
+    expect(words.getAttribute('contenteditable')).toBe('true');
+    await press(W.done);
+    await waitFor(() => expect(saveModulesAction).toHaveBeenCalledOnce());
+    expect(words.getAttribute('contenteditable')).toBe('false');
+    save();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+  });
+
+  it('is saved under a name that can be stored when a tab was pasted into it', async () => {
+    await openWriter(false);
+    await userEvent.click(screen.getByRole('textbox', { name: W.title }));
+    await userEvent.paste('Unit 1\tSafety');
+    await press(W.done);
+    await waitFor(() => expect(saveModulesAction).toHaveBeenCalledOnce());
+    expect(lastSent()).toMatchObject({ title: 'Unit 1 Safety' });
+  });
+
+  it('says that "Done" saves the course, until the course has the page', async () => {
+    await openWriter(false);
+    const writer = within(screen.getByRole('dialog', { name: W.screen }));
+    await press(W.plus);
+    await userEvent.click(screen.getByRole('option', { name: W.line }));
+    await waitFor(() => expect(writer.getByText('“Done” saves the whole course')).toBeTruthy(), {
+      timeout: 5000,
+    });
+  });
+
+  it('saves nothing else once the course has the page', async () => {
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: PAGE, revision: 1, doc: { type: 'doc', content: [] } },
+    });
+    await write();
+    await waitFor(() => expect(readKeptEdit(OWNER, COURSE_ID)).toBeNull());
+    await press(E.newModule);
+    await press(E.itemActions('Before the call'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: E.change }));
+    await screen.findByRole('textbox', { name: W.body });
+    await press(W.done);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: W.screen })).toBeNull());
+    expect(saveModulesAction).toHaveBeenCalledOnce();
   });
 
   it('is not saved by itself in a course that learners have', async () => {

@@ -6,9 +6,25 @@ import { reloadPage } from '../../../../_lms/leave';
 import { AccessCards } from './AccessCards';
 import { Access } from './AccessCards.styles';
 import { consequence } from './consequence';
+import { DraftsCard } from './DraftsCard';
 import { GroupsCard } from './GroupsCard';
-import { isOn, labelOf, usePreferences } from './preferences';
+import { askedName, isOn, usePreferences } from './preferences';
 import { ServerOff } from './ServerOff';
+
+function Failed({ error }: { error: string }) {
+  return (
+    <Notice
+      tone="warning"
+      action={
+        <Button size="sm" variant="secondary" onClick={reloadPage}>
+          Reload
+        </Button>
+      }
+    >
+      <span role="alert">{error}</span>
+    </Notice>
+  );
+}
 
 export function Controls({ settings }: { settings: McpSettings }) {
   const state = usePreferences(settings);
@@ -16,22 +32,12 @@ export function Controls({ settings }: { settings: McpSettings }) {
   const verb = asked && isOn(current, asked) ? 'Turn off' : 'Turn on';
   return (
     <>
-      {error ? (
-        <Notice
-          tone="warning"
-          action={
-            <Button size="sm" variant="secondary" onClick={reloadPage}>
-              Reload
-            </Button>
-          }
-        >
-          <span role="alert">{error}</span>
-        </Notice>
-      ) : null}
+      {error ? <Failed error={error} /> : null}
       {current.serverEnabled ? (
         <Access>
           <AccessCards {...state} />
           <GroupsCard {...state} />
+          <DraftsCard {...state} />
         </Access>
       ) : (
         <ServerOff />
@@ -40,7 +46,7 @@ export function Controls({ settings }: { settings: McpSettings }) {
         <ConfirmDialog
           open
           loading={busy}
-          title={verb + ' ' + (asked === 'enabled' ? 'assistants' : labelOf(asked)) + '?'}
+          title={verb + ' ' + askedName(asked) + '?'}
           message={consequence(asked, current)}
           confirmLabel={verb}
           onClose={() => setAsked(null)}

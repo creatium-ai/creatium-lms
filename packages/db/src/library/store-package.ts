@@ -17,7 +17,7 @@ interface SharedUpload {
 
 type ScormEntry = Pick<
   typeof scormPackages.$inferInsert,
-  'title' | 'scormVersion' | 'launchHref' | 'settings' | 'warnings'
+  'title' | 'scormVersion' | 'launchHref' | 'settings' | 'lessonOrder' | 'warnings'
 >;
 type Cmi5Entry = Pick<typeof cmi5Packages.$inferInsert, 'title' | 'structure' | 'warnings'>;
 export type LibraryUpload = SharedUpload &

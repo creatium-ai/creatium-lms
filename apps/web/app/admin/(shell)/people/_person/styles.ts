@@ -145,6 +145,26 @@ export const SwitchNote = styled('span')(({ theme }) => ({
   overflowWrap: WRAP,
 }));
 
+/** Short facts under their names, for the narrow card. */
+export const OwnFacts = styled('dl')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.sm,
+  margin: `0 0 ${theme.maker.space.xxs}px`,
+  minWidth: 0,
+  '& > div': { minWidth: 0 },
+  '& dt': {
+    ...theme.typography.caption,
+    color: theme.maker.text.secondary,
+    overflowWrap: WRAP,
+  },
+  '& dd': {
+    ...theme.typography.label,
+    margin: 0,
+    color: theme.maker.text.primary,
+    overflowWrap: WRAP,
+  },
+}));
+
 export const Title = styled('span')({ overflowWrap: WRAP });
 
 /** A change that is seldom made: its words alone, in the brown of what cannot be taken lightly. */
