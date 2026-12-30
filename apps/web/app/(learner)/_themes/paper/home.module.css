@@ -97,6 +97,7 @@
   min-height: 260px;
 }
 
+.others,
 .skills {
   width: 100%;
   margin-top: 28px;
@@ -147,9 +148,10 @@
     width: min(100%, 480px);
   }
 
+  .others,
   .skills {
     width: min(100%, 1200px);
-    margin-top: 44px;
+    margin-top: 40px;
   }
 
   .skills h2 {
@@ -161,9 +163,15 @@
 /* The course on the left with the coach below it, the cards beside both. */
 @media (width >= 1080px) {
   .home {
-    --tall: clamp(440px, calc(100dvh - 200px), 570px);
+    /* The cards reach down until the room below them is the room above them. */
+    --tall: clamp(440px, calc(100dvh - 184px), 900px);
 
-    margin-top: 18px;
+    margin-top: 12px;
+  }
+
+  /* With a row of other courses below, these cards leave it room. */
+  .home:has(+ .others) {
+    --tall: clamp(380px, calc(100dvh - 564px), 480px);
   }
 
   .home[data-modules='on'] {
