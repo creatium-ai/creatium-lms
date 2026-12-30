@@ -63,7 +63,7 @@ function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX
         </KindBox>
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
-          <Facts>Opens after {lesson.opensAfter?.title}</Facts>
+          <Facts>{waitingFor(lesson.opensAfter)}</Facts>
         </Words>
       </Waiting>
     </li>
@@ -93,4 +93,11 @@ export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
       </Row>
     </li>
   );
+}
+
+function waitingFor(after: MyItem['opensAfter']) {
+  if (after?.alternatives?.length === 0) {
+    return after.condition;
+  }
+  return after?.condition ? 'Opens when ' + after.condition : 'Opens after ' + after?.title;
 }

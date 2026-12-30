@@ -115,6 +115,7 @@ export function Shell({
     <div
       className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
+      data-contained={frameClass === '' || undefined}
       data-company-look={hasCompanyLook(look) || undefined}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
