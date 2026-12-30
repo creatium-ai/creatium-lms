@@ -81,7 +81,8 @@ function packageOf({ title, content }: CourseItem): ItemLaunchResponse['scorm'] 
     return null;
   }
   const expiresAt = new Date(Date.now() + PREVIEW_MS).toISOString();
-  return { scormVersion: '1.2', playerUrl: previewAddress(title, 'scorm'), expiresAt };
+  const playerUrl = previewAddress(title, 'scorm');
+  return { scormVersion: '1.2', playerUrl, mayRecord: false, expiresAt };
 }
 
 /** The same lesson at an address of the mock. Null for a kind that the preview does not open. */

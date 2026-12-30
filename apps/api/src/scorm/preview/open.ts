@@ -37,6 +37,7 @@ export async function openScormPreview(
   return {
     scormVersion: played.scormVersion,
     playerUrl: `${originFor(settings, played.id)}/p/${pass}/`,
+    mayRecord: played.mayRecord,
     expiresAt: new Date(now + PREVIEW_SECONDS * 1000).toISOString(),
   };
 }

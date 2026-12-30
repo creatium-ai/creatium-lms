@@ -4,6 +4,9 @@ import type { MessageKind } from '../_ui/state-copy';
 
 export const NOTHING_SAVED = 'Preview. Nothing is saved.';
 export const OTHER_SITE = `${NOTHING_SAVED} The other site may still count your visit.`;
+/** Of a lesson that Creatium made: its package opens the lesson on Creatium's site. */
+export const AT_CREATIUM =
+  'Preview. Nothing is saved here. This lesson plays from Creatium, which may keep a record.';
 export const TO_THE_COURSE = 'Back to the course';
 
 /** Why a lesson of this kind does not open in the preview. Null: it does. */

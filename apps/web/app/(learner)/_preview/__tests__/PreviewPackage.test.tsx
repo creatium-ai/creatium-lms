@@ -8,6 +8,7 @@ import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
+import { AT_CREATIUM, NOTHING_SAVED } from '../words';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -55,9 +56,9 @@ const fetched = vi.fn<typeof fetch>();
 const asked = () => fetched.mock.calls.map(([to, init]) => `${init?.method} ${String(to)}`);
 const refusal = (code: string, status: number) =>
   Response.json({ error: { code, requestId: null } }, { status });
-const opened = (): ItemLaunchResponse =>
+const opened = (mayRecord = false): ItemLaunchResponse =>
   itemAnswer({
-    ...scormAnswer(),
+    ...scormAnswer(mayRecord),
     item: { id: ITEMS.pricing, title: 'Our pricing page' },
     attempt: attemptProgress({ progress: 0, completedAt: null }),
   });
@@ -140,6 +141,19 @@ describe('a SCORM package in the preview', () => {
     expect(asked().filter((call) => call.startsWith('POST'))).toEqual([
       `POST ${ASKED}/items/${ITEMS.pricing}/open`,
     ]);
+  });
+
+  it.each([
+    { from: 'an upload', mayRecord: false },
+    { from: 'Creatium', mayRecord: true },
+  ])('from $from: microphone and word of a record $mayRecord', async ({ mayRecord }) => {
+    await show(answers({ open: () => Response.json(opened(mayRecord)) }));
+    expect(screen.queryByText(AT_CREATIUM)).toBeNull();
+    await press(START);
+
+    expect(frame()?.getAttribute('allow')?.includes('microphone')).toBe(mayRecord);
+    expect(screen.queryByText(AT_CREATIUM) !== null).toBe(mayRecord);
+    expect(screen.queryByText(NOTHING_SAVED) === null).toBe(mayRecord);
   });
 
   it('counts as done once it is closed, so the next lesson opens', async () => {

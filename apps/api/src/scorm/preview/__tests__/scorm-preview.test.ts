@@ -103,6 +103,18 @@ describe('a SCORM lesson in the preview', () => {
     expect((await sessionOf(w, played)).body).toMatchObject({ stored: null, page: 1 });
   });
 
+  it.each([true, false])('may use the microphone as for a learner: %s', async (mayRecord) => {
+    const courseId = await draft(w);
+    const isIts = eq(scormPackages.courseId, courseId);
+    await w.db.update(scormPackages).set({ mayRecord }).where(isIts);
+
+    const { scorm } = ItemLaunchResponse.parse((await askPreview(w, courseId)).body);
+    const session = await sessionOf(w, await preview(w, courseId));
+
+    expect(scorm?.mayRecord).toBe(mayRecord);
+    expect(session.body).toMatchObject({ mayRecord });
+  });
+
   it('says until when it works', async () => {
     const res = await askPreview(w, await draft(w));
     const { scorm, attempt } = ItemLaunchResponse.parse(res.body);

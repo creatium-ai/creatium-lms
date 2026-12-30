@@ -73,7 +73,7 @@ async function attemptOf(db: Database, address: ScormAddress): Promise<string> {
 
 type Paged = Pick<
   ScormSession,
-  'base' | 'settings' | 'learner' | 'launchHref' | 'page' | 'finished'
+  'base' | 'settings' | 'learner' | 'launchHref' | 'mayRecord' | 'page' | 'finished'
 >;
 
 /** A session as its page reads it. */
