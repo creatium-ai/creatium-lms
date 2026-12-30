@@ -1,75 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import {
-  type CourseContent,
-  type CourseKind,
   CourseParams,
   ItemLaunchResponse,
   ItemPage,
   ItemParams,
   MyOutline,
   PageDoc,
-  type ScormLaunch,
 } from '@open-lms/contracts';
 import {
   findPage,
-  type PreviewItem,
   previewItem,
   type PreviewOutline,
   previewOutline,
-  type PreviewVideo,
   previewVideo,
   type ReadOnly,
   REPORT_EVERY_SECONDS,
   type Transaction,
   type VideoToPreview,
 } from '@open-lms/db';
+import { openCmi5Preview } from '../cmi5/preview/open.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { openScormPreview } from '../scorm/preview/open.js';
+import { contentOf, type Found, type Within } from './course-preview-content.js';
 import { previewPlayback } from './course-preview-video.js';
-import { noSuchCourse, toContent } from './course-shapes.js';
+import { noSuchCourse } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/preview';
 
-/**
- * Whether a lesson of this kind opens in the preview. A coach, a roleplay and an outside tool never
- * do: they keep records of their own, which nobody here could take back.
- */
-const OPENS: Record<CourseKind, boolean> = {
-  link: true,
-  page: true,
-  video: true,
-  scorm: true,
-  cmi5: false,
-  lti: false,
-  coach: false,
-  roleplay: false,
-  // The address of a file is its learner's own, and asks for an enrolment.
-  file: false,
-};
-
-/** What a lesson has besides its address. */
-interface Within {
-  page?: PageDoc;
-  video?: PreviewVideo;
-  scorm?: ScormLaunch;
-}
-
-/** Never half of a lesson: it comes with its words, its file or its package, or else an address. */
-function opensWhole(content: CourseContent, { page, video, scorm }: Within): boolean {
-  if (!OPENS[content.kind]) {
-    return false;
-  }
-  const isPlayed = [page, video, scorm].some((held) => held !== undefined);
-  return isPlayed || ('url' in content && content.url !== null);
-}
-
-type Found = Extract<PreviewItem, { status: 'found' }>;
-
-const notOpened = () => new ApiError('conflict', 'The preview does not open this lesson');
 const noSuchItem = REFUSED.item_not_found;
 
 const toOutline = ({ course, modules }: PreviewOutline): MyOutline => ({
@@ -103,20 +64,11 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
   };
 }
 
-function toOpened({ course, item }: Found, within: Within): ItemLaunchResponse {
-  const { page, video, scorm = null } = within;
+function toOpened(found: Found, within: Within): ItemLaunchResponse {
+  const { course, item } = found;
+  const { page, video, scorm = null, cmi5 = null } = within;
   const opened = item ?? course;
-  // Before its content is read: a file has none without its row, and is no missing lesson for that.
-  if (opened.kind !== null && !OPENS[opened.kind]) {
-    throw notOpened();
-  }
-  const content = toContent({ ...course, ...item }, video?.file);
-  if (content === null) {
-    throw noSuchItem();
-  }
-  if (!opensWhole(content, within)) {
-    throw notOpened();
-  }
+  const content = contentOf(found, within);
   return {
     attempt: begun(opened.completionRule === 'on_open'),
     course: { id: course.id, title: course.title },
@@ -128,7 +80,7 @@ function toOpened({ course, item }: Found, within: Within): ItemLaunchResponse {
     ...(page && { page }),
     playback: video ? previewPlayback({ courseId: course.id, itemId: opened.id }, video) : null,
     scorm,
-    cmi5: null,
+    cmi5,
   };
 }
 
@@ -155,6 +107,9 @@ async function withinOf(
   const { kind } = found.item ?? found.course;
   if (kind === 'scorm') {
     return { scorm: await openScormPreview(tx, scorm, asked) };
+  }
+  if (kind === 'cmi5') {
+    return { cmi5: await openCmi5Preview(tx, scorm, asked) };
   }
   return kind === 'page'
     ? { page: await wordsOf(tx, found) }

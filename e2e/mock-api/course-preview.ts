@@ -76,13 +76,21 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
 const PREVIEW_MS = 2 * 60 * 60 * 1000;
 
 /** The package of a lesson, as a launch says where it plays. */
-function packageOf({ title, content }: CourseItem): ItemLaunchResponse['scorm'] {
-  if (content.kind !== 'scorm') {
-    return null;
-  }
+function packageOf({ title, content }: CourseItem): Pick<ItemLaunchResponse, 'scorm' | 'cmi5'> {
   const expiresAt = new Date(Date.now() + PREVIEW_MS).toISOString();
-  const playerUrl = previewAddress(title, 'scorm');
-  return { scormVersion: '1.2', playerUrl, mayRecord: false, expiresAt };
+  const playerUrl = () => previewAddress(title, 'scorm');
+  const launchUrl = () =>
+    `${previewAddress(title, 'cmi5')}?endpoint=${encodeURIComponent(`${MOCK}/xapi/`)}`;
+  return {
+    scorm:
+      content.kind === 'scorm'
+        ? { scormVersion: '1.2', playerUrl: playerUrl(), mayRecord: false, expiresAt }
+        : null,
+    cmi5:
+      content.kind === 'cmi5'
+        ? { launchUrl: launchUrl(), launchMethod: 'AnyWindow', expiresAt }
+        : null,
+  };
 }
 
 /** The same lesson at an address of the mock. Null for a kind that the preview does not open. */
@@ -90,7 +98,7 @@ function served(content: CourseContent, id: string): CourseContent | null {
   if (content.kind === 'link') {
     return { ...content, url: `${MOCK}/__pages/${id}` };
   }
-  if (content.kind === 'scorm') {
+  if (content.kind === 'scorm' || content.kind === 'cmi5') {
     return content;
   }
   return content.kind === 'video' && content.file === null
@@ -122,8 +130,7 @@ function open(course: Course, item: CourseItem): Answer {
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     playback: null,
-    scorm: packageOf(item),
-    cmi5: null,
+    ...packageOf(item),
   };
   return { status: 200, body };
 }
