@@ -23,6 +23,7 @@ import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
+import { startCreatiumCourses } from './modules/creatium/course-work.js';
 import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
@@ -199,6 +200,13 @@ startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
+
+if (scorm && creatium.status === 'ready') {
+  const assistantsWrite = mcp.access?.writes === true;
+  const work = { creatium, store: scorm.store, assistantsWrite, log: logTo(logger) };
+  const stopCreatiumCourses = startCreatiumCourses(db, work);
+  process.once('SIGTERM', () => void stopCreatiumCourses());
+}
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {

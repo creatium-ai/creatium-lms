@@ -11,6 +11,11 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.coursePictureSettings, is: 'stays', why: 'needs the AI key, which stays too' },
   { table: schema.madePictures, is: 'stays', why: 'counts what was made in the last days' },
   { table: schema.creatiumKeys, is: 'stays', why: SEALED },
+  {
+    table: schema.creatiumCourses,
+    is: 'stays',
+    why: 'follows courses being made; a finished one moves as a course',
+  },
   // One for the whole server, and read only while a single company is on it.
   { table: schema.mailSettings, is: 'stays', why: SEALED },
   { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },

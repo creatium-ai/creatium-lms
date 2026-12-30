@@ -5,7 +5,10 @@ export const ASSIGN_FILE_LIMITS = {
   bytes: 5 * 1024 * 1024,
   /** Lines one file may hold; the line that names the columns is not counted. */
   lines: 20_000,
-  /** Lines a check answers with, besides those it refuses or gives back: they are all there. */
+  /**
+   * Lines a check answers with. Those it refuses or gives back, and those with a day that is not
+   * used, are all there, however many.
+   */
   rowsShown: 500,
 } as const;
 
@@ -80,6 +83,8 @@ export const AssignFileRow = z.object({
   /** Set for `refused` only. */
   reason: AssignFileReason.optional(),
   otherLine: Line.optional(),
+  /** For `due_after_end`: the day their access ends already, when it is that one and not the file's. */
+  endsNow: z.iso.date().optional(),
   notes: z.array(AssignFileNote),
 });
 export type AssignFileRow = z.infer<typeof AssignFileRow>;
@@ -97,7 +102,10 @@ export const AssignFileCheckResponse = z.object({
   courseEmails: z.boolean(),
   /** Lines with a day that is not used, as another one stays or counts. */
   daysNotUsed: Count,
-  /** Every refused line, every one that gives a course back, then the first of the others. */
+  /**
+   * Every refused line, every one that gives a course back, then the others: each with a day that is
+   * not used, and the first of the rest.
+   */
   rows: z.array(AssignFileRow),
   rowsLeftOut: Count,
   /** Stands for exactly what the file would assign now. Left out when that is nothing. */

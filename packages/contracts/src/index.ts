@@ -20,6 +20,7 @@ export * from './connectors.js';
 export * from './ai-provider.js';
 export * from './seen-time.js';
 export * from './creatium.js';
+export * from './creatium-courses.js';
 export * from './spreadsheet-text.js';
 export * from './mail-settings.js';
 export * from './course-emails.js';
