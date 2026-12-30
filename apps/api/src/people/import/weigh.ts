@@ -5,11 +5,13 @@ import {
   peopleAt,
   peopleCapacity,
   type Database,
+  type OwnValuesOfMany,
 } from '@open-lms/db';
 import { type Principal } from '../../auth/principal.js';
 import { peoplePolicy } from '../policy.js';
 import { judgeAll, refuseLine, type Judged } from './judge.js';
-import { type ImportFile } from './lines.js';
+import { type Known } from './cells.js';
+import { type ImportFile, type ImportLine } from './lines.js';
 import { ownCellsReader } from './own-cells.js';
 import { teamFinder } from './teams.js';
 import { refuseSameTexts } from './unique.js';
@@ -33,6 +35,27 @@ export interface Weighed {
   teamName: (id: string) => string;
 }
 
+// How many lines are held against what people have in own fields at a time. All 20,000 with 20
+// fields each are more than the API has memory for next to the rest of the file.
+const PART = 1000;
+
+/** What becomes of each line, a part of the file after the other. */
+async function judgeInParts(
+  lines: readonly ImportLine[],
+  updateExisting: boolean,
+  known: Omit<Known, 'ownValues'>,
+  valuesOf: (people: string[]) => Promise<OwnValuesOfMany>,
+): Promise<Judged[]> {
+  const judged: Judged[] = [];
+  for (let at = 0; at < lines.length; at += PART) {
+    const part = lines.slice(at, at + PART);
+    const people = part.flatMap(({ email = '' }) => known.here.get(email)?.id ?? []);
+    const ownValues = await valuesOf(updateExisting ? people : []);
+    judged.push(...judgeAll(part, { ...known, ownValues }, updateExisting));
+  }
+  return judged;
+}
+
 /** Holds every line against the organisation as it is now. Changes nothing. */
 export async function weighLines(
   db: Database,
@@ -46,17 +69,19 @@ export async function weighLines(
   const units = teams ? await listUnitNames(db, organisationId) : [];
   const names = new Map(units.map(({ id, name }) => [id, name]));
   const here = await peopleAt(db, organisationId, emails);
-  const updated = updateExisting ? [...here.values()].map(({ id }) => id) : [];
   const fieldIds = ownFields.map(({ id }) => id);
   const known = {
     here,
+    seen: new Set<string>(),
     findTeam: teamFinder(units),
     mayGive: mayGive(principal),
     mayChange: (roles: string[]) => RULES.people.mayManage(principal.roles, roles),
     ownCells: ownCellsReader(lines, ownFields),
-    ownValues: await ownValuesOfMany(db, organisationId, updated, fieldIds),
+    unique: new Set(ownFields.flatMap(({ id, isUnique }) => (isUnique ? [id] : []))),
   };
-  const judged = judgeAll(lines, known, updateExisting);
+  const judged = await judgeInParts(lines, updateExisting, known, (people) =>
+    ownValuesOfMany(db, organisationId, people, fieldIds),
+  );
   await refuseSameTexts(db, organisationId, ownFields, judged);
   return {
     judged,

@@ -42,14 +42,14 @@ describe('a CSV file to save', () => {
       ownFields: ['Nowhere', '-5'],
     };
     const [headings, line] = leftOutRows({ rows: [row], ownColumns: ['Site', 'Reason'] });
-    expect(headings.slice(6)).toEqual(['Site', 'Reason']);
-    expect(line.slice(6)).toEqual(['Nowhere', '-5']);
-    expect(line[1]).toBe(`Site: ${REASONS.own_unknown_choice}`);
+    expect(headings?.slice(6)).toEqual(['Site', 'Reason']);
+    expect(line?.slice(6)).toEqual(['Nowhere', '-5']);
+    expect(line?.[1]).toBe(`Site: ${REASONS.own_unknown_choice}`);
   });
 
   it('gives its first columns names that no field of a company can have', () => {
     const [headings] = leftOutRows({ rows: [] });
-    expect(headings.every((name) => isReservedOwnFieldName('person', name))).toBe(true);
+    expect(headings?.every((name) => isReservedOwnFieldName('person', name))).toBe(true);
   });
 
   it('knows whether a line gets a mark', () => {

@@ -7,14 +7,20 @@ import { type ImportedChange, type OwnFieldRow, type Value } from '@open-lms/db'
  * check hands it out, and the import makes the changes only when it is given back.
  */
 export function changesKey(changes: readonly ImportedChange[]): string {
-  const said = changes.map(({ before, displayName, role, unitId, ownFields = [] }) => [
-    before.id,
-    displayName === undefined ? null : [before.displayName, displayName],
-    role === undefined ? null : [[...before.roles].sort(), role],
-    unitId === undefined ? null : [before.unitIds, unitId],
-    ...ownFields.map(({ id, was, value }) => [id, was, value]),
-  ]);
-  return createHash('sha256').update(JSON.stringify(said)).digest('hex');
+  const hash = createHash('sha256');
+  // One at a time: together they are a text several times as long as the file.
+  for (const [at, change] of changes.entries()) {
+    const { before, displayName, role, unitId, ownFields = [] } = change;
+    const said = [
+      before.id,
+      displayName === undefined ? null : [before.displayName, displayName],
+      role === undefined ? null : [[...before.roles].sort(), role],
+      unitId === undefined ? null : [before.unitIds, unitId],
+      ...ownFields.map(({ id, was, value }) => [id, was, value]),
+    ];
+    hash.update(`${at === 0 ? '[' : ','}${JSON.stringify(said)}`);
+  }
+  return hash.update(changes.length === 0 ? '[]' : ']').digest('hex');
 }
 
 const textOf = ({ options }: OwnFieldRow, value: Value): string =>

@@ -14,12 +14,19 @@ import { type FindTeam } from './teams.js';
 export interface Known {
   /** Who is here, by email and by their name in a sync. */
   here: ReadonlyMap<string, PersonHere>;
+  /**
+   * Those of them whom an earlier line is about. Someone can be named twice without the same email
+   * twice: once by their name in a sync.
+   */
+  seen: Set<string>;
   findTeam: FindTeam;
   mayGive: (role: Role) => boolean;
   /** Whether the caller may change someone who holds these roles. */
   mayChange: (roles: string[]) => boolean;
   ownCells: (line: ImportLine) => OwnCells;
-  /** What those who are here have in the own fields of the file. */
+  /** The own fields of the file where no two people can have the same. */
+  unique: ReadonlySet<string>;
+  /** What those of these lines who are here have in the own fields of the file. */
   ownValues: OwnValuesOfMany;
 }
 

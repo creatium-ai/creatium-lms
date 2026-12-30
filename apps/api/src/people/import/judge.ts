@@ -8,6 +8,7 @@ import {
 import { readCells, type Known } from './cells.js';
 import { judgeHere } from './judge-here.js';
 import { type ImportLine } from './lines.js';
+import { type OwnCells } from './own-cells.js';
 
 export interface Judged {
   line: ImportLine;
@@ -19,7 +20,10 @@ export interface Judged {
   person?: ImportedPerson;
   /** What to change, for `changed` only. */
   change?: ImportedChange;
-  /** What the line gives in own fields, also what they have already, and who that is if here. */
+  /**
+   * What the line gives in own fields where no two people can have the same, also what they have
+   * already, and who that is if here.
+   */
   own?: { personId?: string; values: readonly OwnValueRow[] };
 }
 
@@ -37,6 +41,10 @@ export function refuseLine(one: Judged, reason: ImportReason, reasonField?: stri
   delete one.change;
 }
 
+// Only these: a full file has 20,000 lines of 20 own fields, and each is kept until the end.
+const uniqueOf = (given: OwnCells, { unique }: Known): OwnValueRow[] =>
+  'values' in given ? given.values.filter(({ id }) => unique.has(id)) : [];
+
 function judgeKnown(line: ImportLine, here: PersonHere, known: Known): Judged {
   const found = judgeHere(line, here, known);
   if (typeof found === 'string') {
@@ -45,8 +53,7 @@ function judgeKnown(line: ImportLine, here: PersonHere, known: Known): Judged {
   if (found && 'reason' in found) {
     return refused(line, found.reason, found.reasonField);
   }
-  const given = known.ownCells(line);
-  const own = { personId: here.id, values: 'values' in given ? given.values : [] };
+  const own = { personId: here.id, values: uniqueOf(known.ownCells(line), known) };
   return found
     ? { line, outcome: 'changed', change: found, own }
     : { line, outcome: 'existing', own };
@@ -58,8 +65,7 @@ export function judgeAll(
   known: Known,
   updateExisting: boolean,
 ): Judged[] {
-  // Someone can be named twice without the same email twice: once by their name in a sync.
-  const seen = new Set<string>();
+  const { seen } = known;
   return lines.map((line) => {
     const id = updateExisting && line.email && known.here.get(line.email)?.id;
     if (id && seen.has(id)) {
@@ -88,5 +94,10 @@ function judge(line: ImportLine, known: Known, updateExisting: boolean): Judged 
   const own = known.ownCells(line);
   return 'reason' in own
     ? refused(line, own.reason, own.reasonField)
-    : { line, outcome: 'new', person: { email, ...cells, ownFields: own.values }, own };
+    : {
+        line,
+        outcome: 'new',
+        person: { email, ...cells, ownFields: own.values },
+        own: { values: uniqueOf(own, known) },
+      };
 }
