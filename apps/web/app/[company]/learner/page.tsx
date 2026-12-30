@@ -9,6 +9,8 @@ import { CompanyMessage } from '../message';
 import { ownAddress, toOwnAddress } from '../own-address';
 import CompanyPage from '../page';
 
+export { generateMetadata } from '../page';
+
 interface PageProps {
   params: Promise<{ company: string }>;
 }
