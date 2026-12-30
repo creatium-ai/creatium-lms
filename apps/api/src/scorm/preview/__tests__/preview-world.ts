@@ -15,8 +15,12 @@ import {
 } from '../../__tests__/player-world.js';
 
 /** An install with a key, so that packages play in the preview. */
-export async function openPreviewWorld(settings = SETTINGS, on?: OpenTestDb): Promise<PlayerWorld> {
-  const w = await openPlayerWorld(settings, undefined, { box: secretBox(randomBytes(32)), on });
+export async function openPreviewWorld(
+  settings = SETTINGS,
+  on?: OpenTestDb,
+  box = secretBox(randomBytes(32)),
+): Promise<PlayerWorld> {
+  const w = await openPlayerWorld(settings, undefined, { box, on });
   // The first request after a sign-in may keep the roles that came with it, whatever it asks for.
   await w.author.call('get', '/me');
   return w;
