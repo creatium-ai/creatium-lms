@@ -82,7 +82,8 @@ test('a message for later does not reach a learner, and can be canceled', async 
 
   await signInAs('learner');
   await page.goto(INBOX);
-  await expect(page.getByText('Nothing new')).toBeVisible();
+  // By its role: while the page streams in, a hidden copy of its text is there for a moment.
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Nothing new' })).toBeVisible();
 
   await signInAs(ADMIN);
   await page.goto(PLACE);
