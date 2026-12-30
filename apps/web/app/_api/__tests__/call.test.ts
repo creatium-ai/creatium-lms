@@ -215,6 +215,21 @@ describe('what the API refused', () => {
     expect(JSON.stringify(result)).not.toContain('example.org');
   });
 
+  it('has the line of a file that it is about, when the API says which', async () => {
+    const path = 'file.quotes';
+    const told = await callApi(
+      CALL,
+      context(answering(refused([{ path, message: 'x', line: 7 }]))),
+    );
+    expect(told).toMatchObject({ failure: { paths: [path], line: 7 } });
+    for (const line of [undefined, 0, 'seven']) {
+      const send = answering(refused([{ path, message: 'x', line }]));
+      const result = await callApi(CALL, context(send));
+      expect(result).toMatchObject({ failure: { paths: [path] } });
+      expect(result).not.toHaveProperty('failure.line');
+    }
+  });
+
   it('is left out when the answer does not say it readably', async () => {
     const result = await callApi(CALL, context(answering(refused('all of it'))));
     expect(result).toEqual({
