@@ -1,5 +1,6 @@
 import { paper } from '../paper';
 import type { LearnerTheme } from '../types';
+import { Course } from './Course';
 import { Courses } from './Courses';
 import { Frame } from './Frame';
 import { Home } from './Home';
@@ -16,6 +17,7 @@ export const atlas: LearnerTheme = {
   Shell: Frame,
   Home,
   Courses,
+  Course,
   Analytics,
   Loading,
 };
