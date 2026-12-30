@@ -15,6 +15,7 @@ import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
 import { answerCourseFile, isCourseFilePath } from './course-file.ts';
+import { answerCoursePreview, isCoursePreviewPath } from './course-preview.ts';
 import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
@@ -135,6 +136,7 @@ const AREAS: readonly Area[] = [
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
+  { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
   { holds: isCreatiumPath, answer: answerCreatium },

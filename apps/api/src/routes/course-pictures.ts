@@ -1,4 +1,10 @@
-import { BrandPicture, Course, CourseParams, CoursePictureBody } from '@open-lms/contracts';
+import {
+  BrandPicture,
+  Course,
+  CourseParams,
+  CoursePictureBody,
+  CoursePictureQuery,
+} from '@open-lms/contracts';
 import {
   findCoursePicture,
   findMyCourse,
@@ -13,6 +19,7 @@ import { anyOf, overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { describeCourse } from './course-answers.js';
 import { changedMeanwhile } from './course-content.js';
+import { publishedMeanwhile } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 import { pictureOf } from './picture.js';
 
@@ -32,6 +39,15 @@ function found(course: CourseRow | undefined): CourseRow {
     throw noSuchCourse();
   }
   return course;
+}
+
+function saved(result: Awaited<ReturnType<typeof saveCoursePicture>>): CourseRow {
+  if (result && 'status' in result) {
+    throw result.status === 'published_meanwhile'
+      ? publishedMeanwhile()
+      : changedMeanwhile(result.fields);
+  }
+  return found(result);
 }
 
 function registerReads(api: Api, db: () => Database): void {
@@ -81,18 +97,15 @@ function registerUpload(api: Api, db: () => Database): void {
     path: PATH,
     access: CHANGE,
     params: CourseParams,
+    query: CoursePictureQuery,
     body: CoursePictureBody,
     response: Course,
     errors: ['not_found', 'company_storage_limit'],
-    handler: async ({ principal, requestId, params: { courseId }, body, log }) => {
+    handler: async ({ principal, requestId, params: { courseId }, query, body, log }) => {
       const picture = pictureOf(body);
       const actor = actorOf(principal, requestId);
-      const expected = body.coverVersion ?? null;
-      const saved = await saveCoursePicture(db(), actor, courseId, picture, expected);
-      if (saved && 'fields' in saved) {
-        throw changedMeanwhile(saved.fields);
-      }
-      const course = found(saved);
+      const seen = { coverVersion: body.coverVersion ?? null, wasPublished: query.wasPublished };
+      const course = saved(await saveCoursePicture(db(), actor, courseId, picture, seen));
       log({
         level: 'info',
         msg: 'course picture saved',

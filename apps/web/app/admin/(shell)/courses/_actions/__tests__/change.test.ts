@@ -285,17 +285,28 @@ describe('the picture of a course', () => {
       kind: 'changed_meanwhile',
       now: { course: { coverVersion: data.coverVersion } },
     });
-    expect(saveCoursePicture).toHaveBeenCalledWith(COURSE_ID, picture);
+    expect(saveCoursePicture).toHaveBeenCalledWith(COURSE_ID, picture, undefined);
   });
 
   it('is sent as a file, unless it is not a picture', async () => {
     vi.mocked(saveCoursePicture).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'saved', id: COURSE_ID });
-    expect(saveCoursePicture).toHaveBeenCalledExactlyOnceWith(COURSE_ID, PICTURE);
+    expect(saveCoursePicture).toHaveBeenCalledExactlyOnceWith(COURSE_ID, PICTURE, undefined);
     const svg = { ...PICTURE, contentType: 'image/svg+xml' };
     expect(await sendPicture(COURSE_ID, svg)).toMatchObject({ kind: 'failed' });
     expect(await sendPicture('../x', PICTURE)).toMatchObject({ kind: 'failed' });
+    expect(await sendPicture(COURSE_ID, PICTURE, 'no')).toMatchObject({ kind: 'failed' });
     expect(saveCoursePicture).toHaveBeenCalledOnce();
+  });
+
+  it('says that the draft was published meanwhile, and passes on that the page knows', async () => {
+    const paths = ['wasPublished'];
+    vi.mocked(saveCoursePicture).mockResolvedValueOnce({ ok: false, kind: 'conflict', paths });
+    expect(await sendPicture(COURSE_ID, PICTURE, false)).toEqual({ kind: 'published_meanwhile' });
+    vi.mocked(saveCoursePicture).mockResolvedValueOnce({ ok: true, data: aCourse() });
+    expect(await sendPicture(COURSE_ID, PICTURE, true)).toMatchObject({ kind: 'saved' });
+    const sent = vi.mocked(saveCoursePicture).mock.calls.map(([, , wasPublished]) => wasPublished);
+    expect(sent).toEqual([false, true]);
   });
 });
 
@@ -505,6 +516,21 @@ describe('changing a course', () => {
     expect(await changeCourse(COURSE_ID, { values: VALUES, rules: {} })).toEqual({
       kind: 'gone',
     });
+  });
+
+  it('says that a draft was published meanwhile, and passes on that the page knows', async () => {
+    const paths = ['wasPublished'];
+    vi.mocked(updateCourse).mockResolvedValueOnce({ ok: false, kind: 'conflict', paths });
+    const input = { values: VALUES, rules: {} };
+    expect(await changeCourse(COURSE_ID, { ...input, wasPublished: false })).toEqual({
+      kind: 'published_meanwhile',
+    });
+    vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    expect(await changeCourse(COURSE_ID, { ...input, wasPublished: true })).toMatchObject({
+      kind: 'saved',
+    });
+    const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.wasPublished);
+    expect(sent).toEqual([false, true]);
   });
 
   it('refuses an id that is not one', async () => {

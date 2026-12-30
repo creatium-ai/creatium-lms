@@ -68,6 +68,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('confirms a live save when the new course is already published', () => {
+    show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
+    expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
+    expect(screen.queryByText(/saved as a draft/)).toBeNull();
+  });
+
   it.each([/^Course/, /^People/, /^Details/])('offers the same course menu on %s', (tabName) => {
     show({ abilities: abilitiesOf(['courses.manage', 'audit.read']) });
     openTab(tabName);
@@ -87,6 +93,20 @@ describe('one course', () => {
     expect(last.getAttribute('data-danger')).toBe('true');
     fireEvent.click(menu.getByRole('menuitem', { name: 'Audit log' }));
     expect(router.push).toHaveBeenCalledWith(`/admin/settings/audit-log?course=${COURSE_ID}`);
+  });
+
+  it.each([true, false])('lets its author see it as a learner (published: %s)', (published) => {
+    const look = () => banner().queryByRole('link', { name: 'See it as a learner' });
+    const course = aCourse({ published });
+    show({ view: { kind: 'course', course }, abilities: AUTHOR });
+    expect(look()?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/preview`);
+    cleanup();
+    show({ view: { kind: 'course', course }, abilities: abilitiesOf(['progress.read']) });
+    expect(look()).toBeNull();
+    cleanup();
+    const empty = aCourse({ published: false, content: null });
+    show({ view: { kind: 'course', course: empty }, abilities: AUTHOR });
+    expect(look()).toBeNull();
   });
 
   it('offers copy, download and delete for a draft without a tool or audit access', () => {

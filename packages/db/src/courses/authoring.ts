@@ -1,6 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { holdCategories, requireRoom } from './category-limit.js';
 import { recordChange, recordDetached } from './change-records.js';
@@ -25,6 +26,7 @@ import { insertCourse, type NewCourse } from './insert.js';
 import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
+import { refuseUnseen, unlessLive, type PublishedMeanwhile } from './published-meanwhile.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges, type NewCourse };
@@ -67,20 +69,21 @@ export type CourseChangeResult =
   | { status: 'updated'; course: CourseRow }
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
-export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile;
+export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile | PublishedMeanwhile;
 
 /**
  * What an author changed. A save that leaves the course as it was is no change. `was` holds what
- * they saw before: a field that is something else by now is not replaced.
+ * they saw before: a field that is something else by now is not replaced, and a draft that is
+ * published by now is not changed.
  */
 export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
   sent: CourseChanges,
-  was: CourseSeen = {},
+  was: CourseSeen & { wasPublished?: boolean } = {},
 ): Promise<CourseUpdateResult> =>
-  db.transaction(async (tx) => {
+  unlessLive(db, async (tx) => {
     const { organisationId } = actor;
     const [category] = await holdCategories(tx, organisationId, [sent.category]);
     const changes = { ...sent, category };
@@ -94,10 +97,12 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
+    requireSeen('title', changes.title, before.title);
     await requireRoom(tx, organisationId, [category], id);
     const result = await changeCourse(tx, organisationId, id, changes, actor);
     if (result.status === 'updated') {
-      await recordChange(tx, actor, before, result.course);
+      const isChanged = await recordChange(tx, actor, before, result.course);
+      refuseUnseen(isChanged && before.published, was.wasPublished);
     }
     return result;
   });

@@ -107,6 +107,20 @@ export function indentLines(editor: Editor, step: 1 | -1): boolean {
     .run();
 }
 
+/** As in Google Docs. The left side is where a line stands anyway. */
+const SIDE_KEYS = { l: null, e: 'center', r: 'end', j: 'justify' } as const;
+
+const sideKeys = (editor: Editor) =>
+  Object.fromEntries(
+    Object.entries(SIDE_KEYS).map(([key, align]) => [
+      `Mod-Shift-${key}`,
+      () => {
+        placeLines(editor, { align });
+        return true;
+      },
+    ]),
+  );
+
 export const LineLooks = Extension.create({
   name: 'lineLooks',
   addGlobalAttributes: () => [
@@ -124,6 +138,7 @@ export const LineLooks = Extension.create({
     return {
       'Mod-]': () => indentLines(this.editor, 1),
       'Mod-[': () => indentLines(this.editor, -1),
+      ...sideKeys(this.editor),
     };
   },
 });

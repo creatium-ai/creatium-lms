@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASSIGN_FILE_LIMITS } from '@open-lms/contracts';
+import { ASSIGN_FILE_LIMITS, spreadsheetText } from '@open-lms/contracts';
 import { ApiError } from '../../errors.js';
 import { readFile } from '../lines.js';
 
@@ -78,6 +78,16 @@ describe('reading a file of assignments', () => {
     expect(lines.map(({ typed, fromCourse }) => [typed.course, fromCourse])).toEqual([
       ['Fire', []],
       ['Fire', ['Fire', 'part 2']],
+    ]);
+  });
+
+  it('takes the marks against formulas off a file of the LMS, and no other apostrophe', () => {
+    const cell = spreadsheetText('=Fire');
+    const { lines } = read(`email,course\na@example.test,${cell}\na@example.test,'90s music\n`);
+    expect(cell).toBe("'=Fire");
+    expect(lines.map(({ typed, fromCourse }) => [typed.course, fromCourse])).toEqual([
+      ['=Fire', ['=Fire']],
+      ["'90s music", ["'90s music"]],
     ]);
   });
 

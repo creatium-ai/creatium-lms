@@ -112,7 +112,11 @@ it('says no more that a save failed once the step is skipped', async () => {
 });
 
 it('names the new LMS in what it saves, so nothing can land in the one before', async () => {
-  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COMPANY });
+  vi.mocked(addSampleAction).mockResolvedValue({
+    kind: 'added',
+    course: COMPANY,
+    title: 'A short welcome',
+  });
   openWizard(`content&new=${COMPANY}`);
   press('Continue');
   await shows('Invite your team');

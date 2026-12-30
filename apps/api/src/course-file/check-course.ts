@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { COURSE_JSON, CourseFile, Header, NEWEST_VERSION } from './format.js';
+import {
+  COURSE_JSON,
+  CourseFile,
+  Header,
+  lessonsOf,
+  NEWEST_VERSION,
+  ORDER_VERSION,
+} from './format.js';
 import { type Files } from './files.js';
-import { MAX_COURSE_JSON } from './limits.js';
+import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 import { refusedFile } from './refused.js';
 
 const NOT_ONE = 'This is not the file of a course that was downloaded from this LMS';
@@ -45,5 +52,20 @@ export async function readCourse(files: Files): Promise<CourseFile> {
     const [{ path }] = course.error.issues;
     throw refusedShape(COURSE_JSON, course.error, lessonNamed(value, path));
   }
+  checkIdentifiers(course.data);
   return course.data;
+}
+
+function checkIdentifiers(course: CourseFile): void {
+  for (const { content } of lessonsOf(course)) {
+    if (content.kind !== 'scorm') {
+      continue;
+    }
+    const valid = content.prerequisites
+      ? course.version === ORDER_VERSION && content.identifier
+      : (content.identifier?.length ?? 0) <= MAX_IDENTIFIER;
+    if (!valid) {
+      throw refusedFile('The lesson identifier does not match this file version', COURSE_JSON);
+    }
+  }
 }

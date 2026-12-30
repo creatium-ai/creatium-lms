@@ -13,7 +13,7 @@ import { checkForm, type FormValues } from '../_form/course-form';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { BROKEN, done, Text, Values } from './form-input';
-import type { Failure } from './outcome';
+import { isPublishedMeanwhile, type Failure } from './outcome';
 import { atFields, type AtFields } from './refused-save';
 
 export type SaveResult = { kind: 'saved'; id: string; updatedAt?: string } | AtFields | Failure;
@@ -33,6 +33,8 @@ const SaveInput = z.strictObject({
   unansweredSince: Text.optional(),
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
+  /** Whether the page knows that learners get what is saved at once. */
+  wasPublished: z.boolean().optional(),
 });
 /**
  * The photo to store: the chosen one, else the one the page showed. That one is stored only while
@@ -70,9 +72,15 @@ async function send(
     const storedAt = asked.readAt ?? readAt;
     return storedAt ? done(courseId, storedAt) : { kind: 'saved', id: courseId };
   }
-  const answer = await updateCourse(courseId, asked.changes);
+  const answer = await updateCourse(courseId, {
+    ...asked.changes,
+    wasPublished: given.wasPublished,
+  });
   if (answer.ok) {
     return done(courseId, answer.data.updatedAt);
+  }
+  if (isPublishedMeanwhile(answer)) {
+    return { kind: 'published_meanwhile' };
   }
   return atFields(answer) ?? refusalOf(courseId, answer);
 }
@@ -106,14 +114,24 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
 }
 
+const WasPublished = SaveInput.shape.wasPublished;
+
 /** Sets the person's own picture for a course that is there. */
-export async function sendPicture(id: unknown, input: unknown): Promise<SaveResult> {
+export async function sendPicture(
+  id: unknown,
+  input: unknown,
+  seen?: unknown,
+): Promise<SaveResult> {
   const params = CourseParams.safeParse({ courseId: id });
   const picture = CoursePictureBody.safeParse(input);
-  if (!params.success || !picture.success) {
+  const wasPublished = WasPublished.safeParse(seen);
+  if (!params.success || !picture.success || !wasPublished.success) {
     return BROKEN;
   }
-  const answer = await saveCoursePicture(params.data.courseId, picture.data);
+  const answer = await saveCoursePicture(params.data.courseId, picture.data, wasPublished.data);
+  if (!answer.ok && isPublishedMeanwhile(answer)) {
+    return { kind: 'published_meanwhile' };
+  }
   if (!answer.ok && answer.kind === 'conflict' && answer.companyLimit) {
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }

@@ -94,7 +94,7 @@ describe('My courses', () => {
     showDone();
     const when = row('Fire safety at work').querySelector('time');
     expect(when?.getAttribute('datetime')).toBe('2026-12-05T10:00:00.000Z');
-    expect(when?.textContent).toBe('5 Dec 2026');
+    expect(when?.textContent).toBe('Dec 5, 2026');
     expect(row('Fire safety at work').textContent).toContain('Completed');
   });
 

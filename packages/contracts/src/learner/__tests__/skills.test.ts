@@ -32,7 +32,7 @@ describe('SkillNameBody', () => {
     expect(SkillNameBody.safeParse({ name }).success).toBe(false);
   });
 
-  it.each(['\u200b', '\u200d', '\u2800', '\u200b \u2800'])(
+  it.each(['\u200b', '\u200d', '\u2800', '\u200b \u2800', '\ud800'])(
     'rejects a name with no visible characters (%j)',
     (name) => {
       expect(SkillNameBody.safeParse({ name }).success).toBe(false);

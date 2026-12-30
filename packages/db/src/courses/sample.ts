@@ -54,7 +54,8 @@ async function addLesson(
 /**
  * Adds one published course whose only lesson is a page the web app ships, or answers the one that
  * is there. It has a module, as the admin's list leaves out a course that is a single link. Nobody
- * is enrolled: a course with enrolments cannot be deleted, and this one must be.
+ * is enrolled here, so it can be deleted. Setup may enroll who is invited there, and says that it
+ * can only be unpublished from then on.
  */
 export async function addSampleCourse(
   db: Database,

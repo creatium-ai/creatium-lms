@@ -18,6 +18,20 @@ const isTabIcon = (request: Request): boolean =>
   request.resourceType() === 'other' &&
   /^https?:\/\/[^/]+\/maker-icon\.svg$/.test(request.url());
 
+/**
+ * After a publish the menu and the tab load the new logo and icon, and a test that goes on at once
+ * leaves the page meanwhile. One that is missing or refused still has a status, and is reported.
+ */
+const isCompanyMark = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/(logo|icon)\?v=/.test(request.url());
+
+/** The browser's own pages, such as the fonts of its PDF viewer, are not files of the app. */
+const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
+
+const isHarmless = (request: Request): boolean =>
+  isTabIcon(request) || isCompanyMark(request) || isBrowserOwn(request);
+
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -45,7 +59,7 @@ export function collectPageProblems(page: Page): string[] {
     const mayAbort = () =>
       expectedAborts.has(request) ||
       downloads.has(request.url()) ||
-      isTabIcon(request) ||
+      isHarmless(request) ||
       left.mayAbort(request);
     if (problem !== aborted(request.url()) || !mayAbort()) {
       problems.push(problem);

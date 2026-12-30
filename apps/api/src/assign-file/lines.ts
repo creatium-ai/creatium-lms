@@ -1,6 +1,7 @@
 import {
   ASSIGN_FILE_COLUMNS,
   ASSIGN_FILE_LIMITS,
+  textOfCell,
   type AssignFileColumn,
 } from '@open-lms/contracts';
 import { readTable, type Columns } from '../people/import/columns.js';
@@ -55,10 +56,11 @@ export function readFile(bytes: Buffer): AssignFile {
   const { separator, places, width, ignored, records } = readTable(text, COLUMNS);
   const lines: AssignLine[] = [];
   const coursePlace = places.get('course') ?? 0;
-  for (const { line, cells, quoted } of records) {
+  for (const { line, cells: written, quoted } of records) {
     if (lines.length === ASSIGN_FILE_LIMITS.lines) {
       throw fileFault('file.lines', `A file can hold at most ${ASSIGN_FILE_LIMITS.lines} lines`);
     }
+    const cells = written.map(textOfCell);
     const typed = ASSIGN_FILE_COLUMNS.map((column) => [
       column,
       cells[places.get(column) ?? -1]?.trim() ?? '',

@@ -86,6 +86,8 @@ export const Actions = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.maker.space.sm,
   marginTop: 30,
+  // A row of buttons can reach a little past the words: the picture is still faint there.
+  marginRight: -24,
   '& > button, & > a': { height: theme.maker.controlHeight.input },
   '& > button:not([aria-haspopup="menu"]), & > a': {
     paddingInline: theme.maker.controlPaddingX.md,
@@ -94,7 +96,7 @@ export const Actions = styled('div')(({ theme }) => ({
   // Keep the copied check and the More glyph.
   '& > button:not([aria-haspopup="menu"]):not([data-copied]) svg': { display: 'none' },
   [SHORT_SCREEN]: { marginTop: theme.maker.space.md },
-  [theme.breakpoints.down('md')]: { marginTop: theme.maker.space.md },
+  [theme.breakpoints.down('md')]: { marginTop: theme.maker.space.md, marginRight: 0 },
   [theme.breakpoints.down('sm')]: {
     gap: theme.maker.space.xs,
     marginTop: theme.maker.space.sm,
@@ -132,4 +134,12 @@ export const WayLink = styled(ShellLink)(({ theme }) => ({
   whiteSpace: 'nowrap',
   '&:hover': { background: theme.maker.surface.actionHover },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+}));
+
+/** The same size beside it, for a second thing to do. */
+export const LookLink = styled(WayLink)(({ theme }) => ({
+  background: theme.maker.surface.card,
+  border: `1px solid ${theme.maker.border.default}`,
+  color: theme.maker.text.primary,
+  '&:hover': { background: theme.maker.surface.tertiaryHover },
 }));

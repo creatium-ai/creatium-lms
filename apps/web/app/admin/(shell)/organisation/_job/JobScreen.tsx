@@ -8,6 +8,7 @@ import * as L from '../../people/_person/layout';
 import { jobPage, saveTargets } from '../_actions/jobs';
 import { JobEditor } from '../_parts/JobRoles';
 import { Header, TITLES } from '../_parts/TeamTabs';
+import { DeleteJob } from './DeleteJob';
 import { JobPeople } from './JobPeople';
 import { loadPages } from './loadPages';
 import { Save, SaveRoom, Synced } from './styles';
@@ -49,6 +50,7 @@ interface HeadingProps {
   job: JobRole;
   draft: Draft;
   setJob: (value: JobRole) => void;
+  found: (now: JobDetail) => void;
 }
 function jobName(job: JobRole) {
   return job.manual ? (
@@ -59,7 +61,7 @@ function jobName(job: JobRole) {
     </>
   );
 }
-function Heading({ job, draft, setJob }: HeadingProps) {
+function Heading({ job, draft, setJob, found }: HeadingProps) {
   const [open, show] = useState(false);
   const { busy, dirty, save } = draft;
   const saved = (value: JobRole) => {
@@ -78,6 +80,7 @@ function Heading({ job, draft, setJob }: HeadingProps) {
           Save changes
         </Save>
       )}
+      {job.manual && <DeleteJob job={job} found={found} />}
     </>
   );
   return (
@@ -94,11 +97,14 @@ function Heading({ job, draft, setJob }: HeadingProps) {
 }
 export function JobScreen({ initial }: { initial: JobDetail }) {
   const [job, setJob] = useState<JobRole>(initial);
+  // Read again when a delete found people the page did not show yet.
+  const [seen, see] = useState({ page: initial, reads: 0 });
+  const found = (page: JobDetail) => see(({ reads }) => ({ page, reads: reads + 1 }));
   const draft = useTargets(initial);
   const { busy, dirty, error } = draft;
   return (
     <L.Page>
-      <Heading {...{ job, setJob, draft }} />
+      <Heading {...{ job, setJob, draft, found }} />
       {(dirty || draft.limited) && error && (
         <Notice role="alert" tone="warning">
           {error}
@@ -106,7 +112,7 @@ export function JobScreen({ initial }: { initial: JobDetail }) {
       )}
       <L.Columns>
         <Targets {...draft} />
-        <JobPeople initial={{ ...initial, ...job }} />
+        <JobPeople key={seen.reads} initial={{ ...seen.page, name: job.name }} />
       </L.Columns>
       {dirty && <SaveRoom aria-hidden />}
       {dirty && <LeaveUnsaved isSaving={busy} />}

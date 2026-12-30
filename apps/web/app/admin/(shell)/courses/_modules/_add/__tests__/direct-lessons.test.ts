@@ -33,7 +33,7 @@ describe('direct course links', () => {
     const rows = readEntries('example.org/first-steps\nyoutube.com/watch?v=abcDEF123_-', []);
     expect(rows.map(({ kind, title }) => [kind, title])).toEqual([
       ['link', 'First steps'],
-      ['video', 'Watch'],
+      ['video', 'YouTube video'],
     ]);
     expect(
       checkedEntries(rows, FIRST_DRAFT, 2).accepted.map(({ content }) => content),
@@ -41,6 +41,16 @@ describe('direct course links', () => {
       { url: 'https://example.org/first-steps' },
       { url: 'https://youtube.com/watch?v=abcDEF123_-' },
     ]);
+  });
+  it.each([
+    ['https://vimeo.com/76979871', 'Vimeo video'],
+    ['https://player.vimeo.com/video/76979871', 'Vimeo video'],
+    ['https://youtu.be/abcDEF123_-', 'YouTube video'],
+    ['https://www.youtube.com/embed/abcDEF123_-', 'YouTube video'],
+    ['https://media.example.org/safe-lifting.mp4', 'Safe lifting'],
+    ['https://vimeo.com/channels/talks', 'Talks'],
+  ])('names %s "%s"', (address, name) => {
+    expect(readEntries(address, [])[0]?.title).toBe(name);
   });
   it('honors the available space in the selected module', () => {
     const rows = readEntries('https://guide.example.org/one\nhttps://guide.example.org/two', []);

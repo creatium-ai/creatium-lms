@@ -73,8 +73,20 @@ async function mainWindow({ nativeImage }) {
   await attachBar(win, site, { addresses: () => [address] });
   visiblePage(win, true);
   win.showInactive();
-  await settle(win.webContents);
   await settle(page);
+  await wholeWindow(win, nativeImage, 'main');
+  const { id } = data;
+  Reflect.deleteProperty(data, 'id');
+  await Reflect.get(site, 'refreshBar')();
+  await wholeWindow(win, nativeImage, 'signed-out');
+  Object.assign(data, { id });
+  await Reflect.get(site, 'refreshBar')();
+  return win;
+}
+
+async function wholeWindow(win, nativeImage, label) {
+  const page = pageOf(win);
+  await settle(win.webContents);
   const [width, height] = win.getContentSize();
   const top = await win.webContents.capturePage({ x: 0, y: 0, width, height: 48 });
   const body = await page.capturePage();
@@ -85,8 +97,7 @@ async function mainWindow({ nativeImage }) {
     ]),
     { width, height },
   );
-  await writeFile(join(output, 'main.png'), image.toPNG());
-  return win;
+  await writeFile(join(output, label + '.png'), image.toPNG());
 }
 
 async function panels(electron, owner) {
