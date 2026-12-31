@@ -1,7 +1,8 @@
+import { savedHome } from './shortcut.mjs';
+import { pageOf } from '../chrome/page.mjs';
 /* global AbortSignal, AbortController, URLSearchParams */
 import { destination } from '../address.mjs';
 import { courseCursor } from '../reminders/learner.mjs';
-
 // This function runs only in the LMS main frame's isolated world. Keep credentials there.
 function request(origin, scope) {
   if (scope.location.origin !== origin) {
@@ -96,8 +97,8 @@ function entries({ openItems }) {
       cover: title(course.coverPhoto),
     };
   }
-  const recent = (a, b) =>
-    Date.parse(b.attempt.lastActivityAt) - Date.parse(a.attempt.lastActivityAt);
+  const activity = (row) => Date.parse(row.attempt.lastActivityAt);
+  const recent = (a, b) => activity(b) - activity(a);
   async function resume(rows) {
     for (const entry of rows.filter((r) => r.attempt?.lastActivityAt).sort(recent)) {
       if (!entry.itemCounts) {
@@ -113,11 +114,8 @@ function entries({ openItems }) {
   }
   async function lesson(hit, rows) {
     const entry = rows.find((r) => r.course.id === hit.courseId);
-    if (!entry) {
-      return null;
-    }
-    if (hit.itemId === null) {
-      return row(entry, null, 'Course');
+    if (!entry || hit.itemId === null) {
+      return entry ? row(entry, null, 'Course') : null;
     }
     const item = (await openItems(hit.courseId)).find((i) => i.id === hit.itemId);
     return item && row(entry, item, 'Lesson');
@@ -165,10 +163,6 @@ export async function lookup({ origin, words, selection }, scope) {
   }
 }
 
-function savedHome(data) {
-  return data?.id && !data.signedOut ? { rows: [{ title: 'Open' }] } : null;
-}
-
 export async function search(site, words, selection) {
   if (!site?.win) {
     return savedHome(site?.saved?.data);
@@ -177,7 +171,7 @@ export async function search(site, words, selection) {
     return null;
   }
   const { win, origin } = site;
-  const page = win.webContents;
+  const page = pageOf(win);
   if (destination(origin, page.getURL()) !== 'inside') {
     return null;
   }

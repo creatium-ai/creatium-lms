@@ -67,9 +67,13 @@ const settled = (id: string) =>
     return now;
   });
 const auditOf = async (id: string) =>
-  (await w.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.targetId, id))).map(
-    ({ action, actorId, details }) => ({ action, actorId, details }),
-  );
+  (
+    await w.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.targetId, id))
+      .orderBy(schema.auditEvents.createdAt)
+  ).map(({ action, actorId, details }) => ({ action, actorId, details }));
 const turnOn = (forNewCourses = true) => admin.call('put', SETTINGS, { forNewCourses });
 const create = async (body: Partial<CreateCourseBody> = {}) =>
   (

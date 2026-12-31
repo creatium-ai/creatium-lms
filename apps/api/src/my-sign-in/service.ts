@@ -16,8 +16,6 @@ import { type Log } from '../http/request-context.js';
 import { type OwnAccount, type OwnAccounts } from '../invites/accounts.js';
 import { type AttemptCap } from '../invites/attempts.js';
 import { passwordRefused } from '../invites/refusals.js';
-import { ownSignInMessage } from '../mail/own-sign-in.js';
-import { type Mailer } from '../mail/mailer.js';
 import { actorOf } from '../people/answer.js';
 import { accountsShareLms } from '../my-lms/settings.js';
 import { ask, askToChange } from './ask.js';
@@ -27,7 +25,6 @@ export interface MySignInDeps {
   db: () => Database;
   /** Undefined on an install whose accounts are kept elsewhere. */
   own: OwnAccounts | undefined;
-  mailer: Mailer;
   changes: AttemptCap;
 }
 
@@ -45,15 +42,15 @@ const notHere = () =>
   new ApiError('conflict', 'This cannot be changed here. Ask your administrator.');
 const tooMany = () => new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
 
-// The change stands whether or not the mail arrives, and the answer does not wait for it.
-function tell({ mailer }: MySignInDeps, { principal, log }: Me, action: OwnSignInAction): void {
+// The change stands whether or not the email is queued, and never waits for the mail server.
+const changing = ({ principal, requestId, log }: Me) => ({
+  ...actorOf(principal, requestId),
+  noticeFailed: (action: OwnSignInAction) =>
+    log({ level: 'error', msg: 'own sign-in: notice not queued', action }),
+});
+
+const changed = ({ log }: Me, action: OwnSignInAction) =>
   log({ level: 'info', msg: 'own sign-in changed', action });
-  void mailer.send(ownSignInMessage(principal.email, action)).then(({ outcome }) => {
-    if (outcome !== 'sent') {
-      log({ level: 'warn', msg: 'own sign-in: the notice was not mailed', action, outcome });
-    }
-  });
-}
 
 // The account is one for all of its LMSs, so an admin role in any of them counts, not only here.
 async function needOf(db: Database, principal: Principal): Promise<CodeNeed | undefined> {
@@ -99,9 +96,9 @@ export async function readMine(deps: MySignInDeps, me: Me): Promise<MySignIn> {
   const { account, state } = await look(deps, me);
   // An authenticator from long before this feature is no news to anyone.
   if (adminMfaRequired(process.env) && account?.twoStepSince !== undefined && isRecent(account)) {
-    const actor = actorOf(me.principal, me.requestId);
+    const actor = changing(me);
     if (await noteTwoStepOn(deps.db(), actor, new Date(account.twoStepSince))) {
-      tell(deps, me, 'person.two_step_on');
+      changed(me, 'person.two_step_on');
     }
   }
   return state;
@@ -130,12 +127,12 @@ async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignI
     throw tooMany();
   }
   const action = what.action(state);
-  const actor = actorOf(me.principal, me.requestId);
+  const actor = changing(me);
   const run = () => askToChange(me.log, () => what.run(own, moment.subject));
   if (!(await changeOwnSignIn(deps.db(), actor, action, run))) {
     throw notHere();
   }
-  tell(deps, me, action);
+  changed(me, action);
   // Not read again: were the sign-in server to fail there, a change that was made would be
   // answered as one that was not.
   const updated = stateOf(need, moment, what.after(account));
@@ -163,7 +160,12 @@ export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
   change(deps, me, {
     allowed: (state) => state.twoStep?.canTurnOff === true,
     action: () => 'person.two_step_off',
-    run: (own, id) => own.turnOffTwoStep(id),
+    run: async (own, id) => {
+      // Another request may have turned it off since we looked. Record only a real change.
+      if (!(await own.turnOffTwoStep(id))) {
+        throw notHere();
+      }
+    },
     after: ({ password, managedHere }) => ({ password, managedHere }),
   });
 
@@ -189,7 +191,11 @@ export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn>
 /**
  * End the current link. An older sign-in may do it too, and doing it twice is no fault.
  */
-export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySignIn> {
+export async function disconnectGoogle(
+  deps: MySignInDeps,
+  me: Me,
+  since?: string,
+): Promise<MySignIn> {
   const moment = signInOf(me.principal);
   if (!moment?.subject) {
     throw notHere();
@@ -207,8 +213,10 @@ export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySi
       throw error;
     }));
   const state = stateOf(await needOf(deps.db(), me.principal), moment, account);
-  if (await endGoogleLink(deps.db(), actorOf(me.principal, me.requestId), subject)) {
-    tell(deps, me, 'person.google_unlinked');
+  if (await endGoogleLink(deps.db(), changing(me), subject, since)) {
+    changed(me, 'person.google_unlinked');
+  } else if (since && (await googleSince(deps.db(), subject))) {
+    throw new ApiError('conflict', 'The Google link has changed. Refresh and try again.');
   }
   return state;
 }

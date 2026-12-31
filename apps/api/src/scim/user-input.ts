@@ -1,7 +1,16 @@
 import { z } from 'zod';
-import { NewPersonBody } from '@open-lms/contracts';
+import { NewPersonBody, wholeCharacters } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
+import {
+  checkPatchedName,
+  fullName,
+  type NameCheck,
+  NameParts,
+  patchedName,
+  PersonName,
+  PersonNameIfAny,
+} from './names.js';
 import {
   attributePath,
   attributes,
@@ -11,9 +20,11 @@ import {
   USER_SCHEMA,
 } from './protocol.js';
 
-const { email: Address, displayName: Text } = NewPersonBody.shape;
+// Identifiers are never repaired, since that could combine distinct accounts.
+const Address = NewPersonBody.shape.email.refine(wholeCharacters);
 const UserName = z
   .string()
+  .refine(wholeCharacters)
   .trim()
   .min(1)
   .max(512)
@@ -26,11 +37,6 @@ const Active = z.union([
     .pipe(z.enum(['true', 'false']))
     .transform((value) => value === 'true'),
 ]);
-const Name = attributes({
-  givenName: Text.optional(),
-  familyName: Text.optional(),
-  formatted: Text.optional(),
-});
 const Email = attributes({
   value: Address,
   type: z.string().toLowerCase().optional(),
@@ -45,19 +51,11 @@ const Input = attributes({
     .optional(),
   userName: UserName,
   externalId: ExternalId.nullish(),
-  displayName: Text.nullish(),
-  name: Name.nullish(),
+  displayName: PersonNameIfAny,
+  name: NameParts.nullish(),
   emails: Emails.nullish(),
   active: Active.optional(),
 });
-
-function fullName(name: ScimAttributes['name']) {
-  if (!name) {
-    return null;
-  }
-  const joined = [name.givenName, name.familyName].filter(Boolean).join(' ');
-  return name.formatted ?? (joined || null);
-}
 
 function workEmail(emails: z.infer<typeof Emails>, userName: string) {
   const work = emails.find((email) => email.type === 'work');
@@ -79,14 +77,14 @@ function userAttributes(input: z.infer<typeof Input>, defaultActive: boolean): S
 // Only POST and PUT infer a display name. PATCH must preserve unassigned values.
 export function userInput(body: unknown, defaultActive = true): ScimAttributes {
   const input = Input.parse(body);
-  input.displayName ??= attributeValue('name', Text.nullable(), fullName(input.name ?? null));
+  input.displayName ??= attributeValue('name', PersonName.nullable(), fullName(input.name ?? null));
   return userAttributes(input, defaultActive);
 }
 
 const EMAIL_PATH = /^emails(?:\[\s*type\s+eq\s*"work"\s*\])?(?:\.value)?$/;
 const invalidPath = () => new ScimError(400, 'invalidPath', 'Unsupported User attribute path');
 
-type Draft = z.infer<typeof Input>;
+type Draft = z.infer<typeof Input> & NameCheck;
 type Op = ReturnType<typeof patchOperations>[number]['op'];
 
 function setName(draft: Draft, path: string, op: Op, value: unknown) {
@@ -98,12 +96,15 @@ function setName(draft: Draft, path: string, op: Op, value: unknown) {
     if (op === 'remove') {
       delete parts[key];
     } else {
-      parts[key] = attributeValue(`name.${key}`, Text, value);
+      const next = patchedName(draft, `name.${key}`, value, parts[key]);
+      if (next !== undefined) {
+        parts[key] = next;
+      }
     }
     draft.name = parts;
   } else if (path === 'name') {
     // A PATCH replacement leaves omitted sub-attributes intact (RFC 7644 §3.5.2.3).
-    draft.name = op === 'remove' ? null : { ...parts, ...attributeValue('name', Name, value) };
+    draft.name = op === 'remove' ? null : { ...parts, ...attributeValue('name', NameParts, value) };
   } else {
     throw invalidPath();
   }
@@ -166,7 +167,9 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.externalId = remove ? null : attributeValue('externalId', ExternalId, value);
       return;
     case 'displayname':
-      draft.displayName = remove ? null : attributeValue('displayName', Text, value);
+      draft.displayName = remove
+        ? null
+        : patchedName(draft, 'displayName', value, draft.displayName);
       return;
     case 'active':
       // Taking the flag away says neither on nor off, so it turns nobody on or off.
@@ -205,5 +208,10 @@ export function userPatch(existing: ScimAttributes, body: unknown): ScimAttribut
       apply(draft, op, field, data);
     }
   }
-  return userAttributes(draft, existing.active);
+  if (draft.active === false) {
+    return userAttributes(draft, existing.active);
+  }
+  const changed = userAttributes(draft, existing.active);
+  checkPatchedName(draft, changed, existing);
+  return changed;
 }

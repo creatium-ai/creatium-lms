@@ -1,6 +1,6 @@
 import { ErrorBody } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
+import { asWritten, openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -202,7 +202,11 @@ describe('PUT /admin/items/:itemId/context-policy', () => {
 
 describe('the audit record of a policy change', () => {
   const recordsOf = (itemId: string) =>
-    t.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.targetId, itemId));
+    t.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.targetId, itemId))
+      .orderBy(asWritten);
 
   it('says who changed which item, in which request, and the fields before and after', async () => {
     const item = '0c3b5d7e-9f10-4a2b-8c3d-4e5f6a7b8c0d';

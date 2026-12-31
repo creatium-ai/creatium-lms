@@ -39,8 +39,8 @@ const ask = ({ search, kind }: Question, cursor: string | null): Promise<FindRes
     ...(cursor === null ? {} : { cursor }),
   }).catch(() => ({ kind: 'unreachable' }));
 
-/** The library, a page at a time. Only the answer to the latest question is shown. */
-export function useLibraryItems(): LibraryItems {
+/** Owns the request in flight and the results the picker can show. */
+function useLibraryAnswers() {
   const [found, setFound] = useState<Found>(NOTHING);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -51,6 +51,9 @@ export function useLibraryItems(): LibraryItems {
     asked.current = { turn, question, cursor };
     setLoading(true);
     setFailure(null);
+    if (cursor === null) {
+      setFound(NOTHING);
+    }
     const result = await ask(question, cursor);
     if (asked.current.turn !== turn) {
       return;
@@ -62,8 +65,9 @@ export function useLibraryItems(): LibraryItems {
       return;
     }
     setFailure(result);
-    if (cursor === null) {
-      // The items of the question before are not an answer to this one.
+    if (result.kind === 'signed_out' || result.kind === 'forbidden') {
+      // Start again with fresh results if access returns.
+      asked.current = { turn, question, cursor: null };
       setFound(NOTHING);
     }
   }, []);
@@ -72,6 +76,12 @@ export function useLibraryItems(): LibraryItems {
     void load(ALL, null);
   }, [load]);
 
+  return { found, loading, failure, asked, load };
+}
+
+/** The library, a page at a time. Only the answer to the latest question is shown. */
+export function useLibraryItems(): LibraryItems {
+  const { found, loading, failure, asked, load } = useLibraryAnswers();
   const { question, cursor } = asked.current;
   return {
     ...found,

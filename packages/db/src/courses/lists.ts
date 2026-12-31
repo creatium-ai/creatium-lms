@@ -4,7 +4,7 @@ import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
-import { dueOfEnrolment, isLate, pathDayOfEnrolment } from './due.js';
+import { dueOfEnrolment, isLateAt, pathDayOfEnrolment } from './due.js';
 import {
   beyond,
   beyondMine,
@@ -25,6 +25,7 @@ import {
 } from './my-course.js';
 import { notDeleted } from './not-deleted.js';
 import { toPage, type Page } from './paging.js';
+import { timeText } from './raw.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -52,6 +53,9 @@ export async function listMyCourses(
   db: Database,
   request: MyCoursesRequest,
 ): Promise<Page<MyCourse, MyCoursesKey>> {
+  // Only sort by the old clock. Visibility, access and displayed deadlines always use live data.
+  const clock = request.after?.asOf ? sql`${request.after.asOf}::timestamptz` : sql`now()`;
+  const late = isLateAt(clock);
   const rows = await db
     .select({
       enrolment: enrolments,
@@ -63,16 +67,19 @@ export async function listMyCourses(
       access: accessOfEnrolment,
       countedAs,
       at: enrolledAtText,
+      asOf: timeText(clock),
+      late,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(attempts, currentAttempt)
-    .where(and(visibleTo(request), beyondMine(request.after)))
-    .orderBy(desc(isLate), desc(enrolments.createdAt), desc(enrolments.id))
+    .where(and(visibleTo(request), beyondMine(request.after, late)))
+    .orderBy(desc(late), desc(enrolments.createdAt), desc(enrolments.id))
     .limit(request.limit + 1);
-  const page = toPage(rows, request.limit, ({ at, enrolment, due }) => ({
-    late: due?.overdue ?? false,
+  const page = toPage(rows, request.limit, ({ at, asOf, enrolment, late }) => ({
+    late,
     at,
+    asOf,
     id: enrolment.id,
   }));
   const items = page.items.map(toMyCourse);
@@ -88,6 +95,7 @@ export interface CourseLearnersRequest extends Among {
   /** Everyone without it. */
   status?: LearnerStatus;
   after?: EnrolmentKey;
+  includeRemovalReview?: boolean;
   limit: number;
 }
 
@@ -126,7 +134,10 @@ export async function listCourseLearners(
     return undefined;
   }
   const chosen = { where: ofCourse(request), first: oldestFirst, limit: request.limit + 1 };
-  const rows = await learnerRows(db, chosen, oldestFirst);
+  const reviewFor = request.includeRemovalReview
+    ? { organisationId: request.scope.organisationId, courseId: request.courseId }
+    : undefined;
+  const rows = await learnerRows(db, chosen, oldestFirst, reviewFor);
   const page = toPage(rows, request.limit, (row) => ({ at: row.at, id: row.enrolment.id }));
   return { items: page.items.map(toLearner), next: page.next };
 }

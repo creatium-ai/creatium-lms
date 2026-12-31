@@ -58,26 +58,60 @@ export function giveRole(
 }
 
 // Asked only when the person would stop holding the role, not when another source still gives it.
-export async function roleLossRefusal(
+export function roleLossRefusal(
   scene: Scene,
   target: Held,
   role: string,
   withdrawnSource?: string,
 ): Promise<'own_admin_role' | 'last_holder' | undefined> {
+  return rolesLossRefusal(
+    scene,
+    target,
+    roleNames(target).filter((name) => name !== role),
+    withdrawnSource,
+  );
+}
+
+export async function rolesLossRefusal(
+  scene: Scene,
+  target: Held,
+  left: string[],
+  withdrawnSource?: string,
+): Promise<'own_admin_role' | 'last_holder' | undefined> {
   const { tx, me, policy } = scene;
-  const left = roleNames(target).filter((name) => name !== role);
   if (target.row.id === me.row.id && !policy.canManageRoles(left)) {
     return 'own_admin_role';
   }
   const { keptRoles } = policy;
-  const losesThemAll = keptRoles.includes(role) && !left.some((name) => keptRoles.includes(name));
+  const losesThemAll = !left.some((name) => keptRoles.includes(name));
   if (losesThemAll && (await isLastActiveHolder(tx, target, keptRoles, withdrawnSource))) {
     return 'last_holder';
   }
   return undefined;
 }
 
-function removeStep(role: string): Step {
+async function deleteManualRole(
+  tx: Transaction,
+  userId: string,
+  role: string,
+  grant?: string,
+): Promise<boolean> {
+  const [removed] = await tx
+    .delete(roleAssignments)
+    .where(
+      and(
+        eq(roleAssignments.userId, userId),
+        eq(roleAssignments.role, role),
+        eq(roleAssignments.source, BY_HAND),
+        isNull(roleAssignments.orgUnitId),
+        grant === undefined ? undefined : eq(roleAssignments.id, grant),
+      ),
+    )
+    .returning({ id: roleAssignments.id });
+  return removed !== undefined;
+}
+
+function removeStep(role: string, grant?: string): Step {
   return async (scene, person) => {
     if (!scene.policy.mayAssign(roleNames(scene.me), role)) {
       return 'role_above_actor';
@@ -94,16 +128,10 @@ function removeStep(role: string): Step {
     if (refusal) {
       return refusal;
     }
-    await scene.tx
-      .delete(roleAssignments)
-      .where(
-        and(
-          eq(roleAssignments.userId, target.row.id),
-          eq(roleAssignments.role, role),
-          eq(roleAssignments.source, BY_HAND),
-          isNull(roleAssignments.orgUnitId),
-        ),
-      );
+    const removed = await deleteManualRole(scene.tx, target.row.id, role, grant);
+    if (!removed && grant !== undefined) {
+      return 'role_changed';
+    }
     return { action: 'role.removed', targetId: target.row.id, details: { role } };
   };
 }
@@ -113,7 +141,8 @@ export function removeRole(
   actor: PeopleActor,
   policy: PeoplePolicy,
   id: string,
-  role: string,
+  asked: string | { role: string; grant: string },
 ): Promise<Outcome> {
-  return changePerson(db, actor, policy, id, removeStep(role));
+  const { role, grant } = typeof asked === 'string' ? { role: asked, grant: undefined } : asked;
+  return changePerson(db, actor, policy, id, removeStep(role, grant));
 }

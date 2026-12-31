@@ -230,6 +230,14 @@ describe('a progress report', () => {
     expect(result).toMatchObject({ ok: true, data: { progress: 0.4 } });
   });
 
+  it('passes on which file was playing', async () => {
+    const { context, sent } = api(attemptProgress());
+    const videoId = '6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f8a9b0c';
+    const report = { launchId: LAUNCH_ID, positionSeconds: 1, watchedSeconds: 2, videoId };
+    await reportProgress(ATTEMPT_ID, report, context);
+    expect(sent().body).toEqual(report);
+  });
+
   it('never sends a claim of progress or completion', async () => {
     const { context, sent } = api(attemptProgress());
     const sneaky = {

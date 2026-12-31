@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, Person } from '@open-lms/contracts';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import { ErrorBody, PeoplePage, Person } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  seedUnit,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { type Principal } from '../../auth/principal.js';
 import {
   as,
@@ -366,4 +373,119 @@ describe('DELETE /people/:id/roles/:role', () => {
     expect((await remove(id, 'author', manager)).status).toBe(403);
     expect(await roleRows(t, id)).toHaveLength(1);
   });
+});
+
+const reviewSurfaces = ['detail', 'holder page'] as const;
+
+async function authorGrantFrom(surface: (typeof reviewSurfaces)[number], id: string) {
+  if (surface === 'detail') {
+    const answer = await as(t, admin)
+      .get('/people/' + id)
+      .query({ roleReview: 'true' });
+    expect(answer.status).toBe(200);
+    return Person.parse(answer.body).roles[0].manualGrant;
+  }
+  const answer = await as(t, admin).get('/people').query({ role: 'author', roleReview: 'true' });
+  expect(answer.status).toBe(200);
+  const holder = PeoplePage.parse(answer.body).items.find((row) => row.id === id);
+  return holder?.roles.find((held) => held.role === 'author')?.manualGrant;
+}
+
+it.each(reviewSurfaces)('requires fresh grant review on the %s', async (surface) => {
+  const id = await seedSignedIn(t, org);
+  const target = '/people/' + id;
+  const person = target + '?roleReview=true';
+  const role = target + '/roles/author';
+
+  expect((await as(t, admin).put(role)).status).toBe(200);
+  const first = await authorGrantFrom(surface, id);
+  expect(first).toEqual(expect.any(String));
+  const readOnly = await as(t, manager).get(person);
+  expect(readOnly.status).toBe(200);
+  expect(Person.parse(readOnly.body).roles).toEqual([{ role: 'author', sources: ['manual'] }]);
+  expect((await as(t, itAdmin).delete(role)).status).toBe(200);
+  expect((await as(t, itAdmin).put(role)).status).toBe(200);
+  const current = await authorGrantFrom(surface, id);
+  expect(current).not.toBe(first);
+
+  const before = await auditAbout(t, id);
+  const stale = await as(t, admin).delete(role).query({ grant: first });
+  expect(stale.status).toBe(409);
+  expect(ErrorBody.parse(stale.body).error).toMatchObject({
+    code: 'conflict',
+    details: [{ path: 'query.grant' }],
+  });
+  expect(await roleRows(t, id)).toEqual([{ role: 'author', source: 'manual' }]);
+  const afterStale = await auditAbout(t, id);
+  expect(afterStale).toHaveLength(before.length);
+  expect(afterStale).toEqual(expect.arrayContaining(before));
+  expect(await authorGrantFrom(surface, id)).toBe(current);
+  expect((await as(t, manager).delete(role).query({ grant: current })).status).toBe(403);
+  expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
+  expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
+  expect(await roleRows(t, id)).toEqual([]);
+  expect(await auditAbout(t, id)).toHaveLength(before.length + 1);
+});
+
+it('limits review grants to the requested organization-wide role detail', async () => {
+  const id = await seedPerson(t.db, org, { displayName: 'Grant scope example' });
+  const unit = await seedUnit(t.db, org);
+  const [global, team] = await t.db
+    .insert(schema.roleAssignments)
+    .values([
+      { organisationId: org, userId: id, role: 'manager' },
+      { organisationId: org, userId: id, role: 'manager', orgUnitId: unit },
+    ])
+    .returning();
+  await giveRoleRow(t, org, id, 'admin');
+  await giveRoleRow(t, org, id, 'it_admin');
+  const person = '/people/' + id;
+  const detailed = await as(t, admin).get(person).query({ roleReview: 'true' });
+  expect(detailed.status).toBe(200);
+  expect(Person.parse(detailed.body).roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
+    { role: 'manager', sources: ['manual'], manualGrant: global.id },
+  ]);
+  const listed = await as(t, admin).get('/people').query({ q: 'Grant scope example' });
+  expect(PeoplePage.parse(listed.body).items[0].roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
+    { role: 'manager', sources: ['manual'] },
+  ]);
+  const wrongScope = await as(t, admin)
+    .delete(person + '/roles/manager')
+    .query({ grant: team.id });
+  expect(wrongScope.status).toBe(409);
+  expect(await auditAbout(t, id)).toEqual([]);
+});
+
+it('only includes a reviewed grant on the opted-in holder page for its selected role', async () => {
+  const name = 'Reviewed holder example';
+  const id = await seedPerson(t.db, org, { displayName: name });
+  const [author] = await t.db
+    .insert(schema.roleAssignments)
+    .values({ organisationId: org, userId: id, role: 'author' })
+    .returning();
+  await giveRoleRow(t, org, id, 'manager');
+  await giveRoleRow(t, org, id, 'admin');
+  await giveRoleRow(t, org, id, 'auditor', 'idp:reviewers');
+  const read = async (filter: Record<string, string>, by = admin) => {
+    const answer = await as(t, by)
+      .get('/people')
+      .query({ q: name, ...filter });
+    expect(answer.status).toBe(200);
+    const [holder] = PeoplePage.parse(answer.body).items;
+    expect(holder?.id).toBe(id);
+    return holder?.roles;
+  };
+  const ordinary = await read({ role: 'author' });
+  expect(ordinary?.every((role) => role.manualGrant === undefined)).toBe(true);
+  expect(await read({ role: 'auditor', roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ role: 'any_admin', roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ role: 'author', roleReview: 'true' }, manager)).toEqual(ordinary);
+  expect(await read({ role: 'author', roleReview: 'true' })).toEqual(
+    ordinary?.map((role) => (role.role === 'author' ? { ...role, manualGrant: author.id } : role)),
+  );
 });

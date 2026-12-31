@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles';
 import { CopyButton, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { GLASS, OVER_OWN_PHOTO } from '../_look/ground';
 import { HOME_COPY, linkNotCopied } from './home-copy';
 
 const openDashboard = {
@@ -17,6 +18,7 @@ const LinkArea = styled('section')(({ theme }) => ({
   minWidth: 0,
   overflowWrap: 'anywhere',
   background: `linear-gradient(${theme.maker.surface.card}, transparent)`,
+  [OVER_OWN_PHOTO]: { ...GLASS, borderRadius: '0 0 28px 28px' },
   padding: theme.spacing(4, 11, 8),
   [theme.breakpoints.down('md')]: { padding: theme.spacing(4, 5, 7) },
 }));

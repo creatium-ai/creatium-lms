@@ -2,6 +2,7 @@
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useId, type JSX } from 'react';
+import { roomStyle } from '../../../../(learner)/_themes/studio/room-style';
 import { CoverLightSteps } from '../../../../_brand/CoverLight';
 import { hasCompanyLook } from '../../../../_brand/palette';
 import { recolorFor } from './preview-colors';
@@ -41,10 +42,34 @@ function Recolored({ src, path, steps }: RecoloredProps): JSX.Element {
 /** Nothing for the standard look, which the pictures show. */
 function stepsFor(zone: PreviewZone, look: BrandLook): JSX.Element | null {
   if (zone === 'photo') {
-    return hasCompanyLook(look) ? <CoverLightSteps mainColor={look.mainColor} /> : null;
+    return hasCompanyLook(look) ? <CoverLightSteps /> : null;
   }
   const matrix = recolorFor(zone, look);
   return matrix && <feColorMatrix values={matrix.join(' ')} />;
+}
+
+/** The coach's initial is the one two-color mark on the Room sample.
+ * Keep the status dots in their original progress colors. */
+function RoomInitial({ look }: { look: BrandLook }) {
+  const style = roomStyle(look);
+  if (!style['--solid']) {
+    return null;
+  }
+  return (
+    <g>
+      <circle cx="302.5" cy="329" r="51" fill={style['--solid']} />
+      <text
+        x="302.5"
+        y="345"
+        textAnchor="middle"
+        fontSize="43"
+        fontWeight="300"
+        fill={style['--on-solid']}
+      >
+        M
+      </text>
+    </g>
+  );
 }
 
 interface PreviewProps {
@@ -62,6 +87,7 @@ export function Preview({ theme, look }: PreviewProps): JSX.Element {
         const steps = stepsFor(zone, look);
         return steps && <Recolored key={zone} src={src} path={path} steps={steps} />;
       })}
+      {theme === 'studio' && <RoomInitial look={look} />}
     </svg>
   );
 }

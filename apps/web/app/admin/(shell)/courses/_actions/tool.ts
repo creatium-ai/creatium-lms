@@ -6,7 +6,7 @@ import type { ApiFailure } from '../../../../_api/admin-call';
 import { changeCourseTool, fetchCourse } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { isTooLongAddress } from '../_form/course-form';
-import { failureOf, type Failure } from './outcome';
+import { expiredChoice, failureOf, type Failure } from './outcome';
 
 type CheckFailure = Failure | { kind: 'not_checked'; requestId: string | null };
 
@@ -17,9 +17,17 @@ export type ChangeToolResult =
   | { kind: 'wrong_link' | 'long_link' }
   | CheckFailure;
 
-const Chosen = z.strictObject({ toolId: z.guid(), url: z.string().max(20_000) });
+const Chosen = z.strictObject({
+  toolId: z.guid(),
+  choiceId: z.guid().optional(),
+  title: z.string().max(200).optional(),
+  url: z.string().max(20_000),
+});
 
 const refusedBy = (answer: ApiFailure): ChangeToolResult => {
+  if (expiredChoice(answer)) {
+    return { kind: 'choice_expired' };
+  }
   if (answer.kind !== 'invalid') {
     return failureOf(answer);
   }
@@ -55,6 +63,7 @@ export async function changeTool(id: unknown, input: unknown): Promise<ChangeToo
   const content = CourseContentInput.safeParse({
     kind: 'lti',
     toolId,
+    choiceId: chosen.data.choiceId,
     url: url.trim() || undefined,
   });
   if (!content.success) {

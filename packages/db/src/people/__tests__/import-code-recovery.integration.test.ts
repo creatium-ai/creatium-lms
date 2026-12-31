@@ -62,10 +62,12 @@ it('queues only freshly added people with qualifying roles when enabled', async 
 
   expect(await importPeople(t.db, actor, rules, wanted)).toMatchObject({ ok: true, added: [] });
   expect(await listPendingImportCodeIds(t.db, organisationId, later, 10)).toEqual([fresh]);
-  await importPeople(t.db, actor, rules, {
-    people: [person('disabled@example.test')],
-    existing: 0,
-  });
+  expect(
+    await importPeople(t.db, actor, rules, {
+      people: [person('disabled@example.test')],
+      existing: 0,
+    }),
+  ).toMatchObject({ ok: true, added: [{ email: 'disabled@example.test' }] });
   expect(await listPendingImportCodeIds(t.db, organisationId, later, 10)).toEqual([fresh]);
   const before = (await peopleAt(t.db, organisationId, [existingEmail])).get(existingEmail);
   if (!before) {

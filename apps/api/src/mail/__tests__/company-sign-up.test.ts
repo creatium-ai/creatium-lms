@@ -66,6 +66,24 @@ describe('company sign-up mail', () => {
     'www.elsewhere.test',
     'help@elsewhere.test',
     'elsewhere。test',
+    'elsewhere.co',
+    'elsewhere.рф',
+    'elsewhere.xn--p1ai',
+    'elsewhere｡test',
+    'ｅｌｓｅｗｈｅｒｅ．ｔｅｓｔ',
+    'elsewhere.test N.V.',
+    'elsewhere 10.0.0.1',
+    'elsewhere １０．０．０．１',
+    'elsewhere www.a',
+    'elsewhere http://a',
+    // Signs nobody sees, and marks on a letter, do not end an address.
+    'elsewhere.\u200Btest',
+    'elsewhere.t\u00ADest',
+    'elsewhere.t\u2060\u200Dest',
+    'elsewhere.\u3164test',
+    'elsewhere.\u0301test',
+    'elsewhere.t\u0334e\u0334st',
+    'elsewhere/\u200B/a',
   ])('never puts a link suggested by the name %s in either part', (name) => {
     const fresh = companySignUpMessage({ ...request, name, code: '123456' });
     const mayMake = { known: true, mayMake: true };
@@ -76,4 +94,13 @@ describe('company sign-up mail', () => {
       expect(part).toContain('your company');
     }
   });
+
+  it.each(['Fiat S.p.A.', 'Philips N.V.', 'Acme Co., Ltd.', 'J.P. Morgan', 'U.S. Steel'])(
+    'shows the real name %s',
+    (name) => {
+      const { html, text } = companySignUpMessage({ ...request, name, code: '123456' });
+      expect(html).toContain(`>${name}<`);
+      expect(text).toContain(name);
+    },
+  );
 });

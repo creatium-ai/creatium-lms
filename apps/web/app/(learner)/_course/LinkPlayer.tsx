@@ -7,10 +7,12 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { confirmFinished, isTransient, type ClientResult } from '../_client/learner-api';
+import { isTransient, type ClientResult } from '../_client/learner-api';
+import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
+import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -44,23 +46,26 @@ function settled(course: Playable): boolean {
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
   const watching = opened && !settled(live.course);
   useEffect(() => {
     if (!watching) {
       return undefined;
     }
-    const read = (): void => void refresh();
+    const read = (): void => void live.refresh();
     const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
     const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-  }, [watching, refresh]);
+  }, [watching, live.refresh]);
+  const { sentTo } = useCalls();
+  const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
   const onSubmit = useCallback(
     (event: FormEvent) => {
@@ -71,10 +76,11 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
       locked.current = true;
       window.setTimeout(() => (locked.current = false), PRESS_LOCK_MS);
       setOpened(true);
+      sentTo?.(lesson);
       // Left before the next read, nothing here would hear that it has begun.
       leaveStale();
     },
-    [leaveStale],
+    [leaveStale, sentTo, lesson],
   );
   return { opened, onSubmit };
 }
@@ -100,8 +106,13 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
       }
       // It may be saved all the same, with only the answer lost.
       const now = await read();
+      const refused = afterLostConfirmation(now);
+      if (refused) {
+        fail({ ...refused, refreshOnLeave: true });
+        return true;
+      }
       const attempt = now.ok ? now.data.attempt : null;
-      if (attempt !== null && attempt.completedAt !== null) {
+      if (attempt?.completedAt) {
         took(attempt);
         return true;
       }
@@ -115,6 +126,7 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
 /** "I have finished": one confirmation at a time; the completion is the server's answer. */
 export function useFinish(live: LivePlayable): Finish {
   const [status, setStatus] = useState<Finish['status']>('idle');
+  const { confirmFinished } = useCalls();
   const busy = useRef(false);
   const attemptId = live.course.attempt?.attemptId;
   const settled = useSettled(live);
@@ -129,24 +141,32 @@ export function useFinish(live: LivePlayable): Finish {
       busy.current = false;
       setStatus(isSettled ? 'idle' : 'failed');
     });
-  }, [attemptId, settled]);
+  }, [confirmFinished, attemptId, settled]);
   return { status, run };
 }
 
 function OpenForm(props: {
   live: LivePlayable;
   primary: boolean;
+  focusOpen: boolean;
   onSubmit: (event: FormEvent) => void;
 }) {
-  const { live, primary, onSubmit } = props;
+  const { live, primary, focusOpen, onSubmit } = props;
+  const { openAddress } = useCalls();
   const again = live.course.state !== 'not_started';
   // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
   const [lms, setLms] = useState<string | null>(null);
   useEffect(() => setLms(pageLms()), []);
-  const address = forLms(`/learner-api/me/courses/${live.at}/open`, lms);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusOpen && document.activeElement === document.body) {
+      button.current?.focus();
+    }
+  }, [focusOpen]);
+  const address = forLms(openAddress(live.at), lms);
   return (
     <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
-      <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
+      <Button ref={button} type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
         {again ? 'Open the page again' : 'Open the page'}
         <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
       </Button>
@@ -154,8 +174,10 @@ function OpenForm(props: {
   );
 }
 
+type LinkPlayerProps = PlayerProps & { focusOpen?: boolean };
+
 /** A course that is a page on another site. It opens in a new tab. */
-export function LinkPlayer({ live }: PlayerProps): JSX.Element {
+export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.Element {
   const say = useWords();
   const isFramed = useLessonFrame() !== null;
   const { course } = live;
@@ -172,7 +194,12 @@ export function LinkPlayer({ live }: PlayerProps): JSX.Element {
         <p data-more={!isFramed || undefined}>{ruleLine(course)}</p>
       </Lines>
       <Actions>
-        <OpenForm live={live} primary={!canFinish} onSubmit={opening.onSubmit} />
+        <OpenForm
+          live={live}
+          primary={!canFinish}
+          focusOpen={focusOpen}
+          onSubmit={opening.onSubmit}
+        />
         {canFinish ? (
           <Under>
             <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>

@@ -26,7 +26,7 @@ export const listManagedCoursesTool = (webOrigin: string | undefined): McpFlag =
 
 export const courseContentTool: McpFlag = {
   name: 'get_course_content',
-  description: `Read one course I can manage: its details, and its modules and lessons in order, each with its kind. A lesson of kind page has a pageId for get_lesson_page. The revision numbers are needed for a later change. leftOut says what is missing when a course is too long. Use a courseId from list_courses_i_manage. ${ONLY_DATA}`,
+  description: `Read one course I can manage: its details, and its modules and lessons in order, each with its kind. A lesson of kind page has a pageId for get_lesson_page. One of kind file is an uploaded PDF, Word file or slide deck: only its fileName is given, not what is in it. The revision numbers are needed for a later change. leftOut says what is missing when a course is too long. Use a courseId from list_courses_i_manage. ${ONLY_DATA}`,
 };
 
 export const lessonPageTool: McpFlag = {

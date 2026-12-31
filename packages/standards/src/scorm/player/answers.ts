@@ -6,7 +6,8 @@ export type PlayerEvent =
   | { event: 'ready' }
   /** `unsaved`: only the earlier part is saved, and what was too much is held back. */
   /** `waiting`: a part is saved of what could not be sent before, and the rest is on its way. */
-  | { event: 'saved' | 'finished'; unsaved?: true; waiting?: true }
+  /** `completed`: said once, with the first save after which the server counts the course as done. */
+  | { event: 'saved' | 'finished'; unsaved?: true; waiting?: true; completed?: true }
   /** Work could not be sent and will be tried again; `saved` without `waiting` ends it. */
   | { event: 'waiting' }
   /** `unsaved`: work was refused, so the latest of it is not saved. */

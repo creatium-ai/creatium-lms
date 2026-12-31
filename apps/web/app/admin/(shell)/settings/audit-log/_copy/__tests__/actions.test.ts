@@ -16,6 +16,7 @@ describe('what the log calls each change', () => {
       'course.deleted',
       'course.deleted_for_good',
       'course.exported',
+      'course.item_restored',
       'course.learners_exported',
       'course.modules_changed',
       'course.picture_ordered',
@@ -49,6 +50,14 @@ describe('what the log calls each change', () => {
       'video_captions.added',
       'video_captions.removed',
       'video_captions.replaced',
+    ]);
+  });
+
+  it('keeps the files of lessons in their own filter', () => {
+    expect(GROUP_LABELS.files).toBe('Files for lessons');
+    expect([...ACTION_GROUPS.files].sort()).toEqual([
+      'lesson_file.refused',
+      'lesson_file.uploaded',
     ]);
   });
 
@@ -87,6 +96,9 @@ describe('what the log calls each change', () => {
       'ai_provider.removed',
       'ai_provider.chosen',
       'ai_provider.new_course_pictures_set',
+      'creatium.key_saved',
+      'creatium.key_removed',
+      'creatium.course_asked',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });

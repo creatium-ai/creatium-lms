@@ -10,6 +10,10 @@ export const KEEPS_NAME: ReadonlySet<string> = new Set([
   'learning_path',
   'unit',
   'group',
+  'own_field',
+  'job_role',
+  'notification',
+  'notification_group',
 ]);
 
 interface Gone {
@@ -47,7 +51,8 @@ export async function keptNames(
     ) as record`)) as unknown as { rows: (Gone & { details: unknown })[] };
   return new Map(
     rows.flatMap(({ type, id, details }): [string, string][] => {
-      const { name } = storedDetails(`${type}.deleted`, details);
+      const saved = storedDetails(`${type}.deleted`, details);
+      const name = type === 'notification' ? saved.title : saved.name;
       return typeof name === 'string' ? [[`${type}:${id}`, name]] : [];
     }),
   );

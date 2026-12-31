@@ -23,6 +23,15 @@ test('Brand asks before another page takes changes that are not live yet', async
   await shell.openShell('/admin/brand');
   await brand.look('Room').check({ force: true });
 
+  // The account menu is drawn over dialogs, so it has to close for the question.
+  await shell.accountButton('Asha Rao').click();
+  await page.getByRole('menuitem', { name: 'Your account' }).click();
+  await expect(question).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await question.getByRole('button', { name: 'Stay here' }).click();
+  await expect(shell.accountButton('Asha Rao')).toBeFocused();
+  await expect(brand.look('Room')).toBeChecked();
+
   await goToPeople();
   await expect(question).toBeVisible();
   await expectNoA11yViolations(page);

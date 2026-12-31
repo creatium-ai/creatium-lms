@@ -3,7 +3,7 @@
 import { Notice, RemoteSearchSelect, SegmentedTabs } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { ListNavigation } from '../../../_list/navigation';
-import { periodOf, type AnalyticsState } from './address';
+import { periodOf, type AnalyticsState, withTeam } from './address';
 import * as C from './copy';
 import { ExportMenu } from './ExportMenu';
 import type { TeamPick } from './load';
@@ -26,15 +26,7 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
   const loadPage = useTeamPages();
   const choose = (value: string): void => {
     const chosen = value === EVERY_TEAM ? null : value;
-    go(
-      (asked) => ({
-        ...asked,
-        team: chosen,
-        after: null,
-        q: asked.show === 'teams' ? null : asked.q,
-      }),
-      'push',
-    );
+    go((asked) => withTeam(asked, chosen), 'push');
   };
   return (
     <S.TeamField data-part="team">

@@ -3,6 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type AskedDays, type EndRefusal, hasPassed, nextDays, sameInstant } from './access-end.js';
+import { addedRecord, dueRecord, endRecord } from './enrolment-records.js';
 import {
   enrol,
   type EnrolmentRow,
@@ -18,28 +19,6 @@ export interface ByHand {
 }
 
 type Enrolled = Extract<EnrolResult, { status: 'enrolled' }>;
-
-const kindOf = (dueAt: Date | null): 'none' | 'fixed' => (dueAt === null ? 'none' : 'fixed');
-const dayOf = (at: Date | null): string => at?.toISOString().slice(0, 10) ?? 'none';
-
-const recordDue = (tx: Transaction, actor: AuditActor, row: EnrolmentRow): Promise<void> =>
-  recordAudit(tx, actor, {
-    action: 'enrolment.due_changed',
-    targetId: row.userId,
-    details: { courseId: row.courseId, due: kindOf(row.dueAt) },
-  });
-
-const recordEnd = (
-  tx: Transaction,
-  actor: AuditActor,
-  row: EnrolmentRow,
-  from: Date | null,
-): Promise<void> =>
-  recordAudit(tx, actor, {
-    action: 'enrolment.end_changed',
-    targetId: row.userId,
-    details: { courseId: row.courseId, from: dayOf(from), to: dayOf(row.endsAt) },
-  });
 
 /** Writes the dates asked for to a held enrolment and records an end that moved. */
 async function setDays(
@@ -63,7 +42,7 @@ async function setDays(
     .where(eq(enrolments.id, current.id))
     .returning();
   if (movesEnd) {
-    await recordEnd(tx, actor, enrolment, current.endsAt);
+    await recordAudit(tx, actor, endRecord(enrolment, current.endsAt));
   }
   return { enrolment, movesDue, movesEnd };
 }
@@ -95,11 +74,9 @@ async function settle(
   }
   const { enrolment, movesDue, movesEnd } = set;
   if (changed) {
-    const { courseId, userId } = enrolment;
-    const details = { courseId, ...(enrolment.dueAt ? { due: kindOf(enrolment.dueAt) } : {}) };
-    await recordAudit(tx, actor, { action: 'enrolment.added', targetId: userId, details });
+    await recordAudit(tx, actor, addedRecord(enrolment));
   } else if (movesDue) {
-    await recordDue(tx, actor, enrolment);
+    await recordAudit(tx, actor, dueRecord(enrolment));
   }
   return { status: 'enrolled', enrolment, changed: changed || movesDue || movesEnd };
 }
@@ -165,7 +142,7 @@ export const changeByHand = (
       return { status: set };
     }
     if (set.movesDue) {
-      await recordDue(tx, actor, set.enrolment);
+      await recordAudit(tx, actor, dueRecord(set.enrolment));
     }
     return { status: 'changed', enrolment: set.enrolment };
   });
@@ -175,10 +152,11 @@ export const removeByHand = (
   db: Database,
   actor: AuditActor,
   { courseId, userId }: ByHand,
+  review?: string,
 ): Promise<RemovalResult> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
-    const result = await removeEnrolment(tx, { organisationId, courseId, userId });
+    const result = await removeEnrolment(tx, { organisationId, courseId, userId }, review);
     if ('enrolment' in result && result.changed) {
       const kept = result.status === 'kept_by_rule' ? { keptBy: result.keptBy } : {};
       const details = { courseId, ...kept };

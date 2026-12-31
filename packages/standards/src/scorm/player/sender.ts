@@ -14,6 +14,8 @@ export interface Answer {
   code?: string;
   applied?: number;
   finished?: boolean;
+  /** The course counts as done, also while its content goes on. */
+  completed?: boolean;
 }
 
 export interface SenderOptions {
@@ -38,8 +40,13 @@ export class Sender {
   private leaving = false;
   private finishing = false;
   private finished = false;
+  private toldCompleted = false;
   private failures = 0;
-  private resumeRetry?: () => void;
+  /** Failures since the last save or recovered connection, which is what the wait grows with. */
+  private tries = 0;
+  /** The connection came back, and no request has shown yet whether the server is in reach. */
+  private reconnected = false;
+  private retry?: { resume: () => void; onReconnect: boolean };
   /** The page knows that work waits. It holds until all that was committed is saved. */
   private toldWaiting = false;
   private leavingBytes = 0;
@@ -99,6 +106,17 @@ export class Sender {
     void this.flush();
   }
 
+  /**
+   * A recovered connection ends a transport wait. The network can work a moment later than the
+   * browser says, so the waits are short again after it. HTTP failures keep their delay.
+   */
+  online(): void {
+    if (this.hasWork() && this.retry?.onReconnect !== false) {
+      this.reconnected = true;
+      this.retry?.resume();
+    }
+  }
+
   private hasWork(): boolean {
     const waiting = this.queue.size > 0 || this.finishing;
     return waiting && !this.finished && this.stopped === undefined;
@@ -113,19 +131,21 @@ export class Sender {
     const chunk = this.queue.next(MAX_BYTES);
     const answer = await this.options
       .post(this.bodyOf(chunk), { leaving: false })
-      .catch((): Answer => ({ status: 503 }));
-    if (!canRetry(answer.status)) {
+      .catch(() => null);
+    if (answer !== null && !canRetry(answer.status)) {
       this.take(answer, chunk);
       return;
     }
     // A page that was hidden meanwhile may have had all of it saved by a later request.
     if (this.hasWork()) {
-      await this.failed();
+      await this.failed(answer === null);
     }
   }
 
-  private async failed(): Promise<void> {
+  private async failed(onReconnect: boolean): Promise<void> {
     this.failures += 1;
+    this.tries = this.reconnected && onReconnect ? 1 : this.tries + 1;
+    this.reconnected = false;
     if (!this.toldWaiting) {
       this.toldWaiting = true;
       this.options.notify({ event: 'waiting' });
@@ -134,11 +154,11 @@ export class Sender {
       this.options.notify({ event: 'stopped', reason: 'offline' });
     }
     // A hidden tab can save the queue while the regular sender is backing off.
-    const saved = new Promise<void>((resolve) => {
-      this.resumeRetry = resolve;
+    const wake = new Promise<void>((resume) => {
+      this.retry = { resume, onReconnect };
     });
-    await Promise.race([this.options.wait(waitAfter(this.failures)), saved]);
-    this.resumeRetry = undefined;
+    await Promise.race([this.options.wait(waitAfter(this.tries)), wake]);
+    this.retry = undefined;
   }
 
   private sendLeaving(): void {
@@ -176,7 +196,7 @@ export class Sender {
       });
   }
 
-  private take({ status, code, applied, finished }: Answer, chunk: Chunk): void {
+  private take({ status, code, applied, finished, completed }: Answer, chunk: Chunk): void {
     if (this.finished || this.stopped !== undefined) {
       return;
     }
@@ -189,9 +209,11 @@ export class Sender {
     this.finished = finished === true;
     if (this.queue.size < pending || !this.hasWork()) {
       this.failures = 0;
-      this.resumeRetry?.();
+      this.tries = 0;
+      this.reconnected = false;
+      this.retry?.resume();
     }
-    this.tellSaved();
+    this.tellSaved(completed === true);
   }
 
   private refused(status: number, reason: StopReason, chunk: Chunk): void {
@@ -209,12 +231,15 @@ export class Sender {
   }
 
   /** What was too much, and what still waits after a failure, are said apart. */
-  private tellSaved(): void {
+  private tellSaved(completed: boolean): void {
+    const isNews = completed && !this.toldCompleted;
+    this.toldCompleted ||= completed;
     this.toldWaiting &&= !this.finished && (this.finishing || this.queue.isBehind);
     this.options.notify({
       event: this.finished ? 'finished' : 'saved',
       ...(this.queue.isHolding && { unsaved: true }),
       ...(this.toldWaiting && { waiting: true }),
+      ...(isNews && { completed: true }),
     });
   }
 }

@@ -25,7 +25,8 @@ function Unread({ talk }: { talk: JSX.Element | null }): JSX.Element {
 /** The course with its modules beside it, and the coach below. */
 function Main({ home }: { home: LearnerHome }): JSX.Element {
   const { active, coach, hasFinishedAll } = home;
-  const talk = coach === null ? null : <HomeCoach coach={coach} />;
+  // One that is not connected yet has nothing to open, so it has no row.
+  const talk = coach === null || coach.href === null ? null : <HomeCoach coach={coach} />;
   if (active === null) {
     return home.courses === null ? (
       <Unread talk={talk} />

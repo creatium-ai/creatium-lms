@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
+import { holdOpenCompany } from './company-access.js';
+import { companyShown } from './desktop-app.js';
 import {
   adminHomePictures,
   brandIcons,
@@ -48,6 +50,7 @@ export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'
 export type BrandRow = {
   name: string;
   look: BrandLookRow | null;
+  desktopApp?: true;
   theme: LearnerThemeRow;
 } & Record<BrandPictureKind, { version: string } | null>;
 
@@ -81,33 +84,30 @@ export async function findOrganisationBySlug(
   return row;
 }
 
+async function versionOf(db: Database, org: string, kind: BrandPictureKind) {
+  const { table } = PICTURES[kind];
+  const [row] = await db
+    .select({ version: table.version })
+    .from(table)
+    .where(eq(table.organisationId, org));
+  return row ?? null;
+}
+
 /** How the organisation looks, without the bytes of its pictures. */
 export async function findBrand(db: Database, organisationId: string): Promise<BrandRow> {
-  const versionOf = async (kind: BrandPictureKind) => {
-    const { table } = PICTURES[kind];
-    const [row] = await db
-      .select({ version: table.version })
-      .from(table)
-      .where(eq(table.organisationId, organisationId));
-    return row ?? null;
-  };
-  const [[look], [organisation], logo, icon, background, signIn, adminHome] = await Promise.all([
+  const [[look], company, logo, icon, background, signIn, adminHome] = await Promise.all([
     db
       .select({ mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor })
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
-    db
-      .select({ name: organisations.name, theme: organisations.learnerTheme })
-      .from(organisations)
-      .where(eq(organisations.id, organisationId)),
-    versionOf('logo'),
-    versionOf('icon'),
-    versionOf('background'),
-    versionOf('signIn'),
-    versionOf('adminHome'),
+    companyShown(db, organisationId),
+    versionOf(db, organisationId, 'logo'),
+    versionOf(db, organisationId, 'icon'),
+    versionOf(db, organisationId, 'background'),
+    versionOf(db, organisationId, 'signIn'),
+    versionOf(db, organisationId, 'adminHome'),
   ]);
-  const { name, theme } = organisation;
-  return { name, look: look ?? null, theme, logo, icon, background, signIn, adminHome };
+  return { ...company, look: look ?? null, logo, icon, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(
@@ -123,58 +123,70 @@ export async function findBrandPicture(
   return row;
 }
 
-/** Sets or replaces a picture, under a new version so no browser keeps showing the old one. */
+/** Null resets the picture. False means the icon changed since it was displayed. */
 export async function saveBrandPicture(
   db: Database,
   actor: AuditActor,
   kind: BrandPictureKind,
-  picture: NewBrandPicture,
-): Promise<void> {
+  picture: NewBrandPicture | null,
+  expectedVersion?: string,
+): Promise<boolean> {
   const { organisationId } = actor;
-  const { table, changed } = PICTURES[kind];
-  const row = { ...picture, version: randomUUID() };
-  await db.transaction(async (tx) => {
-    await holdCompanyStorage(tx, organisationId, picture.bytes.length, kind);
-    await tx
-      .insert(table)
-      .values({ organisationId, ...row })
-      .onConflictDoUpdate({
-        target: table.organisationId,
-        set: { ...row, updatedAt: sql`now()` },
-      });
-    await recordAudit(tx, actor, { action: changed, targetId: organisationId, details: {} });
+  const { table, changed, removed } = PICTURES[kind];
+  return db.transaction(async (tx) => {
+    // Serialize even the first upload, when there is no icon row to lock.
+    if (kind === 'icon') {
+      await holdOpenCompany(tx, organisationId, 'no key update');
+      if (((await versionOf(tx, organisationId, kind))?.version ?? 'none') !== expectedVersion) {
+        return false;
+      }
+    }
+    if (picture) {
+      await holdCompanyStorage(tx, organisationId, picture.bytes.length, kind);
+      const row = { ...picture, version: randomUUID() };
+      await tx
+        .insert(table)
+        .values({ organisationId, ...row })
+        .onConflictDoUpdate({
+          target: table.organisationId,
+          set: { ...row, updatedAt: sql`now()` },
+        });
+    } else {
+      const [gone] = await tx
+        .delete(table)
+        .where(eq(table.organisationId, organisationId))
+        .returning({ version: table.version });
+      if (!gone) {
+        return true;
+      }
+    }
+    const action = picture ? changed : removed;
+    await recordAudit(tx, actor, { action, targetId: organisationId, details: {} });
+    return true;
   });
 }
 
 /** Goes back to having none. Nothing is recorded when there was none to remove. */
-export async function removeBrandPicture(
+export function removeBrandPicture(
   db: Database,
   actor: AuditActor,
   kind: BrandPictureKind,
-): Promise<void> {
-  const { organisationId } = actor;
-  const { table, removed } = PICTURES[kind];
-  await db.transaction(async (tx) => {
-    const gone = await tx
-      .delete(table)
-      .where(eq(table.organisationId, organisationId))
-      .returning({ version: table.version });
-    if (gone.length > 0) {
-      await recordAudit(tx, actor, { action: removed, targetId: organisationId, details: {} });
-    }
-  });
+  expectedVersion?: string,
+): Promise<boolean> {
+  return saveBrandPicture(db, actor, kind, null, expectedVersion);
 }
 
 export async function saveBrandLook(
   db: Database,
   actor: AuditActor,
-  look: BrandLookRow,
+  look: Partial<BrandLookRow>,
 ): Promise<void> {
   const { organisationId } = actor;
   await db.transaction(async (tx) => {
     await tx
       .insert(brandLooks)
-      .values({ organisationId, ...look })
+      // Defaults apply only on insert. On conflict Postgres updates just the submitted columns.
+      .values({ organisationId, mainColor: '#10515A', accentColor: '#D9A73E', ...look })
       .onConflictDoUpdate({
         target: brandLooks.organisationId,
         set: { ...look, updatedAt: sql`now()` },

@@ -2,15 +2,17 @@ import 'server-only';
 import {
   CourseParams,
   EnrolmentParams,
+  ENROLMENT_REVIEW_CHANGED,
+  EnrolmentRemovalReview,
   OwnDueDate,
   PeopleQuery,
   type Person,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import type { ApiFailure } from '../../../../_api/admin-call';
+import { couldHaveSaved, type ApiFailure } from '../../../../_api/admin-call';
 import { enrolPerson, removeEnrolment } from '../../../../_api/courses';
 import { fetchPeople } from '../../../../_api/people';
-import { ROUND_SIZE, type Enrolled, type EnrolOutcome } from '../_enrol/rounds';
+import { ROUND_SIZE, unconfirmedOutcome, type Enrolled, type EnrolOutcome } from '../_enrol/rounds';
 import { failureOf, type Failure } from './outcome';
 
 /** A person to choose from. `canEnrol` is false for a deactivated one: the API would refuse. */
@@ -24,7 +26,8 @@ export interface Candidate {
 export type SearchResult =
   { kind: 'people'; people: Candidate[]; next: string | null } | (Failure & { restart?: true });
 /** `kept`: an enrolment rule or a learning path covers the person, so they are still enrolled. */
-export type RemoveResult = { kind: 'done' } | { kind: 'kept' } | Failure;
+export type RemoveResult =
+  { kind: 'done' } | { kind: 'kept' } | { kind: 'review_changed' } | Failure;
 
 const SEARCH_PAGE = '25';
 const BROKEN = { kind: 'failed', requestId: null } as const;
@@ -65,7 +68,10 @@ export async function searchPeople(input: unknown): Promise<SearchResult> {
     : failureOf(answer);
 }
 
-function outcomeOf(failure: ApiFailure): EnrolOutcome {
+function outcomeOf(failure: ApiFailure, dated: boolean): EnrolOutcome {
+  if (couldHaveSaved(failure)) {
+    return unconfirmedOutcome(dated);
+  }
   // The page let only a day to come be chosen, so a refused one is past their end.
   if (failure.kind === 'invalid' && failure.paths.includes('body.due.at')) {
     return 'ends_before';
@@ -76,8 +82,8 @@ function outcomeOf(failure: ApiFailure): EnrolOutcome {
 }
 
 /**
- * Enrols up to one round of people at once, one answer each. A round is safe to send again:
- * enrolling a person who is already enrolled changes nothing.
+ * Enrols up to one round of people at once, one answer each. Check an uncertain enrollment
+ * before sending it again, in case someone else has changed it meanwhile.
  */
 export async function enrolRound(
   courseId: unknown,
@@ -94,7 +100,7 @@ export async function enrolRound(
     round.data.map(async (userId): Promise<Enrolled> => {
       const answer = await enrolPerson(course.data.courseId, userId, due.data);
       if (!answer.ok) {
-        return { userId, outcome: outcomeOf(answer) };
+        return { userId, outcome: outcomeOf(answer, due.data !== undefined) };
       }
       const already = answer.data.changed === false ? ({ already: true } as const) : {};
       return { userId, outcome: 'enrolled', ...already };
@@ -103,14 +109,27 @@ export async function enrolRound(
 }
 
 /** Takes the course away from one person. */
-export async function removeLearner(courseId: unknown, userId: unknown): Promise<RemoveResult> {
+export async function removeLearner(
+  courseId: unknown,
+  userId: unknown,
+  review: unknown,
+): Promise<RemoveResult> {
   const params = EnrolmentParams.safeParse({ courseId, userId });
-  if (!params.success) {
+  const reviewed = EnrolmentRemovalReview.safeParse(review);
+  if (!params.success || !reviewed.success) {
     return BROKEN;
   }
-  const answer = await removeEnrolment(params.data.courseId, params.data.userId);
+  const answer = await removeEnrolment(
+    params.data.courseId,
+    params.data.userId,
+    undefined,
+    reviewed.data,
+  );
   if (answer.ok) {
     return { kind: answer.data.removedAt === null ? 'kept' : 'done' };
+  }
+  if (answer.kind === 'conflict' && answer.paths?.includes(ENROLMENT_REVIEW_CHANGED)) {
+    return { kind: 'review_changed' };
   }
   return failureOf(answer);
 }

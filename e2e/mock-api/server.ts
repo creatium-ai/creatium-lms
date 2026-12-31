@@ -4,20 +4,25 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import process from 'node:process';
 import { answerCourses, isCoursesPath } from './admin-courses.ts';
 import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
+import { answerCreatium, isCreatiumPath } from './creatium.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
+import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
 import { answerCourseFile, isCourseFilePath } from './course-file.ts';
+import { answerCoursePreview, isCoursePreviewPath } from './course-preview.ts';
 import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
+import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
+import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
@@ -25,6 +30,7 @@ import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
+import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
 import { answerPackages, isPackagesPath } from './package-uploads.ts';
@@ -40,6 +46,7 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
+import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
@@ -84,7 +91,8 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
   } else if (Object.hasOwn(PEOPLE, key)) {
     const persona = PEOPLE[key as keyof typeof PEOPLE];
     const displayName = sessionFor(token)?.displayName ?? persona.displayName;
-    send(res, 200, personIn(token, { ...meNow(token, persona), displayName }));
+    const person = personIn(token, { ...meNow(token, persona), displayName });
+    send(res, 200, { ...person, ...catalogMenu(token) });
   } else if (Object.hasOwn(FAILURES, key)) {
     fail(res, FAILURES[key as keyof typeof FAILURES]);
   } else {
@@ -127,14 +135,21 @@ const AREAS: readonly Area[] = [
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
+  { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
+  { holds: isSurveyPath, answer: answerSurvey },
+  { holds: isCoursePreviewPath, answer: answerCoursePreview },
+  { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },
   { holds: isAiProviderPath, answer: answerAiProvider },
+  { holds: isCreatiumPath, answer: answerCreatium },
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
+  { holds: isLessonPagesPath, answer: answerLessonPages },
   { holds: isLibraryPath, answer: answerLibrary },
   {
     holds: isOrgTreePath,

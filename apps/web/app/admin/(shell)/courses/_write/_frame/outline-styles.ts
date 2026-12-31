@@ -2,6 +2,7 @@
 
 import { makerTokens } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
+import { belowBarTop } from '../below-bar';
 import { WIDE } from './styles';
 
 const outlineTitle = {
@@ -38,13 +39,13 @@ export const Outline = styled('nav')(({ theme }) => ({
     },
   },
   [WIDE]: {
-    gridColumn: 1,
+    gridColumn: 3,
     gridRow: 1,
     alignSelf: 'start',
     position: 'sticky',
-    top: 152,
+    top: belowBarTop,
     maxWidth: 260,
-    marginRight: 14,
-    maxHeight: 'calc(100dvh - 180px)',
+    marginLeft: 14,
+    maxHeight: `calc(100dvh - ${belowBarTop} - 28px)`,
   },
 }));

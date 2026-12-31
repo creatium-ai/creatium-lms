@@ -1,11 +1,14 @@
 import type { LibraryContent, LibraryKind } from '@open-lms/contracts';
+import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
-/** What is added by its address. A page is written instead, and an outside tool comes over the API. */
-export type LinkedKind = Exclude<LibraryKind, 'page' | 'lti'>;
-export type LinkedContent = Extract<LibraryContent, { kind: LinkedKind }>;
+/** What is added with a form. A page is written instead, and an outside tool comes over the API. */
+export type FormKind = Exclude<LibraryKind, 'page' | 'lti'>;
+export type FormContent = Extract<LibraryContent, { kind: FormKind }>;
+/** What is added by its address. A file is uploaded instead. */
+export type LinkedKind = Exclude<FormKind, 'file'>;
 
 const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Video',
@@ -13,21 +16,25 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   coach: 'Coach',
   roleplay: 'Roleplay',
 };
-const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+const KIND_LABEL: Readonly<Record<ShownLibraryKind, string>> = {
   page: 'Page',
+  file: 'File',
   lti: 'Outside tool',
+  scorm: 'SCORM package',
+  cmi5: 'cmi5 package',
+  other: 'Another type',
   ...LINKED_LABEL,
 };
 
-/** A type newer than this page is only told apart from the ones it knows. */
-const libraryKindLabel = (kind: ShownLibraryKind): string =>
-  kind === 'other' ? 'Another type' : KIND_LABEL[kind];
+type Labelled = { kind: ShownLibraryKind } & LinkShown & FileShown;
 
-type Labelled = { kind: ShownLibraryKind } & LinkShown;
-
-/** What an item is. A link that is more than a page says what it is. */
-export const libraryLabel = ({ kind, activity }: Labelled): string =>
-  activity ? ACTIVITY_LABEL[activity] : libraryKindLabel(kind);
+/** What an item is. A link that is more than a page says what it is, and a file its type. */
+export function libraryLabel({ kind, activity, fileType }: Labelled): string {
+  if (activity) {
+    return ACTIVITY_LABEL[activity];
+  }
+  return fileType ? FILE_LABEL[fileType] : KIND_LABEL[kind];
+}
 
 export const KIND_CHOICES = (Object.keys(LINKED_LABEL) as LinkedKind[]).map((value) => ({
   value,
@@ -37,11 +44,16 @@ export const KIND_CHOICES = (Object.keys(LINKED_LABEL) as LinkedKind[]).map((val
 /** The types to show only the items of. */
 export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
   { value: 'page', label: 'Pages' },
+  { value: 'file', label: 'Files' },
   { value: 'video', label: 'Videos' },
   { value: 'coach', label: 'Coaches' },
   { value: 'roleplay', label: 'Roleplays' },
   { value: 'link', label: 'Web pages' },
 ];
+export const PACKAGE_FILTERS = [
+  { value: 'scorm', label: 'SCORM packages' },
+  { value: 'cmi5', label: 'cmi5 packages' },
+] as const;
 
 /** What is offered, or what was put away. */
 export const PLACES = [
@@ -60,14 +72,16 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro: 'Videos, pages, coaches and roleplays for your courses.',
+  intro: 'Videos, pages, files, coaches and roleplays for your courses.',
   add: 'Add to library',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
   own: 'On their own',
   search: 'Search the library',
   type: 'Type',
+  ownType: 'Library type',
   anyType: 'All',
+  allTypes: 'All types',
   show: 'Show',
   list: 'Library',
   region: 'Library items',
@@ -75,7 +89,7 @@ export const LIBRARY_COPY = {
   /** What the list holds, in the words for why it could not be loaded. */
   rows: 'library items',
   emptyTitle: 'Nothing in the library yet',
-  emptyBody: 'Write a page, or add a web page or a video, and it can go in any course.',
+  emptyBody: 'Write a page, or add a file, a web page or a video, and it can go in any course.',
   noMatchTitle: 'Nothing matches that search',
   noMatchBody: 'Try another word or type, or add it to the library.',
   noneArchivedTitle: 'Nothing is archived',
@@ -88,6 +102,7 @@ export const LIBRARY_COPY = {
   firstPage: 'Go to the first page',
   clear: 'Clear search and filters',
   recovered: 'That page link no longer works, so this is the first page.',
+  refusedType: 'That package type is unavailable, so the type filter was cleared.',
   refusedSearch:
     'That search could not be run, so everything is shown. A search can be up to 100 characters.',
   loading: 'Loading the library.',
@@ -96,6 +111,8 @@ export const LIBRARY_COPY = {
 /** What can be added. What is not added by its link is a course by itself for now. */
 export const ADD_COPY = {
   title: 'What do you want to add?',
+  file: 'File',
+  fileNote: 'PDF, Word or slides',
   byLink: 'By link',
   alone: 'Other ways',
   aloneNote: 'These are assigned on their own for now, not inside a course.',
@@ -107,6 +124,15 @@ export const ADD_COPY = {
 export const showAllText = (total: number): string => `Show all ${total}`;
 export const itemsText = (count: number): string => (count === 1 ? '1 item' : `${count} items`);
 export const addedText = (title: string): string => `${title} is in the library.`;
+
+/** Said over a page whose item no longer has the words written here. It can be the person's own lost save. */
+export const movedPageText = (title: string | null, isPage: boolean): string =>
+  [
+    'What is saved here was changed after you opened this page. It may have been you, if an answer was lost.',
+    ...(title === null ? [] : [`It is called “${title}” there now.`]),
+    ...(isPage ? ['Its words there are not these.'] : []),
+    'What you wrote is still here: press Done again to use it instead.',
+  ].join(' ');
 
 /** The fields of the form, in the order they are shown. */
 export const ITEM_FIELDS = ['url', 'targetId', 'length', 'title', 'description'] as const;
@@ -129,7 +155,8 @@ export const ITEM_COPY = {
 } as const;
 
 /** The title of the form, by what is added. */
-export const ITEM_TITLE: Readonly<Record<LinkedKind, string>> = {
+export const ITEM_TITLE: Readonly<Record<FormKind, string>> = {
+  file: 'Add a file',
   link: 'Add a web page',
   video: 'Add a video',
   coach: 'Add a coach',

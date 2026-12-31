@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { Dialog, SHORT_SCREEN } from '@open-lms/maker-ui';
+import { Dialog, SHORT_SCREEN, WINDOW_HEIGHT } from '@open-lms/maker-ui';
 
 const part = (name: string): string => `& [data-overlay="${name}"]`;
 
@@ -29,8 +29,8 @@ const sections = (theme: Theme): CSSObject => ({
 /** Full height on phones with room for the bottom safe area. */
 const phone: CSSObject = {
   alignSelf: 'end',
-  height: '100dvh',
-  maxHeight: '100dvh',
+  height: WINDOW_HEIGHT,
+  maxHeight: WINDOW_HEIGHT,
   borderRadius: 0,
   [part('title')]: { fontSize: '1.3125rem' },
   '&[data-dividers] > *': { paddingInline: 16 },
@@ -49,8 +49,8 @@ const side = (name: 'left' | 'right'): string => `max(20px, env(safe-area-inset-
 
 /** A phone on its side: the way back, the title and the buttons are in one row. */
 const onItsSide: CSSObject = {
-  height: '100dvh',
-  maxHeight: '100dvh',
+  height: WINDOW_HEIGHT,
+  maxHeight: WINDOW_HEIGHT,
   borderRadius: 0,
   gridTemplate: `
     "tools title close foot" minmax(56px, auto)
@@ -70,13 +70,17 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
   ...head(theme),
   ...sections(theme),
   ...narrow,
-  width: 'min(1080px,100%)',
-  height: 'min(540px,calc(100dvh - 64px))',
+  '&[data-size="lg"]': {
+    width: 'min(1080px,100%)',
+    [theme.breakpoints.up('sm')]: {
+      '@media (min-height: 500px)': { height: 'min(540px,calc(100dvh - 64px))' },
+    },
+  },
   '&:has([data-paste])': { height: 'min(628px,calc(100dvh - 64px))' },
   borderRadius: theme.maker.corner.container,
   [theme.breakpoints.down('sm')]: {
     ...phone,
-    '&:has([data-paste])': { height: '100dvh' },
+    '&:has([data-paste])': { height: WINDOW_HEIGHT },
     '@media (min-height:500px)': {
       '& [data-overlay="foot"]:has([data-initial])': { display: 'none' },
     },

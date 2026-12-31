@@ -156,6 +156,12 @@ body:has(#kc-form-login) #kc-header-wrapper p {
   text-wrap: balance;
 }
 
+/* This title is longer than the others. At their size it breaks into two lines and looks too big. */
+body:has(#kc-reset-password-form) #kc-page-title {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
 :is(#kc-header-wrapper p:last-of-type, #lms-code-sent, #kc-info-wrapper, .instruction) {
   margin: 6px 0 0;
   color: var(--lms-ink-soft);
@@ -741,7 +747,7 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .lms-company-colors {
-  --lms-teal-hover: color-mix(in srgb, var(--lms-teal) 88%, #fff);
+  --lms-teal-hover: color-mix(in srgb, var(--lms-teal) 94%, #000);
   --lms-teal-pressed: color-mix(in srgb, var(--lms-teal) 88%, #000);
 }
 

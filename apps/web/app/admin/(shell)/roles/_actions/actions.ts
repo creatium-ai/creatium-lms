@@ -1,6 +1,7 @@
 'use server';
 
 import type { Found } from '../../people/_pick/find';
+import { reviewAdmin, type AdminReview } from './admin-review';
 import { findUnits, type UnitPick } from './find-units';
 import { changeUnitRole, type UnitRoleResult } from './unit-role';
 
@@ -8,6 +9,10 @@ import { changeUnitRole, type UnitRoleResult } from './unit-role';
 // argument is read again as untrusted input by the function it is handed to.
 export async function findUnitsAction(text: unknown, after: unknown): Promise<Found<UnitPick>> {
   return findUnits(text, after);
+}
+
+export async function reviewAdminAction(id: unknown, viewerId: unknown): Promise<AdminReview> {
+  return reviewAdmin(id, viewerId);
 }
 
 export async function changeUnitRoleAction(

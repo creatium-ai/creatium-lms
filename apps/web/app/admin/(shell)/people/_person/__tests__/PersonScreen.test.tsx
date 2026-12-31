@@ -116,6 +116,28 @@ describe('one person', () => {
     expect(section('Status').getByText('Added. Has not signed in yet.')).toBeTruthy();
   });
 
+  it('retries unreadable courses without losing an edit to the person', async () => {
+    const view: PersonView = { kind: 'person', person: aPerson() };
+    const props = { view, viewer: ADMIN, added: false };
+    const { rerender } = renderInTheme(<PersonScreen {...props} courses={{ kind: 'problem' }} />);
+    const courses = () => section('Courses');
+    const error = courses().getByText('The courses could not be loaded.');
+    expect(error.getAttribute('role')).toBe('status');
+    await click(button('Edit details'));
+    const name = () => screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement;
+    fireEvent.change(name(), { target: { value: 'New name' } });
+    courses().getByRole('button', { name: 'Try again' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    const outcome = await courses().findByText('That did not work. You can try again.');
+    expect(getComputedStyle(outcome).textAlign).toBe('start');
+
+    rerender(<PersonScreen {...props} courses={{ kind: 'given', courses: [], more: false }} />);
+    expect(courses().getByText('No courses yet.')).toBeTruthy();
+    expect(courses().queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(name().value).toBe('New name');
+  });
+
   it('says nothing of groups when the page was given none', () => {
     show();
     expect(screen.queryByRole('region', { name: /groups/i })).toBeNull();
@@ -564,7 +586,11 @@ describe('roles', () => {
     answer(done(aPerson()));
     show(aPerson({ roles: [held('author')] }));
     await take('Creator');
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+    });
     expect(await screen.findByText('Farid Haddad no longer has the Creator role.')).toBeTruthy();
   });
 
@@ -667,8 +693,12 @@ describe('every refusal has its own words, next to the action', () => {
     ['a role above your own', 'role_above_you'],
     ['the last active admin', 'last_it_admin'],
   ])('%s, on removing a role', async (_name, reason) => {
-    answer(refused(reason, aPerson({ roles: [held('admin')] })));
-    show(aPerson({ roles: [held('admin')] }));
+    const person = aPerson({
+      roles: [held('admin')],
+      adminGrantReview: { admin: PERSON_ID, itAdmin: null },
+    });
+    answer(refused(reason, person));
+    show(person);
     await take('Admin');
     expect(openRoles().getByRole('alert').textContent).toBe(REASON_COPY[reason]);
   });

@@ -13,7 +13,7 @@ it.each([
     'storage',
     500,
     undefined,
-    'This LMS has a limit of 500 MB of storage. Deleted courses count until they are gone for good. For more space, ask the person who runs this LMS.',
+    'This LMS has a limit of 500 MB of storage. Deleted courses and lessons count until they are gone for good. For more space, ask the person who runs this LMS.',
   ],
   [
     'categories',

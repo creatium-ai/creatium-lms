@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
+import { refreshAfterChange } from '../_update/old-page';
 import { useHasLeft } from './useHasLeft';
 
 /**
@@ -12,21 +13,30 @@ import { useHasLeft } from './useHasLeft';
  * message about it away while the LMS is down.
  */
 export function useFreshAfterLeaving(): () => void {
+  return useRefreshAfterLeaving().mark;
+}
+
+/** Clear an armed refresh when an explicit refresh is taking its place. */
+export function useRefreshAfterLeaving() {
   const router = useRouter();
   const isStale = useRef(false);
   const hasLeft = useHasLeft();
   useEffect(
     () => () => {
       if (isStale.current) {
-        router.refresh();
+        refreshAfterChange(router);
       }
     },
     [router],
   );
-  return useCallback(() => {
+  const mark = useCallback(() => {
     isStale.current = true;
     if (hasLeft.current) {
-      router.refresh();
+      refreshAfterChange(router);
     }
   }, [router, hasLeft]);
+  const clear = (): void => {
+    isStale.current = false;
+  };
+  return { mark, clear };
 }

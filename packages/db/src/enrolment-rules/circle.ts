@@ -16,15 +16,23 @@ export interface Circle {
 }
 
 const wayTo = (cameFrom: ReadonlyMap<string, string | undefined>, course: string): string[] => {
-  const before = cameFrom.get(course);
-  return before === undefined ? [course] : [...wayTo(cameFrom, before), course];
+  const reversed: string[] = [];
+  for (let at: string | undefined = course; at !== undefined; at = cameFrom.get(at)) {
+    reversed.push(at);
+  }
+  return reversed.reverse();
 };
 
 /** The shortest way over the rules, with both ends. Undefined when there is none. */
 export function wayBetween(steps: readonly Step[], from: string, to: string): string[] | undefined {
   const next = new Map<string, string[]>();
-  for (const step of steps) {
-    next.set(step.from, [...(next.get(step.from) ?? []), step.to]);
+  for (const { from, to } of steps) {
+    const following = next.get(from);
+    if (following) {
+      following.push(to);
+    } else {
+      next.set(from, [to]);
+    }
   }
   const cameFrom = new Map<string, string | undefined>([[from, undefined]]);
   // A map gives what is added to it while it is read, so this goes level by level.

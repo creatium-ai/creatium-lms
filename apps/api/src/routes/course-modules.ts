@@ -10,25 +10,26 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
-  type NotOffered,
+  type ItemFiles,
+  type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
-  type SaveRefusal,
   type SentCopy,
   type SentItem,
   type SentModule,
   type ShownItem,
-  videoFiles,
-  type VideoRow,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { type ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
+import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
+import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
@@ -37,43 +38,9 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-const conflict = (message: string) => () => new ApiError('conflict', message);
-
-const publishedMeanwhile = () =>
-  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
-    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
-  ]);
-
-const REFUSALS: Record<SaveRefusal, () => ApiError> = {
-  not_found: noSuchCourse,
-  published_meanwhile: publishedMeanwhile,
-  modules_changed: () =>
-    new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
-  started: conflict('People have started this course, so it cannot be divided into modules'),
-  not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
-  unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
-  kind_in_use: conflict('People have started this item, so its kind cannot change'),
-  no_such_page: () => new ApiError('not_found', 'There is no such page'),
-  no_package: conflict('This item has no package, so upload one first'),
-  not_launchable: conflict('A published course needs an item, and every video needs its length'),
-};
-
-const notOffered = ({ module, item }: NotOffered): ApiError =>
-  new ApiError(
-    'library_item_unavailable',
-    'An item is no longer offered in the library, so nothing was saved',
-    [
-      {
-        path: `modules.${module}.items.${item}.libraryItemId`,
-        message: 'Take this item out, or choose another one',
-      },
-    ],
-  );
-
-type Files = ReadonlyMap<string, VideoRow>;
-
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: Files) {
-  const content = toContent(columns, files.get(columns.videoId ?? ''));
+function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+  const video = files.videos.get(columns.videoId ?? '');
+  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
@@ -83,11 +50,9 @@ function toItem({ id, title, description, started, ...columns }: ShownItem, file
 export async function toCourseModules(
   db: Database,
   organisationId: string,
-  { modules, ...course }: ReadModules,
+  { modules, files, ...course }: ReadModules,
 ): Promise<CourseModules> {
   const items = modules.flatMap((module) => module.items);
-  const ids = items.flatMap(({ videoId }) => videoId ?? []);
-  const files = await videoFiles(db, organisationId, ids);
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
@@ -101,11 +66,18 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-function toItemContent(content: ItemContentInput): ItemContentValues {
+function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
   if (content.kind === 'page' || content.kind === 'scorm') {
     return toPageValues(content);
   }
+  if (content.kind === 'file') {
+    return toFileValues(content);
+  }
   const { kind, url } = content;
+  // Only a video may leave its address out to keep something: the file it has.
+  if (kind === 'video' && (url ?? null) === null) {
+    return { kind, completionPercent: content.completionPercent };
+  }
   // A tool without an address takes that of the tool.
   return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
 }
@@ -149,16 +121,20 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function refusalOf(
-  result: Exclude<SaveModulesResult, { status: 'saved' }>,
-  sent: readonly SavedModule[],
-  lti: () => LtiContext,
-): ApiError {
+type Refused = Exclude<SaveModulesResult, { status: 'saved' }>;
+
+function refusalOf(result: Refused, sent: readonly SavedModule[], lti: () => LtiContext): ApiError {
   switch (result.status) {
     case 'not_openable':
       return notOpenable(result.item);
     case 'not_offered':
       return notOffered(result.at);
+    case 'no_file':
+      return noFile(result.at);
+    case 'no_such_file':
+      return fileGone(sent, result.fileId);
+    case 'item_changed':
+      return pageChangedSince(result.at);
     case 'no_such_tool':
       return toolGone(result.at);
     case 'tool_not_openable':
@@ -180,6 +156,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       'not_found',
       'conflict',
       'modules_changed',
+      'item_changed',
       'item_not_openable',
       'library_item_unavailable',
       'lti_unavailable',

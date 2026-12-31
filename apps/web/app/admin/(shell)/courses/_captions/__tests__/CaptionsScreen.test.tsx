@@ -73,6 +73,18 @@ describe('the captions of a video', () => {
     );
   });
 
+  it('confirms the save and names a cue that may start after the video ends', async () => {
+    show(['de']);
+    send.mockResolvedValue(Response.json({ ...listOf(['de']), warningLine: 6 }));
+    replace();
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toBe(
+      'German replaced. Line 6 starts past the estimated end of the video.',
+    );
+    expect(screen.getByText('German')).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('name the line that is wrong, and stay as they were', async () => {
     show(['de']);
     refuses({ code: 'validation_failed', requestId: null, paths: ['body.line.7'] });

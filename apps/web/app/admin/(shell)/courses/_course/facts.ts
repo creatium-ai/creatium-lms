@@ -36,7 +36,7 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'video') {
     return `Done when ${content.completionPercent}% of it has been watched`;
   }
-  if (content.kind === 'page') {
+  if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
   if (content.kind !== 'link') {

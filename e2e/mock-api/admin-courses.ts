@@ -1,9 +1,15 @@
 // The course, enrolment and progress routes of the mock API: the same paths, statuses and error
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readPolicy, savePolicy } from './certificates.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
+import {
+  endOfDay,
+  ENROLMENT_REVIEW_CHANGED,
+  IMPORT_MEDIA_TYPE,
+  RemoveEnrolmentQuery,
+} from '@open-lms/contracts';
 import type {
   BrandPicture,
   Course,
@@ -23,6 +29,7 @@ import {
   canOpen,
   copyModules,
   counted,
+  coursesPlaying,
   isDivided,
   publishedUnseen,
   readModules,
@@ -33,6 +40,7 @@ import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { mark, takeBack } from './completion-mark.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -42,7 +50,8 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { publishedUnseen as deletedUnseen } from './delete-seen.ts';
+import { publishedUnseen as publishedSince } from './delete-seen.ts';
+import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -89,6 +98,7 @@ import {
 import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
@@ -110,8 +120,10 @@ export type CoursesControl =
   | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
   | { op: 'score' }
-  /** The next enrolment asked for fails, once. */
+  /** The next enrolment asked for is refused, once. */
   | { op: 'refuse_enrolment' }
+  /** The next one gets an answer that does not say whether it was saved, once. */
+  | { op: 'break_enrolment' }
   /** The next time a course says what it is made of fails, once. */
   | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
@@ -127,11 +139,13 @@ interface State {
   /** The ids of the courses this token made. */
   made: Set<string>;
   enrolments: Enrolled[];
+  removalReviews: Map<string, string>;
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  breakNext: boolean;
   refuseModules: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
@@ -228,8 +242,10 @@ function stateFor(token: string): State {
     enrolments: seedEnrolments(token),
     rules: [],
     byRule: new Set(),
+    removalReviews: new Map(),
     failure: null,
     refuseNext: false,
+    breakNext: false,
     refuseModules: false,
     tooMany: false,
     loseNext: false,
@@ -313,9 +329,15 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
 
+/** In how many courses a video is a lesson. A deleted one keeps its modules, and does not count. */
+const playedIn = (token: string, { content }: Course): number =>
+  coursesPlaying(token, content).filter((id) => courseNow(token, id)).length;
+
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
-  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+  stateFor(token)
+    .courses.filter(({ content }) => content?.kind === 'video' && content.file)
+    .map((course) => ({ course, usedInCourses: playedIn(token, course) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
@@ -394,6 +416,9 @@ function startMaking({ token, state }: Call, course: Course): Answer {
   return ok({ available: true, state: 'making', problem: null, orderId });
 }
 
+const contentAfter = ({ content }: Course, sent: Pick<Call['body'], 'content'>) =>
+  sent.content === undefined ? content : stored(sent.content, content);
+
 function change(call: Call, course: Course): Answer {
   const refused =
     changedMeanwhile(course, call.body) ??
@@ -401,22 +426,32 @@ function change(call: Call, course: Course): Answer {
   if (refused) {
     return refused;
   }
-  const { was: _, ...body } = call.body as Call['body'] & SeenBefore;
-  const content =
-    body.content === undefined ? course.content : stored(body.content, course.content);
+  const {
+    was: _,
+    wasPublished,
+    ...body
+  } = call.body as Call['body'] & SeenBefore & { wasPublished?: boolean };
   const next = {
     ...course,
     ...body,
     ...onePicture(body),
-    content,
+    content: contentAfter(course, body),
     updatedAt: new Date().toISOString(),
   };
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
   if (kindFixed || (course.published && !canOpen(call.token, next))) {
     return failure('conflict');
   }
+  if (goesLiveUnseen(course, next, wasPublished)) {
+    return publishedMeanwhile();
+  }
   return ok(counted(call.token, Object.assign(course, next)));
 }
+
+type AfterDelete = (token: string, id: string) => void;
+let afterDelete: AfterDelete | undefined;
+/** What else goes with a course. The uploads read this file, so it cannot read theirs. */
+export const whenDeleted = (run: AfterDelete): void => void (afterDelete = run);
 
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
 function deleteCourse({ token, state }: Call, course: Course): Answer {
@@ -428,6 +463,7 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   state.deleted.unshift(deletedOf(counted(token, course), rules));
   state.rules = state.rules.filter((rule) => rule.courseId !== id);
   state.courses = state.courses.filter((one) => one.id !== id);
+  afterDelete?.(token, id);
   return ok({ id });
 }
 
@@ -451,6 +487,7 @@ const enrolmentOf = ({
   email: _email,
   dueAt: _dueAt,
   overdue: _overdue,
+  completionMark: _mark,
   ...row
 }: Enrolled) => ({ id: enrolmentId, ...row }) satisfies Enrolment;
 
@@ -460,12 +497,19 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
-function refusedOnce(state: State, what: 'refuseNext' | 'refuseModules'): Answer | null {
+/** How the next request fails: a clear no, or an answer that leaves open whether it was saved. */
+const ONCE = {
+  refuseNext: 'conflict',
+  breakNext: 'internal',
+  refuseModules: 'internal',
+} as const satisfies Partial<Record<keyof State, SentCode>>;
+
+function refusedOnce(state: State, what: keyof typeof ONCE): Answer | null {
   if (!state[what]) {
     return null;
   }
   state[what] = false;
-  return failure(FAILED.broken);
+  return failure(ONCE[what]);
 }
 
 /** As the API says it: nothing changes for who was enrolled by hand with this due date already. */
@@ -492,18 +536,43 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   }
   const dueAt = due ? ownDueOf(due) : row.ownDueAt;
   const changed = !known || changes(call, row, dueAt);
+  if (row.removedAt !== null || call.state.byRule.has(row.enrolmentId)) {
+    call.state.removalReviews.delete(row.enrolmentId);
+  }
   row.removedAt = null;
   row.ownDueAt = dueAt;
   call.state.byRule.delete(row.enrolmentId);
   return ok({ ...enrolmentOf(shown(call, row)), changed });
 }
 
+function removalReview(state: State, enrolmentId: string): string {
+  const known = state.removalReviews.get(enrolmentId);
+  if (known !== undefined) {
+    return known;
+  }
+  const review = randomBytes(32).toString('hex');
+  state.removalReviews.set(enrolmentId, review);
+  return review;
+}
+
 function remove(call: Call, course: Course, userId: string | undefined): Answer {
+  const parsed = RemoveEnrolmentQuery.safeParse({ review: call.query.get('review') ?? undefined });
+  const detail = { path: ENROLMENT_REVIEW_CHANGED, message: 'Review the learner again.' };
+  if (!parsed.success) {
+    return failure('validation_failed', [detail]);
+  }
   const row = rowOf(call, course, userId);
   if (!row) {
     return failure('not_found');
   }
-  removeOwn(bookOf(call), row);
+  if (row.removedAt === null) {
+    const { review } = parsed.data;
+    if (review !== undefined && review !== removalReview(call.state, row.enrolmentId)) {
+      return failure('conflict', [detail]);
+    }
+    removeOwn(bookOf(call), row);
+    call.state.removalReviews.delete(row.enrolmentId);
+  }
   return ok(enrolmentOf(shown(call, row)));
 }
 
@@ -512,6 +581,18 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
   const refused = changeDates(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
+
+/** A change of the mark on one enrolment, and the enrolment after it. */
+const marking =
+  <Sent>(change: (row: Enrolled | undefined, body: Sent) => Answer | null) =>
+  (call: Call, [id, userId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      const refused = change(row, call.body as unknown as Sent);
+      return refused || !row
+        ? (refused ?? failure('not_found'))
+        : ok(enrolmentOf(shown(call, row)));
+    });
 
 function newCourse(body: Call['body']): Course {
   const now = new Date().toISOString();
@@ -538,12 +619,31 @@ function draftIn(state: State, body: Call['body']): Course {
   return course;
 }
 
+// The course each key made, so that a try sent again makes no second one.
+const coursesMade = new Map<string, string>();
+
+/** As the API: a try sent again writes nothing and answers the course as it is. */
+function sentAgain(state: State, id: string): Answer {
+  const course = state.courses.find((known) => known.id === id);
+  return course ? ok(course, CREATED) : failure('conflict');
+}
+
 function create({ token, state, body }: Call): Answer {
+  const { key } = body as { key?: string };
+  const asked = key && `${token} ${key}`;
+  const before = asked ? coursesMade.get(asked) : undefined;
+  if (before) {
+    return sentAgain(state, before);
+  }
+  // Only a course that is new is counted: a try sent again writes nothing.
   const refused = categoryRefused(state.courses, body.category);
   if (refused) {
     return refused;
   }
   const course = draftIn(state, body);
+  if (asked) {
+    coursesMade.set(asked, course.id);
+  }
   if (body.coverIsDefault && wantsPictures(token)) {
     state.making.set(course.id, 0);
   }
@@ -616,6 +716,44 @@ function importFile(call: Call): Answer | null {
   return isLost ? null : answer;
 }
 
+/** What a file of assignments is held against. */
+const fileCall = (call: Call): FileCall => ({
+  text: call.text ?? '',
+  courseEmails: false,
+  people: peopleNow(call.token),
+  courses: call.state.courses,
+  rowOf: (course, userId) => {
+    const row = rowOf(call, course, userId);
+    return row && shown(call, row);
+  },
+});
+
+/** Null when the answer is to be lost: the courses are assigned all the same. */
+function assignFile(call: Call): Answer | null {
+  const { state, query } = call;
+  const answer = saveAssignFile({
+    ...fileCall(call),
+    seen: query.get('seen'),
+    assign: ({ person, course, due, ends }) => {
+      const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
+      if (!state.enrolments.includes(row)) {
+        state.enrolments.push(row);
+      }
+      if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
+        state.removalReviews.delete(row.enrolmentId);
+      }
+      Object.assign(row, {
+        ...{ removedAt: null, byHand: true },
+        ...{ ownDueAt: due && endOfDay(due), endsAt: ends && endOfDay(ends) },
+      });
+      state.byRule.delete(row.enrolmentId);
+    },
+  });
+  const isLost = state.loseNext;
+  state.loseNext = false;
+  return isLost ? null : answer;
+}
+
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
@@ -642,6 +780,7 @@ function byCategory(call: Call): Answer {
 
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
+const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -727,11 +866,15 @@ function historyOf(call: Call, course: Course, userId: string | undefined): Answ
 
 const onePage =
   (call: Call): Give =>
-  (rows) =>
-    pageOf(
-      rows.map(({ courseId: _courseId, ...row }) => row),
+  (rows) => {
+    const manages = permissionsNow(call.token).includes(ENROL);
+    return pageOf(
+      rows.map(({ courseId: _courseId, ...row }) =>
+        manages ? { ...row, removalReview: removalReview(call.state, row.enrolmentId) } : row,
+      ),
       call.query,
     );
+  };
 
 /** Those of the unit the query names, or all of them. */
 function inUnitAsked({ token, mine, query }: Call, rows: Enrolled[]): Enrolled[] {
@@ -797,6 +940,13 @@ const ROUTES: readonly Route[] = [
     run: (call) => checkSpreadsheet(call.text ?? '', titlesOf(call)),
   },
   { method: 'POST', pattern: at('/courses/spreadsheet'), access: MANAGE, run: importFile },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/spreadsheet/check'),
+    access: ENROL,
+    run: (call) => checkAssignFile(fileCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'PATCH',
@@ -824,7 +974,7 @@ const ROUTES: readonly Route[] = [
       withCourse(
         call,
         id,
-        (course) => deletedUnseen(course, call.query) ?? deleteCourse(call, course),
+        (course) => publishedSince(course, call.query) ?? deleteCourse(call, course),
       ),
   },
   {
@@ -855,7 +1005,12 @@ const ROUTES: readonly Route[] = [
     method: 'PUT',
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedSince(course, call.query) ?? savePicture(call, course),
+      ),
   },
   {
     method: 'GET',
@@ -892,6 +1047,18 @@ const ROUTES: readonly Route[] = [
       ),
   },
   {
+    method: 'GET',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readPolicy(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => savePolicy(call.token, id, call.body)),
+  },
+  {
     method: 'POST',
     pattern: at(`${ONE}\\/copy`),
     access: MANAGE,
@@ -910,6 +1077,7 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) =>
       refusedOnce(call.state, 'refuseNext') ??
+      refusedOnce(call.state, 'breakNext') ??
       withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
@@ -924,6 +1092,8 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) => withCourse(call, id, (course) => remove(call, course, userId)),
   },
+  { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
+  { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
   {
     method: 'GET',
     pattern: at(RULES),
@@ -1109,6 +1279,7 @@ function takeAway(
 const SWITCHES = {
   too_many: 'tooMany',
   refuse_enrolment: 'refuseNext',
+  break_enrolment: 'breakNext',
   refuse_modules: 'refuseModules',
   lose_import: 'loseNext',
 } as const;
@@ -1173,7 +1344,9 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|deleted-courses|course-categories|progress)(\/|$)/.test(pathname);
+  /^\/(__courses|courses|deleted-courses|course-categories|enrolments|progress)(\/|$)/.test(
+    pathname,
+  );
 
 /** Answers one course, enrolment or progress request, or one of a test's control requests. */
 export async function answerCourses(

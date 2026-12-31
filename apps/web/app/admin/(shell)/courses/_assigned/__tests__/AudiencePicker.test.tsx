@@ -11,14 +11,18 @@ import { useAudiencePages } from '../useAudiencePages';
 
 vi.mock('../../_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
 
+const targetName = 'Sales';
 const group = (name: string): Audience => ({ kind: 'group', id: anId(), name, memberCount: 1 });
-const team = (name: string): Audience => ({
+const unit = (name: string, unitKind: 'team' | 'division'): Audience => ({
   kind: 'unit',
   id: anId(),
   name,
-  unitKind: 'team',
+  unitKind,
   path: '',
 });
+const team = (name: string) => unit(name, 'team');
+const division = (name: string) => unit(name, 'division');
+const request = () => ({ query: '', pageSize: 20, signal: new AbortController().signal });
 const action = vi.mocked(findAudiencesAction);
 const PICKER = { button: /^Group or team/, search: 'Search groups and teams', find: action };
 
@@ -51,13 +55,13 @@ afterEach(cleanup);
 
 describe('picking a group or team', () => {
   it.each([
-    ['group', group, team],
-    ['team', team, group],
+    ['a group', group, team],
+    ['a team', team, group],
   ])(
-    'reaches a %s whose exact name sorts after more than 20 other matches of both kinds',
+    'reaches %s whose exact name sorts after more than 20 other matches of both kinds',
     async (_kind, wanted, other) => {
-      const names = namesBefore('Sales', 50);
-      const target = wanted('Sales');
+      const names = namesBefore(targetName, 50);
+      const target = wanted(targetName);
       const same = [...names.filter((_, n) => n % 2 === 0).map(wanted), target];
       const others = names.filter((_, n) => n % 2 === 1).map(other);
       serve(
@@ -68,14 +72,68 @@ describe('picking a group or team', () => {
       );
       const onPick = vi.fn();
       renderInTheme(<AudiencePicker picked={null} disabled={false} onPick={onPick} />);
-      await pickFromLaterPage(PICKER, 'Sales', 2);
+      await pickFromLaterPage(PICKER, targetName, 2);
       expect(onPick).toHaveBeenCalledWith(target);
     },
   );
 });
 
+it('skips a page of divisions only for the notification picker', async () => {
+  const divisions = namesBefore(targetName, 20).map(division);
+  serve([], [...divisions, team(targetName)]);
+  const first = { ...request(), page: 1 };
+  const units = renderHook(() => useAudiencePages({ groups: false })).result.current;
+  const teams = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  expect((await units.loadPage(first)).options).toHaveLength(20);
+  const result = await teams.loadPage(first);
+  expect(result.options.map(({ label }) => label)).toEqual([targetName]);
+  expect(result.hasMore).toBe(false);
+});
+
+it.each([false, true])('offers Next only if a team follows the divisions (%s)', async (later) => {
+  const first = namesBefore(targetName, 20).map(team);
+  const divisions = namesBefore('West', 40).map(division);
+  serve([], [...first, ...divisions, ...(later ? [team(targetName)] : [])]);
+  const { loadPage } = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const asked = request();
+  const page = await loadPage({ ...asked, page: 1 });
+  expect(page.options).toHaveLength(first.length);
+  expect(page.hasMore).toBe(later);
+  if (later) {
+    const next = await loadPage({ ...asked, page: 2 });
+    expect(next.options.map(({ label }) => label)).toEqual([targetName]);
+    expect(next.hasMore).toBe(false);
+  }
+});
+
+it('tells synced teams with the same name and place apart', async () => {
+  const pair = [team('Sales'), team('Sales')].map((one, i) => ({
+    ...one,
+    id: `${i + 1}`.repeat(8) + '-0000-4000-8000-000000000000',
+  }));
+  serve([], [...pair, team('West')]);
+  const teams = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const { options } = await teams.loadPage({ ...request(), page: 1 });
+  expect(options.map(({ label }) => label)).toEqual([
+    'Sales (11111111)',
+    'Sales (22222222)',
+    'West',
+  ]);
+  expect(teams.found(pair[0]!.id)?.name).toBe('Sales (11111111)');
+});
+
+it('tells them apart also when the second is on the next page', async () => {
+  const pair = [team('Sales'), team('Sales')];
+  serve([], [...namesBefore('Sales', 19).map(team), ...pair]);
+  const { loadPage } = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const labels = async (page: number) =>
+    (await loadPage({ ...request(), page })).options.map(({ label }) => label);
+  expect((await labels(1)).at(-1)).toBe(`Sales (${pair[0]!.id.slice(0, 8)})`);
+  expect(await labels(2)).toEqual([`Sales (${pair[1]!.id.slice(0, 8)})`]);
+});
+
 describe('groups and teams page by page', () => {
-  const names = namesBefore('Sales', 100);
+  const names = namesBefore(targetName, 100);
 
   it.each([
     ['taking turns', (n: number) => n % 2 === 0],
@@ -104,7 +162,7 @@ describe('groups and teams page by page', () => {
   it('reads a page again after it failed', async () => {
     serve(names.slice(0, 30).map(group), []);
     const { loadPage } = renderHook(() => useAudiencePages()).result.current;
-    const asked = { query: '', pageSize: 20, signal: new AbortController().signal };
+    const asked = request();
     await loadPage({ ...asked, page: 1 });
     action.mockResolvedValueOnce({ kind: 'failed' });
     await expect(loadPage({ ...asked, page: 2 })).rejects.toThrow();

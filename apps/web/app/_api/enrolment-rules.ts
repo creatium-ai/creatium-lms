@@ -70,12 +70,13 @@ export const changeRuleDue = (
 export const deleteRule = (
   courseId: string,
   ruleId: string,
+  dueWas: DueDate,
   session?: ApiSession,
 ): Promise<ApiResult<null>> =>
   callAdminApi(
     {
       method: 'DELETE',
-      path: `${rulesOf(courseId)}/${encodeURIComponent(ruleId)}`,
+      path: `${rulesOf(courseId)}/${encodeURIComponent(ruleId)}?${new URLSearchParams({ dueWas: JSON.stringify(dueWas) })}`,
       shape: z.null(),
     },
     session,

@@ -2,15 +2,15 @@
 
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { PackageUpload } from '../../_package/usePackageUpload';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
 export interface ActionsProps {
@@ -20,16 +20,19 @@ export interface ActionsProps {
   picking: Picking;
   direct: DirectState;
   tool: AddTool;
-  upload: PackageUpload;
+  file: NewFile;
+  /** A file went in with its upload: a package, or a video. */
+  isStored: boolean;
   into: string;
   limit: string | null;
   onClose: () => void;
-  /** Back to the first step, for one more after a package. */
+  closeLabel?: string;
+  /** Back to the first step, for one more after a file. */
   onAnother: () => void;
 }
 
-/** A package is in: one more, or that was all. */
-const PackageDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
+/** A file is in: one more, or that was all. */
+const FileDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
   <S.Foot>
     <Button variant="tertiary" onClick={onAnother}>
       {C.another}
@@ -41,28 +44,30 @@ const PackageDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
 /** What the button that adds says. Null for a step without one. */
 function addLabelOf({
   choice,
+  form,
   tool,
   direct,
-}: Pick<ActionsProps, 'choice' | 'tool' | 'direct'>): string | null {
+}: Pick<ActionsProps, 'choice' | 'form' | 'tool' | 'direct'>): string | null {
   if (direct.review) {
     return 'Add lesson';
   }
   if (choice === 'tool') {
     return tool.view?.kind === 'list' ? ADD_TOOL : null;
   }
-  return isLinked(choice) ? ADD_LABEL[choice] : null;
+  if (choice === 'file') {
+    return ADD_COPY.addFile;
+  }
+  // A package or a video goes in by itself once it is chosen.
+  return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;
 }
 
-function Commit({
-  choice,
-  direct,
-  formId,
-  limit,
-  picking,
-  form,
-  tool,
-}: ActionsProps): JSX.Element | null {
-  const addLabel = addLabelOf({ choice, direct, tool });
+/** Nothing fits, or what goes in is not there yet. */
+const isHeld = ({ choice, direct, limit, file }: ActionsProps): boolean =>
+  limit !== null || (choice === 'file' && file.file === null) || (direct.review && direct.disabled);
+
+function Commit(props: ActionsProps): JSX.Element | null {
+  const { choice, direct, formId, limit, picking, form, tool } = props;
+  const addLabel = addLabelOf({ choice, direct, form, tool });
   if (choice === 'library') {
     return (
       <Button onClick={picking.add} disabled={limit !== null || picking.overLimit}>
@@ -70,9 +75,8 @@ function Commit({
       </Button>
     );
   }
-  const disabled = limit !== null || (direct.review && direct.disabled);
   return addLabel ? (
-    <Button type="submit" form={formId} disabled={disabled}>
+    <Button type="submit" form={formId} disabled={isHeld(props)}>
       {form.isFresh && !direct.review ? C.added : addLabel}
     </Button>
   ) : null;
@@ -80,9 +84,9 @@ function Commit({
 
 /** The bottom bar: what is about to be added, and the buttons for that. */
 export function Actions(props: ActionsProps): JSX.Element {
-  const { form, upload, onClose } = props;
-  if (upload.stage.kind === 'done') {
-    return <PackageDone {...props} />;
+  const { form, isStored, onClose } = props;
+  if (isStored) {
+    return <FileDone {...props} />;
   }
   return (
     <S.Foot
@@ -94,7 +98,7 @@ export function Actions(props: ActionsProps): JSX.Element {
     >
       <Receipt {...props} />
       <Button variant="secondary" onClick={onClose} disabled={props.direct.library.busy}>
-        {form.added.length > 0 ? C.done : C.cancel}
+        {props.closeLabel ?? (form.added.length > 0 ? C.done : C.cancel)}
       </Button>
       <Commit {...props} />
     </S.Foot>

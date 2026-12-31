@@ -1,6 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { settleCourse } from '../courses/items/total.js';
+import { cleanOldItems } from '../courses/modules/removed.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { seedEnrolment, type SeededEnrolment } from './course-seeds.js';
@@ -37,7 +38,7 @@ export async function seedInModules(
 export const hideItem = (db: Database, itemId: string) =>
   db
     .update(courseItems)
-    .set({ removedAt: sql`now()`, moduleId: null })
+    .set({ removedAt: sql`now()`, moduleId: null, videoId: null })
     .where(eq(courseItems.id, itemId));
 
 /** Changes a course's items as a save does: the locks in its order, then everyone is settled. */
@@ -57,3 +58,14 @@ export const finishedAt = async (db: Database, enrolmentId: string): Promise<Dat
   const [row] = await db.select().from(enrolments).where(eq(enrolments.id, enrolmentId));
   return row.completedAt;
 };
+
+/** Advance only these hidden fixtures past their restore window, then use the real expiry job. */
+export async function expireRemovedLessons(db: Database, ...courseIds: string[]) {
+  await db
+    .update(courseItems)
+    .set({ removedAt: sql`now() - interval '31 days'` })
+    .where(and(inArray(courseItems.courseId, courseIds), isNotNull(courseItems.removedAt)));
+  return cleanOldItems(db, (_item, error) => {
+    throw error;
+  });
+}

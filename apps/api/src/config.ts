@@ -2,6 +2,8 @@ import { BlockList, isIPv4, isIPv6 } from 'node:net';
 import { jsonWithin } from '@open-lms/connectors/read-answer';
 import { SIGN_IN_ANSWER_BYTES } from './http/limited-fetch.js';
 
+export { pushSettings } from './notifications/settings.js';
+
 type Env = Record<string, string | undefined>;
 
 /** Deployed images may leave NODE_ENV unset, so only development and test are not a real install. */
@@ -139,6 +141,18 @@ export function issuerSetting(env: Env): string | undefined {
  */
 export function webUrlSetting(env: Env): string | undefined {
   return env.LMS_WEB_URL?.trim() || env.LMS_WEB_DEFAULT_URL?.trim() || undefined;
+}
+
+/** Called first at startup: whatever reads the two addresses later finds the ones worked out here. */
+export function setAddresses(env: Env): void {
+  const issuer = issuerSetting(env);
+  if (issuer) {
+    env.OIDC_ISSUER = issuer;
+  }
+  const webUrl = webUrlSetting(env);
+  if (webUrl) {
+    env.LMS_WEB_URL = webUrl;
+  }
 }
 
 /** Called only during startup. The discovery document cannot change the signing key address. */

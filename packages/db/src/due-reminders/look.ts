@@ -5,6 +5,7 @@ import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver } from './days.js';
 import { COURSE_DUE } from './settings.js';
+import { dropPastWeeks, FIRST_LOOK, managerReminders } from './weekly.js';
 
 const LOOK_EVERY_MINUTES = 60;
 // So no statement takes longer in a larger company. Adding a reminder costs more than finding it.
@@ -26,14 +27,19 @@ export async function companiesToRemind(db: Database): Promise<string[]> {
 
 /**
  * Whom a reminder may go to now. Somebody who got an email today gets the next one tomorrow: the
- * first look of a day still sees the day before.
+ * first look of a day still sees the day before. On the weekly check, include them for their
+ * manager and apply the daily limit only to the learner rows below.
  */
-async function peopleToRemind(tx: Transaction, organisationId: string): Promise<string[]> {
+async function peopleToRemind(
+  tx: Transaction,
+  organisationId: string,
+  weekly: boolean,
+): Promise<string[]> {
   const rows = await rowsOf<{ id: string }>(
     tx,
     sql`select u.id::text as "id" from users u
       where u.organisation_id = ${organisationId} and u.status <> 'deactivated'
-        and not ${remindedToday(sql`u.id`, COURSE_DUE)}
+        ${weekly ? sql.empty() : sql`and not ${remindedToday(sql`u.id`, COURSE_DUE)}`}
       order by u.id`,
   );
   return rows.map(({ id }) => id);
@@ -52,7 +58,12 @@ const NEWEST = sql`(
  * The key says what was sent, so each is added once, however often this runs. Sort before inserting
  * so an empty queue is not scanned again as it fills.
  */
-const addReminders = (tx: Transaction, organisationId: string, userIds: readonly string[]) =>
+const addReminders = (
+  tx: Transaction,
+  organisationId: string,
+  userIds: readonly string[],
+  weekly: boolean,
+) =>
   rowsOf<{ count: number }>(
     tx,
     sql`with due as materialized (select * from ${soonestDuesOf(organisationId, userIds, remindersOver(organisationId))} dues),
@@ -62,17 +73,23 @@ const addReminders = (tx: Transaction, organisationId: string, userIds: readonly
     cross join due
     cross join lateral ${NEWEST} reminder
     where s.organisation_id = ${organisationId}
-    order by due.user_id
+      ${weekly ? sql`and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}` : sql.empty()}
+    ${weekly ? sql`union all ${managerReminders(organisationId)}` : sql.empty()}
+    order by user_id
     on conflict (organisation_id, key) do nothing returning 1)
     select count(*)::int as "count" from added`,
   );
 
-async function remindAll(tx: Transaction, organisationId: string): Promise<number> {
-  const userIds = await peopleToRemind(tx, organisationId);
+async function remindAll(
+  tx: Transaction,
+  organisationId: string,
+  weekly: boolean,
+): Promise<number> {
+  const userIds = await peopleToRemind(tx, organisationId, weekly);
   let count = 0;
   for (let at = 0; at < userIds.length; at += PEOPLE_PER_INSERT) {
     const some = userIds.slice(at, at + PEOPLE_PER_INSERT);
-    const [added] = await addReminders(tx, organisationId, some);
+    const [added] = await addReminders(tx, organisationId, some, weekly);
     count += added.count;
   }
   return count;
@@ -88,15 +105,19 @@ export function queueReminders(
   minutes = LOOK_EVERY_MINUTES,
 ): Promise<number> {
   return db.transaction(async (tx) => {
-    const mine = await rowsOf(
+    const [mine] = await rowsOf<{ weekly: boolean }>(
       tx,
-      sql`select 1 from due_reminder_settings s where s.organisation_id = ${organisationId}
+      sql`select ${FIRST_LOOK} as weekly from due_reminder_settings s
+        where s.organisation_id = ${organisationId}
         and ${isTime(minutes)} for no key update of s skip locked`,
     );
-    if (mine.length === 0) {
+    if (!mine) {
       return 0;
     }
-    const count = await remindAll(tx, organisationId);
+    if (mine.weekly) {
+      await dropPastWeeks(tx, organisationId);
+    }
+    const count = await remindAll(tx, organisationId, mine.weekly);
     await tx.execute(sql`update due_reminder_settings set looked_at = now()
       where organisation_id = ${organisationId}`);
     return count;

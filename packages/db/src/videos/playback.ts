@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
 import { type LearningEvent } from '../courses/events.js';
-import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
+import { holdAttempt } from '../courses/items/total.js';
+import { playsAnother, replacedDuring, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { WATCHABLE } from './watchable.js';
+import { FILE_OF_ATTEMPT, WATCHABLE_IN_ATTEMPT } from './watchable.js';
 
 /** Long enough to watch with pauses; each range request is checked anyway, so this only bounds a leaked address. */
 const LIFETIME_SECONDS = sql`least(greatest(2 * v.duration_seconds, 1800), 14400)`;
@@ -20,9 +22,13 @@ export interface PlaybackRequest {
   launchId: string;
 }
 
-/** `no_file`: the course plays an address, not an uploaded file. */
+/**
+ * `no_file`: the course or item plays an address, not an uploaded file. `item_not_found`: the item
+ * was taken out of the course.
+ */
 export type PlaybackRefusal =
   | 'not_found'
+  | 'item_not_found'
   | 'not_enrolled'
   | 'not_published'
   | 'deactivated'
@@ -41,7 +47,7 @@ export type PlaybackResult =
   | { status: PlaybackRefusal };
 
 const MAY_WATCH = sql`e.id = a.enrolment_id and e.organisation_id = a.organisation_id
-  and ${WATCHABLE}`;
+  and ${WATCHABLE_IN_ATTEMPT}`;
 
 interface Granted {
   videoId: string;
@@ -52,11 +58,33 @@ interface Granted {
   captions: string[];
 }
 
+/**
+ * The course and then the attempt, as a launch holds them: the file is not replaced, and no other
+ * address is given, between this look at the file and what is written about it.
+ */
+async function holdPlayed(tx: Transaction, request: PlaybackRequest): Promise<void> {
+  const { organisationId, userId, attemptId } = request;
+  const [mine] = await rowsOf<{ id: string }>(
+    tx,
+    sql`select c.id::text as "id" from courses c
+        where c.id = (select e.course_id from attempts a join enrolments e on e.id = a.enrolment_id
+          where a.id = ${attemptId} and a.organisation_id = ${organisationId}
+            and e.user_id = ${userId})
+        for share`,
+  );
+  if (mine) {
+    await holdAttempt(tx, sql`${attemptId}::uuid`);
+  }
+}
+
 /** A new address for the attempt's file, for the player of the attempt's current launch. */
-export async function grantPlayback(
-  db: Database,
-  request: PlaybackRequest,
-): Promise<PlaybackResult> {
+export const grantPlayback = (db: Database, request: PlaybackRequest): Promise<PlaybackResult> =>
+  db.transaction(async (tx) => {
+    await holdPlayed(tx, request);
+    return grant(tx, request);
+  });
+
+async function grant(db: Transaction, request: PlaybackRequest): Promise<PlaybackResult> {
   const token = randomBytes(32).toString('base64url');
   const [granted] = await rowsOf<Granted>(
     db,
@@ -84,7 +112,7 @@ export async function grantPlayback(
 
 /** The file was replaced while the player was open: nothing of the old one means anything now. */
 async function startOverInAnotherFile(
-  db: Database,
+  db: Transaction,
   request: PlaybackRequest,
   videoId: string,
 ): Promise<LearningEvent[]> {
@@ -92,7 +120,8 @@ async function startOverInAnotherFile(
   const moved = await rowsOf<{ courseId: string }>(
     db,
     sql`update attempts
-        set state = ${STARTED_OVER} || jsonb_build_object('videoId', ${videoId}::text)
+        set state = ${STARTED_OVER} || ${replacedDuring(launchId)}
+          || jsonb_build_object('videoId', ${videoId}::text)
         from enrolments e
         where attempts.id = ${attemptId} and e.id = attempts.enrolment_id
           and attempts.state->>'launchId' = ${launchId}::text
@@ -114,6 +143,7 @@ interface Standing {
   active: boolean;
   open: boolean;
   current: boolean;
+  there: boolean;
   file: boolean;
 }
 
@@ -123,7 +153,9 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     sql`select e.removed_at is not null as "removed", c.published as "published",
                u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
-               c.video_id is not null as "file"
+               a.item_id is null or exists (select 1 from course_items i
+                 where i.id = a.item_id and i.removed_at is null) as "there",
+               ${FILE_OF_ATTEMPT} is not null as "file"
         from attempts a
         join enrolments e on e.id = a.enrolment_id
         join courses c on c.id = e.course_id
@@ -139,6 +171,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     [!found.active, 'deactivated'],
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
+    [!found.there, 'item_not_found'],
     [!found.file, 'no_file'],
     [!found.current, 'superseded'],
   ];
@@ -152,10 +185,10 @@ export interface MediaFile {
   contentType: string;
 }
 
-const MEDIA_FILE = sql`u.id::text as "userId", v.storage_key as "storageKey",
+export const MEDIA_FILE = sql`u.id::text as "userId", v.storage_key as "storageKey",
   v.byte_size::float8 as "byteSize", v.content_type as "contentType"`;
 
-const toMediaFile = (file: MediaFile | undefined): MediaFile | undefined =>
+export const toMediaFile = (file: MediaFile | undefined): MediaFile | undefined =>
   file && { ...file, byteSize: Number(file.byteSize) };
 
 /** The file a token may load right now, or nothing: one statement for each range request. */
@@ -167,27 +200,6 @@ export async function mediaFor(db: Database, token: string): Promise<MediaFile |
         where g.token_hash = ${tokenHashOf(token)} and g.expires_at > now()
           and a.id = g.attempt_id and a.organisation_id = g.organisation_id
           and v.id = g.video_id and ${MAY_WATCH}`,
-  );
-  return toMediaFile(file);
-}
-
-export interface PreviewRequest {
-  organisationId: string;
-  userId: string;
-  courseId: string;
-}
-
-/** The file a picture of the video is drawn from, for whoever may watch it. It starts no attempt. */
-export async function previewFor(
-  db: Database,
-  { organisationId, userId, courseId }: PreviewRequest,
-): Promise<MediaFile | undefined> {
-  const [file] = await rowsOf<MediaFile>(
-    db,
-    sql`select ${MEDIA_FILE}
-        from enrolments e, courses c, users u, videos v
-        where e.course_id = ${courseId} and e.user_id = ${userId}
-          and e.organisation_id = ${organisationId} and ${WATCHABLE}`,
   );
   return toMediaFile(file);
 }

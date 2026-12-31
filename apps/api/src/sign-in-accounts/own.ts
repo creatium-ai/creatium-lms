@@ -81,26 +81,31 @@ async function look(call: AdminCall, id: string): Promise<OwnAccount | undefined
   };
 }
 
-async function remove(call: AdminCall, path: string, step: Step): Promise<void> {
+async function remove(call: AdminCall, path: string, step: Step): Promise<boolean> {
   const { status } = await call({ method: 'DELETE', path });
   if (status !== 204 && status !== 200 && status !== NOT_FOUND) {
     throw new AccountsFault('status', { step, status });
   }
+  return status !== NOT_FOUND;
 }
 
 /**
  * The role that asks for a code goes first. If the server stops there, the authenticator is
  * still set up and still asked for. The other way round, the next sign-in would demand a new one.
  */
-async function turnOffTwoStep(call: AdminCall, id: string, adminRole: string): Promise<void> {
+async function turnOffTwoStep(call: AdminCall, id: string, adminRole: string): Promise<boolean> {
+  let removed = false;
   await removeRole(call, id, adminRole);
   for (const { id: credential } of (await credentialsOf(call, id)).filter(isAuthenticator)) {
     if (typeof credential !== 'string') {
       throw new AccountsFault('unreadable', { step: 'credentials' });
     }
     const path = `${userPath(id)}/credentials/${encodeURIComponent(credential)}`;
-    await remove(call, path, 'credentials');
+    if (await remove(call, path, 'credentials')) {
+      removed = true;
+    }
   }
+  return removed;
 }
 
 /** What people may change about their own account. The caller checks who and when. */
