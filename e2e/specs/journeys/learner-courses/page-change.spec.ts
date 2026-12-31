@@ -97,7 +97,7 @@ test.describe('changing pages', () => {
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
     await learner.open('/learner');
-    await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBe(SHAPES_OF_A_CARD);
     const first = await shapesOnTheWayTo(page, 'Settings');
     await test.step('nobody knows yet about the settings on the first visit', async () => {

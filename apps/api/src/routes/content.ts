@@ -57,6 +57,12 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathReportRoutes(api, db);
 }
 
+/** What a course asks for feedback, and what the learner answers. */
+function registerSurveys(api: Api, db: () => Database): void {
+  registerCourseSurveyRoutes(api, db);
+  registerMySurveyRoutes(api, db);
+}
+
 /** Whether a course gives a certificate, and the learner's own ones. */
 function registerCertificates(api: Api, db: () => Database): void {
   registerCourseCertificateRoutes(api, db);
@@ -84,8 +90,7 @@ export function registerContentRoutes(
   registerCourseFileRoutes(api, db, { ...stores, ...here, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
-  registerCourseSurveyRoutes(api, db);
-  registerMySurveyRoutes(api, db);
+  registerSurveys(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
