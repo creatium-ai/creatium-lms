@@ -124,9 +124,9 @@ describe('a finished course with a lesson added since', () => {
     itemCounts: { total: 3, completed: 2 },
   };
 
-  it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
+  it('says how many required lessons are left and leaves Finished', () => {
     show(list([course(1, 'First'), course(2, SECOND, grown)]));
-    expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+    expect(within(row(SECOND)).getByText('1 required lesson left')).toBeTruthy();
     expect(row(SECOND).textContent).toContain('Completed Dec 5, 2026');
     showFinished();
     expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
@@ -139,7 +139,7 @@ describe('a finished course with a lesson added since', () => {
     cleanup();
     show(list([course(2, SECOND, grown)]));
     expect(active().getByRole('link', { name: `Continue ${SECOND}` })).toBeTruthy();
-    expect(active().getByText('1 new lesson')).toBeTruthy();
+    expect(active().getByText('1 required lesson left')).toBeTruthy();
   });
 });
 

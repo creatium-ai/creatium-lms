@@ -69,6 +69,14 @@ async function waits(who: InModules): Promise<Record<string, string | null>> {
 }
 
 describe('a course whose lessons open in order', () => {
+  it('waits for the previous required lesson across an optional one', async () => {
+    const who = await lessons(3);
+    await t.db.update(courseItems).set({ optional: true }).where(eq(courseItems.id, who.items[1]));
+    expect(await waits(who)).toEqual({ First: null, Second: 'First', Third: 'First' });
+    await finish(who, who.items[0]);
+    expect(await open(who, who.items[2])).toBe('launched');
+  });
+
   it('refuses a lesson before its turn, and keeps nothing of the try', async () => {
     const who = await lessons(3);
 

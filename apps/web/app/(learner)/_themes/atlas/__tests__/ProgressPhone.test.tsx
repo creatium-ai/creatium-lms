@@ -72,7 +72,7 @@ it('puts the three counts together and keeps each course and its status', () => 
   expect(link.getAttribute('href')).toBe('/courses/sales');
   expect(link.querySelector('i')?.style.width).toBe('16%');
   expect(within(list).getByText('Completed')).toBeTruthy();
-  expect(within(list).getByText('2 new lessons')).toBeTruthy();
+  expect(within(list).getByText('2 required lessons left')).toBeTruthy();
 });
 
 it('opens and closes the original chart, recorded time and activity dates', () => {
