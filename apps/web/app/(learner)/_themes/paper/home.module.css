@@ -190,6 +190,41 @@
   }
 }
 
+/* A course without modules is all there is, so its card fills the screen down to the coach. */
+.home[data-modules='off'] {
+  --row: 0px;
+}
+
+@media (width < 700px) {
+  .home[data-modules='off'] {
+    --fill: calc(100dvh - 174px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
+    margin-bottom: -8px;
+  }
+
+  .home[data-modules='off']:has(> .coach[data-open='true']) {
+    --row: 76px;
+  }
+}
+
+@media (width >= 700px) {
+  .home[data-modules='off'] {
+    --fill: calc(100dvh - 180px);
+
+    margin-top: 12px;
+  }
+
+  .home[data-modules='off']:has(> .coach) {
+    --row: 92px;
+  }
+}
+
+@media (width >= 1080px) {
+  .home[data-modules='off'] {
+    --fill: var(--tall);
+  }
+}
+
 /* A coach that cannot be opened yet is no use on a small screen. */
 @media (width < 700px) {
   .coach[data-open='false'] {

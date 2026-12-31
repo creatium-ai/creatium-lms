@@ -4,6 +4,8 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
+import { busyCourseId } from '../../../mock-api/courses';
+import { MODULE_COURSES } from '../../../mock-api/module-courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -44,6 +46,60 @@ test('the light home shows one course, and opens another from its arrow', async 
   await active.getByRole('button', { name: 'Change course' }).click();
   await active.getByRole('link', { name: /^Data privacy basics/ }).click();
   await expect(active).toContainText('Data privacy basics');
+});
+
+// The name stands in the middle of the window, or at its lower end beside the modules.
+for (const [person, course, many] of [
+  ['sample-learner', MODULE_COURSES.single, 'four'],
+  ['sample-learner', MODULE_COURSES.onboarding, 'four, with modules'],
+  ['busy-learner', busyCourseId(1), 'more than ten'],
+] as const) {
+  test(`the list of ${many} courses stays inside the window`, async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs(person);
+    await learner.open(`/learner?course=${course}`);
+    const change = learner.main.getByRole('button', { name: 'Change course' });
+    const heading = learner.main.getByRole('heading', { name: 'Change course' });
+    for (const [width, height] of [
+      [1280, 720],
+      [1440, 900],
+      [768, 1024],
+      [1024, 600],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(async () => {
+        if (!(await heading.isVisible())) {
+          await change.click();
+        }
+        await expect(heading).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 10_000 });
+      const list = (await heading.locator('..').boundingBox())!;
+      const size = `${width} x ${height}`;
+      expect(list.y, size).toBeGreaterThanOrEqual(0);
+      expect(list.y + list.height, size).toBeLessThanOrEqual(height);
+      await heading.locator('..').getByRole('link').last().scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => window.scrollY), size).toBe(0);
+      await page.keyboard.press('Escape');
+      await expect(heading).toBeHidden();
+    }
+  });
+}
+
+test('the card of a course without modules fills the screen', async ({ page, signInAs }) => {
+  const learner = new LearnerPage(page);
+  await signInAs('starting-learner');
+  await learner.open('/learner');
+  const active = learner.main.getByRole('region', { name: 'Active course' });
+  await expectEvenRoom(page, active);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(async () => {
+    const menu = (await page.getByRole('navigation').first().boundingBox())!;
+    const card = (await active.boundingBox())!;
+    const room = menu.y - card.y - card.height;
+    expect(room).toBeGreaterThanOrEqual(8);
+    expect(room).toBeLessThanOrEqual(24);
+  }).toPass({ timeout: 5000 });
+  await atEverySize(page, () => expect(active).toBeVisible());
 });
 
 test('the light home says once that no course is assigned, at every size', async ({

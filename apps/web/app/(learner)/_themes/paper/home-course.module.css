@@ -83,6 +83,11 @@
   color: var(--ink-soft);
 }
 
+/* Without modules it fills the screen: the home says how much of it. */
+[data-modules='off'] > .course {
+  min-height: max(236px, calc(var(--fill) - var(--row)));
+}
+
 @media (width >= 700px) {
   .course {
     min-height: 236px;
@@ -135,10 +140,6 @@
 
 /* Beside the cards it stands upright, with the picture on top. */
 @media (width >= 1080px) {
-  [data-modules='off'] > .course {
-    min-height: 380px;
-  }
-
   [data-modules='on'] > .course {
     flex-direction: column;
     align-items: stretch;
@@ -189,6 +190,13 @@
     object-position: 60% 30%;
     border-radius: calc(var(--corner) - 1px) calc(var(--corner) - 1px) 0 0;
     mask: linear-gradient(#000 62%, transparent);
+  }
+
+  [data-modules='off'] > .course > img,
+  [data-modules='off'] > .course > .picture {
+    flex: 1 1 168px;
+    height: auto;
+    min-height: 168px;
   }
 
   .about {
