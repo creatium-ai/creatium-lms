@@ -91,7 +91,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
-  'reminders.changed': ['organisation', { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [] }],
+  'reminders.changed': [
+    'organisation',
+    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+  ],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -120,6 +123,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.unpublished': ['course', {}],
   'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
   'course.restored': ['course', {}],
+  'course.item_restored': ['course', { itemId: ID }],
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
@@ -169,8 +173,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
+  'notification.created': ['notification', { title: 'Welcome' }],
+  'notification.deleted': ['notification', { title: 'Welcome' }],
   'job_role.created': ['job_role', {}],
   'job_role.renamed': ['job_role', {}],
+  'job_role.deleted': ['job_role', { name: 'Dock worker' }],
   'job_role.targets_updated': ['job_role', {}],
   'person.job_title_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
@@ -197,6 +204,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
   'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
+  'creatium.key_saved': ['organisation', {}],
+  'creatium.key_removed': ['organisation', {}],
+  'creatium.course_asked': ['organisation', {}],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',
@@ -459,6 +469,12 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
+    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers: ${managerEmails}`,
+    ]);
+  });
+
   it('names the settings changed during setup', () => {
     const details = { changed: ['name', 'signIn', 'people', 'content'] };
     expect(linesOf(details, {}, 'organisation')).toEqual([
@@ -545,6 +561,7 @@ describe('the details of a record', () => {
   });
 
   it('says which package was added', () => {
+    expect(linesOf({ prerequisite: 'followed' }, {}, 'course')).toEqual(['Lesson rule followed']);
     expect(linesOf({ version: '2', scormVersion: '2004' }, {}, 'course')).toEqual([
       'Package version 2',
       'SCORM 2004',

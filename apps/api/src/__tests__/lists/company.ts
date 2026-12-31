@@ -1,8 +1,11 @@
+import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT } from '@open-lms/db/testing';
+import { LINK_CONTENT, seedCourse } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import { seedNotifications } from './notification-rows.js';
+import { keepListSession } from './session.js';
 
 const s = schema;
 type Db = World['db'];
@@ -29,6 +32,8 @@ export interface ListedCompany {
   learner: Actor;
   /** Has everybody in it, and is given to every group. */
   course: string;
+  /** A draft with recently removed lessons, with ties in removal time. */
+  removedItemsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
   path: string;
@@ -94,6 +99,29 @@ async function seedJobTitlesAndSkills(db: Db, organisationId: string, people: st
   return jobRoleId;
 }
 
+async function seedRemovedItems(db: Db, organisationId: string): Promise<string> {
+  const courseId = await seedCourse(db, organisationId, {
+    kind: null,
+    contentUrl: null,
+    completionRule: null,
+    published: false,
+    hasModules: true,
+  });
+  await db.insert(s.courseItems).values(
+    each((index) => ({
+      organisationId,
+      courseId,
+      kind: 'link' as const,
+      title: nameOf(index),
+      position: 0,
+      contentUrl: LINK_CONTENT.contentUrl,
+      completionRule: LINK_CONTENT.completionRule,
+      removedAt: sql`now() - interval '1 day' + ${Math.floor(index / 30)} * interval '1 microsecond'`,
+    })),
+  );
+  return courseId;
+}
+
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
 async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   const { organisationId, course: courseId, question: id } = company;
@@ -153,10 +181,12 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
 export async function openListedCompany(): Promise<ListedCompany> {
   const world = await openWorld({ tokenLasts: '30m' });
   const { db, org: organisationId } = world;
-  const [admin, learner] = [await world.actor(['admin']), await world.actor()];
+  const admin = keepListSession(await world.actor(['admin']));
+  const learner = keepListSession(await world.actor());
   const people = await seedPeople(db, organisationId);
   const groups = await seedGroups(db, organisationId, people, learner.id);
   const { courses, deleted } = await seedCourses(db, organisationId);
+  const removedItemsCourse = await seedRemovedItems(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
@@ -165,8 +195,18 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
   const question = crypto.randomUUID();
   const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
-  const company = { world, organisationId, admin, learner, job, rows, ...about };
+  const company = {
+    world,
+    organisationId,
+    admin,
+    learner,
+    job,
+    rows,
+    removedItemsCourse,
+    ...about,
+  };
   await seedSurvey(db, company, people);
+  await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);

@@ -1,14 +1,10 @@
 import { type SaveRefusal } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { publishedMeanwhile } from './course-refused.js';
 import { noSuchCourse } from './course-shapes.js';
 
 const conflict = (message: string, path?: string) => () =>
   new ApiError('conflict', message, path ? [{ path, message }] : undefined);
-
-const publishedMeanwhile = () =>
-  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
-    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
-  ]);
 
 export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_found: noSuchCourse,

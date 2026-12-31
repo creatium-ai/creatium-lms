@@ -43,12 +43,13 @@ function packageContent(
   if (kind === 'cmi5') {
     return { kind, package: folder };
   }
-  const identifier = names.identifiers.get(itemId);
+  const identifier = played.manifestId ?? names.identifiers.get(itemId);
   const launch = played.launchHref ?? '';
   return {
     kind,
     package: folder,
     launch,
+    ...(played.manifestId && { prerequisites: true as const }),
     ...(identifier && { identifier }),
     ...(page && { page }),
   };
@@ -185,15 +186,18 @@ export function describe(
   const inModules = course.hasModules
     ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
     : null;
+  const content = course.hasModules
+    ? null
+    : (contentOf(course, null, names) as ContentInFile | null);
   return {
-    ...headerOf(inModules),
+    ...headerOf(inModules, content),
     title: course.title,
     description: course.description,
     objectives: course.objectives,
     category: course.category,
     inOrder: course.inOrder,
     cover: coverOf(course, cover),
-    content: course.hasModules ? null : (contentOf(course, null, names) as ContentInFile | null),
+    content,
     modules: inModules,
   };
 }

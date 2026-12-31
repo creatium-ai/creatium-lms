@@ -95,6 +95,8 @@ export const mailQueue = pgTable(
     giveUpAt: at('give_up_at'),
     /** Shared by all that one email says. A server that lost it cannot write how it went. */
     claim: uuid('claim'),
+    /** Groups released retries for reporting only. Never authorises a queue update. */
+    lastDelivery: uuid('last_delivery'),
     /** A short code of what went wrong last. Never the mail server's words. */
     failure: text('failure'),
     createdAt: at('created_at').notNull().defaultNow(),

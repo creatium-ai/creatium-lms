@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { stillOpen } from './access.js';
+import { notDeletedIn } from './not-deleted.js';
 import { timeText } from './raw.js';
 
 /** By when a person has to complete a course, and whether that has passed. */
@@ -78,24 +79,26 @@ const soonest = (isOver: (day: SQL) => SQL): SQL =>
   sql`case when min(day.own) is not null
     then coalesce(min(${A_DAY}) filter (where not ${isOver(A_DAY)}), min(${A_DAY})) end`;
 
-const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): SQL =>
+type People = readonly string[] | SQL;
+const isOneOf = (organisationId: string, userIds: People, row: SQL): SQL =>
   sql`${row}.organisation_id = ${organisationId}
-    and ${row}.user_id = any (${sql.param([...userIds])}::uuid[])`;
+    and ${row}.user_id = any (${Array.isArray(userIds) ? sql.param(userIds) : userIds}::uuid[])`;
 
 /**
  * That day of every enrolment some people of a company can still work on: it stands, is open and
- * not completed, and its course is published. `isOver` says which days count no more. All days are
+ * not completed, and its course is published. Managers use `earliest`, even for a path alone.
+ * With `isOver`, `at` is the date for learner reminders, ignoring expired days. All days are
  * put in one list and grouped, never joined or asked for each enrolment: right after many people got
  * a rule or a path, Postgres has no statistics of it yet, and can plan a join that compares all with
  * all.
  */
 export const soonestDuesOf = (
   organisationId: string,
-  userIds: readonly string[],
-  isOver: (day: SQL) => SQL,
+  userIds: People,
+  isOver?: (day: SQL) => SQL,
 ): SQL => sql`(
   select (array_agg(day.id) filter (where day.id is not null))[1] as id, day.user_id, day.course_id,
-    ${soonest(isOver)} as at
+    min(${A_DAY}) as earliest ${isOver ? sql`, ${soonest(isOver)} as at` : sql.empty()}
   from (
     select enrolments.id, enrolments.user_id, enrolments.course_id,
       ${BY_HAND} as own, null::timestamptz as by_path
@@ -103,7 +106,7 @@ export const soonestDuesOf = (
     where ${isOneOf(organisationId, userIds, sql`enrolments`)}
       and enrolments.removed_at is null and enrolments.completed_at is null
       and ${stillOpen(sql`enrolments`)}
-      and (select c.published from courses c where c.id = enrolments.course_id)
+      and (select c.published from courses c where c.id = enrolments.course_id and ${notDeletedIn('c')})
     union all
     select null, c.user_id, r.course_id, ${DAY_BY_RULE}, null
     from ${RULES} where ${isOneOf(organisationId, userIds, sql`c`)}

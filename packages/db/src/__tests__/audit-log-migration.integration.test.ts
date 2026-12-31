@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrationsUpTo, removeMigrationFolders } from './migrations-up-to.js';
 import { MIGRATIONS_FOLDER, openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
 import { listAuditEvents } from '../audit-log/index.js';
-import { recordAudit } from '../audit.js';
 
 interface Journal {
   entries: { tag: string; when: number }[];
@@ -49,11 +48,12 @@ describe('an install at the migration before the audit log indexes', () => {
   it('gains the three indexes and still lists the records it had, by every filter', async () => {
     expect((await indexesOf(t)).filter((name) => NEW_INDEXES.includes(name))).toEqual([]);
     const org = await seedOrganisation(t.db);
-    const actor = { organisationId: org, id: crypto.randomUUID(), requestId: null };
+    const actor = { id: crypto.randomUUID() };
     const targetId = crypto.randomUUID();
-    await t.db.transaction((tx) =>
-      recordAudit(tx, actor, { action: 'role.given', targetId, details: { role: 'admin' } }),
-    );
+    // By hand: today's code also writes columns that this install does not have yet.
+    await t.db.execute(sql`insert into audit_events
+      (organisation_id, actor_id, action, target_type, target_id, details)
+      values (${org}, ${actor.id}, 'role.given', 'person', ${targetId}, '{"role":"admin"}')`);
 
     await migrate(t.db, { migrationsFolder: MIGRATIONS_FOLDER });
 

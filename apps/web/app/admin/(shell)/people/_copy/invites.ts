@@ -31,6 +31,7 @@ export const TEAM_LABEL = 'Team (optional)';
 export const TEAM_SEARCH = 'Search teams';
 export const TEAM_NONE = 'No team';
 export const TEAM_FAILED = 'The teams could not be loaded. Try again.';
+export const TEAM_CHANGED_NOT_SENT = 'Invites were not sent. Check the details and try again.';
 export const NO_TEAMS = 'You can add teams later in Teams.';
 export const SEND = 'Send invites';
 export const SENDING = 'Sending';

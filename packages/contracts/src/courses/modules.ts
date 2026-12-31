@@ -24,6 +24,14 @@ const Revision = z.int().min(0);
 export const ModuleParams = CourseParams.extend({ moduleId: z.guid() });
 export type ModuleParams = z.infer<typeof ModuleParams>;
 
+/** Attach to the exact course revision the author reviewed, including its publication state. */
+export const AttachLibraryPackageBody = z.strictObject({
+  libraryItemId: z.guid().toLowerCase(),
+  revision: Revision,
+  wasPublished: z.boolean(),
+});
+export type AttachLibraryPackageBody = z.infer<typeof AttachLibraryPackageBody>;
+
 export const ItemParams = CourseParams.extend({ itemId: z.guid() });
 export type ItemParams = z.infer<typeof ItemParams>;
 
@@ -33,7 +41,7 @@ export const CourseItem = z.object({
   title: z.string(),
   description: z.string().nullable(),
   content: CourseContent,
-  /** Someone has opened it: its kind is then fixed, and removing it only hides it. */
+  /** Someone has opened it: its kind is then fixed. */
   started: z.boolean(),
   /** Null when it plays none. An API from before this leaves it out. */
   package: ItemPackage.nullable().optional(),

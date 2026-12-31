@@ -34,6 +34,15 @@ export type EnrolmentRuleTarget = z.infer<typeof EnrolmentRuleTarget>;
 export const EnrolmentRuleDryRunBody = z.strictObject({ target: EnrolmentRuleTarget });
 export type EnrolmentRuleDryRunBody = z.infer<typeof EnrolmentRuleDryRunBody>;
 
+/** A display summary of the ordered path, whose final step returns to the first course. */
+export function summarizeCourseCircle(titles: readonly string[]): string {
+  if (titles.length <= 5) {
+    return titles.join(', ');
+  }
+  const shown = titles.slice(0, 3);
+  return `${shown.join(', ')}, and ${titles.length - shown.length} more steps`;
+}
+
 /** Without `due`: no due date, or for a rule that is there already, the one it has. */
 export const NewEnrolmentRuleBody = EnrolmentRuleDryRunBody.extend({ due: DueDate.optional() });
 export type NewEnrolmentRuleBody = z.infer<typeof NewEnrolmentRuleBody>;

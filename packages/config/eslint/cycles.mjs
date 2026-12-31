@@ -1,8 +1,9 @@
 import importPlugin from 'eslint-plugin-import';
 import { REPO_ROOT } from './files.mjs';
 
-// Absolute globs, because turbo runs ESLint from each package directory.
-const TS_PROJECTS = ['apps/*/tsconfig.json', 'packages/*/tsconfig.json'].map(
+// Absolute globs, because turbo runs ESLint from each package directory. The phone app names its
+// own project: its settings need packages that only its own install brings.
+const TS_PROJECTS = ['apps/!(mobile)/tsconfig.json', 'packages/*/tsconfig.json'].map(
   (glob) => `${REPO_ROOT}${glob}`,
 );
 

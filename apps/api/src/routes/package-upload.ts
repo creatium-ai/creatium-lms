@@ -30,6 +30,14 @@ const ERRORS: ErrorCode[] = [
 /** What all three routes of a kind have in common. */
 const uploadRoute = { access: 'courses.manage', rawBody: 'application/zip', status: 201 } as const;
 
+/** A course upload sets its course owner before returning the stored package. */
+export function uploadedCourseId({ courseId }: { courseId: string | null }): string {
+  if (courseId === null) {
+    throw new Error('A course upload returned a library package');
+  }
+  return courseId;
+}
+
 type Sent = Pick<
   RouteInput<'courses.manage', unknown, unknown, unknown>,
   'principal' | 'requestId' | 'raw' | 'log'

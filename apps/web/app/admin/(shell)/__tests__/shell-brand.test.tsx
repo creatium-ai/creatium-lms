@@ -24,7 +24,7 @@ afterEach(() => {
   resetRequest();
 });
 
-it('keeps the learner home picture off the admin pages, also in the colors of a company', async () => {
+it('puts the background picture behind the admin pages too, in the colors of a company', async () => {
   vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
   vi.mocked(loadBrand).mockResolvedValue({
     name: null,
@@ -39,5 +39,8 @@ it('keeps the learner home picture off the admin pages, also in the colors of a 
   renderInTheme(await AdminShellLayout({ children: <h1>The page</h1> }));
   const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
   expect(shell?.hasAttribute('data-company-look')).toBe(true);
-  expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe('url("/maker-ground.webp")');
+  expect(shell?.getAttribute('data-picture')).toBe('own');
+  expect(shell?.style.getPropertyValue('--maker-ground-image')).toContain(
+    '/learner-api/me/background?v=2',
+  );
 });

@@ -11,7 +11,6 @@ contextBridge.exposeInMainWorld('bar', {
   retry: () => run('retry'),
   back: () => run('back'),
   forward: () => run('forward'),
-  reload: () => run('reload'),
   switch: () => run('switch'),
   find: () => run('find'),
   today: () => run('today'),

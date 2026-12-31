@@ -53,7 +53,7 @@ const continueOn = (page: Page) =>
 
 /** A point on that button in each sample picture, beside its words. */
 const BUTTONS = [
-  { name: 'Paper', across: 0.12, down: 0.618 },
+  { name: 'Paper', across: 0.165, down: 0.777 },
   { name: 'Atlas', across: 0.116, down: 0.38 },
 ];
 

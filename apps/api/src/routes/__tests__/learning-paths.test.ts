@@ -23,6 +23,111 @@ afterAll(async () => {
 const titlesOf = (res: { body: unknown }) =>
   LearningPath.parse(res.body).courses.map((course) => course.title);
 
+async function describedPath() {
+  const made = await admin.call('post', '/learning-paths', {
+    title: 'Path with a description',
+    description: 'Original description',
+  });
+  expect(made.status).toBe(201);
+  const path = LearningPath.parse(made.body);
+  return { ...path, at: `/learning-paths/${path.id}` };
+}
+
+async function pathDescription(id: string) {
+  const [stored] = await w.db
+    .select({ description: schema.learningPaths.description })
+    .from(schema.learningPaths)
+    .where(eq(schema.learningPaths.id, id));
+  return stored?.description;
+}
+
+const pathAudits = async (id: string) => {
+  const rows = await w.db
+    .select()
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.targetId, id));
+  return rows.filter(({ action }) => action === 'learning_path.updated');
+};
+
+describe('clearing a learning path description', () => {
+  it.each([
+    { label: 'blank', requested: '' },
+    { label: 'whitespace only', requested: ' \t\n ' },
+  ])('stores null for $label and records a retried clear only once', async ({ requested }) => {
+    const { id, at, description } = await describedPath();
+    const body = { description: requested, was: { description } };
+    for (const answer of [
+      await admin.call('patch', at, body),
+      await admin.call('patch', at, body),
+    ]) {
+      expect(answer.status).toBe(200);
+      expect(LearningPath.parse(answer.body).description).toBeNull();
+    }
+    expect(await pathDescription(id)).toBeNull();
+    expect(await pathAudits(id)).toMatchObject([{ details: { changed: ['description'] } }]);
+  });
+
+  it('preserves an omitted description and clears a legacy empty value when explicitly asked', async () => {
+    const { id, at, description } = await describedPath();
+    const renamed = await admin.call('patch', at, { title: 'New path title' });
+    expect(renamed.status).toBe(200);
+    expect(LearningPath.parse(renamed.body).description).toBe(description);
+    expect(await pathDescription(id)).toBe(description);
+    await w.db
+      .update(schema.learningPaths)
+      .set({ description: '' })
+      .where(eq(schema.learningPaths.id, id));
+    expect((await admin.call('patch', at, { title: 'Only the title changes' })).status).toBe(200);
+    expect(await pathDescription(id)).toBe('');
+
+    const cleared = await admin.call('patch', at, { description: '', was: { description: '' } });
+    expect(cleared.status).toBe(200);
+    expect(LearningPath.parse(cleared.body).description).toBeNull();
+    expect(await pathDescription(id)).toBeNull();
+  });
+
+  it('does not write a change or an audit when a blank description is already null', async () => {
+    const made = await admin.call('post', '/learning-paths', {
+      title: 'Path without a description',
+    });
+    expect(made.status).toBe(201);
+    const initial = LearningPath.parse(made.body);
+    expect(initial.description).toBeNull();
+    const { id } = initial;
+    const madeAt = new Date('2025-01-01T00:00:00Z');
+    await w.db
+      .update(schema.learningPaths)
+      .set({ updatedAt: madeAt })
+      .where(eq(schema.learningPaths.id, id));
+
+    const retry = await admin.call('patch', `/learning-paths/${id}`, {
+      description: ' ',
+      was: { description: null },
+    });
+    expect(retry.status).toBe(200);
+    expect(LearningPath.parse(retry.body)).toMatchObject({
+      description: null,
+      updatedAt: madeAt.toISOString(),
+    });
+    expect(await pathDescription(id)).toBeNull();
+    expect(await pathAudits(id)).toEqual([]);
+  });
+
+  it('keeps the one edit that won when two admins use the same previous description', async () => {
+    const other = await w.actor(['admin']);
+    const { id, at, description } = await describedPath();
+    const was = { description };
+    const answers = await Promise.all([
+      admin.call('patch', at, { description: '', was }),
+      other.call('patch', at, { description: 'Another description', was }),
+    ]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const stored = await pathDescription(id);
+    expect(stored).toBe(answers[0]?.status === 200 ? null : 'Another description');
+    expect(await pathAudits(id)).toHaveLength(1);
+  });
+});
+
 describe('building a learning path', () => {
   it.each([
     {

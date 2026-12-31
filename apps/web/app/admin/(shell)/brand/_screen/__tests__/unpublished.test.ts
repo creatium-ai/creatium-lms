@@ -13,6 +13,6 @@ it.each([
 
 it('names the parts in the order they have on the page, however they are sent', () => {
   expect(unpublishedWords(EVERY.toReversed()).names).toBe(
-    'Learner theme, Logo, Tab icon, Color, Sign-in page, Learner home, Admin home',
+    'Learner theme, Logo, Tab icon, Color, Sign-in page, Background, Admin home',
   );
 });

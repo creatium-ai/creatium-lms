@@ -51,9 +51,10 @@ go out even when thousands of reminders are ahead of it.
   that works. It is back in line about a minute after it may be sent. Its 12 hours start then. A
   reminder more than 7 UTC days past its scheduled day is skipped.
 - **There is no mail server.** The emails wait for 12 hours as well.
-- **There is no `LMS_WEB_URL` for the links.** Course emails and reminders wait for 12 hours and then
-  have failed, whatever else goes out meanwhile. Those about a sign-in have no link, and go out. While
-  one of several API servers has the address and can send, it sends them all, and none fails for this.
+- **There is no `LMS_WEB_URL` for the links.** Course emails, reminders and the weekly emails to team
+  managers wait for 12 hours and then have failed, whatever else goes out meanwhile. Those about a
+  sign-in have no link, and go out. While one of several API servers has the address and can send, it
+  sends them all, and none fails for this.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
   Then they have failed, so somebody who is activated again after months gets no old news. Those about
   a sign-in go out all the same.

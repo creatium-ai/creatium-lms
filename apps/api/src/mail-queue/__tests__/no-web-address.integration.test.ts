@@ -78,6 +78,20 @@ it('has failed after twelve hours, however many emails about a sign-in go out', 
   expect(mailer.sent.map(({ subject }) => subject)).toEqual(Array(3).fill(OWN_SIGN_IN));
 });
 
+it('counts as one failure for all that one email had tried to tell', async () => {
+  const userId = await seedPerson(t.db, org, { status: 'active' });
+  const rows = [await add('news', { userId }), await add('news', { userId })];
+  await lookWith(failing('EENVELOPE 451'));
+  await hoursGoBy(1);
+  expect(await lookWithout(fakeMailer())).toEqual({ succeeded: 0, failed: 0 });
+  await hoursGoBy(12.5);
+  expect(await lookWithout(fakeMailer())).toEqual({ succeeded: 0, failed: 1 });
+  for (const id of rows) {
+    expect(await rowOf(id)).toMatchObject({ state: 'failed', failure: 'NO_WEB_ADDRESS' });
+  }
+  expect(await lookWithout(fakeMailer())).toEqual({ succeeded: 0, failed: 0 });
+});
+
 it('goes out when the address is back within twelve hours', async () => {
   const news = await add('news');
   const mailer = fakeMailer();

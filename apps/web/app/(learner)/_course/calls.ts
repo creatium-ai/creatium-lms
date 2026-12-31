@@ -29,6 +29,8 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Whether a learner can use the regular launch while lesson words are unavailable. */
+  startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
@@ -59,6 +61,10 @@ export interface LessonCalls {
   noteOn?: (place: Place) => ReactNode;
   /** In place of the usual words of a message. */
   words?: Partial<Record<MessageKind, string>>;
+  /** In place of what the players say, by their usual words. */
+  instead?: ReadonlyMap<string, string>;
+  /** Hears that a package was closed, or opened in a tab of its own, whose end nobody hears of. */
+  closed?: (lesson: Playable['course']) => void;
 }
 
 /** Of a learner, in a course of their own. */
@@ -66,6 +72,7 @@ export const LEARNER_CALLS: LessonCalls = {
   readOutline,
   launchItem,
   readItemPage,
+  startWithoutPage: true,
   confirmFinished,
   sendProgress,
   renewPlayback,

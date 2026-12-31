@@ -9,7 +9,7 @@ import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
 import { listMyPaths, readMyPath } from '../../_api/my-paths';
-import HomePage from '../learner/page';
+import HomePage from '../learner/(home)/page';
 import { loadBrand } from '../../_api/brand';
 import { THEMES } from '../_themes';
 import { CoachTalk } from '../_themes/_shared/CoachTalk';

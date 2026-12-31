@@ -101,6 +101,27 @@ describe('the library', () => {
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
   });
 
+  it.each([
+    ['scorm', 'SCORM package'],
+    ['cmi5', 'cmi5 package'],
+  ] as const)('labels %s with a package icon and no generic edit', async (kind, label) => {
+    const [fixture] = (rows() as Rows).rows;
+    if (!fixture) {
+      throw new Error('Missing library card fixture');
+    }
+    const item = { ...fixture, kind, title: 'Starter package' };
+    show(rows({ rows: [item], total: 1 }));
+    const [card] = within(screen.getByRole('list', { name: 'Library' })).getAllByRole('listitem');
+    if (!card) {
+      throw new Error('Missing rendered library card');
+    }
+    const note = within(card).getByText(`${label}, in 1 course`);
+    expect(note.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    await userEvent.click(button('Actions for Starter package'));
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeTruthy();
+  });
+
   it('opens an uploaded video as the course it is; the others have no page', () => {
     const film = { id: 'c1', title: 'Warehouse safety', description: null, thumbnailUrl: null };
     const upload = {
@@ -174,6 +195,33 @@ describe('the library', () => {
     show(rows(), true);
     expect(screen.getByText(/everything is shown/)).toBeTruthy();
   });
+
+  it.each([false, true])(
+    'clears search, type and Show all in the current library scope (archived: %s)',
+    (archived) => {
+      const state = { ...FIRST, q: 'safety', type: 'video' as const, all: true, archived };
+      show(rows({ state, rows: [], total: 0 }));
+      const clear = screen.getByRole('link', { name: 'Clear search and filters' });
+      expect(clear.getAttribute('href')).toBe(archived ? `${HOME}?archived=1` : HOME);
+    },
+  );
+
+  it.each([false, true])(
+    'clears a rejected search and cursor in the current scope (archived: %s)',
+    (archived) => {
+      const state = {
+        ...FIRST,
+        q: 'safety',
+        type: 'video' as const,
+        all: true,
+        after: 'old',
+        archived,
+      };
+      show({ kind: 'problem', state, problem: { kind: 'search' }, total: 0 });
+      const clear = screen.getByRole('link', { name: 'Clear search and filters' });
+      expect(clear.getAttribute('href')).toBe(archived ? `${HOME}?archived=1` : HOME);
+    },
+  );
 });
 
 describe('what is assigned on its own', () => {

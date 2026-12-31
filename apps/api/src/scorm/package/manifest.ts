@@ -1,7 +1,8 @@
 import { type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
 import { type PackageManifest } from './import.js';
-import { allScos, lessonGroups, type Sco, type Tree, withAllBelow } from './lessons.js';
+import { allScos, lessonGroups, type Sco, type Tree } from './lessons.js';
+import { addRules } from './prerequisites.js';
 import { type PackageLimits } from './limits.js';
 import { fileOfHref, refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
@@ -24,6 +25,7 @@ export type LaunchSettings =
 export interface Lesson {
   title: string;
   itemIdentifier: string;
+  lessonOrder?: { identifier: string; note?: string; rule?: scorm.Prerequisite };
   /** The SCO's file, as stored: decoded and normalised. */
   launchFile: string;
   /** The launch address inside the package, as the manifest gives it, with its parameters. */
@@ -34,6 +36,8 @@ export interface Lesson {
 /** What a launch needs from the manifest: the only SCO, or the first of several. */
 export interface PackageLaunch extends Lesson {
   warnings: string[];
+  /** The selected organization title when the package contains several lessons. */
+  packageTitle?: string;
   /** Every lesson, the first one too. Only for a package with more than one. */
   groups?: LessonGroup<Lesson>[];
   otherLaunchFiles?: string[];
@@ -66,20 +70,12 @@ const presented = <T extends { identifier: string }>(manifest: Organizations<T>)
 
 type Settings<T> = (item: Sco<T>) => LaunchSettings;
 
-const NOT_IN_ORDER = 'prerequisites-not-enforced';
-
 const HIDDEN_LEFT_OUT = 'hidden-lesson-left-out';
-
-const waits = (item: object): boolean => 'prerequisites' in item && item.prerequisites !== null;
-
-/** SCORM 2004 rules are reported by its reader. These only matter between lessons. */
-const orderRules = <T extends Tree<T>>(items: readonly T[]): string[] =>
-  items.flatMap((item) => withAllBelow(item)).some(waits) ? [NOT_IN_ORDER] : [];
-
 function launchOf<T extends Tree<T>>(
   organization: { title: string; items: readonly T[] },
   settingsOf: Settings<T>,
   problems: readonly Problem[],
+  rules?: (lessons: Lesson[]) => string[],
 ): PackageLaunch {
   const groups = lessonGroups(organization).map(({ title, lessons }) => ({
     title: title && shortTitle(title),
@@ -96,6 +92,7 @@ function launchOf<T extends Tree<T>>(
   const warnings = [
     ...new Set(problems.map(({ code }) => code)),
     ...(isAnyLeftOut ? [HIDDEN_LEFT_OUT] : []),
+    ...(rules?.(lessons) ?? []),
   ];
   if (lessons.length === 0) {
     return refuse('no_sco', 'The package has no SCO, so nothing would record progress');
@@ -106,7 +103,8 @@ function launchOf<T extends Tree<T>>(
   }
   return {
     ...first,
-    warnings: [...warnings, ...orderRules(organization.items)],
+    warnings,
+    packageTitle: shortTitle(organization.title.trim()),
     groups,
     otherLaunchFiles: others.map(({ launchFile }) => launchFile),
   };
@@ -141,7 +139,8 @@ function readPackageManifest(xml: string, limits: PackageLimits): PackageLaunch 
       ? readAs2004(xml, maxLength)
       : refusedManifest(result.problems, maxLength);
   }
-  return launchOf(presented(result.manifest), settings12, result.warnings);
+  const org = presented(result.manifest);
+  return launchOf(org, settings12, result.warnings, (lessons) => addRules(org.items, lessons));
 }
 
 export const SCORM_MANIFEST: PackageManifest<PackageLaunch> = {

@@ -58,7 +58,9 @@ export function LessonStage({ live, place, paths }: StageProps): JSX.Element {
         setOpenedAnyway(true);
         live.change(openAnyway(item.id));
       });
-    return <LockedLesson outline={outline} after={item.opensAfter.title} onOpenAnyway={open} />;
+    const { title, condition, alternatives } = item.opensAfter;
+    const why = { after: title, condition, alternatives };
+    return <LockedLesson outline={outline} {...why} onOpenAnyway={open} />;
   }
   const stage = <OpenStage {...{ place, played, paths }} />;
   // The button that was pressed has gone: what took its place takes the focus.

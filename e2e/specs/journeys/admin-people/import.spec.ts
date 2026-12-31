@@ -85,7 +85,7 @@ test.describe('importing people from a CSV file', () => {
       const saved = page.waitForEvent('download');
       await file.button('Download these lines').click();
       const text = await readFile(await (await saved).path(), 'utf8');
-      expect(text).toContain('line,reason,name,email,team,role');
+      expect(text).toContain('left out line,left out reason,name,email,team,role');
       expect(text).toContain('Wrong Address,wrong at example');
       expect(text.trim().split('\r\n')).toHaveLength(7);
     });

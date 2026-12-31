@@ -1,8 +1,9 @@
 import 'server-only';
 import { ERROR_CODES, type ErrorCode } from '@open-lms/contracts';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { apiBaseUrl, getAccessToken, isRenewalPending } from '../_auth/session';
 import { companyHeaders } from '../_lms/open-lms';
+import { circleOf, FailureBody, lmsLimitOf, namedIn, type Details } from './failure-body';
 import { toSafeReference } from './reference';
 
 /**
@@ -19,6 +20,10 @@ export interface ApiFailure {
   requestId: string | null;
   /** What the API refused, as `body.email` or `query.cursor`, when it said. */
   paths?: string[];
+  /** The line of an uploaded file it is about, when it said. */
+  line?: number;
+  /** The column of it, in the same way. */
+  column?: number;
   lmsLimit?: 'full' | 'account_limit';
   /** Only for `course_circle`: the titles of the courses, in the order of the circle. */
   circle?: string[];
@@ -64,27 +69,14 @@ const TOO_MANY = 429;
 const NO_ANSWER = 0;
 const REQUEST_ID_HEADER = 'x-request-id';
 
-const FailureBody = z.object({
-  error: z.object({
-    code: z.string(),
-    requestId: z.string().optional(),
-    limit: z.int().positive().optional().catch(undefined),
-    refused: z.int().positive().optional().catch(undefined),
-    details: z
-      .array(z.object({ path: z.string(), message: z.unknown().optional() }))
-      .optional()
-      .catch(undefined),
-  }),
-});
-
 const failed = <T>(
   code: FailureCode,
   status: number,
   requestId: string | null,
-  paths?: string[],
+  details?: Details,
 ): ApiResult<T> => ({
   ok: false,
-  failure: { code, status, requestId, ...(paths ? { paths } : {}) },
+  failure: { code, status, requestId, ...namedIn(details) },
 });
 
 const knownCode = (code: string | undefined): FailureCode =>
@@ -154,19 +146,11 @@ export async function readAnswer<T>(
     : failure;
 }
 
-function lmsLimitOf({ details }: z.infer<typeof FailureBody>['error']): ApiFailure['lmsLimit'] {
-  const reason = details?.find(({ path }) => path === 'companies')?.message;
-  return reason === 'full' || reason === 'account_limit' ? reason : undefined;
-}
-
 const COMPANY_LIMITS: ReadonlySet<FailureCode> = new Set([
   'company_people_limit',
   'company_storage_limit',
   'company_categories_limit',
 ]);
-
-const circleOf = ({ details = [] }: z.infer<typeof FailureBody>['error']): string[] =>
-  details.map(({ message }) => message).filter((title) => typeof title === 'string');
 
 function readFailure<T>(status: number, json: unknown, headerId: string | null): ApiResult<T> {
   const parsed = FailureBody.safeParse(json);
@@ -175,11 +159,10 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
   }
   const { error } = parsed.data;
   const requestId = toSafeReference(error.requestId ?? headerId);
-  const paths = error.details?.map((detail) => detail.path);
   const code = knownCode(error.code);
   const lmsLimit = lmsLimitOf(error);
   if (code === 'conflict' && lmsLimit) {
-    return { ok: false, failure: { code, status, requestId, paths, lmsLimit } };
+    return { ok: false, failure: { code, status, requestId, ...namedIn(error.details), lmsLimit } };
   }
   if (code === 'course_circle') {
     return { ok: false, failure: { code, status, requestId, circle: circleOf(error) } };
@@ -188,7 +171,7 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
     const { limit, refused } = error;
     return { ok: false, failure: { code, status, requestId, limit, refused } };
   }
-  return failed(code, status, requestId, paths);
+  return failed(code, status, requestId, error.details);
 }
 
 async function contextOfRequest(): Promise<ApiCallContext> {

@@ -46,6 +46,21 @@ test.describe('a course that is a package', () => {
     expect((await stored(request, token, COURSE_IDS.chemicals)).calls.launch).toBe(1);
   });
 
+  test('SCORM: a completion shows at once, also when the content never says it has finished', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new PackagePage(page);
+    await signInAs('package-learner');
+    await learner.openCourse(COURSE_IDS.chemicals);
+    await learner.start();
+    await learner.inLesson('Complete and go on').click();
+    // Well before the page's next look of its own, up to ten seconds after a save.
+    await expect(learner.completed).toBeVisible({ timeout: 4000 });
+    await expect(learner.progressBar).toHaveAttribute(PERCENT, '100');
+    await expect(learner.frame).toBeVisible();
+  });
+
   test('closing lets the content save its last work, and it carries on from there', async ({
     page,
     signInAs,
@@ -119,7 +134,7 @@ test.describe('a course that is a package', () => {
     await expect(learner.completed).toBeVisible();
   });
 
-  test('cmi5 in a tab of its own: completed by the time the learner is back', async ({
+  test('cmi5 in a tab of its own: reopens an unfinished lesson and shows completion', async ({
     page,
     signInAs,
   }) => {
@@ -137,9 +152,26 @@ test.describe('a course that is a package', () => {
     const tab = await opening;
     await expect(learner.message('The course is open in another tab')).toBeVisible();
     await expect(link).toHaveCount(0);
-    await tab.getByRole('button', { name: 'Finish the lesson' }).click();
-    await expect(tab.getByRole('status')).toHaveText('Page 11 of 11');
+    const saved = tab.waitForResponse(
+      (response) => response.request().method() === 'POST' && /\/save$/.test(response.url()),
+    );
+    await tab.getByRole('button', { name: 'Read on and save' }).click();
+    expect((await saved).ok()).toBe(true);
+    const original = new URL(tab.url()).pathname;
+    expect(original).toMatch(/^\/__packages\/[^/]+\/cmi5$/);
     await tab.close();
+
+    await learner.button('Open it again').click();
+    const reopening = page.waitForEvent('popup');
+    await link.click();
+    const resumed = await reopening;
+    await expect(resumed.getByRole('status')).toHaveText('Page 2 of 11');
+    const reopened = new URL(resumed.url()).pathname;
+    expect(reopened).toMatch(/^\/__packages\/[^/]+\/cmi5$/);
+    expect(reopened).not.toBe(original);
+    await resumed.getByRole('button', { name: 'Finish the lesson' }).click();
+    await expect(resumed.getByRole('status')).toHaveText('Page 11 of 11');
+    await resumed.close();
     await learner.comeBack();
     await expect(learner.completed).toBeVisible();
     await expectNoA11yViolations(page);

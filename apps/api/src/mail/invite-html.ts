@@ -94,9 +94,10 @@ const details = ({ details: lines }: MailWords): string[] =>
 
 // An anchor in a one-cell table: the fill and the corners survive programs that drop padding.
 export function button(label: string, colours: InviteColours, url: string): string {
-  const link = `${FONT}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:${colours.onButton};text-decoration:none;border-radius:6px`;
+  const corners = `border-radius:${T.buttonRadius}px`;
+  const link = `${FONT}display:inline-block;padding:0 ${T.buttonPaddingX}px;font-size:16px;font-weight:600;line-height:${T.buttonHeight}px;color:${colours.onButton};text-decoration:none;${corners}`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
-<td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
+<td bgcolor="${colours.button}" style="background:${colours.button};${corners}"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
 </tr></table>`;
 }
 

@@ -1,0 +1,169 @@
+@media (width >= 700px) {
+  .services,
+  .apps {
+    display: contents;
+  }
+}
+
+@media (width < 700px) {
+  .account {
+    gap: 0;
+    font-size: 1rem;
+    reading-flow: flex-visual;
+  }
+
+  .account .columns,
+  .account .own {
+    display: contents;
+  }
+
+  .identity {
+    margin-bottom: 32px;
+    color: var(--bar-ink);
+    text-align: center;
+  }
+
+  .identity span {
+    display: grid;
+    place-items: center;
+    width: max(84px, 3em);
+    aspect-ratio: 1;
+    margin: 0 auto 16px;
+    font-size: 1.75rem;
+    font-weight: 500;
+    color: var(--on-gold);
+    background: var(--gold-soft);
+    border-radius: 50%;
+  }
+
+  .identity h2 {
+    font-size: 1.625rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: var(--title-spacing);
+  }
+
+  .identity p {
+    margin-top: 4px;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+
+  .identity + div {
+    margin-bottom: 16px;
+  }
+
+  .services {
+    order: 1;
+  }
+
+  .services:empty {
+    display: none;
+  }
+
+  .services,
+  .apps,
+  .links {
+    padding-inline: 20px;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-bottom-width: 0;
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+
+  .links {
+    order: 2;
+    border-bottom-width: 1px;
+    border-radius: var(--corner);
+  }
+
+  .account:has(.apps) .services,
+  .account:has(.services:not(:empty), .apps) .links {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .links > a,
+  .services > a {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    padding: 12px 0;
+    font-weight: 500;
+    color: var(--teal);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .links > a,
+  .services > a:not(:first-child) {
+    border-top: 1px solid var(--line);
+  }
+
+  .exit {
+    order: 3;
+    margin: 20px auto 0;
+    font-size: 0.9375rem;
+    color: var(--teal);
+  }
+
+  .account section[aria-label='Your profile'] {
+    flex-wrap: wrap;
+    --line-height: max(44px, 2.75rem);
+    --overhang: 0px;
+  }
+
+  .account section[aria-label='Your profile'] > span:first-child {
+    display: none;
+  }
+
+  .account section form > div {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .account section form input {
+    width: 100%;
+    padding-inline: 8px;
+    font-size: 1rem;
+  }
+
+  .account button:not([type='submit']) {
+    color: var(--teal);
+    background: none;
+  }
+
+  .account button[aria-disabled] {
+    opacity: 1;
+  }
+
+  .account section li {
+    flex-wrap: wrap;
+  }
+
+  .account section li > span:nth-child(2) {
+    flex-basis: 50%;
+    overflow-wrap: anywhere;
+  }
+
+  .account section li > span:last-child {
+    max-width: 100%;
+  }
+
+  .account section :is(p, b, span, button) {
+    line-height: 1.4;
+  }
+
+  .account section li a {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .account section label {
+    min-width: 0;
+  }
+
+  .account section label input[type='checkbox'] {
+    margin: 0;
+  }
+}

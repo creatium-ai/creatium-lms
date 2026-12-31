@@ -6,28 +6,22 @@ import { useEffect, useRef, type JSX } from 'react';
 import * as C from '../_copy/import';
 import * as Change from '../_copy/import-change';
 import { hasMarks, leftOutRows, saveCsv } from './csv-file';
-import { LineList } from './LineList';
+import { LineList, type LineListProps } from './LineList';
 import * as S from './styles';
 
 export const toSave = ({ counts }: ImportCheckResponse): number => counts.new + counts.changed;
 
-export const refusedRows = ({ rows }: ImportCheckResponse): ImportRow[] =>
-  rows.filter(({ outcome }) => outcome === 'refused');
-
 export function GetLeftOut(props: { check: ImportCheckResponse; label: string }): JSX.Element {
   const { check, label } = props;
   return (
-    <Button
-      variant="secondary"
-      onClick={() => saveCsv(C.LEFT_OUT_FILE, leftOutRows(refusedRows(check)))}
-    >
+    <Button variant="secondary" onClick={() => saveCsv(C.LEFT_OUT_FILE, leftOutRows(check))}>
       {label}
     </Button>
   );
 }
 
 export const AboutMarks = ({ check }: { check: ImportCheckResponse }): JSX.Element | null =>
-  hasMarks(refusedRows(check)) ? <S.Soft>{C.MARKED}</S.Soft> : null;
+  hasMarks(check) ? <S.Soft>{C.MARKED}</S.Soft> : null;
 
 export function PeopleLimit({
   peopleLimit,
@@ -38,13 +32,16 @@ export function PeopleLimit({
   ) : null;
 }
 
-/** What to look at before going on, when there is something. */
+/** What to look at before going on, when there is something. An older API names no own fields. */
 function Warnings({ check }: { check: ImportCheckResponse }): JSX.Element {
-  const { encoding, ignoredColumns } = check;
+  const { encoding, ownColumns = [], ignoredColumns } = check;
   return (
     <>
       <PeopleLimit {...check} />
       {encoding === 'windows-1252' ? <Notice tone="warning">{C.GUESSED_LETTERS}</Notice> : null}
+      {ownColumns.length > 0 ? (
+        <Notice tone="neutral">{C.ownColumnsCopy(ownColumns)}</Notice>
+      ) : null}
       {ignoredColumns.length > 0 ? (
         <Notice tone="neutral">{C.ignoredCopy(ignoredColumns)}</Notice>
       ) : null}
@@ -52,7 +49,8 @@ function Warnings({ check }: { check: ImportCheckResponse }): JSX.Element {
   );
 }
 
-function ChangeList({ rows, total }: { rows: ImportRow[]; total: number }): JSX.Element {
+function ChangeList(props: Pick<LineListProps, 'rows' | 'total' | 'ownColumns'>): JSX.Element {
+  const { rows, total, ownColumns } = props;
   const changes = rows.flatMap((row) => row.changes ?? []);
   const givesRole = changes.some(({ what }) => what === 'role');
   const moves = changes.some(({ what, from }) => what === 'team' && from.length > 0);
@@ -68,6 +66,7 @@ function ChangeList({ rows, total }: { rows: ImportRow[]; total: number }): JSX.
       }
       rows={rows}
       total={total}
+      ownColumns={ownColumns}
     />
   );
 }
@@ -88,7 +87,9 @@ function Lists({ check }: { check: ImportCheckResponse }): JSX.Element {
           total={counts.refused}
         />
       ) : null}
-      {counts.changed > 0 ? <ChangeList rows={of('changed')} total={counts.changed} /> : null}
+      {counts.changed > 0 ? (
+        <ChangeList rows={of('changed')} total={counts.changed} ownColumns={check.ownColumns} />
+      ) : null}
       {counts.new > 0 ? <LineList title={C.NEW_TITLE} rows={of('new')} total={counts.new} /> : null}
       {counts.existing > 0 ? (
         <LineList

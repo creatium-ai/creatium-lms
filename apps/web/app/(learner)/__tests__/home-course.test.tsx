@@ -7,7 +7,7 @@ import { renderInTheme } from '../../../test/render';
 import type { MyCourse } from '../../_api/my-course';
 import { listMyCourses, readMyCourse, readMyOutline, readMyProfile } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
-import HomePage from '../learner/page';
+import HomePage from '../learner/(home)/page';
 
 vi.mock(
   'next/navigation',

@@ -154,6 +154,10 @@ Three rules keep it easy to change:
   starts.
 - **Anything new is off until it's set up.** An update never sends data somewhere new by itself.
 
+The removed-lesson index is built concurrently by the deployment migration runner on a dedicated
+database session. If the build is interrupted, the next run retries an invalid index with the
+expected definition. A conflicting object stops the migration for operator review.
+
 ## Read more about one part
 
 - [Opening a coach or roleplay](architecture/context-launch.md)

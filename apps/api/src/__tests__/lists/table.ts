@@ -36,6 +36,7 @@ const learner = ({ learner }: ListedCompany): string => learner.id;
 export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
+  { route: '/admin/notifications', who: 'admin' },
   {
     route: '/audit-events',
     counted: 'when asked',
@@ -49,6 +50,11 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
+  {
+    route: '/courses/:courseId/removed-items',
+    who: 'admin',
+    of: ({ removedItemsCourse }) => removedItemsCourse,
+  },
   {
     route: '/courses/:courseId/survey/questions/:questionId/texts',
     who: 'admin',
@@ -89,6 +95,7 @@ export const LISTS: readonly List[] = [
   },
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/learning-paths', who: 'learner' },
+  { route: '/me/notifications', who: 'learner' },
   {
     route: '/me/lesson-search',
     who: 'learner',

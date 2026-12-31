@@ -66,6 +66,21 @@ it('tries the same search from the beginning after a rejected cursor', async () 
   expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'lee' });
 });
 
+it('says the email of someone without a name once', async () => {
+  const nameless = { ...person('p5', 'p5@example.org'), email: 'p5@example.org' };
+  const away = { ...person('p6', 'p6@example.org', false), email: 'p6@example.org' };
+  vi.mocked(searchPeopleAction).mockResolvedValue({
+    kind: 'people',
+    people: [...FIRST, nameless, away],
+    next: null,
+  });
+  const dialog = await open();
+  expect(dialog.getAllByText(/p5@example\.org/)).toHaveLength(1);
+  expect(dialog.getAllByText(/p6@example\.org/)).toHaveLength(1);
+  expect(dialog.getByText('Deactivated, so cannot be enrolled')).toBeTruthy();
+  expect(dialog.getByText('p1@example.org')).toBeTruthy();
+});
+
 describe('a dialog that opened with the page', () => {
   const button = () => screen.getByRole('button', { name: 'Enroll people' });
   const openWithPage = () =>
@@ -96,6 +111,38 @@ describe('a dialog that opened with the page', () => {
 });
 
 describe('enrolling people', () => {
+  it.each([
+    { from: 'the course link', startOpen: true },
+    { from: 'the button', startOpen: false },
+  ])('returns focus after successful enrollment from $from', async ({ startOpen }) => {
+    vi.mocked(enrolRoundAction).mockImplementation((_, ids) =>
+      Promise.resolve(ids.map((userId) => ({ userId, outcome: 'enrolled' as const }))),
+    );
+    renderInTheme(
+      <EnrolPeople
+        course={{ id: 'c1', title: 'Price talk' }}
+        startOpen={startOpen}
+        onSaid={said}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Enroll people' });
+    if (!startOpen) {
+      button.focus();
+      fireEvent.click(button);
+    }
+    const dialog = within(screen.getByRole('dialog', { name: 'Enroll people in Price talk' }));
+    await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    await dialog.findByText('2 people enrolled.');
+    const done = dialog.getByRole('button', { name: 'Done' });
+    done.focus();
+    expect(document.activeElement).toBe(done);
+    fireEvent.click(done);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
   it('enrols everyone shown at once, but not a deactivated person', async () => {
     vi.mocked(enrolRoundAction).mockImplementation((_, ids) =>
       Promise.resolve(ids.map((userId) => ({ userId, outcome: 'enrolled' as const }))),
@@ -147,6 +194,43 @@ describe('enrolling people', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     await dialog.findByText('1 of 2 people enrolled. 1 not enrolled.');
     expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p1'], undefined);
+  });
+
+  it('does not resend an uncertain dated enrollment when another person can be retried', async () => {
+    vi.mocked(enrolRoundAction).mockImplementationOnce(async () => {
+      return [{ userId: 'p2', outcome: 'deactivated' }];
+    });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    const retry = await dialog.findByRole('button', { name: 'Try again' });
+    expect(dialog.getByText(/Grace Mbeki:.*Check the learners list/i)).toBeTruthy();
+    expect(dialog.getByText(/1 not confirmed/)).toBeTruthy();
+    vi.mocked(enrolRoundAction).mockResolvedValueOnce([{ userId: 'p2', outcome: 'enrolled' }]);
+    fireEvent.click(retry);
+    await dialog.findByText(/1 enrolled\. 1 not confirmed/);
+    expect(enrolRoundAction).toHaveBeenCalledTimes(2);
+    expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p2'], {
+      kind: 'fixed',
+      at: '2999-01-12T23:59:59.000Z',
+    });
+  });
+
+  it.each([true, false])('asks for review after a lost reply (dated: %s)', async (dated) => {
+    vi.mocked(enrolRoundAction).mockRejectedValueOnce(new Error('Connection lost'));
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));
+    if (dated) {
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+      fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    }
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 1 person' }));
+    await dialog.findByText(/Grace Mbeki:.*Check the learners list/i);
+    expect(dialog.getByText('Enrollment not confirmed.')).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(enrolRoundAction).toHaveBeenCalledOnce();
   });
 
   it('never chooses people of an earlier search after a search failed', async () => {

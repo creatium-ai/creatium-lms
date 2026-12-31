@@ -8,6 +8,8 @@ import {
   LessonPicture,
   PageDraft,
   PageDraftStatus,
+  PageVersion,
+  PageVersions,
   SavedPage,
   type SavePageBody,
   type ItemPictureParams,
@@ -18,6 +20,21 @@ import { callApi, type ApiResult } from './call';
 const PAGES = '/lesson-pages';
 const PICTURES = '/lesson-pictures';
 const one = (root: string, id: string): string => `${root}/${encodeURIComponent(id)}`;
+const versions = (id: string) => one(PAGES, id) + '/versions';
+
+export const listPageVersions = (id: string) =>
+  callApi({ method: 'GET', path: versions(id), shape: PageVersions });
+
+export const readPageVersion = (id: string, version: string) =>
+  callApi({ method: 'GET', path: one(versions(id), version), shape: PageVersion });
+
+export const restorePageVersion = (id: string, version: string, body: unknown) =>
+  callApi({
+    method: 'POST',
+    path: one(versions(id), version) + '/restore',
+    body,
+    shape: SavedPage,
+  });
 
 const DRAFT = '/page-draft';
 export const pageDraftStatus = () =>

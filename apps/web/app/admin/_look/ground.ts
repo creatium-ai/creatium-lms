@@ -6,8 +6,16 @@ export const companyGround = {
   filter: 'grayscale(1) brightness(1.03)',
 } as const;
 
+/** Glass over a company's own photo: the photo is felt behind a card, and its words stay clear. */
+export const OVER_OWN_PHOTO = '[data-picture="own"] &';
+export const GLASS = {
+  background: 'linear-gradient(140deg, rgb(255 255 255 / 76%), rgb(255 255 255 / 48%))',
+  borderColor: 'rgb(255 255 255 / 90%)',
+  backdropFilter: 'blur(16px)',
+} as const;
+
 /** The page's picture is drawn for a desk this wide, and grows with a wider one. */
-const GROUND_SIZE = 'max(100%, 1440px) auto';
+const GROUND_SIZE = 'var(--maker-ground-size, max(100%, 1440px) auto)';
 
 /** The same light paper over the texture in the shell, full-screen views and phone footer. */
 export function paperGround(page: string, picture: string): string {

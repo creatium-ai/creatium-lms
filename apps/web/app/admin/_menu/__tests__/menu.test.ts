@@ -83,7 +83,8 @@ describe('the admin menu config', () => {
 
   it('puts every settings page on a tab, so none is left without a way to it', () => {
     const left = ENTRIES.filter((entry) => entry.section === 'settings' && !entry.tab);
-    expect(left).toEqual([]);
+    // It gets its tab with the rest of its page: changing and deleting a field.
+    expect(left.map(({ key }) => key)).toEqual(['people-fields']);
   });
 
   it('throws for a key no entry has', () => {

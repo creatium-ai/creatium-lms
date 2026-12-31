@@ -38,7 +38,7 @@ function CoachShape(): JSX.Element {
   );
 }
 
-function ModuleShape({ isQuiet }: { isQuiet?: boolean }): JSX.Element {
+function ModuleShape(): JSX.Element {
   return (
     <li className={cards.card}>
       <Shape className={cards.number}>1</Shape>
@@ -46,7 +46,7 @@ function ModuleShape({ isQuiet }: { isQuiet?: boolean }): JSX.Element {
         <Line width="70%" />
       </h3>
       <div className={cards.low}>
-        <p data-quiet={isQuiet}>
+        <p>
           <Line width="64px" />
         </p>
       </div>
@@ -55,14 +55,12 @@ function ModuleShape({ isQuiet }: { isQuiet?: boolean }): JSX.Element {
   );
 }
 
-/** One the person is on, and the others not started. */
 function ModuleShapes(): JSX.Element {
   return (
     <div className={pages.pages}>
       <ul className={pages.list}>
-        <ModuleShape />
-        <Times count={CARDS_ON_A_PAGE - 1}>
-          <ModuleShape isQuiet />
+        <Times count={CARDS_ON_A_PAGE}>
+          <ModuleShape />
         </Times>
       </ul>
     </div>

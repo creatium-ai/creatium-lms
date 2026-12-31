@@ -303,7 +303,14 @@ describe('emails nobody sends any more', () => {
     const email = await taken();
     expect(await endOverdueEmails(t.db, KINDS)).toEqual([]);
     await set(id, { sendAt: new Date(0) });
-    const ended = { id, userId: someone, kind: KIND, state: 'unsure', failure: 'STOPPED' };
+    const ended = {
+      id,
+      userId: someone,
+      kind: KIND,
+      state: 'unsure',
+      failure: 'STOPPED',
+      claim: email.claim,
+    };
     expect(await endOverdueEmails(t.db, KINDS)).toEqual([ended]);
     expect(await take()).toBeUndefined();
     await emailFailed(t.db, email, later('EENVELOPE 451'));

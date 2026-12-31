@@ -149,7 +149,7 @@
 
   .skills {
     width: min(100%, 1200px);
-    margin-top: 44px;
+    margin-top: 40px;
   }
 
   .skills h2 {
@@ -161,9 +161,10 @@
 /* The course on the left with the coach below it, the cards beside both. */
 @media (width >= 1080px) {
   .home {
-    --tall: clamp(440px, calc(100dvh - 200px), 570px);
+    /* The cards fill the screen: the room below them is the room above them. */
+    --tall: clamp(440px, calc(100dvh - 200px), 900px);
 
-    margin-top: 18px;
+    margin-top: 12px;
   }
 
   .home[data-modules='on'] {
@@ -186,6 +187,44 @@
 
   .home[data-modules='on'] > .none {
     grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+/* A course without modules fills the screen down to the coach. On a small screen it does so only when
+   nothing comes after it, as skills or due courses would. A template is a part still on its way. */
+.home[data-modules='off'] {
+  --row: 0px;
+}
+
+@media (width < 700px) {
+  .home[data-modules='off']:not(:has(~ :not(template))) {
+    --fill: calc(100dvh - 174px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
+    margin-bottom: -8px;
+  }
+
+  .home[data-modules='off']:has(> .coach[data-open='true']) {
+    --row: 76px;
+  }
+}
+
+@media (700px <= width < 1080px) {
+  .home[data-modules='off']:not(:has(~ :not(template))) {
+    --fill: calc(100dvh - 180px);
+
+    margin-top: 12px;
+  }
+}
+
+@media (width >= 700px) {
+  .home[data-modules='off']:has(> .coach) {
+    --row: 92px;
+  }
+}
+
+@media (width >= 1080px) {
+  .home[data-modules='off'] {
+    --fill: var(--tall);
   }
 }
 
