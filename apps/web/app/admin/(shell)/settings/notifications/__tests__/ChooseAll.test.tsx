@@ -110,12 +110,14 @@ it('drops the pending selection as soon as the search changes', async () => {
 
 it('uses and saves nothing until everyone is chosen', async () => {
   const pending = Promise.withResolvers<ReturnType<typeof page>>();
-  show(26, [outside]);
+  const close = show(26, [outside]);
   await find(choose(26));
   action.mockReturnValueOnce(pending.promise);
   await click(choose(26));
   const off = async (name: string) => (await find(name)).hasAttribute('disabled');
   expect([await off(one), await off('Save as a group')]).toEqual([true, true]);
+  await userEvent.click(screen.getByRole('link', { name: write }));
+  expect(close).not.toHaveBeenCalled();
   await act(async () => pending.resolve(page(26, 500)));
   expect([await off('Use 27 people'), await off('Save as a group')]).toEqual([false, false]);
 });
@@ -130,6 +132,21 @@ it('leaves somebody out who was taken out while everyone was being chosen', asyn
   await act(async () => pending.resolve(page(26, 500)));
   await click(one);
   expect(close).toHaveBeenCalledWith([outside]);
+});
+
+it('takes the answer of the newest request, not of one that was given up', async () => {
+  const old = Promise.withResolvers<ReturnType<typeof page>>();
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  show(26, [outside, people[0]!]);
+  await find(choose(26));
+  action.mockReturnValueOnce(old.promise).mockReturnValueOnce(pending.promise);
+  await click(choose(26));
+  await userEvent.click(screen.getByRole(checked, { checked: true }));
+  await click(choose(26));
+  await act(async () => old.resolve(page(3)));
+  expect((await find(one)).hasAttribute('disabled')).toBe(true);
+  await act(async () => pending.resolve(page(26, 500)));
+  expect(await use(27)).toBeTruthy();
 });
 
 it('keeps somebody ticked while everyone was being chosen', async () => {

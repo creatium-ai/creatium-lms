@@ -52,10 +52,12 @@ export function useSelection(initial: Person[], focus: () => void) {
     if (total > max) {
       return focus();
     }
-    update({ people, pending: filter });
+    // Its own object, so an earlier request that was given up cannot answer for this one.
+    const request = { ...filter };
+    update({ people, pending: request });
     const result = await peopleAction({ ...filter, matches: 'all' }).catch(() => null);
     // A filter change drops the pending request, even if the same search is typed again.
-    update((state) => (state.pending === filter ? merge(state.people, result) : state));
+    update((state) => (state.pending === request ? merge(state.people, result) : state));
   }
   function reset() {
     update((state) => ({ people: state.people }));

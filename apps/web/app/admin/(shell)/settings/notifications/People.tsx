@@ -113,13 +113,16 @@ function Checks({ ids, toggle, items }: Pick<Selection, 'ids' | 'toggle'> & { it
     </PeopleList>
   );
 }
-function GoBack({ close }: { close: () => void }) {
+function GoBack({ close, busy }: { close: () => void; busy: boolean }) {
   return (
     <Back
       href={path}
+      aria-disabled={busy}
       onClick={(e) => {
         e.preventDefault();
-        close();
+        if (!busy) {
+          close();
+        }
       }}
     >
       <ChevronLeftIcon size={16} />
@@ -163,7 +166,7 @@ export function People({ initial, close }: Props) {
   }
   return (
     <Screen>
-      <PageHeader title={choose} breadcrumbs={<GoBack close={() => close(people)} />} />
+      <PageHeader title={choose} breadcrumbs={<GoBack busy={busy} close={() => close(people)} />} />
       <div ref={area}>
         <Matches {...selection} />
         <Chosen {...selection} />
