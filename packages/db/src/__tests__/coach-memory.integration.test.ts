@@ -103,6 +103,23 @@ describe('the note on a session', () => {
     await recordLaunchResult(t.db, { ...personOf(e), launchId });
     expect((await rowOf(launchId)).coachNote).toEqual(NOTE);
   });
+
+  it('never changes a skill level, also for a skill of the same name', async () => {
+    const e = await enrolled();
+    const { learnerSkillLevels: levels, skills } = schema;
+    const [skill] = await t.db
+      .insert(skills)
+      .values({ organisationId: org, name: 'Discovery' })
+      .returning();
+    await t.db
+      .insert(levels)
+      .values({ ...personOf(e), skillId: skill.id, level: 4, source: 'assessment' });
+    const kept = () => t.db.select().from(levels).where(eq(levels.userId, e.userId));
+    const before = await kept();
+    await practice(e);
+    expect(before).toHaveLength(1);
+    expect(await kept()).toEqual(before);
+  });
 });
 
 describe('whose notes are read', () => {
