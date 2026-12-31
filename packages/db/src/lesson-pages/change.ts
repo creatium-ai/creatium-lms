@@ -1,6 +1,7 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { picturesCanBeFound } from './findable.js';
@@ -17,7 +18,7 @@ export type SavedPageRow = Pick<LessonPageRow, 'id' | 'revision'>;
 
 /**
  * `no_such_picture`: one in the page is not the organisation's. `changed`: someone saved after it
- * was read. `live`: learners are reading it in a published course.
+ * was read. `live`: the course is published or the lesson was removed. Save a new page instead.
  */
 export type SavePageResult =
   | { status: 'saved'; page: SavedPageRow }
@@ -59,18 +60,14 @@ async function holdCourseOf(tx: Transaction, organisationId: string, pageId: str
     .for('share');
 }
 
-async function isLive(tx: Transaction, pageId: string): Promise<boolean> {
+// A draft can be published before the lesson comes back.
+async function isProtected(tx: Transaction, pageId: string): Promise<boolean> {
+  const protectedPage = or(eq(courses.published, true), isNotNull(courseItems.removedAt));
   const [item] = await tx
     .select({ id: courseItems.id })
     .from(courseItems)
     .innerJoin(courses, eq(courses.id, courseItems.courseId))
-    .where(
-      and(
-        eq(courseItems.pageId, pageId),
-        isNull(courseItems.removedAt),
-        eq(courses.published, true),
-      ),
-    )
+    .where(and(eq(courseItems.pageId, pageId), notDeleted, protectedPage))
     .limit(1);
   return item !== undefined;
 }
@@ -125,7 +122,7 @@ async function rewrite(tx: Transaction, id: string, page: WrittenPage): Promise<
 export const savePage = (
   db: Database,
   organisationId: string,
-  { id, revision }: SavedPageRow,
+  { id, revision, keepPrevious }: SavedPageRow & { keepPrevious?: boolean },
   change: WrittenPage | Restore,
   authorId: string | null = null,
 ): Promise<SavePageResult> =>
@@ -140,7 +137,7 @@ export const savePage = (
     if (!held) {
       return { status: 'not_found' };
     }
-    if (await isLive(tx, held.id)) {
+    if (await isProtected(tx, held.id)) {
       return { status: 'live' };
     }
     if (held.revision !== revision) {
@@ -156,6 +153,6 @@ export const savePage = (
     if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
       return { status: 'no_such_picture' };
     }
-    await beforeSave(tx, organisationId, id, authorId, 'versionId' in change);
+    await beforeSave(tx, organisationId, id, authorId, keepPrevious || 'versionId' in change);
     return { status: 'saved', page: await rewrite(tx, held.id, page) };
   });

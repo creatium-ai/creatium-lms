@@ -85,7 +85,7 @@ async function customize(page: Page, color: string, index: number) {
   await setColor(page, color);
   await pickLogo(page, { width: [60, 128, 188, 96, 230][index % 5], height: 60, color });
   const photos = ['dusk', 'lib', 'terrace', 'gaze', 'paper'];
-  for (const [offset, slot] of ['Learner home', 'Admin home'].entries()) {
+  for (const [offset, slot] of ['Background', 'Admin home'].entries()) {
     const photo = photos[(index + offset) % photos.length];
     const path = fileURLToPath(
       new URL('../../apps/web/public/assets/site/img/' + photo + '.webp', import.meta.url),

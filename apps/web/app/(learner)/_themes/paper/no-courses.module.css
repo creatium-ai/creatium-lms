@@ -1,4 +1,4 @@
-/* A page with no course: a welcome, a picture that fades into the paper, and places for courses. */
+/* A page with no course to open: a few words, and a picture that fades into the paper. */
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -21,12 +21,6 @@
   background: var(--picture, url('../../../admin/_ui/photos/home.webp')) 88% 100% / cover;
   border-radius: 28px;
   mask-image: linear-gradient(transparent, rgb(0 0 0 / 30%) 22%, #000 58%);
-}
-
-@media (max-width: 599px) {
-  .page:has(.places) .top:has(.actions) .picture {
-    height: clamp(164px, 27dvh, 238px);
-  }
 }
 
 .words {
@@ -135,5 +129,80 @@
 
   .places > b {
     font-size: 24px;
+  }
+}
+
+/* Nobody gave them a course yet: one card like the one of a course, and nothing below it. */
+.page[data-empty] .top {
+  background: var(--surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: 28px;
+}
+
+.page[data-empty] .words span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+/* Up to a small laptop the picture is above the words, so it never fades over a face. */
+@media (width < 1080px) {
+  /* The card fills the screen down to the menu, and the picture takes what the words leave. */
+  .page[data-empty] .top {
+    grid-template-rows: minmax(200px, 1fr) auto;
+    min-height: calc(100dvh - 174px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-bottom: -8px;
+  }
+
+  .page[data-empty] .picture {
+    grid-area: 1 / 1;
+    height: auto;
+    margin: 0;
+    border-radius: 27px 27px 0 0;
+    mask-image: linear-gradient(#000 62%, transparent);
+  }
+
+  .page[data-empty] .words {
+    grid-area: 2 / 1;
+    max-width: none;
+    padding: 8px 24px 28px;
+  }
+}
+
+@media (width < 700px) {
+  .page[data-empty] .actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+@media (700px <= width < 1080px) {
+  .page[data-empty] .top {
+    min-height: calc(100dvh - 180px);
+    margin: 12px 0 0;
+  }
+
+  .page[data-empty] .words {
+    padding: 12px 40px 44px;
+  }
+}
+
+@media (width >= 1080px) {
+  .page[data-empty] .top {
+    min-height: clamp(380px, calc(100dvh - 200px), 1100px);
+    margin-top: 12px;
+  }
+
+  .page[data-empty] .picture {
+    border-radius: 0 27px 27px 0;
+  }
+}
+
+@media (width >= 700px) {
+  .page[data-empty] .words span {
+    margin-bottom: 10px;
+    font-size: 18px;
+    line-height: 26px;
   }
 }

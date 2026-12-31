@@ -28,6 +28,11 @@ export const ScormLaunch = z.object({
   scormVersion: ScormVersion,
   /** On the content origin. It carries this launch's secret, so it is for the frame only. */
   playerUrl: z.url(),
+  /**
+   * Its frame may use the microphone, for the spoken practice in a lesson that Creatium made. Left
+   * out by an older API.
+   */
+  mayRecord: z.boolean().default(false),
   /** After this the address answers nothing: launch again. */
   expiresAt: z.iso.datetime(),
 });
@@ -58,6 +63,8 @@ export const ScormPlayerMessage = z.discriminatedUnion('event', [
     unsaved: z.literal(true).optional(),
     /** Only a part is saved of what could not be sent before: the rest is still on its way. */
     waiting: z.literal(true).optional(),
+    /** The course counts as done now. Said once. An older player leaves it out. */
+    completed: z.literal(true).optional(),
   }),
   // Work could not be sent and will be tried again; `saved` without `waiting` ends it.
   z.object({ source: FROM_PLAYER, event: z.literal('waiting') }),

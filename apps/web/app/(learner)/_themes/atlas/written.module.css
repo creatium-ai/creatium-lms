@@ -1,0 +1,104 @@
+@media (width < 700px) {
+  .column:has(article) {
+    --page-ground: var(--paper);
+    --page-edge: 1px solid var(--glass-edge);
+  }
+
+  .column:has(article) :is(div:has(> h1), article) {
+    margin-inline: -8px;
+    background: var(--page-ground);
+    border-inline: var(--page-edge);
+    backdrop-filter: none;
+  }
+
+  .column:has(article) div:has(> h1) {
+    padding: 24px 22px 16px;
+    margin-top: -6px;
+    border-top: var(--page-edge);
+    border-bottom: 0;
+    border-radius: var(--corner) var(--corner) 0 0;
+  }
+
+  .column:has(article) article {
+    padding: 0 22px 24px;
+    margin-top: -20px;
+    border-bottom: var(--page-edge);
+    border-top: 0;
+    border-radius: 0 0 var(--corner) var(--corner);
+  }
+
+  .column article > div {
+    max-width: 100%;
+    font-size: 1.0625rem;
+    line-height: 1.75rem;
+  }
+
+  .column article :is(h2, h3) {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    margin-block: 22px 10px;
+  }
+
+  .column article figure,
+  .column article figure[data-side][data-size] {
+    float: none;
+    width: 100%;
+    max-width: 100%;
+    margin: 24px 0;
+  }
+
+  .column article figure img,
+  .column article figure img[data-size] {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    border-radius: 16px;
+  }
+
+  .column article :is([data-table], figure:has(iframe), div:has(> iframe)) {
+    max-width: 100%;
+    overflow-x: auto;
+    scroll-padding: 6px;
+  }
+
+  .column article > div > div:has(iframe) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .column article :is(button, summary, figure > a) {
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .column article figure > a,
+  .column:has(article) button[data-variant='primary']:not([data-cover] + button) {
+    color: var(--teal);
+    background: transparent;
+    border: 1px solid var(--teal);
+  }
+
+  .column article figcaption a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .column article :is(ol, ul) {
+    padding-inline-start: min(1.5em, 10%);
+  }
+
+  .column article :is(figcaption, small) {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .column article > div > :first-child {
+    margin-top: 0;
+  }
+
+  .column article :focus-visible {
+    outline-offset: -2px;
+  }
+}

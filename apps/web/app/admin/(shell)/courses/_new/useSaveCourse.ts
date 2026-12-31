@@ -10,7 +10,7 @@ import type { SeenForm } from '../_form/seen-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
 import { readStored } from '../_modules/read-stored';
-import { packageNote } from '../_modules/useContent';
+import { packageNote } from '../_modules/package-note';
 import { useIsLeft } from '../_modules/useIsLeft';
 import { useLive } from '../_modules/useLive';
 import type { PackageHost } from '../_modules/usePackageItem';
@@ -139,9 +139,10 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
   const packages: PackageHost = {
     note: noteOf(course, isLive),
     isDraft: !isLive,
+    isLive,
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: edit.revision };
       }
       const ended = await run('package');
       if (!ended.ok) {

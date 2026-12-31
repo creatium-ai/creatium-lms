@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
-import type { JSX, RefObject } from 'react';
+import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import type { CountResult } from '../_actions/assign';
 import { dueOf } from '../_due/model';
 import { isRefused, type GivenFrom } from './already-copy';
@@ -100,6 +100,38 @@ function canSave({ count, due }: Assign): boolean {
   return count.assigned === undefined || !isRefused(count.assigned.due, dueOf(due.draft));
 }
 
+function ReviewDone({ onClose }: { onClose: () => void }): JSX.Element {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => button.current?.focus(), []);
+  return (
+    <Button ref={button} onClick={onClose}>
+      {C.done}
+    </Button>
+  );
+}
+
+function Actions({ assign, onClose }: { assign: Assign; onClose: () => void }): JSX.Element {
+  const { choice, failure, saving, save } = assign;
+  if (failure?.kind === 'unconfirmed') {
+    return <ReviewDone onClose={onClose} />;
+  }
+  return (
+    <>
+      <Button variant="tertiary" disabled={saving} onClick={onClose}>
+        {C.cancel}
+      </Button>
+      <Button
+        loading={saving}
+        busyLabel={C.saving}
+        disabled={choice === null || !canSave(assign)}
+        onClick={() => void save()}
+      >
+        {C.save}
+      </Button>
+    </>
+  );
+}
+
 export type AssignDialogProps = AssignSubject & {
   onAssigned: OnAssigned;
   onClose: () => void;
@@ -114,7 +146,8 @@ export type AssignDialogProps = AssignSubject & {
 export function AssignDialog(props: AssignDialogProps): JSX.Element {
   const { group, onAssigned, onClose, returnFocus } = props;
   const assign = useAssign(onAssigned);
-  const { choice, saving, save } = assign;
+  const { choice, failure, saving } = assign;
+  const review = failure?.kind === 'unconfirmed';
   return (
     <Dialog
       open
@@ -122,23 +155,15 @@ export function AssignDialog(props: AssignDialogProps): JSX.Element {
       busy={saving}
       onClose={onClose}
       returnFocus={returnFocus}
-      actions={
-        <>
-          <Button variant="tertiary" disabled={saving} onClick={onClose}>
-            {C.cancel}
-          </Button>
-          <Button
-            loading={saving}
-            busyLabel={C.saving}
-            disabled={choice === null || !canSave(assign)}
-            onClick={() => void save()}
-          >
-            {C.save}
-          </Button>
-        </>
-      }
+      actions={<Actions assign={assign} onClose={onClose} />}
     >
-      <Body assign={assign} subject={props} />
+      {review ? (
+        <Notice tone="warning" role="alert">
+          {assignFailed(failure, fromOf(props, choice))}
+        </Notice>
+      ) : (
+        <Body assign={assign} subject={props} />
+      )}
     </Dialog>
   );
 }

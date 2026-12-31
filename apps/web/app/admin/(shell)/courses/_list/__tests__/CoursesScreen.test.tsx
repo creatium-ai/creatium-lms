@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -101,6 +101,35 @@ describe('the courses list', () => {
     show(view({ counts: Promise.reject(new Error('gone')) }));
     await waitFor(() => expect(grid().getAllByRole('link')).toHaveLength(2));
     expect(grid().queryByText(/done/)).toBeNull();
+  });
+
+  it('clears the numbers when the refreshed list omits them and ignores an earlier answer', async () => {
+    const counts = new Map([[PRICE.id, { learners: 12, completed: 6 }]]);
+    const { rerender } = show(view({ counts: Promise.resolve(counts) }));
+    await screen.findByText(/12\s+learners/);
+
+    const first = Promise.withResolvers<typeof counts>();
+    rerender(<CoursesScreen view={view({ counts: first.promise })} />);
+    expect(screen.queryByText(/12\s+learners/)).toBeTruthy();
+    rerender(<CoursesScreen view={view()} />);
+    expect(grid().queryAllByText(/learners|done/)).toHaveLength(0);
+
+    const next = Promise.withResolvers<typeof counts>();
+    rerender(<CoursesScreen view={view({ counts: next.promise })} />);
+    expect(grid().queryAllByText(/learners|done/)).toHaveLength(0);
+    await act(async () => first.resolve(counts));
+    expect(grid().queryAllByText(/learners|done/)).toHaveLength(0);
+    await act(async () => next.resolve(new Map([[PRICE.id, { learners: 4, completed: 1 }]])));
+    expect(screen.getByText(/4\s+learners/)).toBeTruthy();
+  });
+
+  it('clears the former numbers if the next request is rejected', async () => {
+    const counts = Promise.resolve(new Map([[PRICE.id, { learners: 12, completed: 6 }]]));
+    const { rerender } = show(view({ counts }));
+    await screen.findByText(/12\s+learners/);
+
+    rerender(<CoursesScreen view={view({ counts: Promise.reject(new Error('gone')) })} />);
+    await waitFor(() => expect(grid().queryAllByText(/learners|done/)).toHaveLength(0));
   });
 
   it('shows them as rows when asked, with the date each last changed', async () => {

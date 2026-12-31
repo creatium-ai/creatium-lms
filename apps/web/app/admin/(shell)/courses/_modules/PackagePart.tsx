@@ -51,7 +51,7 @@ export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX
   return (
     <S.PackageArea>
       {refused ? <Refused {...refused} /> : null}
-      {stage.kind === 'choosing' ? (
+      {stage.kind === 'choosing' && !refused?.requiresReview ? (
         <>
           {lead ? <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft> : null}
           <S.Plain>

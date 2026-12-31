@@ -36,6 +36,8 @@ export interface Lesson {
 /** What a launch needs from the manifest: the only SCO, or the first of several. */
 export interface PackageLaunch extends Lesson {
   warnings: string[];
+  /** The selected organization title when the package contains several lessons. */
+  packageTitle?: string;
   /** Every lesson, the first one too. Only for a package with more than one. */
   groups?: LessonGroup<Lesson>[];
   otherLaunchFiles?: string[];
@@ -102,6 +104,7 @@ function launchOf<T extends Tree<T>>(
   return {
     ...first,
     warnings,
+    packageTitle: shortTitle(organization.title.trim()),
     groups,
     otherLaunchFiles: others.map(({ launchFile }) => launchFile),
   };

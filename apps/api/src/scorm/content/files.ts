@@ -66,13 +66,17 @@ function describe(res: Response, file: ScormFile, range?: ByteRange): void {
   });
 }
 
-/** One file of the package, for as long as the launch's owner may learn. */
-export function serveFile({ db, store, settings }: FilesOptions, find: FindFile): RequestHandler {
+type Find = (req: Request, pathKey: string) => Promise<ScormFile | undefined>;
+
+/** One file of a package, when `find` has one for the request. */
+export function sendFound(
+  { store, settings }: Pick<FilesOptions, 'store' | 'settings'>,
+  find: Find,
+): RequestHandler {
   const policy = filePolicy(settings);
   return async (req, res) => {
-    const address = addressOf(settings, req);
     const pathKey = pathKeyOf(req.params.path);
-    const file = address && isServable(req, pathKey) ? await find(db, address, pathKey) : undefined;
+    const file = isServable(req, pathKey) ? await find(req, pathKey) : undefined;
     if (!file) {
       throw nothingHere();
     }
@@ -100,3 +104,10 @@ export function serveFile({ db, store, settings }: FilesOptions, find: FindFile)
     });
   };
 }
+
+/** One file of the package, for as long as the launch's owner may learn. */
+export const serveFile = (options: FilesOptions, find: FindFile): RequestHandler =>
+  sendFound(options, async (req, pathKey) => {
+    const address = addressOf(options.settings, req);
+    return address && find(options.db, address, pathKey);
+  });

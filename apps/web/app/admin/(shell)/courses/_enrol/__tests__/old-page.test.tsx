@@ -89,6 +89,8 @@ describe('enrolling from a page from before an update', () => {
 it('lists everyone when no answer came for another reason', async () => {
   vi.mocked(enrolRoundAction).mockRejectedValue(new Error('network'));
   const dialog = await enrolEveryone();
-  expect(await dialog.findByText('0 of 12 people enrolled. 12 not enrolled.')).toBeTruthy();
+  expect(await dialog.findByText('Enrollment not confirmed.')).toBeTruthy();
+  expect(dialog.getAllByText(/the enrollment and due date may have been saved/)).toHaveLength(12);
+  expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
   expect(router.refresh).toHaveBeenCalledTimes(1);
 });

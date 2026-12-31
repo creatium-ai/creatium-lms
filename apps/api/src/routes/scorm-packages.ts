@@ -14,7 +14,7 @@ import { type Lesson, type PackageLaunch, SCORM_MANIFEST } from '../scorm/packag
 import { refuse } from '../scorm/package/problems.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
-import { type StoredPackage } from './package-import.js';
+import { type PackageUpload, type StoredPackage } from './package-import.js';
 import { type Place } from './package-place.js';
 import { registerPackageUpload, uploadedCourseId } from './package-upload.js';
 
@@ -51,6 +51,15 @@ export const refuseSeveral = (count: number): never =>
     `The package has ${count} lessons, and there is place for one here. Add it to a module of a course, where each lesson becomes an item.`,
   );
 
+export function checkScormLessonFiles(count: number, fileCount: number): void {
+  if (count * fileCount > MAX_LISTED_FILES) {
+    refuse(
+      'too_many_lessons',
+      `The package has ${count} lessons and ${fileCount} files, which is too much for one upload. Split it into smaller packages.`,
+    );
+  }
+}
+
 /** Several lessons need a module, where each becomes an item. */
 function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { target }: Place): void {
   const count = 1 + (launch.otherLaunchFiles?.length ?? 0);
@@ -60,12 +69,7 @@ function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { targ
   if (!target || !('moduleId' in target)) {
     refuseSeveral(count);
   }
-  if (count * fileCount > MAX_LISTED_FILES) {
-    refuse(
-      'too_many_lessons',
-      `The package has ${count} lessons and ${fileCount} files, which is too much for one upload. Split it into smaller packages.`,
-    );
-  }
+  checkScormLessonFiles(count, fileCount);
 }
 
 const added = (
@@ -73,6 +77,7 @@ const added = (
   actor: AuditActor,
   { target, ...stored }: StoredPackage,
   { title, launchHref, settings, warnings, groups, lessonOrder }: PackageLaunch,
+  mayRecord = false,
 ) => {
   const all = { ...stored, scormVersion: settings.scormVersion, warnings };
   if (groups && target && 'moduleId' in target) {
@@ -88,19 +93,28 @@ const added = (
     lessonOrder,
     title,
     launchHref,
+    mayRecord,
     settings: { ...settings },
   });
 };
 
+const SCORM_UPLOAD: PackageUpload<PackageLaunch, ScormPackageRow, ScormPackage> = {
+  kind: 'scorm',
+  label: 'SCORM',
+  manifest: SCORM_MANIFEST,
+  check: checkLessons,
+  add: (db, actor, stored, launch) => added(db, actor, stored, launch),
+  shape: ScormPackage,
+  itemShape: UploadedScormItem,
+  toShape: toPackage,
+};
+
+/** A lesson fetched from Creatium. Nobody can upload one as this, so its frame may be trusted more. */
+export const CREATIUM_LESSON: typeof SCORM_UPLOAD = {
+  ...SCORM_UPLOAD,
+  add: (db, actor, stored, launch) => added(db, actor, stored, launch, true),
+};
+
 export function registerScormPackageRoutes(api: Api, db: () => Database, store?: ObjectStore) {
-  registerPackageUpload(api, db, store, {
-    kind: 'scorm',
-    label: 'SCORM',
-    manifest: SCORM_MANIFEST,
-    check: checkLessons,
-    add: added,
-    shape: ScormPackage,
-    itemShape: UploadedScormItem,
-    toShape: toPackage,
-  });
+  registerPackageUpload(api, db, store, SCORM_UPLOAD);
 }

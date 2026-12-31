@@ -13,6 +13,9 @@ export type EnrolOutcome =
   | 'forbidden'
   | 'signed_out'
   | 'not_enrolled'
+  /** The enrolment may have been saved; repeating it could undo someone else's changes. */
+  | 'enrolment_unconfirmed'
+  | 'due_unconfirmed'
   | 'unreachable'
   | 'failed';
 
@@ -37,6 +40,12 @@ const WORTH_RETRYING: ReadonlySet<EnrolOutcome> = new Set([
 
 export const canRetry = ({ outcome }: Enrolled): boolean => WORTH_RETRYING.has(outcome);
 
+export const unconfirmedOutcome = (dated: boolean) =>
+  dated ? 'due_unconfirmed' : 'enrolment_unconfirmed';
+
+export const isUnconfirmed = (outcome: EnrolOutcome): boolean =>
+  outcome === 'due_unconfirmed' || outcome === 'enrolment_unconfirmed';
+
 function roundsOf(userIds: readonly string[]): string[][] {
   const rounds: string[][] = [];
   for (let start = 0; start < userIds.length; start += ROUND_SIZE) {
@@ -48,10 +57,15 @@ function roundsOf(userIds: readonly string[]): string[][] {
 const allWith = (userIds: readonly string[], outcome: EnrolOutcome): Enrolled[] =>
   userIds.map((userId) => ({ userId, outcome }));
 
-async function answersFor(round: string[], send: SendRound): Promise<Enrolled[] | null> {
-  const answers = await unlessOld(send(round), allWith(round, 'unreachable'));
+async function answersFor(
+  round: string[],
+  send: SendRound,
+  dated: boolean,
+): Promise<Enrolled[] | null> {
+  const uncertain = unconfirmedOutcome(dated);
+  const answers = await unlessOld(send(round), allWith(round, uncertain));
   const byId = new Map(answers?.map((answer) => [answer.userId, answer]));
-  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: 'failed' });
+  return answers && round.map((userId) => byId.get(userId) ?? { userId, outcome: uncertain });
 }
 
 /**
@@ -63,11 +77,14 @@ export async function enrolInRounds(
   userIds: readonly string[],
   send: SendRound,
   onProgress: (done: number) => void,
+  dated = false,
 ): Promise<Enrolled[] | null> {
   const results: Enrolled[] = [];
   for (const round of roundsOf(userIds)) {
     const stopped = results.find(({ outcome }) => STOPS.has(outcome));
-    const answers = stopped ? allWith(round, stopped.outcome) : await answersFor(round, send);
+    const answers = stopped
+      ? allWith(round, stopped.outcome)
+      : await answersFor(round, send, dated);
     if (answers === null) {
       const left = allWith(userIds.slice(results.length), 'not_enrolled');
       return results.length === 0 ? null : [...results, ...left];

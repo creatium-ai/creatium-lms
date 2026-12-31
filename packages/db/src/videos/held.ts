@@ -8,7 +8,8 @@ import * as schema from '../schema.js';
 import { captionsSavedAt } from './captions-seen.js';
 import { isForCourse, targetOf } from './place.js';
 
-const { cmi5Packages, courseItems, courses, lessonPages, scormPackages, videos } = schema;
+const { assessmentSkills, cmi5Packages, courseItems, courses, lessonPages, scormPackages, videos } =
+  schema;
 
 /** The newest package of an item. A package put in a course before it had modules names no item. */
 async function newestPackage(
@@ -55,6 +56,22 @@ async function captionsAsSaved(tx: Transaction, videoId: string): Promise<string
   return each.length > 0 ? each.sort().join() : undefined;
 }
 
+/** The kind of an item, with the skills picked for an assessment: those go when it is replaced. */
+async function kindWithSkills(tx: Transaction, kind: string | null, itemId: string) {
+  const { courseItemId, skillId } = assessmentSkills;
+  const picked = await tx
+    .select({ skillId })
+    .from(assessmentSkills)
+    .where(eq(courseItemId, itemId));
+  // Nothing is said of none, as before skills were looked at: such an upload may still be to end.
+  return picked.length > 0
+    ? `${kind}+${picked
+        .map((one) => one.skillId)
+        .sort()
+        .join()}`
+    : kind;
+}
+
 /**
  * What the item an upload replaces holds, as a text that stays the same until it is given other
  * content: another title, place or length is no other content. Null for an upload that replaces no
@@ -78,7 +95,7 @@ export async function contentHeld(
       ? await newestPackage(tx, packages[kind], course.id, itemId)
       : undefined;
   const parts = [
-    kind,
+    await kindWithSkills(tx, kind, itemId),
     videoId,
     ltiToolId,
     // What was chosen in the tool: another choice can be at the same address.

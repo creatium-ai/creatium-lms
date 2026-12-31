@@ -55,7 +55,7 @@ function Row({ language, desk, onReplace, onRemove }: RowProps): JSX.Element {
         <S.FileName>{name}</S.FileName>
         {savedAt === undefined ? null : (
           <S.Soft>
-            {C.saved} <When at={savedAt} />
+            {C.saved} <When at={savedAt} showSeconds />
           </S.Soft>
         )}
       </div>

@@ -722,6 +722,83 @@
       "when": 1798612188656,
       "tag": "0104_scorm_lesson_order",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798616130223,
+      "tag": "0105_creatium_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798616137779,
+      "tag": "0106_assistants_may_write",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798616144575,
+      "tag": "0107_creatium_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798616161837,
+      "tag": "0108_packages_may_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798616172637,
+      "tag": "0109_creatium_remix",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798626820933,
+      "tag": "0110_manager_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798634157959,
+      "tag": "0111_lesson_file_retry",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798641206852,
+      "tag": "0112_mail_retry_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798646031373,
+      "tag": "0113_push_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798651320963,
+      "tag": "0114_removed_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798704676469,
+      "tag": "0115_course_certificates",
+      "breakpoints": true
     }
   ]
 }

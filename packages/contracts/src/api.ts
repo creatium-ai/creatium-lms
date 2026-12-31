@@ -70,7 +70,8 @@ export const MOVE_WAITING_MESSAGE =
   'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
 /** In the message about a full storage. The admin pages have the way to those courses after it. */
-export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
+export const DELETED_COURSES_COUNT =
+  'Deleted courses and lessons count until they are gone for good.';
 
 const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
 const LIMITS = {
@@ -97,7 +98,14 @@ export function companyLimitMessage(
   return `This LMS has a limit of ${size(limit)}.${count} ${next}`;
 }
 
-export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
+export const ErrorDetail = z.object({
+  path: z.string(),
+  message: z.string(),
+  /** The line of an uploaded file it is about; the first line is 1. */
+  line: z.int().min(1).optional(),
+  /** The column of an uploaded file it is about; the first one is 1. */
+  column: z.int().min(1).optional(),
+});
 export type ErrorDetail = z.infer<typeof ErrorDetail>;
 
 /** The one shape every failed request answers with. */

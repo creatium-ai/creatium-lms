@@ -58,6 +58,18 @@ export const Form = styled('form')(({ theme }) => ({
   gap: theme.maker.space.md,
   maxWidth: 520,
   minWidth: 0,
+  '&[data-wide]': { maxWidth: 'none' },
+}));
+
+/** Inputs beside each other, two at most, while there is room for both. */
+export const Pairs = styled('div')(({ theme }) => ({
+  display: 'grid',
+  alignItems: 'start',
+  gap: theme.maker.space.md,
+  minWidth: 0,
+  '[data-wide] &': {
+    gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, max(250px, 50% - ${theme.maker.space.md}px)), 1fr))`,
+  },
 }));
 
 export const RoleList = styled('ul')(({ theme }) => ({

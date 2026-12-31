@@ -10,7 +10,7 @@ vi.mock('../../../../../../_api/reminders', () => ({
   fetchReminders: vi.fn(),
 }));
 
-const BODY = { enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] };
+const BODY = { enabled: true, managers: true, daysBefore: [7, 1], daysAfter: [1, 7] };
 const REMINDERS = { ...BODY, problem: null, notSent: 0, unsure: 0 };
 
 beforeEach(() => vi.resetAllMocks());
@@ -24,7 +24,8 @@ it('saves them, and reads the page again', async () => {
 
 it('sends nothing that is no such change', async () => {
   const none = { ...BODY, daysBefore: [], daysAfter: [] };
-  for (const input of [null, { enabled: true }, { ...BODY, daysBefore: [61] }, none]) {
+  const missing = { enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] };
+  for (const input of [null, missing, { ...BODY, daysBefore: [61] }, none]) {
     expect(await saveReminders(input)).toEqual({ kind: 'invalid' });
   }
   expect(changeReminders).not.toHaveBeenCalled();

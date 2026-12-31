@@ -1,7 +1,6 @@
 import { type Request } from 'express';
 import { cmi5, xapi } from '@open-lms/standards';
 import { ApiError } from '../../errors.js';
-import { type Caller } from './caller.js';
 import { neededParameter, notValid, parameter } from './query.js';
 
 export type Resource = cmi5.Cmi5DocumentRequest['resource'];
@@ -60,9 +59,8 @@ const stateParameters = (req: Request, id: string | undefined) => ({
 });
 
 /** Reads what a request asks for, and refuses what the launch's token does not cover. */
-export function askedFor(req: Request, resource: Resource, caller: Caller): Asked {
+export function askedFor(req: Request, resource: Resource, scope: cmi5.Cmi5DocumentScope): Asked {
   const id = idOf(req, resource === 'state' ? 'stateId' : 'profileId');
-  const { registration, grant } = caller;
   const access = cmi5.checkCmi5DocumentAccess(
     {
       resource,
@@ -70,11 +68,7 @@ export function askedFor(req: Request, resource: Resource, caller: Caller): Aske
       agent: agentOf(req),
       ...(resource === 'state' ? stateParameters(req, id) : { profileId: id }),
     },
-    {
-      activityId: grant.activityId,
-      actor: registration.actor,
-      registration: registration.registration,
-    },
+    scope,
   );
   if (!access.ok) {
     throw new ApiError('forbidden', REFUSED[access.reason]);

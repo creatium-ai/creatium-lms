@@ -5,6 +5,7 @@ import {
   ErrorBody,
   ItemLaunchResponse,
   MAX_MODULE_ITEMS,
+  RestorableCourseList,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
@@ -18,9 +19,9 @@ import {
   type OpenTestDb,
   type RealPostgres,
 } from '@open-lms/db/testing';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { meetAt, POSTGRES_URL, statusesOf } from '../../__tests__/at-once.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { COMPLETED, courseXml, start } from '../../cmi5/__tests__/cmi5-world.js';
@@ -34,6 +35,7 @@ import {
 import { manifest12 } from '../../scorm/package/__tests__/packages.js';
 import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
 import { SCORM_MANIFEST } from '../../scorm/package/manifest.js';
+import { sweepPackages } from '../../scorm/package/sweep.js';
 import { registerLibraryPackageAttach } from '../library-package-attach.js';
 
 let fixture: PlayerWorld;
@@ -264,6 +266,108 @@ it.skipIf(!POSTGRES_URL).each(['scorm', 'cmi5'] as const)(
           packages.map(({ id }) => id),
         ),
       ),
+    ).toBe(titles.length);
+  },
+);
+
+async function purgeCourse(courseId: string) {
+  const { author } = fixture;
+  expect((await author.call('delete', `/courses/${courseId}`)).status).toBe(200);
+  const list = await author.call('get', '/deleted-courses');
+  const deleted = RestorableCourseList.parse(list.body).items.find(({ id }) => id === courseId);
+  if (!deleted) {
+    throw new Error('The deleted course was not listed');
+  }
+  const purged = await author.call(
+    'delete',
+    `/deleted-courses/${courseId}?deletion=${deleted.deletion}`,
+  );
+  expect(purged.status).toBe(200);
+}
+
+async function sweepDuringAttachment(
+  pg: RealPostgres,
+  attach: () => PromiseLike<{ status: number }>,
+) {
+  const gate = await pg.pool.connect();
+  try {
+    await gate.query('begin');
+    await gate.query('lock table "course_items" in share mode');
+    const attached = Promise.resolve(attach());
+    try {
+      await vi.waitFor(
+        async () => {
+          const waiting = await pg.pool.query(`
+          select 1 from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'
+            and query like 'insert into "course_items"%'
+        `);
+          expect(waiting.rowCount).toBe(1);
+        },
+        { timeout: 10_000, interval: 30 },
+      );
+      const { db, store } = fixture;
+      expect(await sweepPackages(db, store, () => undefined)).toEqual({ succeeded: 1, failed: 0 });
+    } finally {
+      await gate.query('rollback');
+      expect((await attached).status).toBe(200);
+    }
+  } finally {
+    gate.release(true);
+  }
+}
+
+it.skipIf(!POSTGRES_URL).each(['scorm', 'cmi5'] as const)(
+  'sweeps only unused prefixes while a second course attaches %s',
+  async (kind) => {
+    if (!real) {
+      throw new Error('The native PostgreSQL fixture was not opened');
+    }
+    const { db, org, store } = fixture;
+    const source = await seedPackage(org, kind);
+    const prior = await target(org);
+    const next = await target(org);
+    const attach = await sender(org);
+    const body = bodyFor(source.libraryItemId);
+    expect((await attach(prior, body)).status).toBe(200);
+    await purgeCourse(prior.courseId);
+
+    const { packageLeftovers } = schema;
+    const queued = (prefix: string) =>
+      db.$count(packageLeftovers, eq(packageLeftovers.storagePrefix, prefix));
+    const packages = kind === 'scorm' ? schema.scormPackages : schema.cmi5Packages;
+    const copies = () => db.$count(packages, eq(packages.storagePrefix, source.storagePrefix));
+    expect(
+      await db.$count(
+        packageLeftovers,
+        and(
+          eq(packageLeftovers.storagePrefix, source.storagePrefix),
+          lte(packageLeftovers.removedAt, sql`now()`),
+        ),
+      ),
+    ).toBe(1);
+    expect(store.objects.has(`${source.storagePrefix}index.html`)).toBe(true);
+    expect(await copies()).toBe(titles.length);
+    const orphan = `${kind}/${org}/${randomUUID()}/${randomUUID()}/`;
+    await store.put(`${orphan}index.html`, Readable.from(['x']), {
+      length: 1,
+      contentType: 'text/html',
+    });
+    await db.insert(packageLeftovers).values({
+      organisationId: org,
+      storagePrefix: orphan,
+      removedAt: new Date(0),
+    });
+
+    await sweepDuringAttachment(real, () => attach(next, body));
+
+    expect(store.objects.has(`${orphan}index.html`)).toBe(false);
+    expect(await queued(orphan)).toBe(0);
+    expect(store.objects.has(`${source.storagePrefix}index.html`)).toBe(true);
+    expect(await queued(source.storagePrefix)).toBe(1);
+    expect(await copies()).toBe(2 * titles.length);
+    expect(
+      await db.$count(schema.courseItems, eq(schema.courseItems.moduleId, next.moduleId)),
     ).toBe(titles.length);
   },
 );

@@ -5,19 +5,20 @@ import type { JSX, ReactNode } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
+import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
+import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
-import { useLessonFrame, type LessonFrameProps } from './look';
+import { Under, useLessonFrame, useLessonParts, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -26,7 +27,6 @@ import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
   course: MyCourse;
-  certificate?: CertificateView;
   paths: AuthPaths;
   /** The new tab of "Open the page" was sent back here: the page did not open. */
   openFailed?: boolean;
@@ -82,16 +82,18 @@ interface PageProps {
   objectives: readonly string[] | undefined;
   /** The player. */
   children: ReactNode;
+  survey: ReactNode;
 }
 
 /** The player with its title and what it came to, and how far it is beside them. */
-function Page({ course, due, objectives, children }: PageProps): JSX.Element {
+function Page({ course, due, objectives, children, survey }: PageProps): JSX.Element {
+  const parts = useLessonParts();
   return (
     <Split>
-      <Column>
-        <BackLink />
+      <Column className={parts.column}>
+        <BackLink lesson={course.course} />
         {children}
-        <TitleRow>
+        <TitleRow className={parts.titleRow}>
           <Title>
             <h1>{course.course.title}</h1>
             <p>
@@ -103,6 +105,7 @@ function Page({ course, due, objectives, children }: PageProps): JSX.Element {
           </Title>
         </TitleRow>
         <Completed course={course} />
+        {survey}
         {course.course.description ? <Description>{course.course.description}</Description> : null}
         <Outcomes objectives={objectives} />
       </Column>
@@ -118,12 +121,7 @@ function playerFor(course: Playable) {
 }
 
 /** One course: what it is, how far the learner is, and the player for its kind. */
-export function CourseView({
-  course: source,
-  paths,
-  openFailed = false,
-  certificate,
-}: CourseViewProps) {
+export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
   const live = useCourse(source);
   const Frame = useLessonFrame();
   if (live.midway !== null) {
@@ -140,15 +138,20 @@ export function CourseView({
       ) : (
         <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
       )}
-      {course.state === 'completed' && certificate ? <CertificateButton {...certificate} /> : null}
+      {course.state === 'completed' ? (
+        <Under>
+          <EarnedCertificate courseId={course.course.id} />
+        </Under>
+      ) : null}
     </>
   );
+  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
   return Frame === null ? (
-    <Page course={course} due={due} objectives={source.course.objectives}>
+    <Page {...{ course, due, survey }} objectives={source.course.objectives}>
       {player}
     </Page>
   ) : (
-    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES}>
+    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES} after={survey}>
       {player}
     </Frame>
   );

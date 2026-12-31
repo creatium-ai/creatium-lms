@@ -152,6 +152,16 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+For the release that adds lesson file upload retries, apply the database migration, roll out the new
+API, and drain the old API instances before deploying the new web app. A lost upload response can be
+retried without creating another file only if both requests reach an API that understands the upload
+key. If either request reaches an older API, the retry can keep a second file and use quota again.
+
+For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
+revision check. An older API accepts the request without checking `revision`. After the rollout, a
+request that supplies a stale revision receives `409 modules_changed`. If an upload response was
+lost, review the refreshed course before adding the package again. This change requires no migration.
+
 **Don't delete a company's own fields for people, or a choice of one, until no older API is running.** An
 older API does not know that people have values in them. It deletes a field together with what everybody has
 in it, and does not say so. A choice that somebody has stays, but the answer is an error.

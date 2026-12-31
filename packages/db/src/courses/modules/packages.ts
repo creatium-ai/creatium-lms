@@ -7,7 +7,7 @@ import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
-import { holdForItems } from './publish.js';
+import { holdForItems, isUnseen } from './publish.js';
 import { nextRevision } from './revision.js';
 import { itemsWhere, roomIn } from './room.js';
 import { type CourseItemRow, itemColumns } from './values.js';
@@ -23,6 +23,7 @@ export interface PackagePlace extends DeletionSeen, PackageSeen {
   title: string;
   /** Left out for a course that keeps its own content. */
   target?: PackageTarget;
+  revisionSeen?: number;
   /** Who the record names when an uploaded video makes way for the package. */
   actor?: AuditActor;
 }
@@ -37,6 +38,7 @@ export type PlaceRefusal =
   | 'no_place'
   | 'not_divided'
   | 'package_changed'
+  | 'modules_changed'
   | 'module_full'
   | 'course_full';
 
@@ -223,6 +225,9 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
   const course = await holdForItems(tx, organisationId, courseId);
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
+  }
+  if ('moduleId' in target && isUnseen(course, place.revisionSeen)) {
+    return { status: 'modules_changed' };
   }
   if (course.hasModules) {
     return placeInItem(tx, place, course, target);

@@ -14,10 +14,7 @@ const savedOn = (page: Page) => async (change: () => Promise<void>) => {
   await (await answer).finished();
 };
 
-test('an admin turns on due date reminders, picks the days, and turns them off', async ({
-  page,
-  signInAs,
-}) => {
+test('an admin chooses days and weekly manager emails', async ({ page, signInAs }) => {
   test.slow();
   await signInAs('it-admin');
   await page.goto(PATH);
@@ -26,9 +23,13 @@ test('an admin turns on due date reminders, picks the days, and turns them off',
   const before = main.getByRole('group', { name: 'Before the due date' });
   const after = main.getByRole('group', { name: 'After the due date' });
   const saved = savedOn(page);
+  const managers = main.getByRole('checkbox', { name: 'Also email team managers once a week' });
   await expect(toggle).not.toBeChecked();
   await expect(before).toHaveCount(0);
+  await expect(managers).toHaveCount(0);
   await saved(() => toggle.click());
+  await expect(managers).not.toBeChecked();
+  await saved(() => managers.check());
   await expect(before.getByRole('checkbox', { name: '7 days' })).toBeChecked();
   await expect(before.getByRole('checkbox', { name: '14 days' })).not.toBeChecked();
   await saved(() => after.getByRole('checkbox', { name: '14 days' }).check());
@@ -36,6 +37,8 @@ test('an admin turns on due date reminders, picks the days, and turns them off',
   await page.reload();
   await atEverySize(page, async () => {
     await expect(toggle).toBeChecked();
+    await expect(managers).toBeChecked();
+    await expect(managers).toHaveAccessibleDescription(/team members with overdue courses/);
     await expect(before.getByRole('checkbox', { name: '1 day' })).not.toBeChecked();
     await expect(after.getByRole('checkbox', { name: '14 days' })).toBeChecked();
   });
@@ -43,6 +46,12 @@ test('an admin turns on due date reminders, picks the days, and turns them off',
   await page.reload();
   await expect(toggle).not.toBeChecked();
   await expect(after).toHaveCount(0);
+  await expect(managers).toHaveCount(0);
+  await saved(() => toggle.click());
+  await expect(managers).toBeChecked();
+  await saved(() => managers.uncheck());
+  await page.reload();
+  await expect(managers).not.toBeChecked();
 });
 
 test('a page opened earlier does not turn them on again', async ({ page, signInAs }) => {
@@ -129,6 +138,8 @@ test('without email the days cannot be changed, and the reminders can be turned 
   const toggle = main.getByRole('switch', { name: 'Due date reminders' });
   const saved = savedOn(page);
   await saved(() => toggle.click());
+  const managers = main.getByRole('checkbox', { name: 'Also email team managers once a week' });
+  await saved(() => managers.check());
   await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
   await page.reload();
   const days = main.getByRole('group', { name: /the due date/ }).getByRole('checkbox');
@@ -141,6 +152,8 @@ test('without email the days cannot be changed, and the reminders can be turned 
     }
   });
   await expectNoA11yViolations(page);
+  await saved(() => managers.uncheck());
+  await expect(managers).toBeDisabled();
   await saved(() => toggle.click());
   await expect(days).toHaveCount(0);
   await page.reload();

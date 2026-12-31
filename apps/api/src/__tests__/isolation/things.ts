@@ -6,6 +6,7 @@ import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
@@ -46,6 +47,7 @@ export interface Things {
   rule: string;
   path: string;
   assignment: string;
+  certificate: string;
   libraryItem: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
@@ -69,6 +71,8 @@ export interface Things {
   video: string;
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
+  /** One that was taken out of `dividedCourse`, and can be brought back. */
+  removedItem: string;
   ltiTool: string;
   ltiChoice: string;
   lineItem: string;
@@ -76,7 +80,10 @@ export interface Things {
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
+type Found = Omit<
+  Things,
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem'
+>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -136,6 +143,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
+    certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
@@ -261,6 +269,24 @@ async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   return id;
 }
 
+/** The same for a lesson taken out of a course, which can come back for a month only. */
+export const REMOVAL = new Date().toISOString().replace('Z', '000Z');
+
+async function removedItem(db: Db, organisationId: string, courseId: string): Promise<string> {
+  const place = { organisationId, courseId };
+  const [{ id }] = await db
+    .insert(schema.courseItems)
+    .values({
+      ...LINK_CONTENT,
+      ...place,
+      title: 'Taken out',
+      position: 0,
+      removedAt: new Date(REMOVAL),
+    })
+    .returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -268,6 +294,11 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
+  // Creatium made its course, so a new one can start from it.
+  await db
+    .update(schema.creatiumCourses)
+    .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
+    .where(eq(schema.creatiumCourses.organisationId, organisationId));
   const { lead } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
@@ -275,6 +306,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
+    removedItem: await removedItem(db, organisationId, things.dividedCourse),
   };
 }
 
@@ -299,6 +331,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   const bytes = Buffer.from('theirs');
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
+  await db.update(schema.creatiumKeys).set({ lastFour: 'them' }).where(own(schema.creatiumKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));

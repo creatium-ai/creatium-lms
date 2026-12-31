@@ -12,6 +12,7 @@ import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
+import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -45,23 +46,24 @@ function settled(course: Playable): boolean {
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
   const watching = opened && !settled(live.course);
   useEffect(() => {
     if (!watching) {
       return undefined;
     }
-    const read = (): void => void refresh();
+    const read = (): void => void live.refresh();
     const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
     const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-  }, [watching, refresh]);
+  }, [watching, live.refresh]);
   const { sentTo } = useCalls();
   const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
@@ -104,8 +106,13 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
       }
       // It may be saved all the same, with only the answer lost.
       const now = await read();
+      const refused = afterLostConfirmation(now);
+      if (refused) {
+        fail(refused);
+        return true;
+      }
       const attempt = now.ok ? now.data.attempt : null;
-      if (attempt !== null && attempt.completedAt !== null) {
+      if (attempt?.completedAt) {
         took(attempt);
         return true;
       }
@@ -141,18 +148,25 @@ export function useFinish(live: LivePlayable): Finish {
 function OpenForm(props: {
   live: LivePlayable;
   primary: boolean;
+  focusOpen: boolean;
   onSubmit: (event: FormEvent) => void;
 }) {
-  const { live, primary, onSubmit } = props;
+  const { live, primary, focusOpen, onSubmit } = props;
   const { openAddress } = useCalls();
   const again = live.course.state !== 'not_started';
   // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
   const [lms, setLms] = useState<string | null>(null);
   useEffect(() => setLms(pageLms()), []);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusOpen && document.activeElement === document.body) {
+      button.current?.focus();
+    }
+  }, [focusOpen]);
   const address = forLms(openAddress(live.at), lms);
   return (
     <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
-      <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
+      <Button ref={button} type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
         {again ? 'Open the page again' : 'Open the page'}
         <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
       </Button>
@@ -160,8 +174,10 @@ function OpenForm(props: {
   );
 }
 
+type LinkPlayerProps = PlayerProps & { focusOpen?: boolean };
+
 /** A course that is a page on another site. It opens in a new tab. */
-export function LinkPlayer({ live }: PlayerProps): JSX.Element {
+export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.Element {
   const say = useWords();
   const isFramed = useLessonFrame() !== null;
   const { course } = live;
@@ -178,7 +194,12 @@ export function LinkPlayer({ live }: PlayerProps): JSX.Element {
         <p data-more={!isFramed || undefined}>{ruleLine(course)}</p>
       </Lines>
       <Actions>
-        <OpenForm live={live} primary={!canFinish} onSubmit={opening.onSubmit} />
+        <OpenForm
+          live={live}
+          primary={!canFinish}
+          focusOpen={focusOpen}
+          onSubmit={opening.onSubmit}
+        />
         {canFinish ? (
           <Under>
             <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>

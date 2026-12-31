@@ -2,8 +2,33 @@
 
 import { createContext, useContext, type ComponentType, type JSX, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import type { MyOutline } from '../../_api/my-outline';
 import type { PathDue } from '../_courses/path-groups';
 import type { Playable } from './use-course';
+
+export interface LessonBarProps {
+  title: string;
+  href: string;
+  lesson: Playable['course'];
+  outline?: MyOutline;
+}
+
+/** Optional places and styles for a theme that keeps the shared player and navigation. */
+interface LessonParts {
+  Bar?: ComponentType<LessonBarProps>;
+  sheet?: HTMLElement | null;
+  listIcon?: ReactNode;
+  column?: string;
+  titleRow?: string;
+  practice?: string;
+  stage?: string;
+  poster?: string;
+  Picture?: ComponentType<{ picture: string; title: string }>;
+}
+
+const Parts = createContext<LessonParts>({});
+export const LessonPartsProvider = Parts.Provider;
+export const useLessonParts = (): LessonParts => useContext(Parts);
 
 export interface LessonFrameProps {
   title: string;
@@ -14,6 +39,8 @@ export interface LessonFrameProps {
   back: { title: string; href: string };
   /** The player. */
   children: ReactNode;
+  /** What comes after the lesson, under everything else. */
+  after?: ReactNode;
 }
 
 type LessonFrame = ComponentType<LessonFrameProps>;

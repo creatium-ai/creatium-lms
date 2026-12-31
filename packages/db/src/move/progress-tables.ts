@@ -14,6 +14,13 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        time_spent_seconds state completed_at`,
     ),
   },
+  {
+    table: schema.courseCertificates,
+    moves: columns(
+      `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient
+       issued_at withdrawn_at shared`,
+    ),
+  },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,
@@ -74,13 +81,13 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.notificationReceipts,
-    moves: columns('organisation_id notification_id user_id sent_at opened_at'),
+    moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
   },
   {
     table: schema.auditEvents,
     moves: columns(
       `id organisation_id actor_id actor_type action target_type target_id details request_id
-       created_at`,
+       via created_at`,
     ),
   },
 ];

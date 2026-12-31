@@ -1,9 +1,12 @@
 import express, { type Express, type Request, type RequestHandler } from 'express';
-import { type Database, findScormAttemptId, findScormFile } from '@open-lms/db';
+import { type Database, findScormAttemptId, findScormFile, readOnly } from '@open-lms/db';
 import { mountCmi5 } from '../../cmi5/content/routes.js';
+import { mountCmi5Preview } from '../../cmi5/preview/routes.js';
 import { errorHandler, notFound } from '../../http/error-handler.js';
 import { assignRequestId, type Log } from '../../http/request-context.js';
+import { type SecretBox } from '../../modules/secrets/secret-box.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { mountPreview } from '../preview/routes.js';
 import { addressOf } from './address.js';
 import { atMostAtOnce } from './at-once.js';
 import { serveFile } from './files.js';
@@ -19,6 +22,8 @@ export interface ContentAppOptions {
   settings: ContentSettings;
   player: PlayerScript;
   log: Log;
+  /** Opens the addresses of packages in the preview of a course. */
+  box?: SecretBox;
 }
 
 // A page that is going away sends each of its last saves without waiting for the one before, and
@@ -53,7 +58,7 @@ const servePlayer =
  * each package, launches of that package alone.
  */
 export function createContentApp(options: ContentAppOptions): Express {
-  const { db, settings, player, log } = options;
+  const { db, store, settings, player, log, box } = options;
   const app = express();
   app.disable('x-powered-by');
   app.use(assignRequestId, commonHeaders);
@@ -76,7 +81,10 @@ export function createContentApp(options: ContentAppOptions): Express {
   app.post('/s/:token/session', logSaves, openSession(sessions));
   app.post('/s/:token/commit', logSaves, commitSession(sessions));
   app.get('/s/:token/f/*path', serveFile(options, findScormFile));
+  const preview = { read: readOnly(() => db), box, settings, store };
+  mountPreview(app, { ...preview, html, logSaves });
   mountCmi5(app, options);
+  mountCmi5Preview(app, { ...preview, log });
   app.use(notFound);
   app.use(errorHandler(log));
   return app;

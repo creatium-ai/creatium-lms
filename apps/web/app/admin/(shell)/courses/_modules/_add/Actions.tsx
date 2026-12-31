@@ -26,6 +26,7 @@ export interface ActionsProps {
   into: string;
   limit: string | null;
   onClose: () => void;
+  closeLabel?: string;
   /** Back to the first step, for one more after a file. */
   onAnother: () => void;
 }
@@ -97,7 +98,7 @@ export function Actions(props: ActionsProps): JSX.Element {
     >
       <Receipt {...props} />
       <Button variant="secondary" onClick={onClose} disabled={props.direct.library.busy}>
-        {form.added.length > 0 ? C.done : C.cancel}
+        {props.closeLabel ?? (form.added.length > 0 ? C.done : C.cancel)}
       </Button>
       <Commit {...props} />
     </S.Foot>

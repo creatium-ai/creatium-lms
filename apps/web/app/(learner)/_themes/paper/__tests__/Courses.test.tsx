@@ -1,5 +1,5 @@
 import type { MyCourse } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyCourseList } from '../../../../_api/my-course';
 import { attemptProgress, COURSE_ID, legacyCourse, myCourse } from '../../../../../test/learning';
@@ -60,7 +60,7 @@ describe('My courses', () => {
   it('says so when there are no courses yet', () => {
     show(list([]));
     expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
@@ -235,6 +235,32 @@ describe('Show more courses', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor-2');
   });
 
+  it.each([false, true])(
+    'handles focus after a final page with no new courses (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      more().focus();
+      fireEvent.click(more());
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      expect(titles()).toEqual(['First']);
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
+
   it('goes away after the last page', async () => {
     answer({ ok: true, data: list([course(2, SECOND)]) });
     show(list([course(1, 'First')], 'cursor-2'));
@@ -301,6 +327,34 @@ describe('Show more courses', () => {
     expect(screen.queryByText('More courses could not load.')).toBeNull();
   });
 
+  it.each([false, true])(
+    'keeps keyboard focus when the last page adds no rows after retry (moved: %s)',
+    async (moved) => {
+      const first = course(1, 'First');
+      refuse('internal', 500);
+      const response = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(response.promise);
+      show(list([first], 'cursor-2'));
+      fireEvent.click(more());
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      retry.focus();
+      fireEvent.click(retry);
+      const search = screen.getByRole('searchbox');
+      if (moved) {
+        search.focus();
+      }
+      response.resolve({ ok: true, data: list([first]) });
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: SHOW_MORE })).toBeNull());
+      await waitFor(() => {
+        const target = moved ? search : row('First').closest('[tabindex="-1"]');
+        expect(target).not.toBeNull();
+        expect(document.activeElement).toBe(target);
+        expect(document.activeElement).not.toBe(document.body);
+      });
+    },
+  );
+
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],
     ['the cursor is no longer good', 'validation_failed', 400],
@@ -320,6 +374,50 @@ describe('Show more courses', () => {
     view.rerender(<Courses first={list([course(3, 'Newest'), course(1, 'First')], 'cursor-9')} />);
     expect(titles()).toEqual(['Newest', 'First']);
     expect(more()).toBeTruthy();
+  });
+
+  it.each([false, true])(
+    'paginates a fresh first page while an obsolete request settles (failed: %s)',
+    async (failed) => {
+      const old = Promise.withResolvers<ClientResult<MyCourseList>>();
+      const current = Promise.withResolvers<ClientResult<MyCourseList>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+      const view = show(list([course(1, 'First')], 'old-cursor'));
+      fireEvent.click(more());
+      view.rerender(<Courses first={list([course(2, 'Newest')], 'new-cursor')} />);
+      fireEvent.click(more());
+      expect(vi.mocked(fetchCourses).mock.calls).toEqual([['old-cursor'], ['new-cursor']]);
+
+      await act(async () =>
+        old.resolve(
+          failed
+            ? { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } }
+            : { ok: true, data: list([course(3, 'Obsolete')]) },
+        ),
+      );
+      expect(titles()).toEqual(['Newest']);
+      expect(navigation.refresh).not.toHaveBeenCalled();
+      fireEvent.click(more());
+      expect(fetchCourses).toHaveBeenCalledTimes(2);
+
+      await act(async () => current.resolve({ ok: true, data: list([course(4, SECOND)]) }));
+      expect(titles()).toEqual(['Newest', SECOND]);
+    },
+  );
+
+  it('ignores an expired cursor after leaving the courses screen', async () => {
+    const pending = Promise.withResolvers<ClientResult<MyCourseList>>();
+    vi.mocked(fetchCourses).mockReturnValueOnce(pending.promise);
+    const view = show(list([course(1, 'First')], 'old-cursor'));
+    fireEvent.click(more());
+    view.unmount();
+    await act(async () =>
+      pending.resolve({
+        ok: false,
+        failure: { code: 'validation_failed', status: 400, requestId: null },
+      }),
+    );
+    expect(navigation.refresh).not.toHaveBeenCalled();
   });
 });
 

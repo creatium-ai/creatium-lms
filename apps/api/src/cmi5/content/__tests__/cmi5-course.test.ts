@@ -69,6 +69,33 @@ describe('a cmi5 course', () => {
     expect(await mine(at)).toMatchObject({ attempt: time, state: 'in_progress' });
   });
 
+  it('adds time for two successive cmi5 sessions that never terminate', async () => {
+    const at = await seat(w);
+    const first = await start(w, at);
+    const { attemptId } = first.opened;
+    const registration = first.opened.named('registration');
+    let active = first;
+
+    for (const [elapsed, total] of [
+      [12, 12],
+      [8, 20],
+    ]) {
+      expect((await active.post(active.says('initialized'))).status).toBe(200);
+      await ageSession(w, active.opened, elapsed);
+      const next = await start(w, at);
+      expect(next.opened.named('registration')).toBe(registration);
+      expect(next.opened.launchId).not.toBe(active.opened.launchId);
+      const attempt = { attemptId, timeSpentSeconds: total, completedAt: null };
+      expect(next.opened.attempt).toMatchObject(attempt);
+      expect(await mine(at)).toMatchObject({ state: 'in_progress', attempt });
+      active = next;
+    }
+
+    const verbs = await verbsOf(first);
+    expect(verbs.filter((verb) => verb === 'abandoned')).toHaveLength(2);
+    expect(verbs).not.toContain('terminated');
+  });
+
   it('is launched, played and completed by what its content says', async () => {
     const at = await seat(w, { attributes: 'moveOn="CompletedAndPassed" masteryScore="0.8"' });
     const au = await start(w, at);

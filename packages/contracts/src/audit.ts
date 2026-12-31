@@ -42,7 +42,7 @@ export const AUDIT_PARTY_STATUSES = [
 export const AUDIT_LIMITS = {
   pageSize: 100,
   defaultPageSize: 50,
-  actions: 20,
+  actions: 30,
   cursor: 512,
   /** The most records one CSV file holds; a longer search is refused, never cut short. */
   exportRows: 10_000,
@@ -129,6 +129,8 @@ export const AuditEvent = z.object({
   id: z.guid(),
   /** UTC, to the microsecond. */
   at: z.string(),
+  /** The AI assistant the person made the change through. Left out when they made it themselves. */
+  via: z.string().optional(),
   /** A string, not the list above: a row a newer version wrote still lists. */
   action: z.string(),
   actor: AuditParty.nullable(),

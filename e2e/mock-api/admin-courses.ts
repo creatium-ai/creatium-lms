@@ -2,6 +2,7 @@
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readPolicy, savePolicy } from './certificates.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { endOfDay, IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
 import type {
@@ -114,8 +115,10 @@ export type CoursesControl =
   | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
   | { op: 'score' }
-  /** The next enrolment asked for fails, once. */
+  /** The next enrolment asked for is refused, once. */
   | { op: 'refuse_enrolment' }
+  /** The next one gets an answer that does not say whether it was saved, once. */
+  | { op: 'break_enrolment' }
   /** The next time a course says what it is made of fails, once. */
   | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
@@ -136,6 +139,7 @@ interface State {
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  breakNext: boolean;
   refuseModules: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
@@ -234,6 +238,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    breakNext: false,
     refuseModules: false,
     tooMany: false,
     loseNext: false,
@@ -485,12 +490,19 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
-function refusedOnce(state: State, what: 'refuseNext' | 'refuseModules'): Answer | null {
+/** How the next request fails: a clear no, or an answer that leaves open whether it was saved. */
+const ONCE = {
+  refuseNext: 'conflict',
+  breakNext: 'internal',
+  refuseModules: 'internal',
+} as const satisfies Partial<Record<keyof State, SentCode>>;
+
+function refusedOnce(state: State, what: keyof typeof ONCE): Answer | null {
   if (!state[what]) {
     return null;
   }
   state[what] = false;
-  return failure(FAILED.broken);
+  return failure(ONCE[what]);
 }
 
 /** As the API says it: nothing changes for who was enrolled by hand with this due date already. */
@@ -678,7 +690,10 @@ const fileCall = (call: Call): FileCall => ({
   courseEmails: false,
   people: peopleNow(call.token),
   courses: call.state.courses,
-  rowOf: (course, userId) => rowOf(call, course, userId),
+  rowOf: (course, userId) => {
+    const row = rowOf(call, course, userId);
+    return row && shown(call, row);
+  },
 });
 
 /** Null when the answer is to be lost: the courses are assigned all the same. */
@@ -993,6 +1008,18 @@ const ROUTES: readonly Route[] = [
       ),
   },
   {
+    method: 'GET',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readPolicy(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => savePolicy(call.token, id, call.body)),
+  },
+  {
     method: 'POST',
     pattern: at(`${ONE}\\/copy`),
     access: MANAGE,
@@ -1011,6 +1038,7 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) =>
       refusedOnce(call.state, 'refuseNext') ??
+      refusedOnce(call.state, 'breakNext') ??
       withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
@@ -1212,6 +1240,7 @@ function takeAway(
 const SWITCHES = {
   too_many: 'tooMany',
   refuse_enrolment: 'refuseNext',
+  break_enrolment: 'breakNext',
   refuse_modules: 'refuseModules',
   lose_import: 'loseNext',
 } as const;
