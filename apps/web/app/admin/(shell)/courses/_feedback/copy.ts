@@ -22,9 +22,10 @@ export const FEEDBACK_COPY = {
   optionsHint: 'One on each line.',
   optionsExample: 'Too short\nJust right\nToo long',
   add: 'Add a question',
+  /** Every answer keeps what its learner was told: a change is for later answers, both ways. */
   names: 'Show names with the answers',
-  named: 'Learners are told. Answers given before this stay without a name.',
-  unnamed: `Learners are told. Answers appear in groups of ${SURVEY_GROUP}, so nobody can be picked out.`,
+  named: 'Only for answers from now on. Learners are told.',
+  unnamed: `Only for answers from now on. They appear in groups of ${SURVEY_GROUP}, so nobody can be picked out.`,
   save: 'Save',
   results: 'Answers',
   more: 'Show more',

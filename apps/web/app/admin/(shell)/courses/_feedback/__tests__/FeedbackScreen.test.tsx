@@ -68,9 +68,9 @@ describe('what a course asks', () => {
 
   it('says how names are shown, for each choice', () => {
     show(aSurvey());
-    expect(screen.getByText(/groups of 3/)).toBeTruthy();
+    expect(screen.getByText(/^Only for answers from now on\. .*groups of 3/)).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show names with the answers' }));
-    expect(screen.getByText(/stay without a name/)).toBeTruthy();
+    expect(screen.getByText(/^Only for answers from now on\. Learners are told/)).toBeTruthy();
   });
 
   it('asks before a question goes that has answers', async () => {
@@ -79,6 +79,41 @@ describe('what a course asks', () => {
     expect(screen.getByText(/Its 12 answers/)).toBeTruthy();
     await press('Remove');
     expect(screen.queryByRole('group', { name: 'Question 3' })).toBeNull();
+  });
+
+  it('always has a question to ask: the last one cannot be removed', async () => {
+    show(aSurvey({ questions: [STARS, WORDS] }));
+    await press('Remove question 2');
+    expect(question(1).getByLabelText('Question 1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remove question/ })).toBeNull();
+    await press('Add a question');
+    expect(screen.getAllByRole('button', { name: /^Remove question/ })).toHaveLength(2);
+  });
+
+  it('cannot be changed while it is being saved, and keeps the focus', async () => {
+    let answer: (saved: { ok: true; survey: CourseSurvey }) => void = () => undefined;
+    vi.mocked(saveFeedbackAction).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show(aSurvey());
+    const field = question(1).getByLabelText<HTMLInputElement>('Question 1');
+    write(1, 'Was it useful?');
+    field.focus();
+    await act(async () => void fireEvent.submit(field.form!));
+    const fields = [
+      ...screen.getAllByRole('textbox'),
+      ...screen.getAllByRole('combobox'),
+      ...screen.getAllByRole('button', { name: /^Remove question|Add a question/ }),
+      screen.getByRole('switch'),
+      screen.getByRole('checkbox'),
+    ];
+    expect(fields.filter((one) => !one.matches(':disabled'))).toEqual([]);
+    write(1, 'Too late');
+    expect(field.value).toBe('Was it useful?');
+    await press('Save');
+    expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
+    field.blur();
+    await act(async () => answer({ ok: true, survey: aSurvey() }));
+    expect(field.disabled).toBe(false);
+    expect(document.activeElement).toBe(field);
   });
 
   it('keeps what was written when it was not saved', async () => {

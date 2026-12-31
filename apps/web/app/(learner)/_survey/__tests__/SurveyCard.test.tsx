@@ -91,6 +91,63 @@ describe('what is asked after a course', () => {
   });
 });
 
+describe('while the server has not answered', () => {
+  /** What is off: every field, and the button that was not pressed. */
+  const isOff = (one: Element) =>
+    one.matches(':disabled') || one.getAttribute('aria-disabled') === 'true';
+  const fields = () => [...screen.getAllByRole('radio'), ...screen.getAllByRole('textbox')];
+
+  it('nothing can be changed or sent again', async () => {
+    let answer: (sent: ReturnType<typeof refused>) => void = () => undefined;
+    vi.mocked(sendSurvey).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await show();
+    choose('4 stars');
+    await press('Send');
+    expect(fields().filter((one) => !isOff(one))).toEqual([]);
+    expect(isOff(screen.getByRole('button', { name: 'Skip' }))).toBe(true);
+    choose('Just right');
+    await press('Send');
+    expect(sendSurvey).toHaveBeenCalledTimes(1);
+    await act(async () => answer(refused('internal', 500)));
+    expect(fields().filter(isOff)).toEqual([]);
+    expect(screen.getByRole('radio', { name: 'Just right', checked: false })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '4 stars', checked: true })).toBeTruthy();
+  });
+
+  it('it does not say that it was skipped', async () => {
+    let answer: (skipped: typeof NOTHING) => void = () => undefined;
+    vi.mocked(skipSurvey).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await show();
+    await press('Skip');
+    expect(screen.queryByText('Skipped.')).toBeNull();
+    expect(fields().filter((one) => !isOff(one))).toEqual([]);
+    await act(async () => answer(NOTHING));
+    expect(screen.getByText('Skipped.')).toBeTruthy();
+  });
+});
+
+describe('a skip that was not taken', () => {
+  it('can be tried again', async () => {
+    vi.mocked(skipSurvey).mockResolvedValueOnce(refused('offline', 0));
+    await show();
+    choose('4 stars');
+    await press('Skip');
+    expect(alert()).toBe('Not sent. Try again.');
+    expect(screen.queryByText('Skipped.')).toBeNull();
+    expect(screen.getByRole('radio', { name: '4 stars', checked: true })).toBeTruthy();
+    await press('Skip');
+    expect(screen.getByText('Skipped.')).toBeTruthy();
+  });
+
+  it('closes the card when the course stopped asking', async () => {
+    vi.mocked(skipSurvey).mockResolvedValueOnce(refused('conflict', 409));
+    await show();
+    vi.mocked(readSurvey).mockResolvedValue(NOTHING);
+    await press('Skip');
+    expect(card()).toBeNull();
+  });
+});
+
 describe('answers that were not taken', () => {
   it('are kept, to send again', async () => {
     vi.mocked(sendSurvey).mockResolvedValueOnce(refused('internal', 500));

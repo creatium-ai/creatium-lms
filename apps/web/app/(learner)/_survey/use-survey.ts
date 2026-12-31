@@ -13,16 +13,17 @@ interface State {
   /** How it was closed. It is not asked again after either. */
   end: 'sent' | 'skipped' | null;
   trouble: Trouble | null;
-  sending: boolean;
+  /** What is on its way to the server. Nothing can be changed until it answers. */
+  busy: 'send' | 'skip' | null;
 }
 
 export interface Survey extends State {
   answer: (questionId: string, value: string) => void;
   send: () => Promise<void>;
-  skip: () => void;
+  skip: () => Promise<void>;
 }
 
-const START: State = { asked: null, given: {}, end: null, trouble: null, sending: false };
+const START: State = { asked: null, given: {}, end: null, trouble: null, busy: null };
 
 /** What is asked after the course, read once it is done. A failure to read it shows nothing. */
 function useAsked(courseId: string, isDone: boolean, onAsked: (asked: Asked | null) => void): void {
@@ -46,8 +47,23 @@ function useAsked(courseId: string, isDone: boolean, onAsked: (asked: Asked | nu
 async function askedNow(courseId: string): Promise<Partial<State>> {
   const now = await readSurvey(courseId);
   return now.ok
-    ? { asked: now.data.survey, trouble: 'changed', sending: false }
-    : { trouble: 'failed', sending: false };
+    ? { asked: now.data.survey, trouble: 'changed', busy: null }
+    : { trouble: 'failed', busy: null };
+}
+
+/** Closed only once the server has taken it. */
+async function closed(
+  courseId: string,
+  end: State['end'],
+  taken: ReturnType<typeof skipSurvey>,
+): Promise<Partial<State>> {
+  const answered = await taken;
+  if (answered.ok) {
+    return { end, busy: null };
+  }
+  return answered.failure.code === CONFLICT
+    ? askedNow(courseId)
+    : { trouble: 'failed', busy: null };
 }
 
 export function useSurvey(courseId: string, isDone: boolean): Survey {
@@ -58,9 +74,9 @@ export function useSurvey(courseId: string, isDone: boolean): Survey {
     isDone,
     useCallback((asked) => put({ asked }), [put]),
   );
-  const { asked, given, sending } = state;
+  const { asked, given, busy } = state;
   const send = async (): Promise<void> => {
-    if (asked === null || sending) {
+    if (asked === null || busy !== null) {
       return;
     }
     const answers = answersOf(asked, given);
@@ -68,25 +84,24 @@ export function useSurvey(courseId: string, isDone: boolean): Survey {
       put({ trouble: 'nothing' });
       return;
     }
-    put({ sending: true, trouble: null });
-    const sent = await sendSurvey(courseId, { withNames: asked.withNames, answers });
-    if (sent.ok) {
-      put({ end: 'sent', sending: false });
-    } else {
-      const isChanged = sent.failure.code === CONFLICT;
-      put(isChanged ? await askedNow(courseId) : { trouble: 'failed', sending: false });
+    put({ busy: 'send', trouble: null });
+    const { withNames } = asked;
+    put(await closed(courseId, 'sent', sendSurvey(courseId, { withNames, answers })));
+  };
+  const skip = async (): Promise<void> => {
+    if (busy === null) {
+      put({ busy: 'skip', trouble: null });
+      put(await closed(courseId, 'skipped', skipSurvey(courseId)));
     }
   };
-  const skip = (): void => {
-    // Without an answer from the server it is asked again another time, which is no harm.
-    void skipSurvey(courseId);
-    put({ end: 'skipped' });
+  const answer = (questionId: string, value: string): void => {
+    if (busy === null) {
+      setState((held) => ({
+        ...held,
+        given: { ...held.given, [questionId]: value },
+        trouble: null,
+      }));
+    }
   };
-  const answer = (questionId: string, value: string): void =>
-    setState((held) => ({
-      ...held,
-      given: { ...held.given, [questionId]: value },
-      trouble: null,
-    }));
   return { ...state, answer, send, skip };
 }

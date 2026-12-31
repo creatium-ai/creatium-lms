@@ -2,7 +2,7 @@
 
 import { MAX_SURVEY_QUESTIONS } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, PlusIcon, Switch } from '@open-lms/maker-ui';
-import type { FormEvent, JSX } from 'react';
+import { useEffect, useRef, type FormEvent, type JSX } from 'react';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { FEEDBACK_COPY as C } from './copy';
 import { QuestionFields } from './QuestionFields';
@@ -18,7 +18,13 @@ function Questions({ feedback }: { feedback: Feedback }): JSX.Element {
       ))}
       {questions.length < MAX_SURVEY_QUESTIONS ? (
         <div>
-          <Button type="button" variant="secondary" startIcon={<PlusIcon />} onClick={feedback.add}>
+          <Button
+            type="button"
+            variant="secondary"
+            startIcon={<PlusIcon />}
+            disabled={feedback.saving}
+            onClick={feedback.add}
+          >
             {C.add}
           </Button>
         </div>
@@ -27,17 +33,37 @@ function Questions({ feedback }: { feedback: Feedback }): JSX.Element {
         label={C.names}
         description={<S.Hint>{withNames ? C.named : C.unnamed}</S.Hint>}
         checked={withNames}
+        disabled={feedback.saving}
         onChange={(names) => feedback.set({ withNames: names })}
       />
     </>
   );
 }
 
+/** A field is off while it is saved, which takes the focus from it. This gives it back. */
+function useFocusKept(saving: boolean): () => void {
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    if (
+      !saving &&
+      document.activeElement === document.body &&
+      last.current instanceof HTMLElement
+    ) {
+      last.current.focus();
+    }
+  }, [saving]);
+  return () => {
+    last.current = document.activeElement;
+  };
+}
+
 /** What is asked, all of it in one form with one button. */
 export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
   const { draft, saving, isChanged, said } = feedback;
+  const keepFocus = useFocusKept(saving);
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    keepFocus();
     const wrong = saving ? null : await feedback.save();
     if (wrong !== null) {
       document.getElementById(wrong)?.focus();
@@ -51,6 +77,7 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
             label={C.ask}
             description={<S.Hint>{C.askHint}</S.Hint>}
             checked={draft.enabled}
+            disabled={saving}
             onChange={(enabled) => feedback.set({ enabled })}
           />
           {draft.enabled ? <Questions feedback={feedback} /> : null}

@@ -9,6 +9,8 @@ import * as S from './styles';
 export interface QuestionFieldProps {
   question: SurveyQuestion;
   value: string;
+  /** The answers are on their way: they stay as they were sent. */
+  disabled: boolean;
   onAnswer: (value: string) => void;
 }
 
@@ -21,7 +23,7 @@ const StarShape = (): JSX.Element => (
 );
 
 /** Five radio buttons that look like stars, so the arrow keys work as people expect. */
-function Stars({ question, value, onAnswer }: QuestionFieldProps): JSX.Element {
+function Stars({ question, value, disabled, onAnswer }: QuestionFieldProps): JSX.Element {
   const name = useId();
   return (
     <S.Question>
@@ -33,6 +35,7 @@ function Stars({ question, value, onAnswer }: QuestionFieldProps): JSX.Element {
               type="radio"
               name={name}
               value={stars}
+              disabled={disabled}
               checked={Number(value) === stars}
               aria-label={starsText(stars)}
               onChange={() => onAnswer(String(stars))}
@@ -45,22 +48,24 @@ function Stars({ question, value, onAnswer }: QuestionFieldProps): JSX.Element {
   );
 }
 
-const Choice = ({ question, value, onAnswer }: QuestionFieldProps): JSX.Element => (
+const Choice = ({ question, value, disabled, onAnswer }: QuestionFieldProps): JSX.Element => (
   <RadioGroup
     label={<S.Prompt>{question.text}</S.Prompt>}
     options={question.options.map(({ id, text }) => ({ value: id, label: text }))}
     value={value}
+    disabled={disabled}
     onChange={onAnswer}
   />
 );
 
-const Words = ({ question, value, onAnswer }: QuestionFieldProps): JSX.Element => (
+const Words = ({ question, value, disabled, onAnswer }: QuestionFieldProps): JSX.Element => (
   <TextArea
     label={<S.Prompt>{question.text}</S.Prompt>}
     placeholder={C.answer}
     rows={3}
     maxLength={MAX_SURVEY_TEXT_LENGTH}
     value={value}
+    disabled={disabled}
     onChange={(event) => onAnswer(event.target.value)}
   />
 );

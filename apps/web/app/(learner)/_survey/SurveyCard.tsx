@@ -15,9 +15,36 @@ export interface SurveyCardProps {
   isDone: boolean;
 }
 
+/** Who will see the answers, and the two ways to close the card. */
+function Foot({ survey, withNames }: { survey: Survey; withNames: boolean }): JSX.Element {
+  const { busy } = survey;
+  return (
+    <S.Foot>
+      <p>{whoSees(withNames)}</p>
+      <div>
+        <Button
+          variant="secondary"
+          loading={busy === 'skip'}
+          disabled={busy === 'send'}
+          onClick={() => void survey.skip()}
+        >
+          {C.skip}
+        </Button>
+        <Button
+          loading={busy === 'send'}
+          disabled={busy === 'skip'}
+          onClick={() => void survey.send()}
+        >
+          {C.send}
+        </Button>
+      </div>
+    </S.Foot>
+  );
+}
+
 function Questions({ survey }: { survey: Survey }): JSX.Element | null {
   const titleId = useId();
-  const { asked, given, trouble, sending } = survey;
+  const { asked, given, trouble, busy } = survey;
   if (asked === null) {
     return null;
   }
@@ -29,6 +56,7 @@ function Questions({ survey }: { survey: Survey }): JSX.Element | null {
           key={question.id}
           question={question}
           value={given[question.id] ?? ''}
+          disabled={busy !== null}
           onAnswer={(value) => survey.answer(question.id, value)}
         />
       ))}
@@ -37,17 +65,7 @@ function Questions({ survey }: { survey: Survey }): JSX.Element | null {
           {TROUBLE[trouble]}
         </Notice>
       )}
-      <S.Foot>
-        <p>{whoSees(asked.withNames)}</p>
-        <div>
-          <Button variant="secondary" disabled={sending} onClick={survey.skip}>
-            {C.skip}
-          </Button>
-          <Button loading={sending} onClick={() => void survey.send()}>
-            {C.send}
-          </Button>
-        </div>
-      </S.Foot>
+      <Foot survey={survey} withNames={asked.withNames} />
     </S.Root>
   );
 }

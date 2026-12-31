@@ -5,7 +5,7 @@ import { ConfirmDialog, IconButton, Select, TextField, TrashIcon } from '@open-l
 import { useState, type JSX } from 'react';
 import { Lines } from '../_form/styles';
 import { FEEDBACK_COPY as C, KIND_COPY, numbered, REMOVE_COPY } from './copy';
-import type { DraftQuestion } from './draft';
+import { canRemove, type DraftQuestion } from './draft';
 import * as S from './styles';
 import { fieldId, type Feedback } from './useFeedback';
 
@@ -27,6 +27,7 @@ function Remove({ question, index, feedback }: QuestionFieldsProps): JSX.Element
     <>
       <IconButton
         size="md"
+        disabled={feedback.saving}
         aria-label={`Remove ${numbered(index).toLowerCase()}`}
         onClick={answered > 0 ? () => setAsking(true) : remove}
       >
@@ -56,6 +57,7 @@ function Options({ question, feedback }: Omit<QuestionFieldsProps, 'index'>): JS
         hint={C.optionsHint}
         placeholder={C.optionsExample}
         rows={3}
+        disabled={feedback.saving}
         value={options}
         error={feedback.errors[key]?.options}
         onChange={(event) => feedback.edit(key, { options: event.target.value })}
@@ -78,6 +80,7 @@ export function QuestionFields(props: QuestionFieldsProps): JSX.Element {
           placeholder={C.questionExample}
           maxLength={MAX_SURVEY_QUESTION_LENGTH}
           value={text}
+          disabled={feedback.saving}
           error={errors.text}
           onChange={(event) => feedback.edit(key, { text: event.target.value })}
         />
@@ -85,11 +88,12 @@ export function QuestionFields(props: QuestionFieldsProps): JSX.Element {
           label={C.kind}
           options={KINDS}
           value={kind}
+          disabled={feedback.saving}
           readOnly={saved !== undefined}
           onChange={(value) => feedback.edit(key, { kind: SurveyQuestionKind.parse(value) })}
         />
       </S.Pair>
-      <Remove {...props} />
+      {canRemove(feedback.draft) ? <Remove {...props} /> : null}
       {kind === 'choice' ? <Options question={question} feedback={feedback} /> : null}
     </S.Question>
   );

@@ -2,16 +2,36 @@ import { SaveSurveyBody } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { aSurvey, CHOICE, STARS } from '../../../../../../test/survey';
 import { FIELD_ERRORS } from '../copy';
-import { bodyOf, draftOf, errorsOf, isSame, newQuestion, switched, type Draft } from '../draft';
+import {
+  bodyOf,
+  draftOf,
+  edited,
+  errorsOf,
+  isSame,
+  newQuestion,
+  switched,
+  without,
+  type Draft,
+} from '../draft';
 
 const [SLOW, RIGHT] = CHOICE.options.map(({ id }) => ({ id }));
 const survey = aSurvey({ questions: [STARS, CHOICE] });
 const draft = draftOf(survey);
-const withOptions = (options: string): Draft => ({
-  ...draft,
-  questions: draft.questions.map((one) => (one.kind === 'choice' ? { ...one, options } : one)),
-});
-const optionsSent = (options: string) => bodyOf(withOptions(options), survey).questions[1]?.options;
+/** The options as they are written after each change, and what is sent after the last. */
+const optionsSent = (...steps: string[]) => {
+  const written = steps.reduce<Draft>(
+    (held, options) => ({
+      ...held,
+      questions: held.questions.map((one) =>
+        one.kind === 'choice' ? edited(one, { options }) : one,
+      ),
+    }),
+    draft,
+  );
+  return bodyOf(written, survey).questions[1]?.options;
+};
+const slow = (text = 'Too slow') => ({ id: SLOW!.id, text });
+const right = (text = 'Just right') => ({ id: RIGHT!.id, text });
 
 describe('what is saved', () => {
   it('is what came, when nothing was changed', () => {
@@ -40,6 +60,57 @@ describe('what is saved', () => {
     ]);
   });
 
+  it.each([
+    [
+      'renames one and adds one, at once',
+      ['Slow\nJust right\nToo fast'],
+      [slow('Slow'), right(), { text: 'Too fast' }],
+    ],
+    [
+      'adds one, then renames one',
+      ['Too fast\nToo slow\nJust right', 'Too fast\nSlow\nJust right'],
+      [{ text: 'Too fast' }, slow('Slow'), right()],
+    ],
+    [
+      'renames both, then adds one between',
+      ['Slow\nJust right', 'Slow\nFine', 'Slow\n\nFine', 'Slow\nOK\nFine'],
+      [slow('Slow'), { text: 'OK' }, right('Fine')],
+    ],
+    [
+      'removes one, then renames the other',
+      ['\nJust right', 'Just right', 'Fine', 'Fine\nToo fast'],
+      [right('Fine'), { text: 'Too fast' }],
+    ],
+    [
+      'renames one, then removes the other',
+      ['Too slow\nFine', 'Fine', 'Fine\nToo fast'],
+      [right('Fine'), { text: 'Too fast' }],
+    ],
+    ['turns the order around', ['Just right\nToo slow'], [right(), slow()]],
+    [
+      'cuts one and puts it back at the end',
+      ['Just right', 'Just right\n', 'Just right\nToo slow'],
+      [right(), slow()],
+    ],
+    [
+      'turns the order around by writing each anew',
+      ['Just right\nJust right', 'Just right\nToo slow'],
+      [right(), slow()],
+    ],
+    [
+      'turns the order around and renames one',
+      ['Just right\nToo slow', 'Just right\nSlow'],
+      [right(), slow('Slow')],
+    ],
+    [
+      'clears one and writes it anew',
+      ['\nJust right', 'S\nJust right', 'Slow\nJust right'],
+      [slow('Slow'), right()],
+    ],
+  ])('keeps each option its answers when someone %s', (_what, steps, sent) => {
+    expect(optionsSent(...steps)).toEqual(sent);
+  });
+
   it('is the saved questions once it is switched off, whatever was half written', () => {
     const half = { ...draft, enabled: false, questions: [newQuestion('new-1')] };
     expect(bodyOf(half, survey)).toEqual({
@@ -47,6 +118,15 @@ describe('what is saved', () => {
       withNames: false,
       questions: survey.questions,
     });
+  });
+});
+
+describe('the last question', () => {
+  it('stays while feedback is on', () => {
+    const one = without(draft, STARS.id);
+    expect(one.questions.map(({ key }) => key)).toEqual([CHOICE.id]);
+    expect(without(one, CHOICE.id)).toBe(one);
+    expect(without({ ...one, enabled: false }, CHOICE.id).questions).toEqual([]);
   });
 });
 
