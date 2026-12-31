@@ -99,6 +99,36 @@ it.each([
   expect(screen.getByRole('heading', { name: title })).toBeTruthy();
 });
 
+it.each([
+  [401, 'unauthenticated'],
+  [500, 'internal'],
+] as const)('keeps the same video playing after a %s return read', async (status, code) => {
+  show();
+  await begin();
+  await play(2);
+  const player = video();
+  const pauses = vi.mocked(HTMLMediaElement.prototype.pause).mock.calls.length;
+  vi.mocked(readCourse).mockResolvedValueOnce(refused(code, status));
+
+  await returnToVideo();
+
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('video')).toBe(player);
+  expect(player.currentTime).toBe(2);
+  expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(pauses);
+  expect(screen.queryByRole('heading', { name: 'You are signed out' })).toBeNull();
+  expect(sendProgress).not.toHaveBeenCalled();
+
+  await play(1);
+  fireEvent.pause(player);
+  await pass(0);
+  expect(launch).toHaveBeenCalledTimes(1);
+  expect(sendProgress).toHaveBeenCalledExactlyOnceWith(
+    ATTEMPT_ID,
+    expect.objectContaining({ positionSeconds: 3, watchedSeconds: 3 }),
+  );
+});
+
 it('ends a watched video without a final progress report when the return read says access ended', async () => {
   show();
   await begin();
