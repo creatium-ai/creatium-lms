@@ -5,10 +5,13 @@ import { navigation, back } from './navigation';
 import { type Site, pageName } from './company';
 import { signOut, verification } from './verify';
 import { headerCheck, switchPlace, type Position } from './switch';
+import { usePageAlerts } from './useAlerts';
+import type { Alerts } from './alerts';
 import { useRecovery } from './useRecovery';
 export { useLoadLimit } from './useRecovery';
 export type Props = {
   site: Site;
+  alerts?: Alerts;
   previous?: Site;
   offline: boolean;
   entry?: string;
@@ -51,6 +54,7 @@ function useShown(props: Props, state: ReturnType<typeof useRecovery>, view: Pag
   const [header] = useState(() => headerCheck(() => Dimensions.get('window').width));
   const [spot, setSpot] = useState<Position>();
   const ready = props.change && !state.loading && page;
+  const alerts = usePageAlerts(props, view, state.problem || state.loading ? undefined : page);
   const place = ready && switchPlace(ready.url, props.site.address, ready.title);
   const home = place === 'beside' ? page : undefined;
   useEffect(() => {
@@ -69,7 +73,7 @@ function useShown(props: Props, state: ReturnType<typeof useRecovery>, view: Pag
     setSpot(undefined);
   }
   const position = place === 'corner' ? {} : home && spot;
-  return { show, setShown, position, headerAnswer: header.headerAnswer };
+  return { show, setShown, position, alerts, headerAnswer: header.headerAnswer };
 }
 
 function useActive(done: Props['checkActive'], unavailable: boolean, read: () => void) {
@@ -124,7 +128,7 @@ function useCompanyCheck(props: Props, view: PageView, state: ReturnType<typeof 
     const done = active ? (_match: boolean, slug?: string) => active(slug) : verified;
     return !!(active || setup || recheck) && check.answer(url, current.current, done);
   }
-  return { start, answer, returning: check.returning };
+  return { start, answer, checking: setup || recheck, returning: check.returning };
 }
 
 function logoutPage(url: string, origin: string) {
@@ -139,19 +143,24 @@ function useAnotherAccount(props: Props, view: PageView, state: ReturnType<typeo
       onSignIn?.(previous.address);
     }
     state.setAccount({});
-    view.current?.injectJavaScript(signOut(site));
+    const submit = () => view.current?.injectJavaScript(signOut(site));
+    const done = props.alerts?.leave();
+    if (done) {
+      void done.then(submit);
+    } else {
+      submit();
+    }
   };
 }
 
 export function usePage(props: Props) {
-  const { site, save, setup, recheck } = props;
+  const { site, save, recheck } = props;
   const { view, history } = useHistory(props);
   const [guard] = useState(() => navigation(site.address));
   const state = useRecovery(props, guard, history);
-  const { start, answer, returning } = useCompanyCheck(props, view, state);
+  const { start, answer, checking, returning } = useCompanyCheck(props, view, state);
   const screen = useShown(props, state, view);
   const changeAccount = useAnotherAccount(props, view, state);
-  const checking = recheck || setup;
   function checkReturn(url: string) {
     if (state.account?.hosted) {
       state.setAccount({});

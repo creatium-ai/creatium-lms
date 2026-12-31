@@ -45,3 +45,10 @@ export const allLearnersExported = (given: AllLearnersExported): AllLearnersExpo
   lines: countOf(given.lines),
   ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
 });
+
+const ORDERED_BY = ['button', 'new_course'] as const;
+/** What asked for a made picture: a person's press, or the company's switch for new courses. */
+export type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
+export const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
+  asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
+});

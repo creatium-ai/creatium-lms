@@ -38,9 +38,26 @@
     min-height: 0;
   }
 
-  .progress > header > :not(:has(nav)),
-  .progress > header > div > a {
+  .progress > header > div:has(nav) > a,
+  .progress > header > div > details {
     display: none;
+  }
+
+  /* On the line of the title, in the room beside it. The bell always has its own. */
+  .progress > header > :not(:has(nav)) {
+    position: absolute;
+    top: calc(1.0675rem - 22px);
+    right: 0;
+    left: min(9rem, 100% - 44px);
+    container-type: inline-size;
+    justify-content: flex-end;
+    height: 44px;
+  }
+
+  @container (width < 104px) {
+    .progress > header [data-ask-coach] {
+      display: none;
+    }
   }
 
   .progress > header nav a[aria-current] {

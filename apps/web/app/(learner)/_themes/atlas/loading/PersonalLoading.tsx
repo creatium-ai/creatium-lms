@@ -50,7 +50,7 @@ export function ProgressLoading(): JSX.Element {
           </Times>
         </div>
         <div className={progress.courses}>
-          <h2>Your courses</h2>
+          <h2>Recent courses</h2>
           <Rows count={3} />
         </div>
         <Rows count={1} />
