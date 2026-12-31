@@ -140,6 +140,17 @@ describe('a package for the library', () => {
     expect(dialog().queryByText('training.zip was not added')).toBeNull();
   });
 
+  it('goes under the same key when the same file is chosen as "another" one', async () => {
+    vi.mocked(putFile).mockResolvedValueOnce({ kind: 'lost' }).mockResolvedValueOnce(ADDED);
+    await openPackage();
+    await choose();
+    await dialog().findByText('We couldn’t confirm the upload');
+    await press('Choose another file');
+    await choose();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+
   it('can be given up for another file', async () => {
     vi.mocked(putFile).mockResolvedValue({ kind: 'lost' });
     await openPackage();
@@ -150,7 +161,49 @@ describe('a package for the library', () => {
   });
 });
 
+describe('an upload that stands still', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('starts again under the same key with "Try again"', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let first: AbortSignal | undefined;
+    vi.mocked(putFile)
+      .mockImplementationOnce((_request, onSent, given) => {
+        first = given;
+        act(() => onSent(3));
+        return new Promise(() => undefined);
+      })
+      .mockResolvedValueOnce(ADDED);
+    await openPackage();
+    await choose();
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(dialog().getAllByText(/The upload has stopped moving/)).toBeTruthy();
+    await press('Try again');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(first?.aborted).toBe(true);
+    expect(putFile).toHaveBeenCalledTimes(2);
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+});
+
 describe('closing while the package is on its way', () => {
+  it('does not promise that nothing is kept on a second try', async () => {
+    vi.mocked(putFile)
+      .mockResolvedValueOnce({ kind: 'lost' })
+      .mockImplementationOnce((_request, onSent) => {
+        act(() => onSent(3));
+        return new Promise(() => undefined);
+      });
+    await openPackage();
+    await choose();
+    await dialog().findByText('We couldn’t confirm the upload');
+    await press('Try again');
+    await userEvent.keyboard('{Escape}');
+    const question = await screen.findByRole('alertdialog', { name: 'Stop sending the package?' });
+    expect(question.textContent).toContain('may be in the library already');
+    expect(question.textContent).not.toContain('Nothing of it is kept');
+  });
+
   it('is asked first, and stops the upload', async () => {
     let signal: AbortSignal | undefined;
     vi.mocked(putFile).mockImplementation((_request, onSent, given) => {

@@ -131,6 +131,11 @@ export const ADD_PACKAGE_COPY = {
     'The package may be in the library already. Try again to find out: the same file is not added twice.',
   closing: {
     sending: { title: 'Stop sending the package?', message: 'Nothing of it is kept.' },
+    sendingAgain: {
+      title: 'Stop sending the package?',
+      message:
+        'It may be in the library already, from the first try. Look there before you send it again.',
+    },
     checking: {
       title: 'Close before the check is done?',
       message:
