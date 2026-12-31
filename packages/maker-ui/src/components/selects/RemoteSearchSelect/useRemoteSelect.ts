@@ -70,12 +70,11 @@ function useChoice(
   props: RemoteSearchSelectProps,
   core: SelectCore,
   list: readonly SelectOption[],
-  isCurrent: boolean,
 ) {
   const [chosen, setChosen] = useState<SelectOption | null>(null);
   const choose = (index: number): void => {
     const option = list[index];
-    if (!isCurrent || isLocked(props) || !option || option.disabled) {
+    if (isLocked(props) || !option || option.disabled) {
       return;
     }
     setChosen(option);
@@ -104,14 +103,14 @@ export function useRemoteSelect(props: RemoteSearchSelectProps): RemoteSelectSta
   const view = remoteView(remote);
   const list = view === 'list' ? remote.options : [];
   const active = reconcileActive(list, core.active, core.selected);
-  const { choose, known } = useChoice(props, core, list, paging.isCurrent);
+  const { choose, known } = useChoice(props, core, list);
   const restart = (): void => core.setActive(-1);
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     handleListKey(event, {
       options: list,
       active,
       setActive: core.setActive,
-      choose,
+      choose: paging.isCurrent ? choose : () => undefined,
       close: core.hide,
     });
   };

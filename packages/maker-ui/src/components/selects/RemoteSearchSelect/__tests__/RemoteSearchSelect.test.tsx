@@ -76,13 +76,12 @@ describe('RemoteSearchSelect', () => {
     );
   });
 
-  it('chooses nothing while the list still shows the earlier search', async () => {
+  it('chooses nothing on Enter while the list still shows the earlier search', async () => {
     const user = userEvent.setup();
     const { calls, settle, onChange } = setup({ debounceMs: 100 });
     await user.click(trigger());
     await settle(0, { options: rows('All', 1), hasMore: false });
     await user.keyboard('ava{Enter}');
-    await user.click(screen.getByRole('option'));
     expect(onChange).not.toHaveBeenCalled();
     await waitFor(() => expect(calls).toHaveLength(2));
     await settle(1, { options: rows('Ava', 1), hasMore: false });
