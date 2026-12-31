@@ -13,6 +13,8 @@ interface LibraryPackageRun extends UploadRun<Done | Uncertain> {
   key: string;
   companyIsCurrent: () => boolean;
   started: () => void;
+  /** A definite result ends the key. A permission or company refusal pauses it. */
+  finished: (blocked?: string[]) => void;
   /** A previous send of this same key may already be stored. */
   recovering: boolean;
 }
@@ -22,30 +24,42 @@ const KNOWN_UNAVAILABLE = new Set([
   'content_unavailable',
   'storage_unavailable',
 ]);
+const CHECK_LIBRARY = 'The earlier upload may have finished.';
 const STOPPED_RECOVERY = new Set([403, 404]);
 
+function recoveryStopped(code: string, status: number): string[] | undefined {
+  if (status === 401 || code === 'unauthenticated') {
+    return [`${CHECK_LIBRARY} Check the library after signing in.`];
+  }
+  if (code === 'company_changed') {
+    return [`${CHECK_LIBRARY} Check the library when you return to that LMS.`];
+  }
+  if (STOPPED_RECOVERY.has(status)) {
+    return [`${CHECK_LIBRARY} Check the library or ask an admin before uploading again.`];
+  }
+  return undefined;
+}
+
+const RECOVERY_COPY = new Map([
+  ['auth_unavailable', 'Your sign-in could not be checked just now. Try again in a minute.'],
+  ['storage_unavailable', 'Storage is unavailable right now. Try again in a moment.'],
+]);
+
 function showRefusal(run: LibraryPackageRun, { code, problems, limit }: NotStored, status: number) {
-  if (
-    run.recovering &&
-    (status === 401 || code === 'unauthenticated' || code === 'auth_unavailable')
-  ) {
-    teller(run).refuse([
-      'The earlier upload may have finished. Check the library after signing in.',
-    ]);
-    return;
-  }
-  if (run.recovering && STOPPED_RECOVERY.has(status)) {
-    teller(run).refuse([
-      'The earlier upload may have finished. Check the library or ask an admin before uploading again.',
-    ]);
-    return;
-  }
   const reasons = libraryRefusalTexts(code, problems, limit);
-  if (!run.recovering || (status !== 429 && !KNOWN_UNAVAILABLE.has(code))) {
+  const fileRefused = status === 413 || (status === 422 && code === 'package_refused');
+  if (!run.recovering || fileRefused) {
+    run.finished();
     teller(run).refuse(reasons);
     return;
   }
-  showUncertain(run, reasons);
+  const blocked = recoveryStopped(code, status);
+  if (blocked) {
+    run.finished(blocked);
+    teller(run).refuse(blocked);
+    return;
+  }
+  showUncertain(run, [`${CHECK_LIBRARY} ${RECOVERY_COPY.get(code) ?? reasons.join(' ')}`]);
 }
 
 function showUncertain(run: LibraryPackageRun, reasons: string[]) {
@@ -61,6 +75,7 @@ function showReadFailure(run: LibraryPackageRun, reasons: string[]) {
     showUncertain(run, reasons);
     return;
   }
+  run.finished();
   teller(run).refuse(reasons);
 }
 
@@ -73,12 +88,13 @@ function showAnswer(run: LibraryPackageRun, kind: UploadedLibraryPackage['kind']
   if (end.kind === 'answered' && end.good) {
     const item = UploadedLibraryPackage.safeParse(end.json);
     if (item.success && item.data.kind === kind) {
+      run.finished();
       show({ kind: 'done', item: item.data });
       return;
     }
   } else if (end.kind === 'answered') {
     const refusal = refusalOf(end);
-    if (end.status < 500 || KNOWN_UNAVAILABLE.has(refusal.code)) {
+    if (run.recovering || end.status < 500 || KNOWN_UNAVAILABLE.has(refusal.code)) {
       showRefusal(run, refusal, end.status);
       return;
     }
@@ -123,7 +139,7 @@ export async function runLibraryPackage(run: LibraryPackageRun): Promise<void> {
     return;
   }
   if (!look.ok) {
-    if (look.problem === 'unreadable') {
+    if (run.recovering || look.problem === 'unreadable') {
       showReadFailure(run, [lookText(look.problem)]);
     } else {
       refuse([lookText(look.problem)]);

@@ -1,117 +1,169 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { pageLms } from '../../../../_lms/page-lms';
 import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
 import { runLibraryPackage, type LibraryPackageState } from './library-package-upload';
+import {
+  CHOOSING,
+  clearSession,
+  leaveCompany,
+  previousChoice,
+  stopWork,
+  uploadSession,
+  scopeTo,
+  type Attempt,
+  type Choice,
+  type ShowState,
+  type UploadSession,
+} from './package-choices';
 
-const CHOOSING: LibraryPackageState = { stage: { kind: 'choosing' }, refused: null };
+const CANNOT_COMPARE =
+  'This file could not be compared with an earlier upload. Choose it again to check before uploading.';
 
-interface Choice {
-  file: File;
-  company: string;
-  key: string;
+function updateStage(
+  session: UploadSession,
+  run: Attempt,
+  next: LibraryPackageState,
+  show: ShowState,
+): void {
+  if (session.active !== run) {
+    return;
+  }
+  if (pageLms() !== run.company) {
+    leaveCompany(session, show);
+    return;
+  }
+  run.stage = next.stage.kind;
+  run.sent &&= run.stage !== 'done' && run.stage !== 'choosing';
+  show(next, run.company);
 }
 
-interface Attempt extends Choice {
-  controller: AbortController;
-  sent: boolean;
-  uncertain: boolean;
+function rememberSent(session: UploadSession, run: Attempt, choice: Choice): void {
+  run.sent = true;
+  session.earlier.set(run.key, choice);
 }
 
-type ActiveAttempt = RefObject<Attempt | null>;
-type ShowState = (state: LibraryPackageState, company: string | null) => void;
-
-function abandon(active: ActiveAttempt, show: ShowState): void {
-  active.current?.controller.abort();
-  active.current = null;
-  show(CHOOSING, pageLms());
+function settleSent(
+  session: UploadSession,
+  run: Attempt,
+  choice: Choice,
+  blocked?: string[],
+): void {
+  if (session.active !== run || run.controller.signal.aborted || pageLms() !== run.company) {
+    return;
+  }
+  if (blocked) {
+    session.earlier.set(run.key, { ...choice, blocked });
+  } else {
+    session.earlier.delete(run.key);
+  }
 }
 
 function startAttempt(
-  active: ActiveAttempt,
+  session: UploadSession,
   choice: Choice,
   show: ShowState,
   recovering = false,
 ): void {
-  active.current?.controller.abort();
+  stopWork(session);
   const run: Attempt = {
     ...choice,
     controller: new AbortController(),
-    // A retry already has an unresolved send, even during ZIP inspection.
     sent: recovering,
-    uncertain: false,
+    stage: 'looking',
   };
-  active.current = run;
-  const companyIsCurrent = () => pageLms() === run.company;
-  const onChange = (next: LibraryPackageState) => {
-    if (active.current !== run) {
-      return;
-    }
-    if (!companyIsCurrent()) {
-      abandon(active, show);
-      return;
-    }
-    run.uncertain = next.stage.kind === 'uncertain';
-    run.sent &&= next.stage.kind !== 'done' && next.stage.kind !== 'choosing';
-    show(next, run.company);
-  };
+  session.active = run;
   void runLibraryPackage({
     file: run.file,
     key: run.key,
     signal: run.controller.signal,
     now: Date.now,
-    onChange,
-    companyIsCurrent,
+    onChange: (next) => updateStage(session, run, next, show),
+    companyIsCurrent: () => pageLms() === run.company,
     recovering,
-    started: () => {
-      run.sent = true;
-    },
+    started: () => rememberSent(session, run, choice),
+    finished: (blocked) => settleSent(session, run, choice, blocked),
   });
 }
 
-function controls(active: ActiveAttempt, show: ShowState) {
-  const forget = () => abandon(active, show);
-  const choose = (file: File) => {
-    const company = pageLms();
-    if (company === null) {
-      forget();
-      show(
-        {
-          ...CHOOSING,
-          refused: { fileName: file.name, reasons: libraryRefusalTexts('company_changed', []) },
-        },
-        null,
-      );
-      return;
-    }
-    startAttempt(active, { file, company, key: newId() }, show);
-  };
+const choosing = (file: File, reasons: string[]): LibraryPackageState => ({
+  ...CHOOSING,
+  refused: { fileName: file.name, reasons },
+});
 
+function finishComparison(
+  session: UploadSession,
+  compare: AbortController,
+  company: string,
+  show: ShowState,
+): boolean {
+  if (compare.signal.aborted || session.comparing !== compare) {
+    return false;
+  }
+  if (pageLms() !== company) {
+    leaveCompany(session, show);
+    return false;
+  }
+  session.comparing = null;
+  return true;
+}
+
+async function chooseFile(session: UploadSession, file: File, show: ShowState): Promise<void> {
+  const company = pageLms();
+  scopeTo(session, company);
+  stopWork(session);
+  if (company === null) {
+    show(choosing(file, libraryRefusalTexts('company_changed', [])), null);
+    return;
+  }
+  const compare = new AbortController();
+  session.comparing = compare;
+  show({ stage: { kind: 'looking', fileName: file.name }, refused: null }, company);
+  const old = await previousChoice(session, file, compare.signal).catch(() => null);
+  if (!finishComparison(session, compare, company, show)) {
+    return;
+  }
+  if (old === null || old?.blocked) {
+    show(choosing(file, old?.blocked ?? [CANNOT_COMPARE]), company);
+    return;
+  }
+  startAttempt(session, { file, company, key: old?.key ?? newId() }, show, old !== undefined);
+}
+
+function controls(session: UploadSession, show: ShowState) {
+  const forget = () => {
+    clearSession(session);
+    leaveCompany(session, show);
+  };
   const retry = () => {
-    const run = active.current;
-    if (!run?.uncertain) {
+    const run = session.active;
+    if (run?.stage !== 'uncertain') {
       return;
     }
     if (pageLms() !== run.company) {
-      forget();
+      leaveCompany(session, show);
       return;
     }
-    startAttempt(active, { file: run.file, company: run.company, key: run.key }, show, true);
+    const { file, company, key } = run;
+    startAttempt(session, { file, company, key }, show, true);
   };
-
   const cancel = () => {
-    const run = active.current;
+    const run = session.active;
+    if (run?.stage === 'done') {
+      return;
+    }
     if (!run?.sent || pageLms() !== run.company) {
-      forget();
+      stopWork(session);
+      leaveCompany(session, show);
       return;
     }
     run.controller.abort();
-    run.uncertain = true;
+    run.stage = 'uncertain';
     show({ stage: { kind: 'uncertain', fileName: run.file.name }, refused: null }, run.company);
   };
-  return { choose, retry, cancel, forget };
+  return { choose: (file: File) => void chooseFile(session, file, show), retry, cancel, forget };
 }
 
 /** Library-only upload lifecycle. Mount from Add to library once that API write is available. */
@@ -120,11 +172,13 @@ export function useLibraryPackageUpload() {
     state: CHOOSING,
     company: null,
   });
-  const active = useRef<Attempt | null>(null);
-  useEffect(() => () => active.current?.controller.abort(), []);
-  const state = snapshot.company === pageLms() ? snapshot.state : CHOOSING;
+  const { current: session } = useRef(uploadSession());
+  const company = pageLms();
+  useEffect(() => scopeTo(session, company), [session, company]);
+  useEffect(() => () => clearSession(session), [session]);
+  const state = snapshot.company === company ? snapshot.state : CHOOSING;
   return {
     ...state,
-    ...controls(active, (next, company) => setSnapshot({ state: next, company })),
+    ...controls(session, (next, owner) => setSnapshot({ state: next, company: owner })),
   };
 }

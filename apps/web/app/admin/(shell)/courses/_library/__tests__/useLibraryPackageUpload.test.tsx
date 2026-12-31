@@ -1,3 +1,4 @@
+import { File as NodeFile } from 'node:buffer';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pageLms } from '../../../../../_lms/page-lms';
@@ -9,7 +10,7 @@ vi.mock('../../../../../_lms/page-lms', () => ({ pageLms: vi.fn() }));
 vi.mock('../../_package/look', () => ({ lookAt: vi.fn() }));
 vi.mock('../../_upload/put-file', () => ({ putFile: vi.fn() }));
 
-const chooseFile = (name = 'training.zip') => new File(['zip data'], name);
+const chooseFile = (name = 'training.zip') => new File(['zip data'], name, { lastModified: 123 });
 const stored = (kind: string) => ({
   kind,
   id: crypto.randomUUID(),
@@ -29,6 +30,7 @@ const keyOf = (index = 0) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal('File', NodeFile);
   vi.mocked(pageLms).mockReturnValue('pine');
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind: 'scorm' });
 });
@@ -49,6 +51,9 @@ it('sends a valid upload key on plain HTTP without randomUUID', async () => {
 it.each([
   [429, 'too_many_requests'],
   [500, 'storage_unavailable'],
+  [408, 'unexpected'],
+  [400, 'validation_failed'],
+  [503, 'auth_unavailable'],
 ] as const)(
   'retains the original uncertain key after a temporary %s refusal',
   async (status, code) => {
@@ -60,7 +65,10 @@ it.each([
     await act(async () => result.current.choose(chooseFile()));
     expect(putFile).toHaveBeenCalledOnce();
     await act(async () => result.current.retry());
-    expect(result.current.refused?.reasons).toEqual([expect.any(String)]);
+    expect(result.current.refused?.reasons).toEqual([
+      expect.stringContaining('The earlier upload may have finished.'),
+    ]);
+    expect(result.current.refused?.reasons.join(' ')).not.toContain('nothing was added');
     expect(result.current.stage.kind).toBe('uncertain');
     expect(putFile).toHaveBeenCalledTimes(2);
     await act(async () => result.current.retry());
@@ -71,25 +79,21 @@ it.each([
   },
 );
 
-it.each([
-  [401, 'unauthenticated'],
-  [500, 'auth_unavailable'],
-] as const)(
-  'requires checking the library after a %s recovery authentication refusal',
-  async (status, code) => {
-    vi.mocked(putFile)
-      .mockResolvedValueOnce({ kind: 'lost' })
-      .mockResolvedValueOnce(answer(status, { error: { code, requestId: null } }))
-      .mockResolvedValueOnce(answer(200, stored('scorm')));
-    const { result } = renderHook(useLibraryPackageUpload);
-    await act(async () => result.current.choose(chooseFile()));
-    await act(async () => result.current.retry());
-    expect(result.current.stage.kind).toBe('choosing');
-    expect(result.current.refused?.reasons).toEqual([expect.stringContaining('Check the library')]);
-    await act(async () => result.current.retry());
-    expect(putFile).toHaveBeenCalledTimes(2);
-  },
-);
+it('requires checking the library after signing in again', async () => {
+  vi.mocked(putFile)
+    .mockResolvedValueOnce({ kind: 'lost' })
+    .mockResolvedValueOnce(answer(401, { error: { code: 'unauthenticated', requestId: null } }))
+    .mockResolvedValueOnce(answer(200, stored('scorm')));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  await act(async () => result.current.retry());
+  expect(result.current.stage.kind).toBe('choosing');
+  expect(result.current.refused?.reasons).toEqual([expect.stringContaining('Check the library')]);
+  await act(async () => result.current.retry());
+  await act(async () => result.current.choose(chooseFile()));
+  expect(putFile).toHaveBeenCalledTimes(2);
+  expect(result.current.refused?.reasons).toEqual([expect.stringContaining('Check the library')]);
+});
 
 it.each([
   [403, 'forbidden', 'You can no longer add to this library.'],
@@ -385,4 +389,188 @@ it('cancels retry inspection without forgetting the unresolved upload', async ()
   expect(putFile).toHaveBeenCalledTimes(2);
   expect(keyOf(1)).toBe(keyOf());
   expect(result.current.stage.kind).toBe('done');
+});
+
+it('reuses the unresolved key when a new File has the same bytes', async () => {
+  vi.mocked(putFile)
+    .mockResolvedValueOnce({ kind: 'lost' })
+    .mockResolvedValue(answer(200, stored('scorm')));
+  const { result } = renderHook(useLibraryPackageUpload);
+  const first = chooseFile();
+  const reselected = chooseFile();
+  await act(async () => result.current.choose(first));
+  await act(async () => result.current.choose(reselected));
+  expect(request(1)?.bytes).toBe(reselected);
+  expect(keyOf(1)).toBe(keyOf());
+  expect(result.current.stage.kind).toBe('done');
+});
+
+it('protects earlier unresolved files across later selections and compares their bytes', async () => {
+  vi.mocked(putFile).mockResolvedValue({ kind: 'lost' });
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  const separate = new File(['not zip!'], 'training.zip', { lastModified: 123 });
+  await act(async () => result.current.choose(separate));
+  await act(async () => result.current.choose(chooseFile()));
+  expect(keyOf(1)).not.toBe(keyOf());
+  expect(keyOf(2)).toBe(keyOf());
+});
+
+it('does not put a file while an earlier byte match cannot be read', async () => {
+  vi.mocked(putFile).mockResolvedValue({ kind: 'lost' });
+  const { result } = renderHook(useLibraryPackageUpload);
+  const first = chooseFile();
+  await act(async () => result.current.choose(first));
+  const slice = vi.spyOn(first, 'slice').mockImplementation(() => {
+    throw new Error('the older file is unavailable');
+  });
+  await act(async () => result.current.choose(chooseFile()));
+  expect(putFile).toHaveBeenCalledOnce();
+  expect(result.current.refused?.reasons).toEqual([
+    expect.stringContaining('could not be compared'),
+  ]);
+  slice.mockRestore();
+  await act(async () => result.current.choose(chooseFile()));
+  expect(keyOf(1)).toBe(keyOf());
+});
+
+it('does not turn a successful upload into an uncertain one when canceled', async () => {
+  const item = stored('scorm');
+  vi.mocked(putFile).mockResolvedValue(answer(200, item));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  await act(async () => result.current.cancel());
+  expect(result.current.stage).toEqual({ kind: 'done', item });
+  await act(async () => result.current.choose(chooseFile()));
+  expect(keyOf(1)).not.toBe(keyOf());
+});
+
+it('does not accept the other package kind as a completed upload', async () => {
+  vi.mocked(putFile)
+    .mockResolvedValueOnce(answer(200, stored('cmi5')))
+    .mockResolvedValue(answer(200, stored('scorm')));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  expect(result.current.stage.kind).toBe('uncertain');
+  await act(async () => result.current.retry());
+  expect(keyOf(1)).toBe(keyOf());
+  expect(result.current.stage.kind).toBe('done');
+});
+
+function delayedComparison(file: File) {
+  const bytes = file.slice();
+  let finish: () => void = () => undefined;
+  const read = vi.spyOn(bytes, 'arrayBuffer').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(new TextEncoder().encode('zip data').buffer);
+      }),
+  );
+  vi.spyOn(file, 'slice').mockReturnValue(bytes);
+  return { finish: () => finish(), read };
+}
+
+it('does not send an old selection after a company change during byte comparison', async () => {
+  vi.mocked(putFile).mockResolvedValue({ kind: 'lost' });
+  const { result, rerender } = renderHook(useLibraryPackageUpload);
+  const old = chooseFile();
+  await act(async () => result.current.choose(old));
+  const { finish, read } = delayedComparison(old);
+  act(() => result.current.choose(chooseFile()));
+  await waitFor(() => expect(read).toHaveBeenCalledOnce());
+  vi.mocked(pageLms).mockReturnValue('oak');
+  rerender();
+  await act(async () => finish());
+
+  expect(putFile).toHaveBeenCalledOnce();
+  expect(result.current.stage.kind).toBe('choosing');
+  await act(async () => result.current.choose(chooseFile()));
+  expect(keyOf(1)).not.toBe(keyOf());
+});
+
+it.each([answer(413, null), answer(422, { error: { code: 'package_refused', requestId: null } })])(
+  'lets a definitive file refusal or explicit forget end an unresolved key (%j)',
+  async (refused) => {
+    vi.mocked(putFile)
+      .mockResolvedValueOnce({ kind: 'lost' })
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValue({ kind: 'lost' });
+    const { result } = renderHook(useLibraryPackageUpload);
+    await act(async () => result.current.choose(chooseFile()));
+    await act(async () => result.current.retry());
+    expect(result.current.stage.kind).toBe('choosing');
+    await act(async () => result.current.choose(chooseFile()));
+    expect(keyOf(2)).not.toBe(keyOf());
+    act(() => result.current.forget());
+    await act(async () => result.current.choose(chooseFile()));
+    expect(keyOf(3)).not.toBe(keyOf(2));
+  },
+);
+
+it('does not retry blindly across a company refusal', async () => {
+  vi.mocked(putFile)
+    .mockResolvedValueOnce({ kind: 'lost' })
+    .mockResolvedValueOnce(answer(409, { error: { code: 'company_changed', requestId: null } }));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  await act(async () => result.current.retry());
+  expect(result.current.refused?.reasons).toEqual([expect.stringContaining('may have finished')]);
+  expect(result.current.refused?.reasons).not.toEqual([
+    expect.stringContaining('Nothing was changed'),
+  ]);
+  await act(async () => result.current.choose(chooseFile()));
+  expect(putFile).toHaveBeenCalledTimes(2);
+});
+
+it.each(['cancel', 'unmount', 'select another'] as const)(
+  'ignores delayed matching after %s',
+  async (stop) => {
+    vi.mocked(putFile).mockResolvedValue({ kind: 'lost' });
+    const { result, unmount } = renderHook(useLibraryPackageUpload);
+    const old = chooseFile();
+    await act(async () => result.current.choose(old));
+    const { finish, read } = delayedComparison(old);
+    act(() => result.current.choose(chooseFile()));
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+
+    const other = chooseFile('other.zip');
+    if (stop === 'select another') {
+      await act(async () => result.current.choose(other));
+    } else if (stop === 'unmount') {
+      unmount();
+    } else {
+      act(() => result.current.cancel());
+      expect(result.current.stage.kind).toBe('choosing');
+    }
+    await act(async () => finish());
+    expect(putFile).toHaveBeenCalledTimes(stop === 'select another' ? 2 : 1);
+    if (stop === 'select another') {
+      expect(request(1)?.bytes).toBe(other);
+    }
+    if (stop === 'cancel') {
+      await act(async () => result.current.choose(old));
+      expect(putFile).toHaveBeenCalledTimes(2);
+      expect(keyOf(1)).toBe(keyOf());
+    }
+  },
+);
+
+it('keeps the key when an active send is replaced by the same bytes', async () => {
+  const item = stored('scorm');
+  vi.mocked(putFile)
+    .mockImplementationOnce(
+      (_spec, _changed, signal) =>
+        new Promise((resolve) => {
+          signal.addEventListener('abort', () => resolve({ kind: 'lost' }), { once: true });
+        }),
+    )
+    .mockResolvedValueOnce(answer(200, item));
+  const { result } = renderHook(useLibraryPackageUpload);
+  await act(async () => result.current.choose(chooseFile()));
+  expect(putFile).toHaveBeenCalledOnce();
+  await act(async () => result.current.choose(chooseFile()));
+  await waitFor(() => expect(putFile).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(putFile).mock.calls[0]?.[2].aborted).toBe(true);
+  expect(keyOf(1)).toBe(keyOf());
+  expect(result.current.stage).toEqual({ kind: 'done', item });
 });
