@@ -9,6 +9,7 @@ import {
   Person,
   PersonChangesBody,
   PersonParams,
+  PersonReadQuery,
   type Role,
 } from '@open-lms/contracts';
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
@@ -77,10 +78,12 @@ function registerReading(api: Api, db: () => Database): void {
     path: PERSON_PATH,
     access: READ_PEOPLE,
     params: PersonParams,
+    query: PersonReadQuery,
     response: Person,
     mcp: personTool,
-    handler: async ({ principal, scope, params }) => {
-      const person = await findPerson(db(), scope, params.id);
+    handler: async ({ principal, scope, params, query }) => {
+      const review = query.roleReview === 'true' && principal.permissions.includes('roles.manage');
+      const person = await findPerson(db(), scope, params.id, review);
       if (!person) {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }

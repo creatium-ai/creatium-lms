@@ -8,6 +8,7 @@ import type {
   MailSettings,
   Permission,
   Person,
+  PersonRole,
   RemindersBody,
 } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
@@ -25,7 +26,7 @@ import { treeNow } from './org-tree.ts';
 import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
 import { saveOwnValues, withoutOwnValues } from './own-values.ts';
 import { newAdmin, seedPeople } from './people-data.ts';
-import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
+import { readChanges, readId, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
 import {
   letManage,
@@ -47,6 +48,7 @@ import {
   type Outcome,
   type Refusal,
   type Scene,
+  BY_HAND,
 } from './people-rules.ts';
 import {
   BROKEN_REQUEST_ID,
@@ -181,11 +183,33 @@ export const personaFailure = ({ status, code }: MockFailure): Answer => ({
   status,
   body: { error: { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID } },
 });
+function shownRole(held: PersonRole, review: boolean): PersonRole {
+  const { role, sources } = held;
+  if (!review || role === 'admin' || role === 'it_admin' || !sources.includes(BY_HAND)) {
+    return { role, sources };
+  }
+  held.manualGrant ??= crypto.randomUUID();
+  return { role, sources, manualGrant: held.manualGrant };
+}
+
 // Only someone still waiting to sign in holds an invite, whatever is kept about an earlier one.
-const shown = (person: Person): Person =>
-  person.status === 'invited' ? person : { ...person, invite: null };
-const answerOf = (outcome: Outcome, status = 200): Answer =>
-  outcome.ok ? { status, body: shown(outcome.person) } : failure(REFUSAL_CODES[outcome.refused]);
+const shown = (person: Person, review = false): Person => ({
+  ...person,
+  invite: person.status === 'invited' ? person.invite : null,
+  roles: person.roles.map((held) => shownRole(held, review)),
+});
+
+const roleChanged = () =>
+  failure('conflict', [{ path: 'query.grant', message: 'This role was given again' }]);
+
+function answerOf(outcome: Outcome<'role_changed'>, status = 200): Answer {
+  if (outcome.ok) {
+    return { status, body: shown(outcome.person) };
+  }
+  return outcome.refused === 'role_changed'
+    ? roleChanged()
+    : failure(REFUSAL_CODES[outcome.refused]);
+}
 const sceneOf = (call: Call, permission: Permission): Scene => ({
   people: call.state.people,
   actorId: call.actorId,
@@ -201,7 +225,7 @@ async function list(call: Call): Promise<Answer> {
   if (call.state.slow && call.state.slow.q === filter.value.q) {
     await wait(call.state.slow.ms);
   }
-  const people = call.state.nobodyListed ? [] : call.state.people.map(shown);
+  const people = call.state.nobodyListed ? [] : call.state.people.map((person) => shown(person));
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
   const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
@@ -240,6 +264,23 @@ const READ: Permission = 'people.read';
 const MANAGE_ROLES: Permission = 'roles.manage';
 const ONE = String.raw`\/people\/([^/]+)`;
 
+function roleChange(
+  call: Call,
+  id: string,
+  role: Parameters<typeof giveRole>[2],
+  method: string,
+): Answer {
+  const scene = sceneOf(call, MANAGE_ROLES);
+  if (method === 'PUT') {
+    return answerOf(giveRole(scene, id, role));
+  }
+  const grant = call.query.get('grant');
+  if (grant !== null && !readId(grant).ok) {
+    return failure('validation_failed', [{ path: 'query.grant', message: 'Invalid grant' }]);
+  }
+  return answerOf(removeRole(scene, id, role, grant?.toLowerCase()));
+}
+
 const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/people$/, access: READ, overUnits: true, run: list },
   {
@@ -265,7 +306,11 @@ const ROUTES: Route[] = [
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
         const ownFields = ownValuesOf(call, id);
-        return { status: 200, body: { ...shown(person), learning, teams, ...ownFields } };
+        const actor = call.state.people.find(({ id: userId }) => userId === call.actorId);
+        const roles = actor?.roles.map(({ role }) => role) ?? [];
+        const review =
+          call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
+        return { status: 200, body: { ...shown(person, review), learning, teams, ...ownFields } };
       }),
   },
   {
@@ -301,10 +346,7 @@ const ROUTES: Route[] = [
     access: MANAGE_ROLES,
     run: (call, parts) =>
       withId(parts, (id) =>
-        withBody(readRole(parts[1] ?? ''), (role) => {
-          const act = method === 'PUT' ? giveRole : removeRole;
-          return answerOf(act(sceneOf(call, MANAGE_ROLES), id, role));
-        }),
+        withBody(readRole(parts[1] ?? ''), (role) => roleChange(call, id, role, method)),
       ),
   })),
   ...GROUP_ROUTES,
