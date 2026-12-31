@@ -255,6 +255,17 @@ describe('the document of the real app', () => {
     ]);
   });
 
+  it('describes reviewed Admin grant removal as one authorized operation', () => {
+    const { requestBody, responses } = paths['/people/{id}/roles/remove-admin'].post;
+    expect(requestBody.required).toBe(true);
+    expect(JSON.stringify(requestBody)).toContain('adminGrantReview');
+    expect(responses['403']['x-error-codes']).toContain('forbidden');
+    expect(responses['409']['x-error-codes']).toContain('conflict');
+    expect(paths['/people/{id}/roles/{role}'].delete.parameters).toContainEqual(
+      expect.objectContaining({ name: 'grant', in: 'query', required: false }),
+    );
+  });
+
   it('is valid OpenAPI 3.1', async () => {
     const result = await new Validator().validate(JSON.parse(JSON.stringify(document)));
 

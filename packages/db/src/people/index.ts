@@ -5,6 +5,7 @@ export { changeOwnSignIn, noteTwoStepOn, recordFirstPassword } from './own-sign-
 export { readOwnSignInLetter, type OwnSignInLetter } from './sign-in-letter.js';
 export { findPerson, listPeople, signInIdOf } from './read.js';
 export { giveRole, removeRole } from './roles.js';
+export { removeReviewedRoles } from './reviewed-roles.js';
 export { recordRoleExport, roleAssignmentsForExport } from './role-export.js';
 export { rolesOverUnits, type RoleOverUnits } from './roles-over-units.js';
 export { listUnitRolesOf, type UnitRoleOfPerson, type UnitRolesOfPerson } from './unit-roles.js';

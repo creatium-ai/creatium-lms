@@ -2,11 +2,12 @@
 
 import { MAX_SURVEY_QUESTIONS } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, PlusIcon, Switch } from '@open-lms/maker-ui';
-import { useEffect, useRef, type FormEvent, type JSX } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
-import { FEEDBACK_COPY as C } from './copy';
+import { FEEDBACK_COPY as C, REVIEW_COPY } from './copy';
 import { dropsWaiting } from './draft';
 import { QuestionFields } from './QuestionFields';
+import { SavedSettingsReview } from './SavedSettingsReview';
 import * as S from './styles';
 import type { Feedback } from './useFeedback';
 
@@ -65,18 +66,57 @@ const Refused = ({ said }: Pick<Feedback, 'said'>): JSX.Element | null =>
     </Notice>
   ) : null;
 
-/** What is asked, all of it in one form with one button. */
-export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
-  const { draft, saving, isChanged, said } = feedback;
+function focusWrong(wrong: string | null): void {
+  if (wrong !== null) {
+    document.getElementById(wrong)?.focus();
+  }
+}
+
+function useSubmission(feedback: Feedback) {
+  const { saving, review } = feedback;
   const keepFocus = useFocusKept(saving);
+  const [open, setOpen] = useState(false);
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (saving) {
+      return;
+    }
     keepFocus();
-    const wrong = saving ? null : await feedback.save();
-    if (wrong !== null) {
-      document.getElementById(wrong)?.focus();
+    if (review === null) {
+      await feedback.readReview();
+    } else if (review) {
+      setOpen(true);
+    } else {
+      focusWrong(await feedback.save());
     }
   };
+  const replace = async () => {
+    const wrong = await feedback.replace();
+    setOpen(false);
+    focusWrong(wrong);
+  };
+  return { submit, open, close: () => setOpen(false), replace };
+}
+
+function SaveFeedback({ review, saving, isChanged, said }: Feedback): JSX.Element {
+  const label = review ? REVIEW_COPY.review : C.save;
+  return (
+    <S.Row>
+      <Button type="submit" loading={saving}>
+        {review === null ? REVIEW_COPY.check : label}
+      </Button>
+      <S.Said role="status">
+        {!isChanged && said?.kind === 'saved' ? 'Saved.' : null}
+        {!isChanged && said?.kind === 'matched' ? REVIEW_COPY.matched : null}
+      </S.Said>
+    </S.Row>
+  );
+}
+
+/** What is asked, all of it in one form with one button. */
+export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
+  const { draft, saving, isChanged, said, review } = feedback;
+  const { submit, open, close, replace } = useSubmission(feedback);
   return (
     <S.Card title={C.questions}>
       <form noValidate onSubmit={(event) => void submit(event)}>
@@ -89,16 +129,22 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
             onChange={(enabled) => feedback.set({ enabled })}
           />
           {draft.enabled ? <Questions feedback={feedback} /> : null}
-          {dropsWaiting(draft, feedback.survey) ? <S.Hint>{C.dropsWaiting}</S.Hint> : null}
+          {dropsWaiting(draft, review ?? feedback.survey) ? (
+            <S.Hint>{C.dropsWaiting}</S.Hint>
+          ) : null}
           <Refused said={said} />
-          <S.Row>
-            <Button type="submit" loading={saving}>
-              {C.save}
-            </Button>
-            <S.Said role="status">{said?.kind === 'saved' && !isChanged ? 'Saved.' : ''}</S.Said>
-          </S.Row>
+          <SaveFeedback {...feedback} />
         </S.Stack>
       </form>
+      {review ? (
+        <SavedSettingsReview
+          survey={review}
+          open={open}
+          saving={saving}
+          onClose={close}
+          onReplace={() => void replace()}
+        />
+      ) : null}
       {isChanged ? <LeaveUnsaved isSaving={saving} leave={() => undefined} /> : null}
     </S.Card>
   );

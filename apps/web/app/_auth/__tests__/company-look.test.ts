@@ -21,7 +21,7 @@ const root = document.documentElement;
 const find = (selector: string) => document.querySelector(selector);
 
 /** Opens a page of Keycloak's: its script first, as in the head, then the rest of the page. */
-async function open(address: string, install = '') {
+async function open(address: string, install = '', web: string | null = WEB) {
   root.removeAttribute('class');
   root.removeAttribute('style');
   window.history.replaceState(null, '', address);
@@ -30,7 +30,7 @@ async function open(address: string, install = '') {
     <div id="kc-header-wrapper"><div><b><img src="own.png" alt="Example LMS"></b>
       <p>Welcome back</p><p>Courses, people and results in one place</p></div></div>
     <div id="lms-icon" hidden data-icon="${install}"></div>
-    <div id="lms-web" hidden data-url="${WEB}" data-name="Example LMS"></div>`;
+    ${web === null ? '' : `<div id="lms-web" hidden data-url="${web}" data-name="Example LMS"></div>`}`;
   const ready: (() => Promise<void>)[] = [];
   const listen = vi
     .spyOn(document, 'addEventListener')
@@ -62,6 +62,8 @@ afterEach(() => {
 it('shows the company on the first page and on every step after it', async () => {
   for (const address of [`${FIRST}?lms_company=north-1`, NEXT, NEXT]) {
     expect(await open(address)).toBe(true);
+    // The later steps have it from the first.
+    expect(send).toHaveBeenCalledTimes(1);
     expect(String(send.mock.lastCall?.[0])).toBe(`${WEB}/learner-api/companies/north-1/look`);
     const logo = find('#kc-header-wrapper b > img');
     expect(logo?.getAttribute('src')).toBe(WEB + LOOK.logo);
@@ -74,6 +76,44 @@ it('shows the company on the first page and on every step after it', async () =>
     expect(root.style.getPropertyValue('--lms-teal')).toBe('#C8102E');
     expect(root.style.getPropertyValue('--lms-photo')).toBe(`url("${WEB}${LOOK.photo}")`);
   }
+});
+
+/** What a page shows that is a step of nobody's sign-in at the LMS, such as Keycloak's sign-out. */
+it('leaves a page alone that does not say where the LMS is', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  await open(NEXT, '', null);
+  expect(isOwnLook()).toBe(true);
+  expect(root.className).toBe('');
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['of another company', { company: 'south-1', web: WEB, look: { ...LOOK, name: 'South' } }],
+  ['of another LMS', { company: 'north-1', web: 'https://old.example.org', look: LOOK }],
+  ['that is not whole', { company: 'north-1', web: WEB }],
+])('asks again instead of using a kept look %s', async (_, seen) => {
+  await open(`${FIRST}?lms_company=north-1`);
+  sessionStorage.setItem('lms_company_look', JSON.stringify(seen));
+  await open(NEXT);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(find('#kc-header-wrapper b > span')?.textContent).toBe(LOOK.name);
+});
+
+it('shows the page when a kept photo has an address that makes no sense', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  const look = { ...LOOK, photo: 'https://' };
+  sessionStorage.setItem(
+    'lms_company_look',
+    JSON.stringify({ company: 'north-1', web: WEB, look }),
+  );
+  expect(await open(NEXT)).toBe(true);
+});
+
+it('asks again for a new sign-in in the same tab', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  send.mockResolvedValue(Response.json({ ...LOOK, name: 'North College' }));
+  await open(`${FIRST}?lms_company=north-1`);
+  expect(find('#kc-header-wrapper b > span')?.textContent).toBe('North College');
 });
 
 it('writes the name alone for a company without a logo, colors or photo', async () => {
