@@ -43,12 +43,16 @@ export const stateOfDraft = (draft: Draft): Exclude<CourseState, 'published'> =>
 /** Why the course cannot be published yet, if it cannot. */
 const MISSING = { no_content: C.needsContent, needs_length: C.needsLength, ready: null } as const;
 
+function whyNotYet(draft: Draft): string | null {
+  const state = stateOfDraft(draft);
+  return state === 'no_content' && !isWithoutLessons(draft) ? NOTHING_SHOWN : MISSING[state];
+}
+
 /** The last step: the course as learners will see it. */
 export function PreviewStep(props: PreviewStepProps): JSX.Element {
   const { values, picture, reading, draft, failed, go, isLive } = props;
   const isEmpty = isWithoutLessons(draft);
-  const state = stateOfDraft(draft);
-  const reason = state === 'no_content' && !isEmpty ? NOTHING_SHOWN : MISSING[state];
+  const reason = whyNotYet(draft);
   const statusInAlert = isLive && failed !== null;
   return (
     <>
