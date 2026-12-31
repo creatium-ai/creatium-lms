@@ -3,6 +3,7 @@ import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
+import { loadCertificateCard } from '../_certificates/load';
 import { loadAssistants } from '../_course/assistants';
 import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
@@ -63,6 +64,18 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+/** What the page shows besides the course itself and its lessons. */
+async function loadParts(course: Course, abilities: Abilities, query: AddressParams) {
+  const [[assigned, learners], address, tools, assistants, certificates] = await Promise.all([
+    loadPeople(course.id, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    abilities.manageCourses ? loadCertificateCard(course) : null,
+  ]);
+  return { assigned, learners, address, tools, assistants, certificates };
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
@@ -72,32 +85,24 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants, coming] =
-    await Promise.all([
-      loadPeople(view.course.id, abilities, query ?? {}),
-      loadModules(view.course),
-      loadNumbers(course, abilities),
-      loadMayRead(view.course, me.permissions),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      isPictureComing(course),
-    ]);
+  const [parts, content, numbers, mayRead, coming] = await Promise.all([
+    loadParts(course, abilities, query ?? {}),
+    loadModules(course),
+    loadNumbers(course, abilities),
+    loadMayRead(course, me.permissions),
+    isPictureComing(course),
+  ]);
   return (
     <>
       <CourseScreen
         {...shared}
         // Deleted between the reads: the course itself was asked for first.
-        view={assigned?.kind === 'missing' ? assigned : view}
-        assigned={assigned}
-        learners={learners}
+        view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
+        {...parts}
         content={content}
         {...numbers}
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}
-        address={address}
-        tools={tools}
-        assistants={assistants}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
     </>

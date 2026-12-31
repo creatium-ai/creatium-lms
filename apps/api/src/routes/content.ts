@@ -23,6 +23,8 @@ import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
+import { registerCertificateDownloadRoutes } from './certificate-download.js';
+import { registerCourseCertificateRoutes } from './course-certificates.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
@@ -52,6 +54,12 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathAssignmentRoutes(api, db);
   registerMyPathRoutes(api, db);
   registerPathReportRoutes(api, db);
+}
+
+/** Whether a course gives a certificate, and the learner's own ones. */
+function registerCertificates(api: Api, db: () => Database): void {
+  registerCourseCertificateRoutes(api, db);
+  registerCertificateDownloadRoutes(api, db);
 }
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -93,4 +101,5 @@ export function registerContentRoutes(
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);
+  registerCertificates(api, db);
 }

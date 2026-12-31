@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { openCertificateTestDb } from '../../__tests__/certificate-preview.js';
+import { openTestDb } from '../../__tests__/test-db.js';
 import { seedEnrolment, stored, type SeededEnrolment } from '../../__tests__/course-seeds.js';
 import {
   seedOrganisation,
@@ -26,7 +26,7 @@ const day = '2024-01-31';
 const at = new Date(day + 'T23:00:00.000Z');
 
 beforeAll(async () => {
-  t = await openCertificateTestDb();
+  t = await openTestDb();
   // Force a genuine database failure in one course, without mocking the completion writer.
   await t.db.execute(
     sql`alter table course_certificates add constraint test_failure check (course <> 'Blocked award')`,

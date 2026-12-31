@@ -1,10 +1,10 @@
-// Keep out of the schema barrel until the provisional SQL has its migration slot.
 import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
   date,
   foreignKey,
+  index,
   integer,
   pgTable,
   text,
@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { courses, enrolments } from './courses.js';
 
+/** Whether a course gives a certificate, and for how long. No row: it gives none. */
 export const courseCertificateSettings = pgTable(
   'course_certificate_settings',
   {
@@ -32,6 +33,7 @@ export const courseCertificateSettings = pgTable(
   ],
 );
 
+/** One award for one completion. A trigger writes it with the completion itself. */
 export const courseCertificates = pgTable(
   'course_certificates',
   {
@@ -49,6 +51,7 @@ export const courseCertificates = pgTable(
     shared: boolean('shared').notNull().default(false),
   },
   (t) => [
+    index('certificate_of_company').on(t.organisationId, t.completedOn),
     foreignKey({
       name: 'certificate_enrolment',
       columns: [t.enrolmentId, t.organisationId],
@@ -68,7 +71,7 @@ export const courseCertificates = pgTable(
     ),
     check(
       'certificate_safe_recipient',
-      sql`${t.recipient} is not distinct from public.certificate_name(${t.recipient})`,
+      sql`${t.recipient} is not distinct from public.course_certificate_name(${t.recipient})`,
     ),
   ],
 );

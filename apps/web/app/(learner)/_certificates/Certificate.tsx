@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { readable } from '../../_brand/color';
 import { CertificateFace, type CertificateBrand } from '../../_certificates/CertificateFace';
 import styles from './certificate.module.css';
+import { DownloadCertificate } from './DownloadCertificate';
 
 const Page = styled('div')(({ theme }) => ({
   minWidth: 0,
@@ -27,6 +28,8 @@ const Footer = styled('div')(({ theme }) => ({
 const labels = { valid: 'Valid', expired: 'Expired', withdrawn: 'Withdrawn' };
 
 export interface CertificateView {
+  /** With it the learner can save the file the server made. */
+  certificateId?: string;
   award: CertificateDetails;
   brand?: CertificateBrand;
 }
@@ -44,6 +47,16 @@ function Award({ award, brand }: CertificateView) {
   );
 }
 
+function Save({ certificateId }: Pick<CertificateView, 'certificateId'>) {
+  return certificateId ? (
+    <DownloadCertificate certificateId={certificateId} />
+  ) : (
+    <Button type="button" onClick={() => window.print()}>
+      Print or save as PDF
+    </Button>
+  );
+}
+
 /** The caller must provide only the signed-in learner’s own issued award. */
 export function Certificate(props: CertificateView): JSX.Element {
   const { status } = props.award;
@@ -58,11 +71,7 @@ export function Certificate(props: CertificateView): JSX.Element {
               {labels[status]}
             </Lozenge>
           </div>
-          {valid ? (
-            <Button type="button" onClick={() => window.print()}>
-              Print or save as PDF
-            </Button>
-          ) : null}
+          {valid ? <Save certificateId={props.certificateId} /> : null}
         </Footer>
       </div>
     </Page>

@@ -4,7 +4,7 @@ import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/make
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
-import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
+import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { LocalDate } from '../_courses/LocalDate';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
@@ -15,7 +15,6 @@ import { completedOn } from '../_courses/completed-on';
 interface AfterItemProps {
   outline: MyOutline;
   place: Place;
-  certificate?: CertificateView;
 }
 
 const allDone = (outline: MyOutline): boolean => {
@@ -113,13 +112,14 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
 }
 
 /** What the item came to, and where to go once there is no next one to open. */
-export function AfterItem({ outline, place, certificate }: AfterItemProps): JSX.Element {
+export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   const { item, next } = place;
+  const { earns } = useCalls();
   const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <CompletionNotice outline={outline} place={place} />
-      {certificate && allDone(outline) ? <CertificateButton {...certificate} /> : null}
+      {earns && allDone(outline) ? <EarnedCertificate courseId={outline.courseId} /> : null}
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

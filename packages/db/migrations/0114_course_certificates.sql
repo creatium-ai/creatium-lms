@@ -1,40 +1,6 @@
--- Provisional schema for local tests. No numbered migration or journal entry yet.
-CREATE TABLE public.course_certificate_settings (
-  course_id uuid PRIMARY KEY,
-  organisation_id uuid NOT NULL,
-  enabled boolean NOT NULL DEFAULT false,
-  valid_for_months integer,
-  CONSTRAINT certificate_term CHECK (valid_for_months BETWEEN 1 AND 120),
-  CONSTRAINT certificate_settings_course FOREIGN KEY (course_id, organisation_id)
-    REFERENCES public.courses (id, organisation_id) ON DELETE CASCADE
-);
---> statement-breakpoint
-CREATE TABLE public.course_certificates (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organisation_id uuid NOT NULL,
-  enrolment_id uuid NOT NULL,
-  completed_at timestamptz NOT NULL,
-  completed_on date NOT NULL,
-  expires_on date,
-  company text NOT NULL,
-  course text NOT NULL,
-  recipient text,
-  issued_at timestamptz,
-  withdrawn_at timestamptz,
-  shared boolean NOT NULL DEFAULT false,
-  CONSTRAINT certificate_enrolment FOREIGN KEY (enrolment_id, organisation_id)
-    REFERENCES public.enrolments (id, organisation_id) ON DELETE CASCADE,
-  CONSTRAINT certificate_expiration CHECK (expires_on IS NULL OR expires_on > completed_on),
-  CONSTRAINT certificate_recipient CHECK ((recipient IS NULL) = (issued_at IS NULL)),
-  CONSTRAINT certificate_private_pending CHECK (NOT shared OR (issued_at IS NOT NULL AND withdrawn_at IS NULL))
-);
---> statement-breakpoint
--- An undone manual mark may later be entered again for the very same day.
-CREATE UNIQUE INDEX certificate_completion ON public.course_certificates (enrolment_id, completed_at)
-  WHERE withdrawn_at IS NULL;
---> statement-breakpoint
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 -- A pending row preserves the earned day and term. Never fall back to an email address.
-CREATE FUNCTION public.certificate_name(raw_name text) RETURNS text
+CREATE FUNCTION public.course_certificate_name(raw_name text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT AS $$
   SELECT CASE WHEN char_length(btrim(raw_name)) BETWEEN 1 AND 200
     AND normalize(raw_name, NFKC) NOT LIKE '%@%'
@@ -43,12 +9,40 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
     THEN btrim(raw_name) END
 $$;
 --> statement-breakpoint
-ALTER TABLE public.course_certificates ADD CONSTRAINT certificate_safe_recipient
-  CHECK (recipient IS NOT DISTINCT FROM public.certificate_name(recipient));
+CREATE TABLE "course_certificate_settings" (
+	"course_id" uuid PRIMARY KEY NOT NULL,
+	"organisation_id" uuid NOT NULL,
+	"enabled" boolean DEFAULT false NOT NULL,
+	"valid_for_months" integer,
+	CONSTRAINT "certificate_term" CHECK ("course_certificate_settings"."valid_for_months" between 1 and 120)
+);
 --> statement-breakpoint
+CREATE TABLE "course_certificates" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"organisation_id" uuid NOT NULL,
+	"enrolment_id" uuid NOT NULL,
+	"completed_at" timestamp with time zone NOT NULL,
+	"completed_on" date NOT NULL,
+	"expires_on" date,
+	"company" text NOT NULL,
+	"course" text NOT NULL,
+	"recipient" text,
+	"issued_at" timestamp with time zone,
+	"withdrawn_at" timestamp with time zone,
+	"shared" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "certificate_expiration" CHECK ("course_certificates"."expires_on" is null or "course_certificates"."expires_on" > "course_certificates"."completed_on"),
+	CONSTRAINT "certificate_recipient" CHECK (("course_certificates"."recipient" is null) = ("course_certificates"."issued_at" is null)),
+	CONSTRAINT "certificate_private_pending" CHECK (not "course_certificates"."shared" or ("course_certificates"."issued_at" is not null and "course_certificates"."withdrawn_at" is null)),
+	CONSTRAINT "certificate_safe_recipient" CHECK ("course_certificates"."recipient" is not distinct from public.course_certificate_name("course_certificates"."recipient"))
+);
+--> statement-breakpoint
+ALTER TABLE "course_certificate_settings" ADD CONSTRAINT "certificate_settings_course" FOREIGN KEY ("course_id","organisation_id") REFERENCES "public"."courses"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "course_certificates" ADD CONSTRAINT "certificate_enrolment" FOREIGN KEY ("enrolment_id","organisation_id") REFERENCES "public"."enrolments"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "certificate_of_company" ON "course_certificates" USING btree ("organisation_id","completed_on");--> statement-breakpoint
+CREATE UNIQUE INDEX "certificate_completion" ON "course_certificates" USING btree ("enrolment_id","completed_at") WHERE "course_certificates"."withdrawn_at" is null;--> statement-breakpoint
 -- All completion writers finish the enrolment, including manual marks, LTI and bulk settlement.
 -- PostgreSQL runs this block in a subtransaction. A failed award cannot undo the completion.
-CREATE FUNCTION public.certificate_on_completion() RETURNS trigger
+CREATE FUNCTION public.course_certificates_on_completion() RETURNS trigger
 LANGUAGE plpgsql SET lock_timeout = '250ms' AS $$
 DECLARE
   policy public.course_certificate_settings%ROWTYPE;
@@ -97,7 +91,7 @@ BEGIN
     FROM public.organisations o
     JOIN public.courses c ON c.organisation_id = o.id AND c.id = NEW.course_id
     JOIN public.users u ON u.organisation_id = o.id AND u.id = NEW.user_id
-    CROSS JOIN LATERAL (SELECT public.certificate_name(u.display_name) AS recipient) n
+    CROSS JOIN LATERAL (SELECT public.course_certificate_name(u.display_name) AS recipient) n
     WHERE o.id = NEW.organisation_id AND o.closed_at IS NULL AND c.deleted_at IS NULL
       AND u.status = 'active'
     ON CONFLICT (enrolment_id, completed_at) WHERE withdrawn_at IS NULL DO NOTHING;
@@ -107,20 +101,20 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NULL;
 END $$;
 --> statement-breakpoint
-CREATE TRIGGER certificate_completed_insert AFTER INSERT ON public.enrolments
+CREATE TRIGGER course_certificates_completed_insert AFTER INSERT ON public.enrolments
   FOR EACH ROW WHEN (NEW.completed_at IS NOT NULL)
-  EXECUTE FUNCTION public.certificate_on_completion();
+  EXECUTE FUNCTION public.course_certificates_on_completion();
 --> statement-breakpoint
-CREATE TRIGGER certificate_completed_update AFTER UPDATE OF completed_at, completed_day ON public.enrolments
+CREATE TRIGGER course_certificates_completed_update AFTER UPDATE OF completed_at, completed_day ON public.enrolments
   FOR EACH ROW WHEN (OLD.completed_at IS NOT NULL OR NEW.completed_at IS NOT NULL)
-  EXECUTE FUNCTION public.certificate_on_completion();
+  EXECUTE FUNCTION public.course_certificates_on_completion();
 --> statement-breakpoint
-CREATE FUNCTION public.certificate_after_naming() RETURNS trigger
+CREATE FUNCTION public.course_certificates_after_naming() RETURNS trigger
 LANGUAGE plpgsql SET lock_timeout = '250ms' AS $$
 DECLARE
   person text;
 BEGIN
-  person := public.certificate_name(NEW.display_name);
+  person := public.course_certificate_name(NEW.display_name);
   IF person IS NOT NULL AND NEW.status = 'active' THEN
     UPDATE public.course_certificates a SET recipient = person, issued_at = now()
     FROM public.enrolments e JOIN public.organisations o ON o.id = e.organisation_id
@@ -135,6 +129,8 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NULL;
 END $$;
 --> statement-breakpoint
-CREATE TRIGGER certificate_name_updated AFTER UPDATE OF display_name ON public.users
+CREATE TRIGGER course_certificates_name_updated AFTER UPDATE OF display_name ON public.users
   FOR EACH ROW WHEN (NEW.display_name IS NOT NULL AND OLD.display_name IS DISTINCT FROM NEW.display_name)
-  EXECUTE FUNCTION public.certificate_after_naming();
+  EXECUTE FUNCTION public.course_certificates_after_naming();
+--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;

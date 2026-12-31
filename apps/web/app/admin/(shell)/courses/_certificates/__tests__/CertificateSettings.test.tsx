@@ -9,6 +9,9 @@ import { loadCertificateCard } from '../load';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
+vi.mock('../../../../../_api/brand', () => ({
+  loadBrand: () => Promise.resolve({ name: 'Northwind', logo: null, look: null }),
+}));
 
 const off = { enabled: false };
 const never = { enabled: true, validForMonths: null };
@@ -26,7 +29,7 @@ async function choose(name: string) {
 }
 async function show(settings: object = off) {
   api.mockResolvedValueOnce({ ok: true, data: settings });
-  renderInTheme(await loadCertificateCard(COURSE_ID, details));
+  renderInTheme(await loadCertificateCard({ id: COURSE_ID, title: details.course }));
 }
 
 beforeEach(() => {
@@ -104,7 +107,7 @@ describe('course details certificate settings', () => {
 
   it('hides the control when the policy could not be read', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    expect(await loadCertificateCard(COURSE_ID, details)).toBeNull();
+    expect(await loadCertificateCard({ id: COURSE_ID, title: details.course })).toBeNull();
   });
 
   it('checks the course and term again in the server action', async () => {

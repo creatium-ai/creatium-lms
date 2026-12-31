@@ -1,6 +1,6 @@
 import { schema } from '@open-lms/db';
 import {
-  openCertificateTestDb,
+  openTestDb,
   seedEnrolment,
   seedOrganisation,
   seedPerson,
@@ -21,7 +21,7 @@ let who: SeededEnrolment;
 let admin: string;
 
 beforeAll(async () => {
-  t = await openCertificateTestDb();
+  t = await openTestDb();
 });
 afterAll(async () => {
   await t.close();

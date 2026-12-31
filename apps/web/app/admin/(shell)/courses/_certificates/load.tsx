@@ -1,12 +1,17 @@
 import 'server-only';
+import { loadBrand } from '../../../../_api/brand';
 import { fetchCertificateSettings } from '../../../../_api/course-certificates';
 import { changeCertificatePolicy } from './actions';
-import type { PreviewDetails } from './AwardPreview';
 import { CertificateSettings } from './CertificateSettings';
 
-/** Inject into the course Details panel only when the preview routes and schema are available. */
-export async function loadCertificateCard(courseId: string, details: PreviewDetails) {
-  const result = await fetchCertificateSettings(courseId);
+/** The switch in a course's Details, for someone who may change the course. */
+export async function loadCertificateCard({ id: courseId, title }: { id: string; title: string }) {
+  const [result, brand] = await Promise.all([fetchCertificateSettings(courseId), loadBrand()]);
+  const details = {
+    course: title,
+    company: brand.name ?? '',
+    brand: { picture: brand.logo, primary: brand.look?.mainColor },
+  };
   return result.ok ? (
     <CertificateSettings
       key={courseId}

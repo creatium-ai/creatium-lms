@@ -72,7 +72,6 @@ function registerPolicyWrite(api: Api, db: () => Database): void {
   });
 }
 
-/** Local preview only. Leave out of the production route set until the schema is installed. */
 export function registerCourseCertificateRoutes(api: Api, db: () => Database): void {
   registerPolicyRead(api, db);
   registerPolicyWrite(api, db);

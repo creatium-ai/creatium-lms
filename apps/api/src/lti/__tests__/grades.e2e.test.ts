@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { openCertificateTestDb, seedCourse, stored } from '@open-lms/db/testing';
+import { openTestDb, seedCourse, stored } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
 import {
   LMS,
@@ -24,7 +24,7 @@ beforeAll(async () => {
   tool = await testTool(() => world.server);
   world = await openWorld({
     lti: ltiOptions({ fetch: tool.fetch }),
-    on: await openCertificateTestDb(),
+    on: await openTestDb(),
   });
   admin = await world.actor(['it_admin']);
 });
