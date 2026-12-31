@@ -56,7 +56,7 @@ describe.each(THEMES)('a finished course in $name', ({ Course, id }) => {
     const marked = { finishedOn: '2026-12-08', marked: true };
     renderInTheme(<Course course={{ ...SAMPLE_COURSES[0]!, ...marked }} />);
     expect(screen.getByText('Dec 8, 2026')).toBeTruthy();
-    expect(screen.queryByText(/required lessons? left|added since/)).toBeNull();
+    expect(screen.queryByText(/required lessons? left|\d+ of \d+ done/)).toBeNull();
   });
 });
 

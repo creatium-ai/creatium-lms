@@ -29,7 +29,8 @@ export const objectiveError = (line: number): string =>
 
 export const FORM_COPY = {
   inOrder: 'Lessons open in order',
-  inOrderHint: 'Learners finish required lessons in order. They can skip optional lessons.',
+  inOrderHint:
+    'Learners finish required lessons in order. A package can require an optional lesson first.',
   title: 'Course name',
   titleExample: 'Handling price objections',
   description: 'Description',

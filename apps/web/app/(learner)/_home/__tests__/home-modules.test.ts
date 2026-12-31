@@ -38,6 +38,7 @@ describe('the modules beside the course', () => {
       optional: item.id === ITEMS.welcome || item.id === ITEMS.objections,
     }));
     expect(cards(data)?.[0]).toMatchObject({ optional: true, state: 'started', percent: 50 });
+    expect(cardsOf(data)[0]?.[3]).toBe(ITEMS.objections);
     expect(cards(data)?.[1]).not.toHaveProperty('optional');
     const all = changed(data, (item) => (item.optional ? done(item) : item));
     expect(cards(all)?.[0]).toMatchObject({ optional: true, state: 'done', percent: 100 });

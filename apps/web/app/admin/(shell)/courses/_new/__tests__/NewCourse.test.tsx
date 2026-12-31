@@ -174,6 +174,26 @@ async function addPage(address = PAGE): Promise<void> {
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
 
 describe('the three steps of a new course', () => {
+  function onlyOptional() {
+    const item = { ...anItem(1, 'Guide', { optional: true }), id: null, key: 'new-2' };
+    const home = NEW_EDIT.draft[0]!;
+    const edit = withChange(NEW_EDIT, { do: 'add_item', home, item });
+    keepCourse(ADMIN, { step: 'content', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+  }
+
+  it('keeps the author on Content until a lesson is required', async () => {
+    onlyOptional();
+    await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Mark at least one lesson as required.')).toBeTruthy();
+    noButton(NEW_COPY.publish);
+    noButton(/^Save as draft/);
+    expect(addCourseAction).not.toHaveBeenCalled();
+    await addPage(`${PAGE}/practice`);
+    await press(NEW_COPY.toPreview);
+    expect(button(NEW_COPY.publish)).toBeTruthy();
+  });
+
   it('offers a spreadsheet on the first step only', async () => {
     renderInTheme(<NewCourse owner={ADMIN} />);
     const link = screen.getByRole('link', { name: 'From a spreadsheet' });
@@ -310,6 +330,15 @@ describe('the three steps of a new course', () => {
     await backOnThePage();
     await openDialog(/^SCORM or cmi5/);
     expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
+  });
+
+  it('checks for a required lesson before creating a draft for a package', async () => {
+    vi.mocked(addCourseAction).mockResolvedValue({ kind: 'forbidden' });
+    onlyOptional();
+    await choosePackage();
+    await backOnThePage();
+    expect(addCourseAction).not.toHaveBeenCalled();
+    expect(screen.getByText('Mark at least one lesson as required.')).toBeTruthy();
   });
 
   it('stays, and says so, when the draft for a package could not be saved', async () => {

@@ -99,7 +99,7 @@ function useSaving(course: NewCourseState) {
   };
   /** Busy until `over`, as what comes next belongs to it. */
   const run = async (how: Saving): Promise<Ended> => {
-    if (sending.current) {
+    if (sending.current || course.needsRequired) {
       return { ok: false, tell: NOTHING };
     }
     sending.current = true;

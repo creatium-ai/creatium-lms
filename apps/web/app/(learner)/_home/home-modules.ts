@@ -36,6 +36,8 @@ const lessonsOf = ({ modules }: Course): Part[] =>
     items.map((item) => ({ id: item.id, title: item.title, items: [item], opensAfter })),
   );
 
+const optionalOnly = ({ items }: Part): boolean => items.every((item) => item.optional);
+
 function hrefOf(courseId: string, part: Part, next: CourseItem | undefined): string {
   // One that waits for another has nothing to open yet; the course's page says for which.
   if (part.opensAfter !== null) {
@@ -45,8 +47,10 @@ function hrefOf(courseId: string, part: Part, next: CourseItem | undefined): str
     return next.href;
   }
   const [first] = part.items;
-  const item = nextItemOf({ modules: [part] }) ?? (first?.opensAfter ? undefined : first);
-  return item?.href ?? coursePath(courseId);
+  const item = optionalOnly(part)
+    ? part.items.find(({ done, opensAfter }) => !done && opensAfter === undefined)
+    : nextItemOf({ modules: [part] });
+  return item?.href ?? (first && !first.opensAfter ? first.href : coursePath(courseId));
 }
 
 /** The cards beside the course: its modules, or its lessons where it has no modules. */
@@ -66,7 +70,7 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
       title: part.title,
       state: stateOf(part, next),
       percent: percentIn(countedIn(part.items)),
-      ...(part.items.every(({ optional }) => optional) && { optional: true }),
+      ...(optionalOnly(part) && { optional: true }),
       href: hrefOf(course.id, part, next),
     })),
   };

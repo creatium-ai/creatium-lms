@@ -37,7 +37,7 @@ describe('the switch for lessons that open in order', () => {
     expect(order.getAttribute('aria-checked')).toBe('false');
     expect(
       screen.getByText(
-        'Learners finish required lessons in order. They can skip optional lessons.',
+        'Learners finish required lessons in order. A package can require an optional lesson first.',
       ),
     ).toBeTruthy();
     await userEvent.click(order);

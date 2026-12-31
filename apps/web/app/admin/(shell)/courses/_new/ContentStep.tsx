@@ -1,5 +1,6 @@
 'use client';
 
+import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { isUntouched } from '../_modules/draft';
 import { ModulesEditor } from '../_modules/ModulesEditor';
@@ -9,7 +10,7 @@ import type { NewCourseState } from './useNewCourse';
 import type { useSaveCourse } from './useSaveCourse';
 
 export interface ContentStepProps {
-  course: Pick<NewCourseState, 'edit' | 'apply'>;
+  course: Pick<NewCourseState, 'edit' | 'apply' | 'needsRequired'>;
   saved: ReturnType<typeof useSaveCourse>;
 }
 
@@ -20,6 +21,9 @@ export function ContentStep({ course, saved }: ContentStepProps): JSX.Element {
   return (
     <>
       <SaveAlert failed={failed} />
+      {course.needsRequired && (
+        <Notice tone="warning">Mark at least one lesson as required.</Notice>
+      )}
       <ModulesEditor
         draft={draft}
         stored={base}

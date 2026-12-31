@@ -36,6 +36,7 @@ export type RestoreItemRefusal =
   | 'removed_again'
   | 'module_full'
   | 'course_full'
+  | 'required_lesson'
   | 'not_launchable';
 
 export type RestoreItemResult =
@@ -108,6 +109,10 @@ async function putBack(
   item: CourseItemRow,
 ): Promise<RestoreItemResult> {
   const { id: courseId, published } = course;
+  const required = and(itemsWhere(courseId), eq(courseItems.optional, false));
+  if (item.optional && (await tx.$count(courseItems, required)) === 0) {
+    return { status: 'required_lesson' };
+  }
   if ((await tx.$count(courseItems, itemsWhere(courseId))) >= MAX_COURSE_ITEMS) {
     return { status: 'course_full' };
   }
