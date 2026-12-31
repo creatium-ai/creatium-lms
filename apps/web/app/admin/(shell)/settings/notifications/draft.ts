@@ -65,6 +65,9 @@ function audienceOf(draft: Draft) {
     return null;
   }
   const name = 'title' in selected ? `people on ${selected.title}` : selected.name;
+  if (kind === group) {
+    return { audience: { kind, id: selected.id, name }, name };
+  }
   return { audience: { kind, id: selected.id }, name };
 }
 

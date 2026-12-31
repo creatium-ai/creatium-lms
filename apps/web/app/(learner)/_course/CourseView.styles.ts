@@ -130,4 +130,10 @@ export const OneLine = styled(AnyLength)({
   whiteSpace: 'nowrap',
 });
 
-export const MidwayRoot = styled('div')({ '&:focus': { outline: 'none' } });
+/** What stopped is all the page has left to say, so the message stands in the middle of it. */
+export const MidwayRoot = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  justifyItems: 'center',
+  '&:focus': { outline: 'none' },
+});

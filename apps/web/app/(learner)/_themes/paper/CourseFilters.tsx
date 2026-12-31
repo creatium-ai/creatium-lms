@@ -9,15 +9,17 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
   ['not_started', 'Not started'],
   ['completed', 'Done'],
 ];
+const WITH_OFFERS = [...CHOICES, ['not_enrolled', 'Not enrolled'] as const];
 
 const SEARCH = 'Search your courses';
 
 /** Which courses to show. On a phone the search is a round button until it is used. */
-export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
+export function CourseFilters(props: CourseFiltersProps): JSX.Element {
+  const { filter, onChange, search, hasOffers } = props;
   return (
     <div className={styles.filters}>
       <div className={styles.tabs} role="group" aria-label="Show">
-        {CHOICES.map(([shown, label]) => (
+        {(hasOffers ? WITH_OFFERS : CHOICES).map(([shown, label]) => (
           <button
             key={shown}
             type="button"

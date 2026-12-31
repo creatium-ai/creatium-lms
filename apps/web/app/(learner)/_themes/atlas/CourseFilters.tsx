@@ -13,6 +13,7 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
   ['not_started', 'Not started'],
   ['completed', 'Completed'],
 ];
+const WITH_OFFERS = [...CHOICES, ['not_enrolled', 'Not enrolled'] as const];
 
 const WIDE_SEARCH = 'Search your courses';
 
@@ -25,7 +26,8 @@ function forgetFind(): void {
 }
 
 /** Which courses to show. On a phone the search stands above the choices. */
-export function CourseFilters({ filter, onChange, search }: CourseFiltersProps): JSX.Element {
+export function CourseFilters(props: CourseFiltersProps): JSX.Element {
+  const { filter, onChange, search, hasOffers } = props;
   const phone = useMediaQuery(PHONE);
   useEffect(() => {
     if (window.location.hash === FIND) {
@@ -37,7 +39,7 @@ export function CourseFilters({ filter, onChange, search }: CourseFiltersProps):
     <div className={styles.filters}>
       <VisuallyHidden as="h2">Your courses</VisuallyHidden>
       <CourseTabs
-        choices={CHOICES}
+        choices={hasOffers ? WITH_OFFERS : CHOICES}
         shown={filter.shown}
         onShow={(shown) => onChange({ ...filter, shown })}
       />

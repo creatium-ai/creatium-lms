@@ -1,16 +1,28 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { callAdminApi } from '../../../../../_api/admin-call';
 import { loadCatalogCard } from '../load';
 import { changeCatalogSetting } from '../actions';
+import { CatalogSetting } from '../CatalogSetting';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
+const refresh = vi.fn();
 const api = vi.mocked(callAdminApi);
-const toggle = () => screen.getByRole('switch', { name: 'Show in the catalog' });
-const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+const button = 'button';
+const cancel = 'Cancel';
+const switchRole = 'switch';
+const alertRole = 'alert';
+const statusRole = 'status';
+const put = 'PUT';
+const toggle = () => screen.getByRole(switchRole, { name: 'Let people enroll themselves' });
+const expectChecked = (value: boolean) =>
+  expect(toggle().getAttribute('aria-checked')).toBe(String(value));
+const saveButton = () => screen.getByRole(button, { name: 'Save changes' });
+const save = () => fireEvent.click(saveButton());
 async function show(enabled: boolean) {
   api.mockResolvedValueOnce({ ok: true, data: { enabled } });
   renderInTheme(await loadCatalogCard(COURSE_ID));
@@ -20,6 +32,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('catalog setting', () => {
+  it('offers a retry when the setting could not load', async () => {
+    api.mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
+    renderInTheme(await loadCatalogCard(COURSE_ID));
+    expect(screen.getByRole(alertRole).textContent).toContain('enrollment setting');
+    expect(screen.queryByRole(switchRole)).toBeNull();
+    fireEvent.click(screen.getByRole(button, { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+  it('limits enrollment to people who have never been enrolled', async () => {
+    await show(false);
+    expect(screen.getByText(/only people who have never been enrolled/i)).toBeTruthy();
+  });
+  it('groups the switch under the Enrollment heading on Details', async () => {
+    await show(false);
+    const card = within(screen.getByRole('group', { name: 'Enrollment' }));
+    expect(card.getByRole('heading', { level: 2, name: 'Enrollment' })).toBeTruthy();
+    expect(card.getByRole(switchRole)).toBe(toggle());
+  });
   it('is hidden without permission and never sends an invalid course or forged assignment', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
     expect(await loadCatalogCard(COURSE_ID)).toBeNull();
@@ -29,20 +59,54 @@ describe('catalog setting', () => {
     ).toBe(false);
     expect(api).toHaveBeenCalledOnce();
   });
+});
+describe('focus after editing', () => {
+  it.each([cancel, 'Save changes'])('returns focus to the switch after %s', async (name) => {
+    await show(false);
+    fireEvent.click(toggle());
+    const action = screen.getByRole(button, { name });
+    action.focus();
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
+    fireEvent.click(action);
+    if (name !== cancel) {
+      await screen.findByRole(statusRole);
+    }
+    expect(document.activeElement).toBe(toggle());
+  });
+});
+describe('editing the setting', () => {
+  it('follows a change by someone else, also under an edit that is not saved', async () => {
+    const card = (initial: boolean) => (
+      <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
+    );
+    const { rerender } = renderInTheme(card(false));
+    rerender(card(true));
+    expectChecked(true);
+    rerender(card(false));
+    fireEvent.click(toggle());
+    // Another admin turns it on too: nothing is left to save or to take back.
+    rerender(card(true));
+    expectChecked(true);
+    expect(screen.queryByRole(button)).toBeNull();
+    fireEvent.click(toggle());
+    expect(saveButton()).toBeTruthy();
+    fireEvent.click(screen.getByRole(button, { name: cancel }));
+    expectChecked(true);
+  });
   it('publishes only after confirmation and leaves cancellation local', async () => {
     await show(false);
-    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expectChecked(false);
     fireEvent.click(toggle());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole(button, { name: cancel }));
+    expectChecked(false);
     expect(api).toHaveBeenCalledOnce();
     fireEvent.click(toggle());
     api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     save();
-    await screen.findByRole('status');
+    await screen.findByRole(statusRole);
     expect(api).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        method: 'PUT',
+        method: put,
         path: `/courses/${COURSE_ID}/catalog`,
         body: { enabled: true, was: false },
       }),
@@ -57,15 +121,15 @@ describe('catalog recovery', () => {
       .mockRejectedValueOnce(new Error('lost answer'))
       .mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     save();
-    await screen.findByRole('status');
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    await screen.findByRole(statusRole);
+    expect(screen.queryByRole(button, { name: cancel })).toBeNull();
+    expectChecked(true);
     fireEvent.click(toggle());
     api.mockResolvedValueOnce({ ok: true, data: { enabled: false } });
     save();
-    await screen.findByRole('status');
+    await screen.findByRole(statusRole);
     expect(api).toHaveBeenLastCalledWith(
-      expect.objectContaining({ method: 'PUT', body: { enabled: false, was: true } }),
+      expect.objectContaining({ method: put, body: { enabled: false, was: true } }),
     );
   });
 });
@@ -75,13 +139,13 @@ describe('checking the stored value', () => {
     fireEvent.click(toggle());
     api.mockRejectedValueOnce(new Error('write')).mockRejectedValueOnce(new Error('read'));
     save();
-    await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    await screen.findByRole(alertRole);
+    fireEvent.click(screen.getByRole(button, { name: cancel }));
+    expectChecked(true);
     api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    await screen.findByRole('status');
-    expect(api.mock.calls.filter(([request]) => request.method === 'PUT')).toHaveLength(1);
+    fireEvent.click(screen.getByRole(button, { name: 'Check again' }));
+    await screen.findByRole(statusRole);
+    expect(api.mock.calls.filter(([request]) => request.method === put)).toHaveLength(1);
   });
   it('keeps a confirmed unsaved edit visible for retry', async () => {
     await show(true);
@@ -90,7 +154,7 @@ describe('checking the stored value', () => {
       .mockResolvedValueOnce({ ok: false, kind: 'forbidden' })
       .mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     save();
-    await screen.findByRole('alert');
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    await screen.findByRole(alertRole);
+    expect(saveButton()).toBeTruthy();
   });
 });
