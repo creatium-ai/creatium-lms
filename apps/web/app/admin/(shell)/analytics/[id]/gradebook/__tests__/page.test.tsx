@@ -100,7 +100,7 @@ describe('the gradebook page', () => {
 
   it('asks for the search and the page of the address', async () => {
     await open(managerOfATeam(), { q: 'ada', after: 'abc' });
-    const query = new URLSearchParams(vi.mocked(fetchGradebook).mock.calls[0][1]);
+    const query = new URLSearchParams(vi.mocked(fetchGradebook).mock.lastCall?.[1]);
     expect(Object.fromEntries(query)).toEqual({ limit: '25', search: 'ada', cursor: 'abc' });
     expect(screen.getByText(/The people of your teams/)).toBeTruthy();
   });
