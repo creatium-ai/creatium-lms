@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { consentAnswers, currentConsents } from '../consents.js';
 import { type SampleOptions } from '../context.js';
+import { courseItems } from '../course-modules.js';
 import { courses, enrolments } from '../courses.js';
 import { SAMPLE_ID_PREFIX, SAMPLE_ORGANISATION_ID, sampleId } from '../ids.js';
 import { DOORS, people, standingOf } from '../people.js';
@@ -29,6 +30,10 @@ const seats = all(members(FIFTY));
 const held = all(roles(FIFTY));
 const catalogue = all(courses(FIFTY));
 const enrolled = all(enrolments(FIFTY));
+
+it('includes one optional lesson in the sample course', () => {
+  expect(courseItems(FIFTY).filter((item) => item.optional)).toHaveLength(1);
+});
 
 describe('the same input', () => {
   it('gives the same rows in every section', () => {

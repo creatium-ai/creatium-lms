@@ -15,6 +15,15 @@ const base = {
   pauseHours: 12,
 };
 const sample = 'ready-made-courses';
+/** With every setting on, so that no job is left out. */
+const everything = {
+  ...base,
+  connectors: {},
+  moveIn: base,
+  sampleCourses: [{ title: 'Sample' }],
+  storage: {},
+  media: {},
+} as Options;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -37,14 +46,7 @@ it('registers file jobs only after storage setup finishes', async () => {
   const ready = Promise.withResolvers<void>();
   vi.spyOn(bucket, 'prepareBucket').mockReturnValue(ready.promise);
   const workers = new Set<JobName>();
-  startJobs(workers, {
-    ...base,
-    connectors: {},
-    moveIn: base,
-    sampleCourses: [{ title: 'Sample' }],
-    storage: {},
-    media: {},
-  } as Options);
+  startJobs(workers, everything);
   expect(workers.has(sample)).toBe(true);
   expect(workers.has('video-files')).toBe(false);
   expect(workers.has('lesson-files')).toBe(false);
@@ -52,4 +54,27 @@ it('registers file jobs only after storage setup finishes', async () => {
   ready.resolve();
   await ready.promise;
   expect(workers).toEqual(new Set(JOB_NAMES));
+});
+
+it('gives a way to stop every job that it started', async () => {
+  const going = new Set<JobName>();
+  const schedule = ({ name }: { name: JobName }) => {
+    going.add(name);
+    return () => void going.delete(name);
+  };
+  vi.spyOn(track, 'jobSchedule').mockImplementation(schedule);
+  vi.spyOn(track, 'pollJob').mockImplementation(schedule);
+  vi.spyOn(bucket, 'prepareBucket').mockResolvedValue();
+  const jobs = startJobs(new Set(), everything);
+  await vi.waitFor(() => expect(going).toEqual(new Set(JOB_NAMES)));
+
+  jobs.stopSync?.();
+  await Promise.all([
+    jobs.stopMail(),
+    jobs.stopMovingIn?.(),
+    jobs.stopNotifications(),
+    jobs.stopSweeps(),
+  ]);
+
+  expect(going).toEqual(new Set());
 });

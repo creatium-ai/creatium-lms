@@ -47,6 +47,7 @@ export interface NewVideoFile extends ProbedVideo {
 }
 
 export interface NewCourseItem {
+  optional?: boolean;
   id: string;
   title: string;
   description: string | null;

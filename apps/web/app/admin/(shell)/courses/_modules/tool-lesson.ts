@@ -8,6 +8,7 @@ import { isUnseen } from './item-form';
 
 /** What is typed about a lesson that opens an outside tool. */
 export interface ToolValues {
+  optional?: boolean;
   choiceId?: string;
   toolId: string | null;
   assessment?: boolean;
@@ -27,10 +28,11 @@ export type ToolCheck = { ok: true; item: DraftItem } | { ok: false; errors: Too
 
 export const EMPTY_TOOL: ToolValues = { toolId: null, title: '', url: '' };
 
-export const toolValuesOf = ({ title, content }: DraftItem): ToolValues =>
+export const toolValuesOf = ({ title, content, optional }: DraftItem): ToolValues =>
   content.kind === 'lti'
     ? {
         toolId: content.toolId,
+        ...(optional && { optional }),
         ...(content.choiceId && { choiceId: content.choiceId }),
         title,
         url: content.url,
@@ -86,7 +88,12 @@ export function checkTool({ values, tool, was, key }: ToCheck): ToolCheck {
     return { ok: false, errors: { title: ITEM_ERRORS.title } };
   }
   const content = { ...read.data, url };
-  const typed = { title, description: was?.description ?? null, content };
+  const typed = {
+    optional: values.optional,
+    title,
+    description: was?.description ?? null,
+    content,
+  };
   return {
     ok: true,
     item: was ? changedTo(was, typed) : { key, id: null, started: false, ...typed },

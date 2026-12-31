@@ -52,6 +52,7 @@ export const courseItems = ({ today }: SampleOptions): (typeof itemsTable.$infer
       id: sampleId('item', module * 10 + position),
       moduleId: sampleId('module', module),
       title,
+      optional: module === MODULES.length - 1 && position === titles.length - 1,
       position,
       kind: 'link' as const,
       contentUrl: PAGE,
