@@ -14,6 +14,8 @@ export interface Answer {
   code?: string;
   applied?: number;
   finished?: boolean;
+  /** The course counts as done, also while its content goes on. */
+  completed?: boolean;
 }
 
 export interface SenderOptions {
@@ -38,6 +40,7 @@ export class Sender {
   private leaving = false;
   private finishing = false;
   private finished = false;
+  private toldCompleted = false;
   private failures = 0;
   /** Failures since the last save or recovered connection, which is what the wait grows with. */
   private tries = 0;
@@ -193,7 +196,7 @@ export class Sender {
       });
   }
 
-  private take({ status, code, applied, finished }: Answer, chunk: Chunk): void {
+  private take({ status, code, applied, finished, completed }: Answer, chunk: Chunk): void {
     if (this.finished || this.stopped !== undefined) {
       return;
     }
@@ -210,7 +213,7 @@ export class Sender {
       this.reconnected = false;
       this.retry?.resume();
     }
-    this.tellSaved();
+    this.tellSaved(completed === true);
   }
 
   private refused(status: number, reason: StopReason, chunk: Chunk): void {
@@ -228,12 +231,15 @@ export class Sender {
   }
 
   /** What was too much, and what still waits after a failure, are said apart. */
-  private tellSaved(): void {
+  private tellSaved(completed: boolean): void {
+    const isNews = completed && !this.toldCompleted;
+    this.toldCompleted ||= completed;
     this.toldWaiting &&= !this.finished && (this.finishing || this.queue.isBehind);
     this.options.notify({
       event: this.finished ? 'finished' : 'saved',
       ...(this.queue.isHolding && { unsaved: true }),
       ...(this.toldWaiting && { waiting: true }),
+      ...(isNews && { completed: true }),
     });
   }
 }

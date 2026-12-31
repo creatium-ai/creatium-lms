@@ -228,6 +228,28 @@ describe('a SCORM course in its frame', () => {
     expect(frame()).not.toBeNull();
   });
 
+  it('shows the completion at once, while content that never finishes goes on', async () => {
+    show();
+    await start();
+    await says({ event: 'saved' });
+    vi.mocked(readCourse).mockResolvedValue({
+      ok: true,
+      data: packageCourse('scorm', {
+        completedAt: DONE,
+        attempt: attemptProgress({ progress: 1, completedAt: DONE }),
+      }),
+    });
+    await says({ event: 'saved', completed: true });
+    await pass();
+    expect(readCourse).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Course completed')).toBeTruthy();
+    expect(screen.queryByText(STAGE_NOTE.finished)).toBeNull();
+    expect(frame()).not.toBeNull();
+    await says({ event: 'saved' });
+    await pass();
+    expect(readCourse).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['another origin', { origin: 'https://evil.example.com' }],
     ['another window', { source: window }],

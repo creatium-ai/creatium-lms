@@ -32,15 +32,15 @@ const SCRIPT = `
   const show = () => {
     document.querySelector('output').textContent = 'Page ' + (Math.round(progress * 10) + 1) + ' of 11';
   };
-  async function save(finish, leaving) {
-    const body = JSON.stringify({ progress, finish });
+  async function save(finish, leaving, complete) {
+    const body = JSON.stringify({ progress, finish, complete });
     const sent = progress;
     const answer = await fetch('save', { method: 'POST', body, keepalive: leaving }).catch(() => null);
     if (answer === null || answer.status >= 500) {
       if (!waits) say({ event: 'waiting' });
       waits = true;
       say({ event: 'stopped', reason: 'offline' });
-      setTimeout(() => save(finish, false), 500);
+      setTimeout(() => save(finish, false, complete), 500);
       return;
     }
     if (!answer.ok) {
@@ -50,12 +50,14 @@ const SCRIPT = `
     }
     saved = sent;
     waits = false;
-    say({ event: finish ? 'finished' : 'saved' });
+    say({ event: finish ? 'finished' : 'saved', ...(complete && { completed: true }) });
   }
   const turn = () => { progress = Math.min(1, Math.round(progress * 10 + 1) / 10); show(); };
   document.querySelector('#read').onclick = turn;
   document.querySelector('#save').onclick = () => { turn(); save(false, false); };
   document.querySelector('#finish').onclick = () => { progress = 1; show(); save(true, false); };
+  // Plenty of real courses say that they are done and never that they have finished.
+  document.querySelector('#complete').onclick = () => { progress = 1; show(); save(false, false, true); };
   // Not pagehide: plenty of real courses know only this one, and browsers block it by default.
   addEventListener('unload', () => { if (saved !== progress) save(false, true); });
   show();
@@ -80,6 +82,7 @@ const page = ({ title, start }: Shown, reports: boolean): string =>
   `<body data-reports="${reports ? 'yes' : 'no'}" data-start="${start}"><main>` +
   `<h1>The lesson itself</h1><p>Stands in for the content of a package.</p><output></output>` +
   `<button id="read">Read on</button><button id="save">Read on and save</button>` +
+  `<button id="complete">Complete and go on</button>` +
   `<button id="finish">Finish the lesson</button></main><script>${SCRIPT}</script></body></html>`;
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -93,9 +96,11 @@ const refuse = (res: ServerResponse, status: number, code: string): void =>
 interface Work {
   progress: number;
   finish: boolean;
+  /** Done, while the content goes on. */
+  complete?: boolean;
 }
 
-function keep(enrolment: MockEnrolment, { progress, finish }: Work): void {
+function keep(enrolment: MockEnrolment, { progress, finish, complete }: Work): void {
   const now = new Date().toISOString();
   const { attempt } = enrolment;
   if (attempt === null) {
@@ -103,7 +108,7 @@ function keep(enrolment: MockEnrolment, { progress, finish }: Work): void {
   }
   attempt.lastActivityAt = now;
   attempt.progress = Math.max(attempt.progress, progress);
-  if (finish) {
+  if (finish || complete) {
     attempt.completedAt ??= now;
     enrolment.completedAt ??= now;
   }
