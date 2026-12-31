@@ -145,8 +145,8 @@ export const inviteHtml = (words: InviteWords, colours: InviteColours, links: Ma
   buttonHtml(words, colours, links, [words.signIn, words.expires]);
 
 /** The same layout for a note, without a button. */
-export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
-  layout(words, colours, []);
+export const noticeHtml = (words: MailWords, colours: InviteColours, logo?: MailLogo): string =>
+  layout(words, colours, [], logo);
 
 export function layout(
   words: MailWords,

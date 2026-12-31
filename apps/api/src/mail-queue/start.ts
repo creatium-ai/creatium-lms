@@ -1,4 +1,10 @@
-import { endOverdueEmails, endRestoredEmails, noteNoMailServer, type EndedRow } from '@open-lms/db';
+import {
+  endOverdueEmails,
+  endRestoredEmails,
+  noteLinks,
+  noteNoMailServer,
+  type EndedRow,
+} from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { jobSchedule } from '../jobs/track.js';
 import { sendWaiting, type MailQueue } from './send.js';
@@ -28,7 +34,9 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
     const restored = await endRestoredEmails(queue.db);
     failed += restored.length;
     logEnded(queue.log, restored);
-    await endOverdueEmails(queue.db, Object.keys(queue.writers), (batch) => {
+    await noteLinks(queue.db, { kinds: Object.keys(queue.writers), needLinks: queue.needLinks });
+    const kinds = [...Object.keys(queue.writers), ...(queue.needLinks ?? [])];
+    await endOverdueEmails(queue.db, kinds, (batch) => {
       for (const { claim } of batch) {
         if (claim === null) {
           failed += 1;
