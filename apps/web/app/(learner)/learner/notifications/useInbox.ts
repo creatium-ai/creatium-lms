@@ -26,7 +26,7 @@ function useRequest(first: InboxPage) {
     };
   }, [first]);
   async function run(
-    action: (current: () => boolean) => Promise<string | undefined>,
+    action: (current: () => boolean) => Promise<string | null | undefined>,
     error: string,
   ) {
     if (active.current) {
@@ -41,7 +41,10 @@ function useRequest(first: InboxPage) {
     if (current()) {
       active.current = null;
       setPending(false);
-      say(message ? { message } : { error });
+      // A refresh will present its own state.
+      if (message !== null) {
+        say(message ? { message } : { error });
+      }
     }
   }
   return { page, setPage, firstAdded, setFirstAdded, pending, status, run };
@@ -67,11 +70,35 @@ function useAnyUnread(page: InboxPage, count: number | null) {
   return !mismatch && (visible > 0 || !!count);
 }
 
+function useMore({ page, setPage, setFirstAdded, run }: ReturnType<typeof useRequest>) {
+  const router = useRouter();
+  return (cursor: string, button: HTMLButtonElement) =>
+    run(async (current) => {
+      const result = await readMore(cursor);
+      if (!current()) {
+        return;
+      }
+      if (!result.ok) {
+        if (result.failure.code === 'deactivated') {
+          router.refresh();
+          return null;
+        }
+        return;
+      }
+      const { items, nextCursor } = result.data;
+      setFirstAdded(document.activeElement === button ? items[0]?.id : undefined);
+      setPage({ items: page.items.concat(items), nextCursor });
+      return `${items.length} more loaded.`;
+    }, 'Could not load more notifications. Try again.');
+}
+
 export function useInbox(first: InboxPage) {
   const router = useRouter();
   const unread = useUnread();
   const markStale = useFreshAfterLeaving();
-  const { page, setPage, firstAdded, setFirstAdded, pending, status, run } = useRequest(first);
+  const request = useRequest(first);
+  const { page, setPage, firstAdded, pending, status, run } = request;
+  const more = useMore(request);
   const mark = (item?: LearnerNotification, onRead?: () => void) =>
     run(async (current) => {
       if (!item?.opened) {
@@ -92,17 +119,6 @@ export function useInbox(first: InboxPage) {
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
     }, 'Could not mark as read. Try again.');
-  const more = (cursor: string, button: HTMLButtonElement) =>
-    run(async (current) => {
-      const result = await readMore(cursor);
-      if (!current() || !result.ok) {
-        return;
-      }
-      const { items, nextCursor } = result.data;
-      setFirstAdded(document.activeElement === button ? items[0]?.id : undefined);
-      setPage({ items: page.items.concat(items), nextCursor });
-      return `${items.length} more loaded.`;
-    }, 'Could not load more notifications. Try again.');
   const any = useAnyUnread(page, unread.count);
   return { page, firstAdded, pending, status, any, mark, more };
 }
