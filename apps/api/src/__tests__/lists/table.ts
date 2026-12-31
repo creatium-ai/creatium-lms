@@ -50,6 +50,7 @@ export const LISTS: readonly List[] = [
     who: 'admin',
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
+  { route: '/courses/:courseId/announcements', who: 'admin', of: course },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
   {
     route: '/courses/:courseId/removed-items',
@@ -95,6 +96,7 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'kind=link', 'archived=false&search=quoted'],
   },
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
+  { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },
   { route: '/me/notifications', who: 'learner' },
   {

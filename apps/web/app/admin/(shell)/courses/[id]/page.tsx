@@ -1,6 +1,7 @@
 import type { Course } from '../../../../_api/course-shape';
 import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
+import { loadAnnouncementsCard } from '../_announcements/load';
 import { loadCatalogCard } from '../_catalog/load';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
@@ -69,7 +70,7 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [[assigned, catalog, learners], address, tools, assistants, feedback, certificates] =
+  const [people, address, tools, assistants, feedback, certificates, announcements] =
     await Promise.all([
       loadPeople(course.id, abilities, query),
       openAddress(),
@@ -77,8 +78,11 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       loadAssistants(course),
       loadFeedback(course.id),
       abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
     ]);
-  return { assigned, catalog, learners, address, tools, assistants, feedback, certificates };
+  const [assigned, catalog, learners] = people;
+  const own = { assigned, catalog, learners, certificates, announcements };
+  return { ...own, address, tools, assistants, feedback };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {

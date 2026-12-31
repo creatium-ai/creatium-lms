@@ -66,6 +66,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns('course_id organisation_id enabled with_names questions updated_at'),
   },
   {
+    table: schema.courseAnnouncements,
+    moves: columns('id organisation_id course_id title text created_at edited_at'),
+  },
+  {
     table: schema.courseModules,
     moves: columns('id organisation_id course_id title position created_at updated_at'),
   },

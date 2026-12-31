@@ -52,6 +52,7 @@ const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
 const inbox = '/me/notifications';
+const announcements = (course: string) => `/courses/${course}/announcements`;
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -459,6 +460,23 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/certificate-settings`,
     () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
   ),
+  'GET /courses/:courseId/announcements': at((a) => announcements(a.course)),
+  'POST /courses/:courseId/announcements': at(
+    (a) => announcements(a.course),
+    () => ({ id: LAUNCH, title: 'New', text: 'New', notify: true }),
+  ),
+  'PUT /courses/:courseId/announcements/:announcementId': at(
+    (a) => `${announcements(a.course)}/${a.announcement}`,
+    () => ({
+      title: 'New',
+      text: 'New',
+      was: { title: 'Real news', text: 'The second lesson has a new video.' },
+    }),
+  ),
+  'DELETE /courses/:courseId/announcements/:announcementId': at(
+    (a) => `${announcements(a.course)}/${a.announcement}`,
+  ),
+  'GET /me/courses/:courseId/announcements': at((a) => `/me${announcements(a.course)}`),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,

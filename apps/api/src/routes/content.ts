@@ -14,6 +14,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
+import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -58,10 +59,11 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathReportRoutes(api, db);
 }
 
-/** What a course asks for feedback, and what the learner answers. */
-function registerSurveys(api: Api, db: () => Database): void {
+/** What a course asks its people and what they answer, and what it tells them. */
+function registerFeedbackAndNews(api: Api, db: () => Database): void {
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
+  registerCourseAnnouncementRoutes(api, db);
 }
 
 /** Whether a course gives a certificate, and the learner's own ones. */
@@ -91,7 +93,7 @@ export function registerContentRoutes(
   registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
-  registerSurveys(api, db);
+  registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);

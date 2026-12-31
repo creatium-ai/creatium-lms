@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../../_api/course-catalog', () => ({ fetchCatalogSetting: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchToolChoices: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../_announcements/load', () => ({ loadAnnouncementsCard: () => null }));
 vi.mock('../../_assigned/load', () => ({ loadAssigned: vi.fn() }));
 vi.mock('../../_certificates/load', () => ({ loadCertificateCard: () => null }));
 vi.mock('../../_course/assistants', () => ({ loadAssistants: vi.fn() }));

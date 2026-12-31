@@ -128,6 +128,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
+  'course.announcement_added': ['course', { title: 'New lesson' }],
+  'course.announcement_changed': ['course', { title: 'New lesson' }],
+  'course.announcement_deleted': ['course', { title: 'New lesson' }],
   'course.modules_changed': [
     'course',
     {

@@ -71,6 +71,10 @@ const addRemovedItems = ({ removedItemsCourse }: ListedCompany) =>
     ),
   );
 
+const ANNOUNCEMENTS = {
+  remove: removeFrom('course_announcements'),
+  ...addTimed('course_announcements'),
+};
 const PEOPLE = { move: rename('users', 'display_name') };
 const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
 const UNITS = {
@@ -128,6 +132,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     ...COURSES,
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
+  '/courses/:courseId/announcements': ANNOUNCEMENTS,
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
   '/courses/:courseId/removed-items': {
     remove: (id) =>
@@ -173,6 +178,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
   '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
   '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
   '/me/courses': ENROLMENTS,
+  '/me/courses/:courseId/announcements': ANNOUNCEMENTS,
   '/me/learning-paths': {
     move: (id, to) =>
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,

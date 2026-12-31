@@ -90,3 +90,4 @@ export { oneSpelling, readsAs, sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';
+export * from './announcements/index.js';
