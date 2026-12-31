@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EnrolledByHand, Enrolment, ErrorBody, LaunchResponse } from '@open-lms/contracts';
+import {
+  CourseProgress,
+  EnrolledByHand,
+  ENROLMENT_REVIEW_CHANGED,
+  Enrolment,
+  ErrorBody,
+  LaunchResponse,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   ageAttempt,
@@ -175,4 +182,47 @@ describe('DELETE /courses/:courseId/enrolments/:userId', () => {
     expect(res.status).toBe(404);
     expect((await stored.enrolment(w.db, theirs.id)).removedAt).toBeNull();
   });
+});
+
+it('requires a new roster review after a learner is removed and re-enrolled', async () => {
+  const colleague = await w.actor(['admin']);
+  const learner = await w.actor();
+  const courseId = await seedCourse(w.db, w.org, { published: true });
+  const enrolment = path(courseId, learner.id);
+  const roster = '/progress/courses/' + courseId.toUpperCase() + '/learners';
+
+  expect((await admin.call('put', enrolment)).status).toBe(200);
+  const first = await admin.call('get', roster);
+  expect(first.status).toBe(200);
+  const [original] = CourseProgress.parse(first.body).items;
+  expect(original).toMatchObject({ userId: learner.id, removalReview: expect.any(String) });
+
+  expect((await colleague.call('delete', path(courseId.toUpperCase(), learner.id))).status).toBe(
+    200,
+  );
+  const due = { kind: 'fixed', at: '2099-02-01T00:00:00.000Z' };
+  expect((await colleague.call('put', enrolment, { due })).status).toBe(200);
+  const malformed = await admin.call('delete', enrolment + '?review=wrong');
+  expect(malformed.status).toBe(400);
+  const held = await admin.call('delete', enrolment + '?review=' + original.removalReview);
+  expect(held.status).toBe(409);
+  expect(ErrorBody.parse(held.body).error).toMatchObject({
+    code: 'conflict',
+    details: [{ path: ENROLMENT_REVIEW_CHANGED }],
+  });
+  const row = await stored.enrolment(w.db, original.enrolmentId);
+  expect(row).toMatchObject({ removedAt: null, dueAt: new Date(due.at) });
+  expect((await learner.call('get', '/me/courses/' + courseId)).status).toBe(200);
+
+  const newRoster = await admin.call('get', roster);
+  const [renewed] = CourseProgress.parse(newRoster.body).items;
+  expect(renewed.removalReview).not.toBe(original.removalReview);
+  expect(renewed).toMatchObject({
+    enrolmentId: original.enrolmentId,
+    enrolledAt: original.enrolledAt,
+    ownDueAt: due.at,
+  });
+  const reviewed = enrolment + '?review=' + renewed.removalReview;
+  expect((await admin.call('delete', reviewed)).status).toBe(200);
+  expect((await admin.call('delete', reviewed)).status).toBe(200);
 });

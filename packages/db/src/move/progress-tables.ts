@@ -76,8 +76,20 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at`,
+       course_id send_at sent_at reminder reminded`,
     ),
+  },
+  {
+    table: schema.notificationGroups,
+    moves: columns('id organisation_id name'),
+  },
+  {
+    table: schema.notificationGroupMembers,
+    moves: columns('organisation_id user_id created_at group_id'),
+  },
+  {
+    table: schema.notificationPeople,
+    moves: columns('organisation_id user_id created_at notification_id'),
   },
   {
     table: schema.notificationReceipts,

@@ -73,6 +73,7 @@ export type Refusal =
   | 'above_actor'
   | 'role_above_actor'
   | 'role_changed'
+  | 'kept_roles_changed'
   /** A deactivated person is given nothing new; what they hold can still be taken away. */
   | 'deactivated'
   | 'self'

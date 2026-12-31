@@ -29,6 +29,7 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   yourself: 'You cannot deactivate your own account.',
   role_above_you: ROLE_ABOVE_YOU,
   role_changed: 'Review the role again before removing it.',
+  admin_review_needed: 'Reload to review the Admin role again before removing it.',
   own_admin_role:
     'You cannot remove your own last role that lets you manage roles. Ask another admin to do it.',
   not_allowed: 'The server did not allow this change.',

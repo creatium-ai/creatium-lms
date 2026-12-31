@@ -21,7 +21,14 @@ export interface LearnerMessage {
 const UNREACHABLE: LearnerMessage = { ok: false, text: failureText({ kind: 'unreachable' }, '') };
 
 async function removed(courseId: string, row: LearnerRow): Promise<LearnerMessage> {
-  const result = await removeLearnerAction(courseId, row.userId);
+  const reviewAgain = { ok: false, text: LEARNERS_COPY.removeReview };
+  if (row.removalReview === undefined) {
+    return reviewAgain;
+  }
+  const result = await removeLearnerAction(courseId, row.userId, row.removalReview);
+  if (result.kind === 'review_changed') {
+    return reviewAgain;
+  }
   if (result.kind === 'done') {
     return { ok: true, text: `${row.name} was removed. What they did is kept.` };
   }

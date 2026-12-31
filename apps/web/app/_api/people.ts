@@ -109,6 +109,22 @@ async function removeAdmin(id: string, session?: ApiSession): Promise<ApiResult<
   return answer.ok ? changeRole('DELETE', id, second, session) : answer;
 }
 
+/** Removes both organization-wide manual Admin grants in one reviewed request. */
+export const removeReviewedAdmin = (
+  id: string,
+  adminGrantReview: NonNullable<Person['adminGrantReview']>,
+  session?: ApiSession,
+): Promise<ApiResult<PersonRoleGiven>> =>
+  callAdminApi(
+    {
+      method: 'POST',
+      path: `${one(id)}/roles/remove-admin`,
+      body: { adminGrantReview },
+      shape: RoleGivenShown,
+    },
+    session,
+  );
+
 /** Gives (`held: true`) or removes an organisation-wide role. */
 export function setPersonRole(
   id: string,

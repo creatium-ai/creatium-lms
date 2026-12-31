@@ -1,4 +1,9 @@
-import { OWN_VALUE_PROBLEMS as WHY, PERSON_ROLE_CHANGED, type Person } from '@open-lms/contracts';
+import {
+  ADMIN_GRANTS_CHANGED,
+  OWN_VALUE_PROBLEMS as WHY,
+  PERSON_ROLE_CHANGED,
+  type Person,
+} from '@open-lms/contracts';
 import { type Outcome, type PeopleActor, type PersonRecord, type Refusal } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -38,6 +43,10 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   role_changed: conflictOf(
     PERSON_ROLE_CHANGED,
     'This role was given again. Review it before removing it.',
+  ),
+  kept_roles_changed: conflictOf(
+    ADMIN_GRANTS_CHANGED,
+    'Review the Admin roles again before removing them.',
   ),
   deactivated: conflict(PERSON_DEACTIVATED),
   self: forbidden('You cannot deactivate yourself'),

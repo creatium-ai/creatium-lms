@@ -33,7 +33,7 @@ it('gives the name, line, pictures and colors of the sign-in page of a company',
   );
   const answer = await look();
   expect(answer.headers.get('access-control-allow-origin')).toBe('*');
-  expect(answer.headers.get('cache-control')).toBe('no-store');
+  expect(answer.headers.get('cache-control')).toBe('private, max-age=60');
   const { colors, ...rest } = await answer.json();
   expect(rest).toEqual({
     name: 'North School',
@@ -74,7 +74,9 @@ it('says the line this install chose', async () => {
 
 it('knows no look for a company that is not there or an install without them', async () => {
   send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
-  expect((await look()).status).toBe(404);
+  const missing = await look();
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get('cache-control')).toBe('no-store');
   send.mockReset();
   expect((await look('admin')).status).toBe(404);
   vi.stubEnv('COMPANY_ADDRESSES', undefined);

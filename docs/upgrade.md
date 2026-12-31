@@ -169,6 +169,10 @@ in it, and does not say so. A choice that somebody has stays, but the answer is 
 **Don't mark a lesson as optional until no older API is running.** An older API still counts it, so a
 course can stay unfinished for somebody who has done every required lesson.
 
+**Don't send or schedule a notification for chosen people or a saved group, and don't send a
+reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
+gets it. It also cannot show the notification list while such a notification or a reminder is in it.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.

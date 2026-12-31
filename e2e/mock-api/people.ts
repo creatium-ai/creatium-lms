@@ -3,6 +3,7 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
+import { ADMIN_GRANTS_CHANGED, RemoveAdminGrantsBody } from '@open-lms/contracts';
 import type {
   CourseEmailsBody,
   MailSettings,
@@ -37,18 +38,21 @@ import {
   unitsOf,
 } from './people-teams.ts';
 import {
+  adminReviewOf,
   createPerson,
   deactivatePerson,
   giveRole,
   listPeople,
   permissionsOf,
   reactivatePerson,
+  removeAdminGrants,
   removeRole,
   updatePerson,
   type Outcome,
   type Refusal,
   type Scene,
   BY_HAND,
+  manualGrantOf,
 } from './people-rules.ts';
 import {
   BROKEN_REQUEST_ID,
@@ -188,15 +192,16 @@ function shownRole(held: PersonRole, review: boolean): PersonRole {
   if (!review || role === 'admin' || role === 'it_admin' || !sources.includes(BY_HAND)) {
     return { role, sources };
   }
-  held.manualGrant ??= crypto.randomUUID();
-  return { role, sources, manualGrant: held.manualGrant };
+  const manualGrant = manualGrantOf(held);
+  return { role, sources, ...(manualGrant === null ? {} : { manualGrant }) };
 }
 
 // Only someone still waiting to sign in holds an invite, whatever is kept about an earlier one.
-const shown = (person: Person, review = false): Person => ({
+const shown = (person: Person, review: boolean | string = false): Person => ({
   ...person,
   invite: person.status === 'invited' ? person.invite : null,
-  roles: person.roles.map((held) => shownRole(held, review)),
+  roles: person.roles.map((held) => shownRole(held, review === true || review === held.role)),
+  ...(review === true ? { adminGrantReview: adminReviewOf(person) } : {}),
 });
 
 const roleChanged = () =>
@@ -217,6 +222,12 @@ const sceneOf = (call: Call, permission: Permission): Scene => ({
   now: new Date().toISOString(),
 });
 
+function mayReview(call: Call): boolean {
+  const actor = call.state.people.find(({ id }) => id === call.actorId);
+  const roles = actor?.roles.map(({ role }) => role) ?? [];
+  return call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
+}
+
 async function list(call: Call): Promise<Answer> {
   const filter = readQuery(call.query);
   if (!filter.ok) {
@@ -225,7 +236,10 @@ async function list(call: Call): Promise<Answer> {
   if (call.state.slow && call.state.slow.q === filter.value.q) {
     await wait(call.state.slow.ms);
   }
-  const people = call.state.nobodyListed ? [] : call.state.people.map((person) => shown(person));
+  const reviewRole = mayReview(call) ? filter.value.role : undefined;
+  const people = call.state.nobodyListed
+    ? []
+    : call.state.people.map((person) => shown(person, reviewRole));
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
   const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
@@ -281,6 +295,24 @@ function roleChange(
   return answerOf(removeRole(scene, id, role, grant?.toLowerCase()));
 }
 
+function removeReviewedAdmin(call: Call, id: string): Answer {
+  const parsed = RemoveAdminGrantsBody.safeParse(call.body);
+  const detail = { path: ADMIN_GRANTS_CHANGED, message: 'Review the Admin role again' };
+  if (!parsed.success) {
+    return failure('validation_failed', [detail]);
+  }
+  const result = removeAdminGrants(sceneOf(call, MANAGE_ROLES), id, parsed.data.adminGrantReview);
+  if (!result.ok) {
+    return result.refused === 'admin_grants_changed'
+      ? failure('conflict', [detail])
+      : failure(REFUSAL_CODES[result.refused]);
+  }
+  return {
+    status: 200,
+    body: { ...shown(result.person), adminGrantReview: { admin: null, itAdmin: null } },
+  };
+}
+
 const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/people$/, access: READ, overUnits: true, run: list },
   {
@@ -306,11 +338,10 @@ const ROUTES: Route[] = [
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
         const ownFields = ownValuesOf(call, id);
-        const actor = call.state.people.find(({ id: userId }) => userId === call.actorId);
-        const roles = actor?.roles.map(({ role }) => role) ?? [];
-        const review =
-          call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
-        return { status: 200, body: { ...shown(person, review), learning, teams, ...ownFields } };
+        return {
+          status: 200,
+          body: { ...shown(person, mayReview(call)), learning, teams, ...ownFields },
+        };
       }),
   },
   {
@@ -339,6 +370,12 @@ const ROUTES: Route[] = [
           ? { status: 200, body: unitRolesOf(treeNow(call.token), id) }
           : failure('not_found'),
       ),
+  },
+  {
+    method: 'POST',
+    pattern: new RegExp(`^${ONE}\\/roles\\/remove-admin$`),
+    access: MANAGE_ROLES,
+    run: (call, parts) => withId(parts, (id) => removeReviewedAdmin(call, id)),
   },
   ...(['PUT', 'DELETE'] as const).map((method): Route => ({
     method,

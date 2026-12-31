@@ -34,7 +34,7 @@ function holdsRole(
 }
 
 // "No key update" still lets people, roles and audit records be added to the organisation.
-async function lockHolders(tx: Transaction, organisationId: string): Promise<void> {
+export async function lockHolders(tx: Transaction, organisationId: string): Promise<void> {
   await tx
     .select({ id: organisations.id })
     .from(organisations)

@@ -58,19 +58,32 @@ export function giveRole(
 }
 
 // Asked only when the person would stop holding the role, not when another source still gives it.
-export async function roleLossRefusal(
+export function roleLossRefusal(
   scene: Scene,
   target: Held,
   role: string,
   withdrawnSource?: string,
 ): Promise<'own_admin_role' | 'last_holder' | undefined> {
+  return rolesLossRefusal(
+    scene,
+    target,
+    roleNames(target).filter((name) => name !== role),
+    withdrawnSource,
+  );
+}
+
+export async function rolesLossRefusal(
+  scene: Scene,
+  target: Held,
+  left: string[],
+  withdrawnSource?: string,
+): Promise<'own_admin_role' | 'last_holder' | undefined> {
   const { tx, me, policy } = scene;
-  const left = roleNames(target).filter((name) => name !== role);
   if (target.row.id === me.row.id && !policy.canManageRoles(left)) {
     return 'own_admin_role';
   }
   const { keptRoles } = policy;
-  const losesThemAll = keptRoles.includes(role) && !left.some((name) => keptRoles.includes(name));
+  const losesThemAll = !left.some((name) => keptRoles.includes(name));
   if (losesThemAll && (await isLastActiveHolder(tx, target, keptRoles, withdrawnSource))) {
     return 'last_holder';
   }
