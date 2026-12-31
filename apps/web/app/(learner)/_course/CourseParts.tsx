@@ -7,6 +7,7 @@ import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage'
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { useCalls } from './calls';
 import { Back, MidwayRoot, OneLine } from './CourseView.styles';
+import { useLessonParts, type LessonBarProps } from './look';
 import { midwayWords, type Midway } from './midway';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
@@ -45,7 +46,7 @@ export function OpenFailed(): JSX.Element {
   return <Notice tone="warning">The page could not be opened. Try again.</Notice>;
 }
 
-interface BackLinkProps {
+interface BackLinkProps extends Partial<Pick<LessonBarProps, 'lesson' | 'outline'>> {
   title?: string;
   href?: string;
 }
@@ -53,7 +54,13 @@ interface BackLinkProps {
 export function BackLink({
   title = MY_COURSES_TITLE,
   href = MY_COURSES_PATH,
+  lesson,
+  outline,
 }: BackLinkProps): JSX.Element {
+  const { Bar } = useLessonParts();
+  if (Bar && lesson) {
+    return <Bar {...{ title, href, lesson, outline }} />;
+  }
   return (
     <Back href={href} title={title}>
       <ChevronLeftIcon />

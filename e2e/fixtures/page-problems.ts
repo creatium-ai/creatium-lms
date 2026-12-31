@@ -1,5 +1,6 @@
 import type { Page, Request } from '@playwright/test';
 import { handOvers } from './hand-over.ts';
+import { leftBehind } from './left-behind.ts';
 
 const expectedAborts = new WeakSet<Request>();
 
@@ -47,7 +48,8 @@ export function collectPageProblems(page: Page): string[] {
       problems.splice(at, 1);
     }
   };
-  const left = handOvers((request) => forget(aborted(request.url())));
+  const signUp = handOvers((request) => forget(aborted(request.url())));
+  const old = leftBehind(page);
   page.on('console', (message) => {
     if (message.type() === 'error') {
       problems.push(`console error: ${message.text()}`);
@@ -65,7 +67,8 @@ export function collectPageProblems(page: Page): string[] {
       expectedAborts.has(request) ||
       downloads.has(request.url()) ||
       isHarmless(request) ||
-      left.mayAbort(request);
+      old.mayAbort(request) ||
+      signUp.mayAbort(request);
     if (problem !== aborted(request.url()) || !mayAbort()) {
       problems.push(problem);
     }
@@ -74,7 +77,8 @@ export function collectPageProblems(page: Page): string[] {
     if (response.status() >= FIRST_ERROR_STATUS) {
       problems.push(`HTTP ${response.status()}: ${response.url()}`);
     } else {
-      left.answered(response.request());
+      old.answered(response.request());
+      signUp.answered(response.request());
     }
   });
   return problems;

@@ -58,9 +58,12 @@ test.describe('the home on a phone', () => {
   });
 
   test('has no search for someone without courses', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
     await signInAs('new-learner');
-    await new LearnerPage(page).open('/learner');
-    await expect(page.getByText('You don’t have any courses yet.')).toBeVisible();
+    await learner.open('/learner');
+    const empty = page.getByText('You don’t have any courses yet.', { exact: true });
+    await expect(learner.main.locator(empty)).toBeVisible();
+    await expect(empty.filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Search courses' })).toBeHidden();
   });
 

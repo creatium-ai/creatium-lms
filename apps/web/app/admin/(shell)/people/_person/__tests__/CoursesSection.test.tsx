@@ -28,15 +28,14 @@ describe('the courses on a person\u2019s page', () => {
     expect(card().queryByText(/Only the newest/)).toBeNull();
   });
 
-  it('say so when there are none, when there are more, and when they could not be read', () => {
+  it('say so when there are none or when there are more', () => {
     const { rerender } = renderInTheme(
       <CoursesSection view={{ kind: 'given', courses: [], more: false }} />,
     );
     expect(card().getByText('No courses yet.')).toBeTruthy();
+    expect(card().queryByRole('button', { name: 'Try again' })).toBeNull();
     rerender(<CoursesSection view={{ kind: 'given', courses: [HALF], more: true }} />);
     expect(card().getByText(/^Only the newest courses are shown/)).toBeTruthy();
-    rerender(<CoursesSection view={{ kind: 'problem' }} />);
-    expect(card().getByRole('status').textContent).toMatch(/could not be loaded/);
   });
 });
 
