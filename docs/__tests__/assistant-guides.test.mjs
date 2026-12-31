@@ -17,6 +17,7 @@ for (const client of ['claude', 'chatgpt']) {
     );
     const local = links.filter((url) => url.protocol === 'file:');
     assert.ok(local.some((url) => url.hash === '#connector-setup'));
+    assert.ok(local.some((url) => url.hash === '#change-the-connector-address'));
     for (const link of local) {
       assert.equal(link.pathname, architecture.pathname);
       const headings = [...read(architecture).matchAll(/^## (.+)$/gm)].map(
