@@ -19,6 +19,7 @@ export interface NewCmi5Package {
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
   packageSeen?: PackageSeen['packageSeen'];
+  revisionSeen?: number;
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   title: string;

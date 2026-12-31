@@ -2,6 +2,7 @@
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readPolicy, savePolicy } from './certificates.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { endOfDay, IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
 import type {
@@ -1005,6 +1006,18 @@ const ROUTES: readonly Route[] = [
       withCourse(call, id, (course) =>
         saveModules(call.token, course, isStarted(call, course), call.body),
       ),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readPolicy(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => savePolicy(call.token, id, call.body)),
   },
   {
     method: 'POST',

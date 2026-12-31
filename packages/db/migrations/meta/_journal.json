@@ -796,8 +796,15 @@
     {
       "idx": 115,
       "version": "7",
-      "when": 1798703055464,
-      "tag": "0115_optional_lessons",
+      "when": 1798704676469,
+      "tag": "0115_course_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798707986804,
+      "tag": "0116_optional_lessons",
       "breakpoints": true
     }
   ]

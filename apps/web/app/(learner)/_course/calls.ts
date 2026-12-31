@@ -57,6 +57,8 @@ export interface LessonCalls {
   openAnyway?: (itemId: string) => (outline: MyOutline) => MyOutline;
   /** Why a lesson does not open here, in place of its player. */
   whyNotHere?: (item: MyItem) => string | null;
+  /** The course is the learner's own, so finishing it can give them a certificate. */
+  earns?: boolean;
   /** Said with every lesson. */
   noteOn?: (place: Place) => ReactNode;
   /** In place of the usual words of a message. */
@@ -69,6 +71,7 @@ export interface LessonCalls {
 
 /** Of a learner, in a course of their own. */
 export const LEARNER_CALLS: LessonCalls = {
+  earns: true,
   readOutline,
   launchItem,
   readItemPage,

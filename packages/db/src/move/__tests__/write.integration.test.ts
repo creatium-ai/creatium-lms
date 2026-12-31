@@ -220,6 +220,27 @@ describe('writing a company into a new LMS', () => {
     expect(await t.db.select().from(schema.mailQueue)).toEqual([]);
   });
 
+  it('gives nobody a certificate again for what they finished before', async () => {
+    const settings = copy.courses.map(({ id }) => ({
+      course_id: id,
+      organisation_id: oak,
+      enabled: 'true',
+      valid_for_months: null,
+    }));
+    const done = copy.enrolments.map((row) => ({ ...row, completed_at: '2026-12-08 09:00:00+00' }));
+    await arrive(t.db, adminId, {
+      ...copy,
+      course_certificate_settings: settings,
+      enrolments: done,
+      course_certificates: [],
+    });
+    expect(done).not.toEqual([]);
+    expect(await t.db.select().from(schema.courseCertificateSettings)).toHaveLength(
+      settings.length,
+    );
+    expect(await t.db.select().from(schema.courseCertificates)).toEqual([]);
+  });
+
   it('enrolls people by itself again afterwards', async () => {
     await arrive(t.db, adminId, copy);
     expect(await finish()).toEqual({ status: 'finished' });

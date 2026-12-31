@@ -107,7 +107,8 @@ export interface OwnAccounts {
     signInId: string,
     password: string,
   ): Promise<{ ok: true } | { ok: false; rule?: string }>;
-  turnOffTwoStep(signInId: string): Promise<void>;
+  /** False when someone already removed the last authenticator. */
+  turnOffTwoStep(signInId: string): Promise<boolean>;
   /**
    * Who else can sign this account in: the alias of each service linked to it, and
    * `directory:<id>` for a directory it comes from. Undefined when there is no such account.

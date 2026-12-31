@@ -439,6 +439,13 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'GET /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+  ),
+  'PUT /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -683,6 +690,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
+  'GET /me/certificates/:certificateId/download': at(
+    (a) => `/me/certificates/${a.certificate}/download`,
+  ),
   'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
   'POST /me/courses/:courseId/survey': at(
     (a) => `/me/courses/${a.course}/survey`,

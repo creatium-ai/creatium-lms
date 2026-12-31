@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertIcon, EmptyState, Notice, PageHeader, SectionCard } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
@@ -34,19 +34,11 @@ import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
+import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
 export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
-
-/** Acted on once; the mark then leaves the address so a reload does not repeat it. */
-function useMarkOnce(isMarked: boolean): void {
-  useEffect(() => {
-    if (isMarked) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }, [isMarked]);
-}
 
 /** Said by the page for a course that is not there, whoever asks. */
 export function MissingCourse({
@@ -76,6 +68,7 @@ export interface CourseScreenProps {
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
+  certificates?: DetailsPanelProps['certificates'];
   /** What it asks once it is finished, and what came of it. */
   feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
@@ -174,6 +167,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       {...{ course, state, content, tools: props.tools }}
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
+      certificates={abilities.manageCourses ? props.certificates : null}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

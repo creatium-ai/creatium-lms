@@ -1,6 +1,6 @@
 {
-  "id": "ee6d50f6-77e4-4650-a229-8921620f3f72",
-  "prevId": "aa3fec92-866d-4385-ac07-28b6f5ef33ab",
+  "id": "0a847ff4-5c20-413f-8ddd-a1da08064bd2",
+  "prevId": "476a4213-e16c-4017-bd41-a539eb430711",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5147,13 +5147,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "optional": {
-          "name": "optional",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "kind": {
           "name": "kind",
@@ -12654,6 +12647,244 @@
         "survey_asked_outcome_known": {
           "name": "survey_asked_outcome_known",
           "value": "\"survey_asked\".\"outcome\" in ('sent', 'skipped')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_certificate_settings": {
+      "name": "course_certificate_settings",
+      "schema": "",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "valid_for_months": {
+          "name": "valid_for_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "certificate_settings_course": {
+          "name": "certificate_settings_course",
+          "tableFrom": "course_certificate_settings",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "certificate_term": {
+          "name": "certificate_term",
+          "value": "\"course_certificate_settings\".\"valid_for_months\" between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_certificates": {
+      "name": "course_certificates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enrolment_id": {
+          "name": "enrolment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_on": {
+          "name": "completed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company": {
+          "name": "company",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course": {
+          "name": "course",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shared": {
+          "name": "shared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "certificate_of_company": {
+          "name": "certificate_of_company",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "certificate_of_enrolment": {
+          "name": "certificate_of_enrolment",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "certificate_completion": {
+          "name": "certificate_completion",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"course_certificates\".\"withdrawn_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "certificate_enrolment": {
+          "name": "certificate_enrolment",
+          "tableFrom": "course_certificates",
+          "tableTo": "enrolments",
+          "columnsFrom": [
+            "enrolment_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "certificate_expiration": {
+          "name": "certificate_expiration",
+          "value": "\"course_certificates\".\"expires_on\" is null or \"course_certificates\".\"expires_on\" > \"course_certificates\".\"completed_on\""
+        },
+        "certificate_recipient": {
+          "name": "certificate_recipient",
+          "value": "(\"course_certificates\".\"recipient\" is null) = (\"course_certificates\".\"issued_at\" is null)"
+        },
+        "certificate_private_pending": {
+          "name": "certificate_private_pending",
+          "value": "not \"course_certificates\".\"shared\" or (\"course_certificates\".\"issued_at\" is not null and \"course_certificates\".\"withdrawn_at\" is null)"
+        },
+        "certificate_safe_recipient": {
+          "name": "certificate_safe_recipient",
+          "value": "\"course_certificates\".\"recipient\" is not distinct from public.course_certificate_name(\"course_certificates\".\"recipient\")"
         }
       },
       "isRLSEnabled": false

@@ -54,6 +54,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.courseCertificateSettings,
+    moves: columns('course_id organisation_id enabled valid_for_months'),
+  },
+  {
     table: schema.courseSurveys,
     moves: columns('course_id organisation_id enabled with_names questions updated_at'),
   },
