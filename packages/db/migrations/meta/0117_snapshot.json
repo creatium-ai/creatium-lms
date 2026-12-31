@@ -1,5 +1,5 @@
 {
-  "id": "45df59b9-2be0-4df9-8d17-c5f75e61734f",
+  "id": "dd8af461-a3c9-40ad-a4ea-689a072646a1",
   "prevId": "22c3c94e-d964-4920-ab70-1e4671bcae3a",
   "version": "7",
   "dialect": "postgresql",
@@ -2840,13 +2840,6 @@
           "notNull": true,
           "default": false
         },
-        "grades_enabled": {
-          "name": "grades_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -3758,6 +3751,77 @@
           "value": "\"videos\".\"state\" <> 'ready' or (\"videos\".\"content_type\" is not null\n        and \"videos\".\"duration_seconds\" is not null and \"videos\".\"ready_at\" is not null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.course_catalog_settings": {
+      "name": "course_catalog_settings",
+      "schema": "",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "catalog_enabled_in_company": {
+          "name": "catalog_enabled_in_company",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"course_catalog_settings\".\"enabled\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_settings_course": {
+          "name": "catalog_settings_course",
+          "tableFrom": "course_catalog_settings",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.active_courses": {
@@ -5265,13 +5329,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "grade_weight": {
-          "name": "grade_weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "removed_at": {
           "name": "removed_at",
           "type": "timestamp with time zone",
@@ -5580,10 +5637,6 @@
         "course_items_position_in_range": {
           "name": "course_items_position_in_range",
           "value": "\"course_items\".\"position\" between 0 and 99"
-        },
-        "course_items_grade_weight_in_range": {
-          "name": "course_items_grade_weight_in_range",
-          "value": "\"course_items\".\"grade_weight\" between 0 and 100"
         },
         "course_items_content_url_http": {
           "name": "course_items_content_url_http",

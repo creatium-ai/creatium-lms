@@ -1,5 +1,6 @@
 import { Button, ChevronLeftIcon, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useRef, useState } from 'react';
+import type { NotificationPeople } from '@open-lms/contracts';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Back } from '../../../_ui/settings-styles';
 import { Chosen } from './Chosen';
 import { useMatches } from './useMatches';
@@ -19,8 +20,9 @@ interface Props {
 const status = 'status';
 const secondary = 'secondary';
 
-type Bulk = { selection: Selection; filter: Filter; total: number };
-function ChooseAll({ selection, filter, total }: Bulk) {
+type Bulk = { selection: Selection; filter: Filter; page: NotificationPeople };
+function ChooseAll({ selection, filter, page }: Bulk) {
+  const total = page.total ?? 0;
   const { busy, clear, choose, error } = selection;
   const hint = total > max ? narrow : error;
   return (
@@ -30,7 +32,7 @@ function ChooseAll({ selection, filter, total }: Bulk) {
         edge="start"
         aria-disabled={busy}
         aria-describedby="choice-status"
-        onClick={() => void choose(filter, total)}
+        onClick={() => void choose(filter, page)}
       >
         {clear ? 'Clear these' : 'Choose all ' + total}
       </Button>
@@ -41,17 +43,23 @@ function ChooseAll({ selection, filter, total }: Bulk) {
   );
 }
 function Matches(selection: Selection) {
-  const { ids, toggle, reset } = selection;
+  const { ids, toggle, reset, isOld } = selection;
   function apply(value: Filter) {
     reset();
     change(value);
   }
   const { filter, change, page, go, trail, results } = useMatches();
+  const readAgain = useEffectEvent(() => go([]));
+  useEffect(() => {
+    if (isOld) {
+      readAgain();
+    }
+  }, [isOld]);
   const next = page?.nextCursor;
   return (
     <>
       <Filters value={filter} change={apply} />
-      {!!page?.total && <ChooseAll {...{ selection, filter, total: page.total }} />}
+      {!!page?.total && <ChooseAll {...{ selection, filter, page }} />}
       <div ref={results} role="region" aria-label="People" tabIndex={-1}>
         {page === undefined && <span role={status}>Loading people</span>}
         {page === null && (

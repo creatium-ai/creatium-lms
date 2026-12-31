@@ -49,6 +49,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.courseCatalogSettings,
+    moves: columns('course_id organisation_id enabled'),
+  },
+  {
     table: schema.coursePictures,
     moves: columns('course_id organisation_id version content_type bytes updated_at'),
     atATime: LARGE,
