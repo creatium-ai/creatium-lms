@@ -1,58 +1,14 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import {
-  PERMISSIONS,
-  ROLES,
-  UNIT_PERMISSIONS,
-  type AdminNeedsCode,
-  type Permission,
-  type Role,
-  type UnitPermission,
-} from '@open-lms/contracts';
+import { PERMISSIONS, ROLES, UNIT_PERMISSIONS } from '@open-lms/contracts';
 import { cache } from 'react';
 import { z } from 'zod';
 import { apiBaseUrl, getAccessToken, isRenewalPending } from '../_auth/session';
 import { companyHeaders } from '../_lms/open-lms';
+import type { Me, MeResult } from './me-types';
 import { toSafeReference } from './reference';
 
-/** The signed-in person, holding only the role and permission names this build knows. */
-export interface Me {
-  id: string;
-  organisationId: string;
-  email: string;
-  displayName: string | null;
-  roles: Role[];
-  permissions: Permission[];
-  /** Roles held over one unit and everything below it. Left out when there are none. */
-  unitRoles?: UnitRoleHeld[];
-  /** Set when an admin role is held but left out: this sign-in did not prove a one-time code. */
-  adminNeedsCode?: AdminNeedsCode;
-  /** Set when the account has, or may make, more than this one LMS. */
-  manyLms?: true;
-}
-
-/** A role over one unit, with only the permissions this build knows a unit role can give. */
-export interface UnitRoleHeld {
-  orgUnitId: string;
-  role: string;
-  permissions: UnitPermission[];
-}
-
-export type MeResult =
-  | { kind: 'ok'; me: Me }
-  | { kind: 'signed_out' }
-  | { kind: 'not_registered' }
-  | { kind: 'email_not_verified' }
-  | { kind: 'deactivated' }
-  | { kind: 'company_closed' }
-  | { kind: 'company_changed' }
-  /** Only for a request that carries an invite. */
-  | { kind: 'invite_not_accepted' }
-  | { kind: 'company_people_limit'; limit: number }
-  | { kind: 'forbidden' }
-  | { kind: 'unavailable'; reason: 'auth' | 'network' }
-  | { kind: 'error'; requestId: string | null }
-  | { kind: 'not_configured'; reference: string };
+export type { Me, MeResult, UnitRoleHeld } from './me-types';
 
 export interface MeRequest {
   token: string | null;
@@ -69,6 +25,7 @@ const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
 const CONFLICT = 409;
 const UNAVAILABLE = 503;
+const AUTH_UNAVAILABLE = { kind: 'unavailable', reason: 'auth' } as const;
 const REQUEST_ID_HEADER = 'x-request-id';
 
 // Wider than the contract on purpose: a role or permission added to the API later must not
@@ -85,6 +42,8 @@ const MeBody = z.object({
     .optional(),
   adminNeedsCode: z.string().optional(),
   manyLms: z.boolean().optional(),
+  hasCatalog: z.boolean().optional(),
+  catalogCheckFailed: z.boolean().optional(),
 });
 
 const FailureBody = z.object({
@@ -126,6 +85,8 @@ function toMe(body: z.infer<typeof MeBody>): Me {
       ? { adminNeedsCode: body.adminNeedsCode === 'school' ? 'school' : 'local' }
       : {}),
     ...(body.manyLms ? { manyLms: true as const } : {}),
+    ...(body.hasCatalog ? { hasCatalog: true as const } : {}),
+    ...(body.catalogCheckFailed ? { catalogCheckFailed: true as const } : {}),
   };
 }
 
@@ -152,7 +113,7 @@ function refusalOf(status: number, code: string | undefined): MeResult | null {
     return code !== undefined && Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? null) : null;
   }
   if (status === UNAVAILABLE && code === 'auth_unavailable') {
-    return { kind: 'unavailable', reason: 'auth' };
+    return AUTH_UNAVAILABLE;
   }
   return null;
 }
@@ -185,7 +146,7 @@ function resultOf(response: Response, json: unknown): MeResult {
 export async function fetchMe(request: MeRequest): Promise<MeResult> {
   const { token, renewalPending, baseUrl, company, fetch: send = fetch } = request;
   if (token === null) {
-    return renewalPending ? { kind: 'unavailable', reason: 'auth' } : { kind: 'signed_out' };
+    return renewalPending ? AUTH_UNAVAILABLE : { kind: 'signed_out' };
   }
   if (baseUrl === null) {
     const reference = `config-${randomUUID().slice(0, 8)}`;

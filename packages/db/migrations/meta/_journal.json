@@ -810,8 +810,15 @@
     {
       "idx": 117,
       "version": "7",
-      "when": 1798726137954,
-      "tag": "0117_domain_join",
+      "when": 1798726192952,
+      "tag": "0117_course_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798744802571,
+      "tag": "0118_domain_join",
       "breakpoints": true
     }
   ]

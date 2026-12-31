@@ -139,6 +139,7 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
       {review ? (
         <SavedSettingsReview
           survey={review}
+          draft={draft}
           open={open}
           saving={saving}
           onClose={close}

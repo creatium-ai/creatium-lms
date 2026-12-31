@@ -21,6 +21,10 @@ If you don't see the link or get a code, check the address with your admin. If y
 | Analytics | What you finished and the time you spent |
 | Settings  | Your AI assistants and connections       |
 
+## Join a course
+
+Open **Courses** and choose **Not enrolled** to find courses you can join for the first time. Choose **Enroll** to join one. If you were removed from a course or your access ended, you cannot rejoin it on your own.
+
 ## Take a course
 
 1. Open **Courses** and choose one.

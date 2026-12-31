@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { learnerNotFoundPage, learnerTitle } from '../(learner)/_guard/learner-page';
 import { tabTitle } from '../(learner)/_home/brand';
-import { LEARNER_HOME } from '../(learner)/_ui/routes';
+import { CATALOG_PATH, LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { companyBrand } from '../_api/company-brand';
@@ -42,7 +42,7 @@ async function wayOn(who: MeResult, company: string, to: unknown): Promise<strin
     return LEARNER_HOME;
   }
   // Check membership even with one LMS, so a link never shows another company's figures.
-  if (to === 'analytics') {
+  if (to === 'analytics' || to === CATALOG_PATH) {
     return openLmsPath({ address: company, to });
   }
   if (await isAnotherOfMine(who.me, company)) {

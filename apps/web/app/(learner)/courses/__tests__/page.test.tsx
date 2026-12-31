@@ -11,6 +11,7 @@ import { listMyCourses, readMyCourse, readMySummary } from '../../../_api/learni
 import { loadMe } from '../../../_api/me';
 import { loadBrand } from '../../../_api/brand';
 import { listMyPaths } from '../../../_api/my-paths';
+import { GET as more } from '../../../learner-api/me/courses/route';
 import CoursesPage, { generateMetadata } from '../(list)/page';
 
 vi.mock(
@@ -27,6 +28,8 @@ vi.mock('../../../_api/learning', () => ({
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
+const OWN = 'Fire safety at work';
+const LAST = 'Begun last';
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const fail = (failure: Partial<ApiFailure>) =>
   vi.mocked(listMyCourses).mockResolvedValue({
@@ -64,7 +67,7 @@ describe('the My courses page', () => {
   it('lists the first page of the person’s courses', async () => {
     await open();
     expect(heading()).toBe('My courses');
-    expect(screen.getByText('Fire safety at work')).toBeTruthy();
+    expect(screen.getByText(OWN)).toBeTruthy();
   });
 
   it('has the course they were in last as the active one in Atlas, as its home', async () => {
@@ -76,12 +79,12 @@ describe('the My courses page', () => {
         course: { ...course, id: `00000000-0000-4000-8000-00000000004${n}`, title },
         state: 'in_progress',
       });
-    const items = [begun(1, 'Begun first'), begun(2, 'Begun last')];
+    const items = [begun(1, 'Begun first'), begun(2, LAST)];
     vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
     const recent = [
       {
         courseId: items[1]!.course.id,
-        title: 'Begun last',
+        title: LAST,
         state: 'in_progress' as const,
         progress: 0.2,
         lastActivityAt: '2026-12-20T09:00:00.000Z',
@@ -90,18 +93,23 @@ describe('the My courses page', () => {
     vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary({ recent }) });
     await open();
     const active = document.querySelector('[data-course][aria-current="true"]');
-    expect(active?.textContent).toContain('Begun last');
+    expect(active?.textContent).toContain(LAST);
   });
+});
 
+describe('course pages and saved choices', () => {
   it('asks for no numbers in Paper', async () => {
     await open();
     expect(readMySummary).not.toHaveBeenCalled();
   });
 
-  it('reads one page, never the whole list', async () => {
+  it('includes path dates on the first page and when showing more', async () => {
     await open();
     expect(listMyCourses).toHaveBeenCalledTimes(1);
-    expect(listMyCourses).toHaveBeenCalledWith(undefined);
+    expect(listMyCourses).toHaveBeenCalledWith(undefined, undefined, true);
+    const request = new Request('https://learn.test/learner-api/me/courses?cursor=next');
+    await more(request, { params: Promise.resolve({}) });
+    expect(listMyCourses).toHaveBeenLastCalledWith('next', undefined, true);
   });
 
   it.each(LEARNER_THEMES)(
@@ -117,7 +125,7 @@ describe('the My courses page', () => {
       const active = document.querySelector('[data-course][aria-current="true"]');
       const shown = active ?? screen.getByRole('region', { name: 'Active course' });
       expect(shown.textContent).toContain('Toolbox');
-      expect(screen.getByText('Fire safety at work')).toBeTruthy();
+      expect(screen.getByText(OWN)).toBeTruthy();
     },
   );
 
@@ -125,7 +133,9 @@ describe('the My courses page', () => {
     await open();
     expect(listMyPaths).not.toHaveBeenCalled();
   });
+});
 
+describe('when the course list cannot load', () => {
   it('asks for no courses before it knows who is signed in', async () => {
     vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
     await open();
@@ -160,9 +170,11 @@ describe('the My courses page', () => {
     fail(failure);
     await open();
     expect(heading()).toBe(title);
-    expect(screen.queryByText('Fire safety at work')).toBeNull();
+    expect(screen.queryByText(OWN)).toBeNull();
   });
+});
 
+describe('course page details', () => {
   it('shows the reference of a failure so support can find it', async () => {
     fail({ requestId: 'req-42' });
     await open();
