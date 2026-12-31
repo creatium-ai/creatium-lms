@@ -1,12 +1,14 @@
 'use client';
 
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { TextField } from '@open-lms/maker-ui';
+import { Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { OFF } from '../../settings/outside-tools/_copy/screen';
+import { AssessmentSkills } from '../_form/AssessmentSkills';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
+import { ChooseContent } from '../_tool/ChooseContent';
 import { ToolField } from '../_tool/ToolField';
 import { ADD_COPY, SETTINGS_TEXT } from './_add/add-copy';
 import * as S from './_add/add-styles';
@@ -23,27 +25,48 @@ export interface ToolLessonFieldsProps {
 }
 
 /** Why the tool of a lesson cannot be changed now. Undefined when it can. */
-function whyFixed(isOff: boolean, isStarted: boolean): string | undefined {
+function whyFixed(isOff: boolean, isStarted = false): string | undefined {
   if (isOff) {
     return `${OFF.title}. ${OFF.body}`;
   }
   return isStarted ? C.kindFixed : undefined;
 }
 
-const NameField = ({ values, set }: Pick<ToolLesson, 'values' | 'set'>): JSX.Element => (
+const NameField = ({ values, set, errors }: ToolLesson): JSX.Element => (
   <TextField
     id={fieldId('title')}
     label={ADD_COPY.name}
     placeholder={ADD_COPY.nameExample}
     maxLength={MAX_TITLE_LENGTH}
     value={values.title}
+    error={errors.title}
     onChange={(event) => set({ title: event.target.value })}
   />
 );
 
+function Assessment({ lesson, disabled }: { lesson: ToolLesson; disabled: boolean }) {
+  const { values, set } = lesson;
+  return (
+    <>
+      <Switch
+        label="Assessment"
+        disabled={disabled}
+        checked={values.assessment ?? false}
+        onChange={(assessment) => set({ assessment })}
+      />
+      {values.assessment && (
+        <AssessmentSkills
+          disabled={disabled}
+          skillIds={values.skillIds}
+          onChange={(skillIds) => set({ skillIds })}
+        />
+      )}
+    </>
+  );
+}
+
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
-export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
-  const { lesson, isStarted = false, into } = props;
+export function ToolLessonFields({ lesson, isStarted, into }: ToolLessonFieldsProps): JSX.Element {
   const { view, values, errors, set } = lesson;
   if (view?.kind !== 'list') {
     return <NoTools view={view} onRetry={lesson.retry} />;
@@ -60,24 +83,43 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         hint={fixed}
         onChange={lesson.choose}
       />
+      {!isOff && (
+        <ChooseContent
+          tools={view.tools}
+          id={values.toolId}
+          onPick={({ choiceId, url, title }) => set({ choiceId, url, ...(title && { title }) })}
+        />
+      )}
       <S.Two>
-        <NameField values={values} set={set} />
+        <NameField {...lesson} />
         {into}
       </S.Two>
-      <TextField
-        id={fieldId('url')}
-        label={TOOL_COPY.link}
-        hint={TOOL_COPY.linkHint}
-        type="url"
-        value={values.url}
-        disabled={isOff}
-        error={errors.url}
-        onChange={(event) => set({ url: event.target.value })}
-      />
+      <LinkField {...{ values, set, errors, isOff }} />
+      <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
         <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
       </div>
     </S.Steps>
+  );
+}
+
+function LinkField({
+  values,
+  set,
+  errors,
+  isOff,
+}: Pick<ToolLesson, 'values' | 'set' | 'errors'> & { isOff: boolean }): JSX.Element {
+  return (
+    <TextField
+      id={fieldId('url')}
+      label={TOOL_COPY.link}
+      hint={TOOL_COPY.linkHint}
+      type="url"
+      value={values.url}
+      disabled={isOff}
+      error={errors.url}
+      onChange={(event) => set({ url: event.target.value })}
+    />
   );
 }

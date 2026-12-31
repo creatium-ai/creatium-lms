@@ -138,7 +138,9 @@ test('Back and Forward show who has the course, also when the popup got no answe
   // The rule arrives and is saved. Only its answer is lost.
   const answerAgain = await loseAnswers(page, `${COURSES_PATH}/${COURSES.link}*`);
   await courses.dialogButton('Assign').click();
-  await expect(courses.dialog.getByRole('alert').getByText(/safe to try again/)).toBeVisible();
+  await expect(
+    courses.dialog.getByRole('alert').getByText(/^The assignment may have been saved/),
+  ).toBeVisible();
   await answerAgain();
 
   await page.goForward();

@@ -1,19 +1,11 @@
 /* global window,document */
+import { coverPath } from '../chrome/covers.mjs';
 const node = (id) => document.getElementById(id);
 const input = document.querySelector('input');
 const choices = node('choices');
 const statusLine = node('status');
 const api = window.quick;
-const photos = [
-  'two-people-plans',
-  'desk-forest',
-  'notebook-window',
-  'team-table',
-  'two-people-notes',
-  'desk-sunset',
-  'phone-notes',
-  'laptop-window',
-];
+
 let sequence = 0;
 let selected = 0;
 let timer;
@@ -45,12 +37,13 @@ function option({ title, course, cover, kind }, index) {
     detail.remove();
   }
   // Keep the book visible until a bundled course cover has actually loaded.
-  if (course && photos.includes(cover)) {
+  const path = coverPath(cover);
+  if (course && path) {
     image.onload = () => {
       image.hidden = false;
     };
     image.onerror = () => image.remove();
-    image.src = '../../web/app/admin/(shell)/courses/_cover/photos/' + cover + '.webp';
+    image.src = path;
   } else {
     image.remove();
   }

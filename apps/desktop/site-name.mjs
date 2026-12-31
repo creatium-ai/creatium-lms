@@ -1,3 +1,6 @@
+import { webUrl } from './address.mjs';
+import { pageOf } from './chrome/page.mjs';
+import { name as fallback } from './brand.mjs';
 import { URL } from 'node:url';
 
 export function cleanName(value) {
@@ -10,17 +13,21 @@ export function cleanName(value) {
   }
 }
 
-// Learner tabTitle() chooses the company or LMS_NAME. Account pages can show a different name.
+export function companyPage(url, address) {
+  const page = webUrl(url);
+  if (
+    page &&
+    page.origin === URL.parse(address)?.origin &&
+    !/^\/(?:account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
+  ) {
+    return page;
+  }
+}
+
+// Only learner titles carry a company name. Admin titles describe the admin area.
 export function siteName(title, url, address) {
-  try {
-    const page = new URL(url);
-    if (
-      page.origin !== new URL(address).origin ||
-      /^\/(?:admin|account|auth|sign-in|sign-up)(?:\/|$)/.test(page.pathname)
-    ) {
-      return;
-    }
-  } catch {
+  const page = companyPage(url, address);
+  if (!page || /^\/admin(?:\/|$)/.test(page.pathname)) {
     return;
   }
   if (typeof title !== 'string' || !title.includes(' · ')) {
@@ -36,30 +43,53 @@ export function siteDetails({ address, name }) {
 }
 
 export function siteLabel(data, sites) {
-  const { name, host } = siteDetails(data);
-  if (name !== host && sites.some((other) => other !== data && siteDetails(other).name === name)) {
-    // Put the host first where a narrow panel or notification can shorten the label.
-    return host + ' · ' + name;
+  const { name } = siteDetails(data);
+  const shared = sites.some((other) => other !== data && siteDetails(other).name === name);
+  return shared ? name + ' · ' + data.address : name;
+}
+
+// A saved company owns its shortcuts, but a learner can switch companies in the same view.
+export function pageName(page, data) {
+  return siteName(page.getTitle(), page.getURL(), data.address);
+}
+
+export function updateTitle(win, data) {
+  const page = pageOf(win);
+  const { origin, host } = new URL(data.address);
+  if (URL.parse(page.getURL())?.origin !== origin) {
+    return;
   }
+  const name = pageName(page, data);
+  win.setTitle(name ? name + ' · ' + host : host);
   return name;
 }
 
 export function watchName(win, data, commit) {
-  const page = win.webContents;
-  const { origin, host } = new URL(data.address);
+  const page = pageOf(win);
   const changed = () => {
-    const url = page.getURL();
-    if (URL.parse(url)?.origin !== origin) {
-      return;
+    const name = updateTitle(win, data);
+    if (!data.name && page.getURL() === data.address) {
+      saveName(data, name, commit);
     }
-    const name = siteName(page.getTitle(), url, data.address);
-    if (name && name !== data.name) {
-      data.name = name;
-      commit();
-    }
-    win.setTitle(data.name ? data.name + ' · ' + host : host);
   };
   page.on('did-finish-load', changed);
+  page.on('did-navigate-in-page', changed);
   page.on('page-title-updated', changed);
   changed();
+}
+
+export function saveName(data, name, renamed) {
+  if (!data.publicName && name && name !== fallback && name !== data.name) {
+    data.name = name;
+    renamed?.();
+  }
+}
+
+export function pageLabel({ win, saved }) {
+  if (!win) {
+    return saved?.label();
+  }
+  const name = pageName(pageOf(win), saved.data);
+  // Two saved companies can share a name. The label then adds the address.
+  return name === saved.data.name ? saved.label() : name || siteDetails(saved.data).host;
 }

@@ -1,6 +1,5 @@
 import type { EnrolmentRuleDryRun } from '@open-lms/contracts';
 import type { ListProblem } from '../../../_list/problem';
-import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
@@ -42,6 +41,7 @@ export const ASSIGN_COPY = {
   counting: 'Counting people',
   retry: 'Try again',
   cancel: 'Cancel',
+  done: 'Done',
   save: 'Assign',
   saving: 'Assigning',
   remove: 'Remove',
@@ -149,18 +149,24 @@ export function assignFailed(
       return goneText(from);
     case 'circle':
       return circleText(failure.courses);
+    case 'unconfirmed':
     case 'unreachable':
-      // A large group can take longer than the wait for an answer. Asking twice makes no second rule.
-      return UNSURE_MESSAGE;
+      return 'The assignment may have been saved. Check the current assignments before giving this course again.';
+    case 'auth_unavailable':
+      return 'The LMS could not verify your sign-in. Try again.';
     default:
       return failureText(failure, otherDueText(from));
   }
 }
 
-export const removeFailed = (failure: Failure): string =>
-  failure.kind === 'gone'
+export function removeFailed(failure: Failure | { kind: 'due_moved' }): string {
+  if (failure.kind === 'due_moved') {
+    return 'The due date changed. Review the assignment before removing it.';
+  }
+  return failure.kind === 'gone'
     ? 'It was taken away already, or the course was deleted.'
     : failureText(failure, MANY_CHANGES);
+}
 
 export function assignedProblem(problem: ListProblem): string {
   switch (problem.kind) {

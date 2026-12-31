@@ -9,15 +9,19 @@ export type FindPage<T> = (query: string, after: string | null) => Promise<Found
 export function useCursorPages<T>(
   find: FindPage<T>,
   optionOf: (item: T) => SelectOption,
+  onCurrentPage?: (items: readonly T[]) => void,
 ): (request: RemotePageRequest) => Promise<RemotePage> {
   const cursors = useRef(new Map<string, string | null>());
-  return async ({ query, page }) => {
+  return async ({ query, page, signal }) => {
     const after = page === 1 ? null : (cursors.current.get(`${page}:${query}`) ?? null);
     const found = await find(query, after);
     if (found.kind === 'failed') {
       throw new Error('search failed');
     }
-    cursors.current.set(`${page + 1}:${query}`, found.next);
+    if (!signal.aborted) {
+      cursors.current.set(`${page + 1}:${query}`, found.next);
+      onCurrentPage?.(found.items);
+    }
     return { options: found.items.map(optionOf), hasMore: found.next !== null };
   };
 }

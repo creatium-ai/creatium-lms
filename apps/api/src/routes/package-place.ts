@@ -18,12 +18,14 @@ import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
 import { noSuchCourse } from './course-shapes.js';
 import { refusedChange } from './course-refused.js';
+import { REFUSALS } from './module-refusals.js';
 import { assertNotReplaced, packageChanged } from './package-seen.js';
 
 /** Where an upload goes. Without a target, to a course that keeps its own content. */
 export interface Place extends PackageSeen {
   courseId: string;
   target?: PackageTarget;
+  revisionSeen?: number;
 }
 
 /** With the last time the course was deleted before the upload, so that one meanwhile is noticed. */
@@ -35,6 +37,7 @@ const REFUSED = {
   no_place: () => new ApiError('not_found', 'There is no such module or item in this course'),
   not_divided: () => new ApiError('conflict', 'Save this course with its modules first'),
   package_changed: packageChanged,
+  modules_changed: REFUSALS.modules_changed,
   module_full: () =>
     new ApiError('module_full', `A module holds at most ${MAX_MODULE_ITEMS} items`),
   course_full: () =>
@@ -74,10 +77,11 @@ export async function askPlace(db: Database, actor: AuditActor, place: Place): P
   return { ...place, deletionSeen };
 }
 
-async function assertPlace(
+/** For an upload over several requests, which the deletion of its course ends. */
+export async function assertPlace(
   db: Database,
   organisationId: string,
-  { courseId, target }: Place,
+  { courseId, target, revisionSeen }: Place,
 ): Promise<void> {
   if (!target) {
     if (!(await findCourse(db, organisationId, courseId))) {
@@ -85,7 +89,7 @@ async function assertPlace(
     }
     return;
   }
-  const { modules } = await modulesNow(db, organisationId, courseId);
+  const { modules, revision } = await modulesNow(db, organisationId, courseId);
   if ('itemId' in target) {
     if (!modules.some(({ items }) => items.some(({ id }) => id === target.itemId))) {
       throw refusedPlace('no_place');
@@ -98,5 +102,8 @@ async function assertPlace(
   }
   if (module.title === null) {
     throw refusedPlace('not_divided');
+  }
+  if (revisionSeen !== undefined && revisionSeen !== revision) {
+    throw refusedPlace('modules_changed');
   }
 }

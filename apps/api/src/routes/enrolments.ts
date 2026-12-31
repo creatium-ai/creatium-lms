@@ -2,8 +2,10 @@ import {
   ChangeEnrolmentBody,
   EnrolBody,
   EnrolledByHand,
+  ENROLMENT_REVIEW_CHANGED,
   Enrolment,
   EnrolmentParams,
+  RemoveEnrolmentQuery,
 } from '@open-lms/contracts';
 import {
   changeByHand,
@@ -22,17 +24,25 @@ import { askedDays, datesRefused, type DatesRefusal, toEnrolment } from './enrol
 const ACCESS = 'enrolments.manage';
 const PATH = '/courses/:courseId/enrolments/:userId';
 
-const HELD_BY = {
+const REMOVAL_CONFLICT = {
   held_by_rule:
     'An enrollment rule keeps this person enrolled. Change the rule, or the group or unit they are in.',
   held_by_path:
     'A learning path keeps this person enrolled. Change the path, or who it is given to.',
 };
 
-const notRemoved = (status: 'not_enrolled' | keyof typeof HELD_BY): ApiError =>
-  status === 'not_enrolled'
-    ? new ApiError('not_found', 'This person is not enrolled in this course')
-    : new ApiError('conflict', HELD_BY[status]);
+function notRemoved(
+  status: 'not_enrolled' | 'review_changed' | keyof typeof REMOVAL_CONFLICT,
+): ApiError {
+  if (status === 'not_enrolled') {
+    return new ApiError('not_found', 'This person is not enrolled in this course');
+  }
+  if (status === 'review_changed') {
+    const message = 'This enrollment changed. Review the learner again before removing them.';
+    return new ApiError('conflict', message, [{ path: ENROLMENT_REVIEW_CHANGED, message }]);
+  }
+  return new ApiError('conflict', REMOVAL_CONFLICT[status]);
+}
 
 type NotEnrolled = Exclude<EnrolResult['status'], 'enrolled'> | DatesRefusal;
 
@@ -116,9 +126,11 @@ export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
     path: PATH,
     access: ACCESS,
     params: EnrolmentParams,
+    query: RemoveEnrolmentQuery,
     response: Enrolment,
-    handler: async ({ principal, params, requestId }) => {
-      const result = await removeByHand(db(), actorOf(principal, requestId), params);
+    errors: ['conflict', 'not_found'],
+    handler: async ({ principal, params, query, requestId }) => {
+      const result = await removeByHand(db(), actorOf(principal, requestId), params, query.review);
       if ('enrolment' in result) {
         return toEnrolment(result.enrolment);
       }

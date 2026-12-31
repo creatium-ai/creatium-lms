@@ -1,7 +1,7 @@
-import { png } from '../../website-brand/__tests__/pictures.js';
+import { plainPicture } from '../../__tests__/fake-openai.js';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LaunchResponse } from '@open-lms/contracts';
+import { Brand, ErrorBody, LaunchResponse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   MiB,
@@ -134,15 +134,15 @@ describe('one storage limit across upload routes', () => {
 
   it.each([
     '/admin/brand/logo',
-    '/admin/brand/icon',
+    '/admin/brand/icon?version=none',
     '/admin/brand/background',
     '/admin/brand/sign-in',
     '/admin/brand/admin-home',
     '/admin/ai-coach/picture',
   ])('refuses %s before parsing a body and checks the decoded bytes on save', async (path) => {
     const picture =
-      path === '/admin/brand/icon'
-        ? { contentType: 'image/png', data: png(32, 32).toString('base64') }
+      path === '/admin/brand/icon?version=none'
+        ? { contentType: 'image/png', data: (await plainPicture(32, 32)).toString('base64') }
         : { contentType: 'image/jpeg', data: Buffer.from([255, 216, 255, 42]).toString('base64') };
     const full = await fill(author);
     refused(await author.call('put', path, {}));
@@ -151,8 +151,8 @@ describe('one storage limit across upload routes', () => {
     // Still there, so still counted, and the message says so.
     const kept = await author.call('put', path, picture);
     refused(kept);
-    expect(kept.body.error.message).toContain(
-      'Deleted courses count until they are gone for good.',
+    expect(ErrorBody.parse(kept.body).error.message).toContain(
+      'Deleted courses and lessons count until they are gone for good.',
     );
     const deletion = await stored.deletion(w.db, full.courseId);
     const gone = `/deleted-courses/${full.courseId}?deletion=${deletion}`;
@@ -163,13 +163,16 @@ describe('one storage limit across upload routes', () => {
 
   it('counts an icon once, credits replacements and frees space on reset', async () => {
     const path = '/admin/brand/icon';
-    const bytes = png(64, 64);
+    const bytes = await plainPicture(64, 64);
     const picture = { contentType: 'image/png', data: bytes.toString('base64') };
     await fill(author, MiB - bytes.length);
-    expect((await author.call('put', path, picture)).status).toBe(200);
+    const first = await author.call('put', path + '?version=none', picture);
+    expect(first.status).toBe(200);
     refused(await begin(author, 1));
-    expect((await author.call('put', path, picture)).status).toBe(200);
-    expect((await author.call('delete', path)).status).toBe(200);
+    const address = (body: unknown) => path + '?version=' + Brand.parse(body).icon!.version;
+    const next = await author.call('put', address(first.body), picture);
+    expect(next.status).toBe(200);
+    expect((await author.call('delete', address(next.body))).status).toBe(200);
     expect((await begin(author, bytes.length)).status).toBe(201);
   });
 

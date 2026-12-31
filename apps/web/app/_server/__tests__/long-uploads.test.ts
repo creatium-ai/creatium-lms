@@ -46,6 +46,7 @@ describe('how long a request may take to arrive', () => {
 
   it.each([
     ['a package', `/admin-api/courses/${COURSE}/package/scorm`],
+    ['a library package', `/admin-api/library/package/cmi5?key=${PART}`],
     ['a package for a module', `/admin-api/courses/${COURSE}/modules/${PART}/package/scorm`],
     ["a lesson's new package", `/admin-api/courses/${COURSE}/items/${PART}/package/cmi5`],
     [
@@ -53,6 +54,8 @@ describe('how long a request may take to arrive', () => {
       `/admin-api/courses/${COURSE}/items/${PART}/package/scorm?seenPackage=${PART}`,
     ],
     ['a part of a video', `/admin-api/video-uploads/${COURSE}/parts/2`],
+    ['a PDF, Word file or slides', '/admin-api/lesson-files'],
+    ['one with its name', '/admin-api/lesson-files?fileName=Safety+rules.pdf'],
   ])('is longer for %s, and stays what it was for anything else', async (_what, path) => {
     const upload = stuckAt(path);
     const other = stuckAt('/admin/courses');

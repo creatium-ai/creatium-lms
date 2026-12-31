@@ -5,6 +5,7 @@ export const ItemPackage = z.object({
   id: z.guid(),
   /** What the package calls itself, which can differ from the name of the item. */
   title: z.string(),
+  prerequisiteNote: z.string().optional(),
   createdAt: z.iso.datetime(),
 });
 export type ItemPackage = z.infer<typeof ItemPackage>;

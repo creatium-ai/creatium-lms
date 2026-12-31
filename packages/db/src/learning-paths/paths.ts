@@ -2,10 +2,12 @@ import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
+import { idOfTry, wasMade } from '../made-by-try.js';
 import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import {
   type PathActor,
@@ -99,12 +101,28 @@ export interface NewPath {
   description?: string | null;
 }
 
-export function createPath(db: Database, actor: PathActor, given: NewPath) {
+/**
+ * With a `key`, sending it again makes nothing and answers the path as it is by now. `deleted`: the
+ * path of this key was made, and deleted since.
+ */
+export function createPath(
+  db: Database,
+  actor: PathActor,
+  { key, ...given }: NewPath & { key?: string },
+): Promise<PathWithCourses | 'deleted'> {
+  const id = key === undefined ? undefined : idOfTry('learning-path', actor, key);
   return db.transaction(async (tx) => {
-    const [made] = await tx
-      .insert(learningPaths)
-      .values({ organisationId: actor.organisationId, ...given })
-      .returning({ id: learningPaths.id });
+    const before = id !== undefined && (await wasMade(tx, actor, 'learning_path', id));
+    const [made] = before
+      ? []
+      : await tx
+          .insert(learningPaths)
+          .values({ id, organisationId: actor.organisationId, ...given })
+          .onConflictDoNothing()
+          .returning({ id: learningPaths.id });
+    if (!made) {
+      return (await findPath(tx, actor.organisationId, id as string)) ?? 'deleted';
+    }
     await recordAudit(tx, actor, {
       action: 'learning_path.created',
       targetId: made.id,
@@ -130,6 +148,7 @@ export function updatePath(db: Database, actor: PathActor, id: string, changes: 
     if (!before) {
       return undefined;
     }
+    requireSeen('title', changes.title, before.title);
     const changed = changedFields(changes, before);
     if (changed.length > 0) {
       await tx

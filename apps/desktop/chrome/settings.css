@@ -1,0 +1,114 @@
+@import url('base.css');
+body {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  grid-template-rows: 40px minmax(0, 1fr);
+  height: 100vh;
+  font: var(--bodySm);
+}
+.title {
+  grid-column: 1/-1;
+}
+nav {
+  border-right: 1px solid var(--border-default);
+  padding: var(--space-sm);
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  overflow: auto;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  border-radius: var(--corner-controlSm);
+  text-align: left;
+  font: inherit;
+  font-weight: 500;
+  background: none;
+  color: var(--text-secondary);
+  border: none;
+  padding: 0 10px;
+}
+nav button[aria-current] {
+  background: var(--surface-selectedSubtle);
+  color: var(--text-link);
+}
+nav svg {
+  width: var(--iconSize-sm);
+  height: var(--iconSize-sm);
+}
+body > main {
+  max-width: none;
+  overflow: auto;
+  margin: 0;
+  padding: 28px var(--space-xl);
+  min-width: 0;
+}
+main h1 {
+  font:
+    500 22px/1.2 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin-bottom: 20px;
+}
+h1[tabindex]:focus {
+  box-shadow: none;
+  outline: none;
+}
+main footer {
+  flex-wrap: wrap;
+}
+main button {
+  max-width: 100%;
+  white-space: normal;
+}
+main input,
+main select {
+  max-width: 100%;
+}
+@media (max-width: 680px) {
+  body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px auto minmax(0, 1fr);
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+    padding: var(--space-xs);
+    border: 0;
+    border-bottom: 1px solid var(--border-default);
+  }
+  nav button {
+    flex: none;
+  }
+  body > main {
+    padding: var(--space-md);
+  }
+}
+@media (max-width: 920px) {
+  main .times {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  main .times label {
+    flex: 1 1 140px;
+  }
+  main #providers button {
+    flex-wrap: wrap;
+  }
+}
+
+footer button:not([type='submit'], .primary),
+li button {
+  border: 1px solid var(--border-default);
+  background: var(--surface-actionSecondary);
+  color: var(--text-link);
+}
+footer button:not([type='submit'], .primary):hover,
+li button:hover {
+  background: var(--surface-selectedSubtle);
+}

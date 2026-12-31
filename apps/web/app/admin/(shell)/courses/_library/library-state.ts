@@ -1,4 +1,4 @@
-import { LibraryListQuery, type LibraryKind } from '@open-lms/contracts';
+import { LibraryReadListQuery, type LIBRARY_READ_KINDS } from '@open-lms/contracts';
 import {
   first,
   parseSearchState,
@@ -12,23 +12,28 @@ export const LIBRARY_PATH = '/admin/courses/library';
 export const ARCHIVED_PATH = `${LIBRARY_PATH}?archived=1`;
 /** The items, for focus to go to when the card it was on is gone. */
 export const LIBRARY_LIST_ID = 'library-items';
+/** How many names of a page the writing screen remembers while no answer comes. */
+export const MOST_NAMES = 20;
 /** Where this tab keeps the trail of pages of the library. */
 export const LIBRARY_TRAIL = 'lms_library_trail';
 /** Two rows of three. The rest comes when it is asked for. */
 export const FIRST_ITEMS = 6;
 /** A multiple of the 2 and 3 column grids, so every full page fills its last row. */
 export const PAGE_SIZE = 24;
+export type LibraryFilterKind = (typeof LIBRARY_READ_KINDS)[number];
+export const isPackageLibraryType = (type: LibraryFilterKind | null): boolean =>
+  type === 'scorm' || type === 'cmi5';
 
 /** Everything that decides what the library shows. It lives in the address. */
 export interface LibraryState extends SearchState {
-  type: LibraryKind | null;
+  type: LibraryFilterKind | null;
   /** Every item, page by page, in place of the first few. */
   all: boolean;
   /** What was put away, in place of what is offered. */
   archived: boolean;
 }
 
-const { search, cursor, kind } = LibraryListQuery.shape;
+const { search, cursor, kind } = LibraryReadListQuery.shape;
 
 export const parseLibraryState = (params: AddressParams): LibraryState => {
   const { q, after } = parseSearchState(params, { q: search, cursor });

@@ -21,31 +21,45 @@ export interface GiveManagerProps {
   changes: UnitChanges;
 }
 
+interface ManagerPick {
+  person: Person;
+  canConfirm: boolean;
+}
+
 /** Find a person, check they can be made a manager of this unit, then confirm. */
 export function GiveManager({ unit, managers, viewer, changes }: GiveManagerProps): JSX.Element {
-  const [picked, setPicked] = useState<Person | null>(null);
-  const block = picked ? giveManagerBlocked(viewer, picked, managers) : null;
-  const give = async (person: Person): Promise<void> => {
+  const [pick, setPick] = useState<ManagerPick | null>(null);
+  const block = pick ? giveManagerBlocked(viewer, pick.person, managers) : null;
+  if (pick && pick.canConfirm !== (block === null)) {
+    // A refreshed decision cannot reopen a confirmation or turn a blocked pick into consent.
+    setPick(null);
+  }
+  const choose = (person: Person | null) =>
+    setPick(
+      person ? { person, canConfirm: giveManagerBlocked(viewer, person, managers) === null } : null,
+    );
+  const give = async (selected: ManagerPick): Promise<void> => {
+    const { person } = selected;
     await changes.run(person.id, nameOfPerson(person), 'give');
-    setPicked(null);
+    setPick((current) => (current === selected ? null : current));
   };
   return (
     <S.Picker>
       <PersonPicker
         label={C.GIVE_MANAGER}
-        picked={picked}
-        onPick={setPicked}
+        picked={pick?.person ?? null}
+        onPick={choose}
         error={block ? BLOCK_COPY[block] : null}
       />
-      {picked ? (
+      {pick?.canConfirm ? (
         <ConfirmDialog
           open={block === null}
-          title={C.confirmManager(nameOfPerson(picked), unit.name)}
-          message={andTheirInvite(C.CONFIRM_MANAGER_TEXT, picked)}
+          title={C.confirmManager(nameOfPerson(pick.person), unit.name)}
+          message={andTheirInvite(C.CONFIRM_MANAGER_TEXT, pick.person)}
           confirmLabel={C.CONFIRM_MANAGER}
           loading={changes.pending !== null}
-          onClose={() => setPicked(null)}
-          onConfirm={() => void give(picked)}
+          onClose={() => setPick(null)}
+          onConfirm={() => void give(pick)}
         />
       ) : null}
     </S.Picker>

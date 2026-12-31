@@ -6,9 +6,12 @@ import { collectPageProblems } from '../../fixtures/page-problems.ts';
 
 const HOST = 'http://localhost:3000';
 
-const request = (path, { navigation = false, errorText = 'net::ERR_ABORTED' } = {}) => ({
+const request = (
+  path,
+  { navigation = false, errorText = 'net::ERR_ABORTED', method = 'POST' } = {},
+) => ({
   url: () => `${HOST}${path}`,
-  method: () => 'POST',
+  method: () => method,
   resourceType: () => (navigation ? 'document' : 'fetch'),
   isNavigationRequest: () => navigation,
   failure: () => ({ errorText }),
@@ -96,4 +99,63 @@ test('the page that answers a sign-in may be aborted, a form on another address 
     problemsAfter(['response', other], ['requestfailed', other], ['response', signIn()]),
     left('/start'),
   );
+});
+
+test('a new logo that is still loading may be dropped, and a broken one is told', () => {
+  const picture = (path, errorText) => ({ ...request(path, { errorText }), method: () => 'GET' });
+  const logo = picture('/learner-api/me/logo?v=2&lms=one');
+  assert.deepEqual(problemsAfter(['requestfailed', logo]), []);
+  assert.equal(problemsAfter(['response', logo, 404]).length, 1);
+  const lost = picture('/learner-api/me/logo?v=2', 'net::ERR_FAILED');
+  assert.equal(problemsAfter(['requestfailed', lost]).length, 1);
+  const other = '/learner-api/me/background?v=2';
+  assert.deepEqual(problemsAfter(['requestfailed', picture(other)]), left(other));
+});
+
+test('our own mark in the menu may be dropped too, but not when it is missing or broken', () => {
+  const get = (path, options) => request(path, { method: 'GET', ...options });
+  const mark = '/_next/static/media/logo-mark.1u10_mvyo-n_j.svg';
+  assert.deepEqual(problemsAfter(['requestfailed', get(mark)]), []);
+  assert.equal(problemsAfter(['response', get(mark), 404]).length, 1);
+  assert.equal(
+    problemsAfter(['requestfailed', get(mark, { errorText: 'net::ERR_FAILED' })]).length,
+    1,
+  );
+  const other = '/_next/static/media/home.1u10_mvyo.webp';
+  assert.deepEqual(problemsAfter(['requestfailed', get(other)]), left(other));
+});
+
+test('a font of the PDF viewer may be dropped, and one that is broken is told', () => {
+  const font = (url, errorText) => ({ ...request('', { errorText }), url: () => url });
+  const own = 'chrome://resources/fonts/roboto.woff2';
+  assert.deepEqual(problemsAfter(['requestfailed', font(own)]), []);
+  assert.equal(problemsAfter(['requestfailed', font(own, 'net::ERR_FAILED')]).length, 1);
+  const ours = `${HOST}/fonts/chrome://roboto.woff2`;
+  assert.equal(problemsAfter(['requestfailed', font(ours)]).length, 1);
+});
+
+test('leaving a page may drop the count of the bell, but nothing else of it', () => {
+  const path = '/learner-api/me/notifications/unopened';
+  const get = (address, options) => request(address, { method: 'GET', ...options });
+  assert.deepEqual(problemsAfter(['requestfailed', get(path)]), []);
+  assert.equal(problemsAfter(['requestfailed', get('/learner-api/me/notifications')]).length, 1);
+  assert.equal(problemsAfter(['requestfailed', request(path)]).length, 1);
+  assert.equal(
+    problemsAfter(['requestfailed', get(path, { errorText: 'net::ERR_FAILED' })]).length,
+    1,
+  );
+  assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
+});
+
+test("leaving a company's sign-in page may drop its look, but not a picture or a refusal", () => {
+  const path = '/learner-api/companies/north-1/look';
+  const get = (address, options) => request(address, { method: 'GET', ...options });
+  assert.deepEqual(problemsAfter(['requestfailed', get(path)]), []);
+  assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
+  assert.equal(
+    problemsAfter(['requestfailed', get(path, { errorText: 'net::ERR_FAILED' })]).length,
+    1,
+  );
+  const photo = '/learner-api/companies/north-1/sign-in?v=1';
+  assert.deepEqual(problemsAfter(['requestfailed', get(photo)]), left(photo));
 });

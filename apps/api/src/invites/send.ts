@@ -41,6 +41,8 @@ export interface ToSend {
   roles: readonly string[];
   /** Whether one of those needs a one-time code. */
   secondStep: boolean;
+  /** What the LMS calls them; left out for someone it has no name of. */
+  displayName?: string;
   /** Whether they can sign in already. For their mail alone: whoever invited is not told. */
   hasAccount?: boolean;
 }
@@ -72,7 +74,7 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       inviterName: from.inviterName,
       recipientEmail: email,
       inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
-      logoUrl: from.company?.logoUrl,
+      logo: from.company?.logo,
       primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
       joining: { roles, secondStep, choosesPassword, hasAccount },

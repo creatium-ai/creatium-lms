@@ -228,6 +228,14 @@ export const PEOPLE = {
     permissions: [],
   },
   // Enrolled in courses made of modules only.
+  'book-learner': {
+    id: 'ad62ec78-16ce-42ac-bdfd-e7a2f425981b',
+    organisationId: ORGANISATION,
+    email: 'reader@example.org',
+    displayName: 'Book Reader',
+    roles: [],
+    permissions: [],
+  },
   'modules-learner': {
     id: '5f6a7b8c-9d0e-4f1a-82b3-4d5e6f7a8b9c',
     organisationId: ORGANISATION,
@@ -251,6 +259,15 @@ export const PEOPLE = {
     organisationId: ORGANISATION,
     email: 'noor.haddad@example.org',
     displayName: 'Noor Haddad',
+    roles: [],
+    permissions: [],
+  },
+  // Enrolled in one course of files to read.
+  'files-learner': {
+    id: '8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f',
+    organisationId: ORGANISATION,
+    email: 'lena.fischer@example.org',
+    displayName: 'Lena Fischer',
     roles: [],
     permissions: [],
   },

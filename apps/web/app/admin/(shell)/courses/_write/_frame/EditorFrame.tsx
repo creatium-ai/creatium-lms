@@ -2,22 +2,29 @@
 
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { Chapters } from '../Chapters';
 import { Desk, type useDesk } from '../Desk';
 import { Sheet, WriterTitle } from '../Sheet';
 import type { Writing } from '../useWriting';
 import { FrameMenus } from './FrameMenus';
 import { FrameToolbar } from './FrameToolbar';
 import { Outline } from './Outline';
+import { PrintPage, usePrint } from './PrintPage';
+import type { useHistory } from './useHistory';
+import { PageMenu } from './PageMenu';
+import { SelectionTools } from './SelectionTools';
 import * as S from './styles';
 
 interface Props {
   desk: ReturnType<typeof useDesk>;
+  history: ReturnType<typeof useHistory>;
   writing: Writing;
   note: ReactNode;
   out: ReactNode;
 }
 
-function useFrameView() {
+function useFrameView({ editor }: Props['desk'], lessonTitle: string) {
+  const printPage = usePrint(editor, lessonTitle);
   const wide = useMediaQuery('(min-width: 1280px)');
   const [zoom, setZoom] = useState(100);
   const [outline, setOutline] = useState<boolean>();
@@ -25,6 +32,7 @@ function useFrameView() {
   const title = useRef<HTMLTextAreaElement>(null);
   return {
     title,
+    printPage,
     wide,
     zoom,
     setZoom,
@@ -61,43 +69,62 @@ function Ruler(): JSX.Element {
   );
 }
 
-export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
-  const view = useFrameView();
-  const { editor, menu } = desk;
+function columns(view: FrameView): CSSProperties {
+  return {
+    gridTemplateColumns: view.wide
+      ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
+      : undefined,
+  };
+}
+
+export function EditorFrame({ desk, writing, note, out, history }: Props): JSX.Element {
+  const view = useFrameView(desk, writing.title);
+  const { editor } = desk;
   return (
-    <S.Frame style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
-      <S.Header>
+    <S.Frame data-lesson-print style={{ '--sheet-zoom': view.zoom / 100 } as CSSProperties}>
+      <S.Header ref={history.header} hidden={!!history.screen}>
         <S.Top>
           <WriterTitle editor={editor} writing={writing} inputRef={view.title} />
           {note}
           {out}
-          <FrameMenus desk={desk} view={view} />
+          <FrameMenus desk={desk} view={view} onHistory={desk.isAdding ? null : history.show} />
         </S.Top>
         <Desk {...desk}>
           <FrameToolbar desk={desk} view={view} />
         </Desk>
         {view.ruler && <Ruler />}
       </S.Header>
-      <S.Workspace
-        style={{
-          gridTemplateColumns: view.wide
-            ? `minmax(0,1fr) ${(816 * view.zoom) / 100}px minmax(0,1fr)`
-            : undefined,
-        }}
-      >
-        {view.outline && (
-          <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
-        )}
-        <S.Paper style={{ zoom: 'var(--sheet-zoom)' }}>
-          <Sheet
-            editor={editor}
-            writing={writing}
-            menu={menu}
-            zoom={view.zoom / 100}
-            heading={<Heading view={view} title={writing.title} />}
-          />
-        </S.Paper>
-      </S.Workspace>
+      {history.screen ? (
+        history.screen(view.zoom)
+      ) : (
+        <>
+          <PrintPage />
+          <Workspace desk={desk} writing={writing} view={view} />
+          <SelectionTools desk={desk} />
+          <PageMenu desk={desk} />
+        </>
+      )}
     </S.Frame>
+  );
+}
+
+function Workspace({ desk, writing, view }: Pick<Props, 'desk' | 'writing'> & { view: FrameView }) {
+  const { editor, menu } = desk;
+  return (
+    <S.Workspace data-lesson-print style={columns(view)}>
+      <Chapters book={writing.book} editor={editor} isAdding={desk.isAdding} />
+      {view.outline && (
+        <Outline editor={editor} reveal={!view.wide} onClose={() => view.setOutline(false)} />
+      )}
+      <S.Paper data-lesson-print style={{ zoom: 'var(--sheet-zoom)' }}>
+        <Sheet
+          editor={editor}
+          writing={writing}
+          menu={menu}
+          zoom={view.zoom / 100}
+          heading={<Heading view={view} title={writing.title} />}
+        />
+      </S.Paper>
+    </S.Workspace>
   );
 }

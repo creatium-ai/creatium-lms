@@ -1,17 +1,11 @@
 'use client';
 
 import { ORG_UNIT_NAME_MAX, OrgUnitName, type JobRole } from '@open-lms/contracts';
-import { Button, EmptyState, RowList, TextField } from '@open-lms/maker-ui';
+import { TextField } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX } from 'react';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { notYetIn } from '../../../../_ui/not-yet-in';
 import { saveJobRoleAction } from '../_actions/actions';
-import { usePages } from '../_data/usePages';
-import { Quiet, Typed } from '../_tree/styles';
-import { LineCard, Row } from '../_unit/styles';
 import { ChangeDialog } from './ChangeDialog';
-import { Fold } from './Fold';
-import { ListEnd } from './ListEnd';
 
 interface EditorProps {
   job: JobRole | null;
@@ -79,7 +73,7 @@ function useEditor({ job, close, saved }: EditorProps) {
   return { busy, error, field, name, setName, setError, submit };
 }
 
-function JobEditor(props: EditorProps): JSX.Element {
+export function JobEditor(props: EditorProps): JSX.Element {
   const { job, close } = props;
   const { busy, error, field, name, setName, setError, submit } = useEditor(props);
   return (
@@ -102,80 +96,5 @@ function JobEditor(props: EditorProps): JSX.Element {
         }}
       />
     </ChangeDialog>
-  );
-}
-
-function ListState({ status }: { status: string }): JSX.Element | null {
-  if (status === 'loading') {
-    return <Quiet role="status">Loading job titles</Quiet>;
-  }
-  return status === 'loaded' ? <EmptyState title="No job titles yet" /> : null;
-}
-
-function TitleRows({
-  items,
-  edit,
-  list,
-}: {
-  items: readonly JobRole[];
-  edit: (item: JobRole) => void;
-  list: React.RefObject<HTMLUListElement | null>;
-}): JSX.Element {
-  return (
-    <RowList
-      ref={list}
-      aria-label="Job titles"
-      items={items.map((job) => ({
-        key: job.id,
-        title: job.name,
-        value: job.manual ? 'Rename' : 'Synced',
-        onClick: job.manual ? () => edit(job) : undefined,
-      }))}
-    />
-  );
-}
-
-function Titles(): JSX.Element {
-  const pages = usePages<JobRole>({ view: 'jobs' });
-  const list = useRef<HTMLUListElement>(null);
-  const [editing, setEditing] = useState<JobRole | null>();
-  const [message, setMessage] = useState('');
-  // Keep saved rows in view without losing the current cursor or repeating them on later pages.
-  const [recent, setRecent] = useState<JobRole[]>([]);
-  const items = [...recent, ...notYetIn(recent, pages.items, (job) => job.id)];
-  const close = (): void => setEditing(undefined);
-  const saved = (job: JobRole): void => {
-    setMessage(editing ? `Renamed to ${job.name}.` : `Added ${job.name}.`);
-    close();
-    setRecent((rows) => [job, ...rows.filter((row) => row.id !== job.id)]);
-  };
-  return (
-    <>
-      <Row>
-        <Button variant="secondary" size="sm" onClick={() => setEditing(null)}>
-          Add job title
-        </Button>
-        <Quiet>Job titles do not change access.</Quiet>
-      </Row>
-      {message && (
-        <Typed role="status">
-          <Quiet>{message}</Quiet>
-        </Typed>
-      )}
-      {items.length === 0 && <ListState status={pages.status} />}
-      <TitleRows list={list} items={items} edit={setEditing} />
-      <ListEnd pages={{ ...pages, items }} moreLabel="Show more job titles" list={list} />
-      {editing !== undefined && <JobEditor job={editing} close={close} saved={saved} />}
-    </>
-  );
-}
-
-export function JobRoles(): JSX.Element {
-  return (
-    <LineCard>
-      <Fold title="Job titles" lazy>
-        <Titles />
-      </Fold>
-    </LineCard>
   );
 }

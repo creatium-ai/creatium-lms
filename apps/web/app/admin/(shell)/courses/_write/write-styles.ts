@@ -1,7 +1,8 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { makerTokens as t } from '@open-lms/maker-ui';
+import { makerTokens as t, WINDOW_TOP } from '@open-lms/maker-ui';
+
 export const NARROW = '@media (max-width: 799.95px)';
 export const TARGET = 36;
 export const TOUCH = 44;
@@ -12,7 +13,7 @@ export const ring = (theme: Theme): CSSObject => ({
 });
 export const Screen = styled('div')({
   position: 'absolute',
-  inset: 0,
+  inset: `${WINDOW_TOP} 0 0`,
   overflowY: 'auto',
   background: t.teal['50'],
   outline: 0,
@@ -36,6 +37,18 @@ export const State = styled('div')(({ theme }) => ({
   minWidth: 0,
   color: theme.maker.text.secondary,
 }));
+
+export const Note = styled('span')({
+  // A name can be long. It is cut, so that the bar keeps its height.
+  '&[data-named]': {
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: 2,
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+    minWidth: 0,
+  },
+});
 
 export const Out = styled('div')({
   gridArea: 'done',

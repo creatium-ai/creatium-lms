@@ -33,6 +33,9 @@ Only proceed where the organisation permits that sharing.
    workspace access. Test privately first. Follow [OpenAI's connection and testing steps](https://developers.openai.com/plugins/deploy/connect-chatgpt)
    for the current workflow.
 
+If the LMS moves to a new public URL, follow
+[Change the connector address](architecture/mcp-server.md#change-the-connector-address).
+
 ## Learner
 
 Select the workspace plugin in ChatGPT. When prompted, check the sign-in domain, sign in

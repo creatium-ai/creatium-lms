@@ -1,8 +1,31 @@
 // What the mock API's library holds, newest first.
+import { randomUUID } from 'node:crypto';
 import type { LibraryContent, LibraryItem } from '@open-lms/contracts';
 
+/** Reusable packages seeded only for journeys that exercise the package filters. */
+export function packageItems(): LibraryItem[] {
+  const now = new Date().toISOString();
+  return (
+    [
+      ['scorm', 'Fixture SCORM', false],
+      ['cmi5', 'Fixture cmi5', false],
+      ['cmi5', 'Fixture archived cmi5', true],
+    ] as const
+  ).map(([kind, title, archived]) => ({
+    id: randomUUID(),
+    title,
+    description: null,
+    content: { kind },
+    thumbnailUrl: null,
+    usedInCourses: 0,
+    archivedAt: archived ? now : null,
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
+
 // What is added by its address. A page is written instead, and an outside tool comes over the API.
-type Kind = Exclude<LibraryContent['kind'], 'page' | 'lti'>;
+type Kind = Exclude<LibraryContent['kind'], 'page' | 'file' | 'lti'>;
 
 const TITLES: readonly (readonly [Kind, string])[] = [
   ['video', 'Why price objections happen'],

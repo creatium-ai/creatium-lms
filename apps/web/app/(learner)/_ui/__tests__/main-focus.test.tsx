@@ -44,6 +44,20 @@ it('starts a new page at its top, with the focus on its content', () => {
   expect(document.activeElement?.id).toBe(MAIN_ID);
 });
 
+it('leaves the focus on the field that the address names', () => {
+  goTo('/learner');
+  const field = document.body.appendChild(document.createElement('input'));
+  field.id = 'find';
+  openThen(() => {
+    goTo('/courses');
+    window.location.hash = '#find';
+    field.focus();
+  });
+  expect(document.activeElement).toBe(field);
+  field.remove();
+  window.location.hash = '';
+});
+
 it('leaves the place in the page to the browser after Back', () => {
   openThen(() => {
     goTo('/learner');

@@ -64,8 +64,10 @@ const holdersOf = (role: RoleChoice, limit: number, after: string | null): strin
   ]).toString();
 
 /** The people list query for one page of who holds a role across the organisation. */
-export const holdersQuery = (state: RolesState): string =>
-  holdersOf(state.role, PAGE_SIZE, state.after);
+export function holdersQuery(state: RolesState): string {
+  const query = holdersOf(state.role, PAGE_SIZE, state.after);
+  return state.role === SHOWN_ADMIN || state.role === NO_ROLE ? query : query + '&roleReview=true';
+}
 
 /** The query that counts a role's holders, or the people with none, up to one full page. */
 export const countQuery = (role: RoleChoice): string => holdersOf(role, COUNT_LIMIT, null);

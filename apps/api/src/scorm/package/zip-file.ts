@@ -6,13 +6,21 @@ type ReadDone = (err: Error | null, bytesRead?: number) => void;
 const LOCAL_HEADER_BYTES = 30;
 const LOCAL_SIGNATURE = 0x04034b50;
 
+/** Reads bytes of an archive into a buffer, and says how many there were. */
+export type ReadInto = (
+  buffer: Buffer,
+  offset: number,
+  length: number,
+  position: number,
+) => Promise<number>;
+
 /**
  * Reads the archive for the zip library. A damaged archive can name any 64-bit position; here
  * that is an ordinary error, where the library's own reader throws outside every promise.
  */
 class BoundedReader extends yauzl.RandomAccessReader {
   constructor(
-    private readonly handle: FileHandle,
+    private readonly readInto: ReadInto,
     private readonly size: number,
   ) {
     super();
@@ -29,23 +37,27 @@ class BoundedReader extends yauzl.RandomAccessReader {
       setImmediate(callback, new Error('a position outside the archive'));
       return;
     }
-    this.handle.read(buffer, offset, length, position).then(
-      ({ bytesRead }) => setImmediate(callback, null, bytesRead),
+    this.readInto(buffer, offset, length, position).then(
+      (bytesRead) => setImmediate(callback, null, bytesRead),
       (err: Error) => setImmediate(callback, err),
     );
   }
 }
 
-/** The archive's directory. The caller keeps the handle, and closes it. */
-export async function openDirectory(handle: FileHandle): Promise<ZipFile> {
-  const { size } = await handle.stat();
-  return yauzl.fromRandomAccessReaderPromise(new BoundedReader(handle, size), size, {
+/** The directory of an archive of `size` bytes, wherever it is. */
+export const directoryOf = (size: number, readInto: ReadInto): Promise<ZipFile> =>
+  yauzl.fromRandomAccessReaderPromise(new BoundedReader(readInto, size), size, {
     autoClose: false,
     lazyEntries: true,
     // Names are decoded and checked by this server, with rules stricter than the library's.
     decodeStrings: false,
     validateEntrySizes: true,
   });
+
+/** The archive's directory. The caller keeps the handle, and closes it. */
+export async function openDirectory(handle: FileHandle): Promise<ZipFile> {
+  const { size } = await handle.stat();
+  return directoryOf(size, async (...part) => (await handle.read(...part)).bytesRead);
 }
 
 /** Where an entry's bytes start, by the lengths in its own local header. */

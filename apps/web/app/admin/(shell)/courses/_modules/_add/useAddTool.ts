@@ -23,7 +23,7 @@ export function useAddTool({ draft, form, isWanted, onSave }: AddToolOptions): A
     if (item) {
       onSave(item);
       form.wentIn([item.title]);
-      lesson.set({ title: '', url: '' });
+      lesson.set({ title: '', url: '', assessment: false, skillIds: [] });
       focusName();
     }
   };

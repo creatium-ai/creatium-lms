@@ -40,21 +40,26 @@ function replace(file, json, previous) {
   }
 }
 
-export function openSettings(file, clean) {
+function keepOriginal(file, previous) {
+  const backup = file + '.damaged-' + randomUUID();
+  writeFileSync(backup, previous, create);
+  return backup;
+}
+
+export function openSettings(file, clean, migrate = (value) => value) {
   let data = clean();
   if (!file) {
     return { data, save() {} };
   }
   try {
     let previous = read(file);
-    const parsed = parse(previous);
+    const original = parse(previous);
+    const parsed = migrate(original);
     data = clean(parsed);
     let saved = JSON.stringify(data);
-    let backup;
-    if (previous && !isDeepStrictEqual(parsed, JSON.parse(saved))) {
-      // Keep the original bytes before publishing the recovered settings.
-      backup = file + '.damaged-' + randomUUID();
-      writeFileSync(backup, previous, create);
+    const damaged = previous && !isDeepStrictEqual(parsed, JSON.parse(saved));
+    const backup = damaged ? keepOriginal(file, previous) : undefined;
+    if (backup || parsed !== original) {
       previous = replace(file, saved, previous);
     }
     return {

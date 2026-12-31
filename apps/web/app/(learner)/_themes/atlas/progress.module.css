@@ -1,0 +1,166 @@
+@media (width < 700px) {
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 26px;
+    margin: 0;
+    color: var(--on-teal);
+    background: linear-gradient(var(--teal-mid), var(--teal));
+    border-radius: var(--corner);
+  }
+
+  .summary div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  .summary dt {
+    margin-top: 2px;
+    font-size: 0.875rem;
+  }
+
+  .summary dd {
+    margin: 0;
+    font-size: 1.625rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+
+  .courses h2 {
+    padding: 16px 4px 14px;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--teal);
+  }
+
+  .courses ul {
+    padding-block: 4px;
+  }
+
+  .courses p {
+    padding-block: 20px;
+  }
+
+  .courses li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .courses a {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) minmax(36px, auto);
+    gap: 16px;
+    align-items: center;
+    padding-block: 16px;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--teal);
+    border-radius: 8px;
+  }
+
+  .courses img {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+  }
+
+  .courses a > span:last-child {
+    max-width: 6em;
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--ink-soft);
+    text-align: end;
+  }
+
+  .track,
+  .track i {
+    display: block;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--track);
+  }
+
+  .track {
+    margin-top: 8px;
+  }
+
+  .track i,
+  .history section > [data-kind='bars'] ol li i,
+  .history section > [data-kind='bars'] ol li:last-child i {
+    background: var(--teal);
+  }
+
+  .history > div > button[aria-controls] {
+    min-height: 69px;
+  }
+
+  .history section {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .history section:first-child {
+    overflow-x: auto;
+  }
+
+  .history [data-kind] {
+    margin-bottom: 2.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  .history h2 {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--teal);
+  }
+
+  .history p,
+  .history li {
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+
+  .history p,
+  .history section + section,
+  .history p + section {
+    margin-top: 16px;
+  }
+
+  .history section:last-child li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  @container (width < 19rem) {
+    .summary {
+      grid-template-columns: repeat(3, minmax(min-content, 1fr));
+      padding-inline: 16px;
+    }
+
+    .summary dt {
+      overflow-wrap: normal;
+    }
+
+    .courses a {
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 6px 12px;
+    }
+
+    .courses a > span:last-child {
+      grid-column: 2;
+      max-width: none;
+      text-align: start;
+    }
+  }
+}

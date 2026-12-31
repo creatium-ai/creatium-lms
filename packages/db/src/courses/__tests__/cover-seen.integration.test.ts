@@ -38,9 +38,11 @@ describe('a picture chosen for a course where someone else has uploaded one sinc
   it('refuses a second upload until it names the stored version', async () => {
     const { id, version } = await pictured();
     const mine = { contentType: 'image/png', bytes: Buffer.from('mine') } as const;
-    expect(await saveCoursePicture(t.db, unnamed(org), id, mine, null)).toEqual(REFUSED);
+    expect(await saveCoursePicture(t.db, unnamed(org), id, mine, { coverVersion: null })).toEqual(
+      REFUSED,
+    );
     expect((await findCoursePicture(t.db, org, id))?.bytes.toString()).toBe('theirs');
-    await saveCoursePicture(t.db, unnamed(org), id, mine, version);
+    await saveCoursePicture(t.db, unnamed(org), id, mine, { coverVersion: version });
     expect((await findCoursePicture(t.db, org, id))?.bytes.toString()).toBe('mine');
   });
 

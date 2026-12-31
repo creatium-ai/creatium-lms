@@ -55,6 +55,12 @@ test.describe("the learner's own progress", () => {
       await expect(learner.message('No scores yet')).toBeVisible();
       await learner.button('Objection handling').click();
       await expect(page.getByRole('img', { name: 'Not measured yet' })).toBeVisible();
+      await page.reload();
+      await expect(learner.button('Objection handling')).toHaveAttribute('aria-pressed', 'true');
+      await learner.button('All courses').click();
+      await expect(page).not.toHaveURL(/[?&]skill=/);
+      await page.reload();
+      await expect(learner.button('All courses')).toHaveAttribute('aria-pressed', 'true');
     });
     await test.step('Home has every skill, and its card opens it', async () => {
       await learner.open('/learner');
@@ -73,8 +79,8 @@ test.describe("the learner's own progress", () => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
     await learner.open('/learner');
-    await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
-    await expect(learner.main).toContainText(/You don['’]t have any courses yet\./);
+    await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
+    await expect(learner.main).toContainText('Welcome');
     await expect(learner.main.getByRole('list', { name: 'Your skills' })).toHaveCount(0);
     await learner.open('/analytics');
     await expect(learner.message('No courses yet')).toBeVisible();

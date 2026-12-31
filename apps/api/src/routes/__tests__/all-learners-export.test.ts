@@ -14,7 +14,7 @@ import {
 
 const FILE = '/progress/learners/export';
 const HEADER =
-  '\ufeff"Name","Team","Course","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score"';
+  '\ufeff"Name","Team","Course","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score","Completed by hand"';
 const PAST = new Date('2026-01-10T00:00:00Z');
 const FAR = new Date('2099-01-10T00:00:00Z');
 const JOINED = new Date('2025-12-01T09:30:00Z');
@@ -73,7 +73,11 @@ const take = (query: Record<string, string> = {}, caller = admin) =>
   w.as(caller).get(FILE).query(query);
 const linesOf = (text: string): string[] => text.trimEnd().split('\r\n').slice(1);
 const records = () =>
-  w.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.action, 'enrolment.exported'));
+  w.db
+    .select()
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.action, 'enrolment.exported'))
+    .orderBy(schema.auditEvents.createdAt);
 
 describe('the learners of every course as a CSV file', () => {
   it('has a line for each person and course, with the course beside the teams', async () => {
@@ -87,8 +91,8 @@ describe('the learners of every course as a CSV file', () => {
     expect(res.text.split('\r\n')[0]).toBe(HEADER);
     expect(linesOf(res.text)).toHaveLength(5);
     expect(linesOf(res.text).filter((line) => line.startsWith('"Ada"'))).toEqual([
-      `"Ada","Leeds; Support","'@SUM(A1)","Finished","2025-12-01","2099-01-10","No","2026-01-10",""`,
-      '"Ada","Leeds; Support","Fire safety","Not started","2025-12-01","2026-01-10","Yes","",""',
+      `"Ada","Leeds; Support","'@SUM(A1)","Finished","2025-12-01","2099-01-10","No","2026-01-10","","No"`,
+      '"Ada","Leeds; Support","Fire safety","Not started","2025-12-01","2026-01-10","Yes","","","No"',
     ]);
   });
 
@@ -140,8 +144,8 @@ describe('people whose account is deactivated', () => {
     await w.db.update(users).set(left).where(eq(users.id, userId));
     const lines = linesOf((await take()).text).filter((line) => line.startsWith('"Gone"'));
     expect(lines).toEqual([
-      `"Gone","Support","'@SUM(A1)","Deactivated","2025-12-01","","No","2026-01-10",""`,
-      '"Gone","Support","Fire safety","Deactivated","2025-12-01","2026-01-10","No","",""',
+      `"Gone","Support","'@SUM(A1)","Deactivated","2025-12-01","","No","2026-01-10","","No"`,
+      '"Gone","Support","Fire safety","Deactivated","2025-12-01","2026-01-10","No","","","No"',
     ]);
     await w.db.delete(users).where(eq(users.id, userId));
   });

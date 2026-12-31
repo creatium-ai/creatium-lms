@@ -5,8 +5,10 @@ import {
   emailSent,
   endOverdueEmails,
   endRestoredEmails,
+  OWN_SIGN_IN,
   takeEmail,
 } from '../index.js';
+import { changeOwnSignIn } from '../../people/index.js';
 import { mailQueue, mailQueueLook } from '../../schema.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
@@ -110,6 +112,73 @@ describe.skipIf(!url)('several servers at the same moment', { timeout: 120_000 }
     release();
     await Promise.all([holding, taking]);
     expect(first).toMatchObject({ userId: free });
+  });
+
+  it('never skips over an earlier locked sign-in change for the same person', async () => {
+    await db.delete(mailQueue);
+    const organisationId = await seedOrganisation(db);
+    const person = () => seedPerson(db, organisationId, { status: 'active' });
+    const [userId, other] = [await person(), await person()];
+    const row = (who: string, order: number) => ({
+      organisationId,
+      userId: who,
+      kind: OWN_SIGN_IN,
+      key: String(order),
+      createdAt: new Date(order),
+      sendAt: new Date(order),
+    });
+    await db.insert(mailQueue).values([row(userId, 1), row(userId, 2), row(other, 3)]);
+    const take = () => takeEmail(db, { kinds: [OWN_SIGN_IN] });
+    await db.transaction(async (tx) => {
+      await tx.select().from(mailQueue).where(eq(mailQueue.key, '1')).for('update');
+      const free = await Promise.race([
+        take(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+      expect(free).toMatchObject({ userId: other });
+    });
+    for (const key of ['1', '2']) {
+      const taken = (await take())!;
+      const rows = await db.select().from(mailQueue).where(eq(mailQueue.claim, taken.claim));
+      expect(rows).toMatchObject([{ key, userId }]);
+      await emailSent(db, taken);
+    }
+  });
+
+  it('send each sign-in change once and in order, while more are made', async () => {
+    await db.delete(mailQueue);
+    const org = await seedOrganisation(db);
+    const people = await Promise.all(
+      Array.from({ length: 4 }, () => seedPerson(db, org, { status: 'active' })),
+    );
+    const change = (id: string) =>
+      changeOwnSignIn(
+        db,
+        { id, organisationId: org, requestId: 'same' },
+        'person.password_changed',
+        () => Promise.resolve(),
+      );
+    const sent: { userId: string; createdAt: Date }[] = [];
+    const server = async () => {
+      while (sent.length < people.length * THINGS) {
+        const email = await takeEmail(db, { kinds: [OWN_SIGN_IN] });
+        if (email) {
+          sent.push(...(await db.select().from(mailQueue).where(eq(mailQueue.claim, email.claim))));
+          await emailSent(db, email);
+        }
+      }
+    };
+    const changes = people.flatMap((id) => Array.from({ length: THINGS }, () => change(id)));
+    const servers = Array.from({ length: SERVERS }, server);
+    expect(new Set(await Promise.all(changes))).toEqual(new Set([true]));
+    await Promise.all(servers);
+    expect(sent).toHaveLength(people.length * THINGS);
+    for (const id of people) {
+      const times = sent
+        .filter(({ userId }) => userId === id)
+        .map((row) => row.createdAt.getTime());
+      expect(times).toEqual([...times].sort((one, other) => one - other));
+    }
   });
 
   it('begin one pause between them, whatever was on its way', async () => {

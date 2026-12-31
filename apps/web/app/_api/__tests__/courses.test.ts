@@ -15,6 +15,7 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../courses';
+import { saveCoursePicture } from '../course-pictures';
 import { fetchLessonHistory } from '../lesson-history';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -153,6 +154,17 @@ describe('the courses API: changes', () => {
     expect(await deleteCourse(COURSE_ID, true, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
+  it('sends a picture, with whether the page showed a published course when it knows', async () => {
+    const picture = { contentType: 'image/png', data: 'eA==' } as const;
+    const send = answering(200, COURSE);
+    await saveCoursePicture(COURSE_ID, picture, false, session(send));
+    expect(request(send)).toEqual(['PUT', `${ONE}/picture?wasPublished=false`]);
+    expect(JSON.parse(String(sent(send)[1].body))).toEqual(picture);
+    const silent = answering(200, COURSE);
+    await saveCoursePicture(COURSE_ID, picture, undefined, session(silent));
+    expect(request(silent)).toEqual(['PUT', `${ONE}/picture`]);
+  });
+
   it('enrols and removes one person', async () => {
     const put = answering(200, anEnrolment());
     await enrolPerson(COURSE_ID, LEARNER_ID, undefined, session(put));
@@ -160,6 +172,13 @@ describe('the courses API: changes', () => {
     const del = answering(200, anEnrolment({ removedAt: '2026-11-04T00:00:00.000Z' }));
     await removeEnrolment(COURSE_ID, LEARNER_ID, session(del));
     expect(request(del)).toEqual(['DELETE', `${ONE}/enrolments/${LEARNER_ID}`]);
+    const reviewed = answering(200, anEnrolment());
+    const review = 'a'.repeat(64);
+    await removeEnrolment(COURSE_ID, LEARNER_ID, session(reviewed), review);
+    expect(request(reviewed)).toEqual([
+      'DELETE',
+      `${ONE}/enrolments/${LEARNER_ID}?review=${review}`,
+    ]);
   });
 });
 

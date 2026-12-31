@@ -7,7 +7,7 @@ import { scorm2004 } from './v2004.js';
 const runtimeOf = (version: ScormVersionName): Runtime<unknown> =>
   (version === '1.2' ? scorm12 : scorm2004) as Runtime<unknown>;
 
-export const settingsOf = (session: ScormSession): LaunchSettings =>
+export const settingsOf = (session: Pick<ScormSession, 'settings'>): LaunchSettings =>
   session.settings as unknown as LaunchSettings;
 
 /** Where a session is now, as what to open it with and what to set after that. */

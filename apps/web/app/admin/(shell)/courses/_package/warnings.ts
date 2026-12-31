@@ -50,9 +50,14 @@ export interface Warnings {
 
 /** Sorts what the API noticed about a package by who it is for. */
 export function sortWarnings(codes: readonly string[]): Warnings {
-  const isTold = (code: string) => Object.hasOwn(TOLD, code);
+  const prefix = 'prerequisite:';
+  const isTold = (code: string) => Object.hasOwn(TOLD, code) || code.startsWith(prefix);
   return {
-    told: [...new Set(codes.flatMap((code) => (isTold(code) ? (TOLD[code] ?? []) : [])))],
+    told: [
+      ...new Set(
+        codes.flatMap((code) => (isTold(code) ? (TOLD[code] ?? code.slice(prefix.length)) : [])),
+      ),
+    ],
     rules: codes.some((code) => RULES.has(code)),
     technical: [...new Set(codes.filter((code) => !isTold(code) && !RULES.has(code)))],
   };

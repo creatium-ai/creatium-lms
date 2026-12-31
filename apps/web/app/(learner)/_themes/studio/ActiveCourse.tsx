@@ -10,18 +10,17 @@ import ui from './ui.module.css';
 interface ActiveCourseProps {
   row: CourseRow;
   due?: PathDue;
+  pickedHere: string | null;
 }
 
 /** The pressed button goes away with its row, so the focus moves to the course that took its place. */
-export function ActiveCourse({ row, due }: ActiveCourseProps): JSX.Element {
+export function ActiveCourse({ row, due, pickedHere }: ActiveCourseProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(row.key);
   useEffect(() => {
-    if (shown.current !== row.key) {
-      shown.current = row.key;
+    if (pickedHere === row.courseId) {
       title.current?.focus();
     }
-  }, [row.key]);
+  }, [pickedHere, row.courseId]);
   const action = row.state === 'not_started' ? 'Start' : 'Continue';
   return (
     <section className={styles.active} aria-label="Active course" data-course={row.key}>

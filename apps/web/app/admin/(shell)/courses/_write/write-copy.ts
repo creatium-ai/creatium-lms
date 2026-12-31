@@ -125,6 +125,7 @@ export const WRITE_COPY = {
   symbolCursor: 'Place the cursor in one paragraph or table cell to add a symbol.',
   undo: 'Undo',
   redo: 'Redo',
+  paint: 'Copy formatting',
   linkAddress: 'Link address',
   linkBad: 'Give a web address, such as https://example.com.',
   videoAddress: 'Video link',
@@ -169,18 +170,31 @@ export const foundText = (at: number, count: number): string =>
   count === 0 ? 'Not found' : `${at} of ${count}`;
 export const replacedText = (count: number): string => `${count} replaced`;
 
-export type SaveState =
-  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';
+export type SaveState = keyof typeof STATE_TEXT;
 
-export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
+export const STATE_TEXT = {
+  missing_title: 'Give every chapter a title to save.',
+  now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',
   saved: 'Saved',
+  uncertain: 'Restore not confirmed. Choose Done to check.',
   failed: 'Not saved yet. Trying again.',
   changed: 'Someone else changed this page.',
   too_many_embeds: `Keep up to ${MAX_PAGE_EMBEDS} embeds on this page. Remove the extra ones to save.`,
   too_long: 'This page is too long to save.',
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
-};
+} as const;
+
+export const renamedText = (theirs: string): string =>
+  `Someone else renamed this page to “${theirs}”.`;
+
+/** For the screen itself, when its script does not come. */
+export const WRITER_COPY = {
+  title: 'The page editor did not open',
+  body: 'Your course is as you left it. Check your connection, then try again.',
+  again: 'Try again',
+  back: 'Go back',
+} as const;
 
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

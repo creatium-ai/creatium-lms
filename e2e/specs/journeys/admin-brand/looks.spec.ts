@@ -53,7 +53,7 @@ const continueOn = (page: Page) =>
 
 /** A point on that button in each sample picture, beside its words. */
 const BUTTONS = [
-  { name: 'Paper', across: 0.12, down: 0.618 },
+  { name: 'Paper', across: 0.165, down: 0.777 },
   { name: 'Atlas', across: 0.116, down: 0.38 },
 ];
 
@@ -63,11 +63,15 @@ for (const { name, across, down } of BUTTONS) {
     await signInAs('it-admin');
     await brand.open();
     const picture = brand.tile(name).locator('> svg');
-    const before = await colorAt(picture, across, down);
+    // On phones the fixed navigation can cover an otherwise visible preview.
+    const sample = async () => {
+      await picture.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      return colorAt(picture, across, down);
+    };
+    const before = await sample();
     await setColor(page, '#7A1F2B');
     await brand.look(name).check({ force: true });
-    await brand.scrollTo('top');
-    const drawn = await colorAt(picture, across, down);
+    const drawn = await sample();
     expect(distance(drawn, before), 'it follows the chosen color at once').toBeGreaterThan(NEAR);
     await publishBrand(page);
 

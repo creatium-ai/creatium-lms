@@ -1,4 +1,5 @@
 import { escapeHtml } from './escape.js';
+import { logoHtml, type MailLogo } from './logo.js';
 import { type Sentence } from './sentence.js';
 import { MAIL_FONT, MAIL_THEME } from './theme.js';
 
@@ -44,7 +45,7 @@ export interface InviteColours {
 export interface MailLinks {
   /** Where the button leads. */
   url: string;
-  logoUrl?: string;
+  logo?: MailLogo;
 }
 
 const T = MAIL_THEME;
@@ -73,9 +74,6 @@ table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
 }
 </style>`;
 
-const logo = (words: MailWords, logoUrl: string): string =>
-  `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(words.title)}" height="32" style="display:block;height:32px;width:auto;border:0;margin:0 0 32px">`;
-
 /** `mark` is what the bold words carry besides being bold. */
 function sentence({ before, strong, after = '' }: Sentence, mark = ''): string {
   const bold = strong ? `<strong${mark}>${escapeHtml(strong)}</strong>` : '';
@@ -96,9 +94,10 @@ const details = ({ details: lines }: MailWords): string[] =>
 
 // An anchor in a one-cell table: the fill and the corners survive programs that drop padding.
 export function button(label: string, colours: InviteColours, url: string): string {
-  const link = `${FONT}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:${colours.onButton};text-decoration:none;border-radius:6px`;
+  const corners = `border-radius:${T.buttonRadius}px`;
+  const link = `${FONT}display:inline-block;padding:0 ${T.buttonPaddingX}px;font-size:16px;font-weight:600;line-height:${T.buttonHeight}px;color:${colours.onButton};text-decoration:none;${corners}`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
-<td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
+<td bgcolor="${colours.button}" style="background:${colours.button};${corners}"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
 </tr></table>`;
 }
 
@@ -132,31 +131,31 @@ const preheader = (words: MailHead): string =>
 export const buttonHtml = (
   words: ButtonWords,
   colours: InviteColours,
-  { url, logoUrl }: MailLinks,
+  { url, logo }: MailLinks,
   hints: string[] = [],
 ): string =>
   layout(
     words,
     colours,
     [button(words.button, colours, url), helper(hints, words, colours, url)],
-    logoUrl,
+    logo,
   );
 
 export const inviteHtml = (words: InviteWords, colours: InviteColours, links: MailLinks): string =>
   buttonHtml(words, colours, links, [words.signIn, words.expires]);
 
 /** The same layout for a note, without a button. */
-export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
-  layout(words, colours, []);
+export const noticeHtml = (words: MailWords, colours: InviteColours, logo?: MailLogo): string =>
+  layout(words, colours, [], logo);
 
 export function layout(
   words: MailWords,
   colours: InviteColours,
   actions: string[],
-  logoUrl?: string,
+  logo?: MailLogo,
 ): string {
   const column = [
-    ...(logoUrl ? [logo(words, logoUrl)] : []),
+    ...logoHtml(words.title, logo),
     message(words, colours),
     ...details(words),
     ...actions,

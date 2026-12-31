@@ -52,10 +52,22 @@ This is an automated message. Please do not reply. You're receiving this because
     expect(newCoursesMessage(letter({ name: null }), links).text).toMatch(/^Hi there,/);
   });
 
+  it('uses a large button and a fallback link to the same course', () => {
+    const { html } = newCoursesMessage(letter(), links);
+    const url = links.courseUrl('one');
+    const [cell, link] = html.split(`<a href="${url}" class="button"`);
+    const style = link.split('>')[0];
+
+    expect(cell).toMatch(/<td [^>]*border-radius:12px[^>]*>$/);
+    expect(style).toContain('line-height:48px');
+    expect(style).toContain('border-radius:12px');
+    expect(html).toContain(`<a href="${url}" class="accent"`);
+  });
+
   it('has the logo and color of the company', () => {
     const { html } = newCoursesMessage(letter(), {
       ...links,
-      logoUrl: 'https://lms.test/logo',
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
       primaryColor: '#7A1F2B',
     });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
@@ -64,6 +76,20 @@ This is an automated message. Please do not reply. You're receiving this because
 });
 
 describe('the email about several', () => {
+  it('pairs each course with its own UTC deadline and leaves an optional course undated', () => {
+    const courses = [
+      course('Basics', { dueAt: new Date('2028-03-01T00:30:00+01:00') }),
+      course('Practice', { dueAt: new Date('2028-02-29T23:30:00-01:00') }),
+      course('Reference'),
+    ];
+    const { text, html } = newCoursesMessage(letter({ courses }), links);
+    for (const part of [text, html.replace(/<[^>]+>/g, '')]) {
+      expect(part).toContain('Course Basics · Due February 29, 2028');
+      expect(part).toContain('Course Practice · Due March 1, 2028');
+      expect(part).not.toContain('Course Reference · Due');
+    }
+  });
+
   it('names them and has one button, to all of them', () => {
     const { subject, text, html } = newCoursesMessage(
       letter({ courses: [course('one'), course('two')] }),

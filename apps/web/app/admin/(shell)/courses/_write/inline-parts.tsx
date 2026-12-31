@@ -1,6 +1,6 @@
 'use client';
 
-import { MAX_EQUATION_LENGTH, MAX_FOOTNOTE_LENGTH } from '@open-lms/contracts';
+import { cutText, MAX_EQUATION_LENGTH, MAX_FOOTNOTE_LENGTH } from '@open-lms/contracts';
 import { Node } from '@tiptap/core';
 import type { Node as DocNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin } from '@tiptap/pm/state';
@@ -27,7 +27,7 @@ export const PageMathNode = Node.create({
   addAttributes: () => ({
     tex: {
       default: '',
-      parseHTML: (element) => (element.getAttribute(TEX) ?? '').slice(0, MAX_EQUATION_LENGTH),
+      parseHTML: (element) => cutText(element.getAttribute(TEX) ?? '', MAX_EQUATION_LENGTH),
       renderHTML: ({ tex }) => ({ [TEX]: String(tex) }),
     },
   }),
@@ -82,7 +82,7 @@ export const PageFootnoteNode = Node.create({
   addAttributes: () => ({
     text: {
       default: '',
-      parseHTML: (element) => (element.getAttribute(NOTE) ?? '').slice(0, MAX_FOOTNOTE_LENGTH),
+      parseHTML: (element) => cutText(element.getAttribute(NOTE) ?? '', MAX_FOOTNOTE_LENGTH),
       renderHTML: ({ text }) => ({ [NOTE]: String(text) }),
     },
   }),

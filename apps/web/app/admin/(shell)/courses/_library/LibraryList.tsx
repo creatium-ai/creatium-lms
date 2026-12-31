@@ -6,7 +6,6 @@ import { useListNavigation, usePreviousPage } from '../../../_list/navigation';
 import { Pager } from '../../../_list/Pager';
 import { useCleanAddress, usePaging, type Paging } from '../../../_list/paging';
 import { ProblemCard } from '../../../_list/ProblemCard';
-import { searchable } from '../../../_list/search-state';
 import { Results } from '../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
 import { ListStack } from '../_list/styles';
@@ -49,6 +48,8 @@ function Nothing({ archived, hasArchived }: { archived: boolean; hasArchived?: b
   );
 }
 
+const clearedHref = (archived: boolean): string => (archived ? ARCHIVED_PATH : LIBRARY_PATH);
+
 function Empty({ view: { state, hasArchived } }: { view: LibraryView }): JSX.Element {
   if (state.after !== null) {
     const start = libraryHref({ ...state, after: null });
@@ -66,7 +67,7 @@ function Empty({ view: { state, hasArchived } }: { view: LibraryView }): JSX.Ele
       icon={<SearchIcon />}
       title={C.noMatchTitle}
       body={C.noMatchBody}
-      action={<ActionLink href={LIBRARY_PATH}>{C.clear}</ActionLink>}
+      action={<ActionLink href={clearedHref(state.archived)}>{C.clear}</ActionLink>}
     />
   ) : (
     <Nothing archived={state.archived} hasArchived={hasArchived} />
@@ -84,7 +85,11 @@ function Shown({ view, busy, onAsk }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
-        <ProblemCard problem={view.problem} rows={C.rows} clearHref={LIBRARY_PATH} />
+        <ProblemCard
+          problem={view.problem}
+          rows={C.rows}
+          clearHref={clearedHref(view.state.archived)}
+        />
       </div>
     );
   }
@@ -153,17 +158,16 @@ function useShowAll(view: LibraryView, paging: Paging<LibraryState>): () => void
 }
 
 function AddressNotice({ view, refused }: { view: Items; refused: boolean }): JSX.Element | null {
-  const text = (view.recovered && C.recovered) || (refused && C.refusedSearch);
+  const text =
+    (view.refusedType && C.refusedType) ||
+    (view.recovered && C.recovered) ||
+    (refused && C.refusedSearch);
   return text ? (
     <Notice tone="warning" role="status">
       {text}
     </Notice>
   ) : null;
 }
-
-/** A type that has no items still needs the way to another type, and the archive the way out. */
-const hasFilters = (view: LibraryView, hasOwn: boolean): boolean =>
-  hasOwn || searchable(view) || view.state.type !== null || view.state.archived;
 
 export interface LibraryListProps {
   view: LibraryView;
@@ -183,12 +187,13 @@ export function LibraryList(props: LibraryListProps): JSX.Element {
   const { pending, go } = useListNavigation(state, libraryHref);
   const paging = usePaging(view, go, pending);
   const showAll = useShowAll(view, paging);
-  useCleanAddress(items !== null && (items.recovered || refusedSearch), libraryHref(state));
+  useCleanAddress(
+    items !== null && (items.recovered || items.refusedType === true || refusedSearch),
+    libraryHref(state),
+  );
   return (
     <ListStack>
-      {hasFilters(view, hasOwn) ? (
-        <LibraryToolbar state={state} go={paging.change} hasOwn={hasOwn} />
-      ) : null}
+      <LibraryToolbar view={view} go={paging.change} hasOwn={hasOwn} />
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}
       <Results
         ref={paging.results}

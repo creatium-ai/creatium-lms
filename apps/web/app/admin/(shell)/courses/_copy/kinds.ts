@@ -4,6 +4,7 @@ import type { ShownKind } from '../../../../_api/course-shape';
 export const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
   link: 'Web page',
   page: 'Page',
+  file: 'File',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',

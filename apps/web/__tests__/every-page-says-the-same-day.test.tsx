@@ -74,7 +74,7 @@ const SAYS: Record<string, [string, (at: string) => string]> = {
   'the due date of a group': ['Due 12 Jan 2027', (at) => dueText(dueAtOf(at)) ?? ''],
   'the end of access, to the admin': ['Access ends 12 Jan 2027', (at) => endWords(at, false)],
   'the end of access, to the learner': [
-    'Open until 12 Jan 2027',
+    'Open until Jan 12, 2027',
     (at) => accessWords({ endsAt: at, ended: false }),
   ],
   'the end of access in the audit log': ['12 Jan 2027', (at) => audited(at.slice(0, DAY.length))],
@@ -102,7 +102,7 @@ describe.each(PLACES)('a day chosen in %s', (place) => {
     vi.setSystemTime(new Date('2027-01-13T00:00:01.000Z'));
     expect(dueOf({ ...NO_DUE, on: true, date: DAY })).toBeNull();
     expect(ownDue(at, false)?.overdue).toBe(true);
-    expect(closedWords(`${DAY}T23:59:59.000Z`)).toContain('ended on 12 Jan.');
+    expect(closedWords(`${DAY}T23:59:59.000Z`)).toContain('ended on Jan 12.');
   });
 
   it('is no other month in the chart of the learner, whose months are in UTC', () => {

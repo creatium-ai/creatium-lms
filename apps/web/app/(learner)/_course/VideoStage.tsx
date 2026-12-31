@@ -2,17 +2,19 @@
 
 import type { CourseContent, LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState, type JSX, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, type JSX, type RefObject } from 'react';
+import { refreshAfterChange } from '../../_update/old-page';
 import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { mediaAddress } from '../_client/learner-api';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
 import { guardPlayback, openTabChannel } from '../_player/takeover';
-import { startVideoSession, type SessionFlags, type VideoSession } from '../_player/video-session';
+import { startVideoSession, type VideoSession } from '../_player/video-session';
+import { useCalls, type LessonCalls } from './calls';
 import { Quiet } from './CourseView.styles';
 import { ProgressBar } from './ProgressBar';
 import type { LivePlayable } from './use-course';
 import { useInViewOnTurn } from './use-in-view-on-turn';
+import { useReporterView, useSessionFlags, useVideoReturn } from './video-return';
 import { Stage, Video } from './Video.styles';
 import { VideoCaptions } from './VideoCaptions';
 import { Notes } from './VideoNotes';
@@ -38,29 +40,6 @@ export interface VideoStageProps {
 type VideoRef = RefObject<HTMLVideoElement | null>;
 
 const SUPERSEDED = 'launch_superseded';
-const NO_FLAGS: SessionFlags = {
-  ended: false,
-  fast: false,
-  slow: false,
-  broken: null,
-  refused: null,
-  replacedBy: null,
-};
-
-/** The flags with `next` laid over them; the same object when nothing changed. */
-function merged(now: SessionFlags, next: Partial<SessionFlags>): SessionFlags {
-  const after = { ...now, ...next };
-  const same = (Object.keys(after) as (keyof SessionFlags)[]).every(
-    (key) => after[key] === now[key],
-  );
-  return same ? now : after;
-}
-
-async function serverTotal(read: LivePlayable['read']): Promise<number | null> {
-  const result = await read();
-  return result.ok ? (result.data.attempt?.timeSpentSeconds ?? null) : null;
-}
-
 /** While this tab plays, a tab about to launch the same course makes it save and let go. */
 function guardTab(at: string, session: VideoSession, onTakenOver: () => void): () => void {
   const channel = openTabChannel(at);
@@ -77,7 +56,7 @@ function guardTab(at: string, session: VideoSession, onTakenOver: () => void): (
   };
 }
 
-type View = [ReporterView, (view: ReporterView) => void];
+type View = [ReporterView, (view: ReporterView) => void, RefObject<ReporterView>];
 
 /**
  * Acts on each answer: the course takes the server's word, and a refusal ends the player,
@@ -90,12 +69,7 @@ function useAnswers(
   noVideo: Stopped | null,
 ): View {
   const { launch, live, onConflict, onSuperseded } = props;
-  const [view, setView] = useState<ReporterView>(() => ({
-    server: launch.attempt,
-    retrying: false,
-    waiting: false,
-    stopped: null,
-  }));
+  const [view, setView, latest] = useReporterView(launch.attempt);
   const relaunched = useRef(false);
   const settle = useEffectEvent((stopped: Stopped | null) => {
     if (stopped === null) {
@@ -113,7 +87,7 @@ function useAnswers(
       onSuperseded(stopped);
     } else {
       refused.current = true;
-      live.fail(stopped);
+      live.fail({ ...stopped, refreshOnLeave: true });
     }
   });
   const took = useEffectEvent(live.took);
@@ -122,22 +96,25 @@ function useAnswers(
     settle(view.stopped);
   }, [view]);
   useEffect(() => settle(noVideo), [noVideo]);
-  return [view, setView];
+  return [view, setView, latest];
 }
 
 function useStage(video: VideoRef, props: VideoStageProps) {
   const { launch, live, onTakenOver } = props;
   const router = useRouter();
+  const calls = useCalls();
   const session = useRef<VideoSession | null>(null);
   const refused = useRef(false);
-  const [flags, setFlags] = useState(NO_FLAGS);
-  const [view, setView] = useAnswers(video, props, refused, flags.refused);
+  const [flags, flag] = useSessionFlags();
+  const [view, setView, latest] = useAnswers(video, props, refused, flags.refused);
   const takenOver = useEffectEvent(onTakenOver);
-  const total = useEffectEvent(() => serverTotal(live.read));
+  const { total, denied } = useVideoReturn(live.read, session, latest, flag);
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
-  // Not after a refusal: its message says the progress is kept, and a fresh page would replace it.
-  const pagesAreStale = useEffectEvent(() => (refused.current ? undefined : router.refresh()));
+  // A refusal clears the saved pages on leaving the course so its notice stays visible.
+  const pagesAreStale = useEffectEvent(() =>
+    refused.current ? undefined : refreshAfterChange(router),
+  );
   useEffect(() => {
     const element = video.current;
     if (element === null) {
@@ -145,8 +122,9 @@ function useStage(video: VideoRef, props: VideoStageProps) {
     }
     element.focus();
     const started = startVideoSession(element, launch, {
+      calls,
       show: setView,
-      flag: (next) => setFlags((now) => merged(now, next)),
+      flag,
       serverTotal: () => total(),
     });
     session.current = started;
@@ -154,9 +132,9 @@ function useStage(video: VideoRef, props: VideoStageProps) {
     return () => {
       stopGuard();
       session.current = null;
-      void started.dispose().finally(pagesAreStale);
+      void started.dispose(denied.current !== started).finally(pagesAreStale);
     };
-  }, [video, launch, live.at, setView]);
+  }, [video, launch, live.at, setView, calls, flag, denied]);
   const reload = () => {
     session.current?.reload();
     video.current?.focus();
@@ -165,12 +143,15 @@ function useStage(video: VideoRef, props: VideoStageProps) {
 }
 
 /** Only the first address of an uploaded video: the session moves the player to the next ones. */
-const firstAddress = ({ content, playback }: VideoLaunch): string | undefined =>
-  content.url ?? (playback ? mediaAddress(playback) : undefined);
+const firstAddress = (
+  { content, playback }: VideoLaunch,
+  { mediaAddress }: LessonCalls,
+): string | undefined => content.url ?? (playback ? mediaAddress(playback) : undefined);
 
 /** A launched video in the browser's own player, with the server's progress under it. */
 export function VideoStage(props: VideoStageProps): JSX.Element {
   const { launch, live, paths } = props;
+  const calls = useCalls();
   const video = useRef<HTMLVideoElement>(null);
   const { view, flags, session, reload } = useStage(video, props);
   const playback = flags.replacedBy ?? launch.playback;
@@ -194,7 +175,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         controls
         playsInline
         preload="metadata"
-        src={firstAddress(launch)}
+        src={firstAddress(launch, calls)}
         tabIndex={0}
         aria-label={live.course.course.title}
       >

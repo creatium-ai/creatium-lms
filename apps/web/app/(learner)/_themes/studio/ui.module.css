@@ -82,7 +82,7 @@
 }
 
 .button[data-solid]:hover {
-  background: color-mix(in srgb, var(--solid, #fff) 88%, transparent);
+  background: var(--solid, #fff);
 }
 
 .pills {

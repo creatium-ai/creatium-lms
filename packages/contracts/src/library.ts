@@ -3,19 +3,23 @@ import {
   ContentUrl,
   CourseContent,
   CourseContentInput,
+  FileContent,
+  FileInput,
   ItemLinkInput,
   LtiInput,
   PageInput,
 } from './courses/content.js';
-import { CourseListQuery, Title } from './courses/course.js';
+import { CourseListQuery, NewTitle, Title } from './courses/course.js';
 import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
-/** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'lti'] as const;
+/** The kinds supported by generic library forms. Packages use their own upload flow. */
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
+export const LIBRARY_READ_KINDS = [...LIBRARY_KINDS, 'scorm', 'cmi5'] as const;
+export const LibraryReadKind = z.enum(LIBRARY_READ_KINDS);
 
 /**
  * What learners can open inside a course today. A coach or roleplay only opens as a whole course.
@@ -24,6 +28,7 @@ export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
   'page',
+  'file',
   'lti',
 ] as const satisfies readonly LibraryKind[];
 
@@ -53,6 +58,7 @@ export const LibraryContentInput = z.discriminatedUnion('kind', [
   launchedInput('coach'),
   launchedInput('roleplay'),
   PageInput,
+  FileInput,
   LtiInput,
 ]);
 export type LibraryContentInput = z.infer<typeof LibraryContentInput>;
@@ -65,9 +71,11 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Coach,
   Roleplay,
   Page,
+  FileContent,
   Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
+const LibraryReadContent = z.union([LibraryContent, z.object({ kind: z.enum(['scorm', 'cmi5']) })]);
 
 export const LibraryItemParams = z.object({ libraryItemId: z.guid() });
 export type LibraryItemParams = z.infer<typeof LibraryItemParams>;
@@ -76,15 +84,18 @@ export type LibraryItemParams = z.infer<typeof LibraryItemParams>;
 const Thumbnail = ContentUrl.nullable();
 
 export const AddLibraryItemBody = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: ItemDescription.default(null),
   content: LibraryContentInput,
   thumbnailUrl: Thumbnail.default(null),
+  /** Made by the page for one item. Sent again, nothing is added twice. */
+  key: z.guid().toLowerCase().optional(),
 });
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 
 /**
- * Only the fields sent change. `content` is replaced as a whole. With `seenUpdatedAt`, the
+ * Only the fields sent change. Replacing content on the same kind of assessment keeps omitted
+ * skill IDs. Send an empty list to clear them. With `seenUpdatedAt`, the
  * `updatedAt` of the item as the sender read it, answers 409 `conflict` once it has changed.
  */
 export const UpdateLibraryItemBody = z
@@ -110,13 +121,13 @@ export const LibraryItem = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
-  content: LibraryContent,
+  content: LibraryReadContent,
   thumbnailUrl: z.string().nullable(),
   /** How many courses have it now. One that has it twice counts once. */
   usedInCourses: z.int().min(0),
   /**
    * Set for an uploaded video only: the course it is the whole of. It is changed as that course,
-   * not here, and cannot be added to another course yet.
+   * not here. Added to another course, both play the same stored file.
    */
   courseId: z.guid().optional(),
   /** The picture chosen for that course. Set with `courseId`. */
@@ -136,7 +147,7 @@ const Flag = z
 /**
  * `archived=true` lists what was put away. Without it the list holds what is offered.
  * `kind` is what an item is shown as: a link that is a video is found with the videos.
- * `forCourse=true` leaves out what cannot be added to a course yet, uploaded videos too.
+ * `forCourse=true` leaves out what cannot be added to a course yet.
  */
 export const LibraryListQuery = CourseListQuery.pick({
   cursor: true,
@@ -148,7 +159,13 @@ export const LibraryListQuery = CourseListQuery.pick({
   forCourse: Flag,
 });
 export type LibraryListQuery = z.infer<typeof LibraryListQuery>;
+export const LibraryReadListQuery = LibraryListQuery.extend({ kind: LibraryReadKind.optional() });
+export type LibraryReadListQuery = z.infer<typeof LibraryReadListQuery>;
 
 /** Newest first. `total` counts what fits the search and the type, over all pages. */
-export const LibraryList = pageOf(LibraryItem).extend({ total: z.int().min(0) });
+export const LibraryList = pageOf(LibraryItem).extend({
+  total: z.int().min(0),
+  /** Whether this organisation has reusable packages, including archived packages. Management only. */
+  hasPackageItems: z.boolean().optional(),
+});
 export type LibraryList = z.infer<typeof LibraryList>;

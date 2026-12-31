@@ -143,6 +143,13 @@ describe('the course form as the API body', () => {
     expect(checked.ok && checked.body.content).toBeUndefined();
   });
 
+  // Only the API knows whether that name was there before, and a course that has one can be changed.
+  it('leaves it to the API to refuse a name nobody can see', () => {
+    const typed = { ...LINK, title: '\u200b' };
+    expect(checkForm(typed)).toMatchObject({ ok: true, body: { title: '\u200b' } });
+    expect(errorsOfPaths(['body.title'])).toEqual({ title: FIELD_ERRORS.title });
+  });
+
   it('keeps an uploaded file by naming no address, with no length to type', () => {
     const course = anUploadedVideo();
     const values = { ...valuesOf(course), percent: '75' };

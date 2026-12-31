@@ -1,0 +1,56 @@
+@media (width >= 700px) {
+  .row,
+  .row > div {
+    display: contents;
+  }
+}
+
+@media (width < 700px) {
+  .card {
+    padding-inline: 20px;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: var(--corner);
+  }
+
+  .row + .row {
+    border-top: 1px solid var(--line);
+  }
+
+  .row > button[aria-controls] {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 65px;
+    padding-block: 12px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--teal);
+    text-align: start;
+    border-radius: 8px;
+  }
+
+  .row > button > :first-child {
+    margin-left: auto;
+  }
+
+  .row > button span {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  .row > button svg {
+    flex: none;
+    color: var(--ink-soft);
+  }
+
+  .row > button[aria-expanded='true'] svg {
+    rotate: 90deg;
+  }
+
+  .row > div {
+    padding-bottom: 20px;
+  }
+}

@@ -1,13 +1,17 @@
 import { companiesWithOverdueMove, endOverdueMove, type Database } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
+import { jobSchedule } from '../jobs/track.js';
 
 const EVERY_MS = 60_000;
 
 /** Opens the companies whose new LMS took too long. One that fails does not hold up the others. */
-export async function endOverdueMoves(db: Database, pauseHours: number, log: Log): Promise<void> {
-  const failed = (err: unknown) =>
+export async function endOverdueMoves(db: Database, pauseHours: number, log: Log) {
+  const counts = { succeeded: 0, failed: 0 };
+  const failed = (err: unknown) => {
+    counts.failed += 1;
     log({ level: 'error', msg: 'an overdue move was not ended', error: reasonOf(err) });
+  };
   const companies = await companiesWithOverdueMove(db, pauseHours).catch((err: unknown) => {
     failed(err);
     return [];
@@ -15,12 +19,14 @@ export async function endOverdueMoves(db: Database, pauseHours: number, log: Log
   for (const organisationId of companies) {
     try {
       if (await endOverdueMove(db, organisationId, pauseHours)) {
+        counts.succeeded += 1;
         log({ level: 'warn', msg: 'overdue move ended', organisationId });
       }
     } catch (err) {
       failed(err);
     }
   }
+  return counts;
 }
 
 /**
@@ -28,17 +34,11 @@ export async function endOverdueMoves(db: Database, pauseHours: number, log: Log
  * when somebody turned it off still has to open again. Safe on several API servers at once.
  */
 export function startMoveLimit(db: Database, pauseHours: number, log: Log): () => void {
-  let running = false;
-  const look = async () => {
-    if (running) {
-      return;
-    }
-    running = true;
-    await endOverdueMoves(db, pauseHours, log);
-    running = false;
-  };
-  void look();
-  const timer = setInterval(() => void look(), EVERY_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  return jobSchedule({
+    db,
+    name: 'overdue-moves',
+    log,
+    everyMs: EVERY_MS,
+    work: () => endOverdueMoves(db, pauseHours, log),
+  });
 }

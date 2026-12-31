@@ -14,9 +14,15 @@ import type { AskItem } from './ItemMenu';
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
 interface Asked {
-  kind: 'edit' | 'archive';
+  kind: 'edit' | 'replace' | 'archive';
   item: LibraryCard;
 }
+
+/** An answer can come late, so it closes its own dialog and not one that was opened since. */
+const without =
+  (own: Asked | null) =>
+  (now: Asked | null): Asked | null =>
+    now === own ? null : now;
 
 /** What is open for an item. Once it is done its card may leave the list. */
 function useAsked(view: LibraryView, say: (said: SectionMessage) => void) {
@@ -26,7 +32,7 @@ function useAsked(view: LibraryView, say: (said: SectionMessage) => void) {
     if (said.ok) {
       cardMayLeave();
     }
-    setAsked(null);
+    setAsked(without(asked));
     say(said);
   };
   return { asked, setAsked, finish };

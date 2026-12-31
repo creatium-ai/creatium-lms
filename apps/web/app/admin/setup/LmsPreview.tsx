@@ -5,7 +5,7 @@ import { Avatar } from '@open-lms/maker-ui';
 import type { CSSProperties, JSX, ReactNode } from 'react';
 import { BookMark } from '../../_brand/BookMark';
 import { wordsOn } from '../../_brand/color';
-import { paletteOf } from '../../_brand/palette';
+import { drawnLook, paletteOf } from '../../_brand/palette';
 import { BRAND } from './copy';
 import { PHOTOS } from './picture';
 import * as S from './preview-styles';
@@ -14,7 +14,7 @@ export interface LmsPreviewProps {
   company: string;
   logo: string | null;
   look: BrandLook;
-  /** The learner home picture. Null: a photo of ours. */
+  /** The background picture. Null: a photo of ours. */
   picture: string | null;
   person: string;
   firstName: string | null;
@@ -26,7 +26,14 @@ export interface LmsPreviewProps {
 /** The same colors as the learner pages: each is worked out by the same rule. */
 function colorsOf(look: BrandLook): CSSProperties {
   const { rail } = paletteOf(look);
-  return { '--brand': rail, '--on': wordsOn(rail), '--word': rail } as CSSProperties;
+  const { accentColor } = drawnLook(look);
+  return {
+    '--brand': rail,
+    '--on': wordsOn(rail),
+    '--word': rail,
+    '--accent': accentColor,
+    '--on-accent': wordsOn(accentColor),
+  } as CSSProperties;
 }
 
 /** The company's LMS as its people will see it, small. Only a picture: nothing in it is read out. */
