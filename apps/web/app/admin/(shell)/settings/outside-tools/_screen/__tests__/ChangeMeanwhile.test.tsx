@@ -54,6 +54,24 @@ beforeEach(() => vi.mocked(changeToolAction).mockReset());
 afterEach(cleanup);
 
 describe('saving a tool that someone else saved meanwhile', () => {
+  it('keeps the typed content picker address and waits for confirmation after a conflict', async () => {
+    vi.mocked(changeToolAction)
+      .mockResolvedValueOnce({ kind: 'meanwhile', now: { ...OPENED, deepLinkUrl: PICKER } })
+      .mockResolvedValue({ kind: 'changed' });
+    await edit(HOME);
+    await actor.click(picker());
+    await actor.paste(NEXT_PICKER);
+    await save();
+
+    expect((await dialog().findByRole('alert')).textContent).toContain(PICKER);
+    expect(picker().value).toBe(NEXT_PICKER);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]?.[1]).toEqual({ deepLinkUrl: NEXT_PICKER, was: { deepLinkUrl: null } });
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent()[1]?.[1]).toEqual({ deepLinkUrl: NEXT_PICKER, was: { deepLinkUrl: PICKER } });
+  });
+
   it('names the field, keeps what was typed, and saves over theirs when asked again', async () => {
     vi.mocked(changeToolAction)
       .mockResolvedValueOnce({ kind: 'meanwhile', now: THERE })
@@ -117,7 +135,7 @@ describe('saving a tool that someone else saved meanwhile', () => {
       expect(sent()[1]?.[1]).toEqual({
         deepLinkUrl: expected,
         redirectUris: [MINE],
-        was: { redirectUris: [HOME, THEIRS] },
+        was: { deepLinkUrl: PICKER, redirectUris: [HOME, THEIRS] },
       });
     },
   );
@@ -136,7 +154,7 @@ describe('saving a tool that someone else saved meanwhile', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sent()).toHaveLength(3);
-    expect(sent()[2]?.[1]).toEqual({ deepLinkUrl: NEXT_PICKER });
+    expect(sent()[2]?.[1]).toEqual({ deepLinkUrl: NEXT_PICKER, was: { deepLinkUrl: null } });
   });
 
   it('does not retry over two addresses that look like one earlier comma-containing address', async () => {

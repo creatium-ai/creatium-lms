@@ -423,3 +423,117 @@ describe('an install without LTI settings', () => {
     }
   });
 });
+
+const priorUrl = 'https://older.example.test/start';
+const newerUrl = 'https://newer.example.test/start';
+const staleUrl = 'https://stale.example.test/start';
+const urlFields = ['loginUrl', 'targetLinkUri', 'deepLinkUrl'] as const;
+
+async function registeredTool(overrides: Record<string, unknown> = {}) {
+  const made = await admin.call('post', '/admin/lti/tools', tool.registration(overrides));
+  expect(made.status).toBe(201);
+  const { id } = made.body as { id: string };
+  const path = '/admin/lti/tools/' + id;
+  const colleague = await world.actor(['it_admin']);
+  const row = async () => {
+    const [stored] = await world.db
+      .select()
+      .from(schema.ltiTools)
+      .where(eq(schema.ltiTools.id, id));
+    return stored;
+  };
+  const changes = async () =>
+    (await auditOf(id)).filter(({ action }) => action === 'lti_tool.changed');
+  return {
+    save: (body: object, as = admin) => as.call('patch', path, body),
+    colleague,
+    row,
+    changes,
+  };
+}
+
+it.each(urlFields)('refuses a stale change to %s and leaves the newer URL', async (field) => {
+  const t = await registeredTool({ [field]: priorUrl });
+  expect(
+    (await t.save({ [field]: newerUrl, was: { [field]: priorUrl } }, t.colleague)).status,
+  ).toBe(200);
+  const before = await t.row();
+  const beforeAudit = await t.changes();
+  const stale = await t.save({ [field]: staleUrl, was: { [field]: priorUrl } });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error.details).toContainEqual(expect.objectContaining({ path: field }));
+  expect(await t.row()).toEqual(before);
+  expect(await t.changes()).toEqual(beforeAudit);
+});
+
+it('compares an explicitly absent deep-link URL and prevents a stale clear from removing a new URL', async () => {
+  const t = await registeredTool({ deepLinkUrl: null });
+  expect((await t.row()).deepLinkUrl).toBeNull();
+  expect((await t.save({ deepLinkUrl: priorUrl, was: { deepLinkUrl: null } })).status).toBe(200);
+  expect(
+    (await t.save({ deepLinkUrl: staleUrl, was: { deepLinkUrl: null } }, t.colleague)).status,
+  ).toBe(409);
+  expect((await t.save({ deepLinkUrl: null, was: { deepLinkUrl: priorUrl } })).status).toBe(200);
+  expect((await t.row()).deepLinkUrl).toBeNull();
+  expect(
+    (await t.save({ deepLinkUrl: newerUrl, was: { deepLinkUrl: null } }, t.colleague)).status,
+  ).toBe(200);
+  expect((await t.save({ deepLinkUrl: null, was: { deepLinkUrl: priorUrl } })).status).toBe(409);
+  expect((await t.row()).deepLinkUrl).toBe(newerUrl);
+  expect(await t.changes()).toHaveLength(3);
+});
+
+it('accepts disjoint edits and an already-applied canonical URL without another audit', async () => {
+  const t = await registeredTool({
+    loginUrl: 'https://before.example.test/',
+    targetLinkUri: priorUrl,
+  });
+  const original = 'https://BEFORE.example.test:443';
+  const loginUrl = 'https://LOGIN.example.test:443';
+  const login = { loginUrl, was: { loginUrl: original } };
+  expect((await t.save(login)).status).toBe(200);
+  expect(
+    (await t.save({ targetLinkUri: newerUrl, was: { targetLinkUri: priorUrl } }, t.colleague))
+      .status,
+  ).toBe(200);
+  expect((await t.save({ ...login, loginUrl: 'https://login.example.test/' })).status).toBe(200);
+  expect(await t.row()).toMatchObject({
+    loginUrl: 'https://login.example.test/',
+    targetLinkUri: newerUrl,
+  });
+  expect(await t.changes()).toHaveLength(2);
+});
+
+it('does not collapse a non-root trailing slash when checking a stale path', async () => {
+  const t = await registeredTool({ targetLinkUri: priorUrl });
+  expect(
+    (await t.save({ targetLinkUri: priorUrl + '/', was: { targetLinkUri: priorUrl } })).status,
+  ).toBe(200);
+  expect(
+    (await t.save({ targetLinkUri: newerUrl, was: { targetLinkUri: priorUrl } }, t.colleague))
+      .status,
+  ).toBe(409);
+  expect((await t.row()).targetLinkUri).toBe(priorUrl + '/');
+});
+
+it('reports field paths and validation messages without echoing URL values', async () => {
+  const t = await registeredTool({ loginUrl: priorUrl });
+  expect((await t.save({ loginUrl: newerUrl, was: { loginUrl: priorUrl } })).status).toBe(200);
+  const refused = await t.save({ loginUrl: staleUrl, was: { loginUrl: priorUrl } }, t.colleague);
+  expect(refused.status).toBe(409);
+  const syntheticInvalid = 'not-a-url-SYNTHETIC_TEST_MARKER';
+  const invalid = await t.save({ loginUrl: staleUrl, was: { loginUrl: syntheticInvalid } });
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.error.details).toContainEqual(
+    expect.objectContaining({ path: 'body.was.loginUrl' }),
+  );
+  const diagnostics = JSON.stringify([
+    refused.body,
+    invalid.body,
+    world.logLines(),
+    await t.changes(),
+  ]);
+  for (const value of [priorUrl, newerUrl, staleUrl, syntheticInvalid]) {
+    expect(diagnostics.includes(value)).toBe(false);
+  }
+});

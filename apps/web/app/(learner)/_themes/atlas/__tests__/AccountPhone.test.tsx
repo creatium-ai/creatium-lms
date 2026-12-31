@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../../test/connections';
 import { resetNavigation } from '../../../../../test/next-navigation';
@@ -133,7 +133,7 @@ it('keeps a draft across toggles and rotation and reports a saved name', async (
   expect(field().value).toBe(DRAFT);
   press('Save');
   expect(await main().findByText(`Your name is now ${DRAFT}.`)).toBeTruthy();
-  expect(button(EDIT)).toBe(document.activeElement);
+  await waitFor(() => expect(button(EDIT)).toBe(document.activeElement));
 });
 
 it('shows the warning after an unfinished sign-in and lets the learner close it', () => {
@@ -166,7 +166,7 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   const app = connectorOf(connected({ name: 'Lake notes' }));
   const props = { connectors: [app], justConnected: app.name };
   const { rerender } = renderInTheme(page(props));
-  expect(button(APPS).textContent).toContain('1');
+  await waitFor(() => expect(button(APPS).textContent).toContain('1'));
   expect(expanded()).toBe(true);
   rerender(page({ connectors: props.connectors }));
   expect(main().getByText('Lake notes is connected.')).toBeTruthy();
@@ -174,7 +174,7 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   const dialog = within(screen.getByRole('alertdialog'));
   fireEvent.click(dialog.getByRole(BUTTON, { name: 'Disconnect' }));
   expect(await main().findByText('Lake notes is disconnected.')).toBeTruthy();
-  expect(button(APPS).textContent).toContain('0');
+  await waitFor(() => expect(button(APPS).textContent).toContain('0'));
   rerender(page());
   expect(main().getByText(/is disconnected/)).toBeTruthy();
 });

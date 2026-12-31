@@ -12,6 +12,7 @@ import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
+import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -45,23 +46,24 @@ function settled(course: Playable): boolean {
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
   const watching = opened && !settled(live.course);
   useEffect(() => {
     if (!watching) {
       return undefined;
     }
-    const read = (): void => void refresh();
+    const read = (): void => void live.refresh();
     const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
     const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-  }, [watching, refresh]);
+  }, [watching, live.refresh]);
   const { sentTo } = useCalls();
   const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
@@ -104,8 +106,13 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
       }
       // It may be saved all the same, with only the answer lost.
       const now = await read();
+      const refused = afterLostConfirmation(now);
+      if (refused) {
+        fail({ ...refused, refreshOnLeave: true });
+        return true;
+      }
       const attempt = now.ok ? now.data.attempt : null;
-      if (attempt !== null && attempt.completedAt !== null) {
+      if (attempt?.completedAt) {
         took(attempt);
         return true;
       }
