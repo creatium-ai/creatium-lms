@@ -1,7 +1,8 @@
+import { PeopleHash } from '@open-lms/contracts';
 import { z } from 'zod';
-import type { ApiFailure } from './call';
+import type { ApiFailure, FailureCode } from './call';
 
-/** The error of the API, as far as the web app reads it. */
+/** An error as the API writes it. Its texts never go to a page. */
 export const FailureBody = z.object({
   error: z.object({
     code: z.string(),
@@ -36,10 +37,47 @@ export function namedIn(details: Details): Pick<ApiFailure, 'paths' | 'line' | '
   };
 }
 
-export function lmsLimitOf({ details }: Refusal): ApiFailure['lmsLimit'] {
-  const reason = details?.find(({ path }) => path === 'companies')?.message;
+const said = ({ details }: Refusal, at: string): unknown =>
+  details?.find(({ path }) => path === at)?.message;
+
+function lmsLimitOf(error: Refusal): ApiFailure['lmsLimit'] {
+  const reason = said(error, 'companies');
   return reason === 'full' || reason === 'account_limit' ? reason : undefined;
 }
 
-export const circleOf = ({ details = [] }: Refusal): string[] =>
+const COMPANY_LIMITS: ReadonlySet<FailureCode> = new Set([
+  'company_people_limit',
+  'company_storage_limit',
+  'company_categories_limit',
+]);
+
+const circleOf = ({ details = [] }: Refusal): string[] =>
   details.map(({ message }) => message).filter((title) => typeof title === 'string');
+
+type More = Omit<ApiFailure, 'code' | 'status' | 'requestId'>;
+
+/** What a conflict tells of itself. The hash goes back as it came, so only in its agreed shape. */
+function ofConflict(error: Refusal): More | null {
+  const named = namedIn(error.details);
+  const lmsLimit = lmsLimitOf(error);
+  if (lmsLimit) {
+    return { ...named, lmsLimit };
+  }
+  const peopleHash = PeopleHash.safeParse(said(error, 'seenPeopleHash')).data;
+  return peopleHash ? { ...named, peopleHash } : null;
+}
+
+/** What a refusal says besides its code and where it is. Null when that is all. */
+export function moreOf(
+  { code, status }: Pick<ApiFailure, 'code' | 'status'>,
+  error: Refusal,
+): More | null {
+  if (code === 'conflict') {
+    return ofConflict(error);
+  }
+  if (code === 'course_circle') {
+    return { circle: circleOf(error) };
+  }
+  const { limit, refused } = error;
+  return status === 409 && limit && COMPANY_LIMITS.has(code) ? { limit, refused } : null;
+}

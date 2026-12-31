@@ -12,6 +12,7 @@ export interface FieldListProps {
   /** A change is on its way: the rows stay, dimmed. */
   busy: boolean;
   onMove: (id: string, by: -1 | 1) => void;
+  onAsk: (kind: 'change' | 'delete', field: OwnField) => void;
 }
 
 interface FieldRowProps {
@@ -37,12 +38,23 @@ function FieldRow({ field, items }: FieldRowProps): JSX.Element {
 }
 
 /** The company's own fields in their order, each with what can be done with it. */
-export function FieldList({ fields, busy, onMove }: FieldListProps): JSX.Element {
+export function FieldList({ fields, busy, onMove, onAsk }: FieldListProps): JSX.Element {
   const last = fields.length - 1;
-  const itemsOf = ({ id }: OwnField, place: number): MenuEntry[] => [
-    { id: 'up', label: C.MENU.up, disabled: place === 0, onSelect: () => onMove(id, -1) },
-    { id: 'down', label: C.MENU.down, disabled: place === last, onSelect: () => onMove(id, 1) },
-  ];
+  const itemsOf = (field: OwnField, place: number): MenuEntry[] => {
+    const move = (by: -1 | 1) => () => onMove(field.id, by);
+    return [
+      { id: 'change', label: C.MENU.change, onSelect: () => onAsk('change', field) },
+      { id: 'up', label: C.MENU.up, disabled: place === 0, onSelect: move(-1) },
+      { id: 'down', label: C.MENU.down, disabled: place === last, onSelect: move(1) },
+      { kind: 'divider', id: 'deleting' },
+      {
+        id: 'delete',
+        label: C.MENU.remove,
+        danger: true,
+        onSelect: () => onAsk('delete', field),
+      },
+    ];
+  };
   return (
     <Rows.ShortRows aria-label={C.LIST_LABEL} aria-busy={busy || undefined}>
       {fields.map((field, place) => (

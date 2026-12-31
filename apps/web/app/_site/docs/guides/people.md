@@ -29,7 +29,9 @@ A line is left out, with the reason, for someone who is deactivated, is in sever
 
 ### Your own fields
 
-If your company keeps fields of its own about people, such as an employee number, a column with the name of a field fills it, for new people and for those you update. Capital letters make no difference. The check names the fields it found, and the columns it does not use.
+Your company can keep fields of its own about people, such as an employee number. An admin makes them in **Settings**, under **Fields for people**. See [how to make a field](https://github.com/creatium-ai/creatium-lms/blob/main/docs/fields-for-people.md#make-a-field).
+
+In an import, a column with the name of a field fills it, for new people and for those you update. Capital letters make no difference. The check names the fields it found, and the columns it does not use.
 
 | Field holds | What to write in a cell                                                                                 |
 | ----------- | ------------------------------------------------------------------------------------------------------- |

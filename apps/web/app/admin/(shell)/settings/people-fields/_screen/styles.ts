@@ -59,3 +59,16 @@ export const Buttons = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   gap: theme.maker.space.xs,
 }));
+
+/** Short sentences one under the other. A long list scrolls by itself. */
+export const Lines = styled('ul')(({ theme }) => ({
+  ...theme.typography.body,
+  display: 'grid',
+  gap: theme.maker.space.xxs,
+  maxHeight: 200,
+  overflowY: 'auto',
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+  overflowWrap: 'anywhere',
+}));

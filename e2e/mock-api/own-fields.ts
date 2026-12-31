@@ -11,6 +11,7 @@ import {
   type OwnValue,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
+import { OWN_FIELD_CHANGES } from './own-field-changes.ts';
 import type { Call, Route, State } from './people.ts';
 import { permissionsOf } from './people-rules.ts';
 
@@ -133,9 +134,11 @@ export const setOwnFields = (state: State, { fields, values }: MockOwnFields): v
 };
 
 const FIELDS = /^\/own-fields$/;
+const access = 'org.manage';
 
 export const OWN_FIELD_ROUTES: Route[] = [
   { method: 'GET', pattern: FIELDS, access: 'people.read', overUnits: true, run: list },
-  { method: 'POST', pattern: FIELDS, access: 'org.manage', run: create },
-  { method: 'PUT', pattern: /^\/own-fields\/order$/, access: 'org.manage', run: order },
+  { method: 'POST', pattern: FIELDS, access, run: create },
+  { method: 'PUT', pattern: /^\/own-fields\/order$/, access, run: order },
+  ...OWN_FIELD_CHANGES,
 ];

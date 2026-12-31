@@ -7,7 +7,12 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 /** The rows of each tab that lists pages, and the heading of the page each one opens. */
 const SETTINGS = {
-  Company: { Name: 'Company name', Email: 'Email', 'Audit log': 'Audit log' },
+  Company: {
+    Name: 'Company name',
+    'Fields for people': 'Fields for people',
+    Email: 'Email',
+    'Audit log': 'Audit log',
+  },
   AI: { 'AI provider': 'AI provider', 'AI coach': 'AI coach' },
   Connections: {
     Connectors: 'Connectors',
