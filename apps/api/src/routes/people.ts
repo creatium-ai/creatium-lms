@@ -83,7 +83,7 @@ function registerReading(api: Api, db: () => Database): void {
     mcp: personTool,
     handler: async ({ principal, scope, params, query }) => {
       const review = query.roleReview === 'true' && principal.permissions.includes('roles.manage');
-      const person = await findPerson(db(), scope, params.id, review);
+      const person = await findPerson(db(), scope, params.id, review ? ADMIN_ROLES : undefined);
       if (!person) {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }

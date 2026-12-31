@@ -1,5 +1,4 @@
 import { and, asc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { ADMIN_ROLES } from '@open-lms/contracts';
 import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -33,18 +32,17 @@ interface HeldGrant {
   assignmentId: string | null;
 }
 
-function groupRoles(rows: HeldGrant[]): Map<string, RoleHeld[]> {
+function groupRoles(
+  rows: HeldGrant[],
+  hideManualGrantFor: readonly string[],
+): Map<string, RoleHeld[]> {
   const held = new Map<string, RoleHeld[]>();
   for (const { userId, role, source, assignmentId } of rows) {
     const roles = held.get(userId) ?? [];
     const last = roles.at(-1);
     const current = last?.role === role ? last : { role, sources: [] };
     current.sources.push(source);
-    if (
-      assignmentId !== null &&
-      source === 'manual' &&
-      !ADMIN_ROLES.some((admin) => admin === role)
-    ) {
+    if (assignmentId !== null && source === 'manual' && !hideManualGrantFor.includes(role)) {
       current.manualGrant = assignmentId;
     }
     if (current !== last) {
@@ -59,7 +57,7 @@ export async function rolesOf(
   db: Database,
   organisationId: string,
   ids: string[],
-  includeManualGrant = false,
+  hideManualGrantFor?: readonly string[],
 ): Promise<Map<string, RoleHeld[]>> {
   if (ids.length === 0) {
     return new Map();
@@ -69,7 +67,7 @@ export async function rolesOf(
       userId: roleAssignments.userId,
       role: roleAssignments.role,
       source: roleAssignments.source,
-      assignmentId: includeManualGrant ? roleAssignments.id : sql<null>`null`,
+      assignmentId: hideManualGrantFor ? roleAssignments.id : sql<null>`null`,
     })
     .from(roleAssignments)
     .where(
@@ -80,7 +78,7 @@ export async function rolesOf(
       ),
     )
     .orderBy(asc(roleAssignments.role), asc(roleAssignments.source));
-  return groupRoles(rows);
+  return groupRoles(rows, hideManualGrantFor ?? []);
 }
 
 // Everyone, or only people placed in a unit the scope covers. A person in no unit is in nobody's.
@@ -102,7 +100,7 @@ export async function findPerson(
   db: Database,
   scope: UnitScope,
   id: string,
-  includeManualGrant = false,
+  hideManualGrantFor?: readonly string[],
 ): Promise<PersonRecord | undefined> {
   const [row] = await db
     .select()
@@ -117,7 +115,7 @@ export async function findPerson(
   if (!row) {
     return undefined;
   }
-  const roles = await rolesOf(db, scope.organisationId, [id], includeManualGrant);
+  const roles = await rolesOf(db, scope.organisationId, [id], hideManualGrantFor);
   return toRecord(row, roles.get(id) ?? []);
 }
 

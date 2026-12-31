@@ -423,14 +423,20 @@ it('limits review grants to the requested organization-wide role detail', async 
       { organisationId: org, userId: id, role: 'manager', orgUnitId: unit },
     ])
     .returning();
+  await giveRoleRow(t, org, id, 'admin');
+  await giveRoleRow(t, org, id, 'it_admin');
   const person = '/people/' + id;
   const detailed = await as(t, admin).get(person).query({ roleReview: 'true' });
   expect(detailed.status).toBe(200);
   expect(Person.parse(detailed.body).roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
     { role: 'manager', sources: ['manual'], manualGrant: global.id },
   ]);
   const listed = await as(t, admin).get('/people').query({ q: 'Grant scope example' });
   expect(PeoplePage.parse(listed.body).items[0].roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
     { role: 'manager', sources: ['manual'] },
   ]);
   const wrongScope = await as(t, admin)
