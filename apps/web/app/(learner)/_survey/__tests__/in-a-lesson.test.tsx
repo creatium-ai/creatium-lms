@@ -70,6 +70,21 @@ describe.each(LOOKS)('in %s', (_name, inLook) => {
     expect(cards()).toHaveLength(1);
   });
 
+  it('is asked when someone marked the course as completed', async () => {
+    const marked = { ...added, completedByHand: true };
+    await show(inLook(lesson(marked)));
+    expect(cards()).toHaveLength(1);
+    cleanup();
+    await show(inLook(lesson(marked, ITEMS.game)));
+    expect(cards()).toHaveLength(0);
+    cleanup();
+    const single = { ...outline({ state: 'completed', completedAt: WHEN }), completedByHand: true };
+    const [module] = single.modules;
+    const only = { ...single, modules: [{ ...module!, items: module!.items.slice(0, 1) }] };
+    await show(inLook(lesson(only, only.modules[0]!.items[0]!.id)));
+    expect(cards()).toHaveLength(1);
+  });
+
   it('is not asked while a lesson is still to do', async () => {
     await show(inLook(lesson(outline(), ITEMS.welcome)));
     await show(inLook(lesson(added)));

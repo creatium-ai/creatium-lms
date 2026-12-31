@@ -95,7 +95,7 @@ export function useFeedback(courseId: string, source: CourseSurvey): Feedback {
     }
     setSaving(true);
     setSaid(null);
-    const answer = await saveFeedbackAction(courseId, bodyOf(draft, survey)).catch(() => null);
+    const answer = await saveFeedbackAction(courseId, bodyOf(draft)).catch(() => null);
     setSaving(false);
     if (answer?.ok) {
       setSurvey(answer.survey);

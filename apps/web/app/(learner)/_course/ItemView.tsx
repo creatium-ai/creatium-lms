@@ -17,6 +17,7 @@ import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
 import { Under, useLessonFrame, useLessonParts } from './look';
 import {
+  isMarkedDone,
   isMarkedSingle,
   isSingle,
   itemsOf,
@@ -92,13 +93,12 @@ const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JS
   </Title>
 );
 
-/** What the course asks, on the page of a lesson that is done, once all of them are. */
-const Survey = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
-  <SurveyCard
-    courseId={outline.courseId}
-    isDone={place.item.state === 'completed' && allDone(outline)}
-  />
-);
+/** What the course asks, on the page of a lesson that is done, once the course is. */
+function Survey({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+  const isCourseDone = allDone(outline) || isMarkedDone(outline);
+  const isDone = isCourseDone && (isSingle(outline) || place.item.state === 'completed');
+  return <SurveyCard courseId={outline.courseId} isDone={isDone} />;
+}
 
 interface OpenItemProps extends StageProps {
   about: string | null;

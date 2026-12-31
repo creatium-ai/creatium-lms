@@ -24,8 +24,10 @@ export const FEEDBACK_COPY = {
   add: 'Add a question',
   /** Every answer keeps what its learner was told: a change is for later answers, both ways. */
   names: 'Show names with the answers',
-  named: 'Only for answers from now on. Learners are told.',
-  unnamed: `Only for answers from now on. They appear in groups of ${SURVEY_GROUP}, so nobody can be picked out.`,
+  named:
+    'Only for answers from now on. Learners are told. Names stand beside written answers, for people who can see learner progress.',
+  unnamed: `Only for answers from now on. They appear without names, in groups of ${SURVEY_GROUP}.`,
+  dropsWaiting: 'With other questions, answers that are not shown yet are dropped.',
   save: 'Save',
   results: 'Answers',
   more: 'Show more',

@@ -5,6 +5,7 @@ import { FIELD_ERRORS } from '../copy';
 import {
   bodyOf,
   draftOf,
+  dropsWaiting,
   edited,
   errorsOf,
   isSame,
@@ -28,14 +29,14 @@ const optionsSent = (...steps: string[]) => {
     }),
     draft,
   );
-  return bodyOf(written, survey).questions[1]?.options;
+  return bodyOf(written).questions[1]?.options;
 };
 const slow = (text = 'Too slow') => ({ id: SLOW!.id, text });
 const right = (text = 'Just right') => ({ id: RIGHT!.id, text });
 
 describe('what is saved', () => {
   it('is what came, when nothing was changed', () => {
-    const body = bodyOf(draft, survey);
+    const body = bodyOf(draft);
     expect(body).toEqual({ enabled: true, withNames: false, questions: survey.questions });
     expect(SaveSurveyBody.safeParse(body).success).toBe(true);
     expect(isSame(draft, draftOf(survey))).toBe(true);
@@ -111,13 +112,49 @@ describe('what is saved', () => {
     expect(optionsSent(...steps)).toEqual(sent);
   });
 
-  it('is the saved questions once it is switched off, whatever was half written', () => {
-    const half = { ...draft, enabled: false, questions: [newQuestion('new-1')] };
-    expect(bodyOf(half, survey)).toEqual({
+  it('is every finished question once it is switched off, and no half-written one', () => {
+    const stars = draft.questions[0]!;
+    const half = {
+      ...draft,
+      enabled: false,
+      questions: [
+        edited(stars, { text: 'Was it worth your time?' }),
+        edited(draft.questions[1]!, { options: 'Just right' }),
+        newQuestion('new-1'),
+        newQuestion('new-2', 'What would you change?'),
+      ],
+    };
+    const body = bodyOf(half);
+    expect(body).toEqual({
       enabled: false,
       withNames: false,
-      questions: survey.questions,
+      questions: [
+        { ...STARS, text: 'Was it worth your time?' },
+        CHOICE,
+        { kind: 'stars', text: 'What would you change?', options: [] },
+      ],
     });
+    expect(SaveSurveyBody.safeParse(body).success).toBe(true);
+  });
+});
+
+describe('answers that wait for their group', () => {
+  const reworded = {
+    ...draft,
+    questions: draft.questions.map((one) => edited(one, { text: 'In other words?' })),
+  };
+
+  it('are dropped by any other question, and by nothing else', () => {
+    expect(dropsWaiting(reworded, survey)).toBe(true);
+    expect(dropsWaiting(without(draft, STARS.id), survey)).toBe(true);
+    expect(dropsWaiting(draft, survey)).toBe(false);
+    expect(dropsWaiting({ ...draft, withNames: true }, survey)).toBe(false);
+    expect(dropsWaiting({ ...draft, enabled: false }, survey)).toBe(false);
+  });
+
+  it('are not there with names, or while feedback is off', () => {
+    expect(dropsWaiting(reworded, { ...survey, withNames: true })).toBe(false);
+    expect(dropsWaiting(reworded, { ...survey, enabled: false })).toBe(false);
   });
 });
 

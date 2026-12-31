@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { answered, aSurvey, STARS, WORDS } from '../../../../../../test/survey';
 import { moreTextsAction, saveFeedbackAction } from '../actions';
-import { FIELD_ERRORS } from '../copy';
+import { FEEDBACK_COPY, FIELD_ERRORS } from '../copy';
 import { FeedbackScreen } from '../FeedbackScreen';
 import type { FirstTexts } from '../load';
 
@@ -44,6 +44,30 @@ describe('what a course asks', () => {
       questions: [{ kind: 'stars', text: 'How useful was this course?', options: [] }],
     });
     expect(screen.getByText('Saved.')).toBeTruthy();
+  });
+
+  it('keeps new questions that are saved before feedback is on', async () => {
+    show(OFF);
+    ask();
+    await press('Add a question');
+    write(2, 'What would you change?');
+    ask();
+    await press('Save');
+    expect(saveFeedbackAction).toHaveBeenCalledWith('c1', {
+      enabled: false,
+      withNames: false,
+      questions: [
+        { kind: 'stars', text: 'How useful was this course?', options: [] },
+        { kind: 'text', text: 'What would you change?', options: [] },
+      ],
+    });
+  });
+
+  it('says when a change to the questions drops answers', () => {
+    show(aSurvey({ questions: [STARS] }));
+    expect(screen.queryByText(FEEDBACK_COPY.dropsWaiting)).toBeNull();
+    write(1, 'Was it worth your time?');
+    expect(screen.getByText(FEEDBACK_COPY.dropsWaiting)).toBeTruthy();
   });
 
   it('is not saved while a question is empty, and goes to it', async () => {

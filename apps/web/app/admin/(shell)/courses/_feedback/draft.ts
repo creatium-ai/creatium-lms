@@ -47,16 +47,18 @@ export const edited = (question: DraftQuestion, edit: QuestionEdit): DraftQuesti
   ...(edit.options === undefined ? {} : rewritten(question, edit.options)),
 });
 
+const draftQuestion = (saved: SurveyQuestion): DraftQuestion => ({
+  key: saved.id,
+  saved,
+  kind: saved.kind,
+  text: saved.text,
+  ...writtenOf(saved.options),
+});
+
 export const draftOf = ({ enabled, withNames, questions }: CourseSurvey): Draft => ({
   enabled,
   withNames,
-  questions: questions.map((saved) => ({
-    key: saved.id,
-    saved,
-    kind: saved.kind,
-    text: saved.text,
-    ...writtenOf(saved.options),
-  })),
+  questions: questions.map(draftQuestion),
 });
 
 /** Switched on for the first time there is a question already, so saving is all that is left. */
@@ -97,13 +99,27 @@ const savedOf = ({ saved, kind, text, ...written }: DraftQuestion) => ({
   options: kind === 'choice' ? savedOptions(written, saved?.options) : [],
 });
 
-/** Switched off, the questions stay as they are saved: a half-written one is no reason to wait. */
-export const bodyOf = ({ enabled, withNames, questions }: Draft, survey: CourseSurvey) =>
+/** A half-written one is as it is saved, and left out when it is new. */
+function finished(question: DraftQuestion): DraftQuestion[] {
+  if (Object.keys(errorsOf(question)).length === 0) {
+    return [question];
+  }
+  return question.saved ? [draftQuestion(question.saved)] : [];
+}
+
+/** Switched off, a half-written question is no reason to wait, and the others are kept. */
+export const bodyOf = ({ enabled, withNames, questions }: Draft) =>
   ({
     enabled,
     withNames,
-    questions: (enabled ? questions : draftOf(survey).questions).map(savedOf),
+    questions: (enabled ? questions : questions.flatMap(finished)).map(savedOf),
   }) satisfies SaveSurveyBody;
+
+/** Answers without names wait for their group, and only as long as the questions stay the same. */
+export const dropsWaiting = (draft: Draft, survey: CourseSurvey): boolean =>
+  survey.enabled &&
+  !survey.withNames &&
+  JSON.stringify(bodyOf(draft).questions) !== JSON.stringify(bodyOf(draftOf(survey)).questions);
 
 /** While feedback is on there is always something to ask, so the last question stays. */
 export const canRemove = ({ enabled, questions }: Draft): boolean =>

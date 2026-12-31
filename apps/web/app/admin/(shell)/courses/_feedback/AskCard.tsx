@@ -5,6 +5,7 @@ import { Button, Checkbox, Notice, PlusIcon, Switch } from '@open-lms/maker-ui';
 import { useEffect, useRef, type FormEvent, type JSX } from 'react';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { FEEDBACK_COPY as C } from './copy';
+import { dropsWaiting } from './draft';
 import { QuestionFields } from './QuestionFields';
 import * as S from './styles';
 import type { Feedback } from './useFeedback';
@@ -57,6 +58,13 @@ function useFocusKept(saving: boolean): () => void {
   };
 }
 
+const Refused = ({ said }: Pick<Feedback, 'said'>): JSX.Element | null =>
+  said?.kind === 'refused' ? (
+    <Notice tone="warning" role="alert">
+      {said.reason}
+    </Notice>
+  ) : null;
+
 /** What is asked, all of it in one form with one button. */
 export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
   const { draft, saving, isChanged, said } = feedback;
@@ -81,11 +89,8 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
             onChange={(enabled) => feedback.set({ enabled })}
           />
           {draft.enabled ? <Questions feedback={feedback} /> : null}
-          {said?.kind === 'refused' ? (
-            <Notice tone="warning" role="alert">
-              {said.reason}
-            </Notice>
-          ) : null}
+          {dropsWaiting(draft, feedback.survey) ? <S.Hint>{C.dropsWaiting}</S.Hint> : null}
+          <Refused said={said} />
           <S.Row>
             <Button type="submit" loading={saving}>
               {C.save}
