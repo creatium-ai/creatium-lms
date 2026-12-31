@@ -44,6 +44,23 @@ export const REVIEW_COPY = {
   review: 'Review saved settings',
   replace: 'Replace saved settings',
   matched: 'Saved settings match your edits.',
+  replacing: 'Replacing them saves your draft.',
+  changes: 'What changes',
+  none: 'Nothing. Your draft is the same.',
+  now: 'Saved now',
+} as const;
+
+export const CHANGE_COPY = {
+  on: 'Feedback is switched on',
+  off: 'Feedback is switched off',
+  named: 'Names are shown with new answers',
+  unnamed: 'Names are hidden on new answers',
+  order: 'The questions are in another order',
+  added: (text: string): string => `New question: ${text || 'not written yet'}`,
+  removed: (text: string): string => `Question removed: ${text}`,
+  reworded: (from: string, to: string): string =>
+    `Question changed: “${from}” to “${to || 'not written yet'}”`,
+  answer: (text: string): string => `Other ways to answer: ${text}`,
 } as const;
 
 export const KIND_COPY: Readonly<Record<SurveyQuestionKind, string>> = {

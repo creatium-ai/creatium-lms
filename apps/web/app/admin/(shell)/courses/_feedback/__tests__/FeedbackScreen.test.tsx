@@ -223,6 +223,12 @@ describe('reviewing a conflicting save', () => {
     const review = within(screen.getByRole('alertdialog', { name: 'Review saved settings' }));
     expect(review.getByText(WORDS.text)).toBeTruthy();
     expect(review.getByText('Names are hidden')).toBeTruthy();
+    const changes = within(review.getByRole('region', { name: 'What changes' }));
+    expect(changes.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      'Names are shown with new answers',
+      'New question: Was it useful?',
+      `Question removed: ${WORDS.text}`,
+    ]);
     expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
     await press('Cancel');
     expect(screen.getByDisplayValue('Was it useful?')).toBeTruthy();

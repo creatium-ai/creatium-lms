@@ -7,7 +7,7 @@ export const settingsOf = ({ enabled, withNames, questions }: CourseSurvey) => (
   questions,
 });
 
-function sameOptions(
+export function sameOptions(
   wanted: SaveSurveyBody['questions'][number]['options'],
   current: SurveyQuestion['options'],
 ): boolean {
