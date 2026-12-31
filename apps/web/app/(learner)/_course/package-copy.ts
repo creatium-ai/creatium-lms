@@ -89,6 +89,7 @@ export const COMES_WITH_YOU =
 export const LOADING = 'The course is loading.';
 
 export const STAGE_NOTE = {
+  fullscreen: "Your browser couldn't switch to full screen. The course is still open here.",
   offline:
     'The connection is not working, so nothing is being saved right now. Keep this page open: saving carries on by itself once it works again.',
   /** Of content that tells this page nothing: whether it sends its work again is not known. */

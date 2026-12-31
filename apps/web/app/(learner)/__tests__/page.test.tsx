@@ -180,7 +180,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/learner', () => HomePage({}), 'Home', /^You don['’]t have any courses yet\./],
+    ['/learner', () => HomePage({}), 'Home', /^No courses yet$/],
     ['/coach', () => CoachPage({}), 'Your coach', /not connected yet/],
     ['/play', () => PlayPage({}), 'Your course', /not connected yet/],
   ])('says what is missing on %s, with the real person', async (path, page, heading, text) => {
