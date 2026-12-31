@@ -153,9 +153,13 @@ describe('answers that wait for their group', () => {
     expect(dropsWaiting({ ...draft, enabled: false }, survey)).toBe(false);
   });
 
-  it('are not there with names, or while feedback is off', () => {
-    expect(dropsWaiting(reworded, { ...survey, withNames: true })).toBe(false);
-    expect(dropsWaiting(reworded, { ...survey, enabled: false })).toBe(false);
+  it('may be there from before names were shown or feedback was switched off', () => {
+    expect(dropsWaiting(reworded, { ...survey, withNames: true })).toBe(true);
+    expect(dropsWaiting(reworded, { ...survey, enabled: false })).toBe(true);
+  });
+
+  it('are not there before the first questions are saved', () => {
+    expect(dropsWaiting(draft, { ...survey, enabled: false, questions: [] })).toBe(false);
   });
 });
 
