@@ -1,17 +1,27 @@
+import { eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { mayChangeInstall } from '../mail-settings.js';
 import { importState } from '../move/claim.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
+import { organisations } from '../schema.js';
 import type { Database } from '../sign-in.js';
 import { requestRetry } from './retry.js';
 import { readJobs, type JobName } from './runs.js';
 
 export type { ImportState } from '../move/claim.js';
 
-export function readJobsAsAdmin(db: Database, allowed: (db: Database) => Promise<boolean>) {
+export function readJobsAsAdmin(
+  db: Database,
+  organisationId: string,
+  allowed: (db: Database) => Promise<boolean>,
+) {
   return db.transaction(
     async (tx) => {
-      if (!(await allowed(tx))) {
+      const [own] = await tx
+        .select({ id: organisations.id })
+        .from(organisations)
+        .where(eq(organisations.id, organisationId));
+      if (!own || !(await allowed(tx))) {
         return 'not_allowed' as const;
       }
       return { runs: await readJobs(tx), importState: await importState(tx) };

@@ -53,7 +53,7 @@ export function startJobs(workers: Set<JobName>, options: Options) {
   if (storage && media) {
     void prepareBucket(() => ensureBucket(storage), log).then(() => {
       started('video-files', startVideoSweep(db, media, log));
-      startLessonFileSweep(db, media, log);
+      started('lesson-files', startLessonFileSweep(db, media, log));
       started('package-files', startPackageSweep(db, media, log));
     });
   }

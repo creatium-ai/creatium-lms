@@ -124,7 +124,7 @@ export function JobsUnavailable() {
 export function Jobs({ items }: { items: BackgroundJob[] }) {
   const now = useNewest();
   const sorted = items.toSorted((a, b) => Number(problem(b)) - Number(problem(a)));
-  const healthy = !items.some(problem) && items.some(({ outcome }) => outcome !== 'never');
+  const healthy = !items.some(problem) && items.some((job) => job.lastSuccess && !job.turnedOff);
   return (
     <>
       {healthy ? <Status>Everything is working.</Status> : null}

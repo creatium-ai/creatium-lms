@@ -1,11 +1,5 @@
 import { BackgroundJobs, JobParams, JobRetryBody, JobRetryResult } from '@open-lms/contracts';
-import {
-  JOB_NAMES,
-  readJobsAsAdmin,
-  retryAsAdmin,
-  type Database,
-  type JobName,
-} from '@open-lms/db';
+import { readJobsAsAdmin, retryAsAdmin, type Database, type JobName } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import { describeJobs } from '../jobs/list.js';
@@ -18,18 +12,9 @@ const path = '/admin/jobs';
 const access = 'platform.manage';
 const policy = peoplePolicy(access);
 const changed = 'job_changed';
-const missing = 'not_found';
 
-function knownJob(key: string) {
-  const job = JOB_NAMES.find((name) => name === key);
-  if (!job) {
-    throw new ApiError(missing, 'No such background job.');
-  }
-  return job;
-}
-
-async function listJobs(db: Database, workers: ReadonlySet<JobName>) {
-  const result = await readJobsAsAdmin(db, mayUseOwnMail);
+async function listJobs(db: Database, organisationId: string, workers: ReadonlySet<JobName>) {
+  const result = await readJobsAsAdmin(db, organisationId, mayUseOwnMail);
   if (result === 'not_allowed') {
     throw refusalOf(result);
   }
@@ -48,7 +33,7 @@ export function registerJobRoutes(
     access,
     beforeBody,
     response: BackgroundJobs,
-    handler: () => listJobs(db(), workers),
+    handler: ({ principal }) => listJobs(db(), principal.organisationId, workers),
   });
   api.route({
     method: 'post',
@@ -58,9 +43,9 @@ export function registerJobRoutes(
     params: JobParams,
     body: JobRetryBody,
     response: JobRetryResult,
-    errors: [missing, changed],
+    errors: [changed],
     handler: async ({ principal, requestId, params, body }) => {
-      const job = knownJob(params.job);
+      const { job } = params;
       const actor = actorOf(principal, requestId);
       const result = workers.has(job)
         ? await retryAsAdmin(db(), actor, policy, job, body.runId)

@@ -47,6 +47,7 @@ it('registers file jobs only after storage setup finishes', async () => {
   } as Options);
   expect(workers.has(sample)).toBe(true);
   expect(workers.has('video-files')).toBe(false);
+  expect(workers.has('lesson-files')).toBe(false);
   expect(workers.has('package-files')).toBe(false);
   ready.resolve();
   await ready.promise;

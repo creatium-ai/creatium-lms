@@ -244,6 +244,29 @@ describe('a course the learner marks as finished', () => {
     expect(screen.queryByText(COMPLETED)).toBeNull();
   });
 
+  it('recovers an opened lesson when the network returns after its checks failed', async () => {
+    vi.mocked(readCourse).mockResolvedValue({
+      ok: false,
+      failure: { code: 'offline', status: 0, requestId: null },
+    });
+    show(linkCourse('on_confirm'));
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(readCourse).not.toHaveBeenCalled();
+    fireEvent.submit(form());
+    await pass(8_000);
+    expect(readCourse).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+
+    reads(started('on_confirm'));
+    await act(async () => window.dispatchEvent(new Event('online')));
+
+    expect(screen.getByRole('button', { name: FINISHED })).toBeTruthy();
+    expect(readCourse).toHaveBeenCalledTimes(4);
+    expect(confirmFinished).not.toHaveBeenCalled();
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(readCourse).toHaveBeenCalledTimes(4);
+  });
+
   it('completes on the server’s word after the press', async () => {
     confirms({ ok: true, data: attemptProgress({ completedAt: DONE, progress: 1 }) });
     show(started('on_confirm'));

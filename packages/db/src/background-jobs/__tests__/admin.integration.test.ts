@@ -9,6 +9,7 @@ import { readJobsAsAdmin } from '../admin.js';
 import { startJob } from '../runs.js';
 
 let t: OpenTestDb;
+let company: string;
 const broken = 'broken';
 
 async function seedMove(db: Database) {
@@ -36,7 +37,7 @@ async function seedMove(db: Database) {
 
 beforeAll(async () => {
   t = await openTestDb();
-  await seedMove(t.db);
+  company = await seedMove(t.db);
 });
 
 afterAll(() => t.close());
@@ -51,7 +52,7 @@ it.each([
   ['canceling', broken, false],
 ] as const)('matches the worker at %s with trouble %s', async (step, trouble, blocked) => {
   await t.db.update(companyArrivals).set({ step, trouble, worker: null, workerUntil: null });
-  expect(await readJobsAsAdmin(t.db, singleOrganisation)).toMatchObject({
+  expect(await readJobsAsAdmin(t.db, company, singleOrganisation)).toMatchObject({
     importState: blocked ? 'blocked' : 'ready',
   });
   const claimed = await claimArrival(t.db, crypto.randomUUID());
@@ -64,14 +65,14 @@ it.skipIf(!url)('the list and the check are read together', async () => {
   const pg = await openRealPostgres(url, 'job_list');
   try {
     const id = await seedMove(pg.db);
-    const result = await readJobsAsAdmin(pg.db, async (tx) => {
+    const result = await readJobsAsAdmin(pg.db, id, async (tx) => {
       const allowed = await singleOrganisation(tx);
       await startArrival(pg.db, id);
       await startJob(pg.db, 'company-import');
       return allowed;
     });
     expect(result).toEqual({ runs: [], importState: 'blocked' });
-    expect(await readJobsAsAdmin(pg.db, singleOrganisation)).toMatchObject({
+    expect(await readJobsAsAdmin(pg.db, id, singleOrganisation)).toMatchObject({
       runs: [{ name: 'company-import' }],
       importState: 'ready',
     });

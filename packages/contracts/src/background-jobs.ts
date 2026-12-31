@@ -9,6 +9,7 @@ export const JOB_LABELS = {
   'course-previews': 'Old course previews',
   'ready-made-courses': 'Sample courses',
   'video-files': 'Old videos',
+  'lesson-files': 'Old lesson files',
   'package-files': 'Old course files',
   'old-mail': 'Old emails',
   notifications: 'Learner notifications',
@@ -16,7 +17,7 @@ export const JOB_LABELS = {
 } as const;
 
 export const JobKey = z.enum(Object.keys(JOB_LABELS) as (keyof typeof JOB_LABELS)[]);
-export const JobParams = z.strictObject({ job: z.string() });
+export const JobParams = z.strictObject({ job: JobKey });
 export const JobRetryBody = z.strictObject({ runId: z.guid() });
 export const JobRetryResult = z.strictObject({
   result: z.enum(['requested', 'already_requested']),

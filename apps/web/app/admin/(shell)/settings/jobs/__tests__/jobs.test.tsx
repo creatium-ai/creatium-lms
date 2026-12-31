@@ -50,7 +50,7 @@ function job(key: BackgroundJob['job'], outcome: BackgroundJob['outcome']): Back
     runId: never ? null : runId,
     startedAt: never ? null : fiveMinutesAgo,
     finishedAt: null,
-    lastSuccess: null,
+    lastSuccess: outcome === 'worked' ? fiveMinutesAgo : null,
     failures: outcome === failed ? 2 : 0,
     errorCode: null,
     canRetry: outcome === failed || outcome === 'stopped',
@@ -164,6 +164,11 @@ it('does not claim a new installation is working before the first run', async ()
   await open(job(mail, neverRan));
   expect(screen.queryByText(healthy)).toBeNull();
   expect(button()).toBeNull();
+});
+
+it('does not claim it is working when the only job that worked is turned off', async () => {
+  await open({ ...job(mail, 'worked'), turnedOff: true }, job('notifications', neverRan));
+  expect(screen.queryByText(healthy)).toBeNull();
 });
 
 it('uses local time for older results today', () => {

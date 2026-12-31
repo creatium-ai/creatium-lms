@@ -63,6 +63,12 @@ it('the list and the check are read together', async () => {
   }
 });
 
+it('refuses an admin whose company is gone', async () => {
+  await t.db.delete(schema.organisations);
+  await seedOrganisation(t.db);
+  await api().get(path).expect(403);
+});
+
 it('refuses a blocked import until the admin resumes it', async () => {
   await t.db.insert(jobs).values({ ...base, name: imports, outcome: failed });
   await t.db.insert(schema.companyArrivals).values({
@@ -167,7 +173,7 @@ it.each([worked, 'partly'] as const)('does not retry a run with outcome %s', asy
 });
 
 it('distinguishes unknown jobs, missing runs and bad input', async () => {
-  expect((await retry({ runId }, 'other').expect(404)).body.error.code).toBe('not_found');
+  await retry({ runId }, 'other').expect(400);
   await retry().expect(409);
   await retry({}).expect(400);
   await retry({ runId: 'wrong' }).expect(400);
