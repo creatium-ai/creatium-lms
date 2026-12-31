@@ -6,6 +6,10 @@ const Timestamp = z.iso.datetime();
 export const EnrolmentParams = z.object({ courseId: z.guid(), userId: z.guid() });
 export type EnrolmentParams = z.infer<typeof EnrolmentParams>;
 
+export const ENROLMENT_REVIEW_CHANGED = 'query.review';
+export const EnrolmentRemovalReview = z.string().regex(/^[a-f0-9]{64}$/);
+export const RemoveEnrolmentQuery = z.object({ review: EnrolmentRemovalReview.optional() });
+
 /**
  * When access ends; null for no end. `endsAtWas` is the end the sender saw, so that a newer one is
  * not undone unseen: the two come together, or not at all.

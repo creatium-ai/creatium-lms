@@ -375,26 +375,37 @@ describe('DELETE /people/:id/roles/:role', () => {
   });
 });
 
-it('requires a fresh review to remove a regranted manual role', async () => {
+const reviewSurfaces = ['detail', 'holder page'] as const;
+
+async function authorGrantFrom(surface: (typeof reviewSurfaces)[number], id: string) {
+  if (surface === 'detail') {
+    const answer = await as(t, admin)
+      .get('/people/' + id)
+      .query({ roleReview: 'true' });
+    expect(answer.status).toBe(200);
+    return Person.parse(answer.body).roles[0].manualGrant;
+  }
+  const answer = await as(t, admin).get('/people').query({ role: 'author', roleReview: 'true' });
+  expect(answer.status).toBe(200);
+  const holder = PeoplePage.parse(answer.body).items.find((row) => row.id === id);
+  return holder?.roles.find((held) => held.role === 'author')?.manualGrant;
+}
+
+it.each(reviewSurfaces)('requires fresh grant review on the %s', async (surface) => {
   const id = await seedSignedIn(t, org);
   const target = '/people/' + id;
   const person = target + '?roleReview=true';
   const role = target + '/roles/author';
-  const readGrant = async () => {
-    const answer = await as(t, admin).get(person);
-    expect(answer.status).toBe(200);
-    return Person.parse(answer.body).roles[0].manualGrant;
-  };
 
   expect((await as(t, admin).put(role)).status).toBe(200);
-  const first = await readGrant();
+  const first = await authorGrantFrom(surface, id);
   expect(first).toEqual(expect.any(String));
   const readOnly = await as(t, manager).get(person);
   expect(readOnly.status).toBe(200);
   expect(Person.parse(readOnly.body).roles).toEqual([{ role: 'author', sources: ['manual'] }]);
   expect((await as(t, itAdmin).delete(role)).status).toBe(200);
   expect((await as(t, itAdmin).put(role)).status).toBe(200);
-  const current = await readGrant();
+  const current = await authorGrantFrom(surface, id);
   expect(current).not.toBe(first);
 
   const before = await auditAbout(t, id);
@@ -405,7 +416,10 @@ it('requires a fresh review to remove a regranted manual role', async () => {
     details: [{ path: 'query.grant' }],
   });
   expect(await roleRows(t, id)).toEqual([{ role: 'author', source: 'manual' }]);
-  expect(await auditAbout(t, id)).toHaveLength(before.length);
+  const afterStale = await auditAbout(t, id);
+  expect(afterStale).toHaveLength(before.length);
+  expect(afterStale).toEqual(expect.arrayContaining(before));
+  expect(await authorGrantFrom(surface, id)).toBe(current);
   expect((await as(t, manager).delete(role).query({ grant: current })).status).toBe(403);
   expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
   expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
@@ -444,4 +458,34 @@ it('limits review grants to the requested organization-wide role detail', async 
     .query({ grant: team.id });
   expect(wrongScope.status).toBe(409);
   expect(await auditAbout(t, id)).toEqual([]);
+});
+
+it('only includes a reviewed grant on the opted-in holder page for its selected role', async () => {
+  const name = 'Reviewed holder example';
+  const id = await seedPerson(t.db, org, { displayName: name });
+  const [author] = await t.db
+    .insert(schema.roleAssignments)
+    .values({ organisationId: org, userId: id, role: 'author' })
+    .returning();
+  await giveRoleRow(t, org, id, 'manager');
+  await giveRoleRow(t, org, id, 'admin');
+  await giveRoleRow(t, org, id, 'auditor', 'idp:reviewers');
+  const read = async (filter: Record<string, string>, by = admin) => {
+    const answer = await as(t, by)
+      .get('/people')
+      .query({ q: name, ...filter });
+    expect(answer.status).toBe(200);
+    const [holder] = PeoplePage.parse(answer.body).items;
+    expect(holder?.id).toBe(id);
+    return holder?.roles;
+  };
+  const ordinary = await read({ role: 'author' });
+  expect(ordinary?.every((role) => role.manualGrant === undefined)).toBe(true);
+  expect(await read({ role: 'auditor', roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ role: 'any_admin', roleReview: 'true' })).toEqual(ordinary);
+  expect(await read({ role: 'author', roleReview: 'true' }, manager)).toEqual(ordinary);
+  expect(await read({ role: 'author', roleReview: 'true' })).toEqual(
+    ordinary?.map((role) => (role.role === 'author' ? { ...role, manualGrant: author.id } : role)),
+  );
 });

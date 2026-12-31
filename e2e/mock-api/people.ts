@@ -197,11 +197,11 @@ function shownRole(held: PersonRole, review: boolean): PersonRole {
 }
 
 // Only someone still waiting to sign in holds an invite, whatever is kept about an earlier one.
-const shown = (person: Person, review = false): Person => ({
+const shown = (person: Person, review: boolean | string = false): Person => ({
   ...person,
   invite: person.status === 'invited' ? person.invite : null,
-  roles: person.roles.map((held) => shownRole(held, review)),
-  ...(review ? { adminGrantReview: adminReviewOf(person) } : {}),
+  roles: person.roles.map((held) => shownRole(held, review === true || review === held.role)),
+  ...(review === true ? { adminGrantReview: adminReviewOf(person) } : {}),
 });
 
 const roleChanged = () =>
@@ -222,6 +222,12 @@ const sceneOf = (call: Call, permission: Permission): Scene => ({
   now: new Date().toISOString(),
 });
 
+function mayReview(call: Call): boolean {
+  const actor = call.state.people.find(({ id }) => id === call.actorId);
+  const roles = actor?.roles.map(({ role }) => role) ?? [];
+  return call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
+}
+
 async function list(call: Call): Promise<Answer> {
   const filter = readQuery(call.query);
   if (!filter.ok) {
@@ -230,7 +236,10 @@ async function list(call: Call): Promise<Answer> {
   if (call.state.slow && call.state.slow.q === filter.value.q) {
     await wait(call.state.slow.ms);
   }
-  const people = call.state.nobodyListed ? [] : call.state.people.map((person) => shown(person));
+  const reviewRole = mayReview(call) ? filter.value.role : undefined;
+  const people = call.state.nobodyListed
+    ? []
+    : call.state.people.map((person) => shown(person, reviewRole));
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
   const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
@@ -329,11 +338,10 @@ const ROUTES: Route[] = [
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
         const ownFields = ownValuesOf(call, id);
-        const actor = call.state.people.find(({ id: userId }) => userId === call.actorId);
-        const roles = actor?.roles.map(({ role }) => role) ?? [];
-        const review =
-          call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
-        return { status: 200, body: { ...shown(person, review), learning, teams, ...ownFields } };
+        return {
+          status: 200,
+          body: { ...shown(person, mayReview(call)), learning, teams, ...ownFields },
+        };
       }),
   },
   {

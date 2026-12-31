@@ -200,9 +200,15 @@ export const removeEnrolment = (
   courseId: string,
   userId: string,
   session?: ApiSession,
+  review?: string,
 ): Promise<ApiResult<Enrolment>> =>
   callAdminApi(
-    { method: 'DELETE', path: enrolmentOf(courseId, userId), shape: Enrolment },
+    {
+      method: 'DELETE',
+      path: enrolmentOf(courseId, userId),
+      query: review === undefined ? undefined : { review },
+      shape: Enrolment,
+    },
     session,
   );
 

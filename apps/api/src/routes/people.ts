@@ -10,6 +10,8 @@ import {
   PersonChangesBody,
   PersonParams,
   PersonReadQuery,
+  ROLES,
+  type Permission,
   type Role,
 } from '@open-lms/contracts';
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
@@ -78,7 +80,20 @@ function roleFilter(role: PeopleQuery['role']): RoleFilter {
   return { role: role === ANY_ADMIN ? ADMIN_ROLES : role };
 }
 
-function registerReading(api: Api, db: () => Database): void {
+function reviewedRole(query: PeopleQuery, permissions: readonly Permission[]): string | undefined {
+  const { role } = query;
+  if (
+    query.roleReview === 'true' &&
+    permissions.includes('roles.manage') &&
+    ROLES.some((value) => value === role) &&
+    !ADMIN_ROLES.some((value) => value === role)
+  ) {
+    return role;
+  }
+  return undefined;
+}
+
+function registerListing(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: '/people',
@@ -87,20 +102,28 @@ function registerReading(api: Api, db: () => Database): void {
     response: PeoplePage,
     mcp: findPeopleTool,
     handler: async ({ principal, scope, query }) => {
-      const page = await listPeople(db(), scope, {
+      const filter = {
         search: query.q,
         status: query.status,
         ...roleFilter(query.role),
         limit: query.limit,
         after: query.cursor === undefined ? undefined : decodeCursor(query.cursor),
-      });
+      };
+      const page = await listPeople(
+        db(),
+        scope,
+        filter,
+        reviewedRole(query, principal.permissions),
+      );
       return {
         items: await listedPeople(db(), { principal, scope }, page.people),
         nextCursor: page.next ? encodeCursor(page.next) : null,
       };
     },
   });
+}
 
+function registerPersonReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: PERSON_PATH,
@@ -151,7 +174,8 @@ export function registerPeopleRoutes(
   db: () => Database,
   setup: CodeSetup = inviteSetup(),
 ): void {
-  registerReading(api, db);
+  registerListing(api, db);
+  registerPersonReading(api, db);
   registerRoleExport(api, db);
   registerEditing(api, db);
   registerPeopleAccessRoutes(api, db, setup);
