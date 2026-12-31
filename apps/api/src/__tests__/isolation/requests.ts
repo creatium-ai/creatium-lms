@@ -121,6 +121,10 @@ const requests: Record<string, With | With[]> = {
   ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
+  'POST /people/:id/roles/remove-admin': at(
+    (a) => `/people/${a.person}/roles/remove-admin`,
+    () => ({ adminGrantReview: { admin: null, itAdmin: null } }),
+  ),
   'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'DELETE /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'GET /people/:id/unit-roles': at((a) => `/people/${a.person}/unit-roles`),
