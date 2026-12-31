@@ -24,6 +24,7 @@ import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
 import { answerLessonPages, isLessonPagesPath } from './lesson-pages.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
+import { answerLibraryPackages, isLibraryPackagesPath } from './library-packages.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
@@ -150,6 +151,8 @@ const AREAS: readonly Area[] = [
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
   { holds: isLessonPagesPath, answer: answerLessonPages },
+  // Before the library, whose paths it shares.
+  { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLibraryPath, answer: answerLibrary },
   {
     holds: isOrgTreePath,

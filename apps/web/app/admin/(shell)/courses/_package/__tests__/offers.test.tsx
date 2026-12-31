@@ -87,7 +87,13 @@ describe.each(OFFERED)('with packages %s', (status, isOffered) => {
     const back = { current: null };
     showing(
       status,
-      <AddChooser onKind={vi.fn()} onWrite={vi.fn()} onClose={vi.fn()} returnFocus={back} />,
+      <AddChooser
+        onKind={vi.fn()}
+        onWrite={vi.fn()}
+        onPackage={vi.fn()}
+        onClose={vi.fn()}
+        returnFocus={back}
+      />,
     );
     expect(screen.getByRole('button', { name: 'Upload a video' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Upload a package' }) !== null).toBe(isOffered);

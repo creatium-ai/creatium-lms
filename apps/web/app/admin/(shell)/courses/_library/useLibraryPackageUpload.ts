@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { pageLms } from '../../../../_lms/page-lms';
 import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
-import { runLibraryPackage, type LibraryPackageState } from './library-package-upload';
+import { runLibraryPackage, UNCONFIRMED, type LibraryPackageState } from './library-package-upload';
 import {
   CHOOSING,
   clearSession,
@@ -88,9 +88,9 @@ function startAttempt(
   });
 }
 
-const choosing = (file: File, reasons: string[]): LibraryPackageState => ({
+const choosing = (file: File, reasons: string[], title?: string): LibraryPackageState => ({
   ...CHOOSING,
-  refused: { fileName: file.name, reasons },
+  refused: { fileName: file.name, reasons, title },
 });
 
 function finishComparison(
@@ -126,7 +126,7 @@ async function chooseFile(session: UploadSession, file: File, show: ShowState): 
     return;
   }
   if (old === null || old?.blocked) {
-    show(choosing(file, old?.blocked ?? [CANNOT_COMPARE]), company);
+    show(choosing(file, old?.blocked ?? [CANNOT_COMPARE], UNCONFIRMED), company);
     return;
   }
   startAttempt(session, { file, company, key: old?.key ?? newId() }, show, old !== undefined);

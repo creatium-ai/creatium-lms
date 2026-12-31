@@ -9,9 +9,12 @@ export interface AddingOptions extends LibraryPageOptions {
   onStart: () => void;
 }
 
+/** A package has no form: its upload says what it is called. */
+type Asked = FormKind | 'package';
+
 /** Adding to the library: first what, then the form for it or the page to write. */
 export function useAdding({ shown, onStart, onAdded, onChanged }: AddingOptions) {
-  const [asked, setAsked] = useState<FormKind | 'choose' | null>(null);
+  const [asked, setAsked] = useState<Asked | 'choose' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => setAsked(null);
   const added = (title: string) => {
@@ -25,7 +28,12 @@ export function useAdding({ shown, onStart, onAdded, onChanged }: AddingOptions)
     page,
     added,
     close,
-    choose: setAsked,
+    /** The upload went past the pages of the web app, so they still have the list without it. */
+    addedPackage: (title: string) => {
+      added(title);
+      onChanged();
+    },
+    choose: (kind: Asked) => setAsked(kind),
     open: () => {
       onStart();
       setAsked('choose');
