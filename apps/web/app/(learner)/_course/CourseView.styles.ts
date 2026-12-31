@@ -110,6 +110,8 @@ export const Outcome = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: `0 ${theme.maker.space.lg}px`,
+  // In this row it stands beside the others, and not below a line: as much room above as under it.
+  '& > [data-certificate]': { marginBlock: theme.maker.space.xxs },
   // Empty it takes no place, but it stays for screen readers: they read out what comes into it.
   '&:not(:has(b, a))': { position: 'absolute' },
 }));
