@@ -52,6 +52,18 @@ This is an automated message. Please do not reply. You're receiving this because
     expect(newCoursesMessage(letter({ name: null }), links).text).toMatch(/^Hi there,/);
   });
 
+  it('uses a large button and a fallback link to the same course', () => {
+    const { html } = newCoursesMessage(letter(), links);
+    const url = links.courseUrl('one');
+    const [cell, link] = html.split(`<a href="${url}" class="button"`);
+    const style = link.split('>')[0];
+
+    expect(cell).toMatch(/<td [^>]*border-radius:12px[^>]*>$/);
+    expect(style).toContain('line-height:48px');
+    expect(style).toContain('border-radius:12px');
+    expect(html).toContain(`<a href="${url}" class="accent"`);
+  });
+
   it('has the logo and color of the company', () => {
     const { html } = newCoursesMessage(letter(), {
       ...links,
