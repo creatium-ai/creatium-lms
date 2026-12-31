@@ -29,7 +29,7 @@ export interface UnavailablePeople {
 export type NotificationAudience =
   | { kind: 'everyone' }
   | { kind: 'people'; ids: string[] }
-  | { kind: 'group'; id: string }
+  | { kind: 'group'; id: string; name?: string }
   | { kind: 'team' | 'course'; id: string };
 
 const validSize = (ids: string[]) => ids.length > 0 && ids.length <= 500;
@@ -71,10 +71,17 @@ export async function checkPeople(tx: Transaction, org: string, ids: string[]) {
   return unavailable.length ? { unavailable } : missing;
 }
 
-export async function savedGroup(tx: Transaction, org: string, id: string) {
+export async function savedGroup(
+  tx: Transaction,
+  org: string,
+  { id, name }: { id: string; name?: string },
+) {
   const [group] = await tx.select(fields).from(groups).where(owned(org, id)).for('share');
   if (!group) {
     return;
+  }
+  if (name !== undefined && name !== group.name) {
+    return 'renamed_group' as const;
   }
   const rows = await rowsOf<{ id: string }>(
     tx,

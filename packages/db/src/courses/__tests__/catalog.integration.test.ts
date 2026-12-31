@@ -7,7 +7,14 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { auditEvents, courses, enrolments, organisations } from '../../schema.js';
+import {
+  auditEvents,
+  courseCatalogSettings,
+  courses,
+  enrolments,
+  organisations,
+} from '../../schema.js';
+import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-settings.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 
 let t: OpenTestDb;
@@ -35,6 +42,73 @@ beforeEach(async () => {
 });
 
 describe('a company catalog for self-enrollment', () => {
+  it('keeps the menu after the last enrollment and hides it when the company closes', async () => {
+    const visible = () => hasCatalog(t.db, person);
+    expect(await visible()).toBe(false);
+    await t.db
+      .insert(courseCatalogSettings)
+      .values({ courseId: course, organisationId: org, enabled: true });
+    expect(await visible()).toBe(true);
+    expect(await joinListedCourse(t.db, person, course)).toBe('joined');
+    expect(await myCatalog(t.db, person)).toEqual({ available: true, courses: [] });
+    expect(await visible()).toBe(true);
+    await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
+    expect(await visible()).toBe(false);
+  });
+
+  it('requires an enabled setting from the same company, even after a stale read', async () => {
+    const key = { courseId: course, organisationId: org };
+    const list = () => myCatalog(t.db, person);
+    const enroll = () => joinListedCourse(t.db, person, course);
+    const hidden = { available: false, courses: [] };
+    await expect(
+      t.db.insert(courseCatalogSettings).values({
+        ...key,
+        organisationId: await seedOrganisation(t.db),
+      }),
+    ).rejects.toThrow();
+    await t.db.insert(courseCatalogSettings).values(key);
+    expect(await list()).toEqual(hidden);
+    expect(await enroll()).toBe('unavailable');
+    await t.db
+      .update(courseCatalogSettings)
+      .set({ enabled: true })
+      .where(eq(courseCatalogSettings.courseId, course));
+    expect(await list()).toMatchObject({ available: true, courses: [{ id: course }] });
+    await t.db
+      .update(courses)
+      .set({ deletedAt: new Date(), published: false })
+      .where(eq(courses.id, course));
+    expect(await list()).toEqual(hidden);
+    expect(await enroll()).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
+  it('offers a course to nobody else than its list does', async () => {
+    const offered = (who = person, id = course) => isOffered(t.db, who, id);
+    const key = { courseId: course, organisationId: org };
+    expect(await offered()).toBe(false);
+    await t.db.insert(courseCatalogSettings).values({ ...key, enabled: true });
+    expect(await offered()).toBe(true);
+    expect(await offered(person, await seedCourse(t.db, org))).toBe(false);
+    const elsewhere = await seedOrganisation(t.db);
+    const stranger = await seedPerson(t.db, elsewhere, { status: 'active' });
+    expect(await offered({ ...person, id: stranger, organisationId: elsewhere })).toBe(false);
+    const publish = (published: boolean) =>
+      t.db.update(courses).set({ published }).where(eq(courses.id, course));
+    await publish(false);
+    expect(await offered()).toBe(false);
+    await publish(true);
+    await joinListedCourse(t.db, person, course);
+    expect(await offered()).toBe(false);
+    // Taken away again, it stays away: the list does not offer it a second time.
+    await t.db
+      .update(enrolments)
+      .set({ removedAt: new Date() })
+      .where(eq(enrolments.userId, person.id));
+    expect(await offered()).toBe(false);
+  });
+
   it('has no courses and accepts no request by default', async () => {
     expect(await catalogCourses(t.db, person)).toEqual([]);
     expect(await joinCatalogCourse(t.db, person, course)).toBe('unavailable');
@@ -59,6 +133,7 @@ describe('a company catalog for self-enrollment', () => {
       category: null,
       description: null,
       coverPhoto: null,
+      coverVersion: null,
     });
   });
 

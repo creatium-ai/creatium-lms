@@ -806,6 +806,13 @@
       "when": 1798707340226,
       "tag": "0116_notification_people",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798726192952,
+      "tag": "0117_course_catalog",
+      "breakpoints": true
     }
   ]
 }

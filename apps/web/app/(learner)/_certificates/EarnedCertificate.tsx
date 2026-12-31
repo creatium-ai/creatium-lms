@@ -51,7 +51,7 @@ export function EarnedCertificate({ courseId }: { courseId: string }) {
     return () => controller.abort();
   }, [courseId]);
   return issued?.courseId === courseId ? (
-    <Below>
+    <Below data-certificate>
       <CertificateButton {...issued.view} />
     </Below>
   ) : null;

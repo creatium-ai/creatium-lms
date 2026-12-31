@@ -1,3 +1,4 @@
+import { soonestDueAt } from '@open-lms/contracts';
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
@@ -62,6 +63,7 @@ export const ITEM_KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
 export const itemLabel = ({ kind, activity }: { kind: MyCourseKind } & LinkShown): string =>
   activity ? ACTIVITY_LABEL[activity] : ITEM_KIND_LABEL[kind];
 
+const IN_PROGRESS = 'in_progress';
 const MINUTE = 60;
 const FULL = 100;
 
@@ -110,7 +112,7 @@ function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | 
   if (itemCounts !== undefined) {
     const { completed, total } = itemCounts;
     const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
-    return state === 'in_progress' ? `${completed} of ${lessons}` : lessons;
+    return state === IN_PROGRESS ? `${completed} of ${lessons}` : lessons;
   }
   return course.kind === null ? null : KIND_LABEL[course.kind];
 }
@@ -121,12 +123,12 @@ type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 // finished course with lessons added since: there is something to do in it again.
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
-  const started = state === 'in_progress';
+  const started = state === IN_PROGRESS;
   const completedAt = started ? null : (completedOn(item) ?? item.attempt?.completedAt ?? null);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);
-    return { state: 'in_progress', percent, completedAt, added };
+    return { state: IN_PROGRESS, percent, completedAt, added };
   }
   const percent = started ? percentSoFar(item.attempt?.progress ?? 0) : null;
   return { state, percent, completedAt, added: 0 };
@@ -144,7 +146,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     access: accessOf(item),
     kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
-    dueAt: item.ended ? null : item.dueAt,
+    dueAt: item.ended ? null : soonestDueAt(item),
     ...standing,
     ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };

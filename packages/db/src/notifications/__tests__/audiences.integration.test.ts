@@ -112,6 +112,18 @@ it('keeps a deleted group snapshot and skips a person who left', async () => {
   expect(events.map((e) => e.details)).toEqual([{}, {}, { name: north }]);
 });
 
+it('sends to a group only under the name the sender confirmed', async () => {
+  const { actor, organisationId, ids, group } = await setup();
+  const { id } = requireRow(await group({ name: crew, ids }));
+  await group({ id, name: north });
+  const send = (name?: string) =>
+    createNotification(db, actor, rights, { ...draft, audience: { kind: 'group', id, name } });
+  expect(await send(crew)).toBe('renamed_group');
+  expect(await db.$count(notifications, eq(notifications.organisationId, organisationId))).toBe(0);
+  expect(await send(north)).toMatchObject({ audience: { name: north }, recipients: 3 });
+  expect(await send()).toMatchObject({ audience: { name: north } });
+});
+
 it('skips the update and audit entry for an unchanged group name', async () => {
   const { ids, group } = await setup();
   const saved = requireRow(await group({ name: crew, ids }));

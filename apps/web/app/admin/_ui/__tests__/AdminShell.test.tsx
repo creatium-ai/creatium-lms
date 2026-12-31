@@ -203,6 +203,38 @@ describe('the frame', () => {
     expect(mark()).toBe(shown);
   });
 
+  it('asks once more for an icon that does not load, then shows the standard mark', async () => {
+    vi.stubGlobal(
+      'Image',
+      class extends Image {
+        override decode = () => Promise.resolve();
+      },
+    );
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(320);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(40);
+    const shell = (icon: string) => (
+      <AdminShell data={MANAGER} logo="/own.png" icon={icon}>
+        page
+      </AdminShell>
+    );
+    const { rerender } = renderInTheme(shell('/icon.png'));
+    const mark = () =>
+      screen.getByRole('link', { name: 'Admin home' }).querySelector('img') as HTMLImageElement;
+    const wide = mark();
+    await vi.waitFor(() => expect(mark().getAttribute('src')).toBe('/icon.png'));
+    const first = mark();
+    expect(first).not.toBe(wide);
+
+    fireEvent.error(first);
+    expect(mark().getAttribute('src')).toBe('/icon.png');
+    expect(mark()).not.toBe(first);
+    fireEvent.error(mark());
+    expect(mark().getAttribute('src')).toBe('/logo-mark.svg');
+
+    rerender(shell('/icon.png?v=2'));
+    expect(mark().getAttribute('src')).toBe('/icon.png?v=2');
+  });
+
   it("fills the window with the company's own photo, once", () => {
     renderInTheme(
       <AdminShell data={MANAGER} background="/office.webp">
