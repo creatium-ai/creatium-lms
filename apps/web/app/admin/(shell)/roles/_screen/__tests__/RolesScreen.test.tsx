@@ -27,7 +27,8 @@ const viewerWith = (...roles: Role[]): Viewer => {
 };
 const ADMIN = viewerWith('admin');
 const LESSER: Viewer = lesserAdmin();
-const AUTHOR = aPerson({ roles: [held('author')] });
+const AUTHOR_GRANT = crypto.randomUUID();
+const AUTHOR = aPerson({ roles: [{ ...held('author'), manualGrant: AUTHOR_GRANT }] });
 const SYNCED = aPerson({
   id: '11111111-1111-4111-8111-111111111102',
   displayName: 'Rosa Lind',
@@ -297,12 +298,65 @@ describe('who holds a role', () => {
     expect(changePersonAction).toHaveBeenCalledWith(AUTHOR.id, {
       kind: 'remove_role',
       role: 'author',
-      mode: 'current',
+      mode: 'reviewed',
+      grant: AUTHOR_GRANT,
     });
     expect((await answered('status', /no longer has the Creator role/)).textContent).toBe(
       'Farid Haddad no longer has the Creator role.',
     );
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the holder and requests a fresh page after a stale confirmation', async () => {
+    vi.mocked(changePersonAction).mockResolvedValue({
+      kind: 'refused',
+      reason: 'role_changed',
+      person: AUTHOR,
+    });
+    show('author', people(AUTHOR));
+    await removeFarid();
+    expect(changePersonAction).toHaveBeenCalledWith(AUTHOR.id, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+      grant: AUTHOR_GRANT,
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('Review the role again');
+    expect(screen.getByRole('link', { name: 'Farid Haddad' })).toBeTruthy();
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('requests review even when an older holder page has no grant metadata', async () => {
+    const person = aPerson({ roles: [held('author')] });
+    vi.mocked(changePersonAction).mockResolvedValue({
+      kind: 'refused',
+      reason: 'role_changed',
+      person,
+    });
+    show('author', people(person));
+    await removeFarid();
+    expect(changePersonAction).toHaveBeenCalledExactlyOnceWith(person.id, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+      grant: undefined,
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('Review the role again');
+  });
+
+  it('keeps the combined Admin removal on its existing path', async () => {
+    const person = aPerson({ roles: [held('admin')] });
+    vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: aPerson() });
+    show('admin', people(person));
+    await click(screen.getByRole('button', { name: 'Remove the Admin role from Farid Haddad' }));
+    await click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove role' }),
+    );
+    expect(changePersonAction).toHaveBeenCalledExactlyOnceWith(person.id, {
+      kind: 'remove_role',
+      role: 'admin',
+      mode: 'current',
+    });
   });
 
   it('shows a refusal next to the holder', async () => {
