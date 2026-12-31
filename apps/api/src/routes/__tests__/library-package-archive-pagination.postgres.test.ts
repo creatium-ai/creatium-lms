@@ -54,6 +54,43 @@ async function distractors(world: RealWorld, admin: Actor, search: string) {
 
 it.runIf(process.env.CI)('has PostgreSQL available in CI', () => expect(POSTGRES_URL).toBeTruthy());
 
+it.skipIf(!POSTGRES_URL).each(['scorm', 'cmi5'] as const)(
+  'finds reusable %s across management filters in its own organisation only',
+  async (kind) => {
+    const world = await openRealWorld('library_package_presence');
+    try {
+      const admin = await world.actor(['admin']);
+      const search = 'Management handbook';
+      const foreign = await world.actor(['admin'], world.otherOrg);
+      await seedLibraryItem(world.db, world.org, { title: search });
+      await seedLibraryItem(world.db, world.otherOrg, {
+        kind,
+        title: 'Foreign package',
+        contentUrl: null,
+        completionRule: 'content_reports',
+      });
+      expect(await page(admin, search)).toMatchObject({ hasPackageItems: false });
+      expect(await page(foreign, search)).toMatchObject({ hasPackageItems: true, total: 0 });
+
+      const id = await packageItem(world, kind, 'Local package');
+      expect(await page(admin, search, { kind: 'video' })).toMatchObject({
+        hasPackageItems: true,
+        total: 0,
+      });
+      await move(admin, id, 'archive');
+      expect(await page(admin, search, { limit: '1' })).toMatchObject({
+        hasPackageItems: true,
+        total: 1,
+      });
+      expect(await page(admin, search, { forCourse: 'true' })).not.toHaveProperty(
+        'hasPackageItems',
+      );
+    } finally {
+      await world.close();
+    }
+  },
+);
+
 it.skipIf(!POSTGRES_URL)(
   'pages archived packages and restores them into the active management search',
   async () => {
@@ -75,10 +112,14 @@ it.skipIf(!POSTGRES_URL)(
 
       const query = { archived: 'true', limit: '1' };
       const first = await page(admin, search, query);
-      expect(first).toMatchObject({ total: 2, nextCursor: expect.any(String) });
+      expect(first).toMatchObject({
+        total: 2,
+        nextCursor: expect.any(String),
+        hasPackageItems: true,
+      });
       expect(first.items).toHaveLength(1);
       const second = await page(admin, search, { ...query, cursor: first.nextCursor ?? '' });
-      expect(second).toMatchObject({ total: 2, nextCursor: null });
+      expect(second).toMatchObject({ total: 2, nextCursor: null, hasPackageItems: true });
       expect(second.items).toHaveLength(1);
       expect(
         [...first.items, ...second.items].map(({ id, content }) => [id, content.kind]).sort(),
@@ -107,7 +148,12 @@ it.skipIf(!POSTGRES_URL)(
 
       expect(await move(admin, cmi5, 'restore')).toMatchObject({ archivedAt: null });
       expect(await archivedAt(world, cmi5)).toBeNull();
-      expect(await page(admin, search, query)).toEqual({ items: [], total: 0, nextCursor: null });
+      expect(await page(admin, search, query)).toEqual({
+        items: [],
+        total: 0,
+        nextCursor: null,
+        hasPackageItems: true,
+      });
       await expectActive(admin, search, [active, scorm, cmi5]);
     } finally {
       await world.close();
