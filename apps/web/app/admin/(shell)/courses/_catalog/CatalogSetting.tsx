@@ -94,7 +94,7 @@ export function CatalogSetting(props: Props) {
         checked={enabled}
         disabled={saving || unknown}
         onChange={edit}
-        description="Shows on everyone’s Courses page. Anyone in your organization can enroll when this course is published."
+        description="Once you publish this course, only people who have never been enrolled in it can join."
       />
       {enabled !== saved ? (
         <Below>

@@ -1,3 +1,5 @@
+import { VisuallyHidden } from '../../../admin/_ui/parts';
+import { RetryButton } from '../../../admin/_ui/StateActions';
 import { hasNoCourses } from '../../_courses/no-courses';
 import { ACTIVE_COURSE } from '../../_courses/active-course';
 import { askedCourse } from '../../_courses/asked-course';
@@ -16,7 +18,16 @@ interface Props {
 
 export const generateMetadata = learnerTitle(MY_COURSES_TITLE);
 
-// Only the first page is read here; with the active course; the list asks for each further page when the learner does.
+function OffersFailed() {
+  return (
+    <div role="alert">
+      <p>We could not load the courses you can join.</p>
+      <RetryButton statusAlign="start" />
+    </div>
+  );
+}
+
+// Read the first page and the active course. The learner can ask for more.
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const inAddress = (await searchParams)?.[ACTIVE_COURSE];
   const reading = loadCourses();
@@ -30,18 +41,28 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   }
   // It can be on a later page of the list, which nobody asked for yet.
   const found = asked === null ? null : await findCourse(asked, result.data.items);
-  const { Courses } = await currentTheme();
+  const { Courses, Panel } = await currentTheme();
+  const empty = hasNoCourses(result.data, offers ?? []);
   return (
     <>
-      <Courses
-        first={result.data}
-        due={loadDueDates()}
-        asked={asked}
-        askedCourse={found}
-        offers={offers}
-        enroll={enroll}
-      />
-      <RememberEmpty screen="courses" isEmpty={hasNoCourses(result.data, offers)} />
+      {offers === null ? (
+        <Panel>
+          <OffersFailed />
+        </Panel>
+      ) : null}
+      {offers === null && empty ? (
+        <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>
+      ) : (
+        <Courses
+          first={result.data}
+          due={loadDueDates()}
+          asked={asked}
+          askedCourse={found}
+          offers={offers ?? []}
+          enroll={enroll}
+        />
+      )}
+      <RememberEmpty screen="courses" isEmpty={offers !== null && empty} />
     </>
   );
 });

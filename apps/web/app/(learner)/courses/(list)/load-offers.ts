@@ -5,8 +5,10 @@ import { coverOf } from '../../_courses/cover';
 import type { CourseOffer } from '../../_courses/offers';
 import { usesSample } from '../../_home/uses-sample';
 
-/** The courses the person can join. None when they could not be read: their own still show. */
-export async function loadOffers({ hasCatalog }: Pick<Me, 'hasCatalog'>): Promise<CourseOffer[]> {
+/** The courses the person can join, or null when the list could not load. */
+export async function loadOffers({
+  hasCatalog,
+}: Pick<Me, 'hasCatalog'>): Promise<CourseOffer[] | null> {
   if (!hasCatalog || usesSample()) {
     return [];
   }
@@ -17,5 +19,5 @@ export async function loadOffers({ hasCatalog }: Pick<Me, 'hasCatalog'>): Promis
         title: course.title,
         cover: coverOf(course),
       }))
-    : [];
+    : null;
 }

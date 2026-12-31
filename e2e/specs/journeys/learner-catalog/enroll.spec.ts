@@ -1,9 +1,23 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectBelow, expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { COURSES } from '../../../mock-api/courses-data';
 import { LearnerPage } from '../../../pages/learner-page';
 
 const TITLE = 'Handling price objections';
+
+async function offerCourse(page: Page) {
+  await page.goto(`/admin/courses/${COURSES.link}`);
+  await page.getByRole('tab', { name: 'Details' }).click();
+  const toggle = page.getByRole('switch', { name: 'Let people enroll themselves' });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  const save = page.getByRole('button', { name: 'Save changes' });
+  const hint = page.getByText('only people who have never been enrolled');
+  await expectBelow(hint, save);
+  await save.click();
+  await expect(page.getByText('Enrollment setting saved.')).toBeVisible();
+}
 
 test('an admin offers a course and a learner enrolls on the Courses page', async ({
   page,
@@ -17,16 +31,7 @@ test('an admin offers a course and a learner enrolls on the Courses page', async
   await expect(notEnrolled).toHaveCount(0);
 
   await signInAs('admin');
-  await page.goto(`/admin/courses/${COURSES.link}`);
-  await page.getByRole('tab', { name: 'Details' }).click();
-  const toggle = page.getByRole('switch', { name: 'Let people enroll themselves' });
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
-  const save = page.getByRole('button', { name: 'Save changes' });
-  const hint = page.getByText('Anyone in your organization can enroll');
-  await expectBelow(hint, save);
-  await save.click();
-  await expect(page.getByText('Enrollment setting saved.')).toBeVisible();
+  await offerCourse(page);
 
   await signInAs('new-learner');
   // The address the courses to join had before.

@@ -9,8 +9,8 @@ export interface CourseOffer {
   cover: string;
 }
 
-/** `refused`: something is wrong with the account, and another try would say the same. */
-export type EnrollAnswer = 'enrolled' | 'unavailable' | 'failed' | 'refused';
+/** A row carries an existing enrollment. A refusal means the account needs attention. */
+export type EnrollAnswer = CourseRow | 'enrolled' | 'unavailable' | 'failed' | 'refused';
 export type Enroll = (courseId: string) => Promise<EnrollAnswer>;
 
 export interface ShownOffer extends CourseOffer {
@@ -44,7 +44,7 @@ export function withActive(
   offers: readonly ShownOffer[],
   active: CourseRow | undefined,
 ): { singles: CourseRow[]; offers: ShownOffer[] } {
-  const isActive = ({ id }: ShownOffer): boolean => id === active?.key;
+  const isActive = ({ id }: ShownOffer): boolean => id === active?.courseId;
   return {
     singles: [...singles, ...offers.filter(isActive).flatMap(({ row }) => row ?? [])],
     offers: offers.filter((offer) => !isActive(offer)),

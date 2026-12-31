@@ -4,6 +4,7 @@ import { CatalogEdit, type Course, type CourseCatalog } from '@open-lms/contract
 import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
+import { accessOf } from './learning.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor, stoppedSession, type Session } from './sessions.ts';
 
@@ -66,9 +67,7 @@ function join(session: Session, course?: Course): Answer {
   }
   const prior = session.enrolments.find((row) => row.course.id === course.id);
   if (prior) {
-    return prior.removed || (prior.endsAt && Date.parse(prior.endsAt) <= Date.now())
-      ? missing()
-      : ok({ status: 'already_enrolled' });
+    return prior.removed || accessOf(prior).ended ? missing() : ok({ status: 'already_enrolled' });
   }
   const { id, title, description, published, content } = course;
   session.enrolments.unshift({

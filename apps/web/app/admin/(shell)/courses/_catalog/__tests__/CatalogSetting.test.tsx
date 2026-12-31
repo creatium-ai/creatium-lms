@@ -12,11 +12,13 @@ vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
 const api = vi.mocked(callAdminApi);
 const button = 'button';
 const cancel = 'Cancel';
-const checked = 'aria-checked';
 const statusRole = 'status';
 const put = 'PUT';
 const toggle = () => screen.getByRole('switch', { name: 'Let people enroll themselves' });
-const save = () => fireEvent.click(screen.getByRole(button, { name: 'Save changes' }));
+const expectChecked = (value: boolean) =>
+  expect(toggle().getAttribute('aria-checked')).toBe(String(value));
+const saveButton = () => screen.getByRole(button, { name: 'Save changes' });
+const save = () => fireEvent.click(saveButton());
 async function show(enabled: boolean) {
   api.mockResolvedValueOnce({ ok: true, data: { enabled } });
   renderInTheme(await loadCatalogCard(COURSE_ID));
@@ -26,6 +28,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('catalog setting', () => {
+  it('limits enrollment to people who have never been enrolled', async () => {
+    await show(false);
+    expect(screen.getByText(/only people who have never been enrolled/i)).toBeTruthy();
+  });
   it('groups the switch under the Enrollment heading on Details', async () => {
     await show(false);
     const card = within(screen.getByRole('group', { name: 'Enrollment' }));
@@ -41,30 +47,32 @@ describe('catalog setting', () => {
     ).toBe(false);
     expect(api).toHaveBeenCalledOnce();
   });
+});
+describe('editing the setting', () => {
   it('follows a change by someone else, also under an edit that is not saved', async () => {
     const card = (initial: boolean) => (
       <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
     );
     const { rerender } = renderInTheme(card(false));
     rerender(card(true));
-    expect(toggle().getAttribute(checked)).toBe('true');
+    expectChecked(true);
     rerender(card(false));
     fireEvent.click(toggle());
     // Another admin turns it on too: nothing is left to save or to take back.
     rerender(card(true));
-    expect(toggle().getAttribute(checked)).toBe('true');
+    expectChecked(true);
     expect(screen.queryByRole(button)).toBeNull();
     fireEvent.click(toggle());
-    expect(screen.getByRole(button, { name: 'Save changes' })).toBeTruthy();
+    expect(saveButton()).toBeTruthy();
     fireEvent.click(screen.getByRole(button, { name: cancel }));
-    expect(toggle().getAttribute(checked)).toBe('true');
+    expectChecked(true);
   });
   it('publishes only after confirmation and leaves cancellation local', async () => {
     await show(false);
-    expect(toggle().getAttribute(checked)).toBe('false');
+    expectChecked(false);
     fireEvent.click(toggle());
     fireEvent.click(screen.getByRole(button, { name: cancel }));
-    expect(toggle().getAttribute(checked)).toBe('false');
+    expectChecked(false);
     expect(api).toHaveBeenCalledOnce();
     fireEvent.click(toggle());
     api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
@@ -89,7 +97,7 @@ describe('catalog recovery', () => {
     save();
     await screen.findByRole(statusRole);
     expect(screen.queryByRole(button, { name: cancel })).toBeNull();
-    expect(toggle().getAttribute(checked)).toBe('true');
+    expectChecked(true);
     fireEvent.click(toggle());
     api.mockResolvedValueOnce({ ok: true, data: { enabled: false } });
     save();
@@ -107,7 +115,7 @@ describe('checking the stored value', () => {
     save();
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole(button, { name: cancel }));
-    expect(toggle().getAttribute(checked)).toBe('true');
+    expectChecked(true);
     api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     fireEvent.click(screen.getByRole(button, { name: 'Check again' }));
     await screen.findByRole(statusRole);
@@ -121,6 +129,6 @@ describe('checking the stored value', () => {
       .mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     save();
     await screen.findByRole('alert');
-    expect(screen.getByRole(button, { name: 'Save changes' })).toBeTruthy();
+    expect(saveButton()).toBeTruthy();
   });
 });

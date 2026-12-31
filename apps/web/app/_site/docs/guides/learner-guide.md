@@ -13,7 +13,7 @@ A short tour you can send to your people.
 
 ## Join a course
 
-Your organization can offer courses you are not enrolled in. Open **Courses** and choose **Enroll** on one of them. **Not enrolled** shows only those courses.
+Open **Courses** and choose **Not enrolled** to find courses you can join for the first time. Choose **Enroll** to join one. If you were removed from a course or your access ended, you cannot rejoin it on your own.
 
 ## Take a course
 

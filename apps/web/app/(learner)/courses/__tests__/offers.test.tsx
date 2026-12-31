@@ -1,12 +1,13 @@
-import { cleanup, screen } from '@testing-library/react';
+import type { MyCourse } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { myCourse } from '../../../../test/learning';
+import { attemptProgress, myCourse } from '../../../../test/learning';
 import { personWith, signedInAs } from '../../../../test/me';
 import { resetRequest } from '../../../../test/next-headers';
-import { resetNavigation } from '../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
-import { fetchCatalog } from '../../../_api/course-catalog';
-import { listMyCourses } from '../../../_api/learning';
+import { enrollInCourse, fetchCatalog } from '../../../_api/course-catalog';
+import { listMyCourses, readMyCourse } from '../../../_api/learning';
 import { loadMe } from '../../../_api/me';
 import CoursesPage from '../(list)/page';
 
@@ -16,6 +17,7 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/brand', () => ({ loadBrand: async () => ({ theme }) }));
 vi.mock('../../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -25,8 +27,19 @@ vi.mock('../../../_api/course-catalog', () => ({ fetchCatalog: vi.fn(), enrollIn
 
 const OWN = 'Fire safety at work';
 const OFFER = 'Listening';
-const open = async () => renderInTheme(await CoursesPage({}));
-const offers = () => screen.queryAllByRole('button', { name: `Enroll in ${OFFER}` });
+const ID = '00000000-0000-4000-8000-000000000077';
+const button = 'button';
+const empty = 'No courses yet';
+const notEnrolled = 'Not enrolled';
+let theme: string;
+const open = async (look = 'atlas') => {
+  theme = look;
+  return renderInTheme(await CoursesPage({}));
+};
+const press = (name: string) => fireEvent.click(screen.getByRole(button, { name }));
+const makeActive = `Make active: ${OFFER}`;
+const offerLink = () => screen.findByRole('link', { name: new RegExp(OFFER) });
+const enrollButton = () => screen.getByRole(button, { name: `Enroll in ${OFFER}` });
 const own = (items = [myCourse()]) =>
   vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
 
@@ -36,7 +49,7 @@ beforeEach(() => {
   own();
   vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith(), hasCatalog: true } });
   const course = {
-    id: '00000000-0000-4000-8000-000000000077',
+    id: ID,
     title: OFFER,
     description: 'Hear what customers mean.',
     category: 'Sales',
@@ -52,7 +65,7 @@ afterEach(cleanup);
 it('lists the courses to enroll in with the person’s own, by picture and name only', async () => {
   await open();
   expect(screen.getByText(OWN)).toBeTruthy();
-  expect(offers()).toHaveLength(1);
+  expect(enrollButton()).toBeTruthy();
   expect(screen.queryByText(/Hear what|Sales/)).toBeNull();
 });
 
@@ -65,7 +78,7 @@ it('shows the picture the company uploaded, as after enrolling', async () => {
     data: { available: true, courses: [{ id, ...texts, coverVersion }] },
   });
   await open();
-  const card = offers()[0].closest('li');
+  const card = enrollButton().closest('li');
   expect(card?.querySelector('img')?.getAttribute('src')).toBe(
     `/learner-api/me/courses/${id}/picture?v=${coverVersion}`,
   );
@@ -74,23 +87,98 @@ it('shows the picture the company uploaded, as after enrolling', async () => {
 it('shows them to someone without a course of their own', async () => {
   own([]);
   await open();
-  expect(offers()).toHaveLength(1);
-  expect(screen.queryByText('No courses yet')).toBeNull();
+  expect(enrollButton()).toBeTruthy();
+  expect(screen.queryByText(empty)).toBeNull();
 });
 
-it('shows the person’s own courses when the others could not be read', async () => {
+it.each(['paper', 'atlas'])(
+  'switches to All and focuses the new active course in %s',
+  async (look) => {
+    await open(look);
+    press(notEnrolled);
+    vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status: 'joined' } });
+    fireEvent.click(enrollButton());
+    const pick = await screen.findByRole(button, { name: makeActive });
+    pick.focus();
+    fireEvent.click(pick);
+    expect(screen.getByRole(button, { name: 'All', pressed: true })).toBeTruthy();
+    const link = await offerLink();
+    expect(document.activeElement).toBe(link);
+    expect(document.querySelector('ul [data-course] a')).toBe(link);
+    press(notEnrolled);
+    expect(screen.queryByText(OFFER)).toBeNull();
+  },
+);
+
+function assigned(over: Partial<MyCourse>) {
+  vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status: 'already_enrolled' } });
+  vi.mocked(readMyCourse).mockResolvedValue({
+    ok: true,
+    data: myCourse({
+      enrolmentId: '00000000-0000-4000-8000-000000000088',
+      course: { ...myCourse().course, id: ID, title: OFFER },
+      ...over,
+    }),
+  });
+  fireEvent.click(enrollButton());
+}
+
+it('shows progress and a due date assigned after the page loaded', async () => {
+  const dueAt = '2099-05-14T23:59:59.000Z';
+  await open();
+  assigned({ state: 'in_progress', attempt: attemptProgress({ progress: 0.42 }), dueAt });
+  const link = await offerLink();
+  const row = link.closest('li');
+  expect(readMyCourse).toHaveBeenCalledWith(ID);
+  expect(row?.textContent).toContain('In progress');
+  expect(row?.textContent).toContain('42%');
+  expect(row?.querySelector('time')?.dateTime).toBe(dueAt);
+  expect(document.activeElement).toBe(link);
+  press(makeActive);
+  expect(screen.getAllByText(OFFER)).toHaveLength(1);
+  expect(document.activeElement?.closest('[aria-current]')?.textContent).toContain('42%');
+});
+
+it('shows a prior completion under Finished in Studio', async () => {
+  const completedAt = '2025-06-02T12:00:00.000Z';
+  await open('studio');
+  press(notEnrolled);
+  assigned({ state: 'completed', completedAt });
+  await offerLink();
+  press('To do');
+  expect(screen.queryByText(OFFER)).toBeNull();
+  press('Finished');
+  expect((await offerLink()).querySelector('time')?.dateTime).toBe(completedAt);
+});
+
+it.each([true, false])('can retry a failed catalog read with own courses: %s', async (hasOwn) => {
+  if (!hasOwn) {
+    own([]);
+  }
   vi.mocked(fetchCatalog).mockResolvedValue({
     ok: false,
     failure: { code: 'unreachable', status: 0, requestId: null },
   });
   await open();
-  expect(screen.getByText(OWN)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Not enrolled' })).toBeNull();
+  expect(Boolean(screen.queryByText(OWN))).toBe(hasOwn);
+  expect(screen.queryByText(empty)).toBeNull();
+  expect(screen.queryByRole(button, { name: notEnrolled })).toBeNull();
+  expect(screen.getByRole('alert').textContent).toContain('could not load');
+  press('Try again');
+  expect(navigation.refresh).toHaveBeenCalledOnce();
+});
+
+it('shows the empty page when both lists are empty', async () => {
+  own([]);
+  vi.mocked(fetchCatalog).mockResolvedValue({ ok: true, data: { available: true, courses: [] } });
+  await open();
+  expect(screen.getByText(empty)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('asks for none where the company offers none', async () => {
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   await open();
   expect(fetchCatalog).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'Not enrolled' })).toBeNull();
+  expect(screen.queryByRole(button, { name: notEnrolled })).toBeNull();
 });

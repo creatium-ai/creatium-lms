@@ -31,9 +31,11 @@ interface AssignedProps extends Grouped {
   more: ReactNode;
 }
 
-/** What one of the choices shows. A course they enrolled in just now is one to do. */
+const NOT_ENROLLED = 'not_enrolled';
+
+/** A course just joined stays in place until the learner changes tabs. */
 function shownIn(tab: Tab, { groups, singles, active, offers }: AssignedProps) {
-  if (tab === 'not_enrolled') {
+  if (tab === NOT_ENROLLED) {
     return { paths: [], rows: [], offers: offers.filter(({ isOld }) => !isOld) };
   }
   const finished = tab === 'finished';
@@ -43,7 +45,7 @@ function shownIn(tab: Tab, { groups, singles, active, offers }: AssignedProps) {
     rows: others.filter(
       (row) => (row.state === 'completed') === finished && (finished || row !== active),
     ),
-    offers: finished ? [] : offers.filter(({ row }) => row !== null),
+    offers: offers.filter(({ row }) => row !== null && (row.state === 'completed') === finished),
   };
 }
 
@@ -51,7 +53,7 @@ function shownIn(tab: Tab, { groups, singles, active, offers }: AssignedProps) {
 function Assigned(props: AssignedProps): JSX.Element {
   const { groups, singles, active, dueOf, onMakeActive, moreToLoad, offered } = props;
   const [tab, setTab] = useState<Tab>(
-    groups.length + singles.length === 0 ? 'not_enrolled' : 'to_do',
+    groups.length + singles.length === 0 ? NOT_ENROLLED : 'to_do',
   );
   const { paths, rows, offers } = shownIn(tab, props);
   const others = rows.length + offers.length;
@@ -75,7 +77,7 @@ function Assigned(props: AssignedProps): JSX.Element {
       {others === 0 ? null : (
         <CourseList {...{ rows, offers, dueOf, onMakeActive }} onEnroll={offered.join} />
       )}
-      {tab === 'not_enrolled' ? null : props.more}
+      {tab === NOT_ENROLLED ? null : props.more}
     </>
   );
 }

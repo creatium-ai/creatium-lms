@@ -34,7 +34,7 @@ function Empty({ filter, found, moreToLoad }: EmptyProps): JSX.Element | null {
   if (found.isSearching || found.items.length > 0 || found.status === 'failed') {
     return null;
   }
-  const noMatch = found.words === '' ? 'No course has that name.' : 'No course or lesson found.';
+  const noMatch = found.words ? 'No course or lesson found.' : 'No course has that name.';
   const nothing = filter.query.trim() === '' ? NOTHING[filter.shown] : noMatch;
   return (
     <p className={ui.empty} role="status">
@@ -81,18 +81,30 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
   return [...all].sort((one, other) => Number(isFirst(other)) - Number(isFirst(one)));
 }
 
-export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
-  const { groups, singles, dueOf, active, onMakeActive, parts, offered } = props;
+function useFilter({ offered, onMakeActive }: AssignedCoursesProps) {
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const hasAllOffers = filter.shown === 'not_enrolled';
   const change = (next: CourseFilter): void => {
     if (next.shown !== filter.shown) {
       offered.settle();
     }
     setFilter(next);
   };
+  const pick = (row: CourseRow) => {
+    if (hasAllOffers) {
+      change({ ...filter, shown: 'all' });
+    }
+    onMakeActive(row);
+  };
+  return { filter, change, hasAllOffers, pick };
+}
+
+export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
+  const { groups, singles, dueOf, active, parts, offered } = props;
+  const { filter, change, hasAllOffers, pick } = useFilter(props);
   const search = useRef<HTMLInputElement>(null);
   const found = useFoundLessons(filter);
-  const activity = { active, onMakeActive, parts };
+  const activity = { active, onMakeActive: pick, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
   const paths = firstWhere(filterGroups(groups, filter), ({ steps }) =>
     steps.some(({ row }) => isActive(row)),
@@ -102,7 +114,6 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const list = { rows, offers, onEnroll: offered.join, dueOf, ...activity };
   const others = <Others key="others" isNamed={paths.length > 0} {...list} />;
   const leads = rows.some(isActive);
-  const hasAllOffers = filter.shown === 'not_enrolled';
   return (
     <>
       <parts.Filters search={search} filter={filter} onChange={change} hasOffers={offered.any} />

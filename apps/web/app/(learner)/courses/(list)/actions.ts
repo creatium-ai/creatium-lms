@@ -2,6 +2,8 @@
 
 import { CourseParams } from '@open-lms/contracts';
 import { enrollInCourse } from '../../../_api/course-catalog';
+import { readMyCourse } from '../../../_api/learning';
+import { toCourseRow } from '../../_courses/course-row';
 import type { EnrollAnswer } from '../../_courses/offers';
 import { stateOfFailure } from '../../_guard/decide';
 
@@ -15,6 +17,10 @@ export async function enroll(courseId: string): Promise<EnrollAnswer> {
     return 'unavailable';
   }
   const result = await enrollInCourse(parsed.data.courseId);
+  if (result.ok && result.data.status === 'already_enrolled') {
+    const mine = await readMyCourse(parsed.data.courseId).catch(() => null);
+    return mine?.ok ? toCourseRow(mine.data) : 'enrolled';
+  }
   if (result.ok) {
     return 'enrolled';
   }

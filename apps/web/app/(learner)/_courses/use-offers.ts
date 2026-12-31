@@ -10,15 +10,9 @@ import {
   type ShownOffer,
 } from './offers';
 
-type State = 'enrolled' | NonNullable<ShownOffer['state']>;
+type State = Exclude<EnrollAnswer, 'refused'> | 'waiting';
 
 const NONE: readonly CourseOffer[] = [];
-const STATE_AFTER: Readonly<Record<EnrollAnswer, State>> = {
-  enrolled: 'enrolled',
-  unavailable: 'unavailable',
-  failed: 'failed',
-  refused: 'failed',
-};
 
 /**
  * Back from a course, the browser shows this list as it was read before the person enrolled in it.
@@ -43,15 +37,17 @@ function useEnroll(offers: readonly CourseOffer[], enroll: Enroll | undefined) {
     pending.current.delete(id);
     // Whoever moved on keeps the focus where they went.
     if ([button, document.body].includes(document.activeElement as HTMLElement)) {
-      setAnswered({ id });
-    }
-    mark(STATE_AFTER[answer]);
-    if (answer === 'enrolled') {
-      enrolledFrom.set(offers, { ...enrolledFrom.get(offers), [id]: answer });
+      setAnswered({ id: typeof answer === 'string' ? id : answer.key });
     }
     if (answer === 'refused') {
       // The page itself says what is wrong with the account.
+      mark('failed');
       router.refresh();
+      return;
+    }
+    mark(answer);
+    if (answer === 'enrolled' || typeof answer === 'object') {
+      enrolledFrom.set(offers, { ...enrolledFrom.get(offers), [id]: answer });
     }
   };
   return { states, answered, join };
@@ -96,10 +92,11 @@ export function useOffers({ root, offers = NONE, enroll, own }: OffersGiven): Of
   const shown = offers
     .filter(({ id }) => !owned.has(id))
     .map((offer) => {
-      const state = states[offer.id] ?? null;
-      return state === 'enrolled'
-        ? { ...offer, state: null, row: rowOfOffer(offer), isOld: old.has(offer.id) }
-        : { ...offer, state, row: null, isOld: false };
+      const state = states[offer.id];
+      const result = state === 'enrolled' ? rowOfOffer(offer) : state;
+      return typeof result === 'object'
+        ? { ...offer, state: null, row: result, isOld: old.has(offer.id) }
+        : { ...offer, state: result ?? null, row: null, isOld: false };
     });
   const joined = shown.flatMap(({ row }) => row ?? []);
   return {
