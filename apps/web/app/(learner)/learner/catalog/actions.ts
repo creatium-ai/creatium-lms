@@ -5,6 +5,9 @@ import { enrollInCourse } from '../../../_api/course-catalog';
 import { PATHS } from '../../_course/refused';
 import { stateOfFailure } from '../../_guard/decide';
 
+/** Another try can work after these. What is wrong with an account stays until it is put right. */
+const MAY_PASS: ReadonlySet<string> = new Set(['error', 'unreachable', 'auth_unavailable']);
+
 export async function enroll(courseId: string) {
   const parsed = CourseParams.safeParse({ courseId });
   if (!parsed.success) {
@@ -18,9 +21,9 @@ export async function enroll(courseId: string) {
   if (result.failure.code === 'not_found') {
     return 'unavailable' as const;
   }
-  const { kind } = stateOfFailure(result.failure);
-  if (kind === 'signed_out' || kind === 'company_changed') {
-    return { kind, ...PATHS };
+  const { kind, limit } = stateOfFailure(result.failure);
+  if (!MAY_PASS.has(kind)) {
+    return { kind, limit, ...PATHS };
   }
   throw new Error('Could not enroll.');
 }

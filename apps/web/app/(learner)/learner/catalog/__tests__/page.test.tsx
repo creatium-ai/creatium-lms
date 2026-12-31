@@ -81,6 +81,8 @@ it.each(THEMES)('enrolls from $id and opens the new course', async ({ id }) => {
 it.each([
   ['unauthenticated', 401, 'Sign in'],
   ['company_changed', 409, 'Reload this page'],
+  ['deactivated', 403, 'Sign out'],
+  ['company_closed', 403, 'Sign out'],
 ] as const)('offers the next step after %s during enrollment', async (code, status, name) => {
   listed(true, [offer]);
   vi.mocked(enrollInCourse).mockResolvedValue({
@@ -92,6 +94,7 @@ it.each([
   expect(await screen.findByRole(button, { name })).toBeTruthy();
   expect(screen.queryByRole(button, { name: enrollLabel })).toBeNull();
   expect(screen.queryByText(/try again/i)).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
 });
 
 it('leaves the rest of the menu available when the catalog fails', async () => {

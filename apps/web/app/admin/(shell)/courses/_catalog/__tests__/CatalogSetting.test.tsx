@@ -5,6 +5,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { callAdminApi } from '../../../../../_api/admin-call';
 import { loadCatalogCard } from '../load';
 import { changeCatalogSetting } from '../actions';
+import { CatalogSetting } from '../CatalogSetting';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
@@ -39,6 +40,19 @@ describe('catalog setting', () => {
       await changeCatalogSetting(COURSE_ID, { enabled: true, was: false, userId: 'other' }),
     ).toBe(false);
     expect(api).toHaveBeenCalledOnce();
+  });
+  it('follows a change by someone else, and keeps an edit that is not saved', async () => {
+    const card = (initial: boolean) => (
+      <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
+    );
+    const { rerender } = renderInTheme(card(false));
+    rerender(card(true));
+    expect(toggle().getAttribute(checked)).toBe('true');
+    fireEvent.click(toggle());
+    rerender(card(false));
+    rerender(card(true));
+    expect(toggle().getAttribute(checked)).toBe('false');
+    expect(screen.getByRole(button, { name: 'Save changes' })).toBeTruthy();
   });
   it('publishes only after confirmation and leaves cancellation local', async () => {
     await show(false);

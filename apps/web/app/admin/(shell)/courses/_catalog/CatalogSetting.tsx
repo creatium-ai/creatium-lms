@@ -22,6 +22,15 @@ function useCatalog({ courseId, initial, save, read }: Props) {
   const [enabled, setEnabled] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [status, setStatus] = useState<Status | null>(null);
+  const [onPage, setOnPage] = useState(initial);
+  // Someone else may have changed it. An edit that is not saved yet stays, and its save is checked.
+  if (initial !== onPage) {
+    setOnPage(initial);
+    if (enabled === saved && status !== SAVING) {
+      setEnabled(initial);
+      setSaved(initial);
+    }
+  }
   const edit = (value: boolean) => {
     setStatus(null);
     setEnabled(value);

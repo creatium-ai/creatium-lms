@@ -141,12 +141,19 @@ function CatalogHeader({ query, setQuery }: { query: string; setQuery: (value: s
   );
 }
 
+/** It takes the place of the button that was pressed. */
+const focusOn = (message: HTMLElement | null) => message?.focus();
+
 /** Only mount this for a signed-in learner with the company's current offers. */
 export function CourseCatalog({ courses, enroll }: CatalogProps): JSX.Element | null {
   const [query, setQuery] = useState('');
   const { states, join, problem } = useEnrollment(enroll);
   if (problem) {
-    return <LearnerMessage {...problem} />;
+    return (
+      <div role="alert" tabIndex={-1} ref={focusOn}>
+        <LearnerMessage {...problem} />
+      </div>
+    );
   }
   if (courses.length === 0) {
     return null;
