@@ -149,6 +149,39 @@ describe('a skip that was not taken', () => {
 });
 
 describe('answers that were not taken', () => {
+  it('keeps unchanged answers but asks again about edited questions and choices', async () => {
+    const review = 'a'.repeat(64);
+    const freshReview = 'b'.repeat(64);
+    const shown = asked().data.survey;
+    vi.mocked(readSurvey).mockResolvedValue({ ok: true, data: { survey: { ...shown, review } } });
+    vi.mocked(sendSurvey).mockResolvedValueOnce(refused('conflict', 409));
+    await show();
+    choose('5 stars');
+    choose('Just right');
+    fireEvent.change(screen.getByLabelText(WORDS.text), { target: { value: 'More examples' } });
+
+    const options = [CHOICE.options[0]!, { ...CHOICE.options[1]!, text: 'Much too fast' }];
+    const questions = [{ ...STARS, text: 'How difficult was it?' }, { ...CHOICE, options }, WORDS];
+    vi.mocked(readSurvey).mockResolvedValue({
+      ok: true,
+      data: { survey: { ...shown, questions, review: freshReview } },
+    });
+    await press('Send');
+
+    expect(vi.mocked(sendSurvey).mock.calls[0]?.[1]).toMatchObject({ review });
+    expect(alert()).toContain('nothing was sent');
+    expect(screen.getByRole('radio', { name: '5 stars', checked: false })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Much too fast', checked: false })).toBeTruthy();
+    expect(screen.getByDisplayValue('More examples')).toBeTruthy();
+    expect(sendSurvey).toHaveBeenCalledTimes(1);
+    await press('Send');
+    expect(sendSurvey).toHaveBeenLastCalledWith(COURSE_ID, {
+      withNames: false,
+      review: freshReview,
+      answers: [{ questionId: WORDS.id, text: 'More examples' }],
+    });
+  });
+
   it('are kept, to send again', async () => {
     vi.mocked(sendSurvey).mockResolvedValueOnce(refused('internal', 500));
     await show();
@@ -166,8 +199,10 @@ describe('answers that were not taken', () => {
     choose('5 stars');
     vi.mocked(readSurvey).mockResolvedValue(asked(true, [STARS]));
     await press('Send');
-    expect(alert()).toContain('nothing was sent');
+    expect(alert()).toContain('The feedback form changed, so nothing was sent.');
     expect(screen.getByText('Your answers are shown with your name.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '5 stars', checked: true })).toBeTruthy();
+    expect(sendSurvey).toHaveBeenCalledTimes(1);
     await press('Send');
     expect(sendSurvey).toHaveBeenLastCalledWith(COURSE_ID, {
       withNames: true,

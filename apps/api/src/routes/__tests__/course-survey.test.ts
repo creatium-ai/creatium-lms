@@ -154,3 +154,45 @@ describe('the survey after a course', () => {
     expect(JSON.stringify(w.logLines().slice(before))).not.toContain('Gave 1');
   });
 });
+
+it('keeps a stale learner answer out of a reworded question until the learner reviews it', async () => {
+  const author = await w.actor(['author']);
+  const { id, stars, text } = await asking(author, { withNames: true });
+  const learner = await w.actor();
+  await w.db.insert(schema.enrolments).values({
+    organisationId: w.org,
+    userId: learner.id,
+    courseId: id,
+    completedAt: new Date(),
+  });
+  const learnerPath = `/me/courses/${id}/survey`;
+  const adminPath = `/courses/${id}/survey`;
+  const read = async () => (await learner.call('get', learnerPath)).body.survey;
+  const send = (review: unknown) =>
+    learner.call('post', learnerPath, {
+      withNames: true,
+      answers: [{ questionId: stars.id, stars: 5 }],
+      review,
+    });
+  const before = await read();
+  expect(before.review).toMatch(/^[0-9a-f]{64}$/);
+  expect((await read()).review).toBe(before.review);
+
+  const revised = { ...stars, text: 'How difficult was it?' };
+  expect(
+    (await author.call('put', adminPath, { ...BODY, withNames: true, questions: [revised, text] }))
+      .status,
+  ).toBe(200);
+  const after = await read();
+  expect(after.review).not.toBe(before.review);
+  expect(after.questions[0]).toEqual(revised);
+  expect((await send('invalid')).status).toBe(400);
+  expect((await send(before.review)).status).toBe(409);
+  const answers = async () =>
+    (await w.db.select().from(schema.surveyAnswers)).filter((row) => row.courseId === id);
+  expect(await answers()).toEqual([]);
+  expect(await read()).toEqual(after);
+  expect((await send(after.review)).status).toBe(200);
+  expect((await send(after.review)).status).toBe(200);
+  expect(await answers()).toHaveLength(1);
+});

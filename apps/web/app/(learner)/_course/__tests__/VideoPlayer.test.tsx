@@ -69,6 +69,94 @@ const video = () => {
 };
 const readCourseAnswers = (course: MyCourse) =>
   vi.mocked(readCourse).mockResolvedValue({ ok: true, data: course });
+const returnToVideo = async () => {
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  await pass(0);
+};
+
+it.each([
+  [
+    'access expired',
+    { ok: true as const, data: { ...myCourse(), ended: true, available: false } },
+    'This course has closed for you',
+  ],
+  [
+    'enrollment was removed',
+    refused('not_enrolled', 403),
+    'You are no longer enrolled in this course',
+  ],
+])('removes a paused video on return when %s', async (_case, answer, title) => {
+  show();
+  await begin();
+  expect(video().paused).toBe(true);
+  vi.mocked(readCourse).mockResolvedValueOnce(answer);
+
+  await returnToVideo();
+
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  expect(sendProgress).not.toHaveBeenCalled();
+  expect(document.querySelector('video')).toBeNull();
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+});
+
+it('ends a watched video without a final progress report when the return read says access ended', async () => {
+  show();
+  await begin();
+  await play(2);
+  vi.mocked(sendProgress).mockResolvedValueOnce(refused('offline', 0));
+  fireEvent.pause(video());
+  await pass(0);
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+  readCourseAnswers({ ...myCourse(), ended: true, available: false });
+
+  await returnToVideo();
+
+  expect(document.querySelector('video')).toBeNull();
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/latest work here may not have been saved/)).toBeTruthy();
+});
+
+function accessReadLater() {
+  let finishRead: (answer: ClientResult<MyCourse>) => void = () => undefined;
+  vi.mocked(readCourse).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRead = resolve;
+    }),
+  );
+  return (answer: ClientResult<MyCourse>) => act(async () => finishRead(answer));
+}
+
+it('keeps a paused video when a newer access read succeeds before an older refusal', async () => {
+  const finishRead = accessReadLater();
+  show();
+  await begin();
+  const player = video();
+  await returnToVideo();
+  await returnToVideo();
+  await finishRead(refused('not_enrolled', 403));
+
+  expect(readCourse).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('video')).toBe(player);
+  expect(sendProgress).not.toHaveBeenCalled();
+});
+
+it('keeps the video when a progress report is accepted after the return read began', async () => {
+  const finishRead = accessReadLater();
+  show();
+  await begin();
+  const player = video();
+  await returnToVideo();
+  vi.mocked(sendProgress).mockResolvedValueOnce(ok({ timeSpentSeconds: 2 }));
+  await play(2);
+  fireEvent.pause(player);
+  await pass(0);
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+
+  await finishRead(refused('not_enrolled', 403));
+
+  expect(document.querySelector('video')).toBe(player);
+  expect(readCourse).toHaveBeenCalledTimes(1);
+});
 const bar = () => screen.getByRole('progressbar', { name: 'Your progress' });
 
 /** Presses the cover's button and waits for the browser's player to be on the page. */
