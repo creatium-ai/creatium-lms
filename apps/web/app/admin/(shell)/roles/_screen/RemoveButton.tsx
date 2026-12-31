@@ -1,28 +1,63 @@
 'use client';
 
 import { Button, ConfirmDialog } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { TouchSized } from '../../../_list/TouchSized';
 import type { TakeQuestion } from '../../people/_copy/take-role';
 
-export interface RemoveButtonProps {
+type Confirmation = { question: TakeQuestion; onRemove: () => Promise<void> };
+
+interface Control {
   /** Says what is removed and from whom, since every row's button reads "Remove". */
   label: string;
-  /** Asked before anything is sent: a wrong tap may lock someone out of the admin area. */
   question: TakeQuestion;
   loading: boolean;
-  /** Resolves once there is an answer, which the row or the list then says. */
-  onRemove: () => Promise<void>;
+  disabled?: boolean;
+}
+
+export type RemoveButtonProps = Control &
+  (
+    | { onRemove: Confirmation['onRemove']; prepare?: never }
+    | { onRemove?: never; prepare: (current: () => boolean) => Promise<Confirmation | null> }
+  );
+
+function useConfirmation({ question, onRemove, prepare }: RemoveButtonProps) {
+  const [reviewed, setReviewed] = useState<Confirmation | null>(null);
+  const [reading, setReading] = useState(false);
+  const pending = useRef<symbol | null>(null);
+  useLayoutEffect(
+    () => () => {
+      pending.current = null;
+    },
+    [],
+  );
+  const ask = async (): Promise<void> => {
+    if (!prepare) {
+      setReviewed({ question, onRemove });
+      return;
+    }
+    if (pending.current !== null) {
+      return;
+    }
+    const request = Symbol();
+    pending.current = request;
+    const current = () => pending.current === request;
+    setReading(true);
+    const answer = await prepare(current);
+    if (current()) {
+      pending.current = null;
+      setReviewed(answer);
+      setReading(false);
+    }
+  };
+  return { reviewed, reading, ask, close: () => setReviewed(null) };
 }
 
 /** Remove, on a row of people who hold a role: small in a wide page, a thumb's size on a phone. */
 export function RemoveButton(props: RemoveButtonProps): JSX.Element {
-  const { label, question, loading, onRemove } = props;
-  const [reviewed, setReviewed] = useState<Pick<RemoveButtonProps, 'question' | 'onRemove'> | null>(
-    null,
-  );
+  const { label, question, loading, disabled } = props;
+  const { reviewed, reading, ask, close } = useConfirmation(props);
   const presented = reviewed?.question ?? question;
-  const close = () => setReviewed(null);
   const remove = async (): Promise<void> => {
     await reviewed?.onRemove();
     close();
@@ -35,8 +70,9 @@ export function RemoveButton(props: RemoveButtonProps): JSX.Element {
             variant="secondary"
             size={touch ? 'lg' : 'sm'}
             aria-label={label}
-            loading={loading}
-            onClick={() => setReviewed({ question, onRemove })}
+            loading={loading || reading}
+            disabled={disabled}
+            onClick={() => void ask()}
           >
             Remove
           </Button>
