@@ -111,12 +111,18 @@ export class SafetyLearner {
     return expect(this.learner.outline).toContainText(`${count} of 4 done`, SAVED_WITHIN);
   }
 
+  private progress(count: number): Promise<void> {
+    const text = `${count} of 4 lessons`;
+    return expect(this.learner.details).toContainText(this.isPhone ? text : `${text} done`);
+  }
+
   async startsWithScorm(): Promise<void> {
     await openFromMyCourses(this.page, SAFETY);
     await expect(this.learner.details).toContainText('4 lessons');
     await this.show('overview');
     const title = PACKAGES.scorm;
-    const link = this.learner.link(new RegExp(`^(Start|Open) ${title}`));
+    const prefix = this.isPhone ? '' : '(Start|Open) ';
+    const link = this.learner.link(new RegExp(`^${prefix}${title}`));
     await this.open(link, SECOND, title);
     await this.learner.button('Start the lesson').click();
     await (await inLesson(this.page, 'button', 'Read on')).click();
@@ -174,7 +180,7 @@ export class SafetyLearner {
 
   async watchesTheVideo(): Promise<void> {
     await openFromMyCourses(this.page, SAFETY);
-    await expect(this.learner.details).toContainText('3 of 4 lessons done');
+    await this.progress(3);
     await this.learner.details.getByRole('link', { name: 'Continue' }).click();
     await expect(this.learner.heading(VIDEO)).toBeVisible();
     await upToDateAfter(this.page, () => this.learner.button('Play video').click());
@@ -193,7 +199,7 @@ export class SafetyLearner {
     const finished = await this.inFinished();
     await expect(courseOn(this.page, SAFETY)).toHaveCount(1);
     await finished.getByRole('link').first().click();
-    await expect(this.learner.details).toContainText('4 of 4 lessons done');
+    await this.progress(4);
     await expect(this.learner.details).toContainText('Completed');
     await this.show('course-done');
   }

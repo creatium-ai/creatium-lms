@@ -4,11 +4,15 @@ import type { JSX } from 'react';
 import { useDataDownload } from '../../../_ui/useDownload';
 import { useLook } from './look';
 
+interface Props {
+  children?: (control: JSX.Element, hasMessage: boolean) => JSX.Element;
+}
+
 /** Saves everything the LMS keeps about the person, as a file. */
-export function DownloadMyData(): JSX.Element {
+export function DownloadMyData({ children }: Props): JSX.Element {
   const { settings } = useLook();
   const { busy, message, run } = useDataDownload('/learner-api/me/data-export');
-  return (
+  const control = (
     <div className={settings.data}>
       <button
         type="button"
@@ -23,4 +27,5 @@ export function DownloadMyData(): JSX.Element {
       </p>
     </div>
   );
+  return children ? children(control, !!message) : control;
 }

@@ -1,6 +1,7 @@
 import { requireOpenCompany } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { type InvitedPerson, type SignInAccounts } from './accounts.js';
+import { accountNameOf } from './name.js';
 import { withDeadline } from '../mail/deadline.js';
 import { type InviteDeps, type Sender, type ToSend } from './send.js';
 
@@ -107,4 +108,5 @@ export const personFor = (from: Sender, item: ToSend): InvitedPerson => ({
   email: item.email,
   organisationId: from.organisationId,
   secondStep: item.secondStep,
+  ...(item.displayName !== undefined && { knownAs: accountNameOf(item.displayName, item.email) }),
 });

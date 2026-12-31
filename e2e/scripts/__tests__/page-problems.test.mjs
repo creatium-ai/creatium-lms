@@ -112,6 +112,19 @@ test('a new logo that is still loading may be dropped, and a broken one is told'
   assert.deepEqual(problemsAfter(['requestfailed', picture(other)]), left(other));
 });
 
+test('our own mark in the menu may be dropped too, but not when it is missing or broken', () => {
+  const get = (path, options) => request(path, { method: 'GET', ...options });
+  const mark = '/_next/static/media/logo-mark.1u10_mvyo-n_j.svg';
+  assert.deepEqual(problemsAfter(['requestfailed', get(mark)]), []);
+  assert.equal(problemsAfter(['response', get(mark), 404]).length, 1);
+  assert.equal(
+    problemsAfter(['requestfailed', get(mark, { errorText: 'net::ERR_FAILED' })]).length,
+    1,
+  );
+  const other = '/_next/static/media/home.1u10_mvyo.webp';
+  assert.deepEqual(problemsAfter(['requestfailed', get(other)]), left(other));
+});
+
 test('a font of the PDF viewer may be dropped, and one that is broken is told', () => {
   const font = (url, errorText) => ({ ...request('', { errorText }), url: () => url });
   const own = 'chrome://resources/fonts/roboto.woff2';

@@ -46,6 +46,21 @@ test.describe('a course that is a package', () => {
     expect((await stored(request, token, COURSE_IDS.chemicals)).calls.launch).toBe(1);
   });
 
+  test('SCORM: a completion shows at once, also when the content never says it has finished', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new PackagePage(page);
+    await signInAs('package-learner');
+    await learner.openCourse(COURSE_IDS.chemicals);
+    await learner.start();
+    await learner.inLesson('Complete and go on').click();
+    // Well before the page's next look of its own, up to ten seconds after a save.
+    await expect(learner.completed).toBeVisible({ timeout: 4000 });
+    await expect(learner.progressBar).toHaveAttribute(PERCENT, '100');
+    await expect(learner.frame).toBeVisible();
+  });
+
   test('closing lets the content save its last work, and it carries on from there', async ({
     page,
     signInAs,

@@ -73,7 +73,7 @@ describe('an admin who names their own things', () => {
   it.each(reads)('reads the same as when they were alone: $label', async (one) => {
     const { reply } = await two.ask(one);
     expect(reply).toEqual(alone.get(one.label));
-    expect(reply.status).toBe(200);
+    expect(reply.status).toBe(one.route === 'GET /me/devices' ? 204 : 200);
   });
 
   it.each(writes)('changes nothing elsewhere: $label', async (one) => {

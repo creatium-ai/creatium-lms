@@ -119,11 +119,22 @@ describe('createAccount', () => {
     });
   });
 
+  it('asks with the name filled in that the LMS has already', async () => {
+    const w = world(ok(undefined, 201));
+    const knownAs = { firstName: 'Asha', lastName: 'Rao' };
+
+    await createAccount(w.call, EMAIL, { knownAs });
+    expect(JSON.parse(w.asked()[0].body ?? '')).toMatchObject({
+      ...knownAs,
+      requiredActions: ['UPDATE_PROFILE'],
+    });
+  });
+
   it('does not ask for a name it was given', async () => {
     const w = world(ok(undefined, 201));
     const name = { firstName: 'Asha', lastName: 'Rao' };
 
-    expect(await createAccount(w.call, EMAIL, name)).toEqual({ outcome: 'created' });
+    expect(await createAccount(w.call, EMAIL, { name })).toEqual({ outcome: 'created' });
     const body: unknown = JSON.parse(w.asked()[0].body ?? '');
     expect(body).toMatchObject(name);
     expect(body).not.toHaveProperty('requiredActions');

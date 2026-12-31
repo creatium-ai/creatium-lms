@@ -54,6 +54,10 @@ export const inviteNext = (whom: string): string =>
 export const INVITE_NEXT = inviteNext('them');
 export const GUESSED_LETTERS =
   'This file is not saved as UTF-8, so check that names with accents look right. If not, save it as CSV UTF-8 and choose it again.';
+export const ownColumnsCopy = (fields: readonly string[]): string =>
+  fields.length === 1
+    ? `This column fills one of your own fields: ${fields[0]}.`
+    : `These columns fill your own fields: ${fields.join(', ')}.`;
 export const ignoredCopy = (columns: readonly string[]): string =>
   columns.length === 1
     ? `This column is not used: ${columns[0]}.`

@@ -47,7 +47,7 @@ export const CourseItem = z.object({
   title: z.string(),
   description: z.string().nullable(),
   content: CourseContent,
-  /** Someone has opened it: its kind is then fixed, and removing it only hides it. */
+  /** Someone has opened it: its kind is then fixed. */
   started: z.boolean(),
   /** Null when it plays none. An API from before this leaves it out. */
   package: ItemPackage.nullable().optional(),
