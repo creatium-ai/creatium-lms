@@ -23,6 +23,7 @@ export function startNotificationSweep(db: Database, log: Log, settings?: PushSe
   const authorize = settings && fcmClient(settings);
   const remaining: PhoneAlert[] = [];
   let phones: Promise<void> | undefined;
+  let stopping = false;
   const stop = jobSchedule({
     db,
     log,
@@ -31,7 +32,10 @@ export function startNotificationSweep(db: Database, log: Log, settings?: PushSe
     work: async () => {
       const counts = await sweep(db, log);
       if (authorize && !phones) {
-        phones = pushAlerts(db, log, authorize, undefined, remaining).then(() => {
+        phones = pushAlerts(db, log, authorize, undefined, {
+          remaining,
+          stopping: () => stopping,
+        }).then(() => {
           phones = undefined;
         });
       }
@@ -39,6 +43,8 @@ export function startNotificationSweep(db: Database, log: Log, settings?: PushSe
     },
   });
   return async () => {
+    // The people of the next round wait for the next server instead of being cut off here.
+    stopping = true;
     await stop();
     await phones;
   };

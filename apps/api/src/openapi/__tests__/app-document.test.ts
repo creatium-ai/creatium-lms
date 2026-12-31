@@ -190,6 +190,13 @@ describe('the document of the real app', () => {
     expect(paths['/groups/{id}'].delete.responses['204']).toEqual({ description: 'No Content' });
   });
 
+  it('describes the signed-in phone alert check without a body or a write limit', () => {
+    const check = paths['/me/devices'].get;
+    expect(check['x-access']).toBe('signed-in');
+    expect(check.responses['204']).toEqual({ description: 'No Content' });
+    expect(check.responses['429']).toBeUndefined();
+  });
+
   // `errors` is written by hand on a route, so the ones the real app has are pinned here.
   it.each(['/me/profile', '/admin/learners/{userId}/profile'])(
     'lists nothing found for %s, which its handler answers',

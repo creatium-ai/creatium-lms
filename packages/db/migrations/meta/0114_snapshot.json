@@ -1,5 +1,5 @@
 {
-  "id": "d8f8a60f-5f69-487b-839d-4514228a9f7b",
+  "id": "aa3fec92-866d-4385-ac07-28b6f5ef33ab",
   "prevId": "8fa37c53-e1cb-4dbd-a03d-1cbdbe7573a5",
   "version": "7",
   "dialect": "postgresql",
@@ -5148,13 +5148,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "optional": {
-          "name": "optional",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5348,6 +5341,22 @@
           ],
           "isUnique": false,
           "where": "\"course_items\".\"video_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "course_items_removed": {
+          "name": "course_items_removed",
+          "columns": [
+            {
+              "expression": "removed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"course_items\".\"removed_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

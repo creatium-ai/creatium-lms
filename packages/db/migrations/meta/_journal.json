@@ -789,8 +789,15 @@
     {
       "idx": 114,
       "version": "7",
-      "when": 1798688544642,
-      "tag": "0114_optional_lessons",
+      "when": 1798651320963,
+      "tag": "0114_removed_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798703055464,
+      "tag": "0115_optional_lessons",
       "breakpoints": true
     }
   ]

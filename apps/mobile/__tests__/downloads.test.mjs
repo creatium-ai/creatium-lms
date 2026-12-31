@@ -15,7 +15,7 @@ const nativeView = 'WebView';
 
 const android = 'android';
 
-function learner(view, os = android) {
+function learner(view, os = android, page) {
   let tabs = [];
   function useState(initial) {
     if (Array.isArray(initial)) {
@@ -34,7 +34,7 @@ function learner(view, os = android) {
     './tokens': { styles: {} },
     './switch': { switchPlace: () => undefined },
     './usePage': {
-      usePage: () => ({ guard: { origin }, view, loaded() {} }),
+      usePage: () => ({ guard: { origin }, view, loaded() {}, ...page }),
       useHistory: () => ({}),
       useLoadLimit: () => {},
     },
@@ -59,6 +59,31 @@ function webView({ type, props }) {
     .map(webView)
     .find(Boolean);
 }
+
+test('the main Android WebView forwards replies and holds only top-level sign-out', (t) => {
+  assert.equal(webView(learner()()[0]).onMessage, undefined);
+  const alerts = { answer: t.mock.fn(), intercept: t.mock.fn(() => true) };
+  const guard = { origin, visit: () => 'inside' };
+  const page = webView(
+    learner(undefined, android, {
+      alerts,
+      guard,
+      headerAnswer: () => false,
+      answer: () => false,
+    })()[0],
+  );
+  const mainDocumentURL = origin + '/admin';
+  const url = origin + '/auth/sign-out';
+  const nativeEvent = { data: 'test', url: origin, isTopFrame: true };
+  page.onMessage({ nativeEvent });
+  assert.equal(alerts.answer.mock.calls[0].arguments[0], nativeEvent);
+  const visit = (isTopFrame) =>
+    page.onShouldStartLoadWithRequest({ url, mainDocumentURL, isTopFrame });
+  assert.equal(visit(false), true);
+  assert.equal(visit(true), false);
+  assert.equal(alerts.intercept.mock.callCount(), 1);
+  assert.deepEqual([...alerts.intercept.mock.calls[0].arguments], [url, mainDocumentURL]);
+});
 
 test('two presses on the same file reach the Android download handler', async () => {
   const render = learner();

@@ -20,6 +20,15 @@ export {
   type ShownItem,
 } from './read.js';
 export {
+  cleanOldItems,
+  deleteOldItems,
+  listRemovedItems,
+  type OldItem,
+  REMOVED_ITEM_DAYS,
+  type RemovedItemRow,
+} from './removed.js';
+export { restoreItem, type RestoreItemRefusal, type RestoreItemResult } from './restore.js';
+export {
   saveCourseModules,
   type SavedModules,
   type SaveModulesResult,

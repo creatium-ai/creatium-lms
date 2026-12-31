@@ -97,7 +97,7 @@ async function deadline(shared: boolean) {
     clock.mockReturnValue(60_000);
     return new Response();
   });
-  const sweep = () => pushAlerts(db, vi.fn(), fake.authorize, now, remaining);
+  const sweep = () => pushAlerts(db, vi.fn(), fake.authorize, now, { remaining });
   try {
     const first = await sweep();
     expect(first.succeeded).toBeGreaterThan(0);

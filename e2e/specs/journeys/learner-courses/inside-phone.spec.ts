@@ -74,6 +74,26 @@ test('opens a module, a lesson and the curriculum on a phone', async ({ page, si
   await expectNoHorizontalOverflow(page);
 });
 
+test('keeps the way on below a finished lesson while the list is open', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('modules-learner');
+  const learner = new LearnerModulesPage(page);
+  await learner.open(`/courses/${MODULE_COURSES.onboarding}/items/${itemId('onboarding', 1)}`);
+  await expect(learner.main.getByText('Lesson completed')).toBeVisible();
+  await openList(learner.button(ALL));
+  const reach = learner.main.locator('[data-in-reach]');
+  await expect(reach).toHaveCSS('position', 'static');
+  // Part of the page, so it covers no lesson of the list.
+  const list = (await learner.main.locator('[data-curriculum]').boundingBox())!;
+  const next = (await learner.next.boundingBox())!;
+  expect(next.y).toBeGreaterThan(list.y + list.height);
+  await expectNoHorizontalOverflow(page);
+  await learner.next.click();
+  await expect(learner.main.getByText('2 of 6', { exact: true })).toBeVisible();
+});
+
 test('opens a long list at the current lesson without moving the page', async ({
   page,
   signInAs,
