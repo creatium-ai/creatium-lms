@@ -37,7 +37,7 @@ const press = async (el: HTMLElement) => {
 };
 const use = 'Use 1 person';
 const remind = 'Remind them';
-const ready = 'ready';
+const ready = 'ready' as const;
 const enter = '{Enter}';
 afterEach(() => {
   cleanup();
@@ -138,7 +138,7 @@ it('says why nothing was sent when the last person has just opened it', async ()
   vi.mocked(resultAction)
     .mockResolvedValueOnce({ ...answer, waiting: 1 })
     .mockResolvedValueOnce({ ...answer, waiting: 0 });
-  vi.mocked(remindAction).mockResolvedValue('Nobody is left to remind.');
+  vi.mocked(remindAction).mockResolvedValue('Could not send a reminder.');
   await openResult();
   await screen.findByText(remind);
   await press(button(remind));

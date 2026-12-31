@@ -2,7 +2,7 @@ import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { notDeleted } from '../courses/not-deleted.js';
-import { openScene } from '../people/change.js';
+import { openScene, stillAllowed } from '../people/change.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import { auditEvents, courses, notifications, notificationPeople, orgUnits } from '../schema.js';
 import type { Database } from '../sign-in.js';
@@ -54,6 +54,9 @@ export async function courseName(tx: Transaction, organisationId: string, id: st
     .for(share);
   return course?.title;
 }
+
+const misses = async (tx: Transaction, org: string, courseId: string | undefined) =>
+  courseId !== undefined && !(await courseName(tx, org, courseId));
 
 interface Selection {
   name: string;
@@ -143,15 +146,19 @@ export function createNotification(
 ): Promise<Outcome> {
   return db.transaction(async (tx) => {
     await lockAudience(tx, actor, draft.audience);
-    if (!(await openScene(tx, actor, policy))) {
+    const scene = await openScene(tx, actor, policy);
+    if (!scene) {
       return forbidden;
     }
     const { organisationId } = actor;
     // Cover uploads lock the course before the company.
-    const linkMissing = draft.courseId && !(await courseName(tx, organisationId, draft.courseId));
+    const linkMissing = await misses(tx, organisationId, draft.courseId);
     const simple = [teamKind, courseKind].includes(draft.audience.kind);
     const before = simple ? await selectAudience(tx, organisationId, draft.audience) : undefined;
     const limited = await atLimit(tx, organisationId);
+    if (!(await stillAllowed(scene))) {
+      return forbidden;
+    }
     const selected = simple ? before : await selectAudience(tx, organisationId, draft.audience);
     if (!selected) {
       return missing;
@@ -176,10 +183,14 @@ export function deleteNotification(
   id: string,
 ): Promise<'deleted' | typeof forbidden | typeof missing> {
   return db.transaction(async (tx) => {
-    if (!(await openScene(tx, actor, policy))) {
+    const scene = await openScene(tx, actor, policy);
+    if (!scene) {
       return forbidden;
     }
     await holdOpenCompany(tx, actor.organisationId, share);
+    if (!(await stillAllowed(scene))) {
+      return forbidden;
+    }
     const [row] = await tx
       .delete(notifications)
       .where(

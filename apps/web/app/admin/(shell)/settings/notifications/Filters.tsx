@@ -25,8 +25,10 @@ const options = [
 function choices(label: string, load: (request: RemotePageRequest) => Promise<RemotePage>) {
   return async (request: RemotePageRequest) => {
     const page = await load(request);
+    // While somebody types, Enter picks the first match, and that is never "all".
+    const first = request.page === 1 && !request.query.trim();
     const reset = { value: all, label: 'All ' + label };
-    return request.page === 1 ? { ...page, options: [reset, ...page.options] } : page;
+    return first ? { ...page, options: [reset, ...page.options] } : page;
   };
 }
 

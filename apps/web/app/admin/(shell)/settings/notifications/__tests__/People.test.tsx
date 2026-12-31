@@ -56,6 +56,25 @@ it('shows and labels each namesake on the same team with their email', async () 
   }
 });
 
+it('picks the first match, not all teams, on Enter after a search', async () => {
+  const team = { kind: 'unit', unitKind: 'team', path: '' } as const;
+  const west = { ...team, name: 'West', id: crypto.randomUUID() };
+  vi.mocked(findAudiencesAction).mockResolvedValue({
+    kind: found,
+    groups: { items: [], next: null },
+    units: { items: [west], next: null },
+  });
+  show();
+  await click('Team: Team');
+  await screen.findByText('All teams');
+  await userEvent.type(screen.getByLabelText('Search teams'), 'wes');
+  await waitFor(() => expect(screen.queryByText('All teams')).toBeNull());
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() =>
+    expect(peopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ teamId: west.id })),
+  );
+});
+
 it('shows both paths for teams with the same name', async () => {
   const team = { kind: 'unit', unitKind: 'team', name: 'Sales' } as const;
   const teams = ['North', 'South'].map((path) => ({ ...team, path, id: crypto.randomUUID() }));

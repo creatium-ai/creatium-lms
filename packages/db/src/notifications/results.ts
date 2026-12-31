@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { pathOf, type UnitStep } from '../org-units-read.js';
-import { openScene } from '../people/change.js';
+import { openScene, stillAllowed } from '../people/change.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import type { Database } from '../sign-in.js';
 import { wholeOrganisation } from '../unit-scope.js';
@@ -95,6 +95,20 @@ async function deliverReminder(tx: Transaction, org: string, id: string) {
   return row;
 }
 
+/** The message to remind of. Its course is locked first, as everywhere, before the company. */
+async function readOriginal(tx: Transaction, org: string, id: string) {
+  const [original] = await rowsOf<{ course_id: string | null }>(
+    tx,
+    sql`select course_id from notifications
+        where organisation_id=${org} and id=${id} and sent_at is not null`,
+  );
+  // Course deletion can clear the link while we wait. Delivery reads it again.
+  if (original?.course_id) {
+    await courseName(tx, org, original.course_id);
+  }
+  return original as typeof original | undefined;
+}
+
 export function remindNotification(
   db: Database,
   actor: PeopleActor,
@@ -102,20 +116,16 @@ export function remindNotification(
   id: string,
 ) {
   return db.transaction(async (tx) => {
-    if (!(await openScene(tx, actor, policy))) {
+    const scene = await openScene(tx, actor, policy);
+    if (!scene) {
       return 'not_allowed' as const;
     }
     const org = actor.organisationId;
-    const [original] = await rowsOf<{ course_id: string | null }>(
-      tx,
-      sql`select course_id from notifications
-          where organisation_id=${org} and id=${id} and sent_at is not null`,
-    );
-    // Course deletion can clear the link while we wait. Delivery reads it again.
-    if (original?.course_id) {
-      await courseName(tx, org, original.course_id);
-    }
+    const original = await readOriginal(tx, org, id);
     const limited = await atLimit(tx, org);
+    if (!(await stillAllowed(scene))) {
+      return 'not_allowed' as const;
+    }
     if (!original) {
       return 'not_found' as const;
     }

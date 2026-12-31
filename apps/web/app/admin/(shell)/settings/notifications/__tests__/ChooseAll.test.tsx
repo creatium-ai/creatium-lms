@@ -108,6 +108,18 @@ it('drops the pending selection as soon as the search changes', async () => {
   expect(await use(0)).toBeTruthy();
 });
 
+it('uses and saves nothing until everyone is chosen', async () => {
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  show(26, [outside]);
+  await find(choose(26));
+  action.mockReturnValueOnce(pending.promise);
+  await click(choose(26));
+  const off = async (name: string) => (await find(name)).hasAttribute('disabled');
+  expect([await off(one), await off('Save as a group')]).toEqual([true, true]);
+  await act(async () => pending.resolve(page(26, 500)));
+  expect([await off('Use 27 people'), await off('Save as a group')]).toEqual([false, false]);
+});
+
 it('leaves somebody out who was taken out while everyone was being chosen', async () => {
   const pending = Promise.withResolvers<ReturnType<typeof page>>();
   const close = show(26, [people[0]!, outside]);

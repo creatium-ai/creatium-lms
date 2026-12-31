@@ -4,8 +4,13 @@ import { policy, seedActor, seedSignedIn } from '../../__tests__/people.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { rowsOf } from '../../courses/raw.js';
-import { notificationReceipts, users } from '../../schema.js';
-import { changeNotificationGroup, createNotification } from '../index.js';
+import { notificationReceipts, notifications, roleAssignments, users } from '../../schema.js';
+import {
+  changeNotificationGroup,
+  createNotification,
+  deleteNotification,
+  remindNotification,
+} from '../index.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const access = policy('roles');
@@ -31,7 +36,7 @@ async function setup() {
     const audience = kind === groupKind ? { kind, id: group.id } : { kind, ids };
     return createNotification(db, actor, access, { ...draft, audience });
   };
-  return { send, learner, org };
+  return { send, learner, org, actor, group };
 }
 
 async function duringRestore() {
@@ -72,6 +77,42 @@ async function lockOrder() {
   expect(await sent).toMatchObject({ recipients: 2 });
 }
 
+const changes = ['send', 'delete', 'remind', 'save', 'rename', 'remove'] as const;
+/** The admin loses the role while the change waits for the company. */
+async function duringRemoval(change: (typeof changes)[number]) {
+  const { send, org, actor, group } = await setup();
+  const sent = await send('people');
+  if (typeof sent === 'string' || !('id' in sent)) {
+    throw new Error('Could not send');
+  }
+  const later = new Date(Date.now() + 86_400_000).toISOString();
+  const everyone = { ...draft, audience: { kind: 'everyone' as const } };
+  const waiting = await createNotification(db, actor, access, { ...everyone, sendAt: later });
+  const planned = (waiting as typeof sent).id;
+  await db
+    .update(notifications)
+    .set({ sentAt: sql`now() - interval '2 days'` })
+    .where(eq(notifications.id, sent.id));
+  const name = 'Late';
+  const start = {
+    send: () => createNotification(db, actor, access, everyone),
+    delete: () => deleteNotification(db, actor, access, planned),
+    remind: () => remindNotification(db, actor, access, sent.id),
+    save: () => changeNotificationGroup(db, actor, access, { name, ids: [actor.id] }),
+    rename: () => changeNotificationGroup(db, actor, access, { id: group.id, name }),
+    remove: () => changeNotificationGroup(db, actor, access, { id: group.id }),
+  }[change];
+  let answer: Promise<unknown> | undefined;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select id from organisations where id=${org} for no key update`);
+    answer = start();
+    await expect.poll(() => rowsOf(tx, blocked)).toHaveLength(1);
+    await tx.delete(roleAssignments).where(eq(roleAssignments.userId, actor.id));
+  });
+  expect(await answer).toBe('not_allowed');
+  expect(await db.$count(notifications, eq(notifications.organisationId, org))).toBe(2);
+}
+
 describe.skipIf(!url)('immediate notifications', () => {
   beforeAll(async () => {
     real = await openRealPostgres(url!, 'selection');
@@ -81,6 +122,7 @@ describe.skipIf(!url)('immediate notifications', () => {
 
   it('locks a lower user ID before the sender and company', lockOrder);
   it('lets SCIM restore a group member while the send waits for the company', duringRestore);
+  it.each(changes)('checks the admin again right before the change: %s', duringRemoval);
   it.each(kinds)('makes deactivation wait for %s', async (kind) => {
     const { send, learner } = await setup();
     let sent: ReturnType<typeof send> | undefined;

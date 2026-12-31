@@ -145,7 +145,9 @@ function useSearchFocus() {
 export function People({ initial, close }: Props) {
   const { area, focus } = useSearchFocus();
   const selection = useSelection(initial, focus);
-  const { people, ids, set } = selection;
+  const { people, ids, set, busy } = selection;
+  // While everyone is being added, the choice is not complete yet.
+  const unready = !ids.size || busy;
   const [saving, ask] = useState(false);
   const [saved, say] = useState('');
   function change(remaining: Person[]) {
@@ -168,10 +170,10 @@ export function People({ initial, close }: Props) {
         {ids.size === max && <p role={status}>You can choose up to 500 people.</p>}
         <Saved text={saved} />
         <Buttons style={{ marginTop: 24 }}>
-          <Button variant="tertiary" edge="start" disabled={!ids.size} onClick={() => ask(true)}>
+          <Button variant="tertiary" edge="start" disabled={unready} onClick={() => ask(true)}>
             {save}
           </Button>
-          <Button disabled={!ids.size} onClick={() => close(people)}>
+          <Button disabled={unready} onClick={() => close(people)}>
             Use {countPeople(ids.size)}
           </Button>
         </Buttons>

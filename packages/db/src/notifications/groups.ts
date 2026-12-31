@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
-import { openScene } from '../people/change.js';
+import { openScene, stillAllowed } from '../people/change.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import { notificationGroups as groups, notificationGroupMembers as members } from '../schema.js';
 import type { Database } from '../sign-in.js';
@@ -172,10 +172,14 @@ export function changeNotificationGroup(
   input: Change,
 ) {
   return db.transaction(async (tx) => {
-    if (!(await openScene(tx, actor, policy))) {
+    const scene = await openScene(tx, actor, policy);
+    if (!scene) {
       return 'not_allowed' as const;
     }
     await holdOpenCompany(tx, actor.organisationId, 'no key update');
+    if (!(await stillAllowed(scene))) {
+      return 'not_allowed' as const;
+    }
     return changeGroup(tx, actor, input);
   });
 }

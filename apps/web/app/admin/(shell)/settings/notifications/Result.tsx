@@ -48,7 +48,7 @@ function useReminder({ id, data, reload }: ReportProps) {
     const now = await reload();
     lock(false);
     if (problem && now?.reminder !== 'sent') {
-      return say(problem);
+      return say(now?.waiting === 0 ? 'Nobody is left to remind.' : problem);
     }
     say('');
     mark(true);
