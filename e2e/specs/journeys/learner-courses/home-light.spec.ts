@@ -113,6 +113,21 @@ test('a course without modules leaves the skills their place on a phone', async 
   await expect(learner.main.getByRole('heading', { name: 'Your skills' })).toBeInViewport();
 });
 
+// The second has a name that takes several lines.
+for (const course of [MODULE_COURSES.single, MODULE_COURSES.biggest]) {
+  test(`the arrow keeps its distance from the name of ${course}`, async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open(`/learner?course=${course}`);
+    const active = learner.main.getByRole('region', { name: 'Active course' });
+    await atEverySize(page, async () => {
+      const name = (await active.getByRole('heading', { level: 2 }).boundingBox())!;
+      const arrow = (await active.getByRole('button', { name: 'Change course' }).boundingBox())!;
+      expect(arrow.x - name.x - name.width).toBeGreaterThanOrEqual(7.5);
+    });
+  });
+}
+
 test('the light home says once that no course is assigned, at every size', async ({
   page,
   signInAs,
