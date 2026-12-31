@@ -171,7 +171,7 @@ export async function syncDue(
   atOnce = AT_ONCE,
   stopping?: AbortSignal,
 ) {
-  await forgetEnded(db, connectors, log);
+  await forgetEnded(db, connectors, log, stopping);
   await forgetLeftBehind(db, connectors, log);
   const lanes = Array.from({ length: atOnce }, () =>
     syncUntilNoneDue(db, connectors, log, stopping),

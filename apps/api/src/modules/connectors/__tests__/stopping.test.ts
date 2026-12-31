@@ -1,12 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type * as Db from '@open-lms/db';
-import { claimDueConnection, failSync, removeEndedConnections } from '@open-lms/db';
+import {
+  claimDueConnection,
+  dropEndedKey,
+  ENDED_KEY_TRIES,
+  endConnections,
+  failSync,
+  takeEndedKey,
+  type EndedKey,
+} from '@open-lms/db';
 import { secretBox } from '../secret-box.js';
 import { startConnectorSync } from '../sync.js';
 
 vi.mock('@open-lms/db', async (load) => ({
   ...(await load<typeof Db>()),
-  removeEndedConnections: vi.fn(async () => []),
+  endConnections: vi.fn(),
+  takeEndedKey: vi.fn(),
+  dropEndedKey: vi.fn(),
   claimDueConnection: vi.fn(),
   failSync: vi.fn(),
 }));
@@ -27,16 +37,32 @@ const start = () =>
 
 it('takes no claims if stopped while cleaning up ended connections', async () => {
   vi.useFakeTimers();
-  const cleanup = pending<[]>();
-  vi.mocked(removeEndedConnections).mockReturnValueOnce(cleanup.promise);
+  const cleanup = pending<void>();
+  vi.mocked(endConnections).mockReturnValueOnce(cleanup.promise);
   const stop = start();
   await vi.advanceTimersByTimeAsync(100);
-  expect(removeEndedConnections).toHaveBeenCalledOnce();
+  expect(endConnections).toHaveBeenCalledOnce();
   stop();
-  cleanup.resolve([]);
+  cleanup.resolve();
   await vi.advanceTimersByTimeAsync(200);
   expect(claimDueConnection).not.toHaveBeenCalled();
-  expect(removeEndedConnections).toHaveBeenCalledOnce();
+  expect(endConnections).toHaveBeenCalledOnce();
+});
+
+it('takes no other key of a deactivated person after a stop', async () => {
+  vi.useFakeTimers();
+  // Past its last try, so that it is only given up and no provider is asked.
+  const ended = { provider: 'sample', tries: ENDED_KEY_TRIES + 1 } as EndedKey;
+  vi.mocked(takeEndedKey).mockResolvedValueOnce(ended).mockResolvedValueOnce(ended);
+  const dropping = pending<void>();
+  vi.mocked(dropEndedKey).mockReturnValueOnce(dropping.promise);
+  const stop = start();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(dropEndedKey).toHaveBeenCalledOnce();
+  stop();
+  dropping.resolve();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(takeEndedKey).toHaveBeenCalledOnce();
 });
 
 it('finishes a claimed sync without claiming another after a stop', async () => {
@@ -61,5 +87,5 @@ it('finishes a claimed sync without claiming another after a stop', async () => 
   writing.resolve();
   await vi.advanceTimersByTimeAsync(200);
   expect(claimDueConnection).toHaveBeenCalledTimes(claims);
-  expect(removeEndedConnections).toHaveBeenCalledOnce();
+  expect(endConnections).toHaveBeenCalledOnce();
 });

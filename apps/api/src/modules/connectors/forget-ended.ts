@@ -65,11 +65,18 @@ async function forgetOne(db: Database, connectors: Connectors, ended: EndedKey, 
 /**
  * Someone who was deactivated cannot sign in to disconnect, so it is done for them. All of them are
  * disconnected here first, then their keys are revoked one by one. A key stays until that is over:
- * when the server ends or the fault is here, it is tried again, and the others go on.
+ * when the server ends or the fault is here, it is tried again, and the others go on. A server that
+ * is told to stop takes no other key.
  */
-export async function forgetEnded(db: Database, connectors: Connectors, log: Log): Promise<void> {
+export async function forgetEnded(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  stopping?: AbortSignal,
+): Promise<void> {
   await endConnections(db);
-  for (let ended = await takeEndedKey(db); ended !== undefined; ended = await takeEndedKey(db)) {
+  const next = async () => (stopping?.aborted ? undefined : await takeEndedKey(db));
+  for (let ended = await next(); ended !== undefined; ended = await next()) {
     try {
       await forgetOne(db, connectors, ended, log);
     } catch (err) {
