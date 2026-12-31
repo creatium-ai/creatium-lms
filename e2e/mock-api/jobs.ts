@@ -36,7 +36,7 @@ function list(state: State) {
 function retry({ state, body }: Call, [key]: string[]): Answer {
   const job = list(state).find((item) => item.job === key);
   if (!job) {
-    return failure('not_found');
+    return failure('validation_failed');
   }
   const seen = JobRetryBody.safeParse(body);
   if (!seen.success) {

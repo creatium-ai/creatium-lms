@@ -147,7 +147,7 @@ it('offers another try when the run that was asked again has failed again', asyn
 
 it('says where to resume a blocked import without offering a retry', async () => {
   await open(blocked);
-  expect(screen.getByText('Resume the company move through the admin API.')).toBeTruthy();
+  expect(screen.getByText('Start or resume the company move through the admin API.')).toBeTruthy();
   expect(screen.queryByRole(buttonRole)).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
 });

@@ -23,7 +23,7 @@ test('the server operator can retry the failed run by keyboard', async ({ page, 
   await expect(mail).toContainText('Failed');
   const retry = mail.getByRole(button, { name: /Try again/ });
   await atEverySize(page, async () => {
-    await expect(imports.getByText('Resume the company move')).toBeVisible();
+    await expect(imports.getByText('Start or resume the company move')).toBeVisible();
     await expect(imports.getByRole(button)).toHaveCount(0);
     await expect(retry).toBeVisible();
     await expect(main.getByRole(button, { name: /Try again/ })).toHaveCount(1);

@@ -16,7 +16,7 @@ On the new server, use an admin account with `platform.manage`. Check `GET /admi
 
 `GET /admin/jobs` returns `items` for all known jobs, including ones that never ran. Each item has a `job` key, plain `name`, `outcome` (worked, failed, running, stopped or never), `runId`, `startedAt`, `finishedAt`, `lastSuccess`, `failures`, `canRetry` and `retryRequested`. A job without a worker has `turnedOff: true`. A blocked company import has `importBlocked: true`. Both retry flags are false in either case and when there is no move to import. Missing times and run IDs are null. The only error category is `work_failed`. No error text is returned.
 
-Send `POST /admin/jobs/:job/retry` with `{"runId":"<seen run ID>"}`. A successful response has `result` set to `requested` or `already_requested`. Only a new request adds `background_job.retry_requested` to the audit log. A 409 with `job_changed` means the run changed or cannot be retried. Read the list again before trying another run. An unknown job returns 404. Both routes enforce the same access rules as the page. The list and the check are read together.
+Send `POST /admin/jobs/:job/retry` with `{"runId":"<seen run ID>"}`. A successful response has `result` set to `requested` or `already_requested`. Only a new request adds `background_job.retry_requested` to the audit log. A 409 with `job_changed` means the run changed or cannot be retried. Read the list again before trying another run. An unknown job returns 400. Both routes enforce the same access rules as the page. The list and the check are read together.
 
 ## Command line
 
