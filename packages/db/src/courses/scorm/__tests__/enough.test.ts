@@ -36,6 +36,15 @@ describe('the lessons that are enough for a rule', () => {
     expect(enoughOf(many, 99)).toHaveLength(100);
   });
 
+  it('keeps a choice beside many lessons that are all needed', () => {
+    const seven = Array.from({ length: 7 }, (_, at) => [[String(at)]]);
+    const ways = enoughOf([...seven, enoughOf([a, b], 1)], 8);
+    expect(ways).toEqual([
+      [...seven.flat(2), 'A'],
+      [...seven.flat(2), 'B'],
+    ]);
+  });
+
   it('asks for all of them when there are too many ways', () => {
     const many = Array.from({ length: 30 }, (_, at) => [[String(at)]]);
     expect(enoughOf(many, 15)).toEqual([many.flat(2)]);

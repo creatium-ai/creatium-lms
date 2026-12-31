@@ -107,7 +107,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
-  const item = { id, title, description: null, ...shown, started };
+  const item = { id, title, description: null, optional: false, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 
