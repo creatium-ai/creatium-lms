@@ -108,6 +108,7 @@ it('takes no other group while the names are read again', async () => {
   await userEvent.click(send());
   await userEvent.click(screen.getAllByRole(role, { name: 'Send' }).at(-1)!);
   await screen.findByRole('alert');
+  await waitFor(() => expect(screen.queryByRole(dialog)).toBeNull());
   const field = screen.getByRole<HTMLButtonElement>('combobox', { name: /Group/ });
   expect(field.disabled || field.getAttribute('aria-disabled') === 'true').toBe(true);
   await userEvent.click(field);
