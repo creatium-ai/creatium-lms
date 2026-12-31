@@ -15,6 +15,7 @@ import {
 } from '../../../../../../test/courses';
 import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { answered } from '../../../../../../test/survey';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
 import { toRow } from '../../_learners/model';
@@ -123,6 +124,16 @@ describe('one course', () => {
     openTab(/^Details/);
     expect(button(/^More: /)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+  });
+
+  it('keeps feedback and course editing together on Details for an author', () => {
+    show({ abilities: AUTHOR, feedback: { kind: 'survey', survey: answered() } });
+    openTab(/^Details/);
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    const course = `/admin/courses/${COURSE_ID}`;
+    expect(link('Edit details')).toBe(`${course}/edit`);
+    expect(link('Change feedback')).toBe(`${course}/feedback`);
+    expect(link('12 answers')).toBe(`${course}/feedback#answers`);
   });
 
   it('offers only the audit log with audit access alone', () => {

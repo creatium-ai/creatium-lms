@@ -8,6 +8,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadFeedback } from '../_feedback/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
@@ -63,6 +64,15 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+async function loadCourseExtras(course: Course) {
+  const [tools, assistants, feedback] = await Promise.all([
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+  ]);
+  return { tools, assistants, feedback };
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
@@ -72,15 +82,14 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants, coming] =
+  const [[assigned, learners], content, numbers, mayRead, address, extras, coming] =
     await Promise.all([
       loadPeople(view.course.id, abilities, query ?? {}),
       loadModules(view.course),
       loadNumbers(course, abilities),
       loadMayRead(view.course, me.permissions),
       openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
+      loadCourseExtras(course),
       isPictureComing(course),
     ]);
   return (
@@ -96,8 +105,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}
         address={address}
-        tools={tools}
-        assistants={assistants}
+        {...extras}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
     </>

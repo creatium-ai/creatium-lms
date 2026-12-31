@@ -9,13 +9,15 @@ import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
-import { AfterItem, Steps } from './AfterItem';
+import { SurveyCard } from '../_survey/SurveyCard';
+import { AfterItem, allDone, Steps } from './AfterItem';
 import { useCalls } from './calls';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
 import { Under, useLessonFrame, useLessonParts } from './look';
 import {
+  isMarkedDone,
   isMarkedSingle,
   isSingle,
   requiredItems,
@@ -97,6 +99,13 @@ const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JS
   </Title>
 );
 
+/** What the course asks, on the page of a lesson that is done, once the course is. */
+function Survey({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+  const isCourseDone = allDone(outline) || isMarkedDone(outline);
+  const isDone = isCourseDone && (isSingle(outline) || place.item.state === 'completed');
+  return <SurveyCard courseId={outline.courseId} isDone={isDone} />;
+}
+
 interface OpenItemProps extends StageProps {
   about: string | null;
   openFailed: boolean;
@@ -135,6 +144,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
+      after={<Survey outline={outline} place={place} />}
     >
       {player}
     </Frame>
@@ -162,6 +172,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
+      <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>

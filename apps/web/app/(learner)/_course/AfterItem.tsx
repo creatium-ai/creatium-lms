@@ -18,7 +18,8 @@ interface AfterItemProps {
   certificate?: CertificateView;
 }
 
-const allDone = (outline: MyOutline): boolean => {
+/** Every required item, also one that was added after the course was completed. */
+export const allDone = (outline: MyOutline): boolean => {
   const items = requiredItems(outline);
   return items.length > 0 && outline.state === 'completed' && doneIn(items) === items.length;
 };
