@@ -47,6 +47,7 @@ export interface Things {
   rule: string;
   path: string;
   assignment: string;
+  certificate: string;
   libraryItem: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
@@ -142,6 +143,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
+    certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
