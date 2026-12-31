@@ -13,6 +13,11 @@ export interface InvitedPerson {
   /** Given when the account is made. Without it the sign-in server asks at the first sign-in. */
   name?: { firstName: string; lastName: string };
   /**
+   * What the LMS calls them already. The sign-in server still asks, with this filled in: an account
+   * can be used in several companies, so its name is for its owner to say.
+   */
+  knownAs?: { firstName: string; lastName: string };
+  /**
    * They typed a code from this mailbox a moment ago, and nobody in the LMS has the address. Never
    * set for an invite: its link can be passed on.
    */
