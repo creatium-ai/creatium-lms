@@ -70,6 +70,20 @@ describe('lessons that open in order', () => {
     expect(nextItemOf(toCourse(finished, null))).toBeUndefined();
   });
 
+  it('offers an optional lesson in its place when a later required one needs it', () => {
+    // The one between them can close it for good.
+    const opensAfter = { id: ITEMS.objections, title: 'Test', condition: 'you pass "Test"' };
+    const data = changed(outline(), (item) => ({
+      ...item,
+      ...(item.id === ITEMS.objections && { optional: true }),
+      ...(item.id === ITEMS.game && { opensAfter }),
+    }));
+    const next = (from: typeof data) => [openNext(from)?.id, nextItemOf(toCourse(from, null))?.id];
+    expect(next(data)).toEqual([ITEMS.objections, ITEMS.objections]);
+    const free = changed(data, (item) => ({ ...item, opensAfter: undefined }));
+    expect(next(free)).toEqual([ITEMS.pricing, ITEMS.pricing]);
+  });
+
   it('offers a failed test again while a required lesson waits for its pass', () => {
     const { welcome, objections, pricing, game } = ITEMS;
     const after = (...alternatives: string[]) => ({

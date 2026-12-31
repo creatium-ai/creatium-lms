@@ -207,11 +207,17 @@ export function nextItemOf({
   const items = modules
     .filter((module) => module.opensAfter === null)
     .flatMap((module) => module.items);
-  const toDo = items.filter(
-    (item) => !item.optional && !item.done && item.opensAfter === undefined,
-  );
-  return toDo.find((item) => item.started) ?? toDo[0] ?? openFirst(items);
+  const steps = items.map((item) => {
+    const { id, optional, started, done, opensAfter } = item;
+    const waitsFor = opensAfter === undefined ? undefined : (item.waitsFor ?? []);
+    return { id, optional, started, done, waitsFor, item };
+  });
+  return openFirst(steps)?.item;
 }
+
+/** Any lesson was opened, also an optional one, which does not count for how far the course is. */
+export const isBegun = ({ modules }: Pick<Course, 'modules'>): boolean =>
+  modules.some(({ items }) => items.some(({ started, done }) => started || done));
 
 const longDate = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',

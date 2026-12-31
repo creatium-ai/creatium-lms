@@ -4,7 +4,7 @@ import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import { lessonsText } from '../../_learning/lessons-text';
-import { nextItemOf, progressOf, type Course } from '../../_learning/model';
+import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import { Cover } from './Cover';
 import styles from './course.module.css';
@@ -86,11 +86,10 @@ function Go({ course }: { course: Course }): JSX.Element | null {
   if (next === undefined) {
     return null;
   }
-  const isNew = progressOf(course).done === 0 && !next.started;
   return (
     <div className={styles.go}>
       <ShellLink className={ui.button} data-solid href={next.href}>
-        {isNew ? 'Start' : 'Continue'}
+        {isBegun(course) ? 'Continue' : 'Start'}
       </ShellLink>
       <span className={styles.wide}>Next: {next.title}</span>
     </div>

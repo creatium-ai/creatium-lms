@@ -10,7 +10,13 @@ import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
 import { lessonsText } from '../../_learning/lessons-text';
-import { longDay, nextItemOf, progressOf, type Course as CourseData } from '../../_learning/model';
+import {
+  longDay,
+  isBegun,
+  nextItemOf,
+  progressOf,
+  type Course as CourseData,
+} from '../../_learning/model';
 import { Course as PaperCourse } from '../paper/Course';
 import { RequiredLessonsLeft } from '../paper/CourseAbout';
 import { Cover } from '../paper/Cover';
@@ -72,7 +78,6 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
     return <PaperCourse course={course} />;
   }
   const next = nextItemOf(course);
-  const started = progressOf(course).done > 0 || next?.started;
   return (
     <div className={styles.course}>
       <Back {...back} />
@@ -82,7 +87,7 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
         <Progress course={course} />
         {next && (
           <ShellLink className={styles.go} href={next.href}>
-            {started ? 'Continue' : 'Start'}
+            {isBegun(course) ? 'Continue' : 'Start'}
           </ShellLink>
         )}
       </section>

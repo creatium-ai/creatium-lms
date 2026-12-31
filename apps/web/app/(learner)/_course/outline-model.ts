@@ -142,7 +142,6 @@ export function withAttemptAt(
 
 /** Where to send someone who came to a locked lesson: the first still to do that opens. */
 export const openNext = (outline: MyOutline): MyItem | undefined =>
-  requiredItems(outline).find((item) => item.state !== 'completed' && !item.opensAfter) ??
   openFirst(itemsOf(outline).map(toStep))?.item;
 
 const toStep = (item: MyItem) => ({
