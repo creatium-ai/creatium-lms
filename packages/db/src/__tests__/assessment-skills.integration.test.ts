@@ -3,10 +3,13 @@ import { afterAll, assert, beforeAll, expect, it } from 'vitest';
 import { copyCourse } from '../courses/copy/index.js';
 import { deleteCourse } from '../courses/delete.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../courses/modules/index.js';
+import { deleteOldItems, listRemovedItems } from '../courses/modules/removed.js';
+import { restoreItem } from '../courses/modules/restore.js';
+import { timeText } from '../courses/raw.js';
 import { restoreCourse } from '../courses/restore.js';
 import { addScormPackage } from '../courses/scorm/index.js';
 import { addLibraryItem, setLibraryItemArchived, updateLibraryItem } from '../library/index.js';
-import { assessmentSkills, skills } from '../schema.js';
+import { assessmentSkills, courseItems, skills } from '../schema.js';
 import { listSkills } from '../skills.js';
 import { LINK_CONTENT, seedCourse, unnamed } from './course-seeds.js';
 import { seedLtiTool } from './lti-seeds.js';
@@ -167,4 +170,83 @@ it('removes links when a skill goes away', async () => {
   await save(courseId, [quiz([skill])]);
   await t.db.delete(skills).where(eq(skills.id, skill));
   expect((await first(courseId))?.skillIds).toEqual([]);
+});
+
+it('keeps the same skill selection when a hidden assessment is restored', async () => {
+  const skill = await seedSkill(t.db, org);
+  const replacement = await seedSkill(t.db, org);
+  const courseId = await draft();
+  expect((await save(courseId, [quiz([skill])])).status).toBe('saved');
+  const original = await first(courseId);
+  assert(original);
+  const links = () =>
+    t.db.select().from(assessmentSkills).where(eq(assessmentSkills.courseItemId, original.id));
+  const selection = await links();
+  expect(selection).toMatchObject([{ skillId: skill }]);
+  expect(await count(skill)).toBe(1);
+
+  expect((await save(courseId, [], 1)).status).toBe('saved');
+  expect(await first(courseId)).toBeUndefined();
+  expect(await count(skill)).toBe(0);
+  expect(await links()).toEqual(selection);
+  const removed = await listRemovedItems(t.db, { organisationId: org, courseId, limit: 1 });
+  expect(removed?.items).toMatchObject([{ id: original.id }]);
+  const removal = removed?.items[0]?.removal;
+  assert(removal);
+  const restored = await restoreItem(t.db, unnamed(org), {
+    courseId,
+    itemId: original.id,
+    removal,
+  });
+  assert(restored.status === 'restored');
+  expect(await first(courseId)).toMatchObject({ id: original.id, skillIds: [skill] });
+  expect(await links()).toEqual(selection);
+  expect(await count(skill)).toBe(1);
+
+  const edited = { ...quiz([replacement]), id: original.id };
+  expect((await save(courseId, [edited], restored.course.revision)).status).toBe('saved');
+  expect(await count(skill)).toBe(0);
+  expect(await count(replacement)).toBe(1);
+  expect(await links()).toMatchObject([{ skillId: replacement }]);
+});
+
+it('purges an expired unused assessment and only its skill link', async () => {
+  const skill = await seedSkill(t.db, org);
+  const courseId = await draft();
+  const sibling = await draft();
+  expect((await save(courseId, [quiz([skill])])).status).toBe('saved');
+  expect((await save(sibling, [quiz([skill])])).status).toBe('saved');
+  const original = await first(courseId);
+  const active = await first(sibling);
+  assert(original && active);
+  expect(await count(skill)).toBe(2);
+
+  expect((await save(courseId, [], 1)).status).toBe('saved');
+  expect(await count(skill)).toBe(1);
+  const links = () =>
+    t.db.select().from(assessmentSkills).where(eq(assessmentSkills.skillId, skill));
+  expect(await links()).toHaveLength(2);
+  const [expired] = await t.db
+    .update(courseItems)
+    .set({ removedAt: sql`now() - interval '31 days'` })
+    .where(eq(courseItems.id, original.id))
+    .returning({ removal: timeText(sql`${courseItems.removedAt}`) });
+  const list = await listRemovedItems(t.db, { organisationId: org, courseId, limit: 1 });
+  expect(list?.items).toEqual([]);
+  const refused = await restoreItem(t.db, unnamed(org), {
+    courseId,
+    itemId: original.id,
+    removal: expired.removal,
+  });
+  expect(refused.status).toBe('item_not_found');
+
+  expect(
+    await deleteOldItems(t.db, (_item, error) => {
+      throw error;
+    }),
+  ).toBe(1);
+  expect(await t.db.$count(courseItems, eq(courseItems.id, original.id))).toBe(0);
+  expect(await links()).toMatchObject([{ courseItemId: active.id }]);
+  expect(await first(sibling)).toMatchObject({ id: active.id, skillIds: [skill] });
+  expect(await count(skill)).toBe(1);
 });

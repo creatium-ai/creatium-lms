@@ -24,7 +24,7 @@ export type PublishResult =
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
 
 /** Whether the course is made of something else than what was seen. Not known: no. */
-const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
   seen !== undefined && seen !== modulesRevision;
 
 /** What a course of one part answers without a change: it is another than was seen, or so already. */

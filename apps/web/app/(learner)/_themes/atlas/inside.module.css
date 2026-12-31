@@ -46,8 +46,8 @@
     background: linear-gradient(transparent, var(--paper) 28px);
   }
 
-  /* Under a player the way on is part of the page, so there is nothing to fade. */
-  .frame > main:has(iframe, video, [data-film]) [data-in-reach]::before {
+  /* Under a player or above questions the way on is part of the page: nothing to fade. */
+  .frame > main:has(iframe, video, [data-film], [data-survey]) [data-in-reach]::before {
     content: none;
   }
 

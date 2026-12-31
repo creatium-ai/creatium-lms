@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { seedInModules } from '../../__tests__/course-item-seeds.js';
+import { expireRemovedLessons, seedInModules } from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { DAYS_AGO, FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
@@ -300,10 +300,17 @@ describe('the clean-up', () => {
     const link = { title: 'Link', description: null, content: LINK_CONTENT };
     expect(await save(courseId, [link])).toMatchObject({ status: 'saved' });
     const hidden = (await itemsOf(courseId)).find(({ id }) => id === items[0]);
-    expect(hidden).toMatchObject({ kind: 'file', fileId: null, removedAt: expect.any(Date) });
+    expect(hidden).toMatchObject({ kind: 'file', fileId, removedAt: expect.any(Date) });
     expect(await swept(fileId)).toEqual([]);
     expect(await save(second, [link], 1)).toMatchObject({ status: 'saved' });
-    // The day starts now, however old the file is.
+    expect(await swept(fileId)).toEqual([]);
+    expect(await expireRemovedLessons(t.db, courseId, second)).toEqual({ deleted: 1, released: 1 });
+    expect((await itemsOf(courseId)).find(({ id }) => id === items[0])).toMatchObject({
+      kind: 'file',
+      fileId: null,
+      removedAt: expect.any(Date),
+    });
+    // The day starts after release, however old the file is.
     expect(await swept(fileId)).toEqual([]);
     await aDayLater(fileId);
     expect(await swept(fileId)).toEqual([fileId]);
@@ -334,6 +341,10 @@ describe('the clean-up', () => {
         const courseId = await seedCourse(t.db, org, EMPTY);
         expect(await save(courseId, [lesson(fileId)])).toMatchObject({ status: 'saved' });
         expect(await save(courseId, [link], 1)).toMatchObject({ status: 'saved' });
+        expect((await itemsOf(courseId)).find(({ removedAt }) => removedAt)).toMatchObject({
+          fileId,
+        });
+        expect(await expireRemovedLessons(t.db, courseId)).toEqual({ deleted: 1, released: 0 });
       } else {
         const { id } = (await addLibraryItem(t.db, unnamed(org), {
           ...lesson(fileId),

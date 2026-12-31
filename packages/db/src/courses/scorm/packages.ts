@@ -24,6 +24,7 @@ export interface NewScormPackage {
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
   packageSeen?: PackageSeen['packageSeen'];
+  revisionSeen?: number;
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   scormVersion: ScormVersionName;

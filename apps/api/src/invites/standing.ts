@@ -4,8 +4,8 @@ import { secondStepFor } from './accounts.js';
 import { type LinkSecret } from './link.js';
 import { type ToSend } from './send.js';
 
-/** What a mail says of someone's roles. */
-type Standing = Pick<ToSend, 'roles' | 'secondStep'>;
+/** What is known of someone who waits: their roles, which a mail goes by, and their name. */
+type Standing = Pick<ToSend, 'roles' | 'secondStep' | 'displayName'>;
 
 const standingOf = (roles: readonly string[]): Standing => ({
   roles,
@@ -15,7 +15,11 @@ const standingOf = (roles: readonly string[]): Standing => ({
 /** By the roles the person holds now, read the way the routes behind the link read them. */
 export async function standingNow(db: Database, secret: LinkSecret, now: Date): Promise<Standing> {
   const held = await findOpenInvite(db, secret.hash, now);
-  return standingOf(held?.roles.map(({ role }) => role) ?? []);
+  const name = held?.displayName;
+  return {
+    ...standingOf(held?.roles.map(({ role }) => role) ?? []),
+    ...(name && { displayName: name }),
+  };
 }
 
 export interface Batch {

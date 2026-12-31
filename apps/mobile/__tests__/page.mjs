@@ -7,7 +7,7 @@ import * as placement from '../src/switch.ts';
 import * as verify from '../src/verify.ts';
 import { load } from './render.mjs';
 
-function hooks() {
+export function hooks() {
   const slots = [];
   let index;
   function useState(initial) {
@@ -26,19 +26,23 @@ function hooks() {
     }
   }
   const useRef = (current) => useState({ current })[0];
-  return { useState, useRef, useEffect, reset: () => (index = 0) };
+  return { useState, useRef, useEffect, useLayoutEffect: useEffect, reset: () => (index = 0) };
 }
 
 export function mountPage(site, props) {
   const react = hooks();
   const modules = {
     react,
-    'react-native': { Dimensions: { get: () => ({ width: 390 }) } },
+    'react-native': {
+      BackHandler: { addEventListener: () => ({ remove() {} }) },
+      Dimensions: { get: () => ({ width: 390 }) },
+    },
     './company': company,
     './navigation': navigation,
     './switch': placement,
     './verify': verify,
   };
+  modules['./useAlerts'] = load('useAlerts.ts', modules);
   modules['./useRecovery'] = load('useRecovery.ts', modules);
   const { usePage } = load('usePage.ts', modules);
   return function render(offline = false) {

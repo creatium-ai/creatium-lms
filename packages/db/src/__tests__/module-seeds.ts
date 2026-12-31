@@ -1,4 +1,5 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -75,6 +76,16 @@ export async function seedModule(
     .values({ ...course, position, title })
     .returning();
   return { id: row.id, organisationId: row.organisationId, courseId: row.courseId };
+}
+
+/** Which removal of the item it is, as the list of removed items says it. */
+export async function removalOf(db: Database, itemId: string): Promise<string> {
+  const { id, removedAt } = courseItems;
+  const [row] = await db
+    .select({ removal: timeText(sql`${removedAt}`) })
+    .from(courseItems)
+    .where(eq(id, itemId));
+  return row?.removal ?? 'none';
 }
 
 /** An item at the given place of a module: a link, unless the values say otherwise. */

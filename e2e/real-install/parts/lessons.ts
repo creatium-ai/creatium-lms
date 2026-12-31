@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { LearnerPage } from '../../pages/learner-page';
 import { secondsUntilCompleted } from './completed-soon';
 import { inLesson } from './packages';
 import { playing } from './pictures';
@@ -16,7 +17,7 @@ export const showFinished = (page: Page): Promise<void> =>
 
 /** One course on My courses: the active one at the top, or a line of the list. */
 export const courseOn = (page: Page, title: string): Locator =>
-  page.locator('[data-course]').filter({ hasText: title });
+  new LearnerPage(page).row(title).filter({ visible: true });
 
 export async function openFromMyCourses(page: Page, title: string): Promise<void> {
   await page.goto('/courses');
@@ -75,9 +76,9 @@ export async function upToDateAfter(page: Page, act: () => Promise<unknown>): Pr
 /** Takes the last step, then looks at the page as it is, and once more from the server. */
 export async function finishBy(page: Page, lastStep: () => Promise<void>): Promise<void> {
   await upToDateAfter(page, lastStep);
-  await expect(page.getByText('Course completed')).toBeVisible();
+  await expect(new LearnerPage(page).completed).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Course completed')).toBeVisible();
+  await expect(new LearnerPage(page).completed).toBeVisible();
 }
 
 /**
@@ -92,7 +93,7 @@ export async function finishUntouched(page: Page, lastStep: () => Promise<void>)
     document.addEventListener('visibilitychange', cameBack);
   });
   await finishBy(page, async () => {
-    const seconds = await secondsUntilCompleted(page, lastStep);
+    const seconds = await secondsUntilCompleted(page, new LearnerPage(page).completed, lastStep);
     console.info(
       `The course page showed the completed cmi5 lesson ${seconds} s after it was saved`,
     );

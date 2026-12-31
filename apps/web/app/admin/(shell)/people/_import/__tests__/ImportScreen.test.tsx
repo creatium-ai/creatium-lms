@@ -199,6 +199,20 @@ describe('what the check found', () => {
     expect(screen.getByText(C.GUESSED_LETTERS)).toBeTruthy();
   });
 
+  it('names the own fields that have a column, apart from the columns that are not used', async () => {
+    await checked({ ...aCheck({ ignoredColumns: ['phone'] }), ownColumns: ['Site', 'Hours'] });
+    expect(screen.getByText('These columns fill your own fields: Site, Hours.')).toBeTruthy();
+    expect(screen.getByText('This column is not used: phone.')).toBeTruthy();
+  });
+
+  it('says it of one own field, and nothing of own fields for a file without any', async () => {
+    await checked({ ...aCheck(), ownColumns: ['Site'] });
+    expect(screen.getByText('This column fills one of your own fields: Site.')).toBeTruthy();
+    cleanup();
+    await checked(aCheck());
+    expect(screen.queryByText(/own field/)).toBeNull();
+  });
+
   it('offers no import when nobody is new', async () => {
     await checked(aCheck({ rows: [HERE] }));
     expect(screen.queryByRole('button', { name: /^Import/ })).toBeNull();
