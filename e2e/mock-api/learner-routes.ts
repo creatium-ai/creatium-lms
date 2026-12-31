@@ -13,6 +13,7 @@ import {
 } from './connections.ts';
 import {
   confirmCompletion,
+  NOT_FOUND,
   launchCourse,
   listCourses,
   NOT_VALID,
@@ -43,6 +44,7 @@ import {
   saveOwnPassword,
   turnOffOwnTwoStep,
 } from './own-sign-in.ts';
+import { answerCertificateFile, award, isAwarded } from './certificates.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -162,6 +164,13 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/lesson-search$/,
     name: 'lessonSearch',
     run: (c) => searchLessons(c.session, c.url),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/courses/${ANY}/certificate$`),
+    name: 'certificate',
+    run: ({ id, session }) =>
+      isAwarded(id) ? { ok: true, body: award(session.displayName) } : NOT_FOUND,
   },
   {
     method: 'GET',
@@ -435,6 +444,7 @@ const answerFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolea
 // Each knows its own addresses, and is false for any other.
 const CONTENT = [
   answerCalendar,
+  answerCertificateFile,
   answerUploaded,
   answerFile,
   answerPackage,

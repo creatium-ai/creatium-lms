@@ -59,6 +59,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['removed_at', 'Removed'],
     ],
   },
+  certificates: {
+    title: 'Certificates',
+    columns: [
+      COURSE,
+      ['recipient', 'Name on it'],
+      ['completed_on', 'Completed'],
+      ['expires_on', 'Valid until'],
+      ['withdrawn_at', 'Withdrawn'],
+    ],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],

@@ -22,6 +22,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/own-packages.ts haveAllPackages',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts lastModule',
+    'courses/modules/restore.ts putBack',
+    'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/room.ts roomIn',
     'courses/modules/write.ts divide',
@@ -50,6 +53,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
+  ],
+  'it looks for the course first, with the condition': [
+    'courses/modules/removed.ts listRemovedItems',
   ],
   'the destination is held and checked by holdForItems before writing an attachment': [
     'library/attach-package.ts attachEntries',
@@ -95,7 +101,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
-    'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
     // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.
     'videos/watchable.ts FILE_OF_ATTEMPT',
@@ -147,11 +152,15 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // The expiry job also handles a lesson whose course was deleted after removal.
+    'courses/modules/removed.ts cleanOne',
+    'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
+    'lesson-pages/gone.ts pagesAreGone',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',

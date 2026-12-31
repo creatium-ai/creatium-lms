@@ -1,0 +1,40 @@
+name: Desktop app
+# The unit tests run with every other package. These open the real app in hidden windows.
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/web/public/entry/**'
+      - 'packages/contracts/desktop*.mjs'
+      - '.github/workflows/desktop-windows.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/web/public/entry/**'
+      - 'packages/contracts/desktop*.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop-app:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm --filter @open-lms/desktop install --frozen-lockfile --ignore-scripts
+      # Install scripts stay off, so Electron's own download is started by name.
+      - name: Download Electron
+        run: node node_modules/electron/install.js
+        working-directory: apps/desktop
+      - run: pnpm --filter @open-lms/desktop test:desktop

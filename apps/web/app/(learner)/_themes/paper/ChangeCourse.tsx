@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type JSX,
+  type RefObject,
+} from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { CourseCard } from '../../_home/model';
 import { MY_COURSES_PATH } from '../../_ui/routes';
 import styles from './change-course.module.css';
 import { Cover } from './Cover';
 import { courseWords } from './home-words';
+import { placeList } from './list-room';
 
 interface ChangeCourseProps {
   courses: readonly CourseCard[];
@@ -40,6 +50,25 @@ function useClosing(root: RefObject<HTMLElement | null>, isOpen: boolean, close:
       document.removeEventListener('keydown', onKey);
     };
   }, [root, isOpen, close]);
+}
+
+/** Placed before it is painted, so it never jumps, and again when the window changes. */
+function usePlace(isOpen: boolean): RefObject<HTMLDivElement | null> {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const place = (): void => {
+      if (list.current !== null) {
+        placeList(list.current);
+      }
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [isOpen]);
+  return list;
 }
 
 function Choice(props: { course: CourseCard; isActive: boolean; onPick: () => void }): JSX.Element {
@@ -98,6 +127,7 @@ export function ChangeCourse({
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
   const id = useId();
+  const list = usePlace(isOpen);
   useClosing(root, isOpen, close);
   const pick = (courseId: string): void => {
     close();
@@ -120,7 +150,7 @@ export function ChangeCourse({
         </svg>
       </button>
       {isOpen ? <div className={styles.scrim} aria-hidden="true" onClick={close} /> : null}
-      <div id={id} className={styles.menu} hidden={!isOpen}>
+      <div ref={list} id={id} className={styles.menu} hidden={!isOpen}>
         {isOpen ? <Choices {...{ courses, hasMore, activeId }} onPick={pick} /> : null}
       </div>
     </div>

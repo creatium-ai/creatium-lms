@@ -15,6 +15,7 @@ export {
   seedModule,
   toolItem,
   VIDEO_ITEM,
+  removalOf,
 } from './__tests__/module-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
 export { DAYS_AGO, FILE_ITEM, seedLessonFile } from './__tests__/file-seeds.js';

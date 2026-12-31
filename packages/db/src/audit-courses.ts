@@ -13,7 +13,10 @@ import {
   fileCounts,
   type LearnersExported,
   learnersExported,
+  type PictureOrdered,
+  pictureOrdered,
 } from './audit-course-files.js';
+import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
@@ -64,7 +67,8 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog'] as const;
+// A certificate policy is on its own row, outside the editable course columns.
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates'] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
 export type SurveyField = (typeof SURVEY_FIELDS)[number];
@@ -94,13 +98,6 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
   previousCategory: categoryName(given.previousCategory),
   courses: countOf(given.courses),
-});
-
-const ORDERED_BY = ['button', 'new_course'] as const;
-/** What asked for a made picture: a person's press, or the company's switch for new courses. */
-type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
-const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
-  asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
 });
 
 const KEEPERS = ['rule', 'path'] as const;
@@ -153,6 +150,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.item_restored': ItemRestored;
   'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
@@ -181,6 +179,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.item_restored': itemRestored,
   'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
@@ -209,6 +208,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.item_restored': 'course',
   'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',

@@ -13,6 +13,7 @@ import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { ItemView } from '../../_course/ItemView';
+import { STAGE_NOTE } from '../../_course/package-copy';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
 import { AT_CREATIUM, NOTHING_SAVED, OTHER_SITE } from '../words';
@@ -195,6 +196,24 @@ describe('a SCORM package in the preview', () => {
     await pass(CLOSING);
     expect(screen.getByText(CLOSED)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/may not have been saved/);
+  });
+
+  it('still speaks of nothing that is saved once full screen was refused', async ({
+    onTestFinished,
+  }) => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenEnabled');
+    });
+    await show();
+    await press(START);
+    await says({ event: 'ready' });
+    frame()!.requestFullscreen = () => Promise.reject(new Error());
+    await press('Full screen');
+    await says({ event: 'finished' });
+
+    const refused = STAGE_NOTE.fullscreen.replace('course', 'lesson');
+    expect(screen.getByText(`${FINISHED} ${refused}`)).toBeTruthy();
   });
 
   it('says when the package keeps more than learners could save', async () => {

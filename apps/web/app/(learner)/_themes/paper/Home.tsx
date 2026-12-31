@@ -7,7 +7,6 @@ import { HomeCoach } from './HomeCoach';
 import { HomeCourse } from './HomeCourse';
 import { HomeFrame } from './HomeFrame';
 import { HomeModules } from './HomeModules';
-import { HomeOthers } from './HomeOthers';
 import { HomeSkills } from './HomeSkills';
 import { NoCourses } from './NoCourses';
 
@@ -51,7 +50,6 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
     <>
       <h1 className={styles.hidden}>Home</h1>
       <Main home={home} />
-      <HomeOthers home={home} />
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}
     </>
   );

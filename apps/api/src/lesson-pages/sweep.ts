@@ -1,5 +1,5 @@
 import { type Database, sweepPages } from '@open-lms/db';
-import { sweepDeletedCourses } from '../deleted-courses.js';
+import { sweepDeletedCourses, sweepRemovedLessons } from '../deleted-courses.js';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { jobSchedule } from '../jobs/track.js';
@@ -25,11 +25,12 @@ export async function sweepLessonPages(db: Database, log: Log) {
  */
 export function startPageSweep(db: Database, log: Log): () => void {
   const work = async () => {
+    const lessons = await sweepRemovedLessons(db, log);
     const courses = await sweepDeletedCourses(db, log);
     const pages = await sweepLessonPages(db, log);
     return {
-      succeeded: courses.succeeded + pages.succeeded,
-      failed: courses.failed + pages.failed,
+      succeeded: lessons.succeeded + courses.succeeded + pages.succeeded,
+      failed: lessons.failed + courses.failed + pages.failed,
     };
   };
   return jobSchedule({ db, name: 'lesson-pages', log, everyMs: EVERY_MS, work });

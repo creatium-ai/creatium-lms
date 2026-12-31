@@ -68,6 +68,28 @@ span {
   background: var(--status-error-fg);
   border: 1.5px solid var(--paper-50);
 }
+/* The page can take a few seconds. Only a moving line says the app still works. */
+hr {
+  width: 160px;
+  height: 3px;
+  margin-top: var(--space-xs);
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--surface-action) 0 0) -64px 0 / 64px 100% no-repeat
+    var(--border-default);
+  animation: waiting 1.4s ease-in-out infinite;
+}
+@keyframes waiting {
+  to {
+    background-position-x: 160px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  hr {
+    background-position-x: 48px;
+    animation: none;
+  }
+}
 @media (max-width: 560px) {
   :is(#switch, #company) span,
   :is(#switch, #company) svg {

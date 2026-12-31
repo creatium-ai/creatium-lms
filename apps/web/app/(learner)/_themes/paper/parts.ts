@@ -18,6 +18,7 @@ import * as doubt from '../_shared/NameDoubt';
 import * as name from '../_shared/NameForm';
 import * as notice from '../_shared/Notice';
 import * as noticeLoading from '../_shared/NoticeLoading';
+import * as notificationsLoading from '../_shared/NotificationsLoading';
 import * as pieces from '../_shared/pieces';
 import { LOOK } from './look';
 
@@ -40,6 +41,7 @@ export const NameDoubt = withLook(LOOK, doubt.NameDoubt);
 export const NameForm = withLook(LOOK, name.NameForm);
 export const Notice = withLook(LOOK, notice.Notice);
 export const NoticeLoading = withLook(LOOK, noticeLoading.NoticeLoading);
+export const NotificationsLoading = withLook(LOOK, notificationsLoading.NotificationsLoading);
 export const ItemRow = withLook(LOOK, pieces.ItemRow);
 export const LessonShape = withLook(LOOK, lesson.LessonShape);
 export const Line = withLook(LOOK, pieces.Line);

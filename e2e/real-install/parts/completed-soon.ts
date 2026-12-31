@@ -1,4 +1,4 @@
-import type { Page, Response } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 
 const SOON_MS = 15_000;
 
@@ -18,6 +18,7 @@ const savesCompleted = (response: Response): boolean => {
  */
 export async function secondsUntilCompleted(
   page: Page,
+  completed: Locator,
   lastStep: () => Promise<void>,
 ): Promise<string> {
   const shown = page.waitForResponse(savesCompleted).then(async (saved) => {
@@ -25,7 +26,7 @@ export async function secondsUntilCompleted(
     if (!saved.ok()) {
       throw new Error(`the server refused "completed": ${saved.status()}`);
     }
-    await page.getByText('Course completed').waitFor({ timeout: SOON_MS });
+    await completed.waitFor({ timeout: SOON_MS });
     return performance.now() - savedAt;
   });
   const [took] = await Promise.all([shown, lastStep()]);

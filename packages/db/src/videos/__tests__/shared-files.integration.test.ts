@@ -1,13 +1,18 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
+import {
+  expireRemovedLessons,
+  seedInModules,
+  type InModules,
+} from '../../__tests__/course-item-seeds.js';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { LINK_ITEM, removalOf } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { fileItem, READY, seedCaptions, seedVideo } from '../../__tests__/video-seeds.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { copyCourse } from '../../courses/copy/index.js';
 import { launchItem } from '../../courses/items/launch.js';
-import { findCourseModules, saveCourseModules } from '../../courses/modules/index.js';
+import { findCourseModules, restoreItem, saveCourseModules } from '../../courses/modules/index.js';
 import * as schema from '../../schema.js';
 import { claimVideoGarbage } from '../sweep.js';
 
@@ -62,6 +67,11 @@ describe('the sweep and a file that courses and items share', () => {
 
     await emptied(alone);
     await emptied(beside);
+    expect(await swept()).not.toContain(byItem.id);
+    expect(await expireRemovedLessons(t.db, alone.courseId, beside.courseId)).toEqual({
+      deleted: 2,
+      released: 0,
+    });
     expect(await swept()).toEqual(expect.arrayContaining([byItem.id]));
     const address = { videoId: null, contentUrl: 'https://example.test/v.mp4' };
     expect(await swept()).not.toContain(byBoth.id);
@@ -71,16 +81,62 @@ describe('the sweep and a file that courses and items share', () => {
     expect(last).not.toContain(byCourse.id);
   });
 
-  it('takes the file of an item that people started and that was taken out', async () => {
+  it('lets a learner reopen a restored video and releases its file after a later removal expires', async () => {
     const file = await ready();
-    const who = await seedInModules(t.db, org, [fileItem(file.id)]);
-    const [itemId] = who.items;
-    expect((await launchItem(t.db, { ...who, itemId })).status).toBe('launched');
-    await emptied(who);
-    const [hidden] = await t.db.select().from(courseItems).where(eq(courseItems.id, itemId));
-    expect(hidden).toMatchObject({ moduleId: null, videoId: null, contentUrl: null });
-    expect(hidden.removedAt).toBeInstanceOf(Date);
+    const who = await seedInModules(t.db, org, [fileItem(file.id), LINK_ITEM]);
+    const [itemId, otherId] = who.items;
+    const { courseId } = who;
+    const actor = unnamed(org);
+    const launch = () => launchItem(t.db, { ...who, itemId });
+    const read = async () =>
+      (await t.db.select().from(courseItems).where(eq(courseItems.id, itemId)))[0];
+    const remove = async () => {
+      const { revision } = (await findCourseModules(t.db, org, courseId))!;
+      const saved = await saveCourseModules(t.db, actor, {
+        courseId,
+        revision,
+        wasPublished: true,
+        modules: [
+          {
+            id: who.module.id,
+            title: 'Videos',
+            items: [{ id: otherId, title: 'Link', description: null }],
+          },
+        ],
+      });
+      expect(saved.status).toBe('saved');
+    };
+
+    const first = await launch();
+    if (first.status !== 'launched') {
+      throw new Error('Could not start the video before removing it');
+    }
+    await remove();
+    expect(await read()).toMatchObject({
+      moduleId: null,
+      videoId: file.id,
+      removedAt: expect.any(Date),
+    });
+    expect(await swept()).not.toContain(file.id);
+    expect((await launch()).status).toBe('item_not_found');
+    const removal = await removalOf(t.db, itemId);
+    expect(
+      await restoreItem(t.db, actor, { courseId, itemId, removal, wasPublished: true }),
+    ).toMatchObject({ status: 'restored' });
+    expect(await launch()).toMatchObject({
+      status: 'launched',
+      item: { id: itemId, videoId: file.id },
+      attempt: { id: first.attempt.id },
+    });
+    await remove();
+    expect(await expireRemovedLessons(t.db, courseId)).toEqual({ deleted: 0, released: 1 });
+    expect(await read()).toMatchObject({
+      moduleId: null,
+      videoId: null,
+      removedAt: expect.any(Date),
+    });
     expect(await swept()).toEqual([file.id]);
+    expect(await t.db.$count(schema.attempts, eq(schema.attempts.id, first.attempt.id))).toBe(1);
   });
 
   it('leaves a file alone in its first minutes', async () => {
@@ -118,5 +174,10 @@ it('a copy of a course plays the same file in its own item', async () => {
   await emptied(who);
   expect(await swept()).toEqual([]);
   await emptied({ courseId: copyId });
+  expect(await swept()).not.toContain(file.id);
+  expect(await expireRemovedLessons(t.db, who.courseId, copyId)).toEqual({
+    deleted: 2,
+    released: 0,
+  });
   expect(await swept()).toEqual([file.id]);
 });

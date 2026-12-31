@@ -118,9 +118,11 @@ function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Eleme
         onPlay={() => void start.begin()}
       />
       <CoverNoteText note={note} unsaved={unsaved} />
-      {status === 'failed' ? (
-        <Notice tone="warning">The video could not start. Try again.</Notice>
-      ) : null}
+      <div role="status">
+        {status === 'failed' ? (
+          <Notice tone="warning">The video could not start. Try again.</Notice>
+        ) : null}
+      </div>
     </Stage>
   );
 }

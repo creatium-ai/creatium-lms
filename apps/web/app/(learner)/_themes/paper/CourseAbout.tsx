@@ -4,6 +4,7 @@ import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import { nextItemOf, progressOf, type Course } from '../../_learning/model';
+import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
@@ -73,6 +74,7 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
           stays completed.
         </p>
       )}
+      <EarnedCertificate courseId={course.id} />
     </div>
   );
 }
