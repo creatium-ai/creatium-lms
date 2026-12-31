@@ -41,18 +41,18 @@ export async function notificationReach(
   const [reach] = await rowsOf<NotificationReach>(
     db,
     sql`
-    select l.published,counts.recipients,counts."notOnCourse" from courses l
+    select c.published,counts.recipients,counts."notOnCourse" from courses c
     cross join lateral (
       select count(*)::int as recipients,count(*) filter (where not exists (
         select 1 from enrolments e where e.organisation_id=u.organisation_id and e.user_id=u.id
-          and e.course_id=l.id and e.removed_at is null and ${stillOpen()}
+          and e.course_id=c.id and e.removed_at is null and ${stillOpen()}
       ))::int as "notOnCourse"
       from users u cross join (select ${organisationId}::uuid as organisation_id,
         ${idOf(audience, 'team')}::uuid as team_id,
         ${idOf(audience, 'course')}::uuid as audience_course_id) n
       where u.organisation_id=n.organisation_id and ${active} and ${belongs(audience)}
     ) counts
-    where l.organisation_id=${organisationId} and l.id=${courseId} and ${notDeletedIn('l')}`,
+    where c.organisation_id=${organisationId} and c.id=${courseId} and ${notDeletedIn('c')}`,
   );
   return reach;
 }
