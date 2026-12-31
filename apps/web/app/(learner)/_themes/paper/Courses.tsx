@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
-import type { CourseRow } from '../../_courses/course-row';
 import type { CourseFilter } from '../../_courses/filter-rows';
 import { hasNoCourses } from '../../_courses/no-courses';
-import { dueOfRow, groupCourses, type PathDue } from '../../_courses/path-groups';
-import { useActiveCourse } from '../../_courses/use-active-course';
-import { useCoursePages } from '../../_courses/use-course-pages';
 import { useFoundLessons } from '../../_courses/use-found-lessons';
+import { useListed } from '../../_courses/use-listed';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { StaleLearnerState } from '../../_ui/StaleLearnerState';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
@@ -40,21 +37,12 @@ function useFocusPicked(root: Root, picked: string | null): void {
 function Listed(
   props: CoursesProps & { parts: ListParts; searchState: LessonSearchState },
 ): JSX.Element {
-  const { first, due, paths, next, asked = null, askedCourse, parts, searchState } = props;
-  const { pages, more } = useCoursePages(first);
+  const { paths, parts, searchState } = props;
   const root = useRef<HTMLDivElement>(null);
+  const listed = useListed({ ...props, root, bySoonest: parts.bySoonest });
+  const { pages, active, offered, lists, showMore, dueOf } = listed;
   useFocusAdded(root, pages);
-  const grouped = groupCourses([...pages.items, next, askedCourse], paths);
-  const active = useActiveCourse(first, { ...grouped, bySoonest: parts.bySoonest }, asked);
   useFocusPicked(root, active.pickedHere);
-  const showMore = (button: HTMLButtonElement): void => {
-    active.hold();
-    more(button);
-  };
-  const dueOf = (row: CourseRow): PathDue | undefined => {
-    const day = due?.[row.key];
-    return day === undefined ? dueOfRow(grouped.groups, row) : { at: day, overdue: false };
-  };
   return (
     <div ref={root} className={parts.styles.listed}>
       {paths === null ? (
@@ -63,7 +51,8 @@ function Listed(
         </p>
       ) : null}
       <AssignedCourses
-        {...grouped}
+        {...lists}
+        offered={offered}
         active={active.row}
         dueOf={dueOf}
         onMakeActive={active.pick}
@@ -71,8 +60,8 @@ function Listed(
         parts={parts}
         searchState={searchState}
         note={<ChoiceDoubt isUnsure={active.isUnsure} className={styles.doubt} />}
+        more={<MoreCourses pages={pages} more={showMore} />}
       />
-      <MoreCourses pages={pages} more={showMore} />
       <Shown pages={pages} />
     </div>
   );
@@ -108,7 +97,7 @@ function NonEmptyCourses({
 /** All the person's courses, or the welcome while there are none. */
 export function CourseScreen({ Empty = NoCourses, ...props }: CourseScreenProps): JSX.Element {
   const coach = useCoach();
-  if (hasNoCourses(props.first)) {
+  if (hasNoCourses(props.first, props.offers)) {
     return (
       <>
         <VisuallyHidden as="h1">{props.title}</VisuallyHidden>
