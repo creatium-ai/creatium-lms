@@ -32,6 +32,8 @@ no field has to be filled in.
 If another admin changed the same field while you had the page open, you see both, and nothing is saved
 until you decide.
 
+For many people at once, import a CSV file. A column with the name of a field fills it.
+
 ## Who sees what
 
 | Who                              | Sees                                            | Changes |
