@@ -1,8 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type LtiToolRow } from './tools.js';
 
-/** The fields that are sent whole, so a save from an older page would take a colleague's lines. */
-const SEEN_FIELDS = ['allowedFields', 'redirectUris', 'custom'] as const;
+/** The fields compared before a save from an older page. */
+const SEEN_FIELDS = [
+  'allowedFields',
+  'redirectUris',
+  'custom',
+  'loginUrl',
+  'targetLinkUri',
+  'deepLinkUrl',
+] as const;
 type SeenField = (typeof SEEN_FIELDS)[number];
 
 /** What an admin saw of a tool before changing it. */

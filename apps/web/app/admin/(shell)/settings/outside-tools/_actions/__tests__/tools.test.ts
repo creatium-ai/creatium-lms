@@ -218,6 +218,18 @@ describe('lines that someone else saved first', () => {
   const change = { custom: { level: 'two' }, was: { custom: {} } };
   const clash = no('conflict', { paths: ['custom'] });
 
+  it.each(['loginUrl', 'targetLinkUri', 'deepLinkUrl'])(
+    'refreshes the saved tool after a %s conflict',
+    async (field) => {
+      api.changeLtiTool.mockResolvedValue(no('conflict', { paths: [field] }));
+      api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ name: 'Theirs' })] }));
+      expect(await changeTool(TOOL_ID, { name: 'Mine' }, [])).toEqual({
+        kind: 'meanwhile',
+        now: aTool({ name: 'Theirs' }),
+      });
+    },
+  );
+
   it('gives the tool as it is now', async () => {
     api.changeLtiTool.mockResolvedValue(clash);
     api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ name: 'Theirs' })] }));
