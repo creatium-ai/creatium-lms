@@ -2,9 +2,7 @@
 
 import type { CourseSurvey } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { saveFeedbackAction } from './actions';
 import {
-  bodyOf,
   draftOf,
   edited,
   errorsOf,
@@ -17,12 +15,11 @@ import {
   type QuestionErrors,
 } from './draft';
 
-const NO_ANSWER = 'The LMS could not be reached, so this may not have been saved. Try again.';
-
-export type Saying = { kind: 'saved' } | { kind: 'refused'; reason: string } | null;
+import { useSurveySave, type Saying } from './useSurveySave';
 
 export interface Feedback {
   survey: CourseSurvey;
+  review?: CourseSurvey | null;
   draft: Draft;
   /** By question, once saving was tried. */
   errors: Readonly<Record<string, QuestionErrors>>;
@@ -35,6 +32,8 @@ export interface Feedback {
   remove: (key: string) => void;
   /** Resolves to the field to put right first, when there is one. */
   save: () => Promise<string | null>;
+  replace: () => Promise<string | null>;
+  readReview: () => Promise<void>;
 }
 
 const wrongIn = ({ enabled, questions }: Draft) =>
@@ -80,33 +79,42 @@ function useDraft(survey: CourseSurvey, saving: boolean) {
 
 /** What a course asks, as it is being changed. All of it is saved at once. */
 export function useFeedback(courseId: string, source: CourseSurvey): Feedback {
-  const [survey, setSurvey] = useState(source);
+  const {
+    survey,
+    review,
+    saving,
+    said,
+    save: send,
+    readReview: read,
+  } = useSurveySave(courseId, source);
   const [tried, setTried] = useState(false);
-  const [saving, setSaving] = useState(false);
   const { draft, setDraft, ...changes } = useDraft(source, saving);
-  const [said, setSaid] = useState<Saying>(null);
   const wrong = wrongIn(draft);
-  const isChanged = !isSame(draft, draftOf(survey));
-  const save = async (): Promise<string | null> => {
+  const accepted = (saved: CourseSurvey | null): void => {
+    if (saved) {
+      setDraft(draftOf(saved));
+      setTried(false);
+    }
+  };
+  const save = async (reviewed?: CourseSurvey): Promise<string | null> => {
     setTried(true);
     if (wrong[0] !== undefined) {
-      setSaid(null);
       return firstField(wrong[0]);
     }
-    setSaving(true);
-    setSaid(null);
-    const answer = await saveFeedbackAction(courseId, bodyOf(draft)).catch(() => null);
-    setSaving(false);
-    if (answer?.ok) {
-      setSurvey(answer.survey);
-      setDraft(draftOf(answer.survey));
-      setTried(false);
-      setSaid({ kind: 'saved' });
-    } else {
-      setSaid({ kind: 'refused', reason: answer?.reason ?? NO_ANSWER });
-    }
+    accepted(await send(draft, reviewed));
     return null;
   };
-  const errors = tried ? Object.fromEntries(wrong) : {};
-  return { survey, draft, errors, saving, isChanged, said, save, ...changes };
+  return {
+    survey,
+    review,
+    draft,
+    errors: tried ? Object.fromEntries(wrong) : {},
+    saving,
+    isChanged: !isSame(draft, draftOf(survey)),
+    said,
+    save: () => (review === undefined ? save() : Promise.resolve(null)),
+    replace: () => (review ? save(review) : Promise.resolve(null)),
+    readReview: async () => accepted(await read(draft)),
+    ...changes,
+  };
 }

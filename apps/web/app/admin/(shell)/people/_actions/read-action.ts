@@ -1,4 +1,4 @@
-import { PersonChangesBody, Role } from '@open-lms/contracts';
+import { PersonChangesBody, RemovePersonRoleQuery, Role } from '@open-lms/contracts';
 import { z } from 'zod';
 import type { PersonAction } from '../_person/rules';
 import type { ChangeResult } from './change';
@@ -14,7 +14,12 @@ export const Action = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('deactivate') }),
   z.strictObject({ kind: z.literal('reactivate') }),
   z.strictObject({ kind: z.literal('give_role'), role: Role }),
-  z.strictObject({ kind: z.literal('remove_role'), role: Role }),
+  z.strictObject({
+    kind: z.literal('remove_role'),
+    role: Role,
+    mode: z.enum(['current', 'reviewed']).default('current'),
+    ...RemovePersonRoleQuery.shape,
+  }),
 ]);
 
 const isField = (name: string): name is Field => (FIELDS as readonly string[]).includes(name);

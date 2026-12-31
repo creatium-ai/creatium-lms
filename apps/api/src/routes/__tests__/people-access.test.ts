@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, Person } from '@open-lms/contracts';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import { ErrorBody, PeoplePage, Person } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  seedUnit,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { type Principal } from '../../auth/principal.js';
 import {
   as,
@@ -366,4 +373,75 @@ describe('DELETE /people/:id/roles/:role', () => {
     expect((await remove(id, 'author', manager)).status).toBe(403);
     expect(await roleRows(t, id)).toHaveLength(1);
   });
+});
+
+it('requires a fresh review to remove a regranted manual role', async () => {
+  const id = await seedSignedIn(t, org);
+  const target = '/people/' + id;
+  const person = target + '?roleReview=true';
+  const role = target + '/roles/author';
+  const readGrant = async () => {
+    const answer = await as(t, admin).get(person);
+    expect(answer.status).toBe(200);
+    return Person.parse(answer.body).roles[0].manualGrant;
+  };
+
+  expect((await as(t, admin).put(role)).status).toBe(200);
+  const first = await readGrant();
+  expect(first).toEqual(expect.any(String));
+  const readOnly = await as(t, manager).get(person);
+  expect(readOnly.status).toBe(200);
+  expect(Person.parse(readOnly.body).roles).toEqual([{ role: 'author', sources: ['manual'] }]);
+  expect((await as(t, itAdmin).delete(role)).status).toBe(200);
+  expect((await as(t, itAdmin).put(role)).status).toBe(200);
+  const current = await readGrant();
+  expect(current).not.toBe(first);
+
+  const before = await auditAbout(t, id);
+  const stale = await as(t, admin).delete(role).query({ grant: first });
+  expect(stale.status).toBe(409);
+  expect(ErrorBody.parse(stale.body).error).toMatchObject({
+    code: 'conflict',
+    details: [{ path: 'query.grant' }],
+  });
+  expect(await roleRows(t, id)).toEqual([{ role: 'author', source: 'manual' }]);
+  expect(await auditAbout(t, id)).toHaveLength(before.length);
+  expect((await as(t, manager).delete(role).query({ grant: current })).status).toBe(403);
+  expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
+  expect((await as(t, admin).delete(role).query({ grant: current })).status).toBe(200);
+  expect(await roleRows(t, id)).toEqual([]);
+  expect(await auditAbout(t, id)).toHaveLength(before.length + 1);
+});
+
+it('limits review grants to the requested organization-wide role detail', async () => {
+  const id = await seedPerson(t.db, org, { displayName: 'Grant scope example' });
+  const unit = await seedUnit(t.db, org);
+  const [global, team] = await t.db
+    .insert(schema.roleAssignments)
+    .values([
+      { organisationId: org, userId: id, role: 'manager' },
+      { organisationId: org, userId: id, role: 'manager', orgUnitId: unit },
+    ])
+    .returning();
+  await giveRoleRow(t, org, id, 'admin');
+  await giveRoleRow(t, org, id, 'it_admin');
+  const person = '/people/' + id;
+  const detailed = await as(t, admin).get(person).query({ roleReview: 'true' });
+  expect(detailed.status).toBe(200);
+  expect(Person.parse(detailed.body).roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
+    { role: 'manager', sources: ['manual'], manualGrant: global.id },
+  ]);
+  const listed = await as(t, admin).get('/people').query({ q: 'Grant scope example' });
+  expect(PeoplePage.parse(listed.body).items[0].roles).toEqual([
+    { role: 'admin', sources: ['manual'] },
+    { role: 'it_admin', sources: ['manual'] },
+    { role: 'manager', sources: ['manual'] },
+  ]);
+  const wrongScope = await as(t, admin)
+    .delete(person + '/roles/manager')
+    .query({ grant: team.id });
+  expect(wrongScope.status).toBe(409);
+  expect(await auditAbout(t, id)).toEqual([]);
 });
