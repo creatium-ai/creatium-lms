@@ -116,14 +116,14 @@ describe('the button under the pointer', () => {
     },
   );
 
-  it('looks as it did where style sheets are ignored: the inline styles are untouched', () => {
+  it('keeps the large button size and matching corners when style sheets are ignored', () => {
     const html = htmlOf();
 
     expect(html.match(INLINE)?.[1]).toBe(
-      'font-family:Inter, Arial, Helvetica, sans-serif;display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:#FFFFFF;text-decoration:none;border-radius:6px',
+      'font-family:Inter, Arial, Helvetica, sans-serif;display:inline-block;padding:0 24px;font-size:16px;font-weight:600;line-height:48px;color:#FFFFFF;text-decoration:none;border-radius:12px',
     );
     expect(html).toContain(
-      `<td bgcolor="${MAIL_THEME.primary}" style="background:${MAIL_THEME.primary};border-radius:6px">`,
+      `<td bgcolor="${MAIL_THEME.primary}" style="background:${MAIL_THEME.primary};border-radius:12px">`,
     );
   });
 
