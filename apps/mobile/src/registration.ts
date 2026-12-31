@@ -90,6 +90,11 @@ export class Registration {
     }
   }
 
+  /** Someone may sign in now, and this phone may still be registered for the person before. */
+  signedOut() {
+    this.registered = false;
+  }
+
   start(page: URL) {
     if (this.stopped || (this.registered && !this.changed) || !signedIn(page)) {
       return;

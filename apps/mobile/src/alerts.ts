@@ -65,9 +65,14 @@ function companyPage(address: string, inject: Inject, device: Device) {
     return leaving;
   }
   function show(url: URL) {
-    visible = true;
-    page = url;
-    entry.start(url);
+    if (url.origin !== origin || !signedIn(url)) {
+      entry.signedOut();
+    }
+    if (url.origin === origin) {
+      visible = true;
+      page = url;
+      entry.start(url);
+    }
   }
   // Before that, the page may be the company's own sign-in.
   const tap = () => visible && !!page && signedIn(page) && openNotifications(origin, inject);
@@ -83,9 +88,12 @@ export function alerts(device: Device) {
     const view = companyPage(address, inject, device);
     function show(url: string) {
       const location = webUrl(url);
-      if (location?.origin === view.origin) {
+      if (!location) {
+        return;
+      }
+      view.show(location);
+      if (location.origin === view.origin) {
         active = view;
-        view.show(location);
         if (tapped) {
           tapped = !view.tap();
         }

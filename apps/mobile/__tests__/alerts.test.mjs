@@ -113,6 +113,21 @@ test('sign-in and other origins wait for a signed-in page, and reloads skip regi
   assert.deepEqual(restart.calls, calls);
 });
 
+for (const signIn of [site.address, origin + '/sign-in', 'https://login.example.org/auth']) {
+  test('the next person to sign in gets the alerts, by way of ' + signIn, async () => {
+    const { show, calls } = web();
+    await show();
+    await show(admin);
+    assert.deepEqual(calls, [get, put(token)]);
+    // The session ran out, so nobody signed out.
+    await show(signIn);
+    assert.deepEqual(calls, [get, put(token)]);
+    await show();
+    await show(admin);
+    assert.deepEqual(calls, [get, put(token), put(token)]);
+  });
+}
+
 test('a 409 replaces the token and retries once, even on a second conflict', async () => {
   const { calls, show } = web([200, 409, 409]);
   await show();
