@@ -47,7 +47,9 @@ export function openSection(
   if (pathname.startsWith('/skills/')) {
     return { section: 'home', current: SUBPAGE };
   }
-  const found = menu.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  const found =
+    menu.find(({ href }) => pathname === href) ??
+    menu.find(({ href }) => pathname.startsWith(`${href}/`));
   return found
     ? { section: found.section, current: found.href === pathname ? 'page' : SUBPAGE }
     : null;

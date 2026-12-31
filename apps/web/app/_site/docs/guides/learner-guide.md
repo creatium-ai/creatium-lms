@@ -8,8 +8,13 @@ A short tour you can send to your people.
 | --------- | ---------------------------------------- |
 | Home      | Your coach, and your skills or courses   |
 | Courses   | What is assigned to you, with due dates  |
+| Catalog   | Courses you can join on your own         |
 | Analytics | What you finished and the time you spent |
 | Settings  | Your AI assistants and connections       |
+
+## Join a course
+
+If your organization lists courses, open **Catalog** at `/learner/catalog`. Choose **Enroll**, then **Open course**. You can find the course in **Courses** later.
 
 ## Take a course
 
@@ -29,5 +34,5 @@ Open **Settings** and choose **Download my data**. You get one ZIP file. Open `i
 | ----------------------------- | ------------------------------------------------------------------ |
 | "You are not on the list yet" | Ask your admin to add your email address                           |
 | "Your account is turned off"  | Ask your admin to turn it on                                       |
-| No courses                    | You have none yet. They show up as soon as someone assigns one     |
+| No courses                    | Check **Catalog** or ask your admin to assign a course             |
 | You forgot your password      | Choose **Forgot password?** on the sign-in page, or ask your admin |

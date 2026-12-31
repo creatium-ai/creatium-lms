@@ -10,9 +10,11 @@ const course = {
   coverPhoto: null,
 };
 
+const button = 'button';
+const linkRole = 'link';
 const search = (value: string) =>
   fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
-const click = () => fireEvent.click(screen.getByRole('button'));
+const click = () => fireEvent.click(screen.getByRole(button));
 afterEach(cleanup);
 
 describe('the learner catalog', () => {
@@ -25,10 +27,10 @@ describe('the learner catalog', () => {
     render(<CourseCatalog courses={[course]} enroll={vi.fn()} />);
     for (const term of [' CUSTOMer ', 'sales', 'buyers']) {
       search(term);
-      expect(screen.getByRole('button', { name: 'Enroll in Customer conversations' })).toBeTruthy();
+      expect(screen.getByRole(button, { name: 'Enroll in Customer conversations' })).toBeTruthy();
     }
     search('paper');
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole(button)).toBeNull();
     expect(screen.getByRole('status').textContent).toMatch(/No matches/);
   });
 
@@ -37,24 +39,31 @@ describe('the learner catalog', () => {
     async (result) => {
       const enroll = vi.fn(async () => result);
       render(<CourseCatalog courses={[course]} enroll={enroll} />);
+      screen.getByRole(button).focus();
       click();
       click();
       expect(enroll).toHaveBeenCalledOnce();
       expect(enroll).toHaveBeenCalledWith(course.id);
-      await screen.findByRole('link');
+      const link = await screen.findByRole(linkRole, { name: 'Open course' });
+      expect(document.activeElement).toBe(link);
+      const input = screen.getByRole('searchbox');
+      input.focus();
       search('other');
       search('');
-      expect(screen.getByRole('link').getAttribute('href')).toBe('/courses/' + course.id);
+      expect(document.activeElement).toBe(input);
+      expect(screen.getByRole(linkRole).getAttribute('href')).toBe('/courses/' + course.id);
     },
   );
+});
 
+describe('enrollment failures', () => {
   it('lets the learner retry after a network error', async () => {
     const enroll = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce('joined');
     render(<CourseCatalog courses={[course]} enroll={enroll} />);
     click();
     await screen.findByRole('alert');
     click();
-    expect(await screen.findByRole('link')).toBeTruthy();
+    expect(await screen.findByRole(linkRole)).toBeTruthy();
     expect(enroll).toHaveBeenCalledTimes(2);
   });
 
@@ -63,6 +72,6 @@ describe('the learner catalog', () => {
     render(<CourseCatalog courses={[course]} enroll={enroll} />);
     click();
     expect((await screen.findByRole('status')).textContent).toMatch(/no longer available/);
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole(linkRole)).toBeNull();
   });
 });

@@ -37,7 +37,6 @@ describe('everything served in the learner area goes through the guard', () => {
     expect(FILES.map(([name]) => name).sort()).toEqual([
       '[...missing]/page.tsx',
       'analytics/page.tsx',
-      'catalog/page.tsx',
       'coach/page.tsx',
       'connections/return/page.tsx',
       'courses/(list)/page.tsx',
@@ -46,6 +45,7 @@ describe('everything served in the learner area goes through the guard', () => {
       'courses/[courseId]/preview/(course)/page.tsx',
       'courses/[courseId]/preview/items/[itemId]/page.tsx',
       'courses/[courseId]/upskill/page.tsx',
+      'learner/catalog/page.tsx',
       'learner/notifications/page.tsx',
       'learner/page.tsx',
       'play/page.tsx',

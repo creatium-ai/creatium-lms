@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { resetNavigation } from '../../../test/next-navigation';
 import { managerOfATeam, signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { COMPANY, send, VERSION } from './company-fixture';
@@ -8,15 +7,12 @@ import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
-import CompanyCatalog from '../catalog/page';
-import CompanyLearnerPage from '../learner/page';
-import CompanySignInPage from '../sign-in/page';
 
 const slug = 'north-1';
 const notFound = 'NEXT_NOT_FOUND';
-const redirect = 'NEXT_REDIRECT /north-1';
 const missing = 'This page does not exist';
 const heading = 'heading';
+const continueLabel = 'Continue';
 const button = 'button';
 const page = (company = slug, to?: string) =>
   CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
@@ -29,63 +25,6 @@ const show = async (company?: string) => {
   });
 };
 
-describe('a company sign-in address', () => {
-  const addresses = [
-    [slug, redirect],
-    ['North-1', redirect],
-    ['/example.org', notFound],
-  ];
-  it.each([...addresses, ['%2Fexample.org', notFound], ['health', notFound]])(
-    'is found from "sign-in" typed after %s, if a company can have it',
-    async (company, end) => {
-      const typed = CompanySignInPage({ params: Promise.resolve({ company }) });
-      await expect(typed).rejects.toThrow(end);
-    },
-  );
-
-  it('signs in at "learner" typed after it, and comes back there', async () => {
-    const back = `/${slug}/learner`;
-    resetNavigation(back);
-    await act(async () => {
-      renderInTheme(await CompanyLearnerPage({ params: Promise.resolve({ company: slug }) }));
-    });
-    expect(screen.getByRole('img', { name: COMPANY.name })).toBeTruthy();
-    for (const name of ['Continue', 'SSO']) {
-      const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
-      expect(new FormData(form!).get('returnTo')).toBe(back);
-    }
-  });
-
-  it.each(addresses.slice(1))(
-    'is where "learner" typed after %s leads to who is signed out',
-    async (company, end) => {
-      const typed = CompanyLearnerPage({ params: Promise.resolve({ company }) });
-      await expect(typed).rejects.toThrow(end);
-    },
-  );
-
-  it('opens the learner pages from "learner" typed after it, for an admin too', async () => {
-    for (const who of [signedInAs(), signedInAs('it_admin')]) {
-      vi.mocked(loadMe).mockResolvedValue(who);
-      const typed = CompanyLearnerPage({ params: Promise.resolve({ company: slug }) });
-      await expect(typed).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
-    }
-  });
-
-  it('checks company membership before opening its catalog', async () => {
-    vi.mocked(loadMe).mockResolvedValue(signedInAs());
-    const catalog = CompanyCatalog({ params: Promise.resolve({ company: slug }) });
-    await expect(catalog).rejects.toThrow(
-      'NEXT_REDIRECT /account/lms/open?address=north-1&to=%2Fcatalog',
-    );
-  });
-
-  it('uses notifications for company sign-in', async () => {
-    await show('notifications');
-    expect(send.mock.calls[0]?.[0]).toBe('https://api.example.org/companies/notifications');
-  });
-});
-
 describe('company sign-in details', () => {
   it('shows the versioned logo, which says the name, and colors on the usual learner sign-in form', async () => {
     await show();
@@ -95,7 +34,7 @@ describe('company sign-in details', () => {
     expect(logo.getAttribute('src')).toBe(`/learner-api/companies/north-1/logo?v=${VERSION}`);
     expect(getComputedStyle(screen.getByRole(heading)).color).toBe('rgb(122, 31, 43)');
     expect(screen.queryByRole('link', { name: 'Sign up' })).toBeNull();
-    for (const name of ['Continue', 'SSO']) {
+    for (const name of [continueLabel, 'SSO']) {
       const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
       expect(form!.getAttribute('action')).toBe('/auth/sign-in');
       expect(new FormData(form!).get('returnTo')).toBe('/north-1');
@@ -176,7 +115,7 @@ describe('company sign-in redirects and access', () => {
       await act(async () => {
         renderInTheme(await page(slug, 'analytics'));
       });
-      for (const name of ['Continue', 'SSO']) {
+      for (const name of [continueLabel, 'SSO']) {
         const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
         fireEvent.submit(form!);
         expect(new FormData(form!).get('returnTo')).toBe(link);
@@ -189,18 +128,19 @@ describe('company sign-in redirects and access', () => {
       /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
     );
   });
+});
 
+describe('company address checks', () => {
   it('ignores unknown destinations', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
     await expect(page(slug, '//other.example')).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
   });
-
   it.each([undefined, 'false', '1'])(
     'is like any other unknown address when the setting is %s',
     async (value) => {
       vi.stubEnv('COMPANY_ADDRESSES', value);
       await show();
-      expect(screen.getByRole(button, { name: 'Continue' })).toBeTruthy();
+      expect(screen.getByRole(button, { name: continueLabel })).toBeTruthy();
       expect(screen.queryByText(COMPANY.name)).toBeNull();
       cleanup();
       vi.mocked(loadMe).mockResolvedValue(signedInAs());

@@ -1,7 +1,7 @@
-import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { currentTheme } from '../_themes/current';
-import { CourseCatalog } from '../_themes/paper/CourseCatalog';
-import { CATALOG_TITLE } from '../_ui/routes';
+import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
+import { currentTheme } from '../../_themes/current';
+import { CourseCatalog } from '../../_themes/paper/CourseCatalog';
+import { CATALOG_TITLE } from '../../_ui/routes';
 import { enroll } from './actions';
 import { loadCatalog } from './load';
 

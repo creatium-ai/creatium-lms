@@ -1,27 +1,15 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
 import { Button, Switch } from '@open-lms/maker-ui';
 import { useState } from 'react';
-import { PanelCard } from '../_course/panel-styles';
+import { CardTitle, Head, PanelCard, Ways } from '../_course/panel-styles';
 import type { CatalogEdit } from '@open-lms/contracts';
 
-const Card = styled(PanelCard)(({ theme }) => ({
-  '&&': {
-    padding: theme.maker.space.lg,
-    borderRadius: theme.maker.corner.container,
-    boxShadow: 'none',
-  },
-  '& p': { ...theme.typography.bodySm, marginBottom: 0 },
-  '& [role="alert"]': { color: theme.maker.status.error.fg },
-}));
-const Controls = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.maker.space.xs,
-  flexWrap: 'wrap',
-  marginTop: theme.maker.space.md,
-}));
+const SAVING = 'saving';
+const SAVED = 'saved';
+const FAILED = 'failed';
+const UNKNOWN = 'unknown';
+type Status = typeof SAVING | typeof SAVED | typeof FAILED | typeof UNKNOWN;
 
 interface Props {
   courseId: string;
@@ -33,35 +21,52 @@ interface Props {
 function useCatalog({ courseId, initial, save, read }: Props) {
   const [enabled, setEnabled] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [status, setStatus] = useState<'saving' | 'saved' | 'failed' | 'unknown' | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   const edit = (value: boolean) => {
     setStatus(null);
     setEnabled(value);
   };
   const submit = async () => {
-    if (status === 'saving' || saved === enabled) {
+    if (status === SAVING || saved === enabled) {
       return;
     }
-    setStatus('saving');
+    setStatus(SAVING);
     const confirmed =
-      status !== 'unknown' && (await save(courseId, { enabled, was: saved }).catch(() => false));
+      status !== UNKNOWN && (await save(courseId, { enabled, was: saved }).catch(() => false));
     const current = confirmed ? enabled : await read(courseId).catch(() => null);
     if (current === null) {
-      setStatus('unknown');
+      setStatus(UNKNOWN);
       return;
     }
     setSaved(current);
-    setStatus(current === enabled ? 'saved' : 'failed');
+    setStatus(current === enabled ? SAVED : FAILED);
   };
   return { enabled, saved, status, edit, submit };
 }
 
+function Feedback({ status }: { status: Status | null }) {
+  return (
+    <>
+      {status === UNKNOWN ? (
+        <p role="alert">We couldn’t check the saved setting. Check again before editing.</p>
+      ) : null}
+      {status === FAILED ? (
+        <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
+      ) : null}
+      {status === SAVED ? <p role="status">Catalog setting saved.</p> : null}
+    </>
+  );
+}
+
 export function CatalogSetting(props: Props) {
   const { enabled, saved, status, edit, submit } = useCatalog(props);
-  const saving = status === 'saving';
-  const unknown = status === 'unknown';
+  const saving = status === SAVING;
+  const unknown = status === UNKNOWN;
   return (
-    <Card role="group" aria-label="Course catalog">
+    <PanelCard role="group" aria-label="Catalog">
+      <Head>
+        <CardTitle>Catalog</CardTitle>
+      </Head>
       <Switch
         label="Show in the catalog"
         checked={enabled}
@@ -70,7 +75,7 @@ export function CatalogSetting(props: Props) {
         description="Anyone in your organization can enroll when this course is published."
       />
       {enabled !== saved ? (
-        <Controls>
+        <Ways>
           <Button type="button" loading={saving} busyLabel="Saving…" onClick={() => void submit()}>
             {unknown ? 'Check again' : 'Save changes'}
           </Button>
@@ -82,15 +87,9 @@ export function CatalogSetting(props: Props) {
           >
             Cancel
           </Button>
-        </Controls>
+        </Ways>
       ) : null}
-      {unknown ? (
-        <p role="alert">We couldn’t check the saved setting. Check again before editing.</p>
-      ) : null}
-      {status === 'failed' ? (
-        <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
-      ) : null}
-      {status === 'saved' ? <p role="status">Catalog setting saved.</p> : null}
-    </Card>
+      <Feedback status={status} />
+    </PanelCard>
   );
 }

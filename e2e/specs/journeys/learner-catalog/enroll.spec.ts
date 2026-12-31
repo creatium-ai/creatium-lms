@@ -28,10 +28,13 @@ test('an admin lists a course and a learner enrolls from the catalog', async ({
   await signInAs('new-learner');
   await learner.open();
   await catalog.click();
+  await expect(page).toHaveURL('/learner/catalog');
   await expect(learner.heading('Course catalog')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await learner.button(`Enroll in ${title}`).click();
-  await learner.link('Open course').click();
+  const open = learner.link('Open course');
+  await expect(open).toBeFocused();
+  await open.click();
   await expect(learner.heading(title)).toBeVisible();
   await learner.open();
   await expect(learner.row(title)).toHaveCount(1);

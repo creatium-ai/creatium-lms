@@ -13,7 +13,7 @@ import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
 import { offersAdminArea } from '../admin/_guard/two-step';
-import { loadCatalog } from './catalog/load';
+import { loadCatalog } from './learner/catalog/load';
 import { loadAccount } from './_guard/account';
 import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
