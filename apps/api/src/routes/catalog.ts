@@ -22,7 +22,7 @@ function policies(api: Api, db: () => Database) {
   api.route({
     method: 'get',
     path: PATH,
-    access: 'courses.manage',
+    access: 'enrolments.manage',
     params: CourseParams,
     response: CatalogSettings,
     errors: ['not_found'],
@@ -43,7 +43,7 @@ function change(api: Api, db: () => Database) {
   api.route({
     method: 'put',
     path: PATH,
-    access: 'courses.manage',
+    access: 'enrolments.manage',
     params: CourseParams,
     body: CatalogEdit,
     response: CatalogSettings,
@@ -64,7 +64,6 @@ function change(api: Api, db: () => Database) {
   });
 }
 
-/** Registered only by the local harness until schema and design approval. */
 export function registerCatalogRoutes(api: Api, db: () => Database) {
   policies(api, db);
   change(api, db);

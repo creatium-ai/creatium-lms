@@ -23,6 +23,7 @@ export * from './creatium.js';
 export * from './creatium-courses.js';
 export * from './spreadsheet-text.js';
 export * from './mail-settings.js';
+export * from './background-jobs.js';
 export * from './course-emails.js';
 export * from './reminders.js';
 export * from './notifications.js';

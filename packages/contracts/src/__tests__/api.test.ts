@@ -35,6 +35,17 @@ describe('MeResponse', () => {
     expect(MeResponse.parse(me)).toEqual(me);
   });
 
+  it('allows only true when the catalog flag is present', () => {
+    const listed = { ...me, hasCatalog: true };
+    expect(MeResponse.parse(listed)).toEqual(listed);
+    expect(MeResponse.safeParse({ ...me, hasCatalog: false }).success).toBe(false);
+  });
+
+  it('keeps a failed catalog check distinct from an empty catalog', () => {
+    const unknown = { ...me, catalogCheckFailed: true };
+    expect(MeResponse.parse(unknown)).toEqual(unknown);
+  });
+
   it('drops fields that are not part of the shape', () => {
     expect(MeResponse.parse({ ...me, externalId: 'sub-1' })).toEqual(me);
   });

@@ -69,6 +69,13 @@
   text-align: end;
 }
 
+/* A count stays on one line. What a module waits for can be long. */
+.module h3 small[data-count] {
+  flex: none;
+  max-width: none;
+  white-space: nowrap;
+}
+
 .module h3 svg {
   flex: none;
   fill: none;
@@ -204,6 +211,20 @@
     min-height: 52px;
   }
 
+  /* The count goes under the title, so that a long title keeps its room. */
+  .module button:has(small[data-count]),
+  .module [data-head]:has(small[data-count]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .module h3 small[data-count] {
+    grid-row: 2;
+    grid-column: 2;
+    text-align: start;
+  }
+
   .number {
     width: auto;
     min-width: 18px;
@@ -251,11 +272,16 @@
   }
 
   /* What a locked lesson waits for is said on a phone too: the picture alone does not tell. */
-  .name small:not(.waits) {
+  .name small:not(.waits, [data-optional]) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* It stands alone there. */
+  .name [data-optional] span {
+    display: none;
   }
 }

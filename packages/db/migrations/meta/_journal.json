@@ -810,8 +810,22 @@
     {
       "idx": 117,
       "version": "7",
-      "when": 1798747919454,
-      "tag": "0117_lesson_marks",
+      "when": 1798726192952,
+      "tag": "0117_course_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798745766973,
+      "tag": "0118_optional_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798758832423,
+      "tag": "0119_lesson_marks",
       "breakpoints": true
     }
   ]

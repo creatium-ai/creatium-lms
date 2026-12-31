@@ -140,6 +140,39 @@ describe('the outline of a course in the preview', () => {
     });
   });
 
+  it('says which lessons are enough when a package accepts either of two', async () => {
+    const packed = KINDS.scorm.item;
+    const { courseId, items } = await draftOf([await packed(), await packed(), await packed()]);
+    const first = await seedScormPackage(w.db, w.org, courseId, {
+      target: { itemId: items[0] },
+      lessonOrder: { identifier: 'A' },
+    });
+    const together = { storagePrefix: first.storagePrefix };
+    await seedScormPackage(w.db, w.org, courseId, {
+      ...{ ...together, target: { itemId: items[1] }, lessonOrder: { identifier: 'B' } },
+    });
+    const rule = { minimum: 1, of: [{ id: 'A' }, { id: 'B' }] };
+    await seedScormPackage(w.db, w.org, courseId, {
+      ...{ ...together, target: { itemId: items[2] }, lessonOrder: { identifier: 'C', rule } },
+    });
+    const seen = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    expect(seen[2].opensAfter).toMatchObject({
+      alternatives: [items[0], items[1]],
+      enough: [[items[0]], [items[1]]],
+    });
+  });
+
+  it('shows the same optional lesson and required count in preview and the learner outline', async () => {
+    const { courseId } = await draftOf([LINK, { ...LINK, optional: true }], { published: true });
+    await enrol(author, courseId);
+    const mine = await author.call('get', '/me/courses/' + courseId + '/outline');
+    for (const response of [await outline(courseId), mine]) {
+      const read = MyOutline.parse(response.body);
+      expect(read.itemCounts).toEqual({ total: 1, completed: 0 });
+      expect(read.modules[0].items[1].optional).toBe(true);
+    }
+  });
+
   it('says which package Creatium made, to the author and not to a learner', async () => {
     const packed = await KINDS.scorm.item();
     const { courseId, items } = await draftOf([packed, packed, packed], { published: true });
@@ -178,13 +211,17 @@ describe('the outline of a course in the preview', () => {
     expect(JSON.stringify(mine.body)).not.toContain('onOtherSite');
   });
 
-  it('says which lessons wait for another one', async () => {
+  it('says that lessons open in order, and leaves who waits to the page', async () => {
     const { courseId, items } = await draftOf([LINK, LINK], { inOrder: true });
 
-    const [first, second] = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    const seen = MyOutline.parse((await outline(courseId)).body);
+    const free = await draftOf([LINK]);
 
-    expect(first).not.toHaveProperty('opensAfter');
-    expect(second.opensAfter).toEqual({ id: items[0], title: LINK.title });
+    expect(seen.inOrder).toBe(true);
+    expect(seen.modules[0].items.map(({ id }) => id)).toEqual(items);
+    // It alone knows what was done in it.
+    expect(JSON.stringify(seen)).not.toContain('opensAfter');
+    expect((await outline(free.courseId)).body).not.toHaveProperty('inOrder');
   });
 
   it('has one lesson for a course that was never divided, and none for an empty one', async () => {

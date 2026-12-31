@@ -139,6 +139,20 @@ describe('its modules', () => {
     expect(hrefOf('After')).toBe('/courses/a/items/After');
   });
 
+  it('says Optional where nothing is required, until it is done', () => {
+    const optional = (['current', 'started', 'done'] as const).map((state) => ({
+      ...part(state, state, 0),
+      optional: true,
+    }));
+    show({ active: { ...ACTIVE, modules: optional } });
+    const list = within(screen.getByRole('list', { name: 'Modules' }));
+    expect(list.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+      '1currentOptionalUpskill',
+      '2startedOptional',
+      '3doneDone',
+    ]);
+  });
+
   it('opens on the page with the current one', () => {
     const before = ['A', 'B', 'C', 'D'].map((title) => part(title, 'done', 100));
     show({ active: { ...ACTIVE, modules: [...before, ...MODULES] } });

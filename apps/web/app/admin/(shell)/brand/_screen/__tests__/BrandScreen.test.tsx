@@ -107,14 +107,8 @@ describe('the Brand page', () => {
       within(card('Brand settings'))
         .getAllByRole('button')
         .map((row) => row.textContent),
-    ).toEqual([
-      'Logo',
-      'Tab icon',
-      '+Your own colors',
-      'Main color#10515A',
-      'Second color#D9A73E',
-      'FontInter',
-    ]);
+    ).toEqual(['Logo', 'Tab icon', '+Your own colors', 'Main color#10515A', 'Second color#D9A73E']);
+    expect(within(card('Brand settings')).getByText('Font')).toBeTruthy();
     for (const name of [signIn, adminHome]) {
       expect(button(changeName(name))?.textContent).toBe(name);
       expect(button(changeName(name))?.querySelector('img')).toBeTruthy();

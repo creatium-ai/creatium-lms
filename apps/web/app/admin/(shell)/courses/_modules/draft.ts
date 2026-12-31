@@ -4,6 +4,7 @@ import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
+  optional?: boolean;
   /** Tells it apart on the page: its id, or a made-up one until it is saved. */
   key: string;
   /** Null until it is saved. */
@@ -131,12 +132,14 @@ export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
+  Boolean(one.optional) === Boolean(other.optional) &&
   one.description === other.description &&
   sameContent(one.content, other.content);
 
 export const arrivedAs = (sent: DraftItem, stored: DraftItem | undefined): boolean =>
   stored !== undefined &&
   sent.title === stored.title &&
+  Boolean(sent.optional) === Boolean(stored.optional) &&
   sent.description === stored.description &&
   isStoredAs(sent.content, stored.content);
 
@@ -177,12 +180,19 @@ const itemsById = (draft: Draft): ReadonlyMap<string, DraftItem> =>
 /** The item as someone changed it. With other content it is no longer the one from the library. */
 export function changedTo(
   was: DraftItem,
-  now: Pick<DraftItem, 'title' | 'description' | 'content'>,
+  now: Pick<DraftItem, 'optional' | 'title' | 'description' | 'content'>,
 ): DraftItem {
   const { libraryItemId, ...item } = was;
   const isCopy = libraryItemId !== undefined && sameContent(was.content, now.content);
   const { title, description, content } = now;
-  return { ...item, title, description, content, ...(isCopy ? { libraryItemId } : {}) };
+  return {
+    ...item,
+    ...(now.optional !== undefined && { optional: now.optional }),
+    title,
+    description,
+    content,
+    ...(isCopy ? { libraryItemId } : {}),
+  };
 }
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
@@ -210,6 +220,9 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     : { ...video, url };
 }
 
+const optionalOf = (item: DraftItem, was: DraftItem | undefined) =>
+  item.optional || was?.optional ? { optional: Boolean(item.optional) } : {};
+
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
   const isNewFile = item.id === null && isUploadedVideo(item.content);
@@ -218,6 +231,7 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,
     description: item.description,
+    ...optionalOf(item, was),
   };
   if (item.id === null && item.libraryItemId) {
     return { ...saved, libraryItemId: item.libraryItemId };
