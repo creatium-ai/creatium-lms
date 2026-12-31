@@ -25,6 +25,8 @@ export interface CatalogCourse {
   category: string | null;
   description: string | null;
   coverPhoto: string | null;
+  /** Of an uploaded picture: `isOffered` says who may see it. */
+  coverVersion: string | null;
 }
 
 function available(learner: CatalogLearner, selection: CatalogSelection | null) {
@@ -52,7 +54,8 @@ export async function catalogCourses(
   }
   return rowsOf<CatalogCourse>(
     db,
-    sql`select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto"
+    sql`select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
+          c.cover_version as "coverVersion"
         ${offeredTo(learner)} and c.id in (${sql.join(
           ids.map((id) => sql`${id}`),
           sql`, `,

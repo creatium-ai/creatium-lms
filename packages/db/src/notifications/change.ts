@@ -66,9 +66,9 @@ async function selectAudience(
   tx: Transaction,
   org: string,
   audience: Draft['audience'],
-): Promise<Selection | UnavailablePeople | 'empty_group' | undefined> {
+): Promise<Selection | UnavailablePeople | 'empty_group' | 'renamed_group' | undefined> {
   if (audience.kind === 'group') {
-    return savedGroup(tx, org, audience.id);
+    return savedGroup(tx, org, audience);
   }
   if (audience.kind === 'people') {
     const { ids } = audience;
@@ -137,7 +137,8 @@ type Outcome =
   | typeof forbidden
   | 'limit'
   | typeof missing
-  | 'empty_group';
+  | 'empty_group'
+  | 'renamed_group';
 export function createNotification(
   db: Database,
   actor: PeopleActor,

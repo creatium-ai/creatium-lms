@@ -3,6 +3,7 @@
 // so, and each token has its own surveys.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isDeepStrictEqual } from 'node:util';
 import {
   AnswerSurveyBody,
   SaveSurveyBody,
@@ -112,8 +113,13 @@ function save(token: string, courseId: string, raw: unknown): Answer {
   if (!body.success) {
     return failure('validation_failed');
   }
+  const { was, ...wanted } = body.data;
   const before = surveysOf(token).get(courseId) ?? NONE;
-  const questions = body.data.questions.map((question) => ({
+  const { enabled, withNames } = before;
+  if (was && !isDeepStrictEqual(was, { enabled, withNames, questions: before.questions })) {
+    return failure('conflict');
+  }
+  const questions = wanted.questions.map((question) => ({
     ...question,
     id: question.id ?? randomUUID(),
     options: question.options.map((option) => ({ ...option, id: option.id ?? randomUUID() })),
@@ -127,7 +133,7 @@ function save(token: string, courseId: string, raw: unknown): Answer {
         counts: [],
       },
   );
-  const saved = { ...before, ...body.data, questions, results };
+  const saved = { ...before, ...wanted, questions, results };
   surveysOf(token).set(courseId, saved);
   return ok(saved);
 }

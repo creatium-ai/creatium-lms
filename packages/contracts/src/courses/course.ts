@@ -130,8 +130,12 @@ export const UpdateCourseBody = z
   );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
 
-/** How many modules a course is made of, and how many items they hold together. */
-export const ModuleCounts = z.object({ modules: z.int().min(0), items: z.int().min(0) });
+/** Required lessons stay in items. Older responses omit the optional count. */
+export const ModuleCounts = z.object({
+  modules: z.int().min(0),
+  items: z.int().min(0),
+  optional: z.int().min(0).optional(),
+});
 export type ModuleCounts = z.infer<typeof ModuleCounts>;
 
 export const Course = z.object({

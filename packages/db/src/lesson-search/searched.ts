@@ -76,6 +76,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
       inOrder: courses.inOrder,
       id: courseItems.id,
       title: courseItems.title,
+      optional: courseItems.optional,
       completedAt: attempts.completedAt,
       attemptId: attempts.id,
       marked: markedLesson(enrolments.id, courseItems.id),

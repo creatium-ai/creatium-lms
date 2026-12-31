@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { attempts, courseItems, scormAttempts, scormPackages } from '../../schema.js';
 import { notDeletedIn } from '../not-deleted.js';
 import type { LessonBefore, LessonInOrder } from '../items/in-order.js';
+import { enoughOf, type Sets } from './enough.js';
 
 // A small data-only tree. Identifiers stay local to the upload even when copied to a new course.
 type Rule = { id: string; status?: string } | { not: Rule } | { minimum: number; of: Rule[] };
@@ -43,6 +44,8 @@ interface Answer {
   met: boolean;
   words: string;
   ids: string[];
+  /** Only asked for in a preview, of a rule that is not met. */
+  enough: () => Sets;
   closed?: string;
 }
 type Members = Map<string, OrderedLesson>;
@@ -83,7 +86,13 @@ function leaf(
   const met = rule.status ? status === rule.status : ['passed', 'completed'].includes(status);
   const words = description(title, rule.status, negative);
   const closed = negative && !rule.status && met ? 'You already completed ' + title : undefined;
-  return { met: negative ? !met : met, words, ids: [lesson.id], closed };
+  return {
+    met: negative ? !met : met,
+    words,
+    ids: [lesson.id],
+    enough: () => [[lesson.id]],
+    closed,
+  };
 }
 
 function wording(answers: Answer[], minimum: number) {
@@ -122,12 +131,38 @@ function threshold(answers: Answer[], minimum: number): Answer {
   if (possible.length < minimum && closed) {
     return closed;
   }
-  const met = possible.filter((a) => a.met).length >= minimum;
-  const ids = possible.filter((a) => a.met === met).flatMap((a) => a.ids);
-  return { met, words: wording(possible, minimum), ids };
+  const count = possible.filter((a) => a.met).length;
+  const met = count >= minimum;
+  const same = possible.filter((a) => a.met === met);
+  const enough = () =>
+    enoughOf(
+      same.map((a) => a.enough()),
+      minimum - count,
+    );
+  return { met, words: wording(possible, minimum), ids: same.flatMap((a) => a.ids), enough };
 }
 
-function check({ members, lessons }: UploadLessons, waiting: Map<string, LessonBefore>) {
+/** What is enough, unless every lesson is needed: `alternatives` says that already. */
+function choiceOf({ enough }: Answer): Pick<LessonBefore, 'enough'> {
+  const sets = enough();
+  return sets.length > 1 ? { enough: sets } : {};
+}
+
+function beforeOf(answer: Answer, title: string, withChoice: boolean): LessonBefore {
+  const { ids, closed, words } = answer;
+  const before = { id: ids[0], title };
+  if (closed) {
+    return { ...before, condition: closed, alternatives: [] };
+  }
+  const choice = withChoice ? choiceOf(answer) : {};
+  return { ...before, condition: words, alternatives: ids, ...choice };
+}
+
+function check(
+  { members, lessons }: UploadLessons,
+  waiting: Map<string, LessonBefore>,
+  withChoice: boolean,
+) {
   const titles = new Map([...members.values()].map((item) => [item.id, item.title]));
   for (const { id, state, order } of lessons) {
     if (state !== 'not_started' || !order?.rule) {
@@ -137,20 +172,18 @@ function check({ members, lessons }: UploadLessons, waiting: Map<string, LessonB
     if (!answer || answer.met) {
       continue;
     }
-    const first = answer.ids[0];
-    const title = titles.get(first);
+    const title = titles.get(answer.ids[0]);
     if (title !== undefined) {
-      waiting.set(id, {
-        id: first,
-        title,
-        condition: answer.closed ?? answer.words,
-        alternatives: answer.closed ? [] : answer.ids,
-      });
+      waiting.set(id, beforeOf(answer, title, withChoice));
     }
   }
 }
 
-export function applyOrders(lessons: OrderedLesson[], waiting: Map<string, LessonBefore>) {
+export function applyOrders(
+  lessons: OrderedLesson[],
+  waiting: Map<string, LessonBefore>,
+  withChoice = false,
+) {
   const uploads = new Map<string, UploadLessons>();
   for (const lesson of lessons) {
     const { upload, order } = lesson;
@@ -164,7 +197,7 @@ export function applyOrders(lessons: OrderedLesson[], waiting: Map<string, Lesso
     uploads.set(upload, group);
   }
   for (const group of uploads.values()) {
-    check(group, waiting);
+    check(group, waiting, withChoice);
   }
   return waiting;
 }

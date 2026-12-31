@@ -75,6 +75,10 @@ const statesOf = async (who: InModules) => {
     ? answer.outline.modules.flatMap(({ items }) => items.map(({ state }) => state))
     : answer.status;
 };
+const countsOf = async (who: InModules) => {
+  const answer = await findMyOutline(t.db, who);
+  return 'outline' in answer ? answer.outline.course.itemCounts : answer.status;
+};
 const records = () =>
   t.db
     .select({
@@ -127,6 +131,42 @@ describe('marking one lesson as completed', () => {
       .from(courseCertificates)
       .where(eq(courseCertificates.enrolmentId, who.id));
     expect(given).toHaveLength(1);
+  });
+
+  it('counts a required lesson and never an optional one', async () => {
+    const who = await seedInModules(t.db, org, [
+      { title: 'More to read', optional: true },
+      { title: 'Intro' },
+      { title: 'Practice' },
+    ]);
+    const [extra, intro] = who.items;
+    await marked(who, extra);
+    expect(await ownOf(who)).toMatchObject({ progress: 0, completedAt: null });
+    expect(await countsOf(who)).toEqual({ total: 2, completed: 0, optional: 1 });
+    await marked(who, intro);
+    expect(await ownOf(who)).toMatchObject({ progress: 0.5, completedAt: null });
+    expect(await countsOf(who)).toEqual({ total: 2, completed: 1, optional: 1 });
+    expect(await statesOf(who)).toEqual(['completed', 'completed', 'not_started']);
+    expect(await finishedAt(t.db, who.id)).toBeNull();
+  });
+
+  it('completes the course once with the last required lesson, whatever is left of the others', async () => {
+    const who = await seedInModules(t.db, org, [
+      { title: 'Intro' },
+      { title: 'Practice' },
+      { title: 'More to read', optional: true },
+    ]);
+    const [intro, practice, extra] = who.items;
+    await finish(who, intro);
+    expect(await finishedAt(t.db, who.id)).toBeNull();
+    await marked(who, practice);
+    const completedAt = await finishedAt(t.db, who.id);
+    expect(completedAt).toBeInstanceOf(Date);
+    expect(await ownOf(who)).toMatchObject({ progress: 1, completedAt });
+    expect(await statesOf(who)).toEqual(['completed', 'completed', 'not_started']);
+    await marked(who, extra);
+    expect(await finishedAt(t.db, who.id)).toEqual(completedAt);
+    expect(await ownOf(who)).toMatchObject({ progress: 1, completedAt });
   });
 
   it('opens the next lesson of a course in order', async () => {

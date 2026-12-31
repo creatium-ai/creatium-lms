@@ -22,7 +22,20 @@ const COPY = {
   newTab: ' (opens in a new tab)',
 } as const;
 
-const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${count} lessons`);
+/** All its lessons, and how many of them are optional. */
+function LessonCount({ items }: Pick<CurriculumModule, 'items'>): JSX.Element {
+  const lessons = items.length === 1 ? 'lesson' : 'lessons';
+  const optional = items.filter((item) => item.optional).length;
+  if (optional > 0 && optional === items.length) {
+    return <S.ModuleCount>{`${optional} optional ${lessons}`}</S.ModuleCount>;
+  }
+  return (
+    <S.ModuleCount>
+      {`${items.length} ${lessons}`}
+      {optional > 0 ? <S.OptionalCount>{`, ${optional} optional`}</S.OptionalCount> : null}
+    </S.ModuleCount>
+  );
+}
 
 /** A card for each module, or numbered lines on the page itself. */
 type Look = 'cards' | 'rows';
@@ -54,9 +67,10 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
       </Sign>
       <S.ItemText>
         <ItemName item={item} />
-        {item.description ? <S.Soft>{item.description}</S.Soft> : null}
+        {item.description ? <S.Description>{item.description}</S.Description> : null}
         <S.Soft>
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
+          {item.optional && <span>Optional{' \u00b7 '}</span>}
           {item.about}
         </S.Soft>
         {item.preview && item.href ? (
@@ -103,7 +117,7 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
           {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
-        <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>
+        <LessonCount items={module.items} />
         <ChevronDownIcon />
       </Toggle>
     </S.ModuleName>

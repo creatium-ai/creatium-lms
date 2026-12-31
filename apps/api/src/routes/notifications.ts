@@ -110,10 +110,15 @@ function registerOpened(api: Api, db: UseDb) {
   });
 }
 
-function refused(reason: 'not_allowed' | 'not_found' | 'limit' | 'empty_group') {
+type Reason = 'not_allowed' | 'not_found' | 'limit' | 'empty_group' | 'renamed_group';
+function refused(reason: Reason) {
   if (reason === 'empty_group') {
     const message = 'Nobody in this group is active anymore.';
     return new ApiError(missing, message, [{ path: 'body.audience.members', message }]);
+  }
+  if (reason === 'renamed_group') {
+    const message = 'This group has a new name.';
+    return new ApiError(missing, message, [{ path: 'body.audience.name', message }]);
   }
   if (reason === 'not_allowed') {
     return refusalOf(reason);

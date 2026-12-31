@@ -9,7 +9,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { allDone, doneIn, isCourseDone, itemsOf, type Place } from './outline-model';
+import { allDone, doneIn, isCourseDone, requiredItems, type Place } from './outline-model';
 import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
@@ -92,7 +92,7 @@ function whereTo(left: number): string {
 /** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   const { coursePath, home } = useCalls();
-  const items = itemsOf(outline);
+  const items = requiredItems(outline);
   return allDone(outline) ? (
     <ActionLink href={home.href}>
       Back to {home.title}

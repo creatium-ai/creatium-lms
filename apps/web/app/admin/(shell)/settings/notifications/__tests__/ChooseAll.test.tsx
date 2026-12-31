@@ -160,6 +160,24 @@ it('keeps somebody ticked while everyone was being chosen', async () => {
   expect(await use(26)).toBeTruthy();
 });
 
+it.each([
+  ['somebody new in place of another', { ...page(26, 500), items: people.slice(1, 27) }],
+  ['one person fewer', page(25)],
+])('chooses nobody and reads the list again after %s', async (_, now) => {
+  show(26, [outside]);
+  await find(choose(26));
+  action.mockResolvedValueOnce(now);
+  action.mockResolvedValue({ ...now, items: now.items.slice(0, 25) });
+  await click(choose(26));
+  await screen.findByText('The list has changed. Check it and choose again.');
+  expect(await find(one)).toBeTruthy();
+  expect(await find(choose(now.total))).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'People' }));
+  action.mockResolvedValueOnce(now);
+  await click(choose(now.total));
+  expect(await use(now.total + 1)).toBeTruthy();
+});
+
 it('retains the selection and retries a failed bulk request', async () => {
   show(26, [outside]);
   await find(choose(26));

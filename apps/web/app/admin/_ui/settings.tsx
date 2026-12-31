@@ -90,22 +90,26 @@ function useTabPages(tab: SettingsTabKey, desktopApp?: boolean) {
   return pages;
 }
 
-/** The pages of one tab, each a row that says how it stands and opens it. */
-export function SettingsRows({
-  tab,
-  states,
-  desktopApp,
-}: {
+/** The email server and background jobs share the same installation check. */
+function ServerRow({ access, children }: { access: Promise<boolean>; children: ReactNode }) {
+  return use(access) ? children : null;
+}
+
+interface SettingsRowsProps {
   tab: SettingsTabKey;
   states: RowStates;
   desktopApp?: boolean;
-}) {
+  serverAccess?: Promise<boolean>;
+}
+
+/** The pages of one tab, each a row that says how it stands and opens it. */
+export function SettingsRows({ tab, states, desktopApp, serverAccess }: SettingsRowsProps) {
   const pages = useTabPages(tab, desktopApp);
   return (
     <S.Rows component="ul">
       {pages.map(({ key, label, rowLabel, path }) => {
         const state = states[key];
-        return (
+        const row = (
           <li key={key}>
             <S.RowLink href={path}>
               <S.RowWords>
@@ -121,6 +125,13 @@ export function SettingsRows({
               </S.RowArrow>
             </S.RowLink>
           </li>
+        );
+        return key === 'jobs' && serverAccess ? (
+          <Suspense key={key} fallback={null}>
+            <ServerRow access={serverAccess}>{row}</ServerRow>
+          </Suspense>
+        ) : (
+          row
         );
       })}
     </S.Rows>

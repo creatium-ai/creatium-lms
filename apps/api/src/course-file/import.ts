@@ -16,7 +16,7 @@ import { restoreChoices } from './tool-choices.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
-import { InnerPackageRefused, refusedZip } from './refused.js';
+import { InnerPackageRefused, refusedFile, refusedZip } from './refused.js';
 import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
@@ -60,6 +60,11 @@ async function fromFile(
   const toolsLeftOut = toolsIn(checked.course, checked.tools);
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
+  }
+  // A tool may be left out. Its lesson counts here: the course had one, and the answer names it.
+  const lessons = checked.course.modules?.flatMap((module) => module.lessons) ?? [];
+  if (lessons.length > 0 && lessons.every((lesson) => lesson.optional)) {
+    throw refusedFile('Keep at least one required lesson in the course.');
   }
   requireStores(stores, checked);
   await checkCompanyStorage(db, actor.organisationId, checked.bytes);

@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
+import { CATALOG_PATH, LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
 import type { MeResult } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
@@ -11,19 +11,25 @@ import { canOpen } from '../../../admin/_menu/access';
 import { entryByKey } from '../../../admin/_menu/menu';
 import { newLmsSetup } from '../../../admin/setup/steps';
 
+const ID = 'id';
+const DESKTOP = 'desktop';
+const ANALYTICS = 'analytics';
 /** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
 const chosenElsewhere = (request: NextRequest): boolean =>
-  request.nextUrl.searchParams.has('id') && request.headers.get('sec-fetch-site') === 'cross-site';
+  request.nextUrl.searchParams.has(ID) && request.headers.get('sec-fetch-site') === 'cross-site';
 
 function signInForDownload(asked: URLSearchParams) {
-  const link = desktopLink(asked.get('address'), asked.get('desktop'));
-  return link && !asked.has('id') ? sendTo(link.signIn) : null;
+  const link = desktopLink(asked.get('address'), asked.get(DESKTOP));
+  return link && !asked.has(ID) ? sendTo(link.signIn) : null;
 }
 
 /** The course a link names, or the item in it. */
 const learningAt = (asked: URLSearchParams): string | null => {
-  if (asked.get('desktop') === '1') {
+  if (asked.get(DESKTOP) === '1') {
     return LEARNER_DOWNLOADS;
+  }
+  if (!asked.has(ID) && asked.get('to') === CATALOG_PATH) {
+    return CATALOG_PATH;
   }
   const [course, item] = ['course', 'item'].map((name) =>
     encodeURIComponent(asked.get(name) ?? ''),
@@ -34,12 +40,19 @@ const learningAt = (asked: URLSearchParams): string | null => {
   return item ? itemPath(course, item) : coursePath(course);
 };
 
-/** If the manager lost access, the API may have answered for another company. */
-function openAnalytics(who: MeResult, companyId: string): Response {
+/** Membership may have changed since we looked up the company address. */
+function openDestination(
+  who: MeResult,
+  companyId: string,
+  to: typeof CATALOG_PATH | typeof ANALYTICS,
+): Response {
   if (who.kind !== 'ok' || who.me.organisationId !== companyId) {
     return sendTo(MY_LMS_PATH);
   }
-  const analytics = entryByKey('analytics');
+  if (to === CATALOG_PATH) {
+    return enter(who, LEARNER_HOME, undefined, to);
+  }
+  const analytics = entryByKey(ANALYTICS);
   return enter(who, undefined, canOpen(who.me, analytics) ? () => analytics.path : undefined);
 }
 
@@ -48,14 +61,17 @@ async function openCompany(id: string, asked: URLSearchParams) {
   if (who.kind === 'signed_out') {
     return signInForDownload(asked) ?? enter(who);
   }
-  if (asked.get('desktop') === 'admin') {
+  if (asked.get(DESKTOP) === 'admin') {
     return enter(who, undefined, () => ADMIN_DOWNLOADS);
   }
   const [setup, isNew] = OPEN_SETUP;
   const setupAt = asked.get(setup) === isNew ? newLmsSetup : undefined;
   const learning = learningAt(asked);
-  if (!learning && !asked.has('id') && asked.get('to') === 'analytics') {
-    return openAnalytics(who, id);
+  if (learning === CATALOG_PATH) {
+    return openDestination(who, id, learning);
+  }
+  if (!learning && !asked.has(ID) && asked.get('to') === ANALYTICS) {
+    return openDestination(who, id, ANALYTICS);
   }
   return learning
     ? enter(who, LEARNER_HOME, undefined, learning)
@@ -71,7 +87,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     return sendTo(MY_LMS_PATH);
   }
   const asked = request.nextUrl.searchParams;
-  const [id, address] = [asked.get('id'), asked.get('address')];
+  const [id, address] = [asked.get(ID), asked.get('address')];
   const mine = await readMyLms();
   if (!mine.ok) {
     const login = mine.failure.code === 'unauthenticated' && signInForDownload(asked);

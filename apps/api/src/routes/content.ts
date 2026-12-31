@@ -6,6 +6,7 @@ import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { videoLimits as defaultLimits } from '../videos/settings.js';
+import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
@@ -84,6 +85,7 @@ export function registerContentRoutes(
   options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
+  registerCatalogRoutes(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);
@@ -91,10 +93,9 @@ export function registerContentRoutes(
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
   const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
-  const here = { maxVideoBytes, maxLessonFileBytes };
   const settings = toolsAreOff(lti) ? undefined : lti().settings;
   const stores = { packages: scorm?.store, videos: media };
-  registerCourseFileRoutes(api, db, { ...stores, ...here, settings });
+  registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
   registerRemovedItems(api, db, lti);
   registerSurveys(api, db);
