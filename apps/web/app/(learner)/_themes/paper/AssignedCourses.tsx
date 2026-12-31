@@ -89,8 +89,11 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 }
 
 function useFilter({ offered, searchState, onMakeActive }: AssignedCoursesProps) {
-  const { filter, onChange } = searchState;
-  const hasAllOffers = filter.shown === 'not_enrolled';
+  const { filter: picked, onChange } = searchState;
+  const hasAllOffers = picked.shown === 'not_enrolled' && offered.any;
+  // Read again, the page can have none to offer any more, and then this choice is gone.
+  const isGone = picked.shown === 'not_enrolled' && !offered.any;
+  const filter: CourseFilter = isGone ? { ...picked, shown: 'all' } : picked;
   const change = (next: CourseFilter): void => {
     if (next.shown !== filter.shown) {
       offered.settle();

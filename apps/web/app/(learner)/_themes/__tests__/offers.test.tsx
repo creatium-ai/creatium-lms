@@ -66,6 +66,19 @@ describe.each(THEMES)('courses to enroll in, in $name', ({ id: theme, Courses })
     }
   });
 
+  it('goes back to the first choice when there are none to offer any more', () => {
+    const first = { items: OWN, nextCursor: null };
+    const { rerender } = renderInTheme(<Courses first={first} offers={offers()} />);
+    press(NOT_ENROLLED);
+    expect(titles()).toEqual(['Listening', 'Closing']);
+    rerender(<Courses first={first} offers={[]} />);
+    expect(
+      screen.getByRole(button, { name: isRoom ? 'To do' : 'All', pressed: true }),
+    ).toBeTruthy();
+    expect(screen.getByText('Ladders')).toBeTruthy();
+    expect(screen.queryByText('You are enrolled in all of them.')).toBeNull();
+  });
+
   it('shows them to someone with no course of their own', async () => {
     show(undefined, []);
     expect(titles()).toEqual(['Listening', 'Closing']);

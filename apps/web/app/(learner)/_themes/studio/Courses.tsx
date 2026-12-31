@@ -49,12 +49,19 @@ function shownIn(tab: Tab, { groups, singles, active, offers }: AssignedProps) {
   };
 }
 
-/** What is to do or what is finished: the learning paths first, then the other courses. */
-function Assigned(props: AssignedProps): JSX.Element {
-  const { groups, singles, active, dueOf, onMakeActive, moreToLoad, offered } = props;
-  const [tab, setTab] = useState<Tab>(
+function useTab({ groups, singles, offered }: AssignedProps) {
+  const [picked, setTab] = useState<Tab>(
     groups.length + singles.length === 0 ? NOT_ENROLLED : 'to_do',
   );
+  // Read again, the page can have none to offer any more, and then this choice is gone.
+  const tab = picked === NOT_ENROLLED && !offered.any ? 'to_do' : picked;
+  return [tab, setTab] as const;
+}
+
+/** What is to do or what is finished: the learning paths first, then the other courses. */
+function Assigned(props: AssignedProps): JSX.Element {
+  const { active, dueOf, onMakeActive, moreToLoad, offered } = props;
+  const [tab, setTab] = useTab(props);
   const { paths, rows, offers } = shownIn(tab, props);
   const others = rows.length + offers.length;
   const change = (next: Tab): void => {
