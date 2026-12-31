@@ -84,11 +84,23 @@ export function useNextFocus<Next extends HTMLElement = HTMLAnchorElement>(canFi
   return next;
 }
 
-function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Element {
+interface UnderFrameProps {
+  live: LivePlayable;
+  url: string;
+  /** With no frame above, the link is what took the place of the pressed button. */
+  focusLink: boolean;
+}
+
+function UnderFrame({ live, url, focusLink }: UnderFrameProps): JSX.Element {
   const finish = useFinish(live);
   const { state, course } = live.course;
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
+  useEffect(() => {
+    if (focusLink) {
+      next.current?.focus();
+    }
+  }, [focusLink, next]);
   return (
     <Under>
       <Row>
@@ -133,7 +145,7 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
       ) : (
         <Notice tone="info">This cannot be shown here.</Notice>
       )}
-      <UnderFrame live={live} url={opened.url} />
+      <UnderFrame live={live} url={opened.url} focusLink={!opened.framed} />
     </Stage>
   );
 }
