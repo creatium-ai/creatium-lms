@@ -123,10 +123,10 @@ function assigned(over: Partial<MyCourse>) {
   fireEvent.click(enrollButton());
 }
 
-it('shows progress and a due date assigned after the page loaded', async () => {
+it.each(['dueAt', 'pathDueAt'])('shows progress and a new %s after enrollment', async (date) => {
   const dueAt = '2099-05-14T23:59:59.000Z';
   await open();
-  assigned({ state: 'in_progress', attempt: attemptProgress({ progress: 0.42 }), dueAt });
+  assigned({ state: 'in_progress', attempt: attemptProgress({ progress: 0.42 }), [date]: dueAt });
   const link = await offerLink();
   const row = link.closest('li');
   expect(readMyCourse).toHaveBeenCalledWith(ID);
@@ -151,9 +151,20 @@ it('shows a prior completion under Finished in Studio', async () => {
   expect((await offerLink()).querySelector('time')?.dateTime).toBe(completedAt);
 });
 
+const unknown = { kind: 'ok', me: { ...personWith(), catalogCheckFailed: true } } as const;
+
+it('reads the offers when the catalog check failed', async () => {
+  vi.mocked(loadMe).mockResolvedValue(unknown);
+  own([]);
+  await open();
+  expect(enrollButton()).toBeTruthy();
+});
+
 it.each([true, false])('can retry a failed catalog read with own courses: %s', async (hasOwn) => {
   if (!hasOwn) {
+    vi.mocked(loadMe).mockResolvedValue(unknown);
     own([]);
+    vi.mocked(fetchCatalog).mockRejectedValueOnce(new Error('offline'));
   }
   vi.mocked(fetchCatalog).mockResolvedValue({
     ok: false,

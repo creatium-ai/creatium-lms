@@ -8,12 +8,13 @@ import { usesSample } from '../../_home/uses-sample';
 /** The courses the person can join, or null when the list could not load. */
 export async function loadOffers({
   hasCatalog,
-}: Pick<Me, 'hasCatalog'>): Promise<CourseOffer[] | null> {
-  if (!hasCatalog || usesSample()) {
+  catalogCheckFailed,
+}: Pick<Me, 'hasCatalog' | 'catalogCheckFailed'>): Promise<CourseOffer[] | null> {
+  if ((!hasCatalog && !catalogCheckFailed) || usesSample()) {
     return [];
   }
-  const result = await fetchCatalog();
-  return result.ok
+  const result = await fetchCatalog().catch(() => null);
+  return result?.ok
     ? result.data.courses.map((course) => ({
         id: course.id,
         title: course.title,

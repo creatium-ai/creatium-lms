@@ -8,13 +8,17 @@ import { changeCatalogSetting } from '../actions';
 import { CatalogSetting } from '../CatalogSetting';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
+const refresh = vi.fn();
 const api = vi.mocked(callAdminApi);
 const button = 'button';
 const cancel = 'Cancel';
+const switchRole = 'switch';
+const alertRole = 'alert';
 const statusRole = 'status';
 const put = 'PUT';
-const toggle = () => screen.getByRole('switch', { name: 'Let people enroll themselves' });
+const toggle = () => screen.getByRole(switchRole, { name: 'Let people enroll themselves' });
 const expectChecked = (value: boolean) =>
   expect(toggle().getAttribute('aria-checked')).toBe(String(value));
 const saveButton = () => screen.getByRole(button, { name: 'Save changes' });
@@ -28,6 +32,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('catalog setting', () => {
+  it('offers a retry when the setting could not load', async () => {
+    api.mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
+    renderInTheme(await loadCatalogCard(COURSE_ID));
+    expect(screen.getByRole(alertRole).textContent).toContain('enrollment setting');
+    expect(screen.queryByRole(switchRole)).toBeNull();
+    fireEvent.click(screen.getByRole(button, { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
   it('limits enrollment to people who have never been enrolled', async () => {
     await show(false);
     expect(screen.getByText(/only people who have never been enrolled/i)).toBeTruthy();
@@ -36,7 +48,7 @@ describe('catalog setting', () => {
     await show(false);
     const card = within(screen.getByRole('group', { name: 'Enrollment' }));
     expect(card.getByRole('heading', { level: 2, name: 'Enrollment' })).toBeTruthy();
-    expect(card.getByRole('switch')).toBe(toggle());
+    expect(card.getByRole(switchRole)).toBe(toggle());
   });
   it('is hidden without permission and never sends an invalid course or forged assignment', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
@@ -46,6 +58,20 @@ describe('catalog setting', () => {
       await changeCatalogSetting(COURSE_ID, { enabled: true, was: false, userId: 'other' }),
     ).toBe(false);
     expect(api).toHaveBeenCalledOnce();
+  });
+});
+describe('focus after editing', () => {
+  it.each([cancel, 'Save changes'])('returns focus to the switch after %s', async (name) => {
+    await show(false);
+    fireEvent.click(toggle());
+    const action = screen.getByRole(button, { name });
+    action.focus();
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
+    fireEvent.click(action);
+    if (name !== cancel) {
+      await screen.findByRole(statusRole);
+    }
+    expect(document.activeElement).toBe(toggle());
   });
 });
 describe('editing the setting', () => {
@@ -113,7 +139,7 @@ describe('checking the stored value', () => {
     fireEvent.click(toggle());
     api.mockRejectedValueOnce(new Error('write')).mockRejectedValueOnce(new Error('read'));
     save();
-    await screen.findByRole('alert');
+    await screen.findByRole(alertRole);
     fireEvent.click(screen.getByRole(button, { name: cancel }));
     expectChecked(true);
     api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
@@ -128,7 +154,7 @@ describe('checking the stored value', () => {
       .mockResolvedValueOnce({ ok: false, kind: 'forbidden' })
       .mockResolvedValueOnce({ ok: true, data: { enabled: true } });
     save();
-    await screen.findByRole('alert');
+    await screen.findByRole(alertRole);
     expect(saveButton()).toBeTruthy();
   });
 });

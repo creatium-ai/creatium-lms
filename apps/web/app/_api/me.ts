@@ -25,6 +25,7 @@ const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
 const CONFLICT = 409;
 const UNAVAILABLE = 503;
+const AUTH_UNAVAILABLE = { kind: 'unavailable', reason: 'auth' } as const;
 const REQUEST_ID_HEADER = 'x-request-id';
 
 // Wider than the contract on purpose: a role or permission added to the API later must not
@@ -42,6 +43,7 @@ const MeBody = z.object({
   adminNeedsCode: z.string().optional(),
   manyLms: z.boolean().optional(),
   hasCatalog: z.boolean().optional(),
+  catalogCheckFailed: z.boolean().optional(),
 });
 
 const FailureBody = z.object({
@@ -84,6 +86,7 @@ function toMe(body: z.infer<typeof MeBody>): Me {
       : {}),
     ...(body.manyLms ? { manyLms: true as const } : {}),
     ...(body.hasCatalog ? { hasCatalog: true as const } : {}),
+    ...(body.catalogCheckFailed ? { catalogCheckFailed: true as const } : {}),
   };
 }
 
@@ -110,7 +113,7 @@ function refusalOf(status: number, code: string | undefined): MeResult | null {
     return code !== undefined && Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? null) : null;
   }
   if (status === UNAVAILABLE && code === 'auth_unavailable') {
-    return { kind: 'unavailable', reason: 'auth' };
+    return AUTH_UNAVAILABLE;
   }
   return null;
 }
@@ -143,7 +146,7 @@ function resultOf(response: Response, json: unknown): MeResult {
 export async function fetchMe(request: MeRequest): Promise<MeResult> {
   const { token, renewalPending, baseUrl, company, fetch: send = fetch } = request;
   if (token === null) {
-    return renewalPending ? { kind: 'unavailable', reason: 'auth' } : { kind: 'signed_out' };
+    return renewalPending ? AUTH_UNAVAILABLE : { kind: 'signed_out' };
   }
   if (baseUrl === null) {
     const reference = `config-${randomUUID().slice(0, 8)}`;

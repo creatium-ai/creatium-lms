@@ -2,7 +2,7 @@
 
 import { Button, Switch } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
 import type { CatalogEdit } from '@open-lms/contracts';
 
@@ -80,12 +80,35 @@ function Feedback({ status }: { status: Status | null }) {
   );
 }
 
+function useSwitchFocus(editing: boolean) {
+  const card = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!editing && focused.current) {
+      focused.current = false;
+      card.current?.querySelector<HTMLElement>('[role="switch"]')?.focus();
+    }
+  }, [editing]);
+  return {
+    card,
+    actions: {
+      onFocus: () => {
+        focused.current = true;
+      },
+      onBlur: () => {
+        focused.current = false;
+      },
+    },
+  };
+}
+
 export function CatalogSetting(props: Props) {
   const { enabled, saved, status, edit, submit } = useCatalog(props);
+  const { card, actions } = useSwitchFocus(enabled !== saved);
   const saving = status === SAVING;
   const unknown = status === UNKNOWN;
   return (
-    <PanelCard role="group" aria-label="Enrollment">
+    <PanelCard ref={card} role="group" aria-label="Enrollment">
       <Head>
         <CardTitle>Enrollment</CardTitle>
       </Head>
@@ -97,7 +120,7 @@ export function CatalogSetting(props: Props) {
         description="Once you publish this course, only people who have never been enrolled in it can join."
       />
       {enabled !== saved ? (
-        <Below>
+        <Below {...actions}>
           <Button type="button" loading={saving} busyLabel="Saving…" onClick={() => void submit()}>
             {unknown ? 'Check again' : 'Save changes'}
           </Button>

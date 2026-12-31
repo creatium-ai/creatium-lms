@@ -57,9 +57,13 @@ function useEnroll(offers: readonly CourseOffer[], enroll: Enroll | undefined) {
 function useFocusAnswered(root: RefObject<HTMLElement | null>, answered: { id: string } | null) {
   useEffect(() => {
     if (answered !== null) {
-      root.current
-        ?.querySelector<HTMLElement>(`[data-course="${answered.id}"] :is(a, [tabindex], button)`)
-        ?.focus();
+      const row = root.current?.querySelector<HTMLElement>(`[data-course="${answered.id}"]`);
+      const target = row?.querySelector<HTMLElement>('a, [tabindex], button');
+      if (row && !target) {
+        // A completed course taken offline has no link.
+        row.tabIndex = -1;
+      }
+      (target ?? row)?.focus();
     }
   }, [answered, root]);
 }

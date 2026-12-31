@@ -14,7 +14,7 @@ async function catalogMenu(db: (() => Database) | undefined, principal: Principa
     return db && (await hasCatalog(db(), principal)) ? { hasCatalog: true as const } : {};
   } catch (err) {
     log({ level: 'warn', msg: 'Could not check catalog availability', err });
-    return {};
+    return { catalogCheckFailed: true as const };
   }
 }
 

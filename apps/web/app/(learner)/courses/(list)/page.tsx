@@ -30,7 +30,7 @@ function OffersFailed() {
 // Read the first page and the active course. The learner can ask for more.
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const inAddress = (await searchParams)?.[ACTIVE_COURSE];
-  const reading = loadCourses();
+  const reading = loadCourses(true);
   const [result, asked, offers] = await Promise.all([
     reading,
     askedCourse(inAddress, reading),

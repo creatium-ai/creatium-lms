@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { COURSE_ID } from '../../../../test/courses';
+import { COURSE_ID, myCourse } from '../../../../test/learning';
 import type { FailureCode } from '../../../_api/call';
 import { enrollInCourse } from '../../../_api/course-catalog';
 import { readMyCourse } from '../../../_api/learning';
@@ -27,11 +27,11 @@ beforeEach(() => {
     });
 });
 
-it.each(['joined', 'already_enrolled'] as const)('enrolls: %s', async (status) => {
-  vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status } });
+it('enrolls a new learner without another read', async () => {
+  vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status: 'joined' } });
   expect(await enroll(COURSE_ID)).toBe('enrolled');
   expect(enrollInCourse).toHaveBeenCalledWith(COURSE_ID);
-  expect(readMyCourse).toHaveBeenCalledTimes(status === 'joined' ? 0 : 1);
+  expect(readMyCourse).not.toHaveBeenCalled();
   // A new page would move the course to another place in the list.
   expect(revalidatePath).not.toHaveBeenCalled();
 });
@@ -43,6 +43,18 @@ it('asks nothing about a bad id', async () => {
 
 const failed = 'failed';
 const refused = 'refused';
+it('retries an existing enrollment after a failed or rejected read', async () => {
+  vi.mocked(enrollInCourse).mockResolvedValue({ ok: true, data: { status: 'already_enrolled' } });
+  expect(await enroll(COURSE_ID)).toBe(failed);
+  vi.mocked(readMyCourse).mockRejectedValueOnce(new Error('offline'));
+  expect(await enroll(COURSE_ID)).toBe(failed);
+  const pathDueAt = '2099-05-14T23:59:59.000Z';
+  const data = myCourse({ pathDueAt, dueAt: '2099-06-01T00:00:00.000Z' });
+  vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data });
+  expect(await enroll(COURSE_ID)).toMatchObject({ key: data.enrolmentId, dueAt: pathDueAt });
+  expect(readMyCourse).toHaveBeenCalledTimes(3);
+});
+
 it.each<[FailureCode, number, EnrollAnswer]>([
   ['not_found', 404, 'unavailable'],
   ['internal', 500, failed],

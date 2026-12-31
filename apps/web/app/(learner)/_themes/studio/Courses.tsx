@@ -91,7 +91,9 @@ function Listed(props: CoursesProps): JSX.Element {
   return (
     <div ref={root} className={styles.listed}>
       <ChoiceDoubt isUnsure={active.isUnsure} className={ui.empty} />
-      {active.row === undefined ? null : <ActiveCourse row={active.row} due={dueOf(active.row)} />}
+      {active.row === undefined ? null : (
+        <ActiveCourse row={active.row} due={dueOf(active.row)} pickedHere={active.pickedHere} />
+      )}
       <section aria-labelledby="assigned">
         {paths === null ? (
           <p className={`${ui.empty} ${styles.note}`} role="status">

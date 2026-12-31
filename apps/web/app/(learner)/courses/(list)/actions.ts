@@ -19,7 +19,7 @@ export async function enroll(courseId: string): Promise<EnrollAnswer> {
   const result = await enrollInCourse(parsed.data.courseId);
   if (result.ok && result.data.status === 'already_enrolled') {
     const mine = await readMyCourse(parsed.data.courseId).catch(() => null);
-    return mine?.ok ? toCourseRow(mine.data) : 'enrolled';
+    return mine?.ok ? toCourseRow(mine.data) : 'failed';
   }
   if (result.ok) {
     return 'enrolled';

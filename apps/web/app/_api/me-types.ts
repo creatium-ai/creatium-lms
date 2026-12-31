@@ -15,6 +15,7 @@ export interface Me {
   /** Set when the account has, or may make, more than this one LMS. */
   manyLms?: true;
   hasCatalog?: true;
+  catalogCheckFailed?: true;
 }
 
 /** A role over one unit, with only the permissions this build knows a unit role can give. */
