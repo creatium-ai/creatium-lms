@@ -1,7 +1,9 @@
 import { eq, lte, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from './audit.js';
+import { holdOpenCompany } from './company-access.js';
 import { type SealedKey } from './connectors/connections.js';
-import { openScene } from './people/change.js';
+import { openScene, roleNames } from './people/change.js';
+import { readRolesAlone } from './people/holders.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
 import { mailSettings, mailTestAttempts, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -23,12 +25,13 @@ export async function findMailSettings(db: Database): Promise<MailSettingsRow | 
 
 export async function mayChangeInstall(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
   // The admin first, as in a company move: it holds its admin and then adds the company.
-  if (!(await openScene(tx, actor, policy))) {
+  const scene = await openScene(tx, actor, policy);
+  // Then the company, before the move into it, as when a move is canceled at the same time.
+  // It also catches a role that a group gave and that is withdrawn meanwhile.
+  if (!scene || !policy.mayAct(roleNames(await readRolesAlone(tx, scene.me)))) {
     return false;
   }
-  // The company before the move into it, in the order of a move that is canceled at the same time.
-  const own = eq(organisations.id, actor.organisationId);
-  await tx.select({ id: organisations.id }).from(organisations).where(own).for('key share');
+  await holdOpenCompany(tx, actor.organisationId, 'no key update');
   // Prevent a second organisation arriving between the count and the change.
   await tx.execute(sql`lock table organisations in share mode`);
   return singleOrganisation(tx);

@@ -191,14 +191,29 @@ it.each(['requested', 'already_requested'])(
     await user.tab();
     expect(document.activeElement).toBe(button());
     await user.keyboard('{Enter}');
-    expect((await screen.findByText(pending)).getAttribute('role')).toBe('status');
+    const status = await screen.findByText(pending);
+    expect(status.getAttribute('role')).toBe('status');
     expect(button()).toBeNull();
+    expect(document.activeElement).toBe(status);
     expect(send).toHaveBeenLastCalledWith(
       api + '/mail/retry',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ runId }) }),
     );
   },
 );
+
+it('leaves focus where the admin moved it meanwhile', async () => {
+  const user = userEvent.setup();
+  await open(failedMail, job('notifications', failed));
+  let done: (answer: Response) => void = () => undefined;
+  send.mockReturnValueOnce(new Promise<Response>((resolve) => (done = resolve)));
+  const other = screen.getByRole(buttonRole, { name: `Try again for ${JOB_LABELS.notifications}` });
+  await user.click(screen.getByRole(buttonRole, tryAgain));
+  other.focus();
+  done(Response.json({ result: 'requested' }));
+  await screen.findByText(pending);
+  expect(document.activeElement).toBe(other);
+});
 
 it.each([
   [409, 'job_changed', /This job changed/],

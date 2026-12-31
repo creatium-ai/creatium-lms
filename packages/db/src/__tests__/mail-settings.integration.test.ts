@@ -11,6 +11,7 @@ import {
   type MailSettingsInput,
   type PeopleActor,
 } from '../index.js';
+import { CompanyClosedError } from '../company-access.js';
 import {
   mailSettings,
   mailTestAttempts,
@@ -104,6 +105,16 @@ describe('the install mail server', () => {
     await t.db.delete(roleAssignments).where(eq(roleAssignments.userId, admin.id));
     expect(await save({ port: 25 })).toBe('not_allowed');
     expect(await remove()).toBe('not_allowed');
+    expect(await findMailSettings(t.db)).toMatchObject(input);
+    expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(1);
+  });
+
+  it('refuses both changes once the company is closed', async () => {
+    await save();
+    const own = eq(organisations.id, admin.organisationId);
+    await t.db.update(organisations).set({ closedAt: new Date() }).where(own);
+    await expect(save({ port: 25 })).rejects.toThrow(CompanyClosedError);
+    await expect(remove()).rejects.toThrow(CompanyClosedError);
     expect(await findMailSettings(t.db)).toMatchObject(input);
     expect(await auditAbout(t.db, admin.organisationId)).toHaveLength(1);
   });

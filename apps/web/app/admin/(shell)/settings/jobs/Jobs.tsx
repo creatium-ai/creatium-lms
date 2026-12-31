@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
 import { askAgain } from './actions';
 import { when } from './when';
@@ -47,6 +47,13 @@ function Retry({ item }: { item: BackgroundJob }) {
   const { runId, job, name } = item;
   // Fresh results say more than the last answer: a retried run may have failed again.
   useEffect(() => setAnswer('idle'), [item]);
+  const said = useRef<HTMLDivElement>(null);
+  // The button is gone by now, and focus with it.
+  useEffect(() => {
+    if (answer !== 'idle' && document.activeElement === document.body) {
+      said.current?.focus();
+    }
+  }, [answer]);
   async function send(id: string) {
     setBusy(true);
     try {
@@ -69,7 +76,7 @@ function Retry({ item }: { item: BackgroundJob }) {
           Try again
         </Button>
       ) : null}
-      <Status role="status" aria-label={name}>
+      <Status ref={said} role="status" tabIndex={-1} aria-label={name}>
         {item.retryRequested ? messages.requested : messages[answer]}
       </Status>
     </>

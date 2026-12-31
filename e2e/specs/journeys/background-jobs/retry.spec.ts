@@ -33,6 +33,7 @@ test('the server operator can retry the failed run by keyboard', async ({ page, 
   const status = mail.getByRole('status');
   const message = 'Will run again shortly';
   await expect(status).toHaveText(message);
+  await expect(status).toBeFocused();
   await expect(retry).toHaveCount(0);
   await page.reload();
   await expect(status).toHaveText(message);
