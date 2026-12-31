@@ -98,7 +98,11 @@ describe('adding a lesson in an outside tool', () => {
   it('stays open for the next one, with the same tool', async () => {
     await openTool();
     await choose(QUIZ.name);
+    const optional = () => screen.getByRole('switch', { name: 'Optional' });
+    await userEvent.click(optional());
     await press(ADD_TOOL);
+    expect(lessons()[0]?.optional).toBe(true);
+    expect(optional().getAttribute('aria-checked')).toBe('false');
     expect(told()).toContain(`${QUIZ.name} added to Module 1.`);
     await press(EDITOR_COPY.added);
     expect(lessons()).toHaveLength(1);
@@ -308,6 +312,8 @@ describe('a tool that never sent a result', () => {
     expect(tellsOf()).toBe(false);
     await choose(SILENT.name);
     expect(tellsOf()).toBe(true);
+    await userEvent.click(screen.getByRole('switch', { name: 'Optional' }));
+    expect(tellsOf()).toBe(false);
     await choose(HEARD.name);
     expect(tellsOf()).toBe(false);
   });

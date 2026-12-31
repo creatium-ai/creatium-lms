@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import {
   findMailSettings,
@@ -93,6 +94,36 @@ it.skipIf(!url)(
       expect([removed, typeof saved]).toEqual(
         removed === 'done' ? ['done', 'string'] : ['changed_meanwhile', 'object'],
       );
+    } finally {
+      await close();
+    }
+  },
+);
+
+it.skipIf(!url)(
+  'waits for a company move that holds the admin, and does not block it',
+  async () => {
+    const { db, pool, close } = await openRealPostgres(url ?? '', 'mail_move');
+    try {
+      const [org] = await db.insert(organisations).values({ name: 'Training' }).returning();
+      const admin = await seedActor(db, org.id, 'it_admin');
+      let saving: ReturnType<typeof saveMailSettings> | undefined;
+      await db.transaction(async (move) => {
+        await move.select().from(users).where(eq(users.id, admin.id)).for('update');
+        saving = saveMailSettings(db, admin, policy('roles'), input, { seen: null });
+        await expect
+          .poll(async () => {
+            const { rows } = await pool.query(
+              "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+            );
+            return rows.length;
+          })
+          .toBe(1);
+        await move.insert(organisations).values({ name: 'Arriving' });
+      });
+      // There are two companies now, so nobody changes the settings of the whole install any more.
+      expect(await saving).toBe('not_allowed');
+      expect(await findMailSettings(db)).toBeUndefined();
     } finally {
       await close();
     }

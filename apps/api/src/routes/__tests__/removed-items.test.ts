@@ -58,6 +58,20 @@ async function keepOnly(...ids: string[]) {
   expect((await author.call('put', `/courses/${courseId}/modules`, saved)).status).toBe(200);
 }
 
+it('restores an optional lesson only after a required one is back', async () => {
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Practice');
+  const extra = await seedItem(w.db, module, 0, { optional: true });
+  await keepOnly();
+  const refused = await restore(extra);
+  expect(refused.status).toBe(409);
+  expect(refused.body.error).toMatchObject({
+    message: 'Keep at least one required lesson in the course.',
+    details: [{ path: 'modules' }],
+  });
+  expect((await restore(lessons.guide)).status).toBe(200);
+  expect((await restore(extra)).status).toBe(200);
+});
+
 it('lists the lessons taken out, page by page', async () => {
   await keepOnly(lessons.guide, lessons.talk);
   await keepOnly(lessons.guide);
@@ -76,7 +90,9 @@ it('brings one back, answers the course and logs only ids', async () => {
   const { modules } = CourseModules.parse(answer.body);
   expect(modules).toMatchObject([{ items: [{ title: 'Guide' }, { id: lessons.talk }] }]);
   expect((await list()).items.map(({ id }) => id)).toEqual([lessons.coach]);
-  const line = w.logLines().find(({ msg }) => msg === 'removed lesson restored');
+  const line = w
+    .logLines()
+    .find((entry) => entry.msg === 'removed lesson restored' && entry.courseId === courseId);
   expect(line).toMatchObject({ courseId, itemId: lessons.talk });
   expect(JSON.stringify(line)).not.toContain('Talk');
 });

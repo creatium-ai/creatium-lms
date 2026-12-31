@@ -1,5 +1,5 @@
 {
-  "id": "23a7b2f2-7227-4567-94ba-479241e8b1fd",
+  "id": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "prevId": "dd8af461-a3c9-40ad-a4ea-689a072646a1",
   "version": "7",
   "dialect": "postgresql",
@@ -517,12 +517,6 @@
         },
         "scim_deleted_at": {
           "name": "scim_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "directory_groups_at": {
-          "name": "directory_groups_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5225,6 +5219,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "optional": {
+          "name": "optional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -9735,12 +9736,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "directory_path": {
-          "name": "directory_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9804,28 +9799,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "groups_org_directory_path": {
-          "name": "groups_org_directory_path",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory_path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"groups\".\"directory_path\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -9856,10 +9829,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "groups_directory_path": {
-          "name": "groups_directory_path",
-          "value": "\"groups\".\"directory_path\" is null or (\"groups\".\"source\" = 'manual' and\n        char_length(\"groups\".\"directory_path\") between 2 and 512 and \"groups\".\"directory_path\" like '/%')"
-        },
         "groups_name_length": {
           "name": "groups_name_length",
           "value": "char_length(\"groups\".\"name\") between 1 and 200"

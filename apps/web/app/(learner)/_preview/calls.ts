@@ -116,7 +116,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   sentTo: (lesson) => progress.sentTo(lesson),
   openAnyway: (itemId) => {
     progress.openAnyway(itemId);
-    return (outline) => progress.over(outline);
+    return (outline) => progress.again(outline);
   },
   whyNotHere,
   words: PREVIEW_WORDS,

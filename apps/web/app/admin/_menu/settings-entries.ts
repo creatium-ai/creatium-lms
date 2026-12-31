@@ -62,6 +62,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'How email is sent, and emails about courses.',
   },
   {
+    key: 'jobs',
+    label: 'Background jobs',
+    path: '/admin/settings/jobs',
+    icon: 'clock',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Check the work the server does automatically.',
+  },
+  {
     key: 'notifications',
     label: 'Notifications',
     path: '/admin/settings/notifications',

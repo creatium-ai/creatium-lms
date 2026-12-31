@@ -18,5 +18,6 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   no_such_skill: conflict('There is no such skill', 'skillIds'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
   no_package: conflict('This item has no package, so upload one first'),
+  required_lesson: conflict('Keep at least one required lesson in the course.', 'modules'),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
