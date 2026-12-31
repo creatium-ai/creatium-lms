@@ -65,6 +65,8 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await learner.open(`/courses/${courseId}/items/${itemId('grown', 2)}`);
 
     await expect(learner.message(TITLE)).toBeVisible();
+    // The questions come after the lesson and never take its place.
+    await expect(learner.main.getByText('Open the page again')).toBeInViewport({ ratio: 1 });
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
     // On a phone the way back to the lesson before stands in the page, not over the form.

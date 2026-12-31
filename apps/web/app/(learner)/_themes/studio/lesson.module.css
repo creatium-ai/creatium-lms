@@ -17,6 +17,13 @@
   overflow-y: auto;
 }
 
+/* The questions are taller than the room left under the panel. The panel keeps its height, and the
+   whole screen scrolls. */
+.lesson:has([data-survey]) {
+  grid-template-rows: minmax(0, 1fr) var(--tall) auto;
+  padding-block: 16px;
+}
+
 .behind {
   position: fixed;
   inset: 0;

@@ -18,8 +18,7 @@ function Questions({ feedback }: { feedback: Feedback }): JSX.Element {
       ))}
       {questions.length < MAX_SURVEY_QUESTIONS ? (
         <div>
-          <Button type="button" variant="secondary" onClick={feedback.add}>
-            <PlusIcon />
+          <Button type="button" variant="secondary" startIcon={<PlusIcon />} onClick={feedback.add}>
             {C.add}
           </Button>
         </div>
