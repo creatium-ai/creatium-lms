@@ -586,7 +586,11 @@ describe('roles', () => {
     answer(done(aPerson()));
     show(aPerson({ roles: [held('author')] }));
     await take('Creator');
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+    });
     expect(await screen.findByText('Farid Haddad no longer has the Creator role.')).toBeTruthy();
   });
 

@@ -297,6 +297,7 @@ describe('who holds a role', () => {
     expect(changePersonAction).toHaveBeenCalledWith(AUTHOR.id, {
       kind: 'remove_role',
       role: 'author',
+      mode: 'current',
     });
     expect((await answered('status', /no longer has the Creator role/)).textContent).toBe(
       'Farid Haddad no longer has the Creator role.',
