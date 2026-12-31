@@ -21,7 +21,7 @@ import { loadCoach } from './_home/coach';
 import { BarPhone } from './_themes/_shared/BarPhone';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
-import { FrameCatalog, FrameTheme } from './_themes/same-theme';
+import { FrameTheme } from './_themes/same-theme';
 import type { LearnerPerson, LearnerTheme } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 import { NoConnection } from './_ui/NoConnection';
@@ -67,7 +67,6 @@ const personOf = (me: Me): LearnerPerson => ({
       ? true
       : undefined,
   manyLms: me.manyLms,
-  hasCatalog: me.hasCatalog,
 });
 
 /** Why the page cannot be shown to someone who is known, as a page of its own. Null: in the frame. */
@@ -145,9 +144,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         phone={PHONE}
       >
         <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
-        <FrameTheme value={id}>
-          <FrameCatalog value={!!me.hasCatalog}>{children}</FrameCatalog>
-        </FrameTheme>
+        <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
     </>,
   );

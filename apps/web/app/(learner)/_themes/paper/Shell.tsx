@@ -10,7 +10,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
 import { useKeptCourse } from '../../_courses/use-kept-course';
 import { LEARNER_HOME, MAIN_ID } from '../../_ui/routes';
-import { menuFor, NAVIGATION, openSection } from '../navigation';
+import { NAVIGATION, openSection } from '../navigation';
 import type { ShellProps } from '../types';
 import { AccountMenu, AskCoach, CoachTalk } from './parts';
 import { MakerColors } from './maker-colors';
@@ -18,12 +18,12 @@ import { BrandLogo } from '../_shared/BrandLogo';
 import { SECTION_ICONS } from '../_shared/section-icons';
 import styles from './shell.module.css';
 
-function Navigation({ hasCatalog }: { hasCatalog?: boolean }): JSX.Element {
+function Navigation(): JSX.Element {
   const open = openSection(usePathname());
   const withCourse = useKeptCourse();
   return (
     <nav className={styles.nav} aria-label="Main">
-      {menuFor(NAVIGATION, hasCatalog).map(({ section, label, href }) => (
+      {NAVIGATION.map(({ section, label, href }) => (
         <ShellLink
           key={section}
           href={withCourse(href)}
@@ -83,7 +83,7 @@ function PaperHeader({
     <header className={styles.header}>
       <div className={styles.bar}>
         <Logo brand={brand} />
-        {person === null ? null : <Navigation hasCatalog={person.hasCatalog} />}
+        {person === null ? null : <Navigation />}
       </div>
       <BarActions>
         <BarCoach homeHasCoach={homeHasCoach} />

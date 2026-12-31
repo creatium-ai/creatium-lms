@@ -1,121 +1,95 @@
 'use client';
 
-import { useRef, useState, type JSX } from 'react';
+import { useRef, useState, type JSX, type ReactNode } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { hasNoCourses } from '../../_courses/no-courses';
-import {
-  dueOfRow,
-  groupCourses,
-  reopenedIn,
-  type Grouped,
-  type PathDue,
-} from '../../_courses/path-groups';
-import { useActiveCourse } from '../../_courses/use-active-course';
-import { useCoursePages } from '../../_courses/use-course-pages';
+import type { ShownOffer } from '../../_courses/offers';
+import type { Offers } from '../../_courses/use-offers';
+import { reopenedIn, type Grouped, type PathDue } from '../../_courses/path-groups';
+import { useListed } from '../../_courses/use-listed';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import type { CoursesProps } from '../types';
 import { ActiveCourse } from './ActiveCourse';
+import { CourseFilter, Empty, type Tab } from './CourseFilter';
 import { CourseList } from './CourseList';
 import styles from './courses.module.css';
 import { MoreCourses, NoCourses } from './parts';
 import { PathList } from './PathList';
 import ui from './ui.module.css';
 
-interface FilterProps {
-  showFinished: boolean;
-  onChange: (showFinished: boolean) => void;
-}
-
-function Filter({ showFinished, onChange }: FilterProps): JSX.Element {
-  return (
-    <div className={ui.pills} role="group" aria-label="Show">
-      {[false, true].map((finished) => (
-        <button
-          key={String(finished)}
-          type="button"
-          className={ui.pill}
-          aria-pressed={showFinished === finished}
-          onClick={() => onChange(finished)}
-        >
-          {finished ? 'Finished' : 'To do'}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-interface EmptyProps {
-  showFinished: boolean;
-  active: boolean;
-  /** The server holds more courses than are listed, so nobody knows yet that there is nothing. */
-  moreToLoad: boolean;
-}
-
-function Empty({ showFinished, active, moreToLoad }: EmptyProps): JSX.Element {
-  const toDo = active ? 'New courses show here.' : 'Nothing to do right now.';
-  const all = showFinished ? 'Courses you finish show here.' : toDo;
-  return <p className={ui.empty}>{moreToLoad ? 'None among the courses shown so far.' : all}</p>;
-}
-
 interface AssignedProps extends Grouped {
   active: CourseRow | undefined;
   dueOf: (row: CourseRow) => PathDue | undefined;
   onMakeActive: (row: CourseRow) => void;
   moreToLoad: boolean;
+  offers: readonly ShownOffer[];
+  offered: Offers;
+  /** The way to more of the person's own courses. */
+  more: ReactNode;
+}
+
+/** What one of the choices shows. A course they enrolled in just now is one to do. */
+function shownIn(tab: Tab, { groups, singles, active, offers }: AssignedProps) {
+  if (tab === 'not_enrolled') {
+    return { paths: [], rows: [], offers: offers.filter(({ isOld }) => !isOld) };
+  }
+  const finished = tab === 'finished';
+  const others = finished ? singles : [...singles, ...reopenedIn(groups)];
+  return {
+    paths: groups.filter((group) => group.isDone === finished),
+    rows: others.filter(
+      (row) => (row.state === 'completed') === finished && (finished || row !== active),
+    ),
+    offers: finished ? [] : offers.filter(({ row }) => row !== null),
+  };
 }
 
 /** What is to do or what is finished: the learning paths first, then the other courses. */
 function Assigned(props: AssignedProps): JSX.Element {
-  const { groups, singles, active, dueOf, onMakeActive, moreToLoad } = props;
-  const [showFinished, setShowFinished] = useState(false);
-  const paths = groups.filter((group) => group.isDone === showFinished);
-  const others = showFinished ? singles : [...singles, ...reopenedIn(groups)];
-  const rows = others.filter(
-    (row) => (row.state === 'completed') === showFinished && (showFinished || row !== active),
+  const { groups, singles, active, dueOf, onMakeActive, moreToLoad, offered } = props;
+  const [tab, setTab] = useState<Tab>(
+    groups.length + singles.length === 0 ? 'not_enrolled' : 'to_do',
   );
+  const { paths, rows, offers } = shownIn(tab, props);
+  const others = rows.length + offers.length;
+  const change = (next: Tab): void => {
+    if (next !== tab) {
+      offered.settle();
+    }
+    setTab(next);
+  };
   return (
     <>
       <div className={styles.head}>
         <h2 id="assigned">Assigned to you</h2>
-        <Filter showFinished={showFinished} onChange={setShowFinished} />
+        <CourseFilter tab={tab} hasOffers={offered.any} onChange={change} />
       </div>
       <PathList groups={paths} activeKey={active?.key} onMakeActive={onMakeActive} />
-      {paths.length === 0 && rows.length === 0 ? (
-        <Empty showFinished={showFinished} active={active !== undefined} moreToLoad={moreToLoad} />
+      {paths.length + others === 0 ? (
+        <Empty tab={tab} active={active !== undefined} moreToLoad={moreToLoad} />
       ) : null}
-      {paths.length > 0 && rows.length > 0 ? (
-        <h3 className={styles.others}>Other courses</h3>
-      ) : null}
-      {rows.length === 0 ? null : (
-        <CourseList rows={rows} dueOf={dueOf} onMakeActive={onMakeActive} />
+      {paths.length > 0 && others > 0 ? <h3 className={styles.others}>Other courses</h3> : null}
+      {others === 0 ? null : (
+        <CourseList {...{ rows, offers, dueOf, onMakeActive }} onEnroll={offered.join} />
       )}
+      {tab === 'not_enrolled' ? null : props.more}
     </>
   );
 }
 
 /** One active course at the top, the rest below. */
 function Listed(props: CoursesProps): JSX.Element {
-  const { first, due, paths, next, asked = null, askedCourse } = props;
-  const { pages, more } = useCoursePages(first);
+  const { paths } = props;
   const root = useRef<HTMLDivElement>(null);
+  const { pages, active, offered, lists, showMore, dueOf } = useListed({ ...props, root });
   useFocusAdded(root, pages);
-  const grouped = groupCourses([...pages.items, next, askedCourse], paths);
-  const { row: active, pick, hold, isUnsure } = useActiveCourse(first, grouped, asked);
-  const showMore = (button: HTMLButtonElement): void => {
-    hold();
-    more(button);
-  };
-  const dueOf = (row: CourseRow): PathDue | undefined => {
-    const day = due?.[row.key];
-    return day === undefined ? dueOfRow(grouped.groups, row) : { at: day, overdue: false };
-  };
   return (
     <div ref={root} className={styles.listed}>
-      <ChoiceDoubt isUnsure={isUnsure} className={ui.empty} />
-      {active === undefined ? null : <ActiveCourse row={active} due={dueOf(active)} />}
+      <ChoiceDoubt isUnsure={active.isUnsure} className={ui.empty} />
+      {active.row === undefined ? null : <ActiveCourse row={active.row} due={dueOf(active.row)} />}
       <section aria-labelledby="assigned">
         {paths === null ? (
           <p className={`${ui.empty} ${styles.note}`} role="status">
@@ -123,13 +97,14 @@ function Listed(props: CoursesProps): JSX.Element {
           </p>
         ) : null}
         <Assigned
-          {...grouped}
-          active={active}
+          {...lists}
+          offered={offered}
+          active={active.row}
           dueOf={dueOf}
-          onMakeActive={pick}
+          onMakeActive={active.pick}
           moreToLoad={pages.cursor !== null}
+          more={<MoreCourses pages={pages} more={showMore} />}
         />
-        <MoreCourses pages={pages} more={showMore} />
       </section>
       <Shown pages={pages} />
     </div>
@@ -137,7 +112,7 @@ function Listed(props: CoursesProps): JSX.Element {
 }
 
 export function Courses(props: CoursesProps): JSX.Element {
-  if (hasNoCourses(props.first)) {
+  if (hasNoCourses(props.first, props.offers)) {
     return (
       <>
         <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>

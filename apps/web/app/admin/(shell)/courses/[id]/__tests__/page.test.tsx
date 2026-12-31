@@ -61,9 +61,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the page of one course', () => {
-  it('shows the catalog switch in Details only to admins', async () => {
+  it('shows the enrollment switch in Details only to admins', async () => {
     vi.mocked(loadCountsOf).mockResolvedValue(null);
-    const toggle = () => screen.queryByRole('switch', { name: 'Show in the catalog' });
+    const toggle = () => screen.queryByRole('switch', { name: 'Let people enroll themselves' });
     const details = async () => {
       await open();
       fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));

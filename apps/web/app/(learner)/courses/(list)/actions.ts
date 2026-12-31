@@ -2,28 +2,24 @@
 
 import { CourseParams } from '@open-lms/contracts';
 import { enrollInCourse } from '../../../_api/course-catalog';
-import { PATHS } from '../../_course/refused';
+import type { EnrollAnswer } from '../../_courses/offers';
 import { stateOfFailure } from '../../_guard/decide';
 
 /** Another try can work after these. What is wrong with an account stays until it is put right. */
 const MAY_PASS: ReadonlySet<string> = new Set(['error', 'unreachable', 'auth_unavailable']);
 
-export async function enroll(courseId: string) {
+/** Draws no new page: the course keeps its place in the list. */
+export async function enroll(courseId: string): Promise<EnrollAnswer> {
   const parsed = CourseParams.safeParse({ courseId });
   if (!parsed.success) {
-    return 'unavailable' as const;
+    return 'unavailable';
   }
   const result = await enrollInCourse(parsed.data.courseId);
   if (result.ok) {
-    // A page refresh would remove the card and its Open course link.
-    return result.data.status;
+    return 'enrolled';
   }
   if (result.failure.code === 'not_found') {
-    return 'unavailable' as const;
+    return 'unavailable';
   }
-  const { kind, limit } = stateOfFailure(result.failure);
-  if (!MAY_PASS.has(kind)) {
-    return { kind, limit, ...PATHS };
-  }
-  throw new Error('Could not enroll.');
+  return MAY_PASS.has(stateOfFailure(result.failure).kind) ? 'failed' : 'refused';
 }

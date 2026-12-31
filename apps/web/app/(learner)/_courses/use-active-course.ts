@@ -11,6 +11,8 @@ const canOpen = (row: CourseRow): row is OpenRow => row.href !== null && !row.ac
 interface Listed extends Grouped {
   /** With nothing started, the one due soonest comes first, as on a home that opens on it. */
   bySoonest?: boolean;
+  /** Those they enrolled in on this page: never active by themselves, only once picked. */
+  joined?: readonly CourseRow[];
 }
 
 interface ActiveChoice extends Listed {
@@ -30,13 +32,15 @@ function firstOf(rows: readonly OpenRow[], bySoonest: boolean): OpenRow | undefi
 
 /** The course picked, else the next one of the most urgent path, else the first of the others. */
 function activeOf(choice: ActiveChoice): OpenRow | undefined {
-  const { groups, singles, picked, bySoonest = false } = choice;
+  const { groups, singles, picked, bySoonest = false, joined = [] } = choice;
   const urgent = groups.filter((group) => !group.isDone);
   const inPaths = urgent.flatMap(({ steps }) => steps.flatMap(({ row }) => row ?? []));
   const others = [...singles, ...reopenedIn(groups)]
     .filter((row) => row.state !== 'completed')
     .filter(canOpen);
-  const chosen = [...inPaths, ...others].filter(canOpen).find((row) => row.courseId === picked);
+  const chosen = [...inPaths, ...others, ...joined]
+    .filter(canOpen)
+    .find((row) => row.courseId === picked);
   if (chosen === undefined && urgent[0] !== undefined) {
     // While its next course is not known, no later one takes the place.
     const next = urgent[0].steps[0]?.row;

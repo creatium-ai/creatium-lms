@@ -1,0 +1,52 @@
+import { coursePath } from '../_ui/routes';
+import type { CourseRow } from './course-row';
+
+/** A course the company offers and the person is not enrolled in. */
+export interface CourseOffer {
+  id: string;
+  title: string;
+  /** The address of its picture. */
+  cover: string;
+}
+
+/** `refused`: something is wrong with the account, and another try would say the same. */
+export type EnrollAnswer = 'enrolled' | 'unavailable' | 'failed' | 'refused';
+export type Enroll = (courseId: string) => Promise<EnrollAnswer>;
+
+export interface ShownOffer extends CourseOffer {
+  state: 'waiting' | 'failed' | 'unavailable' | null;
+  /** The person's own course, once they enrolled. It keeps its place until the page loads again. */
+  row: CourseRow | null;
+  /** They enrolled before they chose what to show now, so "Not enrolled" has it no more. */
+  isOld: boolean;
+}
+
+/** The course they enrolled in just now, as every other course nobody started. */
+export const rowOfOffer = ({ id, title, cover }: CourseOffer): CourseRow => ({
+  key: id,
+  courseId: id,
+  title,
+  cover,
+  href: coursePath(id),
+  access: null,
+  kind: null,
+  duration: null,
+  state: 'not_started',
+  percent: null,
+  completedAt: null,
+  added: 0,
+  dueAt: null,
+});
+
+/** The active course stands with the person's other courses, also when they joined it just now. */
+export function withActive(
+  singles: readonly CourseRow[],
+  offers: readonly ShownOffer[],
+  active: CourseRow | undefined,
+): { singles: CourseRow[]; offers: ShownOffer[] } {
+  const isActive = ({ id }: ShownOffer): boolean => id === active?.key;
+  return {
+    singles: [...singles, ...offers.filter(isActive).flatMap(({ row }) => row ?? [])],
+    offers: offers.filter((offer) => !isActive(offer)),
+  };
+}

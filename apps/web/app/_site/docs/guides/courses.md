@@ -40,7 +40,7 @@ Open the course and choose one of these.
 - **Enroll people** adds the people you pick.
 - **Assign** gives it to a team, a group or everyone. People who join later get it too. It can also give the course to people who finish another course, now and later.
 
-To let anyone in your organization enroll, open **Details**. Under **Catalog**, turn on **Show in the catalog** and choose **Save changes**. The course appears at `/learner/catalog` once published.
+To let anyone in your organization enroll, open **Details**. Turn on **Let people enroll themselves** and choose **Save changes**. The course shows on everyone's **Courses** page once published.
 
 ## Change a published course
 

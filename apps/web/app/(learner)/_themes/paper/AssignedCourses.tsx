@@ -2,10 +2,12 @@ import { useRef, useState, type JSX, type ReactNode } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import {
   filterGroups,
+  filterOffers,
   filterRows,
   type CourseFilter,
   type Shown,
 } from '../../_courses/filter-rows';
+import type { Offers } from '../../_courses/use-offers';
 import type { Grouped } from '../../_courses/path-groups';
 import { useFoundLessons, type LessonsFound } from '../../_courses/use-found-lessons';
 import type { CourseListProps, ListParts } from './list-parts';
@@ -18,6 +20,7 @@ const NOTHING: Readonly<Record<Shown, string>> = {
   in_progress: 'Nothing in progress right now.',
   not_started: 'No course is waiting to be started.',
   completed: 'Courses you finish show here.',
+  not_enrolled: 'You are enrolled in all of them.',
 };
 
 interface EmptyProps {
@@ -48,7 +51,7 @@ interface OthersProps extends CourseListProps {
 
 function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
   const { styles, List } = parts;
-  if (list.rows.length === 0) {
+  if (list.rows.length + list.offers.length === 0) {
     return null;
   }
   return isNamed ? (
@@ -63,11 +66,14 @@ function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
   );
 }
 
-interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows'> {
+interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows' | 'onEnroll'> {
   parts: ListParts;
+  offered: Pick<Offers, 'any' | 'join' | 'settle'>;
   moreToLoad: boolean;
   /** What to say above the courses. */
   note?: ReactNode;
+  /** The way to more of the person's own courses. */
+  more: ReactNode;
 }
 
 /** The active course stands first; its learning path, if it has one, comes with it. */
@@ -76,8 +82,14 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 }
 
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
-  const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts, note } = props;
+  const { groups, singles, dueOf, active, onMakeActive, parts, offered } = props;
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const change = (next: CourseFilter): void => {
+    if (next.shown !== filter.shown) {
+      offered.settle();
+    }
+    setFilter(next);
+  };
   const search = useRef<HTMLInputElement>(null);
   const found = useFoundLessons(filter);
   const activity = { active, onMakeActive, parts };
@@ -86,22 +98,24 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
     steps.some(({ row }) => isActive(row)),
   );
   const rows = firstWhere(filterRows(singles, filter), isActive);
-  const others = (
-    <Others key="others" rows={rows} dueOf={dueOf} isNamed={paths.length > 0} {...activity} />
-  );
+  const offers = filterOffers(props.offers, filter);
+  const list = { rows, offers, onEnroll: offered.join, dueOf, ...activity };
+  const others = <Others key="others" isNamed={paths.length > 0} {...list} />;
   const leads = rows.some(isActive);
+  const hasAllOffers = filter.shown === 'not_enrolled';
   return (
     <>
-      <parts.Filters search={search} filter={filter} onChange={setFilter} />
-      {note}
+      <parts.Filters search={search} filter={filter} onChange={change} hasOffers={offered.any} />
+      {props.note}
       {leads ? others : null}
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />
       {leads ? null : others}
       <PathList groups={paths.filter(({ isDone }) => isDone)} {...activity} />
-      {paths.length + rows.length === 0 ? (
-        <Empty filter={filter} found={found} moreToLoad={moreToLoad} />
+      {paths.length + rows.length + offers.length === 0 ? (
+        <Empty filter={filter} found={found} moreToLoad={props.moreToLoad && !hasAllOffers} />
       ) : null}
       <FoundLessons search={search} found={found} />
+      {hasAllOffers ? null : props.more}
     </>
   );
 }

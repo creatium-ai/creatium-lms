@@ -36,9 +36,6 @@ vi.mock(
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
 
-const coursePath = '/courses/abc';
-const courseTitle = 'A course';
-const button = 'button';
 afterEach(() => {
   cleanup();
   // Only the pictures asked for early: the styles in the head are needed by the next test.
@@ -71,7 +68,7 @@ it.each([
 });
 
 it('gives a signed-out learner the sign-in page, and comes back to the page they wanted', async () => {
-  resetNavigation(coursePath);
+  resetNavigation('/courses/abc');
   const google = { alias: 'google', label: 'Google' };
   vi.mocked(loadLearner).mockResolvedValue({ kind: 'signed_out' });
   vi.mocked(keptSignInWays).mockResolvedValue({
@@ -79,15 +76,15 @@ it('gives a signed-out learner the sign-in page, and comes back to the page they
     password: true,
     providers: [google],
   });
-  const page = await LearnerLayout({ children: courseTitle });
+  const page = await LearnerLayout({ children: 'A course' });
   await act(async () => {
     renderInTheme(page);
   });
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back');
-  expect(screen.queryByText(courseTitle)).toBeNull();
+  expect(screen.queryByText('A course')).toBeNull();
   for (const name of ['Continue', 'Google']) {
-    const { form } = screen.getByRole<HTMLButtonElement>(button, { name });
-    expect(new FormData(form!).get('returnTo')).toBe(coursePath);
+    const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(new FormData(form!).get('returnTo')).toBe('/courses/abc');
   }
   // Setup is the admin's: a learner is sent to their administrator instead.
   expect(screen.queryByRole('link')).toBeNull();
@@ -95,7 +92,7 @@ it('gives a signed-out learner the sign-in page, and comes back to the page they
 });
 
 it('tells a learner that a code is coming where Keycloak emails one', async () => {
-  resetNavigation(coursePath);
+  resetNavigation('/courses/abc');
   vi.mocked(loadLearner).mockResolvedValue({ kind: 'signed_out' });
   vi.mocked(keptSignInWays).mockResolvedValue({
     kind: 'known',
@@ -104,11 +101,11 @@ it('tells a learner that a code is coming where Keycloak emails one', async () =
     passwordFirst: true,
     providers: [],
   });
-  const page = await LearnerLayout({ children: courseTitle });
+  const page = await LearnerLayout({ children: 'A course' });
   await act(async () => {
     renderInTheme(page);
   });
-  expect(screen.getByRole(button, { name: 'Send code' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send code' })).toBeTruthy();
   expect(screen.getByLabelText(/we’ll send a code/)).toBeTruthy();
-  expect(screen.getByRole(button, { name: 'Use your password' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Use your password' })).toBeTruthy();
 });

@@ -7,6 +7,8 @@ import { loadCourses, loadDueDates } from '../../_learning/load';
 import { currentTheme } from '../../_themes/current';
 import { RememberEmpty } from '../../_themes/known-empty';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
+import { enroll } from './actions';
+import { loadOffers } from './load-offers';
 
 interface Props {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -15,10 +17,14 @@ interface Props {
 export const generateMetadata = learnerTitle(MY_COURSES_TITLE);
 
 // Only the first page is read here; with the active course; the list asks for each further page when the learner does.
-export default learnerPage<Props>(async (_context, { searchParams }) => {
+export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const inAddress = (await searchParams)?.[ACTIVE_COURSE];
   const reading = loadCourses();
-  const [result, asked] = await Promise.all([reading, askedCourse(inAddress, reading)]);
+  const [result, asked, offers] = await Promise.all([
+    reading,
+    askedCourse(inAddress, reading),
+    loadOffers(me),
+  ]);
   if (!result.ok) {
     return learnerFailure(result.failure);
   }
@@ -27,8 +33,15 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   const { Courses } = await currentTheme();
   return (
     <>
-      <Courses first={result.data} due={loadDueDates()} asked={asked} askedCourse={found} />
-      <RememberEmpty screen="courses" isEmpty={hasNoCourses(result.data)} />
+      <Courses
+        first={result.data}
+        due={loadDueDates()}
+        asked={asked}
+        askedCourse={found}
+        offers={offers}
+        enroll={enroll}
+      />
+      <RememberEmpty screen="courses" isEmpty={hasNoCourses(result.data, offers)} />
     </>
   );
 });

@@ -11,19 +11,18 @@ import { LEARNER_HOME, MAIN_ID } from '../../_ui/routes';
 import type { ShellProps } from '../types';
 import { AccountMenu, AskCoach, CoachTalk } from './parts';
 import { MakerColors } from './maker-colors';
-import { menuFor } from '../navigation';
 import { openInRoom, ROOM_MENU } from './navigation';
 import { BrandLogo } from '../_shared/BrandLogo';
 import { SECTION_ICONS } from '../_shared/section-icons';
 import { roomStyle } from './room-style';
 import styles from './shell.module.css';
 
-function Navigation({ hasCatalog }: { hasCatalog?: boolean }): JSX.Element {
+function Navigation(): JSX.Element {
   const open = openInRoom(usePathname());
   const withCourse = useKeptCourse();
   return (
     <nav className={styles.nav} aria-label="Main">
-      {menuFor(ROOM_MENU, hasCatalog).map(({ section, label, href }) => (
+      {ROOM_MENU.map(({ section, label, href }) => (
         <ShellLink
           key={section}
           href={withCourse(href)}
@@ -102,7 +101,7 @@ function StudioHeader({
     <header className={styles.header}>
       <div className={styles.bar}>
         <Logo brand={brand} />
-        {person === null ? null : <Navigation hasCatalog={person.hasCatalog} />}
+        {person === null ? null : <Navigation />}
       </div>
       <BarActions>
         {isHome ? phone : <AskCoach />}

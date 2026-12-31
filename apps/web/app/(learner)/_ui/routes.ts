@@ -2,8 +2,8 @@ import { ACTIVE_COURSE } from '../_courses/active-course';
 
 export const LEARNER_HOME = '/learner';
 export const INBOX_PATH = '/learner/notifications';
+/** The old address of the courses to join, which leads to the Courses page. */
 export const CATALOG_PATH = '/learner/catalog';
-export const CATALOG_TITLE = 'Catalog';
 export const MY_COURSES_PATH = '/courses';
 export const MY_COURSES_TITLE = 'My courses';
 export const SETTINGS_PATH = '/settings';

@@ -75,7 +75,7 @@ function Feedback({ status }: { status: Status | null }) {
       {status === FAILED ? (
         <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
       ) : null}
-      {status === SAVED ? <p role="status">Catalog setting saved.</p> : null}
+      {status === SAVED ? <p role="status">Enrollment setting saved.</p> : null}
     </Below>
   );
 }
@@ -85,16 +85,16 @@ export function CatalogSetting(props: Props) {
   const saving = status === SAVING;
   const unknown = status === UNKNOWN;
   return (
-    <PanelCard role="group" aria-label="Catalog">
+    <PanelCard role="group" aria-label="Enrollment">
       <Head>
-        <CardTitle>Catalog</CardTitle>
+        <CardTitle>Enrollment</CardTitle>
       </Head>
       <Switch
-        label="Show in the catalog"
+        label="Let people enroll themselves"
         checked={enabled}
         disabled={saving || unknown}
         onChange={edit}
-        description="Anyone in your organization can enroll when this course is published."
+        description="Shows on everyone’s Courses page. Anyone in your organization can enroll when this course is published."
       />
       {enabled !== saved ? (
         <Below>

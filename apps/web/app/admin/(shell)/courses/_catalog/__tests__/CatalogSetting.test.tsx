@@ -15,7 +15,7 @@ const cancel = 'Cancel';
 const checked = 'aria-checked';
 const statusRole = 'status';
 const put = 'PUT';
-const toggle = () => screen.getByRole('switch', { name: 'Show in the catalog' });
+const toggle = () => screen.getByRole('switch', { name: 'Let people enroll themselves' });
 const save = () => fireEvent.click(screen.getByRole(button, { name: 'Save changes' }));
 async function show(enabled: boolean) {
   api.mockResolvedValueOnce({ ok: true, data: { enabled } });
@@ -26,10 +26,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('catalog setting', () => {
-  it('groups the switch under the Catalog heading on Details', async () => {
+  it('groups the switch under the Enrollment heading on Details', async () => {
     await show(false);
-    const card = within(screen.getByRole('group', { name: 'Catalog' }));
-    expect(card.getByRole('heading', { level: 2, name: 'Catalog' })).toBeTruthy();
+    const card = within(screen.getByRole('group', { name: 'Enrollment' }));
+    expect(card.getByRole('heading', { level: 2, name: 'Enrollment' })).toBeTruthy();
     expect(card.getByRole('switch')).toBe(toggle());
   });
   it('is hidden without permission and never sends an invalid course or forged assignment', async () => {
