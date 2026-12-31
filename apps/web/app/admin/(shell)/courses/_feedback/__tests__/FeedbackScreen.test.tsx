@@ -234,7 +234,7 @@ describe('reviewing a conflicting save', () => {
       'Names are shown with new answers',
       'New question: Was it useful?',
       `Question removed: ${WORDS.text}`,
-      'Answers that are not shown yet are dropped',
+      'Answers without a name that are not shown yet are dropped',
     ]);
     expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
     await press('Cancel');
