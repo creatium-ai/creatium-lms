@@ -24,7 +24,7 @@ import { EnrolmentListKey, noSuchCourse } from './course-shapes.js';
 import { toHandIn, toHandInLearner, toHandInListRow } from './hand-in-shapes.js';
 
 // Whoever may read how a person is doing reads what they handed in, and nobody else. They answer
-// it too, unless they only audit.
+// it too, unless they only audit or it is their own.
 const ACCESS = overUnits('progress.read');
 const MAY_ANSWER = changesOverUnits('progress.read');
 const PATH = '/progress/courses/:courseId/hand-ins';
@@ -32,6 +32,7 @@ const PATH = '/progress/courses/:courseId/hand-ins';
 const NOT_REVIEWED: Record<Exclude<ReviewResult['status'], 'saved'>, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such hand-in'),
   not_published: () => new ApiError('course_not_published', 'Publish the course to answer this'),
+  own: () => new ApiError('forbidden', 'You cannot review your own work'),
   reviewed: () =>
     new ApiError('conflict', 'Someone else changed this hand-in, so nothing was saved'),
 };
@@ -80,7 +81,8 @@ function registerReading(api: Api, db: () => Database): void {
       if (!found) {
         throw NOT_REVIEWED.not_found();
       }
-      return toForReview(found, allows(MAY_ANSWER, principal));
+      const isOwn = found.learner.id === principal.id;
+      return toForReview(found, !isOwn && allows(MAY_ANSWER, principal));
     },
   });
 }

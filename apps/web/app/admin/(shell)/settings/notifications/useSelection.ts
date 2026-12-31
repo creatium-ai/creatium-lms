@@ -11,11 +11,19 @@ interface Choice {
   matches?: Set<string>;
   pending?: Filter;
   error?: string;
+  /** What the list showed is not what there is any more, so nobody was chosen. */
+  isOld?: boolean;
 }
 
-function merge(people: Person[], result: NotificationPeople | null): Choice {
+type Shown = Pick<NotificationPeople, 'items' | 'total'>;
+
+function merge(people: Person[], shown: Shown, result: NotificationPeople | null): Choice {
   if (!result) {
     return { people, error: 'Could not choose everyone. Try again.' };
+  }
+  const found = new Set(result.items.map((p) => p.id));
+  if (result.total !== shown.total || shown.items.some((p) => !found.has(p.id))) {
+    return { people, error: 'The list has changed. Check it and choose again.', isOld: true };
   }
   const all = new Map(people.map((p) => [p.id, p]));
   for (const person of result.items) {
@@ -24,11 +32,13 @@ function merge(people: Person[], result: NotificationPeople | null): Choice {
   if (result.nextCursor || all.size > max) {
     return { people, error: narrow };
   }
-  return { people: [...all.values()], matches: new Set(result.items.map((p) => p.id)) };
+  return { people: [...all.values()], matches: found };
 }
 
 export function useSelection(initial: Person[], focus: () => void) {
-  const [{ people, matches, pending, error }, update] = useState<Choice>({ people: initial });
+  const [{ people, matches, pending, error, isOld }, update] = useState<Choice>({
+    people: initial,
+  });
   const ids = new Set(people.map((p) => p.id));
   const clear = !!matches?.size && [...matches].every((id) => ids.has(id));
   // Taking somebody out ends "Choose all", which would bring them back.
@@ -42,14 +52,14 @@ export function useSelection(initial: Person[], focus: () => void) {
   function toggle(person: Person) {
     set(ids.has(person.id) ? people.filter((p) => p.id !== person.id) : [...people, person]);
   }
-  async function choose(filter: Filter, total: number) {
+  async function choose(filter: Filter, shown: Shown) {
     if (pending) {
       return;
     }
     if (clear) {
       return update({ people: people.filter((p) => !matches.has(p.id)) });
     }
-    if (total > max) {
+    if ((shown.total ?? 0) > max) {
       return focus();
     }
     // Its own object, so an earlier request that was given up cannot answer for this one.
@@ -57,12 +67,12 @@ export function useSelection(initial: Person[], focus: () => void) {
     update({ people, pending: request });
     const result = await peopleAction({ ...filter, matches: 'all' }).catch(() => null);
     // A filter change drops the pending request, even if the same search is typed again.
-    update((state) => (state.pending === request ? merge(state.people, result) : state));
+    update((state) => (state.pending === request ? merge(state.people, shown, result) : state));
   }
   function reset() {
     update((state) => ({ people: state.people }));
   }
-  return { people, ids, toggle, set, choose, clear, busy: !!pending, error, reset };
+  return { people, ids, toggle, set, choose, clear, busy: !!pending, error, isOld, reset };
 }
 
 export type Selection = ReturnType<typeof useSelection>;

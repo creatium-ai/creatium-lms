@@ -166,6 +166,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, title: 'Real course', published: true, ...LINK_CONTENT })
     .returning();
   await seedCoursePicture(db, org, course.id);
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ organisationId: org, courseId: course.id });
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })

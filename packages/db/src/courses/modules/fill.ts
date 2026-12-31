@@ -6,16 +6,25 @@ import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from '
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
-function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
+function filledIn(
+  { content, optional, ...item }: CopiedItem,
+  held: HeldItems,
+): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
+  const mark = optional ?? before?.optional ?? false;
   if (content && !keepsFile(content)) {
-    return { ...item, ...itemColumns(content) };
+    return { ...item, optional: mark, ...itemColumns(content) };
   }
   if (!before) {
     return undefined;
   }
   const { started: _started, ...values } = before;
-  return { ...values, ...item, ...(content && { completionPercent: content.completionPercent }) };
+  return {
+    ...values,
+    ...item,
+    optional: mark,
+    ...(content && { completionPercent: content.completionPercent }),
+  };
 }
 
 export function allFilledIn(

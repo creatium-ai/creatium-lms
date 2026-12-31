@@ -6,6 +6,7 @@ const VALUES = {
   title: ' Plan a talk ',
   instructions: ' Plan a talk of ten minutes. ',
   accepts: ['link' as const],
+  optional: false,
 };
 const made = () => {
   const checked = checkAssignment({ values: VALUES, was: null, key: 'k1' });
@@ -43,11 +44,24 @@ describe('an assignment as an author types it', () => {
       title: 'Plan a talk',
       instructions: 'Plan a talk of ten minutes.',
       accepts: ['link'],
+      optional: false,
     });
     const values = { ...assignmentValuesOf(was), instructions: 'Plan a longer one.' };
     expect(checkAssignment({ values, was, key: was.key })).toMatchObject({
       ok: true,
       item: { id: was.id, started: true, content: { instructions: 'Plan a longer one.' } },
+    });
+  });
+
+  it('can be optional, and required again', () => {
+    const first = checkAssignment({ values: { ...VALUES, optional: true }, was: null, key: 'k1' });
+    expect(first).toMatchObject({ ok: true, item: { optional: true } });
+    const was = { ...made(), optional: true };
+    expect(assignmentValuesOf(was).optional).toBe(true);
+    const values = { ...assignmentValuesOf(was), optional: false };
+    expect(checkAssignment({ values, was, key: 'k1' })).toMatchObject({
+      ok: true,
+      item: { optional: false },
     });
   });
 });

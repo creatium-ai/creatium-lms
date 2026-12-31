@@ -62,6 +62,37 @@ describe('accepting', () => {
     expect(await finishedAt(t.db, a.id)).toEqual(expect.any(Date));
   });
 
+  it('of an optional one completes that lesson, and the course only with the others', async () => {
+    const a = await seedAssignment(t.db, org, ['Required task']);
+    const { courseItems } = schema;
+    await t.db.update(courseItems).set({ optional: true }).where(eq(courseItems.id, a.items[0]));
+    const extra = await a.review(await a.handedIn());
+    const typesOf = (result: typeof extra) =>
+      result.status === 'saved' && result.events.map(({ type }) => type);
+    expect(typesOf(extra)).toEqual(['lesson_completed']);
+    expect(await finishedAt(t.db, a.id)).toBeNull();
+
+    const attemptId = await a.attemptOf(a.items[1]);
+    const id = crypto.randomUUID();
+    await a.handIn('More', id, { attemptId });
+    expect(typesOf(await a.review(id))).toEqual(['lesson_completed', 'course_completed']);
+  });
+
+  it('of an optional one still works once the course is completed', async () => {
+    const a = await seedAssignment(t.db, org, ['Required task']);
+    const { courseItems } = schema;
+    await t.db.update(courseItems).set({ optional: true }).where(eq(courseItems.id, a.items[0]));
+    const attemptId = await a.attemptOf(a.items[1]);
+    const id = crypto.randomUUID();
+    await a.handIn('More', id, { attemptId });
+    await a.review(id);
+    expect(await finishedAt(t.db, a.id)).toEqual(expect.any(Date));
+    expect(await a.review(await a.handedIn())).toMatchObject({
+      status: 'saved',
+      events: [{ type: 'lesson_completed', itemId: a.items[0] }],
+    });
+  });
+
   it('changes no skill level, whatever the score', async () => {
     const a = await seedAssignment(t.db, org);
     await a.review(await a.handedIn(), { ...ACCEPT, score: 100 });

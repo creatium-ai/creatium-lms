@@ -39,13 +39,16 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+function toItem(
+  { id, title, description, started, optional, ...columns }: ShownItem,
+  files: ItemFiles,
+) {
   const video = files.videos.get(columns.videoId ?? '');
   const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  return { id, title, description, content, started };
+  return { id, title, description, content, started, ...(optional && { optional }) };
 }
 
 export async function toCourseModules(
@@ -86,14 +89,19 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
 }
 
-const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
+const toSentItem = ({ id, title = '', description, content, optional }: SavedItem): SentItem => ({
   ...known(id),
+  optional,
   title,
   description: description || null,
   ...(content ? { content: toItemContent(content) } : {}),
 });
 
-const toSentCopy = (libraryItemId: string, { title, description }: SavedItem): SentCopy => ({
+const toSentCopy = (
+  libraryItemId: string,
+  { title, description, optional }: SavedItem,
+): SentCopy => ({
+  optional,
   libraryItemId: libraryItemId.toLowerCase(),
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),

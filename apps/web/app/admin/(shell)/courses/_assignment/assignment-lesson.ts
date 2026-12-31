@@ -6,6 +6,8 @@ export interface AssignmentValues {
   title: string;
   instructions: string;
   accepts: readonly HandInWay[];
+  /** The course is done without it. */
+  optional: boolean;
 }
 
 /** The id of its field on the page. */
@@ -17,12 +19,18 @@ export const EMPTY_ASSIGNMENT: AssignmentValues = {
   title: '',
   instructions: '',
   accepts: ['text'],
+  optional: false,
 };
 
-export const assignmentValuesOf = ({ title, content }: DraftItem): AssignmentValues =>
-  content.kind === 'assignment'
-    ? { title, instructions: content.instructions, accepts: content.accepts }
-    : { ...EMPTY_ASSIGNMENT, title };
+export const assignmentValuesOf = ({ title, content, ...item }: DraftItem): AssignmentValues => ({
+  ...EMPTY_ASSIGNMENT,
+  title,
+  optional: item.optional ?? false,
+  ...(content.kind === 'assignment' && {
+    instructions: content.instructions,
+    accepts: content.accepts,
+  }),
+});
 
 interface Checking {
   values: AssignmentValues;
@@ -46,10 +54,11 @@ const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErr
 export function checkAssignment({ values, was, key }: Checking): Checked {
   const title = oneLine(values.title);
   const isTitled = isRightTitle(title, was);
-  const { instructions, accepts } = values;
+  const { instructions, accepts, optional } = values;
   const content = AssignmentInput.safeParse({ kind: 'assignment', instructions, accepts });
   if (isTitled && content.success) {
-    const typed = { title, description: was?.description ?? null, content: content.data };
+    const description = was?.description ?? null;
+    const typed = { optional, title, description, content: content.data };
     const item = was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
     return { ok: true, item };
   }

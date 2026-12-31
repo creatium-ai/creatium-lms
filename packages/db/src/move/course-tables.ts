@@ -49,6 +49,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.courseCatalogSettings,
+    moves: columns('course_id organisation_id enabled'),
+  },
+  {
     table: schema.coursePictures,
     moves: columns('course_id organisation_id version content_type bytes updated_at'),
     atATime: LARGE,
@@ -108,7 +112,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseItems,
     moves: columns(
-      `id organisation_id course_id module_id kind title description position content_url
+      `id organisation_id course_id module_id optional kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
        instructions hand_in_ways
        activity open_in may_record page_id file_id video_id library_item_id removed_at created_at

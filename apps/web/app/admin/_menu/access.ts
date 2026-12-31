@@ -10,6 +10,7 @@ import {
 
 /** What access is decided from: the lists `/me` returns. */
 export interface Access {
+  manyLms?: true;
   roles: readonly Role[];
   permissions: readonly Permission[];
   /** What each role held over one unit gives there. Never counted across the organisation. */
@@ -49,12 +50,15 @@ export function hasAdminAccess(
   );
 }
 
-/** Whether this person may open an entry's page. Only permissions decide. */
+/** Whether this person may open an entry's page. Server jobs are also hidden on a known shared install. */
 export function canOpen(
   access: Access,
   entry: AdminMenuEntry,
   menu: readonly AdminMenuGroup[] = ADMIN_MENU,
 ): boolean {
+  if (entry.key === 'jobs' && access.manyLms) {
+    return false;
+  }
   return entry.permission === null
     ? hasAdminAccess(access, menu)
     : holdsFor(access, { ...entry, permission: entry.permission });

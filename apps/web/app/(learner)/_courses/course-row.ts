@@ -1,3 +1,4 @@
+import { soonestDueAt } from '@open-lms/contracts';
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
@@ -30,7 +31,7 @@ export interface CourseRow {
   percent: number | null;
   /** Kept from the first time every lesson was done, also when one is added later. */
   completedAt: string | null;
-  /** Lessons still to do that were added after the person completed the course. */
+  /** Required lessons still to do after the person completed the course. */
   added: number;
   /** The moment it has to be done by, or null. */
   dueAt: string | null;
@@ -63,6 +64,7 @@ export const ITEM_KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
 export const itemLabel = ({ kind, activity }: { kind: MyCourseKind } & LinkShown): string =>
   activity ? ACTIVITY_LABEL[activity] : ITEM_KIND_LABEL[kind];
 
+const IN_PROGRESS = 'in_progress';
 const MINUTE = 60;
 const FULL = 100;
 
@@ -105,13 +107,14 @@ const addedTo = ({ state, available, completedByHand, itemCounts }: MyCourse): n
     : 0;
 
 export const addedText = (added: number): string =>
-  added === 1 ? '1 new lesson' : `${added} new lessons`;
+  added === 1 ? '1 required lesson left' : `${added} required lessons left`;
 
 function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | null {
   if (itemCounts !== undefined) {
-    const { completed, total } = itemCounts;
-    const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
-    return state === 'in_progress' ? `${completed} of ${lessons}` : lessons;
+    const { completed, total, optional } = itemCounts;
+    const lesson = optional ? 'required lesson' : 'lesson';
+    const lessons = total === 1 ? `1 ${lesson}` : `${total} ${lesson}s`;
+    return state === IN_PROGRESS ? `${completed} of ${lessons}` : lessons;
   }
   return course.kind === null ? null : KIND_LABEL[course.kind];
 }
@@ -119,15 +122,15 @@ function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | 
 type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 
 // The state is the server's word; the page only adds how far, or when. The one exception is a
-// finished course with lessons added since: there is something to do in it again.
+// finished course with required lessons left.
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
-  const started = state === 'in_progress';
+  const started = state === IN_PROGRESS;
   const completedAt = started ? null : (completedOn(item) ?? item.attempt?.completedAt ?? null);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);
-    return { state: 'in_progress', percent, completedAt, added };
+    return { state: IN_PROGRESS, percent, completedAt, added };
   }
   const percent = started ? percentSoFar(item.attempt?.progress ?? 0) : null;
   return { state, percent, completedAt, added: 0 };
@@ -145,7 +148,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     access: accessOf(item),
     kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
-    dueAt: item.ended ? null : item.dueAt,
+    dueAt: item.ended ? null : soonestDueAt(item),
     ...standing,
     ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };

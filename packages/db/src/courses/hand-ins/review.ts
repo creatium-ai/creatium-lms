@@ -16,10 +16,13 @@ export interface Review {
   score: number | null;
 }
 
-/** `reviewed`: a newer version came in, or somebody answered this one. Nothing was changed. */
+/**
+ * `reviewed`: a newer version came in, or somebody answered this one. `own`: nobody answers their
+ * own work, whatever their role. Nothing was changed.
+ */
 export type ReviewResult =
   | { status: 'saved'; found: HandInToReview; events: LearningEvent[] }
-  | { status: 'not_found' | 'not_published' | 'reviewed' };
+  | { status: 'not_found' | 'not_published' | 'reviewed' | 'own' };
 
 const isSaid = (row: HandInRow, by: string | null, { decision, comment, score }: Review) =>
   row.reviewedBy === by &&
@@ -81,6 +84,9 @@ export const reviewHandIn = (
     const early = await findHandIn(tx, of);
     if (!early) {
       return { status: 'not_found' };
+    }
+    if (early.learner.id === actor.id) {
+      return { status: 'own' };
     }
     await hold(tx, early.handIn.attemptId);
     const found = await findHandIn(tx, of);

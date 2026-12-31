@@ -118,7 +118,7 @@ describe('lessons that play uploaded videos', () => {
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
     const task = { kind: 'assignment', instructions: 'Plan a talk.', accepts: ['text'] };
-    expect(versionWith(task, ordered)).toBe(6);
+    expect(versionWith(task, ordered)).toBe(7);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

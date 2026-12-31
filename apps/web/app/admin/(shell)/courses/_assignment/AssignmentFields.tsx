@@ -1,7 +1,7 @@
 'use client';
 
 import { HAND_IN_WAYS, MAX_TITLE_LENGTH, type HandInWay } from '@open-lms/contracts';
-import { Checkbox, TextArea, TextField } from '@open-lms/maker-ui';
+import { Checkbox, Switch, TextArea, TextField } from '@open-lms/maker-ui';
 import { useId, type JSX, type ReactNode } from 'react';
 import { ASSIGNMENT_COPY as C, WAY_LABEL } from './assignment-copy';
 import { assignmentField } from './assignment-lesson';
@@ -70,6 +70,11 @@ export function AssignmentFields({ form, into }: AssignmentFieldsProps): JSX.Ele
         onChange={(event) => set({ instructions: event.target.value })}
       />
       <Ways {...form} />
+      <Switch
+        label={C.optional}
+        checked={values.optional}
+        onChange={(optional) => set({ optional })}
+      />
       {into}
       <S.Note>{C.review}</S.Note>
     </S.Fields>

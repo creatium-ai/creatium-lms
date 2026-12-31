@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -133,6 +134,7 @@ export const courseItems = pgTable(
     courseId: uuid('course_id').notNull(),
     /** Empty once it is removed. */
     moduleId: uuid('module_id'),
+    optional: boolean('optional').notNull().default(false),
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),

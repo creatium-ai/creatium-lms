@@ -4,16 +4,18 @@ import { groupsAction } from './audience-actions';
 import type { Fields } from './draft';
 
 export function useGroups({ draft, set }: Fields) {
+  const pending = draft.pendingGroupId;
   const [items, update] = useState<NotificationGroup[] | null>();
   const loaded = useEffectEvent((rows: NotificationGroup[] | null) => {
     update(rows);
-    if (rows && draft.pendingGroupId) {
-      const group = rows.find((item) => item.id === draft.pendingGroupId);
+    if (rows && pending) {
+      const group = rows.find((item) => item.id === pending);
       set({ group: group ?? null, pendingGroupId: undefined });
     }
   });
   useEffect(() => {
-    if (items !== undefined) {
+    // After a failed read, only "Try again" reads them once more.
+    if (items === null || (items && !pending)) {
       return;
     }
     let live = true;
@@ -23,7 +25,7 @@ export function useGroups({ draft, set }: Fields) {
     return () => {
       live = false;
     };
-  }, [items]);
+  }, [items, pending]);
   function changed(group?: NotificationGroup) {
     update(items?.flatMap((item) => (item.id === draft.group?.id ? (group ?? []) : item)));
     set({ group: group ?? null });

@@ -173,6 +173,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
   await db
+    .update(schema.courseCatalogSettings)
+    .set({ enabled: true })
+    .where(eq(schema.courseCatalogSettings.courseId, things.course));
+  await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
     .where(eq(schema.ltiTools.id, things.ltiTool));

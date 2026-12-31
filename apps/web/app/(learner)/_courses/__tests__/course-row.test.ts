@@ -54,6 +54,9 @@ describe('a row of My courses', () => {
     const kind = (total: number) =>
       toCourseRow(myCourse({ course, itemCounts: { total, completed: 0 } })).kind;
     expect([kind(6), kind(1)]).toEqual(['6 lessons', '1 lesson']);
+    const mixed = (total: number) =>
+      toCourseRow(myCourse({ course, itemCounts: { total, completed: 0, optional: 2 } })).kind;
+    expect([mixed(6), mixed(1)]).toEqual(['6 required lessons', '1 required lesson']);
     const begun = myCourse({
       course,
       state: 'in_progress',

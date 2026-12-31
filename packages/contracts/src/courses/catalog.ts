@@ -13,6 +13,7 @@ export const CourseCatalog = z.strictObject({
       category: z.string().nullable(),
       description: z.string().nullable(),
       coverPhoto: z.string().nullable(),
+      coverVersion: z.guid().nullable(),
     }),
   ),
 });

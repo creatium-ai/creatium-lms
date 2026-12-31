@@ -14,7 +14,7 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
-import { toContent } from './course-content.js';
+import { toContent } from './shown-content.js';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { ApiError } from '../errors.js';
 

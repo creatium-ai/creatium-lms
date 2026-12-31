@@ -39,8 +39,8 @@ const written = (text = 'I start with a story.', id: string = randomUUID()) => (
 });
 
 /** Someone who opened the assignment of a new course, with the addresses about it. */
-async function opened() {
-  const who = await w.actor();
+async function opened(roles: Parameters<World['actor']>[0] = []) {
+  const who = await w.actor(roles);
   const courseId = await seedCourse(w.db, w.org, EMPTY);
   const module = await seedModule(w.db, { organisationId: w.org, courseId });
   const itemId = await seedItem(w.db, module, 0, ASSIGNMENT_ITEM);
@@ -53,8 +53,8 @@ async function opened() {
 }
 
 /** The same, with work that waits. */
-async function waiting() {
-  const lesson = await opened();
+async function waiting(roles?: Parameters<World['actor']>[0]) {
+  const lesson = await opened(roles);
   const sent = written();
   await lesson.who.call('post', lesson.mine, sent);
   return { ...lesson, sent, one: `${lesson.course}/${sent.id}` };
@@ -163,6 +163,18 @@ describe('who may open a hand-in', () => {
     const read = await auditor.call('get', one);
     expect(HandInForReview.parse(read.body).canReview).toBe(false);
     expect(codeOf(await auditor.call('post', `${one}/review`, ACCEPT))).toEqual([403, 'forbidden']);
+  });
+
+  it.each(['manager', 'admin'] as const)('is a %s, who cannot answer their own', async (role) => {
+    const { who, one, courseId } = await waiting([role]);
+    const read = await who.call('get', one);
+    expect(HandInForReview.parse(read.body).canReview).toBe(false);
+    for (const answer of [ACCEPT, CHANGES]) {
+      expect(codeOf(await who.call('post', `${one}/review`, answer))).toEqual([403, 'forbidden']);
+    }
+    const outline = await who.call('get', `/me/courses/${courseId}/outline`);
+    expect(MyOutline.parse(outline.body).state).not.toBe('completed');
+    expect((await trainer.call('post', `${one}/review`, ACCEPT)).status).toBe(200);
   });
 
   it('is no longer the learner once they are taken off the course', async () => {

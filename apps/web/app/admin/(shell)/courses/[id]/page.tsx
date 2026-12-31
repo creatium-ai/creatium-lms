@@ -1,6 +1,7 @@
 import type { Course } from '../../../../_api/course-shape';
 import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
+import { loadCatalogCard } from '../_catalog/load';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
 import { loadCertificateCard } from '../_certificates/load';
@@ -48,6 +49,7 @@ function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
   const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
+    abilities.remove ? loadCatalogCard(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
@@ -68,7 +70,7 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [[assigned, learners], address, tools, assistants, feedback, certificates] =
+  const [[assigned, catalog, learners], address, tools, assistants, feedback, certificates] =
     await Promise.all([
       loadPeople(course.id, abilities, query),
       openAddress(),
@@ -77,7 +79,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       loadFeedback(course.id),
       abilities.manageCourses ? loadCertificateCard(course, lms) : null,
     ]);
-  return { assigned, learners, address, tools, assistants, feedback, certificates };
+  return { assigned, catalog, learners, address, tools, assistants, feedback, certificates };
 }
 
 /** What learners handed in, for whoever may read how they are doing. */

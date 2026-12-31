@@ -413,6 +413,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       comment: comment ?? null,
       score: null,
     }),
+  'optional-item': (session, { courseId, itemId }) =>
+    heldIn(session, courseId)
+      .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => {
+        course.optional = true;
+      }),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)

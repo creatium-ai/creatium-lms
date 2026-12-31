@@ -170,6 +170,7 @@ export function describe(
   { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
   const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
+  const { title, description, objectives, category, inOrder } = course;
   const names: Names = {
     toolKey,
     pages: pagesOf(items),
@@ -184,6 +185,7 @@ export function describe(
       .filter((item) => item.moduleId === moduleId)
       .map((item) => ({
         title: item.title,
+        ...(item.optional && { optional: true }),
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
@@ -195,11 +197,7 @@ export function describe(
     : (contentOf(course, null, names) as ContentInFile | null);
   return {
     ...headerOf(inModules, content),
-    title: course.title,
-    description: course.description,
-    objectives: course.objectives,
-    category: course.category,
-    inOrder: course.inOrder,
+    ...{ title, description, objectives, category, inOrder },
     cover: coverOf(course, cover),
     content,
     modules: inModules,

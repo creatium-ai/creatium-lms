@@ -112,6 +112,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
       set: {
         moduleId: sent(courseItems.moduleId),
         position: sent(courseItems.position),
+        optional: sent(courseItems.optional),
         kind: sent(courseItems.kind),
         title: sent(courseItems.title),
         description: sent(courseItems.description),

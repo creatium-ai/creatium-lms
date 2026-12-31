@@ -22,6 +22,10 @@ export function refusalOfItems(
   { published }: CourseRow,
   { plan, modules }: Ready,
 ): SaveModulesResult | undefined {
+  const lessons = modules.flatMap(({ items }) => items);
+  if (lessons.length && lessons.every((item) => item.optional)) {
+    return { status: 'required_lesson' };
+  }
   // One that was there before stays while the course is unpublished: its author can take it out.
   const closed = closedItem(published ? modules : [{ items: plan.items.added }]);
   if (closed) {

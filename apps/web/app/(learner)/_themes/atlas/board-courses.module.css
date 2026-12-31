@@ -97,6 +97,15 @@
     line-height: 1.43;
     white-space: normal;
   }
+
+  /* Five of them on most phones; on the narrowest the last goes under the others. */
+  .tabs:has(:nth-child(5)) {
+    column-gap: 0;
+  }
+
+  .tabs:has(:nth-child(5)) button {
+    padding: 0 clamp(2px, 8vw - 27px, 10px);
+  }
 }
 
 @media (width >= 700px) {

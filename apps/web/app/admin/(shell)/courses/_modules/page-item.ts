@@ -13,6 +13,7 @@ export const pageItem = (key: string, was: DraftItem | undefined, written: Writt
   key,
   id: was?.id ?? null,
   title: written.title,
+  optional: was?.optional,
   description: was?.description ?? null,
   content: contentOf(was, written),
   started: was?.started ?? false,

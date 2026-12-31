@@ -123,6 +123,7 @@ export function closedItem(
 
 /** What an author sets on an item. */
 export interface ItemValues extends Selection {
+  optional?: boolean;
   kind: CourseItemKindName;
   title: string;
   description: string | null;
@@ -181,14 +182,14 @@ export interface IncomingModule {
 }
 
 interface Holding {
-  items: readonly { kind: CourseKindName; durationSeconds: number | null }[];
+  items: readonly { optional?: boolean; kind: CourseKindName; durationSeconds: number | null }[];
 }
 
-/** Whether learners could be given these modules: something to open, and every video's length. */
+export const canLaunchItem = (item: Holding['items'][number]): boolean =>
+  item.kind !== 'video' || item.durationSeconds !== null;
+
+/** A course needs at least one required lesson and a known length for each video. */
 export function canBePublished(modules: readonly Holding[]): boolean {
   const items = modules.flatMap((module) => module.items);
-  return (
-    items.length > 0 &&
-    items.every((item) => item.kind !== 'video' || item.durationSeconds !== null)
-  );
+  return items.some((item) => !item.optional) && items.every(canLaunchItem);
 }

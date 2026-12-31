@@ -6,6 +6,7 @@ import { kindLabel } from '../_copy/courses';
 import { completionOf, readableTime } from '../_course/facts';
 
 export interface CurriculumItem {
+  optional?: boolean;
   key: string;
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
@@ -107,6 +108,7 @@ interface Module {
     key: string;
     title: string;
     description: string | null;
+    optional?: boolean;
     content: ShownContent;
   }[];
 }
@@ -116,8 +118,9 @@ export const curriculumOfModules = (modules: readonly Module[]): CurriculumModul
   modules.map(({ key, title, items }) => ({
     key,
     title,
-    items: items.map(({ key: itemKey, title: name, description, content }) => ({
+    items: items.map(({ key: itemKey, title: name, description, content, optional }) => ({
       key: itemKey,
+      ...(optional && { optional }),
       name,
       ...(description ? { description } : {}),
       ...factsOf(content),

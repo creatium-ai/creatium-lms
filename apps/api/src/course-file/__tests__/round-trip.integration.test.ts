@@ -81,11 +81,15 @@ describe('a course that is downloaded and brought in again', () => {
     const id = await seedCourse(w.db, w.org, empty);
     const module = await seedModule(w.db, { organisationId: w.org, courseId: id });
     const itemId = await seedItem(w.db, module, 0, ASSIGNMENT_ITEM);
+    await seedItem(w.db, module, 1, { ...ASSIGNMENT_ITEM, optional: true });
     const learner = { organisationId: w.org, userId: (await w.actor()).id, courseId: id };
     const [enrolment] = await w.db.insert(schema.enrolments).values(learner).returning();
     await seedHandIn(w.db, { organisationId: w.org, enrolmentId: enrolment.id, itemId });
     const zip = await w.download(author, id);
-    expect(jsonIn(await filesIn(zip)).modules[0].lessons[0].content).toEqual({
+    const file = jsonIn(await filesIn(zip));
+    expect(file.version).toBe(7);
+    expect(file.modules[0].lessons[1].optional).toBe(true);
+    expect(file.modules[0].lessons[0].content).toEqual({
       kind: 'assignment',
       instructions: ASSIGNMENT_ITEM.instructions,
       accepts: ['text', 'link'],

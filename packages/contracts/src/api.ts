@@ -29,6 +29,7 @@ export const ERROR_CODES = [
   'page_changed',
   /** An item was given other content while an upload to replace it came in. Nothing was replaced. */
   'item_changed',
+  'job_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -154,5 +155,9 @@ export const MeResponse = z.object({
   rolesNeedSignIn: z.literal(true).optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
   manyLms: z.literal(true).optional(),
+  /** Set when the company lists a published course, even if the person already joined it. */
+  hasCatalog: z.literal(true).optional(),
+  /** The catalog check failed. Ask for the list on the Courses page. */
+  catalogCheckFailed: z.literal(true).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
