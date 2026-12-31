@@ -1,5 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { visibleModules } from '../_course/outline-model';
+import { visibleModules, waitsForOf } from '../_course/outline-model';
 import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
@@ -45,6 +45,7 @@ const toItem = (
   ...(item.opensAfter &&
     !ended && {
       opensAfter: item.opensAfter.title,
+      waitsFor: waitsForOf(item),
       ...(item.opensAfter.condition && {
         condition:
           item.opensAfter.alternatives?.length === 0

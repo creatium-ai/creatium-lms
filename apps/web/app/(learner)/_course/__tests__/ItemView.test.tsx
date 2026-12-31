@@ -89,7 +89,7 @@ describe('the list of a course', () => {
     }));
     show(ITEMS.welcome, data);
     expect(list().getByText('1 of 1 done')).toBeTruthy();
-    expect(list().getByRole('link', { name: /Price objections Optional/ })).toBeTruthy();
+    expect(list().getByRole('link', { name: /Price objections .*Optional/ })).toBeTruthy();
     expect(screen.getByText('Course completed')).toBeTruthy();
   });
 

@@ -8,7 +8,7 @@ Under `packages/db/src/courses`
 
 - `items/total` calculates progress and records first completion. `modules/{save,publish,lessons,packages}` call `settleCourse` after edits, including deletions. Existing completions keep their date.
 - `items/launch`, `launch`, `launch-result`, `attempt-state`, `progress`, `content-result`, `scorm/session` and `../lti/{scores,tool-results}` handle attempts. `completion-mark` and `mark-read` handle manual marks.
-- `items/outline` and `my-course` count required lessons. `items/in-order` skips optional steps. `scorm/order` enforces package prerequisites.
+- `items/outline` and `my-course` count required lessons. `items/in-order` skips optional steps. `../lesson-search/searched` and `../videos/watchable` follow the same order. `scorm/order` enforces package prerequisites.
 - `modules/{refusals,values}` check saves and publication. `modules/read`, `deleted-list` and `file/{read,write}` supply admin and course file counts.
 - `lists`, `active-course`, `my-summary`, `counted-as`, `due`, `due-courses`, `progress-counts`, `learner-status`, `enrolment-page`, `enrolments`, `learner-rows`, `learners-file`, `learners-of-all` and `survey/mine` use course status. `lesson-report`, `lesson-history` and `scores` retain individual results.
 
@@ -31,7 +31,7 @@ Under `apps/api/src`
 
 Under `apps/web/app/(learner)`
 
-- `_course/{outline-model,Curriculum,CurriculumRow,ItemView,AfterItem,CourseView,use-course,use-item}`, `_courses/{course-row,path-groups}`, `_home/{active-course,course-cards,home-modules}`, `_learning/{model,from-outline}` and `_preview/progress`.
+- `_course/{outline-model,Curriculum,CurriculumRow,ItemView,AfterItem,CourseView,use-course,use-item}`, `_courses/{course-row,path-groups}`, `_home/{active-course,course-cards,home-modules}`, `_learning/{model,from-outline,open-first}` and `_preview/progress`.
 - `_themes/atlas/{BoardCard,Course,CourseCard,LessonBar,Modules}`, `_themes/paper/{CourseAbout,Curriculum,course-status}` and `_themes/studio/{Course,CourseRow,course-status}`.
 
 Under `apps/web/app/admin/(shell)`

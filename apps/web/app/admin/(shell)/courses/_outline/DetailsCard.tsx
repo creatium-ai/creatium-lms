@@ -45,13 +45,12 @@ export function factsOf({
   status,
 }: Pick<DetailsCardProps, 'modules' | 'counts' | 'status'>): (readonly [string, string])[] {
   const divided = counts !== undefined || modules.some(({ title }) => title !== null);
-  const items = modules.reduce(
-    (sum, module) => sum + module.items.filter((item) => !item.optional).length,
-    0,
-  );
+  const items = modules.flatMap((module) => module.items);
+  const optional = items.filter((item) => item.optional).length;
+  const lessons = optional > 0 ? `${items.length}, ${optional} optional` : String(items.length);
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
-    ['Lessons', String(counts?.items ?? items)],
+    ['Lessons', counts === undefined ? lessons : String(counts.items)],
     ['Includes', includes(labelsIn(modules))],
     ['Status', status ?? ''],
   ] as const;

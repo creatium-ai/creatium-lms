@@ -23,6 +23,18 @@ describe('the modules beside the course', () => {
     expect(cardsOf(data)[1]?.[1]).toBe('current');
   });
 
+  it('counts the lessons of a module that has only optional ones, and says so', () => {
+    const cards = (from: MyOutline) => homeModules(toCourse(from, null)).modules;
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.welcome || item.id === ITEMS.objections,
+    }));
+    expect(cards(data)?.[0]).toMatchObject({ optional: true, state: 'started', percent: 50 });
+    expect(cards(data)?.[1]).not.toHaveProperty('optional');
+    const all = changed(data, (item) => (item.optional ? done(item) : item));
+    expect(cards(all)?.[0]).toMatchObject({ optional: true, state: 'done', percent: 100 });
+  });
+
   it('has one current module, and each leads to its next lesson', () => {
     expect(cardsOf(outline())).toEqual([
       ['The basics', 'current', 50, ITEMS.objections],

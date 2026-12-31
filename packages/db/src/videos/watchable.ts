@@ -11,7 +11,7 @@ const MAY_LEARN = sql`e.removed_at is null and ${stillOpen()}
 
 /**
  * Whether lesson `i` of course `c` still waits for another: the rule of `opensAfterIn`, held to the
- * same table of cases. What was started stays open; else no lesson before it may be left to do.
+ * same table of cases. What was started stays open; else no required lesson before it may be left to do.
  * It knows no package rules, which can lift this order: use `opensLater` to ask about one lesson.
  */
 const WAITS = sql`(c.in_order
@@ -19,7 +19,7 @@ const WAITS = sql`(c.in_order
   and exists (select 1 from course_items b
     join course_modules bm on bm.id = b.module_id
     join course_modules im on im.id = i.module_id
-    where b.course_id = c.id and b.removed_at is null
+    where b.course_id = c.id and b.removed_at is null and not b.optional
       and (bm.position, b.position) < (im.position, i.position)
       and not exists (select 1 from attempts done where done.enrolment_id = e.id
         and done.item_id = b.id and done.completed_at is not null)))`;

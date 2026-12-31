@@ -11,9 +11,14 @@ const shareOf = ({ done, progress = 0 }: CourseItem): number => (done ? 1 : prog
 const percentIn = (items: readonly CourseItem[]): number =>
   percentOf(items.reduce((sum, item) => sum + shareOf(item), 0) / (items.length || 1));
 
-function stateOf({ items }: Part, next: CourseItem | undefined): HomeModule['state'] {
+/** What counts in it: the required lessons, or all where none is required. */
+function countedIn(items: readonly CourseItem[]): readonly CourseItem[] {
   const required = items.filter((item) => !item.optional);
-  if (required.length && required.every(({ done }) => done)) {
+  return required.length > 0 ? required : items;
+}
+
+function stateOf({ items }: Part, next: CourseItem | undefined): HomeModule['state'] {
+  if (items.length > 0 && countedIn(items).every(({ done }) => done)) {
     return 'done';
   }
   if (next !== undefined && items.includes(next)) {
@@ -57,7 +62,8 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
       id: part.id,
       title: part.title,
       state: stateOf(part, next),
-      percent: percentIn(part.items.filter((item) => !item.optional)),
+      percent: percentIn(countedIn(part.items)),
+      ...(part.items.every(({ optional }) => optional) && { optional: true }),
       href: hrefOf(course.id, part),
     })),
   };

@@ -8,6 +8,7 @@ const lessons = (drawn: string): LessonInOrder[] =>
   [...drawn].map((letter, index) => ({
     id: String(index + 1),
     title: `Lesson ${index + 1}`,
+    optional: false,
     state: STATES[letter as keyof typeof STATES],
   }));
 
@@ -54,6 +55,7 @@ describe('package conditions in a learner outline', () => {
     const items = ['A', 'B', 'C', 'D'].map((id) => ({
       id,
       title: id,
+      optional: false,
       state: 'not_started' as const,
       upload: 'here',
       status: id === 'A' ? status : null,
@@ -86,7 +88,7 @@ describe('package conditions in a learner outline', () => {
 describe('package rules in a course that opens in order', () => {
   type State = LessonInOrder['state'];
   const lesson = (id: string, state: State = 'not_started', rule?: ScormOrder['rule']) => ({
-    ...{ id, title: id, state, upload: 'here', order: { identifier: id, rule } },
+    ...{ id, title: id, optional: false, state, upload: 'here', order: { identifier: id, rule } },
     status: state === 'completed' ? 'passed' : null,
   });
   const waits = (...all: ReturnType<typeof lesson>[]) =>

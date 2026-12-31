@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
-import { changed, inOrder, ITEMS, outline } from '../../../../test/outline';
+import { changed, done, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { itemsOf, openNext, withAttemptAt } from '../../_course/outline-model';
 import { toCourse } from '../from-outline';
 import { nextItemOf } from '../model';
@@ -44,11 +44,47 @@ describe('lessons that open in order', () => {
     expect(openNext(inOrder())?.id).toBe(ITEMS.objections);
   });
 
+  it('offers an open optional lesson only while every required one waits', () => {
+    const { welcome, objections, pricing, game } = ITEMS;
+    const after = (id: string) => ({ opensAfter: { id, title: 'Before', condition: 'you pass' } });
+    // Both required lessons wait for the video, and the video for the package.
+    const waiting: Record<string, object> = {
+      [welcome]: { state: 'not_started', ...after(objections) },
+      [objections]: { optional: true, ...after(game) },
+      [pricing]: after(objections),
+      [game]: { optional: true },
+    };
+    const data = changed(outline(), (item) => ({ ...item, ...waiting[item.id] }) as typeof item);
+    expect([openNext(data)?.id, nextItemOf(toCourse(data, null))?.id]).toEqual([game, game]);
+
+    const opened = changed(data, (item) =>
+      item.id === pricing ? { ...item, opensAfter: undefined } : item,
+    );
+    expect([openNext(opened)?.id, nextItemOf(toCourse(opened, null))?.id]).toEqual([
+      pricing,
+      pricing,
+    ]);
+
+    const finished = changed(data, (item) => (item.optional ? item : done(item)));
+    expect(openNext(finished)).toBeUndefined();
+    expect(nextItemOf(toCourse(finished, null))).toBeUndefined();
+  });
+
+  it('has nothing to offer when a required lesson is closed for good', () => {
+    const opensAfter = { id: ITEMS.welcome, title: 'Welcome', condition: 'x', alternatives: [] };
+    const data = changed(outline(), (item) => {
+      const closed = item.id === ITEMS.objections;
+      return closed ? { ...item, opensAfter } : { ...item, optional: true };
+    });
+    expect(openNext(data)).toBeUndefined();
+    expect(nextItemOf(toCourse(data, null))).toBeUndefined();
+  });
+
   it('open the next as soon as one is finished, and not when it is started', () => {
     const started = withAttemptAt(inOrder(), ITEMS.objections, attemptProgress());
     expect(waits(started)).toEqual(waits(inOrder()));
-    const done = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
-    const finished = withAttemptAt(inOrder(), ITEMS.objections, done);
+    const completed = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
+    const finished = withAttemptAt(inOrder(), ITEMS.objections, completed);
     expect(waits(finished)).toEqual([null, null, null, 'Our pricing page']);
   });
 });

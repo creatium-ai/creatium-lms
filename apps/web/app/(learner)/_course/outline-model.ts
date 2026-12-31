@@ -1,6 +1,7 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
 import { moduleName } from '../../_api/module-name';
+import { openFirst } from '../_learning/open-first';
 import { movedOn } from './moved-on';
 import type { Playable } from './use-course';
 
@@ -127,7 +128,20 @@ export function withAttemptAt(
 
 /** Where to send someone who came to a locked lesson: the first still to do that opens. */
 export const openNext = (outline: MyOutline): MyItem | undefined =>
-  requiredItems(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
+  requiredItems(outline).find((item) => item.state !== 'completed' && !item.opensAfter) ??
+  openFirst(itemsOf(outline).map(toStep))?.item;
+
+const toStep = (item: MyItem) => ({
+  id: item.id,
+  optional: item.optional,
+  done: item.state === 'completed',
+  waitsFor: waitsForOf(item),
+  item,
+});
+
+/** The lessons that can open this one. None at all: it is closed for good. */
+export const waitsForOf = ({ opensAfter }: MyItem): readonly string[] | undefined =>
+  opensAfter && (opensAfter.alternatives ?? [opensAfter.id]);
 
 export const requiredItems = (outline: MyOutline): MyItem[] =>
   itemsOf(outline).filter((item) => !item.optional);

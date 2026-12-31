@@ -18,7 +18,7 @@ export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'dura
   Pick<MyItem, 'opensAfter' | 'optional'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
-  [lesson.optional && 'Optional', itemLabel(lesson), durationText(lesson.durationSeconds)]
+  [itemLabel(lesson), durationText(lesson.durationSeconds), lesson.optional && 'Optional']
     .filter(Boolean)
     .join(between);
 

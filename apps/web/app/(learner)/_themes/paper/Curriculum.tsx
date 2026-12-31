@@ -49,7 +49,11 @@ function Lesson(props: LessonProps): JSX.Element {
       <span className={styles.name}>
         <LessonName {...props} />
         <small>{item.kind}</small>
-        {item.optional && <small data-optional>Optional</small>}
+        {item.optional && (
+          <small data-optional>
+            <span> · </span>Optional
+          </small>
+        )}
         {item.opensAfter ? (
           <small className={styles.waits}>
             <VisuallyHidden>Locked. </VisuallyHidden>

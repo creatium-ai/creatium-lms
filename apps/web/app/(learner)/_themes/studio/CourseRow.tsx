@@ -74,12 +74,15 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>
           {item.title}
-          {item.optional && <small className={styles.note}> Optional</small>}
           {item.opensAfter && !item.done ? (
             <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
           ) : null}
         </span>
-        {item.done ? <span className={styles.note}>Done</span> : null}
+        {item.optional || item.done ? (
+          <span className={styles.note}>
+            {[item.optional && 'Optional', item.done && 'Done'].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
         <Way item={item} {...way} />
       </div>
     </li>

@@ -28,7 +28,7 @@ it.each(THEMES)('shows optional lessons outside the required count in $name', ({
   if (id !== 'studio') {
     fireEvent.click(module(MODULES[0]!));
   }
-  expect(screen.getByText('Optional')).toBeTruthy();
+  expect(screen.getByText(/Optional/)).toBeTruthy();
   expect(screen.getByText('Welcome')).toBeTruthy();
 });
 

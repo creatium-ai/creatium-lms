@@ -86,10 +86,15 @@ it('knows a course of one item, whatever modules it has', () => {
 });
 
 // The server's own table (packages/db), so that the two rules cannot drift apart.
-const lessonsOf = ({ modules }: OrderCase) =>
+const lessonsOf = ({ modules, optional = [] }: OrderCase) =>
   modules
     .flat()
-    .map((lesson, at) => ({ id: String(at), title: `Lesson ${at}`, lesson }))
+    .map((lesson, at) => ({
+      id: String(at),
+      title: `Lesson ${at}`,
+      optional: optional.includes(at),
+      lesson,
+    }))
     .filter(({ lesson }) => lesson !== 'removed')
     .map(({ lesson, ...named }) => ({ ...named, state: STATE[lesson as keyof typeof STATE] }));
 const STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;

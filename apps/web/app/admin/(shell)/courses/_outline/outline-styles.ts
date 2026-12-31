@@ -85,6 +85,11 @@ export const ModuleCount = styled('span')(({ theme }) => ({
   whiteSpace: 'nowrap',
 }));
 
+/** Left out on a phone, where the name of the module needs the room. */
+export const OptionalCount = styled('span')(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
 export const ModuleBody = styled('div')(({ theme }) => ({
   '&[hidden]': { display: 'none' },
   '&[data-named="true"]': { borderTop: line(theme) },

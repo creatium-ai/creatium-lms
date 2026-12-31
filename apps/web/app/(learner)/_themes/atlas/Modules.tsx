@@ -28,8 +28,14 @@ function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
       </span>
       <span>
         {item.title}
-        <small>{item.kind.replace(' · ', ', ').replace('Interactive lesson', 'Interactive')}</small>
-        {item.optional && <small>Optional</small>}
+        <small>
+          {item.kind.replace(' · ', ', ').replace('Interactive lesson', 'Interactive')}
+          {item.optional && (
+            <>
+              , <span>Optional</span>
+            </>
+          )}
+        </small>
         {item.done && <VisuallyHidden>Done</VisuallyHidden>}
         {waits && <small>Locked. {waits}</small>}
       </span>

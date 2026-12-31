@@ -254,4 +254,9 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+
+  /* It stands alone there. */
+  .name [data-optional] span {
+    display: none;
+  }
 }

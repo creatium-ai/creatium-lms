@@ -1,4 +1,5 @@
 import type { Access } from '../_courses/access';
+import { openFirst } from './open-first';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
@@ -18,6 +19,8 @@ export interface CourseItem {
   href: string;
   /** Set while it is locked: the title of the lesson to finish first. */
   opensAfter?: string;
+  /** The ids of the lessons that can open it, set with `opensAfter`. */
+  waitsFor?: readonly string[];
   condition?: string;
 }
 
@@ -190,7 +193,10 @@ export function progressOf({
   return { done, total: items.length, percent: counted ?? share };
 }
 
-/** The item to carry on with, else the first one still to do, in a module that is open. */
+/**
+ * The item to carry on with, else the first one still to do, in a module that is open. An optional
+ * one only when a required one waits for it.
+ */
 export function nextItemOf({
   modules,
   access,
@@ -198,12 +204,13 @@ export function nextItemOf({
   if (access?.ended) {
     return undefined;
   }
-  const toDo = modules
+  const items = modules
     .filter((module) => module.opensAfter === null)
-    .flatMap((module) => module.items)
-    .filter((item) => !item.done && item.opensAfter === undefined);
-  const required = toDo.filter((item) => !item.optional);
-  return required.find((item) => item.started) ?? required[0];
+    .flatMap((module) => module.items);
+  const toDo = items.filter(
+    (item) => !item.optional && !item.done && item.opensAfter === undefined,
+  );
+  return toDo.find((item) => item.started) ?? toDo[0] ?? openFirst(items);
 }
 
 const longDate = new Intl.DateTimeFormat('en-US', {

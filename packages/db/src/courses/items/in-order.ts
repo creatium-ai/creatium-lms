@@ -27,7 +27,8 @@ export const stateOf = (
 
 /** A lesson of a course as the order sees it. */
 export interface LessonInOrder {
-  optional?: boolean;
+  /** Nothing waits for it because of the course order. */
+  optional: boolean;
   id: string;
   title: string;
   state: LearnerState;

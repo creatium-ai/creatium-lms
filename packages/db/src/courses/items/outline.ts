@@ -133,7 +133,7 @@ export async function modulesOf(
     if (item) {
       const lesson = toMyItem(item, attempt);
       module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
-      lessons.push({ ...lesson, order, upload, status });
+      lessons.push({ ...lesson, optional: item.optional, order, upload, status });
     }
   }
   return inOrder([...modules.values()], waitingIn(lessons, !!rows[0]?.isInOrder));

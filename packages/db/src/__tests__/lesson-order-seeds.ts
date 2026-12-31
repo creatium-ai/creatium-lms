@@ -67,10 +67,14 @@ async function reachAll(
 export async function seedOrderCase(
   db: OpenTestDb['db'],
   organisationId: string,
-  { modules, inOrder = true }: OrderCase,
-  lessonOf: LessonOf,
+  { modules, inOrder = true, optional = [] }: OrderCase,
+  contentOf: LessonOf,
 ): Promise<InModules & { lessons: string[] }> {
   const states = modules.flat();
+  const lessonOf: LessonOf = async (index) => ({
+    ...(await contentOf(index)),
+    optional: optional.includes(index),
+  });
   const who = await seedInModules(db, organisationId, [await lessonOf(0)]);
   const lessons = [who.items[0]];
   lessons.push(...(await restOfLessons(db, who, modules, lessonOf)));
