@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -79,6 +79,22 @@ it('explains when the group has no active members', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain(
     'Nobody in this group is active anymore.',
   );
+});
+
+it('refuses an old group name and asks again with the new one', async () => {
+  const paths = ['body.audience.name'];
+  vi.mocked(sendAction).mockResolvedValueOnce({ kind: 'not_found', paths });
+  await chooseGroup();
+  vi.mocked(groupsAction).mockResolvedValue([{ ...group, name: 'Day shift' }]);
+  await userEvent.click(send());
+  await userEvent.click(screen.getAllByRole(role, { name: 'Send' }).at(-1)!);
+  await screen.findByText('Day shift');
+  await waitFor(() => expect(screen.queryByRole(dialog)).toBeNull());
+  expect(screen.getByRole('alert').textContent).toContain('This group has a new name.');
+  const audience = { kind: 'group', id: group.id, name: group.name };
+  expect(sendAction).toHaveBeenLastCalledWith(expect.objectContaining({ audience }));
+  await userEvent.click(send());
+  expect(screen.getByText('Send to Day shift?')).toBeTruthy();
 });
 
 it('blocks Send until a retry checks the group and confirms its current name', async () => {
