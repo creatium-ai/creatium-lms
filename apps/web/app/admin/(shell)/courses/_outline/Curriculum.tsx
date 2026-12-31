@@ -8,6 +8,7 @@ import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
+import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
@@ -58,8 +59,12 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
 
 function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
   const type = itemLabel(item);
+  const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
+      <Sign>
+        <KindIcon kind={item.activity ?? item.kind} />
+      </Sign>
       <S.ItemText>
         <ItemName item={item} />
         {item.description ? <S.Description>{item.description}</S.Description> : null}

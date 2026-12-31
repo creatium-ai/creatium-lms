@@ -68,7 +68,7 @@ export const Line = styled('span')(({ theme }) => ({
 export const Items = styled(S.Items)(({ theme }) => ({
   paddingBottom: 14,
   '&& > li': {
-    gridTemplateColumns: 'minmax(0, 1fr)',
+    gridTemplateColumns: `${CIRCLE}px minmax(0, 1fr)`,
     gap: 18,
     padding: '8px 0',
     border: 0,
@@ -76,7 +76,7 @@ export const Items = styled(S.Items)(({ theme }) => ({
   // Its type is always in the line: there is no column for it here.
   '&& [data-type]': { display: 'inline' },
   [theme.breakpoints.down('sm')]: {
-    '&& > li': { gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 },
+    '&& > li': { gridTemplateColumns: `${PHONE_CIRCLE}px minmax(0, 1fr)`, gap: 12 },
     '&& > li > div > :first-child': { fontSize: 15 },
   },
 }));

@@ -138,14 +138,14 @@ export const Item = styled('li')(({ theme }) => ({
   ...dropLine(theme, 1),
   ...lifted(theme),
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
   alignItems: 'center',
   gap: 12,
   minHeight: 64,
   padding: '10px 0',
   '& > :last-child': { marginRight: -8 },
   [M]: { gap: 18, padding: '8px 0' },
-  [L]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
+  [L]: { gridTemplateColumns: 'auto auto minmax(0, 1fr) auto' },
 }));
 
 export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });

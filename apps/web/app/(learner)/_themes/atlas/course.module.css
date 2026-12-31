@@ -119,12 +119,20 @@
     display: grid;
     flex: none;
     place-items: center;
-    color: var(--ink-soft);
+    width: 30px;
+    height: 30px;
+    background: var(--line);
+    border-radius: 50%;
   }
 
-  .row[aria-current] .mark,
+  .row[aria-current] .mark {
+    background: var(--gold-soft);
+    color: var(--on-gold);
+  }
+
   .mark[data-done='true'] {
-    color: var(--teal);
+    color: var(--on-teal);
+    background: var(--teal);
   }
 
   details.card {

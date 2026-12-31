@@ -113,12 +113,12 @@ export const Items = styled('ul')(({ theme }) => ({
 
 export const Item = styled('li')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
   alignItems: 'center',
   gap: 14,
   padding: '12px 0',
   color: theme.maker.text.secondary,
-  [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) auto' },
+  [WIDE]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
 }));
 
 /** The sign for what a lesson is. Only a course has a picture. */
