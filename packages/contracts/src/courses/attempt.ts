@@ -249,6 +249,9 @@ const notBoth = ({ unitId, groupId }: OneOf): boolean =>
   unitId === undefined || groupId === undefined;
 const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
 
+/** The filter alone, for a change of everyone it leaves. */
+export const LearnersWho = z.strictObject(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+
 export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
 export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
 

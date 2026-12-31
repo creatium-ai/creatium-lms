@@ -71,6 +71,17 @@ describe('the sentence', () => {
     );
   });
 
+  it('says how many due dates of a course were changed in one go', () => {
+    const target = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const action = 'course.due_dates_changed';
+    const changed = row({
+      action,
+      subject: target,
+      details: { people: '1200', due: 'fixed' },
+    });
+    expect(said(changed)).toBe('Maria Santos changed the due date of 1,200 people in Fire safety');
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

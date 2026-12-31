@@ -18,6 +18,7 @@ import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
+import { registerBulkDue } from './bulk-due.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
@@ -69,6 +70,12 @@ function registerCertificates(api: Api, db: () => Database): void {
   registerCertificateDownloadRoutes(api, db);
 }
 
+/** One change for many people of a course. */
+function registerManyAtOnce(api: Api, db: () => Database): void {
+  registerAssignFile(api, db);
+  registerBulkDue(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -97,7 +104,7 @@ export function registerContentRoutes(
   registerPageVersions(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
-  registerAssignFile(api, db);
+  registerManyAtOnce(api, db);
   registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);

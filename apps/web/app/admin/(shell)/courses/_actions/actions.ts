@@ -14,7 +14,8 @@ import { addCourse, addToolCourse } from './add-course';
 import { changeCourse, sendPicture, type SaveResult } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
-import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
+import { applyBulkDue, checkBulkDue, type BulkCheckResult, type BulkSaveResult } from './bulk-due';
+import { setDates, type DatesResult } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import { markLearner, unmarkLearner, type MarkResult } from './mark';
 import {
@@ -133,8 +134,18 @@ export async function changeDatesAction(
   return setDates(courseId, userId, change);
 }
 
-export async function changeBulkDueAction(input: unknown): Promise<DueAnswer[]> {
-  return setBulkDue(input);
+export async function checkBulkDueAction(
+  courseId: unknown,
+  change: unknown,
+): Promise<BulkCheckResult> {
+  return checkBulkDue(courseId, change);
+}
+
+export async function applyBulkDueAction(
+  courseId: unknown,
+  change: unknown,
+): Promise<BulkSaveResult> {
+  return applyBulkDue(courseId, change);
 }
 
 export async function changeOwnDueAction(

@@ -97,6 +97,8 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
 
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** `people`: how many got the date in one change. Each of them has a record of their own too. */
+export type DueDatesChanged = { people: string; due?: DueKind };
 /** UTC days, or `none`. */
 export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
@@ -104,6 +106,11 @@ export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[numbe
 
 const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
+  ...dueKind(due),
+});
+
+const dueDatesChanged = ({ people, due }: DueDatesChanged): DueDatesChanged => ({
+  people: countOf(people),
   ...dueKind(due),
 });
 
@@ -151,6 +158,7 @@ export interface CourseAudit extends MarkAudit {
   'course.category_renamed': CategoryRenamed;
   'course.survey_changed': SurveyChange;
   'course.picture_ordered': PictureOrdered;
+  'course.due_dates_changed': DueDatesChanged;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
@@ -178,6 +186,7 @@ export const COURSE_DETAILS = {
   'course.category_renamed': categoryRenamed,
   'course.survey_changed': surveyChange,
   'course.picture_ordered': pictureOrdered,
+  'course.due_dates_changed': dueDatesChanged,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
@@ -206,6 +215,7 @@ export const COURSE_TARGETS = {
   'course.category_renamed': 'organisation',
   'course.survey_changed': 'course',
   'course.picture_ordered': 'course',
+  'course.due_dates_changed': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',

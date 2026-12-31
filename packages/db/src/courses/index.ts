@@ -15,6 +15,13 @@ export {
   type DeleteSeenResult,
 } from './delete.js';
 export { type DueCourse } from './due-courses.js';
+export {
+  changeDueForMany,
+  lookAtDueForMany,
+  type DueForMany,
+  type DueForManyResult,
+  type DueLookResult,
+} from './due-for-many.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
