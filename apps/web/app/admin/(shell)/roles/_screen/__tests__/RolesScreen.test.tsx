@@ -1,13 +1,15 @@
 import type { Person, Role } from '@open-lms/contracts';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../../people/_actions/actions';
+import { takeRoleQuestion } from '../../../people/_copy/take-role';
 import type { Viewer } from '../../../people/_person/rules';
 import { findPeopleAction } from '../../../people/_pick/actions';
+import { reviewAdminAction } from '../../_actions/actions';
 import type { RoleChoice, RolesState } from '../../_state/address';
 import type { HoldersView, RolesView } from '../../_state/load';
 import { RolesScreen } from '../RolesScreen';
@@ -19,6 +21,7 @@ vi.mock('../../../people/_pick/actions', () => ({ findPeopleAction: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   findUnitsAction: vi.fn(),
   changeUnitRoleAction: vi.fn(),
+  reviewAdminAction: vi.fn(),
 }));
 
 const viewerWith = (...roles: Role[]): Viewer => {
@@ -53,7 +56,7 @@ const people = (...list: Person[]): HoldersView => ({
   next: null,
   recovered: false,
 });
-function show(
+function rolesScreen(
   role: RoleChoice,
   holders: HoldersView,
   viewer: Viewer = ADMIN,
@@ -68,9 +71,20 @@ function show(
     unit: null,
     noUnits: false,
   };
-  return renderInTheme(<RolesScreen view={view} viewer={viewer} />);
+  return <RolesScreen view={view} viewer={viewer} />;
 }
+const show = (...args: Parameters<typeof rolesScreen>) => renderInTheme(rolesScreen(...args));
 const click = (element: HTMLElement) => userEvent.click(element);
+const clickAdminRemove = () =>
+  click(screen.getByRole('button', { name: 'Remove the Admin role from Farid Haddad' }));
+const confirmAdminRemove = async () =>
+  click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove role' }),
+  );
+const ADMIN_HOLDER = aPerson({ roles: [held('admin')] });
+const REVIEW = { admin: '11111111-1111-4111-8111-111111111107', itAdmin: null };
+const reviewedAdmin = (pair = REVIEW) =>
+  ({ kind: 'ready', pair, question: takeRoleQuestion(ADMIN_HOLDER, 'admin') }) as const;
 /** Remove on the row of the one creator who holds the role by hand, and yes to the question. */
 async function removeFarid(): Promise<void> {
   await click(screen.getByRole('button', { name: 'Remove the Creator role from Farid Haddad' }));
@@ -92,6 +106,7 @@ const answered = async (role: 'status' | 'alert', text: RegExp): Promise<HTMLEle
 beforeEach(() => {
   vi.mocked(changePersonAction).mockReset();
   vi.mocked(findPeopleAction).mockReset();
+  vi.mocked(reviewAdminAction).mockReset();
   Object.values(router).forEach((mock) => mock.mockReset());
 });
 afterEach(cleanup);
@@ -344,18 +359,124 @@ describe('who holds a role', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Review the role again');
   });
 
-  it('keeps the combined Admin removal on its existing path', async () => {
-    const person = aPerson({ roles: [held('admin')] });
+  it('reads the combined Admin grants before opening confirmation and sends only the reviewed pair', async () => {
+    const reply = Promise.withResolvers<ReturnType<typeof reviewedAdmin>>();
+    vi.mocked(reviewAdminAction).mockReturnValue(reply.promise);
     vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: aPerson() });
-    show('admin', people(person));
-    await click(screen.getByRole('button', { name: 'Remove the Admin role from Farid Haddad' }));
-    await click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove role' }),
+    show('admin', people(ADMIN_HOLDER));
+    await clickAdminRemove();
+    expect(reviewAdminAction).toHaveBeenCalledExactlyOnceWith(ADMIN_HOLDER.id, ADMIN.id);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(changePersonAction).not.toHaveBeenCalled();
+    const review = reviewedAdmin();
+    await act(async () =>
+      reply.resolve({
+        ...review,
+        question: takeRoleQuestion(
+          { ...ADMIN_HOLDER, roles: [held('admin', 'manual', 'scim')] },
+          'admin',
+        ),
+      }),
     );
-    expect(changePersonAction).toHaveBeenCalledExactlyOnceWith(person.id, {
+    expect((await screen.findByRole('alertdialog')).textContent).toMatch(/will not take it away/);
+    await confirmAdminRemove();
+    expect(changePersonAction).toHaveBeenCalledExactlyOnceWith(ADMIN_HOLDER.id, {
       kind: 'remove_role',
       role: 'admin',
-      mode: 'current',
+      mode: 'reviewed',
+      adminGrantReview: REVIEW,
+    });
+  });
+
+  it.each(['unavailable', 'blocked', 'gone'] as const)(
+    'does not offer Admin confirmation when review is %s',
+    async (kind) => {
+      vi.mocked(reviewAdminAction).mockResolvedValue({ kind });
+      show('admin', people(ADMIN_HOLDER));
+      await clickAdminRemove();
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(changePersonAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ignores an old Admin review when the holder leaves the page', async () => {
+    const reply = Promise.withResolvers<ReturnType<typeof reviewedAdmin>>();
+    vi.mocked(reviewAdminAction).mockReturnValue(reply.promise);
+    const { unmount } = show('admin', people(ADMIN_HOLDER));
+    await clickAdminRemove();
+    expect(reviewAdminAction).toHaveBeenCalledOnce();
+    unmount();
+    show('author', people(AUTHOR));
+    await act(async () => reply.resolve(reviewedAdmin()));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(changePersonAction).not.toHaveBeenCalled();
+  });
+
+  it('opens only the latest Admin confirmation when another holder was chosen while reading', async () => {
+    const first = Promise.withResolvers<ReturnType<typeof reviewedAdmin>>();
+    const second = { ...ADMIN_HOLDER, id: NEWCOMER.id, displayName: NEWCOMER.displayName };
+    vi.mocked(reviewAdminAction)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({
+        ...reviewedAdmin(),
+        question: takeRoleQuestion(second, 'admin'),
+      });
+    show('admin', people(ADMIN_HOLDER, second));
+    await clickAdminRemove();
+    await click(screen.getByRole('button', { name: 'Remove the Admin role from Tomas Berg' }));
+    await screen.findByRole('alertdialog', { name: 'Take the Admin role from Tomas Berg?' });
+    await act(async () => first.resolve(reviewedAdmin()));
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.queryByText('Take the Admin role from Farid Haddad?')).toBeNull();
+    expect(changePersonAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ...ADMIN, id: NEWCOMER.id },
+    {
+      ...ADMIN,
+      permissions: ADMIN.permissions.filter((permission) => permission !== 'people.manage'),
+    },
+  ])('closes an open Admin confirmation when the viewer changes', async (viewer) => {
+    vi.mocked(reviewAdminAction).mockResolvedValue(reviewedAdmin());
+    const holders = people(ADMIN_HOLDER);
+    const { rerender } = show('admin', holders);
+    await clickAdminRemove();
+    await screen.findByRole('alertdialog');
+    rerender(rolesScreen('admin', holders, viewer));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(changePersonAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Admin holder after a conflict and requires a fresh review before another write', async () => {
+    const latest = { ...REVIEW, admin: '11111111-1111-4111-8111-111111111108' };
+    vi.mocked(reviewAdminAction)
+      .mockResolvedValueOnce(reviewedAdmin())
+      .mockResolvedValueOnce(reviewedAdmin(latest));
+    vi.mocked(changePersonAction)
+      .mockResolvedValueOnce({
+        kind: 'refused',
+        reason: 'admin_review_needed',
+        person: ADMIN_HOLDER,
+      })
+      .mockResolvedValueOnce({ kind: 'done', person: aPerson() });
+    show('admin', people(ADMIN_HOLDER));
+    await clickAdminRemove();
+    await confirmAdminRemove();
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: 'Farid Haddad' })).toBeTruthy();
+    expect(changePersonAction).toHaveBeenCalledOnce();
+    await click(screen.getByRole('button', { name: 'Reload' }));
+    await clickAdminRemove();
+    await screen.findByRole('alertdialog');
+    expect(changePersonAction).toHaveBeenCalledOnce();
+    await confirmAdminRemove();
+    expect(changePersonAction).toHaveBeenLastCalledWith(ADMIN_HOLDER.id, {
+      kind: 'remove_role',
+      role: 'admin',
+      mode: 'reviewed',
+      adminGrantReview: latest,
     });
   });
 

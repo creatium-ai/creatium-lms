@@ -12,6 +12,7 @@ import type { PersonAction, Viewer } from '../../people/_person/rules';
 import { usePersonChanges } from '../../people/_person/usePersonChanges';
 import { BLOCK_COPY, goneCopy, removeLabel } from '../_copy/screen';
 import { removeBlocked, type HolderBlock } from '../_rules/holders';
+import { AdminRemoveButton } from './AdminRemoveButton';
 import { RemoveButton } from './RemoveButton';
 import * as S from './styles';
 import { WhoLine } from './WhoLine';
@@ -41,12 +42,7 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
   const name = nameOf({ name: person.displayName, email: person.email });
   const block = removeBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
-  const remove = async (): Promise<void> => {
-    const grant = person.roles.find((held) => held.role === role)?.manualGrant;
-    const action: PersonAction =
-      role === SHOWN_ADMIN
-        ? { kind: 'remove_role', role, mode: 'current' }
-        : { kind: 'remove_role', role, mode: 'reviewed', grant };
+  const remove = async (action: PersonAction): Promise<void> => {
     const result = await changes.run(action);
     if (result?.kind === 'done') {
       onDone(doneCopy(action, result.person));
@@ -58,19 +54,54 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
     <S.Holder>
       <S.HolderTop>
         <WhoLine person={person} />
-        {block === null ? (
-          <RemoveButton
+        {block === null && (
+          <HolderRemove
+            {...{ role, person, viewer, remove }}
             label={removeLabel(role, name)}
-            question={takeRoleQuestion(person, role)}
             loading={changes.pending !== null}
-            onRemove={remove}
+            blocked={
+              changes.outcome?.result.kind === 'refused' &&
+              changes.outcome.result.reason === 'admin_review_needed'
+            }
           />
-        ) : null}
+        )}
       </S.HolderTop>
       {note ? <S.Small>{note}</S.Small> : null}
       {changes.outcome?.result.kind === 'done' ? null : (
         <ActionMessage changes={changes} place={`role:${role}`} />
       )}
     </S.Holder>
+  );
+}
+
+interface HolderRemoveProps extends Pick<HolderRowProps, 'role' | 'person' | 'viewer'> {
+  label: string;
+  loading: boolean;
+  blocked: boolean;
+  remove: (action: PersonAction) => Promise<void>;
+}
+
+function HolderRemove({ role, person, viewer, blocked, remove, ...control }: HolderRemoveProps) {
+  const question = takeRoleQuestion(person, role);
+  if (role === SHOWN_ADMIN) {
+    return (
+      <AdminRemoveButton
+        key={JSON.stringify([person.id, viewer.id, [...viewer.permissions].sort()])}
+        {...control}
+        targetId={person.id}
+        viewerId={viewer.id}
+        disabled={blocked}
+        question={question}
+        remove={remove}
+      />
+    );
+  }
+  const grant = person.roles.find((held) => held.role === role)?.manualGrant;
+  return (
+    <RemoveButton
+      {...control}
+      question={question}
+      onRemove={() => remove({ kind: 'remove_role', role, mode: 'reviewed', grant })}
+    />
   );
 }
