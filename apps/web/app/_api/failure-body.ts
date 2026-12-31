@@ -15,6 +15,7 @@ export const FailureBody = z.object({
           path: z.string(),
           message: z.unknown().optional(),
           line: z.int().positive().optional().catch(undefined),
+          column: z.int().positive().optional().catch(undefined),
         }),
       )
       .optional()
@@ -26,11 +27,13 @@ type Refusal = z.infer<typeof FailureBody>['error'];
 export type Details = Refusal['details'];
 
 /** What a refusal names. Never the API's words about it. */
-export function namedIn(details: Details): Pick<ApiFailure, 'paths' | 'line'> {
+export function namedIn(details: Details): Pick<ApiFailure, 'paths' | 'line' | 'column'> {
   const line = details?.find((detail) => detail.line)?.line;
+  const column = details?.find((detail) => detail.column)?.column;
   return {
     ...(details ? { paths: details.map(({ path }) => path) } : {}),
     ...(line ? { line } : {}),
+    ...(column ? { column } : {}),
   };
 }
 

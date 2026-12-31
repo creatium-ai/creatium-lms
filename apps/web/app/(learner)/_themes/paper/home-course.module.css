@@ -1,5 +1,7 @@
 /* The course the person is on. A low banner first: the picture fades in from the right. */
 .course {
+  --least: 148px;
+
   position: relative;
   display: flex;
   flex: none;
@@ -33,6 +35,7 @@
 .name {
   position: relative;
   display: flex;
+  gap: 8px;
   align-items: center;
 }
 
@@ -83,8 +86,15 @@
   color: var(--ink-soft);
 }
 
+/* Without modules it fills the screen: the home says how much of it. */
+[data-modules='off'] > .course {
+  min-height: max(var(--least), calc(var(--fill, 0px) - var(--row)));
+}
+
 @media (width >= 700px) {
   .course {
+    --least: 236px;
+
     min-height: 236px;
     border-radius: 28px;
   }
@@ -135,10 +145,6 @@
 
 /* Beside the cards it stands upright, with the picture on top. */
 @media (width >= 1080px) {
-  [data-modules='off'] > .course {
-    min-height: 380px;
-  }
-
   [data-modules='on'] > .course {
     flex-direction: column;
     align-items: stretch;
@@ -166,6 +172,63 @@
   }
 }
 
+/* Filling the screen it is tall too. The picture is above the words, so no face fades or is cut off. */
+@media (width >= 1080px) {
+  [data-modules='off'] > .course {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [data-modules='off'] > .course > img,
+  [data-modules='off'] > .course > .picture {
+    position: static;
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 130px;
+    object-position: 50% 34%;
+    border-radius: 27px 27px 0 0;
+    mask: linear-gradient(#000 70%, transparent);
+  }
+
+  [data-modules='off'] > .course .about {
+    width: min(100%, 480px);
+    padding: 8px 0 28px 28px;
+  }
+}
+
+@media (700px <= width < 1080px) and (height >= 600px) {
+  [data-modules='off']:not(:has(~ :not(template))) > .course {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [data-modules='off']:not(:has(~ :not(template))) > .course > img,
+  [data-modules='off']:not(:has(~ :not(template))) > .course > .picture {
+    position: static;
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 130px;
+    object-position: 50% 34%;
+    border-radius: 27px 27px 0 0;
+    mask: linear-gradient(#000 70%, transparent);
+  }
+
+  [data-modules='off']:not(:has(~ :not(template))) > .course .about {
+    width: min(100%, 480px);
+    padding: 8px 0 28px 28px;
+  }
+}
+
+/* On a tall screen the picture is a narrow slice, so it shows the middle, where people are. */
+@media (width >= 1080px) and (height >= 860px) {
+  [data-modules='on'] > .course > img,
+  [data-modules='on'] > .course > .picture {
+    object-position: 44% 34%;
+  }
+}
+
 /* A phone: the picture on top fades into the words, and the one button is as wide as the thumb likes. */
 @media (width < 700px) {
   .course {
@@ -181,6 +244,14 @@
     object-position: 60% 30%;
     border-radius: calc(var(--corner) - 1px) calc(var(--corner) - 1px) 0 0;
     mask: linear-gradient(#000 62%, transparent);
+  }
+
+  [data-modules='off'] > .course > img,
+  [data-modules='off'] > .course > .picture {
+    flex: 1 1 168px;
+    height: auto;
+    min-height: 168px;
+    object-position: 40% 30%;
   }
 
   .about {

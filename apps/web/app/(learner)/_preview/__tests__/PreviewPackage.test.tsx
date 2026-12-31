@@ -13,6 +13,7 @@ import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { ItemView } from '../../_course/ItemView';
+import { STAGE_NOTE } from '../../_course/package-copy';
 import { PreviewLesson } from '../PreviewLesson';
 import { PreviewRoom } from '../room';
 import { AT_CREATIUM, NOTHING_SAVED, OTHER_SITE } from '../words';
@@ -197,6 +198,24 @@ describe('a SCORM package in the preview', () => {
     expect(document.body.textContent).not.toMatch(/may not have been saved/);
   });
 
+  it('still speaks of nothing that is saved once full screen was refused', async ({
+    onTestFinished,
+  }) => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenEnabled');
+    });
+    await show();
+    await press(START);
+    await says({ event: 'ready' });
+    frame()!.requestFullscreen = () => Promise.reject(new Error());
+    await press('Full screen');
+    await says({ event: 'finished' });
+
+    const refused = STAGE_NOTE.fullscreen.replace('course', 'lesson');
+    expect(screen.getByText(`${FINISHED} ${refused}`)).toBeTruthy();
+  });
+
   it('says when the package keeps more than learners could save', async () => {
     await show();
     await press(START);
@@ -294,6 +313,50 @@ describe('a cmi5 package in the preview', () => {
     expect(screen.getByText(/In this preview it is done once you opened it\.$/)).toBeTruthy();
     expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Your progress here/);
+  });
+
+  it('drops an unopened cmi5 window link when the author returns after its expiry', async () => {
+    const opening = { name: /^Open the lesson/ };
+    const startsAt = Date.now();
+    const next = vi
+      .fn<() => string>()
+      .mockReturnValueOnce(CONTENT_ORIGIN)
+      .mockReturnValue('https://new-package.example.test');
+    await show(
+      answers({
+        item: { kind: 'cmi5' },
+        open: () => {
+          const launch = cmi5Answer('OwnWindow', next());
+          const lastActivityAt = new Date().toISOString();
+          const expiresAt = new Date(Date.now() + 2 * HOUR).toISOString();
+          return Response.json({
+            ...opened(),
+            content: launch.content,
+            scorm: null,
+            attempt: attemptProgress({ lastActivityAt }),
+            cmi5: { ...launch.cmi5, expiresAt },
+          });
+        },
+      }),
+    );
+    await press(START);
+    expect(screen.getByRole('link', opening).getAttribute('href')).toContain(CONTENT_ORIGIN);
+    vi.setSystemTime(startsAt + 2 * HOUR + 1);
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(screen.queryByRole('link', opening)).toBeNull();
+    expect(screen.getByText(OVER)).toBeTruthy();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    expect(next).toHaveBeenCalledTimes(1);
+
+    await press(START);
+    const fresh = screen.getByRole('link', opening);
+    expect(fresh.getAttribute('href')).toContain('https://new-package.example.test');
+    fireEvent.click(fresh);
+    await pass(CLOSING);
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(asked().filter((call) => call.startsWith('POST'))).toEqual(
+      Array<string>(2).fill(`POST ${ASKED}/items/${ITEMS.pricing}/open`),
+    );
   });
 });
 

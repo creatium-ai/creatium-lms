@@ -35,10 +35,35 @@ test.describe('the home on a phone', () => {
     await expect(learner.link('Data privacy basics')).toBeVisible();
   });
 
+  test('opens Courses at its top, however the page comes to the search', async ({
+    page,
+    signInAs,
+  }) => {
+    // Low enough for the list to scroll.
+    await page.setViewportSize({ width: 390, height: 500 });
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open('/learner');
+    await page.getByRole('banner').getByRole('link', { name: 'Search courses' }).click();
+    const field = page.getByRole('searchbox', { name: 'Search courses' });
+    await expect(field).toBeFocused();
+    await expect(learner.rows.first()).toBeVisible();
+    // Next.js does this only when the list is there before the page has changed.
+    await field.evaluate((box) => box.scrollIntoView());
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+    // The list can scroll, so the top is not just all there is.
+    await learner.rows.last().scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
   test('has no search for someone without courses', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
     await signInAs('new-learner');
-    await new LearnerPage(page).open('/learner');
-    await expect(page.getByText('You don’t have any courses yet.')).toBeVisible();
+    await learner.open('/learner');
+    const empty = page.getByText('You don’t have any courses yet.', { exact: true });
+    await expect(learner.main.locator(empty)).toBeVisible();
+    await expect(empty.filter({ visible: true })).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Search courses' })).toBeHidden();
   });
 

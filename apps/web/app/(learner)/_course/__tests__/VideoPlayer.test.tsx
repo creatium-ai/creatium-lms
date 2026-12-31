@@ -520,17 +520,42 @@ describe('starting a video', () => {
     expect(video().getAttribute('aria-label')).toBe('Fire safety at work');
   });
 
-  it.each([
-    ['the server fails', refused('internal', 500)],
-    ['the connection drops', refused('offline', 0)],
-  ])('says the video could not start when %s, and can be pressed again', async (_name, failure) => {
-    launches(failure);
-    show();
-    await begin();
-    expect(screen.getByText('The video could not start. Try again.')).toBeTruthy();
-    launches();
-    await begin();
-    expect(video()).toBeTruthy();
+  it.each<[string, Partial<MyCourse>]>([
+    [START, {}],
+    ['Resume video', { state: 'in_progress', attempt: attemptProgress({ progress: 0.4 }) }],
+  ])('announces each failed %s once and keeps focus for a keyboard retry', async (name, over) => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    vi.mocked(launch)
+      .mockResolvedValueOnce(refused('internal', 500))
+      .mockResolvedValueOnce(refused('offline', 0));
+    show(myCourse(over));
+    const button = screen.getByRole('button', { name });
+    button.focus();
+
+    // Listen before the press so a status mounted with the warning would fail the test.
+    const warning = 'The video could not start. Try again.';
+    const messages: string[] = [];
+    const observer = new MutationObserver((changes) => {
+      for (const change of changes) {
+        if (change.target.textContent) {
+          messages.push(change.target.textContent);
+        }
+      }
+    });
+    for (const region of screen.getAllByRole('status')) {
+      observer.observe(region, { childList: true });
+    }
+    for (const count of [1, 2]) {
+      await user.keyboard('{Enter}');
+      expect(screen.getByText(warning)).toBeTruthy();
+      expect(messages).toEqual(Array<string>(count).fill(warning));
+      expect(document.activeElement).toBe(button);
+    }
+    observer.disconnect();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(document.activeElement).toBe(video());
   });
 
   it.each([

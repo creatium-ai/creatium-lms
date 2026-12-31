@@ -90,5 +90,6 @@ export function pageLabel({ win, saved }) {
     return saved?.label();
   }
   const name = pageName(pageOf(win), saved.data);
-  return name || siteDetails(saved.data).host;
+  // Two saved companies can share a name. The label then adds the address.
+  return name === saved.data.name ? saved.label() : name || siteDetails(saved.data).host;
 }

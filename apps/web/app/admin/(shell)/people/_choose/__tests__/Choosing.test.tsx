@@ -65,6 +65,19 @@ async function enrolThe(names: string[], dated = false): Promise<void> {
   await userEvent.click(button('Enroll'));
 }
 
+async function chooseSales(): Promise<void> {
+  actions.groups.mockResolvedValue({
+    kind: 'found',
+    items: [{ id: 'sales', name: 'Sales', memberCount: 2 }],
+    next: null,
+  });
+  renderInTheme(listOf([MAYA]));
+  await userEvent.click(tick('Maya Ruiz'));
+  await userEvent.click(button('Add to a group'));
+  await userEvent.click(button(/^Group/));
+  await userEvent.click(await screen.findByRole('option', { name: /Sales/ }));
+}
+
 beforeEach(() => {
   actions.courses.mockResolvedValue({
     kind: 'found',
@@ -93,6 +106,7 @@ describe('choosing several people', () => {
     const dialog = within(screen.getByRole('dialog'));
     await userEvent.click(await dialog.findByRole('button', { name: 'Try again' }));
     await dialog.findByText('1 enrolled in Fire safety, 1 enrollment not confirmed.');
+    expect(dialog.getByRole('list', { name: 'Enrollment results' })).toBeTruthy();
     expect(dialog.getByText(/Maya Ruiz: the enrollment may have been saved/)).toBeTruthy();
     expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(actions.enrol.mock.calls.map(([, ids]) => ids)).toEqual([[MAYA.id, ARI.id], [ARI.id]]);
@@ -208,19 +222,31 @@ describe('choosing several people', () => {
     expect(bar().textContent).toContain('2 chosen');
   });
 
+  it('asks to check group membership after a lost reply, without offering to resend', async () => {
+    actions.add.mockRejectedValueOnce(new Error('lost reply'));
+    await chooseSales();
+    await userEvent.click(button('Add to group'));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect((await dialog.findByRole('listitem')).textContent).toMatch(
+      /Maya Ruiz:.*may have been saved/,
+    );
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(dialog.getByText('1 membership in Sales not confirmed.')).toBeTruthy();
+    expect(actions.add).toHaveBeenCalledExactlyOnceWith('sales', [MAYA.id]);
+  });
+
+  it('labels uncertain group results as memberships for assistive technology', async () => {
+    actions.add.mockResolvedValue({ kind: 'refused', reason: 'unconfirmed', requestId: null });
+    await chooseSales();
+    await userEvent.click(button('Add to group'));
+    const list = await screen.findByRole('list');
+    expect(list.getAttribute('aria-label')).toBe('Membership results');
+  });
+
   it('sends once however often it is pressed', async () => {
     let answer: (value: unknown) => void = () => undefined;
     actions.add.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    actions.groups.mockResolvedValue({
-      kind: 'found',
-      items: [{ id: 'sales', name: 'Sales', memberCount: 2 }],
-      next: null,
-    });
-    renderInTheme(listOf([MAYA]));
-    await userEvent.click(tick('Maya Ruiz'));
-    await userEvent.click(button('Add to a group'));
-    await userEvent.click(screen.getByRole('button', { name: /^Group/ }));
-    await userEvent.click(await screen.findByRole('option', { name: /Sales/ }));
+    await chooseSales();
     const send = button('Add to group');
     await userEvent.dblClick(send);
     expect(actions.add).toHaveBeenCalledTimes(1);

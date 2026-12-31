@@ -27,6 +27,7 @@ const ALL = [
   'general',
   'people-fields',
   'email',
+  'notifications',
   'audit',
   'sign-in',
   'ai',

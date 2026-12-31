@@ -63,6 +63,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'How email is sent, and emails about courses.',
   },
   {
+    key: 'notifications',
+    label: 'Notifications',
+    path: '/admin/settings/notifications',
+    icon: 'bell',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Send a message to learners now or later.',
+  },
+  {
     key: 'audit',
     label: 'Audit log',
     path: '/admin/settings/audit-log',

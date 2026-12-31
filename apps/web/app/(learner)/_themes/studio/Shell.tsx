@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, BarActions, NotificationStatus } from '../../learner/notifications/Bell';
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
@@ -67,8 +68,6 @@ export function Shell({
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
   useNotedPresses();
-  // The home has the coach in the page itself.
-  const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
       className={styles.shell}
@@ -77,21 +76,42 @@ export function Shell({
       data-picture={background === null ? undefined : 'own'}
       style={{ ...roomStyle(look), ...pictureStyle(background) }}
     >
-      <CoachTalk coach={coach}>
-        <SkipLink className={styles.skip} />
-        <header className={styles.header}>
-          <div className={styles.bar}>
-            <Logo brand={brand} />
-            {person === null ? null : <Navigation />}
-          </div>
-          {isHome ? phone : <AskCoach />}
-          {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
-        </header>
-        <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
-          <MakerColors>{children}</MakerColors>
-        </main>
-        <Footer owner={brand.owner} />
-      </CoachTalk>
+      <NotificationStatus signedIn={person !== null}>
+        <CoachTalk coach={coach}>
+          <SkipLink className={styles.skip} />
+          <StudioHeader person={person} brand={brand} signOutPath={signOutPath} phone={phone} />
+          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+            <MakerColors>{children}</MakerColors>
+          </main>
+          <Footer owner={brand.owner} />
+        </CoachTalk>
+      </NotificationStatus>
     </div>
+  );
+}
+
+function StudioHeader({
+  person,
+  brand,
+  signOutPath,
+  phone,
+}: Pick<ShellProps, 'person' | 'brand' | 'signOutPath' | 'phone'>) {
+  const isHome = usePathname() === LEARNER_HOME;
+  return (
+    <header className={styles.header}>
+      <div className={styles.bar}>
+        <Logo brand={brand} />
+        {person === null ? null : <Navigation />}
+      </div>
+      <BarActions>
+        {isHome ? phone : <AskCoach />}
+        {person && (
+          <>
+            <Bell />
+            <AccountMenu person={person} signOutPath={signOutPath} />
+          </>
+        )}
+      </BarActions>
+    </header>
   );
 }

@@ -12,7 +12,14 @@ import { ADDED, groupAnswers, type Answer } from './results';
 import { useGroupPages } from './useGroupPages';
 import { useSend, type Send } from './useSend';
 
-const UNREACHABLE = { kind: 'refused', reason: 'unreachable', requestId: null } as const;
+const UNCONFIRMED = { kind: 'refused', reason: 'unconfirmed', requestId: null } as const;
+
+const notSent = (id: string): Answer => ({
+  id,
+  kind: 'failed',
+  why: C.groupNotSent,
+  again: true,
+});
 
 /** As many at once as the API takes, one call after another. */
 function sendTo(groupId: string): Send {
@@ -20,9 +27,9 @@ function sendTo(groupId: string): Send {
     const answers: Answer[] = [];
     for (let at = 0; at < ids.length; at += GROUP_LIMITS.batch) {
       const some = ids.slice(at, at + GROUP_LIMITS.batch);
-      const result = await unlessOld(addMembersAction(groupId, some), UNREACHABLE);
+      const result = await unlessOld(addMembersAction(groupId, some), UNCONFIRMED);
       if (result === null) {
-        const left = groupAnswers(ids.slice(at), UNREACHABLE);
+        const left = ids.slice(at).map(notSent);
         return at === 0 ? null : [...answers, ...left];
       }
       answers.push(...groupAnswers(some, result));

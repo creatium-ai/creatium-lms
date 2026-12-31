@@ -18,25 +18,50 @@ const optionOf = (audience: Audience): SelectOption => ({
   description: describe(audience),
 });
 
-/**
- * Groups and teams in one list, page by page, keeping each so the one picked can be used. Teams
- * alone without `groups`.
- */
-export function useAudiencePages({ groups = true } = {}): {
+const isTeam = (item: Audience) => item.kind === 'unit' && item.unitKind === 'team';
+
+async function readMore(start: PageStart, { query, pageSize, signal }: RemotePageRequest) {
+  signal.throwIfAborted();
+  const asked = placesFor(start, pageSize);
+  const answer = await findAudiencesAction(query, asked);
+  if (answer.kind === 'failed') {
+    throw new Error('search failed');
+  }
+  return withAnswer(start, asked, answer);
+}
+
+// Keep the next batch of teams so Next never opens a page of just divisions.
+async function findTeams(start: PageStart, request: RemotePageRequest) {
+  let next = start;
+  while (!next.units.waiting.length && next.units.at !== 'skip') {
+    const { groups, units } = await readMore(next, request);
+    next = { groups, units: { ...units, waiting: units.waiting.filter(isTeam) } };
+  }
+  return next;
+}
+
+async function readPage(start: PageStart, request: RemotePageRequest, teamsOnly: boolean) {
+  if (!teamsOnly) {
+    return takePage(await readMore(start, request), request.pageSize);
+  }
+  const page = takePage(await findTeams(start, request), request.pageSize);
+  const rest = await findTeams(page.rest, request);
+  return { items: page.items, rest, hasMore: rest.units.waiting.length > 0 };
+}
+
+/** Hiding groups still allows divisions unless the picker asks for teams only. */
+export function useAudiencePages({ groups = true, teamsOnly = false } = {}): {
   loadPage: (request: RemotePageRequest) => Promise<RemotePage>;
   found: (id: string) => Audience | undefined;
 } {
   const seen = useRef(new Map<string, Audience>());
   const starts = useRef(new Map<string, PageStart>());
-  const loadPage = async ({ query, page, pageSize }: RemotePageRequest): Promise<RemotePage> => {
-    const first = groups ? FIRST_PAGE : FIRST_OF_TEAMS;
+  const loadPage = async (request: RemotePageRequest): Promise<RemotePage> => {
+    const { query, page } = request;
+    const first = groups && !teamsOnly ? FIRST_PAGE : FIRST_OF_TEAMS;
     const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
-    const asked = placesFor(start, pageSize);
-    const answer = await findAudiencesAction(query, asked);
-    if (answer.kind === 'failed') {
-      throw new Error('search failed');
-    }
-    const { items, rest, hasMore } = takePage(withAnswer(start, asked, answer), pageSize);
+    const { items, rest, hasMore } = await readPage(start, request, teamsOnly);
+    request.signal.throwIfAborted();
     starts.current.set(`${page + 1}:${query}`, rest);
     items.forEach((audience) => seen.current.set(audience.id, audience));
     return { options: items.map(optionOf), hasMore };

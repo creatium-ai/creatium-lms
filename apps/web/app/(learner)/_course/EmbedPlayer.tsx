@@ -2,7 +2,7 @@
 
 import type { LinkActivity } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type MouseEventHandler } from 'react';
 import { Stage } from '../_practice/Practice.styles';
 import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../../_ui/frame-policy';
 import { Actions, Lines, Panel } from './CourseView.styles';
@@ -40,7 +40,13 @@ const RULE_LINE: Readonly<Record<string, string>> = {
 const ruleLine = ({ state, course }: Playable): string | undefined =>
   state === 'completed' ? undefined : RULE_LINE[course.completion?.rule ?? ''];
 
-function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Element {
+interface CoverProps {
+  course: Playable;
+  status: Embed['status'];
+  onStart: MouseEventHandler<HTMLButtonElement>;
+}
+
+function Cover({ course, status, onStart }: CoverProps): JSX.Element {
   const line = ruleLine(course);
   return (
     <Panel>
@@ -49,8 +55,8 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
         <Button
           size="lg"
           startIcon={<PlayIcon />}
-          loading={embed.status === 'starting'}
-          onClick={() => void embed.begin()}
+          loading={status === 'starting'}
+          onClick={onStart}
         >
           {startLabel(course)}
         </Button>
@@ -60,9 +66,7 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
           <p>{line}</p>
         </Lines>
       ) : null}
-      {embed.status === 'failed' ? (
-        <Notice tone="warning">It could not start. Try again.</Notice>
-      ) : null}
+      {status === 'failed' ? <Notice tone="warning">It could not start. Try again.</Notice> : null}
     </Panel>
   );
 }
@@ -80,11 +84,23 @@ export function useNextFocus<Next extends HTMLElement = HTMLAnchorElement>(canFi
   return next;
 }
 
-function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Element {
+interface UnderFrameProps {
+  live: LivePlayable;
+  url: string;
+  /** With no frame above, the link is what took the place of the pressed button. */
+  focusLink: boolean;
+}
+
+function UnderFrame({ live, url, focusLink }: UnderFrameProps): JSX.Element {
   const finish = useFinish(live);
   const { state, course } = live.course;
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
+  useEffect(() => {
+    if (focusLink) {
+      next.current?.focus();
+    }
+  }, [focusLink, next]);
   return (
     <Under>
       <Row>
@@ -129,7 +145,7 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
       ) : (
         <Notice tone="info">This cannot be shown here.</Notice>
       )}
-      <UnderFrame live={live} url={opened.url} />
+      <UnderFrame live={live} url={opened.url} focusLink={!opened.framed} />
     </Stage>
   );
 }
@@ -138,12 +154,20 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
 export function EmbedPlayer(props: PlayerProps): JSX.Element {
   const { live } = props;
   const embed = useEmbed(live);
+  const [focusOpen, setFocusOpen] = useState(false);
   const { opened } = embed;
   if (embed.status === 'ours') {
-    return <LinkPlayer {...props} />;
+    return <LinkPlayer {...props} focusOpen={focusOpen} />;
   }
   return opened === null ? (
-    <Cover course={live.course} embed={embed} />
+    <Cover
+      course={live.course}
+      status={embed.status}
+      onStart={(event) => {
+        setFocusOpen(event.currentTarget === document.activeElement);
+        void embed.begin();
+      }}
+    />
   ) : (
     <EmbedStage key={opened.launchId} live={live} opened={opened} />
   );

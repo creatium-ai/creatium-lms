@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { change } from '../../../helpers/learning';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { LearnerPage } from '../../../pages/learner-page';
 
 /** The veil of the room that lifts off a page once its loading shapes are gone. */
@@ -125,3 +126,42 @@ test.describe('changing pages', () => {
     expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
   });
 });
+
+/** What the page looked like each time it changed while it loaded, and where its heading stood. */
+const watchLoading = (page: Page) =>
+  new LearnerPage(page).main.evaluateHandle((root) => {
+    const seen: { words: string; top: number | null }[] = [];
+    new MutationObserver(() => {
+      const shapes = root.querySelector('[aria-busy="true"]');
+      if (shapes) {
+        const top = shapes.querySelector('h1')?.getBoundingClientRect().top ?? null;
+        seen.push({ words: shapes.textContent ?? '', top });
+      }
+    }).observe(root, { childList: true, subtree: true });
+    return seen;
+  });
+
+for (const theme of ['atlas', 'paper', 'studio'] as const) {
+  test(`${theme}: the bell opens the shape of the notifications, never that of Home`, async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    await pickTheme(request, await signInAs('it-admin'), theme);
+    const learner = new LearnerPage(page);
+    await change(request, await signInAs('modules-learner'), SLOW);
+    await learner.open('/learner');
+    await expect(learner.main.locator('[aria-busy="true"]')).toHaveCount(0);
+    const seen = await watchLoading(page);
+    await page.getByRole('link', { name: 'Notifications' }).click();
+    const heading = page.getByRole('heading', { level: 1, name: 'Notifications' });
+    await expect(heading).toBeVisible();
+    const shapes = await seen.evaluate((all) => all);
+    expect(shapes.length).toBeGreaterThan(0);
+    const top = await heading.evaluate((title) => title.getBoundingClientRect().top);
+    for (const shape of shapes) {
+      expect(shape.words).not.toContain('Your courses');
+      expect(shape.top).toBeCloseTo(top, 0);
+    }
+  });
+}

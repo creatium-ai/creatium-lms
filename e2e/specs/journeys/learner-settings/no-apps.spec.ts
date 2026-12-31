@@ -3,6 +3,7 @@ import { atEverySize } from '../../../helpers/every-size';
 import { change } from '../../../helpers/learning';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
+import { openRow } from '../../../helpers/open-row';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -21,11 +22,13 @@ for (const look of ['paper', 'atlas'] as const) {
     await page.goto('/settings');
     const main = page.getByRole('main');
     const card = page.getByRole('region', { name: 'Your profile' });
+    await openRow(page, 'Your details', look);
     await expect(card).toBeVisible();
-    // The page, the person and their calendar.
+    // The page, the person and their calendar. A row that is open on a phone repeats the name.
     await expect(main.getByRole('heading')).toHaveCount(3);
     await expect(main.getByText(/apps|connectors/i)).toHaveCount(0);
     await atEverySize(page, async () => {
+      await openRow(page, 'Your details', look);
       const name = await card.getByRole('heading').boundingBox();
       const edit = await card.getByRole('button', { name: 'Edit your name' }).boundingBox();
       // One row: the name on the left, and the button beside it at the right end.

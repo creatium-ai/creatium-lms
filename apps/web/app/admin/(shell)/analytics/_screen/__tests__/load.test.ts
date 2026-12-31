@@ -57,6 +57,44 @@ describe('what the analytics page reads', () => {
     expect(fetchLearningSummary).toHaveBeenLastCalledWith('days=90');
   });
 
+  it('drops the child-team search when its parent can no longer be seen', async () => {
+    vi.mocked(fetchLearningSummary).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+    vi.mocked(fetchUnitProgress).mockImplementation(async (query) => {
+      const narrowed = new URLSearchParams(query);
+      return {
+        ok: true,
+        data:
+          narrowed.has('parentId') || narrowed.has('q') ? { items: [], nextCursor: null } : teams,
+      };
+    });
+    const view = await loadAnalytics({
+      ...STATE,
+      show: 'teams',
+      team: TEAM_ID,
+      q: 'archived child',
+      after: 'old-cursor',
+    });
+    expect(view).toMatchObject({
+      teamGone: true,
+      state: { show: 'teams', team: null, q: null, after: null },
+      teams: { kind: 'rows', rows: teams.items },
+    });
+    expect(fetchUnitProgress).toHaveBeenLastCalledWith('limit=20');
+  });
+
+  it('keeps a course-title search when the chosen team can no longer be seen', async () => {
+    vi.mocked(fetchLearningSummary).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+    const view = await loadAnalytics({
+      ...STATE,
+      show: 'courses',
+      team: TEAM_ID,
+      q: 'price',
+      after: 'old-cursor',
+    });
+    expect(view.state).toMatchObject({ show: 'courses', team: null, q: 'price', after: null });
+    expect(fetchReportCourses).toHaveBeenLastCalledWith('search=price&limit=20');
+  });
+
   it('keeps what could be read when another part fails', async () => {
     vi.mocked(fetchLearningSummary).mockResolvedValueOnce(FAILED);
     const one = await loadAnalytics(STATE);

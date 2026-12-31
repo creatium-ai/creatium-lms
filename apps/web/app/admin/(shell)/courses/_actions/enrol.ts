@@ -7,7 +7,7 @@ import {
   type Person,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import type { ApiFailure } from '../../../../_api/admin-call';
+import { couldHaveSaved, type ApiFailure } from '../../../../_api/admin-call';
 import { enrolPerson, removeEnrolment } from '../../../../_api/courses';
 import { fetchPeople } from '../../../../_api/people';
 import { ROUND_SIZE, unconfirmedOutcome, type Enrolled, type EnrolOutcome } from '../_enrol/rounds';
@@ -64,11 +64,6 @@ export async function searchPeople(input: unknown): Promise<SearchResult> {
     ? { kind: 'people', people: answer.data.items.map(toCandidate), next: answer.data.nextCursor }
     : failureOf(answer);
 }
-
-const couldHaveSaved = (failure: ApiFailure): boolean =>
-  failure.kind === 'unreadable' ||
-  failure.kind === 'error' ||
-  (failure.kind === 'unavailable' && failure.reason === 'network');
 
 function outcomeOf(failure: ApiFailure, dated: boolean): EnrolOutcome {
   if (couldHaveSaved(failure)) {
