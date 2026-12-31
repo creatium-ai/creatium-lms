@@ -3,14 +3,20 @@ import PDFDocument from 'pdfkit';
 import { drawCertificate, type PrintBrand } from './document.js';
 import { localFonts } from './face.js';
 
+// A completion is kept as a day. Where clocks are ahead of UTC, that day starts up to 14 hours early.
+const AHEAD_OF_UTC_MS = 14 * 60 * 60 * 1000;
+
+const EMAIL = /[^\s@]@[^\s@]/;
+
+/** "Safety @ Work" is a title. An email address is not. */
 function printable(label: string): boolean {
-  return Title.safeParse(label).success && !label.normalize('NFKC').includes('@');
+  return Title.safeParse(label).success && !EMAIL.test(label.normalize('NFKC'));
 }
 
 function eligible(record: CertificateRecord, now: Date): boolean {
   return (
     record.withdrawn === false &&
-    Date.parse(record.award.completedAt) <= now.getTime() &&
+    Date.parse(record.award.completedAt) <= now.getTime() + AHEAD_OF_UTC_MS &&
     printable(record.company) &&
     printable(record.course)
   );

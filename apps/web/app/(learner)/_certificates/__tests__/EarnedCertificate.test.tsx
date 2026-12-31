@@ -9,6 +9,9 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 
+const page = vi.hoisted((): { lms: string | null } => ({ lms: null }));
+vi.mock('../../../_lms/page-lms', () => ({ pageLms: () => page.lms }));
+
 const courseId = 'aaaabbbb-7faf-4904-8308-e9f1445c5315';
 const award = {
   certificateId: '180235fc-0193-4916-b8d9-9e99f4720ee7',
@@ -23,6 +26,7 @@ const send = vi.fn<typeof fetch>();
 const saved: string[] = [];
 
 beforeEach(() => {
+  page.lms = null;
   resetNavigation();
   saved.length = 0;
   send.mockReset();
@@ -63,6 +67,15 @@ describe('an earned certificate', () => {
       `/learner-api/me/courses/${courseId}/certificate`,
       `/learner-api/me/certificates/${award.certificateId}/download`,
     ]);
+  });
+
+  it('shows the logo of the company this page is of', async () => {
+    page.lms = 'company-a';
+    const brand = { picture: '/learner-api/me/logo?v=1' };
+    send.mockResolvedValueOnce(Response.json({ ...award, brand }));
+    await open();
+    const logo = screen.getByRole('dialog').querySelector('img');
+    expect(logo?.getAttribute('src')).toBe('/learner-api/me/logo?v=1&lms=company-a');
   });
 
   it('does not offer a download for an expired award', async () => {

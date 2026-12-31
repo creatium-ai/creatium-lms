@@ -31,7 +31,9 @@ async function lookup(courseId: string, signal: AbortSignal): Promise<Certificat
     return null;
   }
   const { certificateId, brand, ...award } = row.data;
-  return { certificateId, award, brand };
+  // The logo of the company on this page, also while another tab has a different one open.
+  const picture = brand?.picture && forLms(brand.picture, pageLms());
+  return { certificateId, award, brand: { ...brand, picture } };
 }
 
 /** Mount only on completion. An unavailable certificate never interrupts a finished lesson. */

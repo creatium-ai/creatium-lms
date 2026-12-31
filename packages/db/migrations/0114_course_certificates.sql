@@ -91,13 +91,14 @@ BEGIN
     FROM public.organisations o
     JOIN public.courses c ON c.organisation_id = o.id AND c.id = NEW.course_id
     JOIN public.users u ON u.organisation_id = o.id AND u.id = NEW.user_id
-    CROSS JOIN LATERAL (SELECT public.course_certificate_name(u.display_name) AS recipient) n
+    CROSS JOIN LATERAL (SELECT CASE WHEN u.status = 'active'
+      THEN public.course_certificate_name(u.display_name) END AS recipient) n
     WHERE o.id = NEW.organisation_id AND o.closed_at IS NULL AND c.deleted_at IS NULL
-      AND u.status = 'active'
+      AND u.status IN ('active', 'invited')
     ON CONFLICT (enrolment_id, completed_at) WHERE withdrawn_at IS NULL DO NOTHING;
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'Could not issue course certificate (SQLSTATE %)', SQLSTATE;
+  RAISE WARNING 'Could not issue course certificate for enrolment % (SQLSTATE %)', NEW.id, SQLSTATE;
   RETURN NULL;
 END $$;
 --> statement-breakpoint
@@ -129,8 +130,9 @@ EXCEPTION WHEN OTHERS THEN
   RETURN NULL;
 END $$;
 --> statement-breakpoint
-CREATE TRIGGER course_certificates_name_updated AFTER UPDATE OF display_name ON public.users
-  FOR EACH ROW WHEN (NEW.display_name IS NOT NULL AND OLD.display_name IS DISTINCT FROM NEW.display_name)
+CREATE TRIGGER course_certificates_name_updated AFTER UPDATE OF display_name, status ON public.users
+  FOR EACH ROW WHEN (NEW.display_name IS NOT NULL
+    AND (OLD.display_name, OLD.status) IS DISTINCT FROM (NEW.display_name, NEW.status))
   EXECUTE FUNCTION public.course_certificates_after_naming();
 --> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

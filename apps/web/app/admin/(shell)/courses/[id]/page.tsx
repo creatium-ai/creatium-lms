@@ -65,13 +65,13 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 }
 
 /** What the page shows besides the course itself and its lessons. */
-async function loadParts(course: Course, abilities: Abilities, query: AddressParams) {
+async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
   const [[assigned, learners], address, tools, assistants, certificates] = await Promise.all([
     loadPeople(course.id, abilities, query),
     openAddress(),
     loadOtherTools(course),
     loadAssistants(course),
-    abilities.manageCourses ? loadCertificateCard(course) : null,
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
   ]);
   return { assigned, learners, address, tools, assistants, certificates };
 }
@@ -86,7 +86,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   }
   const { course } = view;
   const [parts, content, numbers, mayRead, coming] = await Promise.all([
-    loadParts(course, abilities, query ?? {}),
+    loadParts(course, abilities, query ?? {}, me.organisationId),
     loadModules(course),
     loadNumbers(course, abilities),
     loadMayRead(course, me.permissions),

@@ -185,6 +185,36 @@ describe('issuing certificates on completion', () => {
     expect(active[0].id).not.toBe(first.id);
   });
 
+  it('keeps the award when only the reason of a mark changes', async () => {
+    await enable(1);
+    const actor = {
+      id: await seedPerson(t.db, who.organisationId),
+      organisationId: who.organisationId,
+      requestId: 'sample',
+    };
+    // Today: its moment is "now" until 10:00 UTC, so writing it again would move it.
+    const today = new Date().toISOString().slice(0, 10);
+    const mark = (reason: string) => markComplete(t.db, actor, { ...who, day: today, reason });
+    await mark('In person');
+    const moved = sql`completed_at - interval '3 hours'`;
+    await t.db.update(enrolments).set({ completedAt: moved }).where(eq(enrolments.id, who.id));
+    const [before] = (await records()).filter((a) => !a.withdrawnAt);
+    expect(await mark('In the classroom')).toMatchObject({ status: 'marked', changed: true });
+    expect((await records()).filter((a) => !a.withdrawnAt)).toEqual([before]);
+  });
+
+  it('keeps the award of an invited person until they join', async () => {
+    const setStatus = (status: 'invited' | 'active') =>
+      t.db.update(users).set({ status }).where(eq(users.id, who.userId));
+    await enable(1);
+    await setStatus('invited');
+    await complete();
+    const [pending] = await records();
+    expect(pending).toMatchObject({ completedOn: day, recipient: null, issuedAt: null });
+    await setStatus('active');
+    expect(await records()).toEqual([{ ...pending, recipient: name, issuedAt: expect.any(Date) }]);
+  });
+
   it('rejects cross-company settings and awards and invalid terms', async () => {
     const other = await seedOrganisation(t.db);
     await expect(

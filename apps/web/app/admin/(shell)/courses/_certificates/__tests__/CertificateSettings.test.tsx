@@ -10,7 +10,7 @@ import { loadCertificateCard } from '../load';
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
 vi.mock('../../../../../_api/brand', () => ({
-  loadBrand: () => Promise.resolve({ name: 'Northwind', logo: null, look: null }),
+  loadBrand: () => Promise.resolve({ name: 'Northwind', logo: '/logo?v=1', look: null }),
 }));
 
 const off = { enabled: false };
@@ -29,7 +29,7 @@ async function choose(name: string) {
 }
 async function show(settings: object = off) {
   api.mockResolvedValueOnce({ ok: true, data: settings });
-  renderInTheme(await loadCertificateCard({ id: COURSE_ID, title: details.course }));
+  renderInTheme(await loadCertificateCard({ id: COURSE_ID, title: details.course }, 'company-a'));
 }
 
 beforeEach(() => {
@@ -60,7 +60,8 @@ describe('course details certificate settings', () => {
     await show(never);
     await choose('2 years');
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    expect(await screen.findByRole('dialog', { name: 'Certificate preview' })).toBeTruthy();
+    const preview = await screen.findByRole('dialog', { name: 'Certificate preview' });
+    expect(preview.querySelector('img')?.getAttribute('src')).toBe('/logo?v=1&lms=company-a');
     expect(screen.getByText(details.course)).toBeTruthy();
     expect(screen.getByText(details.company)).toBeTruthy();
     expect(screen.getByText('12 March 2028')).toBeTruthy();
@@ -107,7 +108,9 @@ describe('course details certificate settings', () => {
 
   it('hides the control when the policy could not be read', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    expect(await loadCertificateCard({ id: COURSE_ID, title: details.course })).toBeNull();
+    expect(
+      await loadCertificateCard({ id: COURSE_ID, title: details.course }, 'company-a'),
+    ).toBeNull();
   });
 
   it('checks the course and term again in the server action', async () => {
