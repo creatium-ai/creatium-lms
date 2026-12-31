@@ -10,6 +10,7 @@ import { Working } from '../_package/Working';
 import * as U from '../_upload/styles';
 import { useClosing } from '../_upload/useClosing';
 import { ADD_PACKAGE_COPY as C } from './copy';
+import type { UploadSession } from './package-choices';
 import { useLibraryPackageUpload } from './useLibraryPackageUpload';
 
 type Upload = ReturnType<typeof useLibraryPackageUpload>;
@@ -56,14 +57,16 @@ function Stage(upload: Upload): JSX.Element | null {
 }
 
 /** Closing the dialog, which is asked first while the package is on its way. */
-function usePackageClosing({ stage, isSecondTry, forget }: Upload, onClose: () => void) {
+function usePackageClosing({ stage, isSecondTry, another }: Upload, onClose: () => void) {
   const during = stage.kind === 'checking' ? stage.kind : 'sending';
   const isSending = stage.kind === during;
   const words = C.closing[during === 'sending' && isSecondTry ? 'sendingAgain' : during];
-  return useClosing({ isSending, words, cancel: forget, onClose });
+  return useClosing({ isSending, words, cancel: another, onClose });
 }
 
 export interface AddPackageDialogProps {
+  /** What this page has sent so far, also from a window that was closed. */
+  session: UploadSession;
   onAdded: (title: string) => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
@@ -71,8 +74,8 @@ export interface AddPackageDialogProps {
 
 /** Adds a SCORM or cmi5 package to the library: it is sent as soon as it is chosen. */
 export function AddPackageDialog(props: AddPackageDialogProps): JSX.Element {
-  const { onAdded, onClose, returnFocus } = props;
-  const upload = useLibraryPackageUpload();
+  const { session, onAdded, onClose, returnFocus } = props;
+  const upload = useLibraryPackageUpload(session);
   const closing = usePackageClosing(upload, onClose);
   const title = upload.stage.kind === 'done' ? upload.stage.item.title : null;
   // Only once it is there: `onAdded` is a new function at every draw.
