@@ -10,10 +10,10 @@
 .catalog header {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 16px;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .catalog :is(h1, h2, p) {
@@ -42,9 +42,9 @@
   align-items: center;
   padding-inline: 14px;
   gap: 10px;
-  background: var(--white);
+  background: var(--white, var(--glass));
   border: 1px solid var(--track);
-  border-radius: var(--button-medium);
+  border-radius: var(--button-medium, var(--corner-small));
   flex: 1 1 272px;
   max-width: 340px;
   min-width: 0;
@@ -74,16 +74,16 @@
   padding: 0;
   margin: 0;
   list-style: none;
-  gap: 20px;
+  gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 }
 
 .card {
   min-width: 0;
-  background: var(--surface);
+  background: var(--surface, var(--glass));
   border: 1px solid var(--glass-edge);
   padding: 12px;
-  border-radius: var(--corner);
+  border-radius: var(--corner-small);
   display: flex;
   flex-direction: column;
 }
@@ -98,7 +98,7 @@
   flex-direction: column;
   flex: 1;
   gap: 8px;
-  padding: 18px 8px 8px;
+  padding: 16px 8px 8px;
 }
 
 .category {
@@ -114,7 +114,8 @@
   overflow: hidden;
 }
 
-@media (max-width: 600px) {
+@media (width < 700px) {
+  .catalog header p,
   .summary {
     display: none;
   }
@@ -131,9 +132,9 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 22px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: var(--button-medium);
+  border-radius: var(--button-medium, var(--corner-small));
   font: inherit;
   font-weight: 500;
   text-decoration: none;
@@ -141,13 +142,13 @@
 }
 
 .action button {
-  background: var(--white);
+  background: var(--white, var(--glass));
   color: var(--teal);
-  border-color: color-mix(in srgb, var(--teal) 60%, var(--white));
+  border-color: color-mix(in srgb, var(--teal) 60%, var(--white, var(--glass)));
 }
 
 .action button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--teal) 6%, var(--white));
+  background: color-mix(in srgb, var(--teal) 6%, var(--white, var(--glass)));
   border-color: var(--teal);
 }
 
@@ -166,7 +167,7 @@
 }
 
 .action [role='alert'] {
-  color: var(--warning-ink);
+  color: var(--warning-ink, var(--ink));
   margin-bottom: 12px;
 }
 

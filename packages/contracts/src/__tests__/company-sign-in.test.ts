@@ -36,6 +36,7 @@ describe('reserved company addresses', () => {
     'admin',
     'learner',
     'coach',
+    'catalog',
     'courses',
     'auth',
     'health',

@@ -1,6 +1,7 @@
 import type { Course } from '../../../../_api/course-shape';
 import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
+import { loadCatalogCard } from '../_catalog/load';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
 import { loadAssistants } from '../_course/assistants';
@@ -45,6 +46,7 @@ function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
   const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
+    abilities.remove ? loadCatalogCard(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
@@ -72,27 +74,26 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants, coming] =
-    await Promise.all([
-      loadPeople(view.course.id, abilities, query ?? {}),
-      loadModules(view.course),
-      loadNumbers(course, abilities),
-      loadMayRead(view.course, me.permissions),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      isPictureComing(course),
-    ]);
+  const [people, content, counts, mayRead, address, tools, assistants, coming] = await Promise.all([
+    loadPeople(course.id, abilities, query ?? {}),
+    loadModules(course),
+    loadNumbers(course, abilities),
+    loadMayRead(course, me.permissions),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    isPictureComing(course),
+  ]);
+  const [assigned, catalog, learners] = people;
   return (
     <>
       <CourseScreen
         {...shared}
         // Deleted between the reads: the course itself was asked for first.
         view={assigned?.kind === 'missing' ? assigned : view}
-        assigned={assigned}
-        learners={learners}
+        {...{ assigned, catalog, learners }}
         content={content}
-        {...numbers}
+        {...counts}
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}
         address={address}

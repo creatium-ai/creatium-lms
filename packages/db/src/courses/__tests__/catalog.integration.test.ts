@@ -7,7 +7,14 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { auditEvents, courses, enrolments, organisations } from '../../schema.js';
+import {
+  auditEvents,
+  courseCatalogSettings,
+  courses,
+  enrolments,
+  organisations,
+} from '../../schema.js';
+import { joinListedCourse, myCatalog } from '../catalog-settings.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 
 let t: OpenTestDb;
@@ -35,6 +42,34 @@ beforeEach(async () => {
 });
 
 describe('a company catalog for self-enrollment', () => {
+  it('requires an enabled setting from the same company, even after a stale read', async () => {
+    const key = { courseId: course, organisationId: org };
+    const list = () => myCatalog(t.db, person);
+    const enroll = () => joinListedCourse(t.db, person, course);
+    const hidden = { available: false, courses: [] };
+    await expect(
+      t.db.insert(courseCatalogSettings).values({
+        ...key,
+        organisationId: await seedOrganisation(t.db),
+      }),
+    ).rejects.toThrow();
+    await t.db.insert(courseCatalogSettings).values(key);
+    expect(await list()).toEqual(hidden);
+    expect(await enroll()).toBe('unavailable');
+    await t.db
+      .update(courseCatalogSettings)
+      .set({ enabled: true })
+      .where(eq(courseCatalogSettings.courseId, course));
+    expect(await list()).toMatchObject({ available: true, courses: [{ id: course }] });
+    await t.db
+      .update(courses)
+      .set({ deletedAt: new Date(), published: false })
+      .where(eq(courses.id, course));
+    expect(await list()).toEqual(hidden);
+    expect(await enroll()).toBe('unavailable');
+    expect(await rows()).toEqual([]);
+  });
+
   it('has no courses and accepts no request by default', async () => {
     expect(await catalogCourses(t.db, person)).toEqual([]);
     expect(await joinCatalogCourse(t.db, person, course)).toBe('unavailable');

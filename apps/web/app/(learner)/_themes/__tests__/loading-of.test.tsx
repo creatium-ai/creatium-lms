@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { loadBrand } from '../../../_api/brand';
+import CatalogLoading from '../../catalog/loading';
 import AnalyticsLoading from '../../analytics/loading';
 import SkillLoading from '../../skills/[skillId]/loading';
 import { THEMES } from '../index';
@@ -37,6 +38,7 @@ describe.each(THEMES)('what a page shows while it loads, in $name', ({ id, Loadi
 
   it('is the shape it names, in the theme of the frame, with no answer to wait for', () => {
     expect(inFrame(loadingOf('courses')())).toBe(shape('courses'));
+    expect(inFrame(CatalogLoading())).toBe(shape('courses'));
     expect(loadBrand).not.toHaveBeenCalled();
   });
 

@@ -8,6 +8,7 @@ import { TabIcon } from '../../_brand/TabIcon';
 import { loadMe } from '../../_api/me';
 import CompanyPage, { generateMetadata } from '../page';
 import Missing from '../not-found';
+import CompanyCatalog from '../catalog/page';
 import CompanyLearnerPage from '../learner/page';
 import CompanySignInPage from '../sign-in/page';
 
@@ -69,6 +70,14 @@ describe('a company sign-in address', () => {
       const typed = CompanyLearnerPage({ params: Promise.resolve({ company: slug }) });
       await expect(typed).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
     }
+  });
+
+  it('checks company membership before opening its catalog', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs());
+    const catalog = CompanyCatalog({ params: Promise.resolve({ company: slug }) });
+    await expect(catalog).rejects.toThrow(
+      'NEXT_REDIRECT /account/lms/open?address=north-1&to=%2Fcatalog',
+    );
   });
 
   it('uses notifications for company sign-in', async () => {

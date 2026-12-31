@@ -13,6 +13,7 @@ import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
 import { offersAdminArea } from '../admin/_guard/two-step';
+import { loadCatalog } from './catalog/load';
 import { loadAccount } from './_guard/account';
 import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
@@ -43,18 +44,20 @@ async function brandWithPicture() {
 }
 
 async function loadFrame() {
-  const [who, account, { brand, theme }, coach] = await Promise.all([
+  const [who, account, { brand, theme }, coach, catalog] = await Promise.all([
     loadLearner(),
     loadAccount(),
     brandWithPicture(),
     loadCoach(),
+    loadCatalog(),
   ]);
   const decision = decideLearner(who);
+  const hasCatalog = catalog.ok && catalog.data.available;
   if (decision.kind === 'learner' && coach?.image?.startsWith('/learner-api/')) {
     const image = forLms(coach.image, decision.me.organisationId);
-    return { decision, account, brand, theme, coach: { ...coach, image } };
+    return { decision, account, brand, theme, hasCatalog, coach: { ...coach, image } };
   }
-  return { decision, account, brand, theme, coach };
+  return { decision, account, brand, theme, hasCatalog, coach };
 }
 
 const personOf = (me: Me): LearnerPerson => ({
@@ -112,7 +115,7 @@ const PHONE = (
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const { decision, account, brand: view, theme, coach } = await loadFrame();
+  const { decision, account, brand: view, theme, hasCatalog, coach } = await loadFrame();
   const { Shell, ground, id } = theme;
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
@@ -136,7 +139,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
-        person={personOf(me)}
+        person={{ ...personOf(me), hasCatalog }}
         brand={{ ...brand, picture: logo ?? brand.picture }}
         look={view.look}
         background={background}

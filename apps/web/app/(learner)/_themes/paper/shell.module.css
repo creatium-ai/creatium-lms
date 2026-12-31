@@ -482,6 +482,12 @@
     border-radius: var(--menu-corner, 10px);
   }
 
+  @media (width < 940px) {
+    .nav:has(a:nth-child(4)) a {
+      padding-inline: 8px;
+    }
+  }
+
   .nav a {
     height: 44px;
     padding: 0 24px;

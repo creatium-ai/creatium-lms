@@ -434,6 +434,13 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'GET /courses/:courseId/catalog': at((a) => `/courses/${a.course}/catalog`),
+  'PUT /courses/:courseId/catalog': at(
+    (a) => `/courses/${a.course}/catalog`,
+    () => ({ enabled: false, was: true }),
+  ),
+  'GET /me/catalog': at(() => '/me/catalog'),
+  'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,

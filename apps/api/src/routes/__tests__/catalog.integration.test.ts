@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { permissionsOf } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   openTestDb,
@@ -8,11 +8,11 @@ import {
   seedCourse,
   type OpenTestDb,
 } from '@open-lms/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
-import { registerCatalogRoutes } from '../catalog.js';
+import { PERSON, signedInAs } from '../../__tests__/test-app.js';
+import { createApp } from '../../app.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -25,31 +25,24 @@ const hidden = { available: false, courses: [] };
 const list = '/me/catalog';
 const path = () => `/courses/${course}/catalog`;
 const join = () => `${list}/${course}`;
-const as = (id: string, manage = false, organisationId = org) =>
+const as = (id: string, role = 'learner', organisationId = org) =>
   request(
-    testApp(
-      (api) => registerCatalogRoutes(api, () => t.db),
-      signedInAs({
+    createApp({
+      db: t.db,
+      authenticate: signedInAs({
         ...PERSON,
         id,
         organisationId,
-        roles: manage ? ['admin'] : [],
-        permissions: manage ? ['courses.manage'] : [],
+        roles: [role],
+        permissions: permissionsOf([role]),
       }),
-    ).app,
+    }),
   );
-const manager = () => as(admin, true);
+const manager = (organisationId = org) => as(admin, 'admin', organisationId);
 const save = (body: object) => manager().put(path()).send(body);
 
 beforeAll(async () => {
   t = await openTestDb();
-  const file = new URL(
-    '../../../../../packages/db/provisional/course-catalog.sql',
-    import.meta.url,
-  );
-  for (const part of readFileSync(file, 'utf8').split('--> statement-breakpoint')) {
-    await t.db.execute(sql.raw(part));
-  }
 });
 afterAll(async () => {
   await t.close();
@@ -62,11 +55,14 @@ beforeEach(async () => {
 });
 
 describe('catalog settings', () => {
-  it('starts hidden and refuses people without company course permission', async () => {
+  it('starts hidden and refuses people without enrollment permission', async () => {
     expect((await manager().get(path())).body).toEqual({ enabled: false });
     await as(learner).put(path()).send(on).expect(403);
     await as(learner).get(path()).expect(403);
-    await as(admin, true, await seedOrganisation(t.db))
+    const author = as(learner, 'author');
+    await author.get(path()).expect(403);
+    await author.put(path()).send(on).expect(403);
+    await manager(await seedOrganisation(t.db))
       .put(path())
       .send(on)
       .expect(404);
@@ -115,8 +111,11 @@ describe('catalog settings', () => {
   it('joins only the signed-in learner and does not revoke a prior enrollment when turned off', async () => {
     await save(on).expect(200);
     const other = as(await seedPerson(t.db, org, { status: 'active' }));
-    expect((await as(learner).put(join())).body).toEqual({ status: 'joined' });
-    expect((await as(learner).put(join())).body).toEqual({ status: 'already_enrolled' });
+    const press = () => as(learner).put(join()).expect(200);
+    const results = await Promise.all([press(), press()]);
+    expect(results.map(({ body }) => body.status).sort()).toEqual(['already_enrolled', 'joined']);
+    const mine = await as(learner).get('/me/courses').expect(200);
+    expect(mine.body.items).toMatchObject([{ course: { id: course } }]);
     expect((await as(learner).get(list)).body).toEqual({ available: true, courses: [] });
     expect((await other.get(list)).body.courses).toHaveLength(1);
     await save(off).expect(200);
@@ -132,12 +131,10 @@ describe('catalog settings', () => {
     const row = await seedEnrolment(t.db, org);
     course = row.courseId;
     await save(on).expect(200);
-    await t.db
-      .update(schema.enrolments)
-      .set({ removedAt: new Date() })
-      .where(eq(schema.enrolments.id, row.id));
+    await manager().delete(`/courses/${course}/enrolments/${row.userId}`).expect(200);
+    expect((await as(row.userId).get(list)).body.courses).toEqual([]);
     await as(row.userId).put(join()).expect(404);
-    const outsider = as(learner, false, await seedOrganisation(t.db));
+    const outsider = as(learner, 'learner', await seedOrganisation(t.db));
     await outsider.put(join()).expect(404);
     expect((await outsider.get(list)).body).toEqual(hidden);
   });

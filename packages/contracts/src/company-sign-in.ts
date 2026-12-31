@@ -10,6 +10,7 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'analytics',
   'api',
   'auth',
+  'catalog',
   'coach',
   'connections',
   'connectors',

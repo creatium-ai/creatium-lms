@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
+import { CATALOG_PATH, LEARNER_HOME, coursePath, itemPath } from '../../../(learner)/_ui/routes';
 import type { MeResult } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
@@ -24,6 +24,9 @@ function signInForDownload(asked: URLSearchParams) {
 const learningAt = (asked: URLSearchParams): string | null => {
   if (asked.get('desktop') === '1') {
     return LEARNER_DOWNLOADS;
+  }
+  if (!asked.has('id') && asked.get('to') === CATALOG_PATH) {
+    return CATALOG_PATH;
   }
   const [course, item] = ['course', 'item'].map((name) =>
     encodeURIComponent(asked.get(name) ?? ''),

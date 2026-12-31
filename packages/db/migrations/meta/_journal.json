@@ -785,6 +785,13 @@
       "when": 1798646031373,
       "tag": "0113_push_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798685563303,
+      "tag": "0115_course_catalog",
+      "breakpoints": true
     }
   ]
 }
