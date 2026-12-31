@@ -67,7 +67,7 @@ export function PhoneProgress({ courses }: Props): JSX.Element {
         <Stat label="To start">{courses.notStarted}</Stat>
       </dl>
       <section className={styles.courses}>
-        <h2>Your courses</h2>
+        <h2>Recent courses</h2>
         <div className={glass.card}>
           {courses.recent.length === 0 ? (
             <p>Courses you open show here.</p>

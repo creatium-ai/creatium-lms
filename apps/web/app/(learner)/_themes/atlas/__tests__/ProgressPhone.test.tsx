@@ -65,7 +65,7 @@ it('puts the three counts together and keeps each course and its status', () => 
     'Started3',
     'To start1',
   ]);
-  expect(screen.getByRole(HEADING, { name: 'Your courses' })).toBeTruthy();
+  expect(screen.getByRole(HEADING, { name: 'Recent courses' })).toBeTruthy();
   const list = screen.getByRole('list');
   expect(list.querySelectorAll('img[alt=""]')).toHaveLength(3);
   const link = within(list).getByRole('link', { name: /Sales onboarding.*16%/ });
