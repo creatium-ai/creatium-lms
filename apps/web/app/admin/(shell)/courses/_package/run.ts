@@ -3,6 +3,7 @@ import type { PackageKind } from '../../../../_api/package-kind';
 import { follow, teller, type UploadRun, type UploadState } from './follow';
 import { lookAt } from './look';
 import { lessonsOf, type AddedLessons } from './lessons';
+import { PACKAGE_COPY } from './package-copy';
 import { lookText, ONLY_SCORM, refusalTexts } from './refusals';
 import type {
   AddedPackage,
@@ -48,8 +49,8 @@ type NotAdded = Extract<SendEnd, { ok: false }>;
 export const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
 
 /** The page around the upload hears what this says about the place, before anything is shown. */
-async function tellPlace(run: PackageRun, end: NotAdded, allSent: boolean): Promise<void> {
-  if (allSent && isLost(end.code)) {
+async function tellPlace(run: PackageRun, end: NotAdded, needsRead: boolean): Promise<void> {
+  if (needsRead && !run.signal.aborted) {
     await run.onLost?.(run.signal);
   }
   if (end.problems.includes(REPLACED)) {
@@ -57,9 +58,37 @@ async function tellPlace(run: PackageRun, end: NotAdded, allSent: boolean): Prom
   }
 }
 
+interface PackageRefusal {
+  reasons: string[];
+  title?: string;
+  requiresReview: boolean;
+}
+
+async function refusedAt(run: PackageRun, what: PackageToSend, end: NotAdded, allSent: boolean) {
+  const lost = isLost(end.code);
+  const requiresReview = run.into === 'module' && (lost || end.code === 'modules_changed');
+  await tellPlace(run, end, requiresReview || (allSent && lost));
+  const changesType = run.has !== 'nothing' && run.has !== what.kind;
+  const reasons = refusalTexts({
+    ...end,
+    changesType,
+    allSent,
+    into: run.into,
+  });
+  return {
+    reasons,
+    title: requiresReview && lost ? PACKAGE_COPY.unconfirmed : undefined,
+    requiresReview,
+  };
+}
+
 /** Sends the file to its place. Null: it is there now. */
-async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise<string[] | null> {
-  const { has, into, send, signal } = run;
+async function sendTo(
+  run: PackageRun,
+  what: PackageToSend,
+  show: Show,
+): Promise<PackageRefusal | null> {
+  const { send, signal } = run;
   const progress = follow(run, show);
   progress.onSent(0);
   const end = await send(what, progress.onSent, signal);
@@ -72,10 +101,7 @@ async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise
     show({ kind: 'done', added: end.added, lessons });
     return null;
   }
-  const allSent = progress.allSent();
-  await tellPlace(run, end, allSent);
-  const changesType = has !== 'nothing' && has !== what.kind;
-  return refusalTexts({ ...end, changesType, allSent, into });
+  return refusedAt(run, what, end, progress.allSent());
 }
 
 /** Looks inside the file, sends it to the address of its kind, and says what came of it. */
@@ -99,8 +125,8 @@ export async function runPackage(run: PackageRun): Promise<void> {
   if (!target || signal.aborted) {
     return;
   }
-  const reasons = await sendTo(run, { ...target, kind: look.kind, file }, show);
-  if (reasons) {
-    refuse(reasons);
+  const refused = await sendTo(run, { ...target, kind: look.kind, file }, show);
+  if (refused) {
+    refuse(refused.reasons, refused.title, refused.requiresReview || undefined);
   }
 }

@@ -95,9 +95,9 @@ page always sends it, so one that was opened earlier can't turn on again what a 
 
 ## On the server
 
-Reminders and [course emails](course-emails.md) share the [mail queue](mail-queue.md). Each API
-server sends up to 30 emails a minute in all. With one server and no other mail, reminders to
-20,000 people take about 11 hours.
+Reminders, [course emails](course-emails.md) and sign-in notices share the [mail queue](mail-queue.md).
+Each API server sends up to 30 emails a minute in all. With one server and no other mail,
+reminders to 20,000 people take about 11 hours.
 
 - **After a dump of the database is put back** learner reminders begin again the next day and
   manager emails the next Monday. Earlier emails may have been sent already.

@@ -74,6 +74,7 @@ export const LOADING_SCREENS = [
   'upskill',
   'analytics',
   'settings',
+  'notifications',
   'notice',
 ] as const;
 export type LoadingScreen = (typeof LOADING_SCREENS)[number];

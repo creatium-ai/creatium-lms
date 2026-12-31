@@ -234,6 +234,9 @@ describe('loading', () => {
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
+      // None: a course gives a certificate once its author says so.
+      course_certificate_settings: 0,
+      course_certificates: 0,
       survey_asked: 0,
       survey_answers: 0,
       course_picture_settings: 0,

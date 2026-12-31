@@ -165,10 +165,22 @@ function client(source) {
   );
 }
 
+// The legacy bridge cannot identify a message's frame or origin.
+function messages(source) {
+  const main = replace(
+    source,
+    'RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());',
+    `if (!isMainFrame || !sourceOrigin.toString().equals(lmsOrigin)) return;
+                  if (message.getType() != WebMessageCompat.TYPE_STRING) return;
+                  $&`,
+  );
+  return replace(main, 'addJavascriptInterface(fallbackBridge, JAVASCRIPT_INTERFACE);', 'return;');
+}
+
 function android(read, write) {
   const view = 'RNCWebView.java';
   const code = replace(
-    read(view),
+    messages(read(view)),
     'implements LifecycleEventListener {',
     'implements LifecycleEventListener {\n    public String lmsOrigin;',
   );

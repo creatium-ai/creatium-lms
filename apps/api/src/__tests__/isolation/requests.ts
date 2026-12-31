@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, type Things } from './things.js';
+import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -70,9 +70,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(
     () => devices,
-    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'UTC' }),
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'Europe/Berlin' }),
   ),
   'DELETE /me/devices': at(
     () => devices,
@@ -359,6 +360,10 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
+  'POST /courses/:courseId/removed-items/:itemId/restore': at(
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
+  ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
     at(() => '/deleted-courses?search=course'),
@@ -441,6 +446,13 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'GET /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+  ),
+  'PUT /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -685,6 +697,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
+  'GET /me/certificates/:certificateId/download': at(
+    (a) => `/me/certificates/${a.certificate}/download`,
+  ),
   'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
   'POST /me/courses/:courseId/survey': at(
     (a) => `/me/courses/${a.course}/survey`,

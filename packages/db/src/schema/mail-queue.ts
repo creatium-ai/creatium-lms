@@ -65,8 +65,9 @@ export const mailQueueTurn = pgTable(
 
 /**
  * What people are to be told by email, one row for each thing. What waits for one person, and is of
- * one kind, goes into one email. The text is not here, and no link or address: whoever adds a
- * `kind` writes the email at the moment of sending, from what is true then.
+ * one kind, goes into one email. Only a change to a sign-in has an email of its own. The text is not
+ * here, and no link or address: whoever adds a `kind` writes the email at the moment of sending,
+ * from what is true then.
  */
 export const mailQueue = pgTable(
   'mail_queue',

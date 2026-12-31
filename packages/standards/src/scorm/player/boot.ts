@@ -19,6 +19,7 @@ function notify(event: PlayerEvent): void {
 interface Body {
   applied?: number;
   finished?: boolean;
+  completed?: boolean;
   error?: { code?: string };
 }
 
@@ -34,8 +35,8 @@ async function post(body: string, { leaving }: { leaving: boolean }): Promise<An
   if (bodyOfAnswer === null) {
     return { status: 503 };
   }
-  const { applied, finished, error } = bodyOfAnswer;
-  return { status: answer.status, code: error?.code, applied, finished };
+  const { applied, finished, completed, error } = bodyOfAnswer;
+  return { status: answer.status, code: error?.code, applied, finished, completed };
 }
 
 function show(session: PlayerSession): HTMLIFrameElement {

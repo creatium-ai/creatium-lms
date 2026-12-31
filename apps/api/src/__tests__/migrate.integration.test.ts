@@ -1,4 +1,4 @@
-import { schema, type Db } from '@open-lms/db';
+import { runMigrations, runMigrationsInPublic, schema, type Db } from '@open-lms/db';
 import { openTestDb, seedOrganisation } from '@open-lms/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,6 +7,16 @@ import { migrate } from '../migrate.js';
 afterEach(() => {
   vi.unstubAllEnvs();
 });
+
+it.each([runMigrations, runMigrationsInPublic])(
+  'requires the expected driver for %p',
+  async (run) => {
+    const unsupported = { $client: {} } as Db;
+    await expect(run(unsupported)).rejects.toThrow(
+      'Online index migration requires a node-postgres pool',
+    );
+  },
+);
 
 it('creates extra schemas, applies migrations once and keeps data and history on rerun', async () => {
   vi.stubEnv('DB_EXTRA_SCHEMAS', 'keycloak, audit');

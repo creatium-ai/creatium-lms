@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AdminShellPage, HOME_HEADING } from '../pages/admin-shell-page';
 import { CoursesPage } from '../pages/courses-page';
+import { LearnerPage } from '../pages/learner-page';
 import { PeoplePage } from '../pages/people-page';
 import { readAnalytics } from './parts/analytics';
 import * as B from './parts/brand';
@@ -118,7 +119,7 @@ test('the learner watches the video until it counts', async () => {
   const video = learner.locator('video[controls]');
   await expect(video).toBeVisible();
   await video.evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
-  await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });
+  await expect(new LearnerPage(learner).completed).toBeVisible({ timeout: 60_000 });
   await bothSizes(learner, 'video-finished');
   await learner.goto('/courses');
   await L.showFinished(learner);

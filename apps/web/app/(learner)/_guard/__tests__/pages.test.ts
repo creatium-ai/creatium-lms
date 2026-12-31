@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const LEARNER_DIR = join(import.meta.dirname, '..', '..');
@@ -32,6 +32,18 @@ it('gives every page a loading screen of its own, right beside it', () => {
   );
 });
 
+it('shows no page the shape of the page it is under', () => {
+  const shapeIn = (file: string) => /loadingOf\('(\w+)'\)/.exec(readFileSync(file, 'utf8'))?.[1];
+  const all = filesIn(LEARNER_DIR, LOADING);
+  const wrong = all.flatMap((upper) =>
+    all
+      .filter((file) => file !== upper && !relative(dirname(upper), file).startsWith('..'))
+      .filter((file) => shapeIn(file) !== shapeIn(upper))
+      .map((file) => `${nameOf(file)} shows ${nameOf(upper)} first`),
+  );
+  expect(wrong).toEqual([]);
+});
+
 describe('everything served in the learner area goes through the guard', () => {
   it('finds every learner page and the page for unknown addresses', () => {
     expect(FILES.map(([name]) => name).sort()).toEqual([
@@ -45,9 +57,9 @@ describe('everything served in the learner area goes through the guard', () => {
       'courses/[courseId]/preview/(course)/page.tsx',
       'courses/[courseId]/preview/items/[itemId]/page.tsx',
       'courses/[courseId]/upskill/page.tsx',
+      'learner/(home)/page.tsx',
       'learner/catalog/page.tsx',
       'learner/notifications/page.tsx',
-      'learner/page.tsx',
       'play/page.tsx',
       'settings/desktop/page.tsx',
       'settings/page.tsx',

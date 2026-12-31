@@ -178,7 +178,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
     isLive,
     ready: async () => {
       if (isReady) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: kept.edit.revision };
       }
       const end = await saving.save();
       return end.ok ? { ok: true, courseId, saved: end.modules } : end;

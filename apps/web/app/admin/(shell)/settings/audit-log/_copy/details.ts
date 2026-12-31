@@ -36,6 +36,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
+  certificates: 'certificate settings',
   catalog: 'catalog visibility',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',

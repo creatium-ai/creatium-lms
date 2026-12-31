@@ -38,9 +38,10 @@ export const Column = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
   minWidth: 0,
   '& button': { borderRadius: BUTTON_CORNER },
-  // Keep navigation below the player and its fallback link, including during rotation.
+  // Keep navigation below the player and its fallback link, including during rotation, and off the
+  // questions after a course.
   '@media (width < 700px)': {
-    '&:has(iframe, video, [data-film]) [data-in-reach]': {
+    '&:has(iframe, video, [data-film], [data-survey]) [data-in-reach]': {
       position: 'static',
       flex: '1 1 100%',
     },

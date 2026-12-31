@@ -24,6 +24,12 @@ If your organization lists courses, open **Catalog** at `/learner/catalog`. Choo
 
 It works the same on a phone.
 
+## If you get an email about a sign-in change
+
+You may get an email when you add or change a password, turn two-step sign-in on or off, or disconnect Google. The subject names your company. The email shows when the change happened in UTC. It has no links, passwords or codes.
+
+If you made the change, you can ignore the email. If you don’t recognize it, tell your admin right away and change your password.
+
 ## Get a copy of your data
 
 Open **Settings** and choose **Download my data**. You get one ZIP file. Open `index.html` in it to read your details, courses, scores and more. Your admin can see in the audit log that you made it.

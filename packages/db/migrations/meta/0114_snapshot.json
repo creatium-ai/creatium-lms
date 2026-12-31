@@ -1,5 +1,5 @@
 {
-  "id": "cd7eee9e-5ad5-43d1-a14f-3927d9806fbc",
+  "id": "aa3fec92-866d-4385-ac07-28b6f5ef33ab",
   "prevId": "8fa37c53-e1cb-4dbd-a03d-1cbdbe7573a5",
   "version": "7",
   "dialect": "postgresql",
@@ -3753,77 +3753,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.course_catalog_settings": {
-      "name": "course_catalog_settings",
-      "schema": "",
-      "columns": {
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "catalog_enabled_in_company": {
-          "name": "catalog_enabled_in_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"course_catalog_settings\".\"enabled\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "catalog_settings_course": {
-          "name": "catalog_settings_course",
-          "tableFrom": "course_catalog_settings",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.active_courses": {
       "name": "active_courses",
       "schema": "",
@@ -5412,6 +5341,22 @@
           ],
           "isUnique": false,
           "where": "\"course_items\".\"video_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "course_items_removed": {
+          "name": "course_items_removed",
+          "columns": [
+            {
+              "expression": "removed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"course_items\".\"removed_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
