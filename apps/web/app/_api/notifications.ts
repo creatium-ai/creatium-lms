@@ -1,5 +1,10 @@
 import 'server-only';
 import {
+  NotificationPeople,
+  NotificationGroups,
+  NotificationGroup,
+  NotificationResult,
+  type NotificationPeopleQuery,
   AdminNotification,
   AdminNotifications,
   LearnerNotifications,
@@ -14,6 +19,7 @@ import { callApi } from './call';
 const admin = '/admin/notifications';
 const inbox = '/me/notifications';
 const get = 'GET';
+const post = 'POST';
 // The shared API reader returns null for an empty 204 response.
 const empty = z.null();
 
@@ -22,7 +28,7 @@ export const listNotifications = (cursor?: string) =>
 
 export const createNotification = (body: CreateNotificationBody) =>
   telling(
-    { method: 'POST', path: admin, body, shape: AdminNotification },
+    { method: post, path: admin, body, shape: AdminNotification },
     'too_many_requests',
     'limit',
   );
@@ -54,3 +60,31 @@ export async function markOpened(input: unknown) {
   const path = 'id' in result.data ? `${inbox}/${result.data.id}` : inbox;
   return callApi({ method: 'PUT', path: path + '/opened', shape: empty });
 }
+
+const groups = admin + '/groups';
+export const notificationPeople = ({ limit, ...query }: NotificationPeopleQuery) =>
+  callAdminApi({
+    path: admin + '/people',
+    query: { ...query, limit: String(limit) },
+    shape: NotificationPeople,
+  });
+export const notificationGroups = () => callAdminApi({ path: groups, shape: NotificationGroups });
+export const saveGroup = (body: { name: string; ids: string[] }) =>
+  callAdminApi({ method: post, path: groups, body, shape: NotificationGroup });
+export const renameGroup = (id: string, name: string) =>
+  callAdminApi({
+    method: 'PUT',
+    path: groups + '/' + id,
+    body: { name },
+    shape: NotificationGroup,
+  });
+export const deleteGroup = (id: string) =>
+  callAdminApi({ method: 'DELETE', path: groups + '/' + id, shape: empty });
+export const notificationResult = (id: string) =>
+  callAdminApi({ path: `${admin}/${id}/result`, shape: NotificationResult });
+export const remind = (id: string) =>
+  telling(
+    { method: post, path: `${admin}/${id}/remind`, shape: AdminNotification },
+    'too_many_requests',
+    'limit',
+  );

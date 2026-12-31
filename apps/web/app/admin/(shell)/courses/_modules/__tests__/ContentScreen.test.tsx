@@ -397,7 +397,7 @@ describe('uploading a package into a module', () => {
     show();
     await choosePackage('Practice');
     const notice = await screen.findByRole('heading', { name: P.unconfirmed });
-    expect(document.activeElement).toBe(notice);
+    await waitFor(() => expect(document.activeElement).toBe(notice));
     expect(screen.getByText(/may already be in the course/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: P.retry })).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();

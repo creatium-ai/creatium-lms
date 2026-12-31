@@ -65,10 +65,10 @@ class Session implements VideoSession {
     await this.lastSend;
   }
 
-  async dispose(): Promise<void> {
+  async dispose(save = true): Promise<void> {
     this.undo.forEach((stop) => stop());
     this.loader.stop();
-    this.leave();
+    this.leave(save);
     this.reporter.stop();
     await this.lastSend;
   }
@@ -207,9 +207,9 @@ class Session implements VideoSession {
   }
 
   /** The tab is hidden or the page is going: this may be the last chance to save. */
-  private leave(): void {
+  private leave(save = true): void {
     this.count();
-    if (this.played) {
+    if (save && this.played) {
       this.reporter.leaving();
     }
   }

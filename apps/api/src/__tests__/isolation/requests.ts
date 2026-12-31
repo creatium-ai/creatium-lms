@@ -48,6 +48,8 @@ const devices = '/me/devices';
 const phone = { token: 'test-phone' };
 const CREATIUM = '/admin/creatium';
 const notifications = '/admin/notifications';
+const noticeGroups = notifications + '/groups';
+const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
 const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
@@ -121,6 +123,10 @@ const requests: Record<string, With | With[]> = {
   ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
+  'POST /people/:id/roles/remove-admin': at(
+    (a) => `/people/${a.person}/roles/remove-admin`,
+    () => ({ adminGrantReview: { admin: null, itAdmin: null } }),
+  ),
   'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'DELETE /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'GET /people/:id/unit-roles': at((a) => `/people/${a.person}/unit-roles`),
@@ -829,7 +835,32 @@ const requests: Record<string, With | With[]> = {
     () => ({ enabled: false }),
   ),
   'GET /admin/notifications': at(() => notifications),
+  'GET /admin/notifications/people': [
+    at((a) => notifications + '/people?courseId=' + a.course),
+    at((a) => notifications + '/people?teamId=' + a.unit),
+  ],
+  'GET /admin/notifications/groups': at(() => noticeGroups),
+  'POST /admin/notifications/groups': at(
+    () => noticeGroups,
+    (a) => ({ name: 'South', ids: [a.lead] }),
+  ),
+  'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
+  'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'GET /admin/notifications/:id/result': at(
+    (a) => notifications + '/' + a.notification + '/result',
+  ),
+  'POST /admin/notifications/:id/remind': at(
+    (a) => notifications + '/' + a.notification + '/remind',
+  ),
   'POST /admin/notifications': [
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'people', ids: [a.lead] } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'group', id: a.noticeGroup } }),
+    ),
     at(
       () => notifications,
       (a) => ({ ...notice, audience: { kind: 'team', id: a.unit } }),

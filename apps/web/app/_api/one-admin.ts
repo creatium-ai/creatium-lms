@@ -11,11 +11,11 @@ export const asShown = <T extends string>(role: T): T | typeof SHOWN_ADMIN =>
 
 /** The person with one admin role in place of two, given by every source of either. */
 export function withOneAdmin<T extends { roles: PersonRole[] }>(person: T): T {
-  const sources = new Map<string, Set<string>>();
+  const merged = new Map<string, PersonRole>();
   for (const held of person.roles) {
     const role = asShown(held.role);
-    sources.set(role, new Set([...(sources.get(role) ?? []), ...held.sources]));
+    const sources = [...new Set([...(merged.get(role)?.sources ?? []), ...held.sources])].sort();
+    merged.set(role, role === SHOWN_ADMIN ? { role, sources } : { ...held, sources });
   }
-  const roles = [...sources].map(([role, from]) => ({ role, sources: [...from].sort() }));
-  return { ...person, roles };
+  return { ...person, roles: [...merged.values()] };
 }

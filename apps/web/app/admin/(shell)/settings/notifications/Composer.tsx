@@ -1,11 +1,13 @@
-import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
+import { ChevronLeftIcon, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
 import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
-import { Choices, Words } from './Fields';
+import { SelectionWarning, rejected, type Problem } from './SelectionWarning';
+import { People } from './People';
+import { Choices, Words, editPeople } from './Fields';
 import { Preview } from './Preview';
 import * as S from './styles';
 
@@ -21,11 +23,12 @@ interface ComposerProps {
 }
 
 function useDraft(blocked: boolean) {
+  const noError = '';
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
-  const [error, say] = useState<string>();
+  const [error, say] = useState<Problem>(noError);
   function set(patch: Partial<Draft>) {
-    say(undefined);
+    say(noError);
     change((current) => ({ ...current, ...patch }));
   }
   function submit(event: FormEvent) {
@@ -38,10 +41,16 @@ function useDraft(blocked: boolean) {
       say(result);
       return;
     }
-    say(undefined);
+    say(noError);
     ask(result);
   }
   return { draft, set, ready, ask, error, say, submit };
+}
+
+function failureMessage(result: { kind: string; paths?: string[] }) {
+  return result.kind === 'not_found' && result.paths?.includes('body.audience.members')
+    ? 'Nobody in this group is active anymore.'
+    : errors[result.kind];
 }
 
 function useSend({ finish, review, blocked }: ComposerProps) {
@@ -72,19 +81,42 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     if (result === null) {
       return;
     }
-    const message = errors[result.kind];
+    const message = failureMessage(result);
     if (!message) {
       finish('uncertain');
     }
-    say(message ?? uncertain);
+    const gone = rejected(result, 'body.audience.ids.', draft.people);
+    say(gone ?? message ?? uncertain);
   }
   const fields = { draft, set, disabled };
   return { fields, error, ready, submit, confirm, dismiss: () => ask(null) };
 }
 
 export function Composer(props: ComposerProps) {
-  const { fields, error, ready, submit, confirm, dismiss } = useSend(props);
+  const send = useSend(props);
+  const { draft, set } = send.fields;
+  const [picking, pick] = useState(false);
+  function changePeople(people: Draft['people']) {
+    set({ people });
+    pick(false);
+    requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
+  }
+  if (picking) {
+    return <People initial={draft.people} close={changePeople} />;
+  }
+  return <Editor {...props} {...send} pick={() => pick(true)} changePeople={changePeople} />;
+}
+
+type EditorProps = ComposerProps &
+  ReturnType<typeof useSend> & {
+    pick: () => void;
+    changePeople: (people: Draft['people']) => void;
+  };
+
+function Editor(props: EditorProps) {
+  const { fields, error, ready, submit, confirm, dismiss, pick } = props;
   const back = <WayBack {...props} disabled={fields.disabled} />;
+  const action = ready?.body.sendAt ? 'Schedule' : 'Send';
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={back} />
@@ -92,12 +124,8 @@ export function Composer(props: ComposerProps) {
         <S.FormCard>
           <form onSubmit={submit}>
             <Words {...fields} />
-            {error && (
-              <Notice tone="warning" role="alert">
-                {error}
-              </Notice>
-            )}
-            <Choices {...fields} disabled={fields.disabled || props.blocked} />
+            <SelectionWarning error={error} change={props.changePeople} />
+            <Choices {...fields} pick={pick} disabled={fields.disabled || props.blocked} />
           </form>
         </S.FormCard>
         <Preview draft={fields.draft} />
@@ -106,9 +134,9 @@ export function Composer(props: ComposerProps) {
       <ConfirmDialog
         key={ready?.retry ? 'retry' : 'send'}
         open={!!ready}
-        title={ready?.retry ? 'Check the list first. Send again?' : ready?.question}
+        title={ready?.retry ? `Check the list first. ${action} again?` : ready?.question}
         message={ready?.body.title}
-        confirmLabel="Send"
+        confirmLabel={action}
         loading={fields.disabled}
         onConfirm={confirm}
         onClose={dismiss}

@@ -2,6 +2,7 @@
 // here. The web app names the company in the address. Its look comes from the LMS itself, so an
 // address can only choose among the companies there. Without this script the pages work the same.
 const COMPANY = 'lms_company';
+const SEEN = 'lms_company_look';
 const WAITING = 'lms-company-waiting';
 const PATIENCE_MS = 2000;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -12,6 +13,8 @@ function companyHere() {
   try {
     if (pathname.endsWith('/protocol/openid-connect/auth')) {
       sessionStorage.setItem(COMPANY, new URLSearchParams(search).get(COMPANY) ?? '');
+      // A new sign-in asks again. The browser may still answer with what it kept, for a minute.
+      sessionStorage.removeItem(SEEN);
     }
     return sessionStorage.getItem(COMPANY);
   } catch {
@@ -20,13 +23,55 @@ function companyHere() {
   }
 }
 
+/** The look an earlier step in this tab was given, so the next one need not ask for it. */
+function seenLook(company, web) {
+  try {
+    const seen = JSON.parse(sessionStorage.getItem(SEEN));
+    return seen?.company === company && seen.web === web ? seen.look : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepLook(seen) {
+  try {
+    sessionStorage.setItem(SEEN, JSON.stringify(seen));
+  } catch {
+    // A browser that keeps nothing for a site: the next step asks again.
+  }
+}
+
 async function lookOf(company, web) {
+  const seen = seenLook(company, web);
+  if (seen) {
+    return seen;
+  }
   const path = `/learner-api/companies/${encodeURIComponent(company)}/look`;
   const response = await fetch(new URL(path, web), {
     credentials: 'omit',
     signal: AbortSignal.timeout(PATIENCE_MS),
   });
-  return response.ok ? response.json() : null;
+  const look = response.ok ? await response.json() : null;
+  if (look) {
+    keepLook({ company, web, look });
+  }
+  return look;
+}
+
+/** Waits for a part of the page, not for the scripts after it. Without it, for the whole page. */
+function whenThere(id, then) {
+  const watcher = new MutationObserver(() => {
+    if (document.getElementById(id)) {
+      go();
+    }
+  });
+  const go = () => {
+    watcher.disconnect();
+    document.removeEventListener('DOMContentLoaded', go);
+    return then();
+  };
+  document.addEventListener('DOMContentLoaded', go);
+  watcher.observe(document, { childList: true, subtree: true });
 }
 
 function paint({ colors, photo }, web) {
@@ -119,10 +164,12 @@ const company = companyHere();
 if (company) {
   // So the install's own logo is not seen first.
   document.documentElement.classList.add(WAITING);
+  // Keycloak's own scripts load after the page and would hold the look up. A page that is no step of
+  // the LMS's sign-in does not say where the LMS is, and keeps the look of the install.
+  whenThere('lms-web', () => showCompany(company));
 }
 document.addEventListener('DOMContentLoaded', () => {
   const install = document.getElementById('lms-icon')?.dataset;
   const web = document.getElementById('lms-web')?.dataset.url ?? install?.url;
   setIcon(install?.icon?.trim(), web, false);
-  return company ? showCompany(company) : undefined;
 });

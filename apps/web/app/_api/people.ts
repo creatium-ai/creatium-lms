@@ -32,8 +32,19 @@ const one = (id: string): string => `${PEOPLE}/${encodeURIComponent(id)}`;
 export const fetchPeople = (query: string, session?: ApiSession): Promise<ApiResult<PeoplePage>> =>
   callAdminApi({ path: `${PEOPLE}?${query}`, shape: PageShown }, session);
 
-export const fetchPerson = (id: string, session?: ApiSession): Promise<ApiResult<Person>> =>
-  callAdminApi({ path: one(id), shape: PersonShown }, session);
+export const fetchPerson = (
+  id: string,
+  session?: ApiSession,
+  reviewRoles = false,
+): Promise<ApiResult<Person>> =>
+  callAdminApi(
+    {
+      path: one(id),
+      query: reviewRoles ? { roleReview: 'true' } : undefined,
+      shape: PersonShown,
+    },
+    session,
+  );
 
 /** The units a person holds a role over. The API answers only people who manage roles. */
 export const fetchPersonUnitRoles = (
@@ -43,7 +54,9 @@ export const fetchPersonUnitRoles = (
   callAdminApi({ path: `${one(id)}/unit-roles`, shape: PersonUnitRoleList }, session);
 
 /** One person for the current request. React caches it, so a page asks once. */
-export const loadPerson = cache((id: string): Promise<ApiResult<Person>> => fetchPerson(id));
+export const loadPerson = cache((id: string): Promise<ApiResult<Person>> =>
+  fetchPerson(id, undefined, true),
+);
 
 export const createPerson = (
   body: NewPersonBody,
@@ -77,8 +90,17 @@ const changeRole = (
   id: string,
   role: Role,
   session?: ApiSession,
+  grant?: string,
 ): Promise<ApiResult<PersonRoleGiven>> =>
-  callAdminApi({ method, path: `${one(id)}/roles/${role}`, shape: RoleGivenShown }, session);
+  callAdminApi(
+    {
+      method,
+      path: `${one(id)}/roles/${role}`,
+      query: grant === undefined ? undefined : { grant },
+      shape: RoleGivenShown,
+    },
+    session,
+  );
 
 // Taking away a role the person doesn't hold changes nothing, so both are asked for.
 async function removeAdmin(id: string, session?: ApiSession): Promise<ApiResult<PersonRoleGiven>> {
@@ -87,15 +109,32 @@ async function removeAdmin(id: string, session?: ApiSession): Promise<ApiResult<
   return answer.ok ? changeRole('DELETE', id, second, session) : answer;
 }
 
+/** Removes both organization-wide manual Admin grants in one reviewed request. */
+export const removeReviewedAdmin = (
+  id: string,
+  adminGrantReview: NonNullable<Person['adminGrantReview']>,
+  session?: ApiSession,
+): Promise<ApiResult<PersonRoleGiven>> =>
+  callAdminApi(
+    {
+      method: 'POST',
+      path: `${one(id)}/roles/remove-admin`,
+      body: { adminGrantReview },
+      shape: RoleGivenShown,
+    },
+    session,
+  );
+
 /** Gives (`held: true`) or removes an organisation-wide role. */
 export function setPersonRole(
   id: string,
   role: Role,
   held: boolean,
   session?: ApiSession,
+  grant?: string,
 ): Promise<ApiResult<PersonRoleGiven>> {
   if (!held && role === SHOWN_ADMIN) {
     return removeAdmin(id, session);
   }
-  return changeRole(held ? 'PUT' : 'DELETE', id, role, session);
+  return changeRole(held ? 'PUT' : 'DELETE', id, role, session, grant);
 }

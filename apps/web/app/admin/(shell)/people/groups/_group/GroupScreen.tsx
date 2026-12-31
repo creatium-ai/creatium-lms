@@ -137,18 +137,28 @@ export interface GroupScreenProps {
   created?: boolean;
 }
 
+function useGroupLeaving(view: GroupView) {
+  // A group this page has shown and now cannot find was deleted while it was open.
+  const id = view.kind === 'group' ? view.group.id : null;
+  const [shown, setShown] = useState(id);
+  const [leaving, setLeaving] = useState(false);
+  if (id !== null && shown !== id) {
+    setShown(id);
+    setLeaving(false);
+  }
+  if (shown === null) {
+    return { missingTitle: 'This group does not exist', setLeaving };
+  }
+  const missingTitle = leaving ? 'This group was deleted' : 'This group no longer exists';
+  return { missingTitle, setLeaving };
+}
+
 /** One group's page: the group and its people, or why there is none to show. */
 export function GroupScreen(props: GroupScreenProps): JSX.Element {
   const { view, canManage, canGiveCourse = false, refusedSearch = false, created = false } = props;
-  // A group this page has shown and now cannot find was deleted while it was open.
-  const [shown, setShown] = useState(view.kind === 'group');
-  const [leaving, setLeaving] = useState(false);
-  if (view.kind === 'group' && !shown) {
-    setShown(true);
-  }
+  const { missingTitle, setLeaving } = useGroupLeaving(view);
   if (view.kind === 'missing') {
-    const gone = leaving ? 'This group was deleted' : 'This group no longer exists';
-    return <Missing title={shown ? gone : 'This group does not exist'} />;
+    return <Missing title={missingTitle} />;
   }
   if (view.kind === 'problem') {
     return (

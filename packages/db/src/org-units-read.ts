@@ -57,7 +57,7 @@ const child = alias(orgUnits, 'child');
 // sub-select would name the wrong table. Wrapped once more, it keeps its table.
 const col = (column: PgColumn): SQL => sql`${column}`;
 
-function pathOf(scope: UnitScope): SQL<UnitStep[]> {
+export function pathOf(scope: UnitScope): SQL<UnitStep[]> {
   const step = sql`json_build_object('id', ${col(above.id)}, 'name', ${col(above.name)})`;
   const visibleAbove = and(
     eq(link.descendantId, orgUnits.id),

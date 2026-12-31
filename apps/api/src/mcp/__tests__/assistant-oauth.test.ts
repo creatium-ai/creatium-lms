@@ -19,6 +19,7 @@ import { createAuthenticate } from '../../auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from '../../auth/principal.js';
 import { createTokenVerifier } from '../../auth/token.js';
 import { assistantAccess } from '../access.js';
+import { rpc } from './mcp-client.js';
 import { authorize, listen, startIssuer, type LocalServer } from './simulated-assistant.js';
 
 let t: OpenTestDb;
@@ -40,10 +41,10 @@ async function enrol(organisationId: string, userId: string) {
   return courseId;
 }
 
-function app(enabled: boolean) {
+function app(enabled: boolean, resourceUrl = resource) {
   const env = {
     MCP_ENABLED: String(enabled),
-    MCP_RESOURCE_URL: resource,
+    MCP_RESOURCE_URL: resourceUrl,
     OIDC_ISSUER: issuer.url,
     OIDC_JWKS_URL: signer.jwksUrl.href,
     OIDC_AUDIENCE: AUDIENCE,
@@ -157,6 +158,54 @@ describe('a learner connects an assistant', () => {
       }
     },
   );
+  it('requires a fresh grant when the configured MCP resource moves', async () => {
+    const clientId = 'lms-chatgpt';
+    const oldToken = await authorize(resource, issuer.url, clientId);
+    const moved = await listen((url) => app(true, url + '/mcp'));
+    const newResource = new URL('/mcp', moved.url);
+    const progress = { name: 'get_my_progress', arguments: { courseId: own } };
+    const client = new Client({ name: clientId, version: '1' });
+
+    try {
+      const proxied = await rpc(app(true), oldToken, 'tools/call', progress).set(
+        'Host',
+        newResource.host,
+      );
+      expect(proxied.status).toBe(200);
+      expect(proxied.body.result.isError).toBeFalsy();
+      expect(JSON.parse(proxied.body.result.content[0].text)).toMatchObject({ courseId: own });
+
+      const stale = await fetch(newResource, {
+        method: 'POST',
+        headers: {
+          ...bearer(oldToken),
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: progress }),
+      });
+      expect(stale.status).toBe(401);
+      expect(stale.headers.get('www-authenticate')).toContain(
+        `resource_metadata="${new URL(metadata, moved.url).href}"`,
+      );
+
+      const token = await authorize(newResource.href, issuer.url, clientId);
+      await client.connect(
+        new StreamableHTTPClientTransport(newResource, {
+          requestInit: { headers: bearer(token) },
+        }),
+      );
+      expect(await call(client, progress.name, progress.arguments)).toMatchObject({
+        courseId: own,
+        state: 'not_started',
+        attempt: null,
+      });
+    } finally {
+      await client.close();
+      await moved.close();
+    }
+  });
+
   it('keeps ordinary web access while refusing web and anonymous MCP calls', async () => {
     expect((await read('/me', webToken)).status).toBe(200);
     for (const headers of [{}, bearer(webToken)]) {

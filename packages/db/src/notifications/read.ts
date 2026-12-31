@@ -15,6 +15,7 @@ export interface AdminNotificationRow {
   state: 'scheduled' | 'sent';
   recipients: number;
   opened: number;
+  reminder?: boolean;
 }
 interface LearnerRow {
   id: string;
@@ -41,7 +42,7 @@ export function listNotifications(db: Database, organisationId: string, page: Pa
   return rowsOf<AdminNotificationRow>(
     db,
     sql`
-    select n.id,n.title,jsonb_build_object('kind',n.audience,'name',n.audience_name) as audience,
+    select n.id,n.title,n.reminder,jsonb_build_object('kind',n.audience,'name',n.audience_name) as audience,
       ${timeText(sql`n.send_at`)} as "sendAt",
       case when n.sent_at is null then 'scheduled' else 'sent' end as state,
       counts.recipients,counts.opened
