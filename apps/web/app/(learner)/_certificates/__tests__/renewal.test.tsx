@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import { leaveFor } from '../../../_lms/leave';
-import { CallsFrom, LEARNER_CALLS } from '../../_course/calls';
 import type { Course } from '../../_learning/model';
+import { PreviewCourse } from '../../_preview/PreviewCourse';
+import { PreviewRoom } from '../../_preview/room';
 import { CourseAward } from '../CourseAward';
 import { EarnedCertificate } from '../EarnedCertificate';
 import { isRenewable, whyNot } from '../renewal';
@@ -116,8 +118,13 @@ describe('renewing', () => {
     const own = renderInTheme(award);
     expect(await screen.findByRole('button', { name: 'Renew' })).toBeTruthy();
     own.unmount();
-    renderInTheme(<CallsFrom value={{ ...LEARNER_CALLS, earns: undefined }}>{award}</CallsFrom>);
-    await Promise.resolve();
+    const Screen = () => award;
+    renderInTheme(
+      <PreviewRoom>
+        <PreviewCourse outline={outline()} about={null} screen={Screen} />
+      </PreviewRoom>,
+    );
+    expect(await screen.findByText(/Nothing is saved/)).toBeTruthy();
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
