@@ -41,6 +41,7 @@ beforeEach(() => {
     description: 'Hear what customers mean.',
     category: 'Sales',
     coverPhoto: null,
+    coverVersion: null,
   };
   vi.mocked(fetchCatalog)
     .mockReset()
@@ -53,6 +54,21 @@ it('lists the courses to enroll in with the person’s own, by picture and name 
   expect(screen.getByText(OWN)).toBeTruthy();
   expect(offers()).toHaveLength(1);
   expect(screen.queryByText(/Hear what|Sales/)).toBeNull();
+});
+
+it('shows the picture the company uploaded, as after enrolling', async () => {
+  const id = '00000000-0000-4000-8000-000000000078';
+  const coverVersion = '00000000-0000-4000-8000-0000000000c1';
+  const texts = { title: OFFER, description: null, category: null, coverPhoto: null };
+  vi.mocked(fetchCatalog).mockResolvedValue({
+    ok: true,
+    data: { available: true, courses: [{ id, ...texts, coverVersion }] },
+  });
+  await open();
+  const card = offers()[0].closest('li');
+  expect(card?.querySelector('img')?.getAttribute('src')).toBe(
+    `/learner-api/me/courses/${id}/picture?v=${coverVersion}`,
+  );
 });
 
 it('shows them to someone without a course of their own', async () => {

@@ -85,11 +85,22 @@ export async function hasCatalog(db: Database, who: CatalogPerson): Promise<bool
   return row?.available === true;
 }
 
+/** Whether the list of `myCatalog` has this course: only then may its picture be seen. */
+export async function isOffered(db: Database, who: CatalogPerson, courseId: string) {
+  const [row] = await rowsOf<{ id: string }>(
+    db,
+    sql`select c.id ${listedFor(who)} and c.id=${courseId}
+    and not exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`,
+  );
+  return row !== undefined;
+}
+
 export async function myCatalog(db: Database, who: CatalogLearner) {
   const rows = await rowsOf<CatalogCourse & { enrolled: boolean }>(
     db,
     sql`
     select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
+      c.cover_version as "coverVersion",
       exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id) as enrolled
     ${listedFor(who)}
     order by lower(c.title),c.id`,

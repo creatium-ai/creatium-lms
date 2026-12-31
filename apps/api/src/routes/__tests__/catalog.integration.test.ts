@@ -111,6 +111,7 @@ describe('catalog settings', () => {
           category: null,
           description: null,
           coverPhoto: null,
+          coverVersion: null,
         },
       ],
     });
@@ -135,6 +136,35 @@ describe('catalog settings', () => {
       .where(eq(schema.enrolments.courseId, course));
     expect(enrolled).toMatchObject([{ userId: learner, removedAt: null }]);
     await other.put(join()).expect(404);
+  });
+
+  it('shows the uploaded picture of a course exactly while it is offered or their own', async () => {
+    const picture = `/me/courses/${course}/picture`;
+    const version = '00000000-0000-4000-8000-0000000000c1';
+    await t.db.insert(schema.coursePictures).values({
+      courseId: course,
+      organisationId: org,
+      version,
+      contentType: 'image/webp',
+      bytes: Buffer.from('a picture'),
+    });
+    await t.db
+      .update(schema.courses)
+      .set({ coverVersion: version })
+      .where(eq(schema.courses.id, course));
+    await as(learner).get(picture).expect(404);
+    await save(on).expect(200);
+    expect((await as(learner).get(list)).body.courses).toMatchObject([{ coverVersion: version }]);
+    expect((await as(learner).get(picture).expect(200)).body).toMatchObject({ version });
+    const elsewhere = await seedOrganisation(t.db);
+    const stranger = await seedPerson(t.db, elsewhere, { status: 'active' });
+    await as(stranger, 'learner', elsewhere).get(picture).expect(404);
+    await as(learner).put(join()).expect(200);
+    await save(off).expect(200);
+    await as(learner).get(picture).expect(200);
+    await as(await seedPerson(t.db, org, { status: 'active' }))
+      .get(picture)
+      .expect(404);
   });
 
   it('never restores removed or cross-company access from the catalog', async () => {

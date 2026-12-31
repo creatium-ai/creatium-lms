@@ -163,5 +163,9 @@ export const LibraryReadListQuery = LibraryListQuery.extend({ kind: LibraryReadK
 export type LibraryReadListQuery = z.infer<typeof LibraryReadListQuery>;
 
 /** Newest first. `total` counts what fits the search and the type, over all pages. */
-export const LibraryList = pageOf(LibraryItem).extend({ total: z.int().min(0) });
+export const LibraryList = pageOf(LibraryItem).extend({
+  total: z.int().min(0),
+  /** Whether this organisation has reusable packages, including archived packages. Management only. */
+  hasPackageItems: z.boolean().optional(),
+});
 export type LibraryList = z.infer<typeof LibraryList>;

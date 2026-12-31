@@ -82,8 +82,9 @@ export function startReadyCourses(
 ): () => void {
   let reported = false;
   const work = async () => {
+    let counts = { succeeded: 0, failed: 0 };
     try {
-      const counts = await giveToEveryCompany(db, courses, log);
+      counts = await giveToEveryCompany(db, courses, log);
       if (!reported) {
         await reportUnknownCompanies(db, courses, log);
         reported = true;
@@ -95,7 +96,7 @@ export function startReadyCourses(
         msg: 'companies without ready-made content could not be checked',
         error: reasonOf(error),
       });
-      return { succeeded: 0, failed: 1 };
+      return { ...counts, failed: counts.failed + 1 };
     }
   };
   return jobSchedule({ db, name: 'ready-made-courses', log, everyMs, work });

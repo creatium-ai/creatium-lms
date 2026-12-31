@@ -1,7 +1,7 @@
 import 'server-only';
 import { fetchCatalog } from '../../../_api/course-catalog';
 import type { Me } from '../../../_api/me';
-import { pictureOf } from '../../../admin/(shell)/courses/_cover/picture';
+import { coverOf } from '../../_courses/cover';
 import type { CourseOffer } from '../../_courses/offers';
 import { usesSample } from '../../_home/uses-sample';
 
@@ -12,10 +12,10 @@ export async function loadOffers({ hasCatalog }: Pick<Me, 'hasCatalog'>): Promis
   }
   const result = await fetchCatalog();
   return result.ok
-    ? result.data.courses.map(({ id, title, coverPhoto }) => ({
-        id,
-        title,
-        cover: pictureOf({ title, coverPhoto, thumbnailUrl: null }),
+    ? result.data.courses.map((course) => ({
+        id: course.id,
+        title: course.title,
+        cover: coverOf(course),
       }))
     : [];
 }

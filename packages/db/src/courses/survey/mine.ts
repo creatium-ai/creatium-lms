@@ -12,6 +12,7 @@ import {
 import { type Database } from '../../sign-in.js';
 import { holdAccess, stillOpen } from '../access.js';
 import { notDeleted } from '../not-deleted.js';
+import { reviewOf } from './review.js';
 import { type SurveySettings } from './settings.js';
 
 /** The same number as SURVEY_GROUP in @open-lms/contracts; an API test keeps them equal. */
@@ -26,11 +27,13 @@ export type GivenAnswer = { questionId: string } & SurveyAnswersJson[string];
 export interface SurveySent {
   /** What the learner was told about their name. */
   withNames: boolean;
+  review?: string;
   answers: readonly GivenAnswer[];
 }
+type OfferedSurvey = Omit<SurveySettings, 'enabled'> & { review: string };
+
 export type MySurveyResult =
-  | { status: 'found'; survey: Omit<SurveySettings, 'enabled'> | null }
-  | { status: 'not_found' | 'not_enrolled' };
+  { status: 'found'; survey: OfferedSurvey | null } | { status: 'not_found' | 'not_enrolled' };
 /** `closed`: nothing is asked of this person now. `changed`: not what they were shown. */
 export type SurveyDone = 'done' | 'not_found' | 'not_enrolled' | 'closed' | 'changed';
 
@@ -66,8 +69,9 @@ async function findAsked(db: Database | Transaction, key: MySurveyKey) {
   if (enrolmentId === null) {
     return { status: 'not_enrolled' } as const;
   }
-  const survey =
+  const form =
     completedAt && enabled && questions ? { withNames: withNames === true, questions } : null;
+  const survey = form && { ...form, review: reviewOf(form) };
   return { status: 'found', enrolmentId, outcome, survey } as const;
 }
 
@@ -85,6 +89,14 @@ function fits(questions: readonly SurveyQuestionJson[], answer: GivenAnswer): bo
     return question?.options.some(({ id }) => id === answer.optionId) ?? false;
   }
   return question?.kind === ('stars' in answer ? 'stars' : 'text');
+}
+
+function matchesReview(survey: OfferedSurvey, sent: SurveySent): boolean {
+  return (
+    sent.withNames === survey.withNames &&
+    (sent.review === undefined || sent.review === survey.review) &&
+    sent.answers.every((answer) => fits(survey.questions, answer))
+  );
 }
 
 const byQuestion = (answers: readonly GivenAnswer[]): SurveyAnswersJson =>
@@ -155,11 +167,7 @@ export const finishMySurvey = (
     if (survey === null) {
       return 'closed';
     }
-    const isAsShown =
-      !sent ||
-      (sent.withNames === survey.withNames &&
-        sent.answers.every((answer) => fits(survey.questions, answer)));
-    if (!isAsShown) {
+    if (sent && !matchesReview(survey, sent)) {
       return 'changed';
     }
     if (!(await holdAccess(tx, sql`${enrolmentId}`))) {

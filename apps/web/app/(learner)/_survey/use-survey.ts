@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { readSurvey, sendSurvey, skipSurvey } from '../_client/survey';
-import { answersOf, type Asked, type Given } from './answers';
+import { answersOf, answersStillAsked, type Asked, type Given } from './answers';
 import type { Trouble } from './copy';
 
 const CONFLICT = 'conflict';
@@ -43,12 +43,21 @@ function useAsked(courseId: string, isDone: boolean, onAsked: (asked: Asked | nu
   }, [courseId, isDone, onAsked]);
 }
 
+type Draft = Pick<State, 'asked' | 'given'>;
+
 /** After a refusal: what is asked now, or nothing any more. */
-async function askedNow(courseId: string): Promise<Partial<State>> {
+async function askedNow(courseId: string, draft: Draft): Promise<Partial<State>> {
   const now = await readSurvey(courseId);
-  return now.ok
-    ? { asked: now.data.survey, trouble: 'changed', busy: null }
-    : { trouble: 'failed', busy: null };
+  if (!now.ok) {
+    return { trouble: 'failed', busy: null };
+  }
+  const asked = now.data.survey;
+  return {
+    asked,
+    given: answersStillAsked(draft.asked, asked, draft.given),
+    trouble: 'changed',
+    busy: null,
+  };
 }
 
 /** Closed only once the server has taken it. */
@@ -56,13 +65,14 @@ async function closed(
   courseId: string,
   end: State['end'],
   taken: ReturnType<typeof skipSurvey>,
+  draft: Draft,
 ): Promise<Partial<State>> {
   const answered = await taken;
   if (answered.ok) {
     return { end, busy: null };
   }
   return answered.failure.code === CONFLICT
-    ? askedNow(courseId)
+    ? askedNow(courseId, draft)
     : { trouble: 'failed', busy: null };
 }
 
@@ -85,13 +95,14 @@ export function useSurvey(courseId: string, isDone: boolean): Survey {
       return;
     }
     put({ busy: 'send', trouble: null });
-    const { withNames } = asked;
-    put(await closed(courseId, 'sent', sendSurvey(courseId, { withNames, answers })));
+    const { withNames, review } = asked;
+    const body = { withNames, answers, ...(review === undefined ? {} : { review }) };
+    put(await closed(courseId, 'sent', sendSurvey(courseId, body), { asked, given }));
   };
   const skip = async (): Promise<void> => {
     if (busy === null) {
       put({ busy: 'skip', trouble: null });
-      put(await closed(courseId, 'skipped', skipSurvey(courseId)));
+      put(await closed(courseId, 'skipped', skipSurvey(courseId), { asked, given }));
     }
   };
   const answer = (questionId: string, value: string): void => {

@@ -54,6 +54,8 @@ function list(session: Session, offers: Course[]): Answer {
       description,
       category,
       coverPhoto,
+      // As in the list of their own courses: this API serves learners no uploaded picture.
+      coverVersion: null,
     }));
   return ok({ available: offers.length > 0, courses } satisfies CourseCatalog);
 }
