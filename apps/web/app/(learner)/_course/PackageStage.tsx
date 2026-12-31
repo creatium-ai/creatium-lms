@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import type { PackageOpening } from '../_player/package-launch';
 import { ClosePackage } from './ClosePackage';
 import { useLessonFrame } from './look';
@@ -63,24 +63,50 @@ function noteOf(
   return wait === 'slow' ? STAGE_NOTE.slow : null;
 }
 
-function StageNote({ note }: { note: string | null }): JSX.Element {
+function StageNote({
+  note,
+  fullscreenFailed,
+}: {
+  note: string | null;
+  fullscreenFailed: boolean;
+}): JSX.Element {
   const say = useWords();
-  const warns = note !== null && WARNINGS.has(note);
+  const warns = fullscreenFailed || (note !== null && WARNINGS.has(note));
+  const message = [note, fullscreenFailed ? STAGE_NOTE.fullscreen : null].filter(Boolean).join(' ');
   return (
     <div role="status">
-      {note === null ? null : <Notice tone={warns ? 'warning' : 'info'}>{say(note)}</Notice>}
+      {message && <Notice tone={warns ? 'warning' : 'info'}>{say(message)}</Notice>}
     </div>
   );
 }
 
+interface FullScreenProps {
+  frame: RefObject<HTMLIFrameElement | null>;
+  setFailed: (failed: boolean) => void;
+}
+
 /** Left out where the browser cannot do it, as on an iPhone. */
-function FullScreen({ frame }: { frame: RefObject<HTMLIFrameElement | null> }) {
+function FullScreen({ frame, setFailed }: FullScreenProps) {
+  const [pending, setPending] = useState(false);
   if (!document.fullscreenEnabled) {
     return null;
   }
-  const show = (): void => void frame.current?.requestFullscreen().catch(() => undefined);
+  const show = async (): Promise<void> => {
+    if (frame.current === null) {
+      return;
+    }
+    setPending(true);
+    try {
+      await frame.current.requestFullscreen();
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <Button variant="secondary" size="lg" onClick={show}>
+    <Button variant="secondary" size="lg" loading={pending} onClick={() => void show()}>
       Full screen
     </Button>
   );
@@ -123,6 +149,7 @@ function ContentFrame({
 /** Launched content in its frame, with the server's progress under it. */
 export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [fullscreenFailed, setFullscreenFailed] = useState(false);
   const framed = useLessonFrame() !== null;
   const { closing, close } = useClosing(frame, course);
   const state = useFrameState(frame, opening, course);
@@ -140,10 +167,10 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   return (
     <Stage data-package={framed || undefined}>
       <Bar>
-        <FullScreen frame={frame} />
+        <FullScreen frame={frame} setFailed={setFullscreenFailed} />
         <ClosePackage closing={closing} atRisk={atRisk} onClose={() => void close('closed')} />
       </Bar>
-      <StageNote note={note} />
+      <StageNote note={note} fullscreenFailed={fullscreenFailed} />
       <ContentFrame
         frame={frame}
         title={live.course.course.title}
