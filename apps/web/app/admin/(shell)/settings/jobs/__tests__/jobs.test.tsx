@@ -11,6 +11,7 @@ import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
 import { menuFor } from '../../../../_menu/access';
 import { entriesOf } from '../../../../_menu/menu';
 import { askAgain } from '../actions';
+import { Jobs } from '../Jobs';
 import Page from '../page';
 import { when } from '../when';
 
@@ -35,7 +36,7 @@ const neverRan = 'never';
 const pending = 'Will run again shortly';
 const healthy = 'Everything is working.';
 const buttonRole = 'button';
-const tryAgain = { name: 'Try again for Course emails' };
+const tryAgain = { name: 'Try again for Outgoing email' };
 const button = () => screen.queryByRole(buttonRole, tryAgain);
 const rowText = () => screen.getAllByRole('listitem').map((row) => row.textContent);
 const fiveMinutesAgo = new Date(Date.now() - 300_000).toISOString();
@@ -87,7 +88,7 @@ it('puts failures and stops first and only offers eligible retries', async () =>
   );
   expect(rowText()).toEqual([
     'Old emailsStopped, started 5 minutes agoTry again',
-    'Course emailsFailed 5 minutes ago (2 failures)Try again',
+    'Outgoing emailFailed 5 minutes ago (2 failures)Try again',
     'Old videosFailed 5 minutes ago (2 failures)',
     'Deleted course and lesson cleanupWorked 5 minutes ago',
     'Learner notificationsRunning for 5 minutes',
@@ -113,8 +114,21 @@ it('asks for the newest results every minute', async () => {
 
 it('shows that a worker is off after the last result', async () => {
   await open({ ...failedMail, canRetry: false, turnedOff: true });
-  expect(rowText()).toEqual(['Course emailsFailed 5 minutes ago (2 failures)Turned off']);
+  expect(rowText()).toEqual(['Outgoing emailFailed 5 minutes ago (2 failures)Turned off']);
   expect(button()).toBeNull();
+});
+
+it('offers another try when the run that was asked again has failed again', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
+  await userEvent.click(button()!);
+  expect(await screen.findByText(pending)).toBeTruthy();
+  // The same results drawn again change nothing.
+  rerender(<Jobs items={[failedMail]} />);
+  expect(button()).toBeNull();
+  rerender(<Jobs items={[{ ...failedMail }]} />);
+  expect(button()).toBeTruthy();
+  expect(screen.queryByText(pending)).toBeNull();
 });
 
 it('says where to resume a blocked import without offering a retry', async () => {
@@ -127,7 +141,7 @@ it('says where to resume a blocked import without offering a retry', async () =>
 it('says when everything is working without showing counts or run IDs', async () => {
   await open(job(mail, 'worked'));
   expect(screen.getByText(healthy)).toBeTruthy();
-  expect(rowText()).toEqual(['Course emailsWorked 5 minutes ago']);
+  expect(rowText()).toEqual(['Outgoing emailWorked 5 minutes ago']);
   expect(document.body.textContent).not.toContain(runId);
   expect(send).toHaveBeenCalledWith(api, expect.objectContaining({ method: 'GET' }));
 });

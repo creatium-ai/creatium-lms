@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const JOB_LABELS = {
   'company-import': 'Company imports',
-  mail: 'Course emails',
+  mail: 'Outgoing email',
   'next-courses': 'Next course assignments',
   'connector-sync': 'Updates from connected apps',
   'overdue-moves': 'Overdue company moves',

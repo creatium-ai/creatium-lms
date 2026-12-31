@@ -18,7 +18,7 @@ test('the server operator can retry the failed run by keyboard', async ({ page, 
   await expect(page).toHaveURL(path);
   await expect(main.getByRole('heading', { name: title })).toBeVisible();
   const rows = main.getByRole('listitem');
-  const mail = rows.filter({ hasText: 'Course emails' });
+  const mail = rows.filter({ hasText: 'Outgoing email' });
   const imports = rows.filter({ hasText: 'Company imports' });
   await expect(mail).toContainText('Failed');
   const retry = mail.getByRole(button, { name: /Try again/ });

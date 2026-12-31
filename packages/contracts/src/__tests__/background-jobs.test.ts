@@ -4,7 +4,7 @@ import { BackgroundJob, JobRetryBody } from '../background-jobs.js';
 const runId = crypto.randomUUID();
 const job = {
   job: 'mail',
-  name: 'Course emails',
+  name: 'Outgoing email',
   runId,
   outcome: 'failed',
   startedAt: new Date().toISOString(),

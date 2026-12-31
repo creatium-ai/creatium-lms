@@ -20,12 +20,11 @@ async function showJobs(me: Me) {
   }
 }
 
-const section = 'settings';
-export const generateMetadata = adminSectionTitle(section);
+export const generateMetadata = adminSectionTitle('settings');
 
-export default adminSectionPage(section, async (me, props: Props | undefined) => {
+export default adminSectionPage('settings', async (me, props: Props | undefined) => {
   const asked = (await props?.searchParams)?.tab;
-  const pages = sectionPagesFor(me, section);
+  const pages = sectionPagesFor(me, 'settings');
   const tabs = tabsWith(pages);
   const tab = tabs.find(({ key }) => key === asked)?.key ?? tabs[0]?.key ?? 'company';
   // Sign-in is a screen of its own, not a list.

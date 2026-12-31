@@ -113,7 +113,7 @@ it('lists all outcomes and excludes private error text, unknown rows and unrelat
   });
   expect(await current()).toEqual({
     job: mail,
-    name: 'Course emails',
+    name: 'Outgoing email',
     outcome: failed,
     runId,
     failures: 3,

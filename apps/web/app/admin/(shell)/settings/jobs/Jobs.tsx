@@ -45,6 +45,8 @@ function Retry({ item }: { item: BackgroundJob }) {
   const [answer, setAnswer] = useState<keyof typeof messages>('idle');
   const [busy, setBusy] = useState(false);
   const { runId, job, name } = item;
+  // Fresh results say more than the last answer: a retried run may have failed again.
+  useEffect(() => setAnswer('idle'), [item]);
   async function send(id: string) {
     setBusy(true);
     try {
