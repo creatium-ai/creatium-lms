@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
 import { askAgain } from './actions';
 import { when } from './when';
@@ -83,12 +83,18 @@ function Retry({ item }: { item: BackgroundJob }) {
   );
 }
 
-function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
+interface ResultProps {
+  item: BackgroundJob;
+  now: Date | null;
+  at: Ref<HTMLDivElement>;
+}
+
+function Result({ item, now, at: place }: ResultProps) {
   const { failures, outcome } = item;
   const stopped = outcome === 'stopped';
   const at = stopped ? item.startedAt : (item.finishedAt ?? item.startedAt);
   return (
-    <Status>
+    <Status ref={place} tabIndex={-1}>
       {outcomeText[outcome]}
       {at && now ? (
         <>
@@ -98,6 +104,30 @@ function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
       ) : null}
       {failures > 0 ? ` (${failures} ${failures === 1 ? 'failure' : 'failures'})` : null}
     </Status>
+  );
+}
+
+function JobRow({ item, now }: Omit<ResultProps, 'at'>) {
+  const result = useRef<HTMLDivElement>(null);
+  const hasFocus = useRef(false);
+  // Fresh results can take the button away, and focus with it.
+  useEffect(() => {
+    if (hasFocus.current && document.activeElement === document.body) {
+      result.current?.focus();
+    }
+  }, [item]);
+  return (
+    <Row onFocus={() => (hasFocus.current = true)} onBlur={() => (hasFocus.current = false)}>
+      <Words>
+        <RowName>{item.name}</RowName>
+        <Result item={item} now={now} at={result} />
+      </Words>
+      {item.turnedOff ? <Status>Turned off</Status> : null}
+      {item.importBlocked && !item.turnedOff ? (
+        <Status>Start or resume the company move through the admin API.</Status>
+      ) : null}
+      {item.canRetry || item.retryRequested ? <Retry item={item} /> : null}
+    </Row>
   );
 }
 
@@ -137,17 +167,7 @@ export function Jobs({ items }: { items: BackgroundJob[] }) {
       {healthy ? <Status>Everything is working.</Status> : null}
       <Rows component="ul">
         {sorted.map((item) => (
-          <Row key={item.job}>
-            <Words>
-              <RowName>{item.name}</RowName>
-              <Result item={item} now={now} />
-            </Words>
-            {item.turnedOff ? <Status>Turned off</Status> : null}
-            {item.importBlocked && !item.turnedOff ? (
-              <Status>Start or resume the company move through the admin API.</Status>
-            ) : null}
-            {item.canRetry || item.retryRequested ? <Retry item={item} /> : null}
-          </Row>
+          <JobRow key={item.job} item={item} now={now} />
         ))}
       </Rows>
     </>

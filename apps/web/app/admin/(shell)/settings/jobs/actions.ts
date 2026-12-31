@@ -8,6 +8,10 @@ import { entryByKey } from '../../../_menu/menu';
 
 export async function askAgain(key: string, runId: string) {
   const user = await loadMe();
+  // These may pass, and say nothing about what the admin may do.
+  if (user.kind === 'unavailable' || user.kind === 'error') {
+    return 'unavailable';
+  }
   const job = JobKey.safeParse(key);
   const body = JobRetryBody.safeParse({ runId });
   if (

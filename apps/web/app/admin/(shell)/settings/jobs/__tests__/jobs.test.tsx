@@ -161,6 +161,22 @@ it('keeps focus on the button when a newer run has failed, and asks for that one
   );
 });
 
+it('moves focus from the button to the result of a job that recovered', async () => {
+  const other = job('notifications', failed);
+  const { rerender } = renderInTheme(<Jobs items={[failedMail, other]} />);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(button());
+  rerender(<Jobs items={[job(mail, 'worked'), other]} />);
+  expect(button()).toBeNull();
+  expect(document.activeElement?.textContent).toBe('Worked 5 minutes ago');
+});
+
+it('takes no focus when a job recovers that the admin was not on', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  rerender(<Jobs items={[job(mail, 'worked')]} />);
+  expect(document.activeElement).toBe(document.body);
+});
+
 it('says where to resume a blocked import without offering a retry', async () => {
   await open(blocked);
   expect(screen.getByText('Start or resume the company move through the admin API.')).toBeTruthy();
@@ -255,6 +271,17 @@ it.each([lesserAdmin(), { ...owner, manyLms: true as const }])(
     expect(send).not.toHaveBeenCalled();
   },
 );
+
+it.each([
+  [{ kind: 'unavailable', reason: 'network' }, 'unavailable'],
+  [{ kind: 'error', requestId: null }, 'unavailable'],
+  [{ kind: 'signed_out' }, 'refused'],
+  [{ kind: 'forbidden' }, 'refused'],
+] as const)('tells a check that failed from an admin without access: %o', async (me, answer) => {
+  vi.mocked(loadMe).mockResolvedValue(me);
+  expect(await askAgain(mail, runId)).toBe(answer);
+  expect(send).not.toHaveBeenCalled();
+});
 
 it('shows the refused page if the API finds a shared install', async () => {
   send.mockResolvedValueOnce(Response.json({ error: { code: 'forbidden' } }, { status: 403 }));
