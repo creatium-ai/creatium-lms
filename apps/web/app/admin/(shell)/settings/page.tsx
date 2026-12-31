@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
+import type { Me } from '../../../_api/me';
 import { adminSectionPage, adminSectionTitle } from '../../_guard/admin-page';
-import { mayOpenEmail } from '../../_guard/mail';
+import { mailSettingsFor } from '../../_guard/mail';
 import { sectionPagesFor } from '../../_menu/access';
 import { tabsWith } from '../../_menu/settings-tabs';
 import { SettingsRows, SettingsStack, SettingsTop } from '../../_ui/settings';
@@ -10,11 +11,21 @@ interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export const generateMetadata = adminSectionTitle('settings');
+async function showJobs(me: Me) {
+  try {
+    const answer = await mailSettingsFor(me);
+    return answer.ok || answer.kind !== 'forbidden';
+  } catch {
+    return true;
+  }
+}
 
-export default adminSectionPage('settings', async (me, props: Props | undefined) => {
+const section = 'settings';
+export const generateMetadata = adminSectionTitle(section);
+
+export default adminSectionPage(section, async (me, props: Props | undefined) => {
   const asked = (await props?.searchParams)?.tab;
-  const pages = sectionPagesFor(me, 'settings');
+  const pages = sectionPagesFor(me, section);
   const tabs = tabsWith(pages);
   const tab = tabs.find(({ key }) => key === asked)?.key ?? tabs[0]?.key ?? 'company';
   // Sign-in is a screen of its own, not a list.
@@ -29,7 +40,7 @@ export default adminSectionPage('settings', async (me, props: Props | undefined)
         desktopApp={tab === 'company' && keys.includes('general')}
         tab={tab}
         states={rowStatesOf(keys)}
-        serverAccess={keys.includes('jobs') ? mayOpenEmail(me) : undefined}
+        serverAccess={keys.includes('jobs') ? showJobs(me) : undefined}
       />
     </SettingsStack>
   );

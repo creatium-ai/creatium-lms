@@ -4,7 +4,9 @@ import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useState } from 'react';
+import { ActionLink } from '../../../_ui/parts';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
+import { useShellMenu } from '../../../_ui/shell-menu';
 import { askAgain } from './actions';
 import { when } from './when';
 
@@ -73,19 +75,33 @@ function Retry({ item }: { item: BackgroundJob }) {
   );
 }
 
+function ResumeMove() {
+  const settings = useShellMenu().find(({ key }) => key === 'settings');
+  const move = settings?.pages?.find(({ key }) => key === 'move-in');
+  const words = 'Resume the company move';
+  return move ? <ActionLink href={move.path}>{words}</ActionLink> : <Status>{words}</Status>;
+}
+
 function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
-  const at = item.finishedAt ?? item.startedAt;
   const { failures, outcome } = item;
+  const stopped = outcome === 'stopped';
+  const at = stopped ? item.startedAt : (item.finishedAt ?? item.startedAt);
   return (
     <Status>
       {outcomeText[outcome]}
-      {at && now ? <time dateTime={at}> {when(at, now, outcome)}</time> : null}
+      {at && now ? (
+        <>
+          {stopped ? ', started' : ''}
+          <time dateTime={at}> {when(at, now, outcome)}</time>
+        </>
+      ) : null}
       {failures > 0 ? ` (${failures} ${failures === 1 ? 'failure' : 'failures'})` : null}
     </Status>
   );
 }
 
-const problem = ({ outcome }: BackgroundJob) => outcome === 'failed' || outcome === 'stopped';
+const problem = ({ outcome, importBlocked }: BackgroundJob) =>
+  importBlocked || outcome === 'failed' || outcome === 'stopped';
 
 export function JobsUnavailable() {
   return (
@@ -114,6 +130,7 @@ export function Jobs({ items }: { items: BackgroundJob[] }) {
               <RowName>{item.name}</RowName>
               <Result item={item} now={now} />
             </Words>
+            {item.importBlocked ? <ResumeMove /> : null}
             {item.canRetry || item.retryRequested ? <Retry key={item.runId} item={item} /> : null}
           </Row>
         ))}

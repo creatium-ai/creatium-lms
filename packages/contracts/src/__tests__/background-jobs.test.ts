@@ -16,6 +16,18 @@ const job = {
   errorCode: 'work_failed',
 };
 
+it('accepts only a flag for a blocked import', () => {
+  const blocked = {
+    ...job,
+    job: 'company-import',
+    name: 'Company imports',
+    canRetry: false,
+    importBlocked: true,
+  };
+  expect(BackgroundJob.parse(blocked)).toEqual(blocked);
+  expect(BackgroundJob.safeParse({ ...blocked, importBlocked: 'broken' }).success).toBe(false);
+});
+
 it('allows only the run ID in a retry request', () => {
   expect(JobRetryBody.parse({ runId })).toEqual({ runId });
   for (const body of [{}, { runId: 'wrong' }, { runId, force: true }]) {

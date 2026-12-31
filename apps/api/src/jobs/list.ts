@@ -40,9 +40,13 @@ function lastRun(run: Run) {
   };
 }
 
-export function describeJobs(runs: Runs): BackgroundJob[] {
+export function describeJobs(runs: Runs, importBlocked = false): BackgroundJob[] {
   return JOB_NAMES.map((job) => {
     const run = runs.find((row) => row.name === job);
-    return { job, name: JOB_LABELS[job], ...(run ? lastRun(run) : never) };
+    const item = { job, name: JOB_LABELS[job], ...(run ? lastRun(run) : never) };
+    if (job === 'company-import' && importBlocked) {
+      return { ...item, importBlocked: true, canRetry: false, retryRequested: false };
+    }
+    return item;
   });
 }

@@ -1,8 +1,9 @@
 import { BackgroundJobs, JobParams, JobRetryBody, JobRetryResult } from '@open-lms/contracts';
-import { JOB_NAMES, readJobs, retryAsAdmin, type Database } from '@open-lms/db';
+import { JOB_NAMES, readJobsAsAdmin, retryAsAdmin, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import { describeJobs } from '../jobs/list.js';
+import { mayUseOwnMail } from '../modules/mail-settings/install.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { checkInstall } from './mail.js';
@@ -13,6 +14,14 @@ const policy = peoplePolicy(access);
 const changed = 'job_changed';
 const missing = 'not_found';
 
+async function listJobs(db: Database) {
+  const result = await readJobsAsAdmin(db, mayUseOwnMail);
+  if (result === 'not_allowed') {
+    throw refusalOf(result);
+  }
+  return { items: describeJobs(result.runs, result.importBlocked) };
+}
+
 export function registerJobRoutes(api: Api, db: () => Database): void {
   const beforeBody = () => checkInstall(db);
   api.route({
@@ -21,7 +30,7 @@ export function registerJobRoutes(api: Api, db: () => Database): void {
     access,
     beforeBody,
     response: BackgroundJobs,
-    handler: async () => ({ items: describeJobs(await readJobs(db())) }),
+    handler: () => listJobs(db()),
   });
   api.route({
     method: 'post',

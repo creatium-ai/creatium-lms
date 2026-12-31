@@ -9,6 +9,7 @@ import { loadMe } from '../../../../../_api/me';
 import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
 import { menuFor } from '../../../../_menu/access';
 import { entriesOf } from '../../../../_menu/menu';
+import { ShellMenuProvider } from '../../../../_ui/shell-menu';
 import { askAgain } from '../actions';
 import Page from '../page';
 import { when } from '../when';
@@ -30,15 +31,17 @@ const send = vi.fn<typeof fetch>();
 const owner = personWith('it_admin');
 const failed = 'failed';
 const mail = 'mail';
+const neverRan = 'never';
 const pending = 'Will run again shortly';
 const healthy = 'Everything is working.';
+const buttonRole = 'button';
 const tryAgain = { name: 'Try again for Course emails' };
-const button = () => screen.queryByRole('button', tryAgain);
+const button = () => screen.queryByRole(buttonRole, tryAgain);
 const rowText = () => screen.getAllByRole('listitem').map((row) => row.textContent);
 const fiveMinutesAgo = new Date(Date.now() - 300_000).toISOString();
 
 function job(key: BackgroundJob['job'], outcome: BackgroundJob['outcome']): BackgroundJob {
-  const never = outcome === 'never';
+  const never = outcome === neverRan;
   return {
     job: key,
     name: JOB_LABELS[key],
@@ -79,11 +82,11 @@ it('puts failures and stops first and only offers eligible retries', async () =>
     job('old-mail', 'stopped'),
     failedMail,
     job('notifications', 'running'),
-    job('package-files', 'never'),
+    job('package-files', neverRan),
     { ...job('video-files', failed), canRetry: false },
   );
   expect(rowText()).toEqual([
-    'Old emailsStopped 5 minutes agoTry again',
+    'Old emailsStopped, started 5 minutes agoTry again',
     'Course emailsFailed 5 minutes ago (2 failures)Try again',
     'Old videosFailed 5 minutes ago (2 failures)',
     'Old lesson pagesWorked 5 minutes ago',
@@ -91,7 +94,26 @@ it('puts failures and stops first and only offers eligible retries', async () =>
     'Old course filesNever ran',
   ]);
   expect(screen.queryByText(healthy)).toBeNull();
-  expect(screen.getAllByRole('button')).toHaveLength(2);
+  expect(screen.getAllByRole(buttonRole)).toHaveLength(2);
+});
+
+const blocked = { ...job('company-import', failed), importBlocked: true as const, canRetry: false };
+const resume = 'Resume the company move';
+
+it('uses the move link from the available settings', async () => {
+  const path = '/admin/settings/test-move';
+  const move = { key: 'move-in', label: 'Move', path, icon: 'clock', summary: '' } as const;
+  const groups = [{ ...move, entries: [{ ...move, key: 'settings', pages: [move] }] }];
+  send.mockResolvedValueOnce(Response.json({ items: [blocked] }));
+  renderInTheme(<ShellMenuProvider groups={groups}>{await Page()}</ShellMenuProvider>);
+  expect(screen.getByRole('link', { name: resume }).getAttribute('href')).toBe(path);
+});
+
+it('says where to resume a blocked import without offering a retry', async () => {
+  await open(blocked);
+  expect(screen.getByText(resume)).toBeTruthy();
+  expect(screen.queryByRole(buttonRole)).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
 });
 
 it('says when everything is working without showing counts or run IDs', async () => {
@@ -103,7 +125,7 @@ it('says when everything is working without showing counts or run IDs', async ()
 });
 
 it('does not claim a new installation is working before the first run', async () => {
-  await open(job(mail, 'never'));
+  await open(job(mail, neverRan));
   expect(screen.queryByText(healthy)).toBeNull();
   expect(button()).toBeNull();
 });
@@ -144,7 +166,7 @@ it.each([
 ] as const)('announces a refused retry (%s) without server text', async (status, code, message) => {
   await open(failedMail);
   send.mockResolvedValueOnce(Response.json({ error: { code, message: 'private' } }, { status }));
-  await userEvent.click(screen.getByRole('button', tryAgain));
+  await userEvent.click(screen.getByRole(buttonRole, tryAgain));
   expect((await screen.findByText(message)).getAttribute('role')).toBe('status');
   expect(document.body.textContent).not.toContain('private');
   expect(button()).toBeNull();

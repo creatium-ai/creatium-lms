@@ -6,7 +6,8 @@ import type { Call, Route, State } from './people.ts';
 const access = 'platform.manage';
 
 function initial(job: BackgroundJob['job']): BackgroundJob {
-  const failed = job === 'mail';
+  const blocked = job === 'company-import';
+  const failed = blocked || job === 'mail';
   const startedAt = new Date(Date.now() - 300_000).toISOString();
   return {
     job,
@@ -18,7 +19,8 @@ function initial(job: BackgroundJob['job']): BackgroundJob {
     lastSuccess: failed ? null : startedAt,
     failures: failed ? 2 : 0,
     errorCode: failed ? 'work_failed' : null,
-    canRetry: failed,
+    canRetry: failed && !blocked,
+    ...(blocked && { importBlocked: true }),
     retryRequested: false,
   };
 }

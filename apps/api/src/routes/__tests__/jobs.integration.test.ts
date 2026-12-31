@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { BackgroundJobs } from '@open-lms/contracts';
-import { finishJob, heartbeatJob, readJobs, schema, startJob } from '@open-lms/db';
+import { finishJob, heartbeatJob, readJobs, schema, startArrival, startJob } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { allAudit, seedPrincipal } from '../../__tests__/people.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
@@ -11,12 +11,14 @@ import { registerJobRoutes } from '../jobs.js';
 const path = '/admin/jobs';
 const mail = 'mail';
 const failed = 'failed';
+const worked = 'worked';
 const running = 'running';
 const jobs = schema.backgroundJobs;
 const runId = crypto.randomUUID();
 const startedAt = new Date(Date.now() - 300_000);
 const base = { name: mail, runId, startedAt, heartbeatAt: startedAt, failures: 0 };
 const changed = 'job_changed';
+const imports = 'company-import';
 const signUp = 'COMPANY_SIGN_UP';
 let t: OpenTestDb;
 let admin: Principal;
@@ -43,6 +45,47 @@ afterAll(async () => {
   await t.close();
 });
 
+it('the list and the check are read together', async () => {
+  const transaction = t.db.transaction.bind(t.db);
+  const snapshot = vi.spyOn(t.db, 'transaction').mockImplementationOnce(async (read, config) => {
+    await seedOrganisation(t.db);
+    return transaction(read, config);
+  });
+  try {
+    await api().get(path).expect(403);
+    expect(snapshot).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  } finally {
+    snapshot.mockRestore();
+  }
+});
+
+it('refuses a blocked import until the admin resumes it', async () => {
+  await t.db.insert(jobs).values({ ...base, name: imports, outcome: failed });
+  await t.db.insert(schema.companyArrivals).values({
+    organisationId: admin.organisationId,
+    adminId: admin.id,
+    origin: 'https://old.example.test',
+    company: 'Test',
+    sealedKey: 'sealed',
+    sealedWith: 'key',
+    counts: {},
+    files: 0,
+    bytes: 0,
+    step: 'copying',
+    trouble: 'broken',
+  });
+  const item = async () => (await list()).find((row) => row.job === imports);
+  expect(await item()).toMatchObject({ importBlocked: true, canRetry: false });
+  expect((await retry({ runId }, imports).expect(409)).body.error.code).toBe(changed);
+  expect(await allAudit(t)).toEqual([]);
+  expect(await startArrival(t.db, admin.organisationId)).toBe(true);
+  expect(await item()).toMatchObject({ canRetry: true });
+  await retry({ runId }, imports).expect(200);
+});
+
 it('lists all outcomes and excludes private error text, unknown rows and unrelated IDs', async () => {
   const secret = 'private@example.test';
   const lastSuccess = new Date(startedAt.getTime() - 1000);
@@ -50,7 +93,7 @@ it('lists all outcomes and excludes private error text, unknown rows and unrelat
   const errorCode = [secret, admin.id, admin.organisationId].join(' ');
   await t.db.insert(jobs).values([
     { ...base, outcome: failed, errorCode, failures: 3, lastSuccess, finishedAt },
-    { ...base, name: 'old-mail', outcome: 'worked', lastSuccess },
+    { ...base, name: 'old-mail', outcome: worked, lastSuccess },
     { ...base, name: 'lesson-pages', outcome: running, heartbeatAt: finishedAt },
     { ...base, name: 'video-files', outcome: running },
     { ...base, name: secret, outcome: failed },
@@ -62,7 +105,7 @@ it('lists all outcomes and excludes private error text, unknown rows and unrelat
   const items = BackgroundJobs.parse(response.body).items;
   const outcomes = Object.fromEntries(items.map((item) => [item.job, item.outcome]));
   expect(outcomes).toMatchObject({
-    'old-mail': 'worked',
+    'old-mail': worked,
     'lesson-pages': running,
     'video-files': 'stopped',
     notifications: 'never',
@@ -116,7 +159,7 @@ it('never substitutes a new failed run for the one seen', async () => {
   expect(await allAudit(t)).toEqual([]);
 });
 
-it.each(['worked', 'partly'] as const)('does not retry a run with outcome %s', async (outcome) => {
+it.each([worked, 'partly'] as const)('does not retry a run with outcome %s', async (outcome) => {
   await t.db.insert(jobs).values({ ...base, outcome });
   expect(await current()).toMatchObject({ canRetry: false });
   await retry().expect(409);
