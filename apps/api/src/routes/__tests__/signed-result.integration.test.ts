@@ -184,12 +184,30 @@ describe('a link to an assessment of our own', () => {
     expect([res.status, codeOf(res.body)]).toEqual([413, 'payload_too_large']);
   });
 
-  it('answers one address only so often', async () => {
-    const { resultUrl } = await openAssessment();
+  it('refuses one address only so often, and still takes a good result from there', async () => {
+    const { resultUrl, launchId, enrolmentId } = await openAssessment();
     const { app } = appWith(assess);
-    const send = () => request(app).post(new URL(resultUrl).pathname).send({ result: 'x' });
-    const statuses = [await send(), await send(), await send()].map(({ status }) => status);
-    expect(statuses).toEqual([401, 401, 429]);
+    const send = (result: string) =>
+      request(app).post(new URL(resultUrl).pathname).send({ result });
+    const good = await assess.sign({ resultUrl, launchId, target: TARGET, score: 0.7 });
+    const statuses: number[] = [];
+    for (const result of [good, good, good, 'x', 'x', 'x', good]) {
+      statuses.push((await send(result)).status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 401, 401, 429, 200]);
+    expect(await scoresOf(enrolmentId)).toEqual([0.7]);
+  });
+
+  it('counts a signed result for something else as refused', async () => {
+    const { resultUrl, launchId } = await openAssessment();
+    const { app } = appWith(assess);
+    const other = await assess.sign({ resultUrl, launchId, target: '/other', score: 1 });
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const res = await request(app).post(new URL(resultUrl).pathname).send({ result: other });
+      statuses.push(res.status);
+    }
+    expect(statuses).toEqual([404, 404, 429]);
   });
 });
 

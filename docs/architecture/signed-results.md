@@ -35,6 +35,11 @@ The far end's server checks the packet by the
 keeps `attemptId`, `resultUrl` and `tgt` with the session, on the server, and never takes them from
 the browser on their own.
 
+A packet names no company. One LMS can hold several, and every one of them may open the same link.
+If the far end has to know whose session it is, save a link of its own for each company, such as
+`/take?id=7&for=acme`: `tgt` is signed, so nobody can change it on the way. Two launches never
+share an `attemptId`, so results can't be mixed up between companies.
+
 ## The result
 
 `POST <resultUrl>` with `{ "result": "<compact JWS>" }`, `content-type: application/json`, and no
@@ -75,6 +80,8 @@ order they arrive. So sign a score again only while it is still the newest one.
 `apps/api/src/modules/context/signed-result.ts`.
 
 - The signature is checked before the database is asked anything.
+- Only refused results count toward the limit of one address. A good one is taken whatever else
+  came from there.
 - The sender must run what that launch opened: the same origin and the same id (`tgt`). So one
   assessment's result cannot be used for another.
 - A result completes the course, or the item of a course.

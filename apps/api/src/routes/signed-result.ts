@@ -62,12 +62,15 @@ const ERRORS: ErrorCode[] = [
   'provider_unavailable',
 ];
 
-/** From one address in a quarter of an hour. One server may send for everyone in a company. */
-const MOST_RESULTS = 3000;
+/**
+ * Refused results from one address in a quarter of an hour. A good one is never counted: one server
+ * may send for everyone in a company.
+ */
+const MOST_REFUSED = 3000;
 
 /** Registered only when the install names who may send results. */
 export function registerSignedResultRoute(api: Api, db: () => Database, scoring: Scoring): void {
-  const slowDown = limitTries(MOST_RESULTS);
+  const countRefused = limitTries(MOST_REFUSED);
   /**
    * The server of a coach, roleplay or assessment says how a session went. The signature is the
    * credential: it is made for one launch, by a site this install trusts. Sending it again is safe.
@@ -82,10 +85,10 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
     response: SignedResultResponse,
     errors: ERRORS,
     handler: async ({ params, body, clientAddress, log }) => {
-      slowDown(clientAddress);
       const check = { ...scoring, launch: params, now: new Date() };
       const verdict = await verifySignedResult(body.result, check);
       if (!verdict.ok) {
+        countRefused(clientAddress);
         log({ level: 'info', msg: 'signed result refused', ...params, reason: verdict.reason });
         throw notTaken(verdict.reason);
       }
@@ -93,6 +96,7 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
       const about = { ...params, score, signedAt };
       const result = await recordSignedResult(db(), { ...about, isFrom: isFrom(verdict) });
       if (result.status !== 'recorded') {
+        countRefused(clientAddress);
         log({ level: 'info', msg: 'signed result refused', ...params, reason: result.status });
         throw REFUSED[result.status]();
       }
