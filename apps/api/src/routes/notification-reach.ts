@@ -15,7 +15,7 @@ export function registerNotificationReach(api: Api, db: () => Database) {
     handler: async ({ principal, body }) => {
       const reach = await notificationReach(db(), principal.organisationId, body);
       if (!reach) {
-        throw new ApiError('not_found', 'There is no such course');
+        throw new ApiError('not_found', 'The audience or course was not found');
       }
       return reach;
     },

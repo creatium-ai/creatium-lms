@@ -113,6 +113,7 @@ test('says before sending that the linked course is a draft and who is not on it
   await write(page, TITLE);
   await page.getByRole(BUTTON, { name: 'Link a course' }).click();
   await page.getByRole(BUTTON, { name: /^Linked course/ }).click();
+  await page.getByRole('combobox', { name: 'Search courses' }).fill('Renewal');
   await page.getByRole('option', { name: /Renewal call practice/ }).click();
   await page.getByRole(MAIN).getByRole(BUTTON, { name: 'Send', exact: true }).click();
   const prompt = page.getByRole('alertdialog', { name: 'Send to everyone?' });

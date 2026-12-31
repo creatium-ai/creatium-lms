@@ -301,10 +301,17 @@ it('says nothing about a course or people of another company', async () => {
   const elsewhere = await enrolledTeam();
   const audience = { kind: 'people' as const, ids };
   expect(await notificationReach(db, elsewhere.org, { audience, courseId })).toBeUndefined();
-  expect(
-    await notificationReach(db, org, {
-      audience: { kind: 'team', id: elsewhere.teamId },
-      courseId,
-    }),
-  ).toEqual({ published: true, recipients: 0, notOnCourse: 0 });
+  for (const theirs of [
+    { kind: 'team' as const, id: elsewhere.teamId },
+    { kind: 'course' as const, id: elsewhere.courseId },
+    { kind: 'group' as const, id: crypto.randomUUID() },
+  ]) {
+    expect(await notificationReach(db, org, { audience: theirs, courseId })).toBeUndefined();
+  }
+  const people = { kind: 'people' as const, ids: elsewhere.ids };
+  expect(await notificationReach(db, org, { audience: people, courseId })).toEqual({
+    published: true,
+    recipients: 0,
+    notOnCourse: 0,
+  });
 });

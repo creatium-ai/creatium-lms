@@ -29,10 +29,31 @@ function belongs(audience: NotificationAudience): SQL {
   }
 }
 
+/** A group, team or course of this company, or none of it is answered. */
+function known(audience: NotificationAudience, org: string): SQL {
+  switch (audience.kind) {
+    case 'everyone':
+    case 'people':
+      return sql`true`;
+    case 'group':
+      return sql`exists (select 1 from notification_groups g
+        where g.organisation_id=${org} and g.id=${audience.id})`;
+    case 'team':
+      return sql`exists (select 1 from org_units t
+        where t.organisation_id=${org} and t.id=${audience.id} and t.kind='team')`;
+    case 'course':
+      return sql`exists (select 1 from courses dc
+        where dc.organisation_id=${org} and dc.id=${audience.id} and ${notDeletedIn('dc')})`;
+  }
+}
+
 const idOf = (audience: NotificationAudience, kind: 'team' | 'course') =>
   audience.kind === kind ? audience.id : null;
 
-/** Who a message would go to now, and how many of them could not open its course. */
+/**
+ * Who a message would go to now, and how many of them could not open its course. Nothing when the
+ * course or the audience is not there.
+ */
 export async function notificationReach(
   db: Database,
   organisationId: string,
@@ -52,7 +73,8 @@ export async function notificationReach(
         ${idOf(audience, 'course')}::uuid as audience_course_id) n
       where u.organisation_id=n.organisation_id and ${active} and ${belongs(audience)}
     ) counts
-    where c.organisation_id=${organisationId} and c.id=${courseId} and ${notDeletedIn('c')}`,
+    where c.organisation_id=${organisationId} and c.id=${courseId} and ${notDeletedIn('c')}
+      and ${known(audience, organisationId)}`,
   );
   return reach;
 }
