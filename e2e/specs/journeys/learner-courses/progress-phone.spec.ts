@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -55,7 +55,7 @@ async function largeText(page: Page) {
 test('reads course progress and opens all six months', async ({ page }) => {
   await page.goto('/analytics');
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { name: 'Your courses' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Recent courses' })).toBeVisible();
   await expect(page.getByRole('navigation').getByText('Progress')).toBeVisible();
   await expect(main.getByRole('term')).toHaveText(['Done', 'Started', 'To start']);
   const covers = main.locator('[data-cover]');
@@ -78,6 +78,64 @@ test('reads course progress and opens all six months', async ({ page }) => {
   await expectBrandBars(main);
   await expectNoHorizontalOverflow(page);
   await largeText(page);
+});
+
+/** The admin's coach and one message for everyone, then the learner's Progress page. */
+async function openWithMessage(
+  page: Page,
+  request: APIRequestContext,
+  signInAs: (persona: 'it-admin' | 'modules-learner') => Promise<string>,
+) {
+  const headers = { authorization: `Bearer ${await signInAs('it-admin')}` };
+  const admin = `http://localhost:${MOCK_API_PORT}/admin`;
+  const coach = { isOn: true, name: 'Maya', url: 'https://coach.example.org' };
+  const message = {
+    title: 'Room change',
+    message: 'We meet in room 4.',
+    audience: { kind: 'everyone' },
+  };
+  expect((await request.put(`${admin}/ai-coach`, { headers, data: coach })).ok()).toBe(true);
+  expect((await request.post(`${admin}/notifications`, { headers, data: message })).ok()).toBe(
+    true,
+  );
+  await signInAs('modules-learner');
+  await page.goto('/analytics');
+}
+
+test('has the bell and the coach beside its title, and no account menu', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  await openWithMessage(page, request, signInAs);
+  const banner = page.getByRole('banner');
+  const bell = banner.getByRole('link', { name: 'Notifications, 1 unread' });
+  const coach = banner.getByRole(BUTTON, { name: 'Ask your coach' });
+  const title = page.getByRole('main').getByRole('heading', { level: 1 });
+  const middle = async (part: Locator) => {
+    const box = (await part.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const words = () =>
+    title.evaluate((heading) => {
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      return range.getBoundingClientRect().right;
+    });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectTouchTarget(bell, 'Notifications');
+    await expectTouchTarget(coach, 'Ask your coach');
+    expect(Math.abs((await middle(bell)) - (await middle(title)))).toBeLessThanOrEqual(2);
+    expect((await coach.boundingBox())!.x).toBeGreaterThan(await words());
+    await expect(banner.locator('summary')).toBeHidden();
+  }
+  await largeText(page);
+  await expect(coach).toBeHidden();
+  await expect(bell).toBeInViewport({ ratio: 1 });
+  expect((await bell.boundingBox())!.x).toBeGreaterThanOrEqual(await words());
+  await bell.click();
+  await expect(page.getByText('Room change')).toBeVisible();
 });
 
 test('keeps a draft when details close and the screen changes size', async ({ page }) => {
