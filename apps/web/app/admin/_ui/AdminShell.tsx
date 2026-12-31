@@ -24,7 +24,7 @@ import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
 import { useIsOnLight } from '../../_brand/logo-ground';
-import { useSquareMark } from '../../_brand/tab-logo';
+import { useLoadedIcon, useSquareMark } from '../../_brand/tab-logo';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
@@ -107,7 +107,8 @@ function closeDrawerAround(event: MouseEvent<HTMLElement>): void {
 }
 
 function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'icon'>): JSX.Element {
-  const own = useSquareMark(logo, icon);
+  const loaded = useLoadedIcon(icon);
+  const own = useSquareMark(logo, loaded.icon);
   const isOnLight = useIsOnLight(own);
   return (
     <ShellLockup
@@ -119,7 +120,14 @@ function Lockup({ logo = null, icon = null }: Pick<AdminShellProps, 'logo' | 'ic
         own === null ? (
           <img src={(logoMark as StaticImageData).src} alt="" />
         ) : (
-          <img src={own} alt="" style={OWN_LOGO} />
+          // An element of its own: the browser keeps the last picture where the next does not load.
+          <img
+            key={`${loaded.times} ${own}`}
+            src={own}
+            alt=""
+            style={OWN_LOGO}
+            onError={own === icon ? loaded.miss : undefined}
+          />
         )
       }
       linkComponent={ShellLink}

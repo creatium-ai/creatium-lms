@@ -19,6 +19,12 @@ export async function expectEvenSpace(above: Locator, middle: Locator, below: Lo
   expect(Math.abs(over - under), `${over} px above and ${under} px under`).toBeLessThanOrEqual(1);
 }
 
+/** One stands wholly under the other, so neither covers words of the other. */
+export async function expectBelow(above: Locator, below: Locator): Promise<void> {
+  const [first, second] = await Promise.all([above.boundingBox(), below.boundingBox()]);
+  expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+}
+
 /** Fails when the whole page does not fit the viewport's height. */
 export async function expectNoVerticalScroll(page: Page): Promise<void> {
   const { scrollHeight, clientHeight } = await page.evaluate(() => ({
