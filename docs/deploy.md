@@ -1955,6 +1955,7 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Has set up a one-time code, and the install requires it  | Enters a code first. The reset never removes or replaces it |
 | Is an admin without one, and the install requires it     | [Refused](#admins-without-a-one-time-code)                  |
 | Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
+| Signs in with an emailed code and made no password        | Refused. They sign in with a code                           |
 | Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
 
