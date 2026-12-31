@@ -7,6 +7,7 @@ import { type CourseKindName } from './authoring.js';
 import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
+import { markedLesson } from './items/marked.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
@@ -52,9 +53,9 @@ export interface ItemCounts {
 
 /** Null for a course that is not made of modules. For a read of `courses` with `enrolments`. */
 export const itemCounts = sql<ItemCounts | null>`case when ${courses.hasModules} then (
-  select jsonb_build_object('total', count(*), 'completed', count(a.completed_at))
-  from course_items i
-  left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
+  select jsonb_build_object('total', count(*), 'completed',
+    count(*) filter (where a.completed_at is not null or ${markedLesson(enrolments.id, sql`i.id`)}))
+  from course_items i left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
   where i.course_id = ${courses.id} and i.removed_at is null) end`;
 
 export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {

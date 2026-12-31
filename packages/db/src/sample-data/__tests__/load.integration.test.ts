@@ -224,6 +224,8 @@ describe('loading', () => {
       learner_activity: 0,
       // None, as for attempts.
       launch_results: 0,
+      // None: nobody marks a lesson by hand here.
+      lesson_marks: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       sign_in_pictures: 0,

@@ -484,6 +484,9 @@ describe('the routes', () => {
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'put /courses/:courseId/enrolments/:userId/completion': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId/completion': 'enrolments.manage',
+      'put /courses/:courseId/enrolments/:userId/lessons/:itemId/completion': 'enrolments.manage',
+      'delete /courses/:courseId/enrolments/:userId/lessons/:itemId/completion':
+        'enrolments.manage',
       'get /me/courses': 'signed-in',
       'put /me/active-course': 'signed-in',
       'get /me/progress': 'signed-in',

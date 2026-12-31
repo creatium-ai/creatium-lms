@@ -188,7 +188,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, title: 'Real course of modules' })
     .returning();
   const module = await seedModule(db, { organisationId: org, courseId: divided.id });
-  await seedItem(db, module);
+  const itemId = await seedItem(db, module);
+  await db
+    .insert(schema.lessonMarks)
+    .values({ organisationId: org, enrolmentId: enrolment.id, itemId, reason: 'On site' });
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   const film = await seedVideo(db, org, divided.id, READY);

@@ -130,7 +130,7 @@ it.each([
   expect(await eventsAbout(person)).toEqual([]);
 });
 
-it('keeps only deletion names and notification titles', () => {
+it('keeps only the names of deleted things and marked lessons, and notification titles', () => {
   const name = 'Ada Lovelace';
   const role = 'manager';
   const zeros = ['added', 'existing', 'people', 'members', ...MODULE_COUNTS].map((key) => [
@@ -140,7 +140,7 @@ it('keeps only deletion names and notification titles', () => {
   // Everything any record can hold at once, so no action is left out for a missing detail.
   const everything = {
     ...Object.fromEntries(zeros),
-    ...{ name, title: name, displayName: name, email: name, groupName: name },
+    ...{ name, lesson: name, title: name, displayName: name, email: name, groupName: name },
     ...{ role, previousRole: role, groupPath, previousGroupPath: groupPath },
     ...Object.fromEntries(IDS.map((key) => [key, target])),
     ...{ changed: [], allowedFields: [], previousAllowedFields: [] },
@@ -155,6 +155,8 @@ it('keeps only deletion names and notification titles', () => {
     [
       ...deletions,
       'course.deleted_for_good',
+      'enrolment.lesson_mark_removed',
+      'enrolment.lesson_marked',
       'notification.created',
       'notification.reminded',
     ].sort(),

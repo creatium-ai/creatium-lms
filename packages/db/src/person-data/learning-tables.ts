@@ -146,6 +146,21 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     clean: cleanState,
   },
   {
+    table: schema.lessonMarks,
+    time: schema.lessonMarks.markedAt,
+    file: 'learning',
+    as: 'lessons_marked_complete',
+    why: 'the lessons marked as completed for them',
+    gives: columns('marked_at'),
+    // As for a course: the reason is a note for the staff.
+    leaves: columns('id organisation_id enrolment_id item_id reason marked_by'),
+    reads: {
+      course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
+      lesson: itemTitle(sql`item_id`),
+    },
+    whose: ofEnrolment,
+  },
+  {
     table: schema.launchResults,
     time: schema.launchResults.recordedAt,
     file: 'learning',

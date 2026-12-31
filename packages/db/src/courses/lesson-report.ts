@@ -1,6 +1,5 @@
 import { and, asc, countDistinct, eq, isNull, sql } from 'drizzle-orm';
 import {
-  attempts,
   courseItems,
   courseModules,
   courses,
@@ -21,19 +20,26 @@ interface LessonRequest extends Among {
   status?: LearnerStatus;
 }
 
+// What people did, and the lessons marked as completed by hand for them. Someone with both counts once.
+const REACHED = sql`(
+  select enrolment_id, item_id, completed_at is not null as is_done from attempts
+  union all
+  select enrolment_id, item_id, true from lesson_marks) reached`;
+const REACHED_ITEM = sql<string | null>`reached.item_id`;
+
 // As in the course counts, only current enrollments of people who have not been deactivated.
 function countsByItem(db: Database, { scope, courseId, status, ...among }: LessonRequest) {
   return db
     .select({
-      itemId: attempts.itemId,
+      itemId: REACHED_ITEM.as('item_id'),
       started: countDistinct(enrolments.userId).as('started'),
-      finished: countDistinct(
-        sql`case when ${attempts.completedAt} is not null then ${enrolments.userId} end`,
-      ).as('finished'),
+      finished: countDistinct(sql`case when reached.is_done then ${enrolments.userId} end`).as(
+        'finished',
+      ),
     })
     .from(enrolments)
     .innerJoin(users, eq(users.id, enrolments.userId))
-    .innerJoin(attempts, eq(attempts.enrolmentId, enrolments.id))
+    .innerJoin(REACHED, sql`reached.enrolment_id = ${enrolments.id}`)
     .where(
       and(
         eq(enrolments.organisationId, scope.organisationId),
@@ -43,7 +49,7 @@ function countsByItem(db: Database, { scope, courseId, status, ...among }: Lesso
         standsAs(status),
       ),
     )
-    .groupBy(attempts.itemId)
+    .groupBy(REACHED_ITEM)
     .as('counts');
 }
 

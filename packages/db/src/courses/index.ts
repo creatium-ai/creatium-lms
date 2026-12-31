@@ -43,6 +43,7 @@ export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './
 export * from './enrolments.js';
 export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
+export * from './items/lesson-mark.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';

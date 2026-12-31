@@ -56,6 +56,21 @@ describe('the sentence', () => {
     expect(row(undone).facts).toEqual([]);
   });
 
+  it('says who marked a lesson as completed for whom, with the reason', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const details = { courseId: 'c1', itemId: 'i1', lesson: 'Exits', reason: 'Attended' };
+    const marked = row({ action: 'enrolment.lesson_marked', details, within });
+    expect(said(marked)).toBe(
+      'Maria Santos marked a lesson as completed for Farid Haddad in Fire safety',
+    );
+    expect(marked.facts).toEqual(['Lesson: Exits', 'Why: Attended']);
+
+    const undone = { action: 'enrolment.lesson_mark_removed', details: { courseId: 'c1' }, within };
+    expect(said(row(undone))).toBe(
+      'Maria Santos undid a completed lesson of Farid Haddad in Fire safety',
+    );
+  });
+
   it('names the team that Home calls "a team"', () => {
     const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
     expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');

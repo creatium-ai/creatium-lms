@@ -88,6 +88,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/due.ts dueOfEnrolmentAt',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
+    // How many lessons there are, for enrollments the caller holds.
+    'courses/items/total.ts addUp',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',

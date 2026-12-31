@@ -1,9 +1,4 @@
-import {
-  type MarkedComplete,
-  markedComplete,
-  type MarkRemoved,
-  markRemoved,
-} from './audit-completion-marks.js';
+import { MARK_DETAILS, MARK_TARGETS, type MarkAudit } from './audit-completion-marks.js';
 import {
   type AllLearnersExported,
   allLearnersExported,
@@ -139,7 +134,7 @@ const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
   changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit {
+export interface CourseAudit extends MarkAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -159,8 +154,6 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
-  'enrolment.marked_complete': MarkedComplete;
-  'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -188,8 +181,7 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
-  'enrolment.marked_complete': markedComplete,
-  'enrolment.mark_removed': markRemoved,
+  ...MARK_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -217,8 +209,7 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
-  'enrolment.marked_complete': 'person',
-  'enrolment.mark_removed': 'person',
+  ...MARK_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

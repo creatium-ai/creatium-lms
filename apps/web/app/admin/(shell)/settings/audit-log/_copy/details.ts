@@ -146,6 +146,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   fontSlot: ([slot]) => `Font file ${slot}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  lesson: ([title]) => `Lesson: ${title}`,
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
@@ -178,6 +179,8 @@ const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !UNSAID.includes(key) &&
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
+  // The name of the lesson says more.
+  !(key === 'itemId' && 'lesson' in details) &&
   !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
   !(CAN_BE_EMPTY.includes(key) && details[key]?.length === 0);
 

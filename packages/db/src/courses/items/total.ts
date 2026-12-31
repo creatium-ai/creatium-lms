@@ -3,6 +3,7 @@ import { type Transaction } from '../../audit.js';
 import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
+import { markedLesson } from './marked.js';
 
 /**
  * Copies a first completion of the course's own row to the enrolment. An item's row never does:
@@ -61,6 +62,24 @@ interface Finished {
  */
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
+/**
+ * What some people of a course did in each lesson. One that was marked as completed by hand is done,
+ * whether or not they ever opened it, and adds no time.
+ */
+const reachedBy = (courseId: SQL, people: SQL): SQL => sql`
+  select e.id as enrolment_id, e.removed_at, a.item_id,
+    a.completed_at is not null or ${markedLesson(sql`e.id`, sql`a.item_id`)} as is_done,
+    a.progress, a.time_spent_seconds as seconds, a.last_activity_at
+  from enrolments e
+  join attempts a on a.enrolment_id = e.id and a.item_id is not null
+  where e.course_id = ${courseId} and ${people}
+  union all
+  select e.id, e.removed_at, m.item_id, true, 1, 0, null
+  from enrolments e
+  join lesson_marks m on m.enrolment_id = e.id
+  where e.course_id = ${courseId} and ${people}
+    and not exists (select 1 from attempts a where a.enrolment_id = e.id and a.item_id = m.item_id)`;
+
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
 // once finished stays finished, and the time of an item taken out was still spent.
 async function addUp(
@@ -76,18 +95,17 @@ async function addUp(
       select count(*) as "count" from course_items
       where course_id = ${courseId} and removed_at is null
     ),
+    reached as (${reachedBy(courseId, people)}),
     done as (
-      select e.id as enrolment_id, e.removed_at,
-        coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
+      select r.enrolment_id, r.removed_at,
+        coalesce(sum(case when r.is_done then 1 else r.progress end)
           filter (where i.removed_at is null), 0) as shares,
-        count(a.completed_at) filter (where i.removed_at is null) as finished,
-        sum(a.time_spent_seconds) as seconds,
-        max(a.last_activity_at) as last_activity_at
-      from enrolments e
-      join attempts a on a.enrolment_id = e.id
-      join course_items i on i.id = a.item_id
-      where e.course_id = ${courseId} and ${people}
-      group by e.id
+        count(*) filter (where r.is_done and i.removed_at is null) as finished,
+        sum(r.seconds) as seconds,
+        max(r.last_activity_at) as last_activity_at
+      from reached r
+      join course_items i on i.id = r.item_id
+      group by r.enrolment_id, r.removed_at
     ),
     total as (
       select d.enrolment_id, d.seconds, d.last_activity_at,

@@ -18,6 +18,7 @@ import {
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
 import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { markedLesson } from './marked.js';
 
 const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
 
@@ -60,7 +61,7 @@ export type MyOutlineResult =
 type ItemRow = typeof courseItems.$inferSelect;
 type AttemptRecord = typeof attempts.$inferSelect;
 
-const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
+const toMyItem = (item: ItemRow, attempt: AttemptRecord | null, marked: boolean): MyItem => ({
   id: item.id,
   title: item.title,
   description: item.description,
@@ -72,7 +73,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   completion: completionOf(item),
   ...(item.kind === 'scorm' && item.pageId !== null ? { hasPage: true } : {}),
   ...videoBeforeOf(item, attempt),
-  state: stateOf(attempt),
+  state: stateOf(attempt, marked),
   attempt: attemptStateOf(attempt),
 });
 
@@ -84,6 +85,8 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   };
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
+
+const theirMark = (enrolmentId: string) => markedLesson(sql`${enrolmentId}::uuid`, courseItems.id);
 
 /** Each lesson of a course, with how far an enrolment is in it. Without one nothing is started. */
 function rowsOf(
@@ -99,6 +102,7 @@ function rowsOf(
       isInOrder: courses.inOrder,
       item: courseItems,
       attempt: attempts,
+      marked: enrolmentId === null ? sql<boolean>`false` : theirMark(enrolmentId),
     })
     .from(courseModules)
     .innerJoin(courses, eq(courses.id, courseModules.courseId))
@@ -125,13 +129,13 @@ export async function modulesOf(
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
-  for (const { moduleId, moduleTitle, item, attempt, order, upload, status } of rows) {
+  for (const { moduleId, moduleTitle, item, attempt, marked, order, upload, status } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
-      const lesson = toMyItem(item, attempt);
+      const lesson = toMyItem(item, attempt, marked);
       module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
-      lessons.push({ ...lesson, order, upload, status });
+      lessons.push({ ...lesson, order, upload, status, marked });
     }
   }
   return inOrder([...modules.values()], waitingIn(lessons, !!rows[0]?.isInOrder));

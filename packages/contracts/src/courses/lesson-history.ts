@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AttemptProgress } from './attempt.js';
+import { LessonMark } from './lesson-mark.js';
 import { MAX_COURSE_ITEMS } from './modules.js';
 
 const Lesson = z.object({
@@ -11,6 +12,8 @@ const Lesson = z.object({
     lastActivityAt: true,
     completedAt: true,
   }).nullable(),
+  /** Null, or missing from an older API, when nobody marked it as completed by hand. */
+  mark: LessonMark.nullable().optional(),
 });
 
 export const LessonHistory = z.object({ items: z.array(Lesson).max(MAX_COURSE_ITEMS) });

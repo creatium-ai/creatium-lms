@@ -17,12 +17,14 @@ import type {
   Enrolment,
   EnrolmentRule,
   LessonHistory,
+  MarkLessonBody,
   Permission,
   PictureBody,
   Person,
   PersonCourse,
   RenameCategoryBody,
   ReportCourse,
+  UndoLessonBody,
 } from '@open-lms/contracts';
 import {
   addModuleBehind,
@@ -77,6 +79,7 @@ import {
   type DeletedOne,
 } from './deleted-courses.ts';
 import { ownDueOf } from './due-body.ts';
+import { markedLesson, markLesson, unmarkLesson } from './lesson-mark.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { amongAsked } from './learners-among.ts';
@@ -781,6 +784,7 @@ function byCategory(call: Call): Answer {
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
 const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
+const LESSON_MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/lessons\/([^/]+)\/completion`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -846,11 +850,7 @@ function learnersOf(call: Call, course: Course, give: Give): Answer {
 }
 
 /** Only whole courses have an attempt in these fixtures. Never copy one to every lesson. */
-function historyOf(call: Call, course: Course, userId: string | undefined): Answer {
-  const row = seen(call).find((one) => one.courseId === course.id && one.userId === userId);
-  if (!row) {
-    return failure('not_found');
-  }
+function lessonsOf(call: Call, course: Course, row: Enrolled): LessonHistory['items'] {
   const { modules } = readModules(call.token, course, isStarted(call, course));
   const attempt = isDivided(call.token, course.id) ? null : row.attempt;
   const dates = attempt && {
@@ -858,11 +858,29 @@ function historyOf(call: Call, course: Course, userId: string | undefined): Answ
     lastActivityAt: attempt.lastActivityAt,
     completedAt: attempt.completedAt,
   };
-  const items = modules.flatMap((part) =>
-    part.items.map(({ id, title }) => ({ id, title, attempt: dates })),
+  return modules.flatMap((part) =>
+    part.items.map(({ id, title }) => {
+      return { id, title, attempt: dates, mark: markedLesson(row, id) };
+    }),
   );
-  return ok({ items } satisfies LessonHistory);
 }
+
+function historyOf(call: Call, course: Course, userId: string | undefined): Answer {
+  const row = seen(call).find((one) => one.courseId === course.id && one.userId === userId);
+  return row
+    ? ok({ items: lessonsOf(call, course, row) } satisfies LessonHistory)
+    : failure('not_found');
+}
+
+const markingLesson =
+  (change: (call: Call, course: Course, row: Enrolled, itemId: string | undefined) => Answer) =>
+  (call: Call, [id, userId, itemId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      return row && row.removedAt === null
+        ? change(call, course, row, itemId)
+        : failure('not_found');
+    });
 
 const onePage =
   (call: Call): Give =>
@@ -1094,6 +1112,23 @@ const ROUTES: readonly Route[] = [
   },
   { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
   { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
+  {
+    method: 'PUT',
+    pattern: at(LESSON_MARK),
+    access: ENROL,
+    run: markingLesson((call, course, row, itemId) => {
+      const { reason } = call.body as unknown as MarkLessonBody;
+      return markLesson(row, lessonsOf(call, course, row), itemId, reason);
+    }),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(LESSON_MARK),
+    access: ENROL,
+    run: markingLesson((call, _course, row, itemId) =>
+      unmarkLesson(row, itemId, (call.body as unknown as UndoLessonBody).markId),
+    ),
+  },
   {
     method: 'GET',
     pattern: at(RULES),

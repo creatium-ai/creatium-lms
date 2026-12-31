@@ -16,6 +16,7 @@ import {
   type OrderedLesson,
 } from '../courses/scorm/order.js';
 import { stateOf, waitingIn } from '../courses/items/in-order.js';
+import { markedLesson } from '../courses/items/marked.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
@@ -77,6 +78,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
       title: courseItems.title,
       completedAt: attempts.completedAt,
       attemptId: attempts.id,
+      marked: markedLesson(enrolments.id, courseItems.id),
       ...orderColumns,
     })
     .from(enrolments)
@@ -100,7 +102,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
   const grouped = new Map<string, (OrderedLesson & { inOrder: boolean })[]>();
   for (const row of rows) {
     const group = grouped.get(row.courseId) ?? [];
-    group.push({ ...row, state: stateOf(row.attemptId ? row : null) });
+    group.push({ ...row, state: stateOf(row.attemptId ? row : null, row.marked) });
     grouped.set(row.courseId, group);
   }
   return [...grouped.values()].flatMap((group) => [...waitingIn(group, group[0].inOrder).keys()]);

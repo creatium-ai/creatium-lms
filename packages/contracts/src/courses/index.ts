@@ -12,6 +12,7 @@ export * from './certificate-details.js';
 export * from './certificate-settings.js';
 export * from './cmi5.js';
 export * from './completion-mark.js';
+export * from './lesson-mark.js';
 export * from './content.js';
 export * from './course-file.js';
 export * from './course-grade.js';
