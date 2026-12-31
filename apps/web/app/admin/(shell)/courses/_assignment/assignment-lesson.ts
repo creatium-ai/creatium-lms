@@ -1,0 +1,58 @@
+import { AssignmentInput, canBeSeen, Title, type HandInWay } from '@open-lms/contracts';
+import { changedTo, oneLine, type DraftItem } from '../_modules/draft';
+import { ASSIGNMENT_ERRORS } from './assignment-copy';
+
+export interface AssignmentValues {
+  title: string;
+  instructions: string;
+  accepts: readonly HandInWay[];
+}
+
+/** The id of its field on the page. */
+export const assignmentField = (name: keyof AssignmentValues): string => `assignment-${name}`;
+
+export type AssignmentErrors = Partial<Record<keyof AssignmentValues, string>>;
+
+export const EMPTY_ASSIGNMENT: AssignmentValues = {
+  title: '',
+  instructions: '',
+  accepts: ['text'],
+};
+
+export const assignmentValuesOf = ({ title, content }: DraftItem): AssignmentValues =>
+  content.kind === 'assignment'
+    ? { title, instructions: content.instructions, accepts: content.accepts }
+    : { ...EMPTY_ASSIGNMENT, title };
+
+interface Checking {
+  values: AssignmentValues;
+  /** The lesson as it was, or null for a new one. */
+  was: DraftItem | null;
+  key: string;
+}
+
+type Checked = { ok: true; item: DraftItem } | { ok: false; errors: AssignmentErrors };
+
+const isRightTitle = (title: string, was: DraftItem | null): boolean =>
+  Title.safeParse(title).success && (canBeSeen(title) || title === was?.title);
+
+const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErrors => ({
+  ...(!isTitled && { title: ASSIGNMENT_ERRORS.title }),
+  ...(wrong.has('instructions') && { instructions: ASSIGNMENT_ERRORS.instructions }),
+  ...(wrong.has('accepts') && { accepts: ASSIGNMENT_ERRORS.accepts }),
+});
+
+/** The lesson as typed, or what is missing. */
+export function checkAssignment({ values, was, key }: Checking): Checked {
+  const title = oneLine(values.title);
+  const isTitled = isRightTitle(title, was);
+  const { instructions, accepts } = values;
+  const content = AssignmentInput.safeParse({ kind: 'assignment', instructions, accepts });
+  if (isTitled && content.success) {
+    const typed = { title, description: was?.description ?? null, content: content.data };
+    const item = was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
+    return { ok: true, item };
+  }
+  const wrong = new Set(content.error?.issues.map(({ path }) => path[0]));
+  return { ok: false, errors: errorsOf(isTitled, wrong) };
+}

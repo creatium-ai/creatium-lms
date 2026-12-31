@@ -28,8 +28,9 @@ export const COURSE_KINDS = [
   'cmi5',
   'lti',
   'page',
-  // Neither can be a whole course, which the table refuses: only an item of one.
+  // None of these can be a whole course, which the table refuses: only an item of one.
   'file',
+  'assignment',
 ] as const;
 /**
  * `on_result`: a coach or roleplay runs on its own server, so only what it reports can finish it.

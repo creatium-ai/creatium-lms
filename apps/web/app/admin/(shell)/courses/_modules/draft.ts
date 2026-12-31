@@ -185,9 +185,13 @@ export function changedTo(
   return { ...item, title, description, content, ...(isCopy ? { libraryItemId } : {}) };
 }
 
+type Whole = Extract<ShownContent, { kind: 'link' | 'page' | 'assignment' }>;
+const isSentWhole = (content: ShownContent): content is Whole =>
+  content.kind === 'link' || content.kind === 'page' || content.kind === 'assignment';
+
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
+  if (isSentWhole(content)) {
     return content;
   }
   if (content.kind === 'file') {

@@ -39,6 +39,9 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
+  if (content.kind === 'assignment') {
+    return 'Done when a trainer accepts what was handed in';
+  }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }

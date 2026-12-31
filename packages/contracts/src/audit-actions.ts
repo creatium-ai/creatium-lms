@@ -71,6 +71,7 @@ export const AUDIT_ACTIONS = [
   'enrolment.due_changed',
   'enrolment.marked_complete',
   'enrolment.mark_removed',
+  'enrolment.hand_in_reviewed',
   'enrolment.end_changed',
   'enrolment.exported',
   'enrolment_rule.created',

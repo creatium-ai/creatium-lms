@@ -739,6 +739,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
   ),
+  'GET /me/attempts/:attemptId/hand-ins': at((a) => `/me/attempts/${a.handInAttempt}/hand-ins`),
+  'POST /me/attempts/:attemptId/hand-ins': at(
+    (a) => `/me/attempts/${a.openAttempt}/hand-ins`,
+    () => ({ id: LAUNCH, work: { format: 'text', text: 'My plan' } }),
+  ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
@@ -790,6 +795,17 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/hand-ins': [
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins`),
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins?show=reviewed`),
+  ],
+  'GET /progress/courses/:courseId/hand-ins/:handInId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}`,
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/review': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/review`,
+    () => ({ decision: 'accept' }),
+  ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),

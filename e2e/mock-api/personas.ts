@@ -236,6 +236,15 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  // In a course with work to hand in.
+  'assignment-learner': {
+    id: 'b1a4c8d2-7e35-4f60-9a1b-2c3d4e5f6071',
+    organisationId: ORGANISATION,
+    email: 'talks@example.org',
+    displayName: 'Ada Lindqvist',
+    roles: [],
+    permissions: [],
+  },
   'modules-learner': {
     id: '5f6a7b8c-9d0e-4f1a-82b3-4d5e6f7a8b9c',
     organisationId: ORGANISATION,

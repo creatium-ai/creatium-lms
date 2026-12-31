@@ -1,153 +1,97 @@
-import {
-  type CourseContentInput,
-  type CourseWas,
-  type CreateCourseBody,
-  type ItemContentInput,
-  type LibraryContentInput,
-  type UpdateCourseBody,
-} from '@open-lms/contracts';
-import {
-  findLtiTool,
-  type CourseContentValues,
-  type CourseRow,
-  type CourseSeen,
-  type Database,
-} from '@open-lms/db';
-import { ApiError } from '../errors.js';
-import { type Log } from '../http/request-context.js';
-import { type LtiContext } from '../lti/context.js';
-import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
-import { toContentValues } from './course-shapes.js';
+import { type CourseContent } from '@open-lms/contracts';
+import { type CourseRow, type LessonFileRow, type LinkShown, type VideoRow } from '@open-lms/db';
+import { toLessonFile } from '../lesson-files/shape.js';
+import { toVideoFile } from '../videos/shape.js';
+import { toAssignment } from './assignment-values.js';
+import { toLinkShown, toolContent } from './link-shown.js';
 
-type PictureChoice = Pick<CreateCourseBody, 'thumbnailUrl' | 'coverPhoto' | 'coverIsDefault'>;
+type ContentColumns = Pick<
+  CourseRow,
+  | 'kind'
+  | 'contentUrl'
+  | 'completionRule'
+  | 'completionPercent'
+  | 'durationSeconds'
+  | 'launchTargetId'
+> &
+  // An item of a course, or of the library, has none.
+  Partial<Pick<CourseRow, 'ltiToolId'>> &
+  // Only a link that is an item has these.
+  LinkShown & {
+    pageId?: string | null;
+    fileId?: string | null;
+    skillIds?: string[];
+    instructions?: string | null;
+    handInWays?: string | null;
+  };
 
-export const hasDefaultPicture = ({
-  thumbnailUrl,
-  coverPhoto,
-  coverIsDefault,
-}: PictureChoice): boolean => !thumbnailUrl && (!coverPhoto || coverIsDefault === true);
+const launchedContent = (
+  kind: 'coach' | 'roleplay',
+  targetId: string | null,
+  url: string,
+): CourseContent | null => (targetId === null ? null : { kind, url, targetId });
 
-/** `at` is where the content is in what was sent. */
-export const noSuchTool = (at = 'content'): ApiError =>
-  new ApiError('validation_failed', 'There is no such LTI tool', [
-    { path: `${at}.toolId`, message: 'Choose a registered LTI tool' },
-  ]);
-
-/** Names the fields, not what is in them now: whoever may read the course asks for that. */
-export const changedMeanwhile = (fields: readonly string[]): ApiError =>
-  new ApiError(
-    'conflict',
-    'Someone else changed this course, so nothing was saved',
-    fields.map((path) => ({ path, message: 'Someone else changed this' })),
-  );
-
-type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
-
-/** What was sent has an http address, or takes that of a tool from when http was allowed. */
-export const notOverHttps = (hasAddress: boolean, at = 'content'): ApiError =>
-  new ApiError('validation_failed', 'An LTI tool opens over https', [
-    hasAddress
-      ? { path: `${at}.url`, message: 'Give an https address' }
-      : { path: `${at}.toolId`, message: 'This tool has an http address; change it first' },
-  ]);
-
-/** `path` is what names the tool in what was sent. */
-export const toolsOff = (path = 'content.toolId'): ApiError =>
-  new ApiError('lti_unavailable', 'LTI is not set up on this install, so nothing was saved', [
-    { path, message: 'An outside tool cannot be opened here' },
-  ]);
-
-/** Refuses a course or a library item whose tool cannot be opened: over http, or at all. */
-export async function requireOpenTool(
-  db: () => Database,
-  { organisationId }: { organisationId: string },
-  content: SentContent | undefined,
-  lti: () => LtiContext,
-): Promise<void> {
-  if (content?.kind !== 'lti') {
-    return;
+function contentAt(
+  url: string,
+  kind: 'link' | 'coach' | 'roleplay' | 'lti',
+  course: ContentColumns,
+): CourseContent | null {
+  if (kind === 'lti') {
+    return toolContent(course, url);
   }
-  const url =
-    content.url ?? (await findLtiTool(db(), organisationId, content.toolId))?.targetLinkUri;
-  if (url && !mayOpenAt(lti)(url)) {
-    throw toolsAreOff(lti) ? toolsOff() : notOverHttps(content.url !== undefined);
+  if (kind !== 'link') {
+    return launchedContent(kind, course.launchTargetId, url);
   }
+  const completionRule = course.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
+  return {
+    kind,
+    url,
+    completionRule,
+    ...toLinkShown(course),
+  };
 }
 
-export async function valuesOf(
-  db: () => Database,
-  principal: { organisationId: string },
-  content: CourseContentInput,
-  lti: () => LtiContext,
-): Promise<CourseContentValues> {
-  await requireOpenTool(db, principal, content, lti);
-  return toContentValues(content);
+const NO_ADDRESS = ['page', 'file', 'assignment'] as const;
+const hasNoAddress = (kind: CourseRow['kind']): kind is (typeof NO_ADDRESS)[number] =>
+  NO_ADDRESS.some((one) => one === kind);
+
+/** What has no address: a page or an assignment written here, or an uploaded file. */
+function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent | null {
+  const { kind, pageId } = course;
+  if (kind === 'assignment') {
+    return toAssignment(course);
+  }
+  if (kind === 'page') {
+    return pageId ? { kind, pageId } : null;
+  }
+  return file ? { kind: 'file', file: toLessonFile(file) } : null;
 }
 
-const pictureChange = ({
-  thumbnailUrl,
-  coverPhoto,
-}: Pick<UpdateCourseBody, 'thumbnailUrl' | 'coverPhoto'>) => ({
-  ...(thumbnailUrl === undefined ? {} : { thumbnailUrl }),
-  ...(coverPhoto === undefined ? {} : { coverPhoto }),
-});
-
-/** The fields that were sent, less the content. An empty text takes the field away. */
-export const changesOf = ({
-  category,
-  coverPhoto,
-  description,
-  objectives,
-  title,
-  thumbnailUrl,
-  inOrder,
-}: Omit<UpdateCourseBody, 'was'>) => ({
-  ...(title === undefined ? {} : { title }),
-  ...(description === undefined ? {} : { description: description || null }),
-  ...(objectives === undefined ? {} : { objectives }),
-  ...(category === undefined ? {} : { category: category || null }),
-  ...pictureChange({ thumbnailUrl, coverPhoto }),
-  ...(inOrder === undefined ? {} : { inOrder }),
-});
-
-const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
-  ...toContentValues(content),
-  ...('videoId' in content ? { videoId: content.videoId } : {}),
-});
-
-/** What the caller saw before, in the shape of the changes it is compared with. */
-export const seenOf = ({ content, coverVersion, ...texts }: CourseWas): CourseSeen => ({
-  ...changesOf(texts),
-  coverVersion,
-  ...(content === undefined ? {} : { content: content && contentSeen(content) }),
-});
-
-// Whether it has one now, not the address: where an author keeps pictures is not for the logs.
-function logThumbnail(log: Log, course: CourseRow): void {
-  const set = course.thumbnailUrl !== null;
-  log({ level: 'info', msg: 'course thumbnail changed', courseId: course.id, set });
-}
-
-function logLessonOrder(log: Log, { id, inOrder }: CourseRow): void {
-  log({ level: 'info', msg: 'course lesson order changed', courseId: id, inOrder });
-}
-
-/** What a new course was given that is worth a line. */
-export function logCreated(log: Log, course: CourseRow): void {
-  if (course.thumbnailUrl !== null) {
-    logThumbnail(log, course);
+/**
+ * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
+ * `lessonFile` the PDF, Word file or slide deck that it is.
+ */
+export function toContent(
+  course: ContentColumns,
+  file?: VideoRow,
+  lessonFile?: LessonFileRow,
+): CourseContent | null {
+  if (course.kind === 'scorm' || course.kind === 'cmi5') {
+    return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
-  if (course.inOrder) {
-    logLessonOrder(log, course);
+  if (hasNoAddress(course.kind)) {
+    return ownContent(course, lessonFile);
   }
-}
-
-/** As `logCreated`, for what a change asked for. */
-export function logChanged(log: Log, course: CourseRow, asked: UpdateCourseBody): void {
-  if (asked.thumbnailUrl !== undefined) {
-    logThumbnail(log, course);
+  if (course.kind === 'video') {
+    return {
+      kind: 'video',
+      url: course.contentUrl,
+      file: file ? toVideoFile(file) : null,
+      durationSeconds: course.durationSeconds,
+      completionPercent: course.completionPercent as number,
+    };
   }
-  if (asked.inOrder !== undefined) {
-    logLessonOrder(log, course);
-  }
+  return course.kind === null || course.contentUrl === null
+    ? null
+    : contentAt(course.contentUrl, course.kind, course);
 }

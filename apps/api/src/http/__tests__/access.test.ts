@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { permissionsOf, type Role } from '@open-lms/contracts';
 import { type Principal } from '../../auth/principal.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
-import { allows, anyOf, overUnits, reachOf } from '../access.js';
+import { allows, anyOf, changesOverUnits, overUnits, reachOf } from '../access.js';
 
 const holding = (...roles: Role[]): Principal => ({
   ...PERSON,
@@ -61,6 +61,21 @@ describe('access open to holders of any one of several permissions', () => {
     expect(api.routes).toEqual([
       { method: 'get', path: '/parts', access: { anyOf: ['people.read', 'courses.manage'] } },
     ]);
+  });
+});
+
+describe('a change that is open to whoever reads', () => {
+  const READ = overUnits('progress.read');
+  const CHANGE = changesOverUnits('progress.read');
+
+  it('is closed to someone who only audits', () => {
+    const auditor = holding('auditor');
+    expect([allows(READ, auditor), allows(CHANGE, auditor)]).toEqual([true, false]);
+  });
+
+  it('is open to an auditor who has another role that reads', () => {
+    expect(allows(CHANGE, holding('auditor', 'manager'))).toBe(true);
+    expect(allows(CHANGE, holding('auditor', 'author'))).toBe(false);
   });
 });
 

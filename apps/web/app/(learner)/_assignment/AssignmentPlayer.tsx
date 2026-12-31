@@ -1,0 +1,82 @@
+'use client';
+
+import type { AssignmentContent, LaunchResponse } from '@open-lms/contracts';
+import { Button, Notice } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { useLessonFrame } from '../_course/look';
+import { NotOpen } from '../_course/NotOpen';
+import { FrameTitle, Sheet } from '../_course/PagePlayer.styles';
+import type { PlayerProps } from '../_course/players';
+import { useArrival } from '../_course/use-arrival';
+import { Stage } from '../_course/Video.styles';
+import { ASSIGNMENT_COPY as C, TROUBLE } from './copy';
+import { HandedIn } from './HandedIn';
+import { HandInForm } from './HandInForm';
+import * as S from './styles';
+import { useHandIns, type HandIns } from './use-hand-ins';
+
+const taskOf = ({ content }: LaunchResponse): AssignmentContent | undefined =>
+  content.kind === 'assignment' ? content : undefined;
+
+/** What came of the last press, where its field does not say it. */
+const Trouble = ({ trouble }: Pick<HandIns, 'trouble'>): JSX.Element => (
+  <div role="alert">
+    {trouble === 'changed' || trouble === 'failed' ? (
+      <Notice tone="warning">{TROUBLE[trouble]}</Notice>
+    ) : null}
+  </div>
+);
+
+interface MineProps extends Pick<PlayerProps, 'live'> {
+  attemptId: string;
+  task: AssignmentContent;
+}
+
+/** What the learner handed in, and the next version where one is asked for. */
+function Mine({ live, attemptId, task }: MineProps): JSX.Element {
+  const work = useHandIns(attemptId, live, task.accepts[0] ?? 'text');
+  const { mine, read, trouble } = work;
+  if (mine === undefined) {
+    return <S.Quiet role="status">{C.loading}</S.Quiet>;
+  }
+  if (mine === null) {
+    const again = (
+      <Button size="sm" variant="secondary" onClick={() => void read()}>
+        Try again
+      </Button>
+    );
+    return (
+      <Notice tone="warning" action={again}>
+        {TROUBLE.unread}
+      </Notice>
+    );
+  }
+  return (
+    <>
+      <Trouble trouble={trouble} />
+      {mine.canHandIn ? <HandInForm work={work} accepts={task.accepts} /> : null}
+      <HandedIn versions={mine.items} />
+    </>
+  );
+}
+
+/** Work to hand in: what to do, the learner's own work, and what the trainer said of it. */
+export function AssignmentPlayer({ live }: PlayerProps): JSX.Element {
+  const { opened: task, failed, again } = useArrival(live, taskOf);
+  const isFramed = useLessonFrame() !== null;
+  const attemptId = live.course.attempt?.attemptId;
+  if (task === null || attemptId === undefined) {
+    return <NotOpen what="assignment" failed={failed} again={again} />;
+  }
+  return (
+    <Stage>
+      <Sheet data-framed={isFramed || undefined}>
+        {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
+        <S.Parts>
+          <S.Written>{task.instructions}</S.Written>
+          <Mine live={live} attemptId={attemptId} task={task} />
+        </S.Parts>
+      </Sheet>
+    </Stage>
+  );
+}

@@ -1,0 +1,139 @@
+import type { HandInForReview, HandInRow } from '@open-lms/contracts';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import { answerHandIn, readHandIn, readHandIns } from '../actions';
+import { HAND_IN_COPY as C } from '../copy';
+import { HandInsSection } from '../HandInsSection';
+import type { HandInsView } from '../load';
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('../actions', () => ({
+  answerHandIn: vi.fn(),
+  readHandIn: vi.fn(),
+  readHandIns: vi.fn(),
+}));
+
+const id = (last: number): string => `6e6e6e6e-0000-4000-8000-${String(last).padStart(12, '0')}`;
+const COURSE = id(1);
+const AT = '2026-12-14T09:00:00.000Z';
+const learner = { id: id(2), name: 'Ada Lindqvist', email: null };
+const row: HandInRow = {
+  id: id(3),
+  number: 2,
+  state: 'waiting',
+  handedInAt: AT,
+  learner,
+  lesson: { id: id(4), title: 'Plan a talk' },
+};
+const work: HandInForReview = {
+  learner,
+  lesson: { ...row.lesson, instructions: 'Ten minutes long.' },
+  versions: [
+    {
+      id: row.id,
+      number: 2,
+      work: { format: 'link', url: 'https://example.org/talk' },
+      handedInAt: AT,
+      review: null,
+    },
+    {
+      id: id(5),
+      number: 1,
+      work: { format: 'text', text: '<b>First try</b>' },
+      handedInAt: AT,
+      review: { decision: 'revise', comment: 'Say how it ends.', score: 40, reviewedAt: AT },
+    },
+  ],
+  canReview: true,
+};
+const page = (items: HandInRow[]) => ({ items, nextCursor: null, assignments: 1 });
+
+const show = (view: HandInsView = page([row])) =>
+  act(async () => renderInTheme(<HandInsSection courseId={COURSE} view={view} />));
+const press = (name: string | RegExp) =>
+  act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+const open = () => press(/^Ada Lindqvist/);
+const dialog = () => screen.getByRole('dialog');
+
+beforeEach(() => {
+  refresh.mockReset();
+  vi.mocked(readHandIn).mockReset().mockResolvedValue(work);
+  vi.mocked(readHandIns).mockReset().mockResolvedValue(page([]));
+  vi.mocked(answerHandIn).mockReset().mockResolvedValue({ kind: 'saved' });
+});
+afterEach(cleanup);
+
+describe('the hand-ins of a course', () => {
+  it('shows every version, and what a learner wrote only as text', async () => {
+    await show();
+    await open();
+    expect(within(dialog()).getByText('Ten minutes long.')).toBeTruthy();
+    expect(within(dialog()).getByText('<b>First try</b>')).toBeTruthy();
+    expect(within(dialog()).getByText('Say how it ends.')).toBeTruthy();
+    const link = within(dialog()).getByRole('link', { name: 'https://example.org/talk' });
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('accepts with a score, closes, and reads the list again', async () => {
+    await show();
+    await open();
+    fireEvent.change(screen.getByLabelText(C.score), { target: { value: '90' } });
+    await press(C.accept);
+    expect(answerHandIn).toHaveBeenCalledWith(
+      { courseId: COURSE, handInId: row.id },
+      { decision: 'accept', comment: null, score: 90 },
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('The work of Ada Lindqvist is accepted.')).toBeTruthy();
+    expect(screen.getByText(C.noneWaiting)).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('asks for a comment before it asks for changes', async () => {
+    await show();
+    await open();
+    await press(C.revise);
+    expect(screen.getByText(C.commentMissing)).toBeTruthy();
+    expect(answerHandIn).not.toHaveBeenCalled();
+  });
+
+  it('says that someone else changed it, and shows what it is now', async () => {
+    await show();
+    await open();
+    vi.mocked(answerHandIn).mockResolvedValue({ kind: 'conflict' } as never);
+    vi.mocked(readHandIn).mockResolvedValue({ ...work, canReview: false });
+    fireEvent.change(screen.getByLabelText(C.comment), { target: { value: 'Well done' } });
+    await press(C.accept);
+    expect(screen.getByText(C.changed)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: C.accept })).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('can only be read by someone who may not review', async () => {
+    vi.mocked(readHandIn).mockResolvedValue({ ...work, canReview: false });
+    await show();
+    await open();
+    expect(screen.queryByRole('button', { name: C.accept })).toBeNull();
+    expect(screen.queryByLabelText(C.comment)).toBeNull();
+  });
+
+  it('shows what was reviewed when asked', async () => {
+    vi.mocked(readHandIns).mockResolvedValue(page([{ ...row, state: 'accepted' }]));
+    await show(page([]));
+    expect(screen.getByText(C.noneWaiting)).toBeTruthy();
+    await press(C.reviewed);
+    expect(readHandIns).toHaveBeenCalledWith(COURSE, { show: 'reviewed' });
+    expect(screen.getByText('Accepted')).toBeTruthy();
+  });
+
+  it('says when the list could not be read, and reads it again', async () => {
+    vi.mocked(readHandIns).mockResolvedValue(page([row]));
+    await show(null);
+    expect(screen.getByText(C.unread)).toBeTruthy();
+    await press(C.retry);
+    expect(screen.queryByText(C.unread)).toBeNull();
+    expect(screen.getByText('Ada Lindqvist')).toBeTruthy();
+  });
+});

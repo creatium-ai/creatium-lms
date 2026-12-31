@@ -6,6 +6,7 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
+import { useAddAssignment, type AddAssignment } from '../../_assignment/useAssignment';
 import { isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
@@ -71,12 +72,13 @@ interface SubmitProps {
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
+  assignment: AddAssignment;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, assignment, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -87,6 +89,8 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
+    } else if (steps.choice === 'assignment' && limit === null) {
+      assignment.submit();
     }
   };
 
@@ -103,8 +107,9 @@ export function useAdding(props: AddDialogProps) {
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const assignment = useAddAssignment({ draft, form, onSave: save });
   const limit = limitOf(draft, module);
-  const onSubmit = submitOf({ steps, form, direct, file, tool, limit });
+  const onSubmit = submitOf({ steps, form, direct, file, tool, assignment, limit });
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
@@ -113,6 +118,7 @@ export function useAdding(props: AddDialogProps) {
     file,
     form,
     tool,
+    assignment,
     picking,
     direct,
     steps,

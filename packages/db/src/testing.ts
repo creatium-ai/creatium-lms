@@ -9,8 +9,10 @@ export {
   type InModules,
 } from './__tests__/course-item-seeds.js';
 export {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   ROLEPLAY_ITEM,
+  seedHandIn,
   seedItem,
   seedModule,
   toolItem,

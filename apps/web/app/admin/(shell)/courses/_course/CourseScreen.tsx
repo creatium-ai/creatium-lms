@@ -12,6 +12,8 @@ import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
 import type { FeedbackView } from '../_feedback/load';
+import { HandInsSection } from '../_hand-ins/HandInsSection';
+import type { HandInsView } from '../_hand-ins/load';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
@@ -81,6 +83,8 @@ export interface CourseScreenProps {
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
+  /** What was handed in. Left out where the course has no assignment, or not for this person. */
+  handIns?: HandInsView;
   /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
   atLearners?: boolean;
   abilities: Abilities;
@@ -123,7 +127,7 @@ type OneCourseProps = CourseScreenProps & {
 };
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
-function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Element {
+function People({ course, learners, handIns, abilities, mark }: OneCourseProps): JSX.Element {
   return learners === null || learners.kind === 'missing' ? (
     <SectionCard title={LEARNERS_COPY.title}>
       <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
@@ -135,7 +139,9 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
       base={coursePath(course.id)}
       abilities={course.published ? { ...abilities, enrol: false } : abilities}
       enrolNow={mark === 'enrol'}
-    />
+    >
+      {handIns === undefined ? null : <HandInsSection courseId={course.id} view={handIns} />}
+    </LearnersSection>
   );
 }
 

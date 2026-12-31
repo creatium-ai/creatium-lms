@@ -28,6 +28,7 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'assignment',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -89,6 +90,20 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
     .where(sql`${t.libraryItemId} is not null`),
 ];
 
+/** `file` is for later: the form does not offer it yet. */
+const assignmentChecks = (t: Record<'kind' | 'instructions' | 'handInWays', AnyPgColumn>) => [
+  check(
+    'course_items_assignment_fits_kind',
+    sql`(${t.instructions} is not null) = (${t.kind} = 'assignment')
+      and (${t.handInWays} is not null) = (${t.kind} = 'assignment')`,
+  ),
+  check('course_items_instructions_length', sql`char_length(${t.instructions}) between 1 and 5000`),
+  check(
+    'course_items_hand_in_ways_known',
+    sql`${t.handInWays} ~ '^(text|link|file)(,(text|link|file)){0,2}$'`,
+  ),
+];
+
 /** The uploaded file an item plays. It belongs to the same organisation. */
 const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
   // Without a cascade: a file is kept while an item names it.
@@ -138,6 +153,9 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    /** Only an assignment has them: what to do, and what learners can hand in, as `text,link`. */
+    instructions: text('instructions'),
+    handInWays: text('hand_in_ways'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -165,7 +183,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -182,5 +200,6 @@ export const courseItems = pgTable(
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    ...assignmentChecks(t),
   ],
 );

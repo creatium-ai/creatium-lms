@@ -1,4 +1,5 @@
 import {
+  AssignmentInput,
   CaptionLanguage,
   Category,
   ContentUrl,
@@ -31,8 +32,9 @@ const WRAPPED_SCORM_VERSION = 2;
 const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
+const ASSIGNMENT_VERSION = 6;
 /** The newest that is read here. */
-export const NEWEST_VERSION = ORDER_VERSION;
+export const NEWEST_VERSION = ASSIGNMENT_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -106,7 +108,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, AssignmentInput],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -170,6 +172,9 @@ const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
 function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
+  }
+  if (content.kind === 'assignment') {
+    return ASSIGNMENT_VERSION;
   }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;

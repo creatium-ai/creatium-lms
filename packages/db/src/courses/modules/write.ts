@@ -30,6 +30,8 @@ const CONTENT = [
   courseItems.pageId,
   courseItems.fileId,
   courseItems.videoId,
+  courseItems.instructions,
+  courseItems.handInWays,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -87,6 +89,11 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
     });
 }
 
+const SENT_TASK = {
+  instructions: sent(courseItems.instructions),
+  handInWays: sent(courseItems.handInWays),
+};
+
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
   const rows = [...plan.items.added, ...plan.items.changed];
   if (rows.length === 0) {
@@ -121,6 +128,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         pageId: sent(courseItems.pageId),
         fileId: sent(courseItems.fileId),
         videoId: sent(courseItems.videoId),
+        ...SENT_TASK,
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },

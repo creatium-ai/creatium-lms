@@ -156,6 +156,20 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: ofAttempt,
   },
   {
+    table: schema.handIns,
+    time: schema.handIns.handedInAt,
+    file: 'learning',
+    as: 'assignment_hand_ins',
+    why: 'what they handed in for assignments, and what came back',
+    // The comment is written to them, and the LMS shows it to them. Who reviewed is left out.
+    gives: columns(
+      `id attempt_id number format body handed_in_at decision comment score reviewed_at`,
+    ),
+    leaves: columns('organisation_id reviewed_by'),
+    whose: ofAttempt,
+    large: 10,
+  },
+  {
     table: schema.ltiResults,
     time: schema.ltiResults.scoredAt,
     file: 'learning',

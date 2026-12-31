@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
+import { AssignmentDialog } from '../_assignment/AssignmentDialog';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
 import {
@@ -20,6 +21,7 @@ import {
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
+import type { ItemDialogProps } from './LessonDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
@@ -145,16 +147,21 @@ function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
   );
 }
 
+/** The dialog that has the fields of this kind of lesson. */
+function ChangeItem(props: ItemDialogProps): JSX.Element {
+  const { kind } = props.item.content;
+  if (kind === 'assignment') {
+    return <AssignmentDialog {...props} />;
+  }
+  return kind === 'lti' ? <ToolItemDialog {...props} /> : <ItemDialog {...props} />;
+}
+
 function AboutItem(props: ItemProps): JSX.Element {
   const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return item.content.kind === 'lti' ? (
-        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
-      ) : (
-        <ItemDialog {...dialog} onSave={editor.changeItem} />
-      );
+      return <ChangeItem {...dialog} onSave={editor.changeItem} />;
     case 'move':
       return (
         <MoveDialog
