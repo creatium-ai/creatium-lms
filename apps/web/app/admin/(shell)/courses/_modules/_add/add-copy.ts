@@ -5,6 +5,7 @@ const LINKED = 'Link or embed code';
 export const ADD_COPY = {
   ask: 'Add content',
   back: 'Back',
+  reviewCourse: 'Review course',
   format: 'How do you add it?',
   link: 'Link',
   embed: 'Embed code',

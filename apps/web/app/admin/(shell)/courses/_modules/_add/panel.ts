@@ -70,8 +70,12 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
   ...head(theme),
   ...sections(theme),
   ...narrow,
-  width: 'min(1080px,100%)',
-  height: 'min(540px,calc(100dvh - 64px))',
+  '&[data-size="lg"]': {
+    width: 'min(1080px,100%)',
+    [theme.breakpoints.up('sm')]: {
+      '@media (min-height: 500px)': { height: 'min(540px,calc(100dvh - 64px))' },
+    },
+  },
   '&:has([data-paste])': { height: 'min(628px,calc(100dvh - 64px))' },
   borderRadius: theme.maker.corner.container,
   [theme.breakpoints.down('sm')]: {

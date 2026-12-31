@@ -285,7 +285,11 @@ describe('the three steps of a new course', () => {
         vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
       }
       const place = { kind: 'module', id: moduleId(101) };
-      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ courseId: ID, place });
+      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+        courseId: ID,
+        place,
+        revision: 1,
+      });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
       await press(NEW_COPY.toPreview);
