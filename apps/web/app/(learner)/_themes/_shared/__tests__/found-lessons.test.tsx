@@ -46,6 +46,12 @@ const type = (value: string) =>
 const wait = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
 const group = () => screen.queryByRole('region', { name: 'In lessons' });
 const NOTHING = 'No course or lesson found.';
+const SEARCHING = 'Searching lessons…';
+const statuses = () =>
+  screen
+    .getAllByRole('status')
+    .map((node) => node.textContent)
+    .filter(Boolean);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,6 +68,34 @@ describe.each([
   ['Paper', PaperCourses],
 ])('the lessons found in %s', (_theme, Courses) => {
   const show = () => renderInTheme(<Courses first={{ items: [myCourse()], nextCursor: null }} />);
+
+  it.each([
+    ['matches', page([lesson()]), ['1 lesson found.']],
+    ['no matches', page([]), [NOTHING]],
+    ['an error', FAILED, []],
+  ] as const)(
+    'shows one search status until the first response brings %s',
+    async (_, answer, expected) => {
+      const pending = Promise.withResolvers<Answer>();
+      vi.mocked(findLessons).mockReturnValueOnce(pending.promise);
+      show();
+      const input = screen.getByRole('searchbox');
+      input.focus();
+      type('box');
+      await wait();
+      expect(findLessons).toHaveBeenCalledOnce();
+      expect(statuses()).toEqual([SEARCHING]);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(group()).toBeNull();
+
+      await act(async () => pending.resolve(answer));
+      expect(statuses()).toEqual(expected);
+      expect(screen.queryByText(SEARCHING)).toBeNull();
+      expect(screen.queryByRole('alert') !== null).toBe(!answer.ok);
+      expect(group() !== null).toBe(answer.ok && answer.data.items.length > 0);
+      expect(document.activeElement).toBe(input);
+    },
+  );
 
   it('come once the person stops typing, each a link with the words marked', async () => {
     answers(page([lesson()]));
@@ -336,6 +370,7 @@ describe('the lessons found', () => {
     await wait();
     type('boxe');
     expect(group()?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText(SEARCHING)).toBeNull();
     expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
     await wait();
