@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/test';
 import { expectNoA11yViolations } from '../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../helpers/layout';
+import { atEverySize } from '../../helpers/every-size';
 import { noMockApi } from '../../helpers/mock-api';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -21,10 +22,10 @@ async function write(page: Page, title: string): Promise<void> {
   await page.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);
 }
 
-async function send(page: Page, word = 'Send', to = 'to'): Promise<void> {
-  const action = { name: word, exact: true };
+async function send(page: Page): Promise<void> {
+  const action = { name: 'Send', exact: true };
   await page.getByRole(MAIN).getByRole(BUTTON, action).click();
-  const prompt = page.getByRole('alertdialog', { name: `${word} ${to} everyone?` });
+  const prompt = page.getByRole('alertdialog', { name: 'Send to everyone?' });
   await prompt.getByRole(BUTTON, action).click();
 }
 
@@ -77,7 +78,11 @@ test('a message for later does not reach a learner, and can be canceled', async 
   await page.getByRole('combobox', { name: 'When' }).click();
   await page.getByRole('option', { name: 'Schedule' }).click();
   await page.getByLabel('Date and time').fill(await localIn(page, 7));
-  await send(page, 'Schedule', 'for');
+  await page.getByRole(MAIN).getByRole(BUTTON, { name: 'Schedule', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
+    /^Schedule for everyone: \w+day, \w+ \d+ at 10:00\sAM \(.+\)\?$/,
+  );
+  await page.getByRole('alertdialog').getByRole(BUTTON, { name: 'Schedule' }).click();
   await expect(page.getByText('Notification scheduled.')).toBeVisible();
 
   await signInAs('learner');
@@ -94,4 +99,27 @@ test('a message for later does not reach a learner, and can be canceled', async 
   await prompt.getByRole(BUTTON, action).click();
   await expect(page.getByText('Notification canceled.')).toBeVisible();
   await expect(page.getByText('No notifications yet')).toBeVisible();
+});
+
+test('says before sending that the linked course is a draft and who is not on it', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(120_000);
+  await signInAs(ADMIN);
+  await page.goto(PLACE);
+  await write(page, TITLE);
+  await page.getByRole(BUTTON, { name: 'Link a course' }).click();
+  await page.getByRole(BUTTON, { name: /^Linked course/ }).click();
+  await page.getByRole('option', { name: /Renewal call practice/ }).click();
+  await page.getByRole(MAIN).getByRole(BUTTON, { name: 'Send', exact: true }).click();
+  const prompt = page.getByRole('alertdialog', { name: 'Send to everyone?' });
+  await atEverySize(page, async () => {
+    await expect(prompt.getByText('The linked course is a draft.')).toBeVisible();
+    await expect(prompt.getByText('Not on the linked course: 3 of 4 people.')).toBeVisible();
+  });
+  await prompt.getByRole(BUTTON, { name: 'Send' }).click();
+  await expect(page.getByText('Notification sent.')).toBeVisible();
 });
