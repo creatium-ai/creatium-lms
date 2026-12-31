@@ -25,12 +25,15 @@ test('an author hides a lesson, sees the course without it, and shows it again',
   const asLearner = async () => {
     await page.goto(`/courses/${ID}/preview`);
     const basics = learner.button(new RegExp(DIVIDED.basics));
-    if ((await basics.count()) > 0 && (await basics.getAttribute('aria-expanded')) === 'false') {
-      await basics.click();
-    }
-    await expect(
-      learner.main.getByText(DIVIDED.welcome).filter({ visible: true }).first(),
-    ).toBeVisible();
+    await basics.waitFor();
+    // It starts closed on a phone, and a press before the page is ready does nothing.
+    await expect(async () => {
+      if ((await basics.getAttribute('aria-expanded')) === 'false') {
+        await basics.click();
+      }
+      const welcome = learner.main.getByText(DIVIDED.welcome).filter({ visible: true });
+      await expect(welcome.first()).toBeVisible({ timeout: 1_000 });
+    }).toPass();
   };
   await signInAs('author');
 
@@ -54,6 +57,8 @@ test('an author hides a lesson, sees the course without it, and shows it again',
     await expect(row.getByText('Hidden', { exact: true })).toHaveCount(0);
     await save();
     await asLearner();
-    await expect(learner.main.getByText(DIVIDED.tour).first()).toBeVisible();
+    await expect(
+      learner.main.getByText(DIVIDED.tour).filter({ visible: true }).first(),
+    ).toBeVisible();
   });
 });
