@@ -4,7 +4,7 @@ import type { ComponentType, JSX } from 'react';
 import { isKnownEmpty } from '../../known-empty';
 import { useHasOpenCoach } from '../../_shared/CoachTalk';
 import type { LoadingProps, LoadingScreen } from '../../types';
-import { AnalyticsLoading, LoadingPage, NoticeLoading } from '../parts';
+import { AnalyticsLoading, LoadingPage, NoticeLoading, NotificationsLoading } from '../parts';
 import { CourseLoading } from './CourseLoading';
 import { CoursesLoading } from './CoursesLoading';
 import { HomeLoading } from './HomeLoading';
@@ -20,6 +20,7 @@ const SCREENS: Readonly<Record<LoadingScreen, ComponentType<Omit<LoadingProps, '
   upskill: UpskillLoading,
   analytics: AnalyticsLoading,
   settings: SettingsLoading,
+  notifications: NotificationsLoading,
   notice: NoticeLoading,
 };
 

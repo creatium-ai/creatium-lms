@@ -18,7 +18,7 @@ import CoachPage from '../coach/page';
 import CoursePage, { generateMetadata } from '../courses/[courseId]/(course)/page';
 import CoursesPage from '../courses/(list)/page';
 import LearnerLayout from '../layout';
-import HomePage from '../learner/page';
+import HomePage from '../learner/(home)/page';
 import PlayPage from '../play/page';
 import SettingsPage from '../settings/page';
 import UpskillPage, { generateMetadata as upskillTitle } from '../skills/[skillId]/page';
@@ -356,7 +356,7 @@ it('shows the name of the install, in the page and in the browser tab', async ()
   await open('/learner', await HomePage({}));
   expect(screen.getByRole('link', { name: 'Example Academy' })).toBeTruthy();
   expect(screen.getByRole('contentinfo').textContent).toContain('Example Academy');
-  const home = await import('../learner/page');
+  const home = await import('../learner/(home)/page');
   expect(await home.generateMetadata({})).toEqual({ title: 'Home · Example Academy' });
 });
 

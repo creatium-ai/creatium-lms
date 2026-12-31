@@ -789,8 +789,15 @@
     {
       "idx": 114,
       "version": "7",
-      "when": 1798685512459,
-      "tag": "0114_course_certificates",
+      "when": 1798651320963,
+      "tag": "0114_removed_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798700038654,
+      "tag": "0115_course_certificates",
       "breakpoints": true
     }
   ]

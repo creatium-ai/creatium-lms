@@ -67,6 +67,30 @@ function holdAfter(count: number) {
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 const valuesOf = ({ calls }: Sent) => calls.map((call) => call.value);
 
+describe('once the server counts the course as done', () => {
+  const saved = (applied: number, completed: boolean, finished = false): Answer => ({
+    status: 200,
+    ...{ applied, completed, finished },
+  });
+
+  it('says so with that save, and not again', async () => {
+    const p = player([saved(1, false), saved(2, true), saved(3, true), saved(3, true, true)]);
+    for (const value of ['a', 'b', 'c']) {
+      p.add(value);
+      p.sender.commit(false);
+      await settled();
+    }
+    p.sender.commit(true);
+    await settled();
+    expect(p.events).toEqual([
+      { event: 'saved' },
+      { event: 'saved', completed: true },
+      { event: 'saved' },
+      { event: 'finished' },
+    ]);
+  });
+});
+
 describe('when the connection comes back', () => {
   it('wakes a failed send once, and starts with the short waits again', async () => {
     const timer = Promise.withResolvers<void>();

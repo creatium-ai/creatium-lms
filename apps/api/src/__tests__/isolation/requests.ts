@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, type Things } from './things.js';
+import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -360,6 +360,10 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
+  'POST /courses/:courseId/removed-items/:itemId/restore': at(
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
+  ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
     at(() => '/deleted-courses?search=course'),

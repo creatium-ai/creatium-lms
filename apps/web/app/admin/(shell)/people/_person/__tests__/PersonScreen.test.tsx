@@ -129,6 +129,8 @@ describe('one person', () => {
     courses().getByRole('button', { name: 'Try again' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(router.refresh).toHaveBeenCalledTimes(1);
+    const outcome = await courses().findByText('That did not work. You can try again.');
+    expect(getComputedStyle(outcome).textAlign).toBe('start');
 
     rerender(<PersonScreen {...props} courses={{ kind: 'given', courses: [], more: false }} />);
     expect(courses().getByText('No courses yet.')).toBeTruthy();
