@@ -1088,6 +1088,39 @@ describe('two tabs and leaving', () => {
     expect(screen.getByRole('button', { name: 'Resume video' })).toBeTruthy();
   });
 
+  it.each([
+    [
+      'access expired',
+      { ok: true as const, data: { ...myCourse(), ended: true, available: false } },
+      'This course has closed for you',
+    ],
+    [
+      'enrollment was removed',
+      refused('not_enrolled', 403),
+      'You are no longer enrolled in this course',
+    ],
+  ])('refreshes pages kept for Back only after leaving when %s', async (_case, answer, title) => {
+    const view = show();
+    await begin();
+    await play(2);
+    fireEvent.pause(video());
+    await pass(0);
+    expect(sendProgress).toHaveBeenCalledOnce();
+    navigation.refresh.mockClear();
+    vi.mocked(readCourse).mockResolvedValueOnce(answer);
+
+    await returnToVideo();
+
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    expect(document.querySelector('video')).toBeNull();
+    expect(sendProgress).toHaveBeenCalledOnce();
+    expect(navigation.refresh).not.toHaveBeenCalled();
+
+    view.unmount();
+
+    expect(navigation.refresh).toHaveBeenCalledOnce();
+  });
+
   it('saves the last stretch on leaving the page, then asks for fresh pages once', async () => {
     const view = show();
     await begin();
