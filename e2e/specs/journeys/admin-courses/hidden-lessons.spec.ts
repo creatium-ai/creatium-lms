@@ -28,7 +28,9 @@ test('an author hides a lesson, sees the course without it, and shows it again',
     if ((await basics.count()) > 0 && (await basics.getAttribute('aria-expanded')) === 'false') {
       await basics.click();
     }
-    await expect(learner.main.getByText(DIVIDED.welcome).first()).toBeVisible();
+    await expect(
+      learner.main.getByText(DIVIDED.welcome).filter({ visible: true }).first(),
+    ).toBeVisible();
   };
   await signInAs('author');
 
