@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { isPackageKind, type PackageKind } from '../courses/copy/contents.js';
 import { placeLessons } from '../courses/modules/lessons.js';
 import { holdForItems } from '../courses/modules/publish.js';
+import { canComeBack } from '../courses/modules/removed.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { copyPackageFiles } from '../courses/package-files.js';
 import { currentPackage } from '../courses/scorm/order.js';
@@ -87,7 +88,7 @@ async function alreadyHasOrder(
       and(
         eq(courseItems.courseId, courseId),
         inArray(scormPackages.storagePrefix, [...new Set(prefixes)]),
-        isNull(courseItems.removedAt),
+        or(isNull(courseItems.removedAt), canComeBack),
       ),
     )
     .limit(1);

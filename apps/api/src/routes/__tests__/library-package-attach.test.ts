@@ -5,6 +5,7 @@ import {
   ErrorBody,
   ItemLaunchResponse,
   MAX_MODULE_ITEMS,
+  RemovedItemList,
   RestorableCourseList,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -474,23 +475,69 @@ it.each(['scorm', 'cmi5'] as const)(
   },
 );
 
-it('can reattach an ordered package after its previous lessons have been removed', async () => {
-  const { db, org } = fixture;
+async function removeOrderedPackage() {
+  const { org, author } = fixture;
   const source = await seedPackage(org, 'scorm', true);
   const destination = await target(org);
   const attach = await sender(org);
   const body = bodyFor(source.libraryItemId);
   const first = await attach(destination, body);
   expect(first.status).toBe(200);
-  const { revision } = CourseModules.parse(first.body);
-  await db
-    .update(schema.courseItems)
-    .set({ moduleId: null, removedAt: new Date() })
-    .where(eq(schema.courseItems.courseId, destination.courseId));
-  const next = await attach(destination, { ...body, revision });
-  expect(next.status).toBe(200);
-  const saved = CourseModules.parse(next.body);
-  expect(saved.revision).toBe(revision + 1);
+  const modulesPath = `/courses/${destination.courseId}/modules`;
+  const { revision, modules } = CourseModules.parse(first.body);
+  const [, dependent] = modules[0].items;
+  const clear = async (revision: number) => {
+    const response = await author.call('put', modulesPath, {
+      revision,
+      modules: [{ id: destination.moduleId, title: 'Package module', items: [] }],
+    });
+    expect(response.status).toBe(200);
+    return CourseModules.parse(response.body).revision;
+  };
+  const cleared = await clear(revision);
+  return { destination, attach, body, clear, cleared, dependent };
+}
+
+it('reserves a removed ordered package until its original lessons can no longer be restored', async () => {
+  const { db, author } = fixture;
+  const { destination, attach, body, clear, cleared, dependent } = await removeOrderedPackage();
+  const { courseId } = destination;
+  const removedPath = `/courses/${courseId}/removed-items`;
+  const ours = eq(schema.courseItems.courseId, courseId);
+  const age = (hours: number) =>
+    db
+      .update(schema.courseItems)
+      .set({ removedAt: sql`now() - make_interval(hours => ${hours})` })
+      .where(ours);
+  await age(719);
+  const removed = RemovedItemList.parse((await author.call('get', removedPath)).body);
+  const old = removed.items.find(({ id }) => id === dependent.id);
+  if (!old) {
+    throw new Error('The original dependent was not available to restore');
+  }
+  const restorePath = `${removedPath}/${old.id}/restore?removal=${encodeURIComponent(old.removal)}`;
+  const refused = await attach(destination, { ...body, revision: cleared });
+  expect(refused.status).toBe(422);
+  expect(ErrorBody.parse(refused.body).error).toMatchObject({
+    code: 'package_refused',
+    details: [{ path: 'ordered_package_already_in_course' }],
+  });
+  expect(await db.$count(schema.courseItems, ours)).toBe(titles.length);
+
+  const restored = await author.call('post', restorePath);
+  expect(restored.status).toBe(200);
+  const current = CourseModules.parse(restored.body);
+  expect(current.revision).toBe(cleared + 1);
+  expect(current.modules[0].items.map(({ id }) => id)).toEqual([dependent.id]);
+
+  const removedAgain = await clear(current.revision);
+  await age(721);
+  expect(RemovedItemList.parse((await author.call('get', removedPath)).body).items).toEqual([]);
+  expect((await author.call('post', restorePath)).status).toBe(404);
+  const reattached = await attach(destination, { ...body, revision: removedAgain });
+  expect(reattached.status).toBe(200);
+  const saved = CourseModules.parse(reattached.body);
+  expect(saved.revision).toBe(removedAgain + 1);
   expect(saved.modules[0].items.map(({ title }) => title)).toEqual(titles);
 });
 
