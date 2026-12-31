@@ -41,6 +41,34 @@ interface RoleFilter {
   noRole?: boolean;
 }
 
+function withAdminGrantReview(person: Person): Person {
+  const manual = (role: string) =>
+    person.roles.find((held) => held.role === role)?.manualGrant ?? null;
+  const admins: readonly string[] = ADMIN_ROLES;
+  return {
+    ...person,
+    adminGrantReview: { admin: manual('admin'), itAdmin: manual('it_admin') },
+    roles: person.roles.map((held) =>
+      admins.includes(held.role) ? { role: held.role, sources: held.sources } : held,
+    ),
+  };
+}
+
+async function personDetail(
+  db: Database,
+  reader: Parameters<typeof onePerson>[1],
+  id: string,
+  wantsReview: boolean,
+): Promise<Person> {
+  const review = wantsReview && reader.principal.permissions.includes('roles.manage');
+  const person = await findPerson(db, reader.scope, id, review ? [] : undefined);
+  if (!person) {
+    throw new ApiError('not_found', NO_SUCH_PERSON);
+  }
+  const shown = await onePerson(db, reader, person);
+  return review ? withAdminGrantReview(shown) : shown;
+}
+
 // Three values of the filter are not a role anyone holds.
 function roleFilter(role: PeopleQuery['role']): RoleFilter {
   if (role === NO_ROLE) {
@@ -104,14 +132,8 @@ function registerPersonReading(api: Api, db: () => Database): void {
     query: PersonReadQuery,
     response: Person,
     mcp: personTool,
-    handler: async ({ principal, scope, params, query }) => {
-      const review = query.roleReview === 'true' && principal.permissions.includes('roles.manage');
-      const person = await findPerson(db(), scope, params.id, review ? ADMIN_ROLES : undefined);
-      if (!person) {
-        throw new ApiError('not_found', NO_SUCH_PERSON);
-      }
-      return onePerson(db(), { principal, scope }, person);
-    },
+    handler: ({ principal, scope, params, query }) =>
+      personDetail(db(), { principal, scope }, params.id, query.roleReview === 'true'),
   });
 }
 

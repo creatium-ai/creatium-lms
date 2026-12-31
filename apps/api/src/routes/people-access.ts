@@ -4,6 +4,7 @@ import {
   PersonRoleGiven,
   PersonRoleParams,
   RemovePersonRoleQuery,
+  RemoveAdminGrantsBody,
   PersonUnitRoleList,
 } from '@open-lms/contracts';
 import {
@@ -12,6 +13,7 @@ import {
   listUnitRolesOf,
   reactivatePerson,
   removeRole,
+  removeReviewedRoles,
   signInIdOf,
   type Database,
 } from '@open-lms/db';
@@ -114,8 +116,32 @@ function registerUnitRoles(api: Api, db: () => Database): void {
   });
 }
 
+function registerAdminGrantRemoval(api: Api, db: () => Database): void {
+  const policy = peoplePolicy(MANAGE_ROLES);
+  api.route({
+    method: 'post',
+    path: '/people/:id/roles/remove-admin',
+    access: MANAGE_ROLES,
+    params: PersonParams,
+    body: RemoveAdminGrantsBody,
+    response: Person,
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, params, body }) => {
+      const { admin, itAdmin } = body.adminGrantReview;
+      const actor = actorOf(principal, requestId);
+      const outcome = await removeReviewedRoles(db(), actor, policy, params.id, {
+        admin,
+        it_admin: itAdmin,
+      });
+      const person = await shownPerson(db(), principal.organisationId, outcome);
+      return { ...person, adminGrantReview: { admin: null, itAdmin: null } };
+    },
+  });
+}
+
 export function registerPeopleAccessRoutes(api: Api, db: () => Database, setup: CodeSetup): void {
   registerStatus(api, db);
   registerRoles(api, db, setup);
+  registerAdminGrantRemoval(api, db);
   registerUnitRoles(api, db);
 }
