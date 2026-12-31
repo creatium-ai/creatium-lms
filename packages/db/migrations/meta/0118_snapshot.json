@@ -1,5 +1,5 @@
 {
-  "id": "62612f43-7700-4d14-b10c-5f1cc9cdb2c0",
+  "id": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "prevId": "dd8af461-a3c9-40ad-a4ea-689a072646a1",
   "version": "7",
   "dialect": "postgresql",
@@ -5218,6 +5218,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "optional": {
+          "name": "optional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "kind": {
           "name": "kind",
@@ -13428,91 +13435,6 @@
           "value": "\"connector_sign_ins\".\"state_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.ended_connector_keys": {
-      "name": "ended_connector_keys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_key": {
-          "name": "sealed_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ready_made_client_id": {
-          "name": "ready_made_client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "next_try_at": {
-          "name": "next_try_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ended_connector_keys_user_fk": {
-          "name": "ended_connector_keys_user_fk",
-          "tableFrom": "ended_connector_keys",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ai_provider_keys": {

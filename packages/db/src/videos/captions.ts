@@ -3,6 +3,7 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdCompanyStorage } from '../company-storage.js';
 import { isDeleted, notDeleted } from '../courses/not-deleted.js';
+import { opensLater } from '../courses/items/in-order.js';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -172,14 +173,28 @@ export async function captionsFor(
   db: Database,
   { organisationId, userId, videoId, language }: CaptionsRequest,
 ): Promise<string | undefined> {
-  const [found] = await rowsOf<{ vtt: string }>(
-    db,
-    sql`select t.vtt
-        from video_captions t, enrolments e, courses c, users u, videos v
-        where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
-          and t.language = ${language} and v.id = t.video_id
-          and e.user_id = ${userId} and e.organisation_id = ${organisationId} and ${WATCHABLE}
-        limit 1`,
+  type Place = { courseId: string; itemId: string | null };
+  return db.transaction(
+    async (tx) => {
+      const [found] = await rowsOf<{ vtt: string; places: Place[] }>(
+        tx,
+        sql`select t.vtt, json_agg(w order by w."itemId" nulls first) as places
+          from video_captions t, enrolments e, users u, videos v, lateral (${WATCHABLE}) w
+          where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
+            and t.language = ${language} and v.id = t.video_id
+            and e.user_id = ${userId} and e.organisation_id = ${organisationId}
+          group by t.video_id, t.language`,
+      );
+      for (const { courseId, itemId } of found?.places ?? []) {
+        if (
+          !itemId ||
+          !(await opensLater(tx, { organisationId, userId, courseId, itemId }, true))
+        ) {
+          return found.vtt;
+        }
+      }
+      return undefined;
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-  return found?.vtt;
 }

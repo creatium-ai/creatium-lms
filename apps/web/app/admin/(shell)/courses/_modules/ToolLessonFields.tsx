@@ -22,6 +22,8 @@ export interface ToolLessonFieldsProps {
   isStarted?: boolean;
   /** Which module it goes to, where that can be chosen. */
   into?: ReactNode;
+  /** It is no part of a course there, so it cannot be optional. */
+  inLibrary?: boolean;
 }
 
 /** Why the tool of a lesson cannot be changed now. Undefined when it can. */
@@ -31,6 +33,14 @@ function whyFixed(isOff: boolean, isStarted = false): string | undefined {
   }
   return isStarted ? C.kindFixed : undefined;
 }
+
+const Optional = ({ values, set }: ToolLesson) => (
+  <Switch
+    label="Optional"
+    checked={values.optional ?? false}
+    onChange={(optional) => set({ optional })}
+  />
+);
 
 const NameField = ({ values, set, errors }: ToolLesson): JSX.Element => (
   <TextField
@@ -66,13 +76,13 @@ function Assessment({ lesson, disabled }: { lesson: ToolLesson; disabled: boolea
 }
 
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
-export function ToolLessonFields({ lesson, isStarted, into }: ToolLessonFieldsProps): JSX.Element {
+export function ToolLessonFields({ lesson, into, ...where }: ToolLessonFieldsProps): JSX.Element {
   const { view, values, errors, set } = lesson;
   if (view?.kind !== 'list') {
     return <NoTools view={view} onRetry={lesson.retry} />;
   }
   const isOff = view.isOff === true;
-  const fixed = whyFixed(isOff, isStarted);
+  const fixed = whyFixed(isOff, where.isStarted);
   return (
     <S.Steps>
       <ToolField
@@ -95,10 +105,13 @@ export function ToolLessonFields({ lesson, isStarted, into }: ToolLessonFieldsPr
         {into}
       </S.Two>
       <LinkField {...{ values, set, errors, isOff }} />
+      {where.inLibrary ? null : <Optional {...lesson} />}
       <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
-        <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+        {!values.optional && (
+          <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+        )}
       </div>
     </S.Steps>
   );

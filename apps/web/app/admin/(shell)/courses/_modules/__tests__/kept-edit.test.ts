@@ -50,7 +50,9 @@ describe('the unsaved changes this tab keeps', () => {
   it('keeps which package a lesson showed, so an upload can still say it', () => {
     const id = '77777777-7777-4777-8777-777777777701';
     const shown = { id, title: 'Height', createdAt: '2026-12-22T10:00:00.000Z' };
-    const items = [anItem(1, 'Lab', { content: { kind: 'scorm' }, package: shown })];
+    const items = [
+      anItem(1, 'Lab', { optional: true, content: { kind: 'scorm' }, package: shown }),
+    ];
     const edit = editOf(theModules({ modules: [{ id: moduleId(1), title: 'One', items }] }));
     keepEdit(ADMIN, course(1), edit);
     expect(readKeptEdit(ADMIN, course(1))).toEqual(edit);

@@ -1,5 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { visibleModules } from '../_course/outline-model';
+import { visibleModules, waitsForOf } from '../_course/outline-model';
 import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
@@ -34,6 +34,7 @@ const toItem = (
 ): CourseItem => ({
   id: item.id,
   title: item.title,
+  ...(item.optional && { optional: true }),
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
@@ -44,6 +45,7 @@ const toItem = (
   ...(item.opensAfter &&
     !ended && {
       opensAfter: item.opensAfter.title,
+      waitsFor: waitsForOf(item),
       ...(item.opensAfter.condition && {
         condition:
           item.opensAfter.alternatives?.length === 0

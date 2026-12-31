@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type LogEntry } from '../../http/request-context.js';
 import { ensureBucket, prepareBucket } from '../bucket.js';
 
@@ -66,5 +66,15 @@ describe('waiting for the bucket', () => {
     const store = failing(9);
     await prepareBucket(store.ensure, () => undefined, { tries: 2, everyMs: 1 });
     expect(store.calls()).toBe(2);
+  });
+
+  it('stops waiting as soon as the API is told to stop', async () => {
+    const store = failing(9);
+    const stopping = new AbortController();
+    const waited = prepareBucket(store.ensure, () => undefined, { signal: stopping.signal });
+    await vi.waitFor(() => expect(store.calls()).toBe(1));
+    stopping.abort();
+    await waited;
+    expect(store.calls()).toBe(1);
   });
 });

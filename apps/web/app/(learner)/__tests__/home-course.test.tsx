@@ -103,7 +103,7 @@ it('goes on with the lesson added to a finished course', async () => {
   hasCourses([named('grown', 'Grown', { ...finished, itemCounts: { total: 3, completed: 2 } })]);
   vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline(finished) });
   await open();
-  expect(active().getByText('1 new lesson')).toBeTruthy();
+  expect(active().getByText('1 required lesson left')).toBeTruthy();
   const next = active().getByRole('link', { name: 'Continue Grown' });
   expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
 });

@@ -6,7 +6,7 @@ import { jobSchedule } from '../../jobs/track.js';
 const EVERY_MS = 15 * 60 * 1000;
 
 /** A closed tab need not get a chance to tell the server about Cancel. */
-export function startPreviewSweep(db: Database, log: Log): void {
+export function startPreviewSweep(db: Database, log: Log): () => void {
   const work = async () => {
     try {
       await sweepCoursePreviews(db);
@@ -15,5 +15,5 @@ export function startPreviewSweep(db: Database, log: Log): void {
       return { succeeded: 0, failed: 1 };
     }
   };
-  jobSchedule({ db, name: 'course-previews', log, work, everyMs: EVERY_MS });
+  return jobSchedule({ db, name: 'course-previews', log, work, everyMs: EVERY_MS });
 }
