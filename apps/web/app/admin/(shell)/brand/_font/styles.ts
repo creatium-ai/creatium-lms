@@ -48,6 +48,8 @@ export const Sample = styled('div')(({ theme }) => ({
   '& > span': {
     ...theme.typography.display,
     fontFamily: 'inherit',
+    flex: 'none',
+    whiteSpace: 'nowrap',
     paddingRight: theme.maker.space.lg,
     borderRight: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
   },

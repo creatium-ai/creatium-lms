@@ -6,6 +6,7 @@ import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
+import type { CourseOffer, Enroll } from '../_courses/offers';
 
 export type Section = 'home' | 'courses' | 'progress' | 'settings';
 
@@ -62,6 +63,9 @@ export interface CoursesProps {
   asked?: string | null;
   /** That course, when `first` does not hold it. */
   askedCourse?: MyCourse | null;
+  /** The courses the person can enroll in on their own. */
+  offers?: readonly CourseOffer[];
+  enroll?: Enroll;
 }
 
 /** The shapes a page can have while it loads. Pages with the same layout share one. */

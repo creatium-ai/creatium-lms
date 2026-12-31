@@ -87,10 +87,14 @@ it('distinguishes an empty saved group from a missing one', async () => {
   await t.db
     .insert(schema.notificationGroupMembers)
     .values({ organisationId, userId, groupId: group.id });
-  const send = (id: string) => call(post, root, { ...draft, audience: { kind: 'group', id } });
+  const send = (id: string, name?: string) =>
+    call(post, root, { ...draft, audience: { kind: 'group', id, name } });
   const answer = await send(group.id);
   expect(answer.status).toBe(404);
   expect(answer.body).toMatchObject({ error: { details: [{ path: 'body.audience.members' }] } });
+  const renamed = await send(group.id, 'Early');
+  expect(renamed.status).toBe(404);
+  expect(renamed.body).toMatchObject({ error: { details: [{ path: 'body.audience.name' }] } });
   expect((await send(crypto.randomUUID())).body).not.toHaveProperty('error.details');
 });
 

@@ -3,7 +3,7 @@
 import { Button, Checkbox } from '@open-lms/maker-ui';
 import { versionOf } from '../../../../_brand/font-files';
 import { useId, useState } from 'react';
-import { FieldRow } from '../_screen/FieldRow';
+import { FieldRow, PlainRow } from '../_screen/FieldRow';
 import { NotLiveYet } from '../_screen/LiveState';
 import { FontPreview, Picker, Sample } from './FontPreview';
 import type { FontDraft } from './use-font-draft';
@@ -93,18 +93,8 @@ interface Props {
 
 export function CompanyFontCard({ draft, busy, preview }: Props) {
   const scope = draft?.scope;
-  const [open, setOpen] = useState(false);
   if (!draft || !scope) {
-    return preview ? (
-      <FontPreview />
-    ) : (
-      <>
-        <FieldRow title="Font" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Inter
-        </FieldRow>
-        {open && <Sample fonts={{}} />}
-      </>
-    );
+    return preview ? <FontPreview /> : <PlainRow title="Font">Inter</PlainRow>;
   }
   return <CompanyEditor draft={draft} scope={scope} pending={!!busy || scope.busy} />;
 }

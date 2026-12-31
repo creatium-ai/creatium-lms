@@ -42,6 +42,8 @@ Open the course and choose one of these.
 
 To use LDAP or Active Directory, [link the directory group](ldap.md#give-courses-to-a-directory-group) and assign the course to the linked LMS group.
 
+Open **Details**, turn on **Let people enroll themselves**, and choose **Save changes**. Once you publish the course, only people who have never been enrolled in it can join from **Courses**. People you removed or whose access ended cannot rejoin on their own.
+
 ## Change a published course
 
 Learners get a change as soon as you save it. What they have done is kept. A video needs its length before the course can be published.

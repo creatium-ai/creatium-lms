@@ -810,8 +810,15 @@
     {
       "idx": 117,
       "version": "7",
-      "when": 1798726118602,
-      "tag": "0117_directory_group_path",
+      "when": 1798726192952,
+      "tag": "0117_course_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798744825568,
+      "tag": "0118_directory_group_path",
       "breakpoints": true
     }
   ]
