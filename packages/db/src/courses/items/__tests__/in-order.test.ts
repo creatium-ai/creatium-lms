@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScormOrder } from '../../scorm/order.js';
+import type { OrderedLesson, ScormOrder } from '../../scorm/order.js';
 import { waitingIn, opensAfterIn, type LessonInOrder } from '../in-order.js';
 
 /** One letter a lesson: `d` done, `s` started, `.` not touched. Each is called by its number. */
@@ -50,14 +50,18 @@ describe('lessons that open in order', () => {
 
 describe('package conditions in a learner outline', () => {
   const choices = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+  const member = (id: string, identifier: string, rule?: ScormOrder['rule']): OrderedLesson => ({
+    id,
+    title: identifier,
+    state: 'not_started',
+    status: null,
+    upload: 'here',
+    order: { identifier, rule },
+  });
   function answer(rule: ScormOrder['rule'], status: string | null = null) {
     const items = ['A', 'B', 'C', 'D'].map((id) => ({
-      id,
-      title: id,
-      state: 'not_started' as const,
-      upload: 'here',
+      ...member(id, id, id === 'D' ? rule : undefined),
       status: id === 'A' ? status : null,
-      order: { identifier: id, ...(id === 'D' && { rule }) },
     }));
     return waitingIn(items, false).get('D');
   }
@@ -80,6 +84,30 @@ describe('package conditions in a learner outline', () => {
     expect(answer({ id: 'A', status: 'passed' }, 'completed')?.condition).toBe('you pass "A"');
     expect(answer({ not: { id: 'A' } }, 'passed')?.condition).toBe('You already completed "A"');
     expect(answer({ not: { id: 'A' } }, 'failed')).toBeUndefined();
+  });
+  it.each([
+    ['not_started', ['b1', 'b2']],
+    ['in_progress', ['b1']],
+    ['completed', ['b1']],
+  ] as const)('evaluates both dependent records when the later one is %s', (state, blocked) => {
+    const a = member('a', 'A');
+    const first = member('b1', 'B', { id: 'A' });
+    const second = { ...member('b2', 'B', { id: 'A' }), state };
+    const records = [a, first, second];
+    const waiting = waitingIn(records, false);
+    expect([...waiting.keys()]).toEqual(blocked);
+    for (const id of blocked) {
+      expect(waiting.get(id)).toMatchObject({ id: 'a', alternatives: ['a'] });
+    }
+    expect(waitingIn([{ ...a, state: 'completed' }, first, second], false).size).toBe(0);
+  });
+
+  it('keeps the last matching member for prerequisite lookup', () => {
+    const a = { ...member('a1', 'A'), state: 'completed' } as const;
+    const last = member('a2', 'A');
+    const b = member('b', 'B', { id: 'A' });
+    expect(waitingIn([a, last, b], false).get('b')).toMatchObject({ id: 'a2' });
+    expect(waitingIn([last, a, b], false).has('b')).toBe(false);
   });
 });
 
