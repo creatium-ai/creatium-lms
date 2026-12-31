@@ -1,9 +1,10 @@
 import { JOB_LABELS, type BackgroundJob } from '@open-lms/contracts';
-import { cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { request, resetRequest } from '../../../../../../test/next-headers';
+import { navigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { loadMe } from '../../../../../_api/me';
 import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
@@ -88,7 +89,7 @@ it('puts failures and stops first and only offers eligible retries', async () =>
     'Old emailsStopped, started 5 minutes agoTry again',
     'Course emailsFailed 5 minutes ago (2 failures)Try again',
     'Old videosFailed 5 minutes ago (2 failures)',
-    'Old lesson pagesWorked 5 minutes ago',
+    'Deleted course and lesson cleanupWorked 5 minutes ago',
     'Learner notificationsRunning for 5 minutes',
     'Old course filesNever ran',
   ]);
@@ -97,6 +98,18 @@ it('puts failures and stops first and only offers eligible retries', async () =>
 });
 
 const blocked = { ...job('company-import', failed), importBlocked: true as const, canRetry: false };
+
+it('asks for the newest results every minute', async () => {
+  vi.useFakeTimers();
+  try {
+    await open(job('notifications', 'running'));
+    expect(navigation.refresh).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it('shows that a worker is off after the last result', async () => {
   await open({ ...failedMail, canRetry: false, turnedOff: true });

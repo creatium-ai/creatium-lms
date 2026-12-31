@@ -12,7 +12,7 @@ export const JOB_LABELS = {
   'package-files': 'Old course files',
   'old-mail': 'Old emails',
   notifications: 'Learner notifications',
-  'lesson-pages': 'Old lesson pages',
+  'lesson-pages': 'Deleted course and lesson cleanup',
 } as const;
 
 export const JobKey = z.enum(Object.keys(JOB_LABELS) as (keyof typeof JOB_LABELS)[]);

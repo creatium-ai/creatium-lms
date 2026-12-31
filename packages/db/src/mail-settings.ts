@@ -22,9 +22,13 @@ export async function findMailSettings(db: Database): Promise<MailSettingsRow | 
 }
 
 export async function mayChangeInstall(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
+  // The admin first, as in a company move: it holds its admin and then adds the company.
+  if (!(await openScene(tx, actor, policy))) {
+    return false;
+  }
   // Prevent a second organisation arriving between the count and the change.
   await tx.execute(sql`lock table organisations in share mode`);
-  return (await singleOrganisation(tx)) && (await openScene(tx, actor, policy));
+  return singleOrganisation(tx);
 }
 
 /** When the settings the admin saw were saved; null for none. Left out, nothing is compared. */

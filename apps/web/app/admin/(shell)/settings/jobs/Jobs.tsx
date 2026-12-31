@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
 import { askAgain } from './actions';
@@ -103,12 +104,16 @@ export function JobsUnavailable() {
 }
 
 export function Jobs({ items }: { items: BackgroundJob[] }) {
+  const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const timer = setInterval(() => {
+      setNow(new Date());
+      router.refresh();
+    }, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [router]);
   const sorted = items.toSorted((a, b) => Number(problem(b)) - Number(problem(a)));
   const healthy = !items.some(problem) && items.some(({ outcome }) => outcome !== 'never');
   return (
