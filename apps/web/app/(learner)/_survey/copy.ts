@@ -17,7 +17,7 @@ export type Trouble = 'nothing' | 'changed' | 'failed';
 
 export const TROUBLE: Readonly<Record<Trouble, string>> = {
   nothing: 'Answer a question first, or skip.',
-  changed: 'The questions just changed, so nothing was sent. Check your answers, then send again.',
+  changed: 'The feedback form changed, so nothing was sent. Review it before sending again.',
   failed: 'Not sent. Try again.',
 };
 

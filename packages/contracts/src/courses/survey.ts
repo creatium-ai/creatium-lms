@@ -119,9 +119,17 @@ export type SurveyText = z.infer<typeof SurveyText>;
 export const SurveyTexts = pageOf(SurveyText);
 export type SurveyTexts = z.infer<typeof SurveyTexts>;
 
+const SurveyReview = z.string().regex(/^[0-9a-f]{64}$/);
+
 /** What a learner is asked after finishing. Null while there is nothing to ask. */
 export const MySurvey = z.object({
-  survey: z.object({ withNames: z.boolean(), questions: z.array(SurveyQuestion) }).nullable(),
+  survey: z
+    .object({
+      withNames: z.boolean(),
+      questions: z.array(SurveyQuestion),
+      review: SurveyReview.optional(),
+    })
+    .nullable(),
 });
 export type MySurvey = z.infer<typeof MySurvey>;
 
@@ -139,6 +147,8 @@ export type SurveyAnswer = z.infer<typeof SurveyAnswer>;
 export const AnswerSurveyBody = z.strictObject({
   /** What the learner was told. When it is no longer so, nothing is kept. */
   withNames: z.boolean(),
+  /** Identifies the wording and choices the learner was shown. */
+  review: SurveyReview.optional(),
   answers: z
     .array(SurveyAnswer)
     .min(1)

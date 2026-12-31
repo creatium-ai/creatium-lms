@@ -19,7 +19,7 @@ const NOT_KEPT: Record<Exclude<SurveyDone, 'done'>, () => ApiError> = {
   not_found: noSuchCourse,
   not_enrolled: REFUSED.not_enrolled,
   closed: () => new ApiError('conflict', 'This course does not ask for feedback now'),
-  changed: () => new ApiError('conflict', 'The questions changed just now. Nothing was sent.'),
+  changed: () => new ApiError('conflict', 'The feedback form changed. Nothing was sent.'),
 };
 
 const keyOf = ({ organisationId, id: userId }: Principal, params: CourseParams) => ({
