@@ -173,7 +173,8 @@ export function GroupPicker(fields: Fields) {
       <Select
         label="Group"
         placeholder="Choose a group"
-        disabled={disabled}
+        // Its names are being read again: a choice made now would be replaced.
+        disabled={disabled || !!draft.pendingGroupId}
         options={items.map((g) => ({ value: g.id, label: g.name }))}
         value={selected?.id ?? null}
         onChange={(id) => set({ group: items.find((g) => g.id === id) ?? null })}

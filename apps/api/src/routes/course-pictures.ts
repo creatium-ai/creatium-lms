@@ -8,6 +8,7 @@ import {
 import {
   findCoursePicture,
   findMyCourse,
+  isOffered,
   removeCoursePicture,
   saveCoursePicture,
   type CoursePictureRow,
@@ -69,7 +70,7 @@ function registerReads(api: Api, db: () => Database): void {
     },
   });
 
-  /** The same for a learner: only of a course they see among their own. */
+  /** The same for a learner: only of a course they see among their own, or that is offered to them. */
   api.route({
     method: 'get',
     path: '/me/courses/:courseId/picture',
@@ -81,10 +82,11 @@ function registerReads(api: Api, db: () => Database): void {
       const { organisationId, id: userId } = principal;
       const mine = await findMyCourse(db(), { organisationId, userId, courseId });
       // One answer for every reason, so it tells nobody which courses there are.
+      const isShown =
+        mine.status === 'found' ||
+        (await isOffered(db(), { organisationId, id: userId }, courseId));
       return answered(
-        mine.status === 'found'
-          ? await findCoursePicture(db(), organisationId, courseId)
-          : undefined,
+        isShown ? await findCoursePicture(db(), organisationId, courseId) : undefined,
       );
     },
   });

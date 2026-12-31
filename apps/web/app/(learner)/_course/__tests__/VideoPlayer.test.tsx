@@ -97,6 +97,9 @@ it.each([
   expect(sendProgress).not.toHaveBeenCalled();
   expect(document.querySelector('video')).toBeNull();
   expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+  // The message is narrower than the page. It has focus, and stands in the middle.
+  const { display, justifyItems } = getComputedStyle(document.activeElement as HTMLElement);
+  expect([display, justifyItems]).toEqual(['grid', 'center']);
 });
 
 it.each([

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import type { Persona } from '../../../mock-api/personas';
 import {
   logoPreview,
@@ -53,6 +53,16 @@ for (const [name, shape, tile] of TILES) {
   });
 }
 
+const ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>';
+
+const pickIcon = (page: Page): Promise<void> =>
+  pickFile(
+    page.locator('input[type=file][aria-label="Change Tab icon"]'),
+    { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(ICON) },
+    page.locator('[data-kind="icon"] img[src^="data:"]'),
+  );
+
 test('a wide logo leaves the small square of the admin menu to the tab icon', async ({
   page,
   signInAs,
@@ -65,17 +75,28 @@ test('a wide logo leaves the small square of the admin menu to the tab icon', as
   await atEverySize(page, async () => {
     await expect(inMenu(page).first()).toHaveAttribute('src', /logo-mark/);
   });
-  const icon =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>';
-  await pickFile(
-    page.locator('input[type=file][aria-label="Change Tab icon"]'),
-    { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(icon) },
-    page.locator('[data-kind="icon"] img[src^="data:"]'),
-  );
+  await pickIcon(page);
   await publishBrand(page);
   await page.reload();
   await atEverySize(page, async () => {
     await expect(inMenu(page).first()).toHaveAttribute('src', /\/me\/icon\?v=/);
+  });
+});
+
+test('an icon that does not load never leaves the wide logo in the small square', async ({
+  pageExpecting,
+  signInAs,
+}) => {
+  const page = await pageExpecting([/ERR_FAILED/, /request failed: /]);
+  await signInAs('it-admin');
+  await page.goto('/admin/brand');
+  await pickLogo(page, { ...SHAPES.wide, color: BLUE });
+  await pickIcon(page);
+  await publishBrand(page);
+  await page.route(/\/me\/icon\?/, (route) => route.abort());
+  await page.reload();
+  await atEverySize(page, async () => {
+    await expect(inMenu(page).first()).toHaveAttribute('src', /logo-mark/);
   });
 });
 

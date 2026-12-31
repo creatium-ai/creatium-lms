@@ -22,13 +22,23 @@ interface ComposerProps {
   children: ReactNode;
 }
 
+type Refusal = { kind: string; paths?: string[] };
+const renamed = (result: Refusal) =>
+  result.kind === 'not_found' && !!result.paths?.includes('body.audience.name');
+
+/** The groups are read again under their new names. The person confirms the one they see then. */
+const readAgain = (draft: Draft) => ({ group: null, pendingGroupId: draft.group?.id });
+
 function useDraft(blocked: boolean) {
   const noError = '';
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
   const [error, say] = useState<Problem>(noError);
   function set(patch: Partial<Draft>) {
-    say(noError);
+    // Reading the groups again is not an answer to what went wrong.
+    if (patch.kind || !('pendingGroupId' in patch)) {
+      say(noError);
+    }
     change((current) => ({ ...current, ...patch }));
   }
   function submit(event: FormEvent) {
@@ -44,17 +54,26 @@ function useDraft(blocked: boolean) {
     say(noError);
     ask(result);
   }
-  return { draft, set, ready, ask, error, say, submit };
+  function refuse(result: Refusal, message: string) {
+    say(rejected(result, 'body.audience.ids.', draft.people) ?? message);
+    if (renamed(result)) {
+      set(readAgain(draft));
+    }
+  }
+  return { draft, set, ready, ask, error, refuse, submit };
 }
 
-function failureMessage(result: { kind: string; paths?: string[] }) {
+function failureMessage(result: Refusal) {
+  if (renamed(result)) {
+    return 'This group has a new name. Check it and send again.';
+  }
   return result.kind === 'not_found' && result.paths?.includes('body.audience.members')
     ? 'Nobody in this group is active anymore.'
     : errors[result.kind];
 }
 
 function useSend({ finish, review, blocked }: ComposerProps) {
-  const { draft, set, ready, ask, error, say, submit } = useDraft(blocked);
+  const { draft, set, ready, ask, error, refuse, submit } = useDraft(blocked);
   const [disabled, lock] = useState(false);
   const sending = useRef(false);
   function confirm() {
@@ -85,8 +104,7 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     if (!message) {
       finish('uncertain');
     }
-    const gone = rejected(result, 'body.audience.ids.', draft.people);
-    say(gone ?? message ?? uncertain);
+    refuse(result, message ?? uncertain);
   }
   const fields = { draft, set, disabled };
   return { fields, error, ready, submit, confirm, dismiss: () => ask(null) };

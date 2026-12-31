@@ -26,6 +26,7 @@ const ALL_SETTINGS = [
   'general',
   'people-fields',
   'email',
+  'jobs',
   'notifications',
   'audit',
   'sign-in',
