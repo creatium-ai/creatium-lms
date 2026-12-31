@@ -15,13 +15,13 @@ import { useLibraryPackageUpload } from './useLibraryPackageUpload';
 type Upload = ReturnType<typeof useLibraryPackageUpload>;
 
 /** No answer came. The same file goes again under the same key, so it is never added twice. */
-function Unconfirmed({ refused, retry, forget }: Upload): JSX.Element {
+function Unconfirmed({ refused, retry, another }: Upload): JSX.Element {
   const reasons = refused?.reasons ?? [C.maybeThere];
   const action = (
     <S.Below>
       <U.Buttons>
         <Button onClick={retry}>{P.retry}</Button>
-        <Button variant="secondary" onClick={forget}>
+        <Button variant="secondary" onClick={another}>
           {C.another}
         </Button>
       </U.Buttons>
@@ -31,7 +31,7 @@ function Unconfirmed({ refused, retry, forget }: Upload): JSX.Element {
 }
 
 function Stage(upload: Upload): JSX.Element | null {
-  const { stage, refused, choose, retry, cancel, forget } = upload;
+  const { stage, refused, choose, another, retry, cancel } = upload;
   switch (stage.kind) {
     case 'uncertain':
       return <Unconfirmed {...upload} />;
@@ -40,7 +40,7 @@ function Stage(upload: Upload): JSX.Element | null {
         <>
           {refused ? <Refused {...refused} /> : null}
           <S.Plain>
-            <Choosing onChoose={choose} onWrong={forget} hint={P.moduleHint} takeFocus={false} />
+            <Choosing onChoose={choose} onWrong={another} hint={P.moduleHint} takeFocus={false} />
           </S.Plain>
         </>
       );
@@ -56,10 +56,11 @@ function Stage(upload: Upload): JSX.Element | null {
 }
 
 /** Closing the dialog, which is asked first while the package is on its way. */
-function usePackageClosing({ stage, forget }: Upload, onClose: () => void) {
+function usePackageClosing({ stage, isSecondTry, forget }: Upload, onClose: () => void) {
   const during = stage.kind === 'checking' ? stage.kind : 'sending';
   const isSending = stage.kind === during;
-  return useClosing({ isSending, words: C.closing[during], cancel: forget, onClose });
+  const words = C.closing[during === 'sending' && isSecondTry ? 'sendingAgain' : during];
+  return useClosing({ isSending, words, cancel: forget, onClose });
 }
 
 export interface AddPackageDialogProps {

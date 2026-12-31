@@ -6,6 +6,7 @@ import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
 import { runLibraryPackage, UNCONFIRMED, type LibraryPackageState } from './library-package-upload';
 import {
+  chooseAnother,
   CHOOSING,
   clearSession,
   leaveCompany,
@@ -72,6 +73,7 @@ function startAttempt(
     ...choice,
     controller: new AbortController(),
     sent: recovering,
+    recovering,
     stage: 'looking',
   };
   session.active = run;
@@ -139,7 +141,8 @@ function controls(session: UploadSession, show: ShowState) {
   };
   const retry = () => {
     const run = session.active;
-    if (run?.stage !== 'uncertain') {
+    // One that stands still is offered again too.
+    if (run?.stage !== 'uncertain' && run?.stage !== 'sending') {
       return;
     }
     if (pageLms() !== run.company) {
@@ -163,7 +166,9 @@ function controls(session: UploadSession, show: ShowState) {
     run.stage = 'uncertain';
     show({ stage: { kind: 'uncertain', fileName: run.file.name }, refused: null }, run.company);
   };
-  return { choose: (file: File) => void chooseFile(session, file, show), retry, cancel, forget };
+  const another = () => chooseAnother(session, show);
+  const choose = (file: File) => void chooseFile(session, file, show);
+  return { choose, another, retry, cancel, forget };
 }
 
 /** Library-only upload lifecycle. Mount from Add to library once that API write is available. */
@@ -179,6 +184,7 @@ export function useLibraryPackageUpload() {
   const state = snapshot.company === company ? snapshot.state : CHOOSING;
   return {
     ...state,
+    isSecondTry: session.active?.recovering === true,
     ...controls(session, (next, owner) => setSnapshot({ state: next, company: owner })),
   };
 }
