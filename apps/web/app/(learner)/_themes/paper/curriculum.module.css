@@ -69,6 +69,13 @@
   text-align: end;
 }
 
+/* A count stays on one line. What a module waits for can be long. */
+.module h3 small[data-count] {
+  flex: none;
+  max-width: none;
+  white-space: nowrap;
+}
+
 .module h3 svg {
   flex: none;
   fill: none;

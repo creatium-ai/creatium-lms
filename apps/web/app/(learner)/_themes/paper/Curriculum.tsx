@@ -102,7 +102,9 @@ interface ModuleProps {
 function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(alone);
-  const isDone = standingOf(module) === 'Done';
+  const standing = standingOf(module);
+  const isDone = standing === 'Done';
+  const isCount = /lessons?$/.test(standing) && !standing.startsWith('Opens');
   return (
     <section className={styles.module}>
       <h3>
@@ -115,7 +117,8 @@ function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.E
           <span className={styles.number} data-done={isDone} aria-hidden="true">
             {isDone ? <CheckIcon size={CHECK} /> : number}
           </span>
-          <span className={styles.title}>{module.title}</span> <small>{standingOf(module)}</small>
+          <span className={styles.title}>{module.title}</span>{' '}
+          <small data-count={isCount || undefined}>{standing}</small>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
