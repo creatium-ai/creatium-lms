@@ -13,7 +13,7 @@ function companyHere() {
   try {
     if (pathname.endsWith('/protocol/openid-connect/auth')) {
       sessionStorage.setItem(COMPANY, new URLSearchParams(search).get(COMPANY) ?? '');
-      // A new sign-in: the company may look different by now.
+      // A new sign-in asks again. The browser may still answer with what it kept, for a minute.
       sessionStorage.removeItem(SEEN);
     }
     return sessionStorage.getItem(COMPANY);
@@ -23,11 +23,11 @@ function companyHere() {
   }
 }
 
-/** The look an earlier step in this tab was given, so the next one has it from the start. */
-function seenLook(company) {
+/** The look an earlier step in this tab was given, so the next one need not ask for it. */
+function seenLook(company, web) {
   try {
     const seen = JSON.parse(sessionStorage.getItem(SEEN));
-    return seen?.company === company ? seen : null;
+    return seen?.company === company && seen.web === web ? seen.look : null;
   } catch {
     return null;
   }
@@ -42,9 +42,9 @@ function keepLook(seen) {
 }
 
 async function lookOf(company, web) {
-  const seen = seenLook(company);
-  if (seen?.web === web) {
-    return seen.look;
+  const seen = seenLook(company, web);
+  if (seen) {
+    return seen;
   }
   const path = `/learner-api/companies/${encodeURIComponent(company)}/look`;
   const response = await fetch(new URL(path, web), {
@@ -164,11 +164,8 @@ const company = companyHere();
 if (company) {
   // So the install's own logo is not seen first.
   document.documentElement.classList.add(WAITING);
-  const seen = seenLook(company);
-  if (seen) {
-    paint(seen.look, seen.web);
-  }
-  // Keycloak's own scripts load after the page and would hold the look up.
+  // Keycloak's own scripts load after the page and would hold the look up. A page that is no step of
+  // the LMS's sign-in does not say where the LMS is, and keeps the look of the install.
   whenThere('lms-web', () => showCompany(company));
 }
 document.addEventListener('DOMContentLoaded', () => {
