@@ -13,6 +13,7 @@ export interface LearnerRow {
   /** The enrolment, which stays the same when a person is removed and enrolled again. */
   key: string;
   userId: string;
+  removalReview?: string;
   name: string;
   status: LearnerStatus;
   /** 0 to 1, for a bar. */
@@ -102,6 +103,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
   return {
     key: learner.enrolmentId,
     userId: learner.userId,
+    removalReview: learner.removalReview,
     name: shownName(learner),
     status: statusOf(learner),
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
