@@ -317,6 +317,7 @@ describe('Show more courses', () => {
 
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],
+    ['an administrator turned off the account', 'deactivated', 403],
     ['the cursor is no longer good', 'validation_failed', 400],
   ])('asks the server for the page again when %s', async (_name, code, status) => {
     refuse(code, status);
