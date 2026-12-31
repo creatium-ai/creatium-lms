@@ -1,16 +1,16 @@
 import { Suspense } from 'react';
-import { ACTIVE_COURSE } from '../_courses/active-course';
-import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { lastCourseOf } from '../_home/last-course';
-import { dueCourses } from '../_home/due-reminders';
-import { HomeReminders } from '../_themes/_shared/HomeReminders';
-import { loadLearnerHome, loadOlderDue } from '../_home/load';
-import type { ApiResult } from '../../_api/call';
-import type { LearnerHome } from '../_home/model';
-import type { CourseTotals } from '../_learning/model';
-import { loadTotals } from '../_learning/load';
-import { currentTheme } from '../_themes/current';
-import { RememberEmpty } from '../_themes/known-empty';
+import { ACTIVE_COURSE } from '../../_courses/active-course';
+import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
+import { lastCourseOf } from '../../_home/last-course';
+import { dueCourses } from '../../_home/due-reminders';
+import { HomeReminders } from '../../_themes/_shared/HomeReminders';
+import { loadLearnerHome, loadOlderDue } from '../../_home/load';
+import type { ApiResult } from '../../../_api/call';
+import type { LearnerHome } from '../../_home/model';
+import type { CourseTotals } from '../../_learning/model';
+import { loadTotals } from '../../_learning/load';
+import { currentTheme } from '../../_themes/current';
+import { RememberEmpty } from '../../_themes/known-empty';
 
 interface Props {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
