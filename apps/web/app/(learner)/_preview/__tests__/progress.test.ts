@@ -193,6 +193,28 @@ describe('how far an author is in a preview', () => {
       expect(waiting(progress.over(data))).toEqual([]);
     });
 
+    it('opens the last lesson when a choice is met and only that one is still asked for', () => {
+      const progress = new PreviewProgress();
+      const both = {
+        ...{ id: game, title: 'Practice', condition: 'you pass "Practice" and one of them' },
+        ...{ alternatives: [welcome, objections, game] },
+        enough: [
+          [welcome, game],
+          [objections, game],
+        ],
+      };
+      const data = ordered(
+        changed(outline(), (item) => ({
+          ...item,
+          ...(item.id === objections && { optional: true }),
+          ...(item.id === pricing && { opensAfter: both }),
+        })),
+      );
+      progress.opened(answer(welcome, link()));
+      progress.finish(welcome);
+      expect(waiting(progress.over(data))).toEqual([pricing]);
+    });
+
     it('opens one before its turn, also one that is closed for good', () => {
       const { progress, rule, left, finish } = ruled([]);
       finish(objections);

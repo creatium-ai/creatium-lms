@@ -58,6 +58,15 @@ describe('publishing a course made of modules', () => {
     });
   });
 
+  it('needs a required lesson', async () => {
+    const { courseId, module } = await draft();
+    await seedItem(t.db, module, 0, { optional: true });
+    const publish = () => setPublished(t.db, unnamed(org), courseId, true);
+    expect(await publish()).toEqual({ status: 'not_launchable' });
+    await seedItem(t.db, module, 1);
+    expect(await publish()).toMatchObject({ status: 'updated', course: { published: true } });
+  });
+
   it.each([COACH_ITEM, ROLEPLAY_ITEM])('is refused with a $kind in it, by name', async (closed) => {
     const { courseId, module } = await draft();
     await seedItem(t.db, module, 0);

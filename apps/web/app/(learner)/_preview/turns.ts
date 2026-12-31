@@ -4,8 +4,17 @@ import { opensAfterIn } from '../_course/outline-model';
 type Before = NonNullable<MyItem['opensAfter']>;
 type Turns = Map<string, Before>;
 
-function isMet({ id, alternatives = [id], enough = [alternatives] }: Before, done: Set<string>) {
-  return enough.some((all) => all.length > 0 && all.every((lesson) => done.has(lesson)));
+const waysOf = ({ id, alternatives = [id], enough = [alternatives] }: Before) => enough;
+
+const isMet = (rule: Before, done: ReadonlySet<string>): boolean =>
+  waysOf(rule).some((all) => all.length > 0 && all.every((lesson) => done.has(lesson)));
+
+/** What is still to be done for a rule. A way is left out when another one asks for part of it. */
+function leftOf(rule: Before, done: ReadonlySet<string>): string[] {
+  const ways = waysOf(rule).map((all) => all.filter((lesson) => !done.has(lesson)));
+  const isLonger = (way: string[]) =>
+    ways.some((other) => other.length < way.length && other.every((one) => way.includes(one)));
+  return ways.filter((way) => !isLonger(way)).flat();
 }
 
 /**
@@ -27,10 +36,12 @@ function rulesLeft(items: readonly MyItem[]): Turns {
 /** Whether something is open that a required lesson still needs, directly or through others. */
 function canGoOn(items: readonly MyItem[], order: Turns, rules: Turns): boolean {
   const toDo = items.filter(({ state }) => state !== 'completed');
+  const done = new Set(items.filter(({ state }) => state === 'completed').map(({ id }) => id));
   const needed = new Set(toDo.filter(({ optional }) => !optional).map(({ id }) => id));
   // A set also goes through what is added on the way.
   for (const id of needed) {
-    rules.get(id)?.alternatives?.forEach((before) => needed.add(before));
+    const rule = rules.get(id);
+    (rule ? leftOf(rule, done) : []).forEach((before) => needed.add(before));
   }
   return toDo.some(({ id }) => needed.has(id) && !order.has(id) && !rules.has(id));
 }
