@@ -44,6 +44,21 @@ describe('Remove on a row of role holders', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
+  it('confirms the removal that was presented when the dialog opened', async () => {
+    const original = vi.fn(async () => undefined);
+    const replacement = vi.fn(async () => undefined);
+    const { rerender } = show(original);
+    await userEvent.click(screen.getByRole('button', { name: LABEL }));
+
+    rerender(
+      <RemoveButton label={LABEL} question={QUESTION} loading={false} onRemove={replacement} />,
+    );
+    await answer('Remove role');
+
+    expect(original).toHaveBeenCalledOnce();
+    expect(replacement).not.toHaveBeenCalled();
+  });
+
   it('removes nothing after Cancel, and leaves the focus where it was', async () => {
     const onRemove = vi.fn(() => Promise.resolve());
     show(onRemove);

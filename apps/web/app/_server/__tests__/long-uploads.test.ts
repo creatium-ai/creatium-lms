@@ -46,6 +46,7 @@ describe('how long a request may take to arrive', () => {
 
   it.each([
     ['a package', `/admin-api/courses/${COURSE}/package/scorm`],
+    ['a library package', `/admin-api/library/package/cmi5?key=${PART}`],
     ['a package for a module', `/admin-api/courses/${COURSE}/modules/${PART}/package/scorm`],
     ["a lesson's new package", `/admin-api/courses/${COURSE}/items/${PART}/package/cmi5`],
     [

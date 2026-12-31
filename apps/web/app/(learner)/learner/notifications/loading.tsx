@@ -1,3 +1,3 @@
 import { loadingOf } from '../../_themes/loading-of';
 
-export default loadingOf('settings');
+export default loadingOf('notifications');

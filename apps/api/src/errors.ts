@@ -23,6 +23,7 @@ const STATUS: Record<ErrorCode, number> = {
   modules_changed: 409,
   page_changed: 409,
   item_changed: 409,
+  job_changed: 409,
   module_full: 409,
   course_full: 409,
   item_not_openable: 409,

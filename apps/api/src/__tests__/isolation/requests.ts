@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, type Things } from './things.js';
+import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -48,6 +48,8 @@ const devices = '/me/devices';
 const phone = { token: 'test-phone' };
 const CREATIUM = '/admin/creatium';
 const notifications = '/admin/notifications';
+const noticeGroups = notifications + '/groups';
+const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
 const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
@@ -70,9 +72,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(
     () => devices,
-    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'UTC' }),
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'Europe/Berlin' }),
   ),
   'DELETE /me/devices': at(
     () => devices,
@@ -120,6 +123,10 @@ const requests: Record<string, With | With[]> = {
   ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
+  'POST /people/:id/roles/remove-admin': at(
+    (a) => `/people/${a.person}/roles/remove-admin`,
+    () => ({ adminGrantReview: { admin: null, itAdmin: null } }),
+  ),
   'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'DELETE /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
   'GET /people/:id/unit-roles': at((a) => `/people/${a.person}/unit-roles`),
@@ -359,6 +366,10 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
+  'POST /courses/:courseId/removed-items/:itemId/restore': at(
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
+  ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
     at(() => '/deleted-courses?search=course'),
@@ -434,6 +445,20 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'GET /courses/:courseId/catalog': at((a) => `/courses/${a.course}/catalog`),
+  'PUT /courses/:courseId/catalog': at(
+    (a) => `/courses/${a.course}/catalog`,
+    () => ({ enabled: false, was: true }),
+  ),
+  'GET /me/catalog': at(() => '/me/catalog'),
+  'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'GET /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+  ),
+  'PUT /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -678,6 +703,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
+  'GET /me/certificates/:certificateId/download': at(
+    (a) => `/me/certificates/${a.certificate}/download`,
+  ),
   'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
   'POST /me/courses/:courseId/survey': at(
     (a) => `/me/courses/${a.course}/survey`,
@@ -812,7 +842,32 @@ const requests: Record<string, With | With[]> = {
     () => ({ enabled: false }),
   ),
   'GET /admin/notifications': at(() => notifications),
+  'GET /admin/notifications/people': [
+    at((a) => notifications + '/people?courseId=' + a.course),
+    at((a) => notifications + '/people?teamId=' + a.unit),
+  ],
+  'GET /admin/notifications/groups': at(() => noticeGroups),
+  'POST /admin/notifications/groups': at(
+    () => noticeGroups,
+    (a) => ({ name: 'South', ids: [a.lead] }),
+  ),
+  'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
+  'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'GET /admin/notifications/:id/result': at(
+    (a) => notifications + '/' + a.notification + '/result',
+  ),
+  'POST /admin/notifications/:id/remind': at(
+    (a) => notifications + '/' + a.notification + '/remind',
+  ),
   'POST /admin/notifications': [
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'people', ids: [a.lead] } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'group', id: a.noticeGroup } }),
+    ),
     at(
       () => notifications,
       (a) => ({ ...notice, audience: { kind: 'team', id: a.unit } }),
@@ -908,7 +963,7 @@ export const asks = Object.entries(requests).flatMap(([route, given]) =>
   })),
 );
 
-// The install's mail server is off limits as soon as there is a second organisation.
+// Server settings and jobs are off limits as soon as there is a second organization.
 const mail = '/admin/mail';
 const settings = () => ({
   host: 'smtp.example.test',
@@ -919,6 +974,14 @@ const settings = () => ({
   fromAddress: 'courses@example.test',
 });
 export const mailRequests: Ask[] = [
+  { route: 'GET /admin/jobs', with: at(() => '/admin/jobs') },
+  {
+    route: 'POST /admin/jobs/:job/retry',
+    with: at(
+      () => '/admin/jobs/mail/retry',
+      () => ({ runId: LAUNCH }),
+    ),
+  },
   { route: 'GET /admin/mail', with: at(() => mail) },
   { route: 'PUT /admin/mail', with: at(() => mail, settings) },
   { route: 'DELETE /admin/mail', with: at(() => mail) },

@@ -15,6 +15,7 @@ import {
 } from '../../../../../../test/courses';
 import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
+import { answered } from '../../../../../../test/survey';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
 import { toRow } from '../../_learners/model';
@@ -68,6 +69,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('only shows the optional certificate control in Details', () => {
+    show({ certificates: <button type="button">Issue certificates</button> });
+    expect(button('Issue certificates')).toBeNull();
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeTruthy();
+  });
+
+  it('hides certificate settings from an audit reader without course management access', () => {
+    show({
+      abilities: abilitiesOf(['audit.read']),
+      certificates: <button type="button">Issue certificates</button>,
+    });
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeNull();
+  });
+
   it('confirms a live save when the new course is already published', () => {
     show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
     expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
@@ -123,6 +140,16 @@ describe('one course', () => {
     openTab(/^Details/);
     expect(button(/^More: /)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+  });
+
+  it('keeps feedback and course editing together on Details for an author', () => {
+    show({ abilities: AUTHOR, feedback: { kind: 'survey', survey: answered() } });
+    openTab(/^Details/);
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    const course = `/admin/courses/${COURSE_ID}`;
+    expect(link('Edit details')).toBe(`${course}/edit`);
+    expect(link('Change feedback')).toBe(`${course}/feedback`);
+    expect(link('12 answers')).toBe(`${course}/feedback#answers`);
   });
 
   it('offers only the audit log with audit access alone', () => {

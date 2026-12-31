@@ -15,6 +15,10 @@ const OVER_UNITS = overUnits('progress.read');
 
 // Adding a route, or changing who may call one, means changing this list on purpose.
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
+  ['get', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['put', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['get', '/me/catalog', 'signed-in'],
+  ['put', '/me/catalog/:courseId', 'signed-in'],
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
   ['post', '/courses/spreadsheet/check', 'courses.manage'],
@@ -38,6 +42,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/removed-items', 'courses.manage'],
+  ['post', '/courses/:courseId/removed-items/:itemId/restore', 'courses.manage'],
   ['get', '/courses/:courseId/survey', 'courses.manage'],
   ['put', '/courses/:courseId/survey', 'courses.manage'],
   ['get', '/courses/:courseId/survey/questions/:questionId/texts', 'courses.manage'],
@@ -103,10 +109,15 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/learning-paths', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId/learners', OVER_UNITS],
+  ['get', '/courses/:courseId/certificate-settings', 'courses.manage'],
+  ['put', '/courses/:courseId/certificate-settings', 'courses.manage'],
+  ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['get', '/admin/mail', 'platform.manage'],
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],
   ['post', '/admin/mail/test', 'platform.manage'],
+  ['get', '/admin/jobs', 'platform.manage'],
+  ['post', '/admin/jobs/:job/retry', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],
@@ -124,7 +135,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

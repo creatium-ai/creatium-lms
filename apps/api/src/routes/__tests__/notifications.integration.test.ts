@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
+import { seedOrganisation } from '@open-lms/db/testing';
 import type { AdminNotification, LearnerNotification } from '@open-lms/contracts';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
@@ -28,8 +29,8 @@ beforeAll(async () => {
 });
 afterAll(() => world.close());
 
-async function create(body: object) {
-  const response = await admin.call(post, adminPath, body);
+async function create(body: object, as = admin) {
+  const response = await as.call(post, adminPath, body);
   expect(response.status).toBe(201);
   return response.body as AdminNotification;
 }
@@ -110,10 +111,103 @@ it('pages both lists and marks only personal receipts', async () => {
     'id',
     'opened',
     'recipients',
+    'reminder',
     'sendAt',
     'state',
     'title',
   ]);
+});
+
+async function sendHistoricalNotice(actor: Actor, title: string, at: string) {
+  const { id } = await create({ ...draft, title }, actor);
+  const time = sql`${at}::timestamptz`;
+  await world.db
+    .update(schema.notifications)
+    .set({ sendAt: time, sentAt: time })
+    .where(eq(schema.notifications.id, id));
+  await world.db
+    .update(schema.notificationReceipts)
+    .set({ sentAt: time })
+    .where(eq(schema.notificationReceipts.notificationId, id));
+  return id;
+}
+
+async function oneNotification(actor: Actor, path: string, cursor: string | null = null) {
+  const query = new URLSearchParams({ limit: '1' });
+  if (cursor) {
+    query.set('cursor', cursor);
+  }
+  const result = await actor.call(get, `${path}?${query}`);
+  expect(result.status).toBe(200);
+  return result.body as {
+    items: { id: string; opened: boolean | number }[];
+    nextCursor: string | null;
+  };
+}
+
+async function readTiedNotifications(
+  actor: Actor,
+  path: string,
+  cursor: string | null,
+  ids: string[],
+) {
+  const items: Awaited<ReturnType<typeof oneNotification>>['items'] = [];
+  for (const id of [...ids].sort().reverse()) {
+    expect(cursor).toEqual(expect.any(String));
+    const page = await oneNotification(actor, path, cursor);
+    expect(page.items.map((item) => item.id)).toEqual([id]);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  }
+  expect(cursor).toBeNull();
+  return items;
+}
+
+it('keeps a notification cursor stable across tied times and new deliveries', async () => {
+  const org = await seedOrganisation(world.db);
+  const writer = await world.actor([adminRole], org);
+  const older = '2026-01-01T10:00:00.123455Z';
+  const boundary = '2026-01-01T10:00:00.123456Z';
+  const newer = '2026-01-01T10:00:00.123457Z';
+  const beforeJoining = await sendHistoricalNotice(writer, 'Before the learner joined', older);
+  const learner = await world.actor([], org);
+  const peerOrg = await seedOrganisation(world.db);
+  const peer = await world.actor([adminRole], peerOrg);
+  const peerLearner = await world.actor([], peerOrg);
+  const peerOnly = await sendHistoricalNotice(peer, 'Other company', older);
+  const tied = [
+    await sendHistoricalNotice(writer, 'One', older),
+    await sendHistoricalNotice(writer, 'Two', older),
+  ];
+  const first = await sendHistoricalNotice(writer, 'Boundary', boundary);
+  const firstInbox = await oneNotification(learner, inbox);
+  const firstHistory = await oneNotification(writer, adminPath);
+  for (const page of [firstInbox, firstHistory]) {
+    expect(page.items.map(({ id }) => id)).toEqual([first]);
+    expect(page.nextCursor).toEqual(expect.any(String));
+  }
+
+  expect((await learner.call(put, mark(tied[0]))).status).toBe(204);
+  const arrival = await sendHistoricalNotice(writer, 'New delivery', newer);
+  const rows = await readTiedNotifications(learner, inbox, firstInbox.nextCursor, tied);
+  expect(rows.find(({ id }) => id === tied[0])).toMatchObject({ opened: true });
+  await readTiedNotifications(writer, adminPath, firstHistory.nextCursor, [...tied, beforeJoining]);
+
+  for (const [actor, path] of [
+    [learner, inbox],
+    [writer, adminPath],
+  ] as const) {
+    expect((await oneNotification(actor, path)).items.map(({ id }) => id)).toEqual([arrival]);
+  }
+  for (const [actor, path, cursor] of [
+    [peer, adminPath, firstHistory.nextCursor],
+    [peerLearner, inbox, firstInbox.nextCursor],
+  ] as const) {
+    expect(await oneNotification(actor, path, cursor)).toMatchObject({
+      items: [{ id: peerOnly }],
+      nextCursor: null,
+    });
+  }
 });
 
 it('limits each company to 20 creates including canceled ones', async () => {

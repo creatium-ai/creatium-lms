@@ -11,7 +11,7 @@ export type WorkingStage =
 export interface UploadState<Done> {
   stage: { kind: 'choosing' } | WorkingStage | Done;
   /** The file that was not added and why, until another is chosen. */
-  refused: { fileName: string; reasons: string[]; title?: string } | null;
+  refused: { fileName: string; reasons: string[]; title?: string; requiresReview?: boolean } | null;
 }
 
 /** One file on its way, whatever is in it. */
@@ -33,8 +33,11 @@ export function teller<Done>({ file, signal, onChange }: UploadRun<Done>) {
   return {
     show: (stage: UploadState<Done>['stage']) => tell({ stage, refused: null }),
     /** `title`: for when it is not even clear that the file was not added. */
-    refuse: (reasons: string[], title?: string) =>
-      tell({ stage: { kind: 'choosing' }, refused: { fileName: file.name, reasons, title } }),
+    refuse: (reasons: string[], title?: string, requiresReview?: boolean) =>
+      tell({
+        stage: { kind: 'choosing' },
+        refused: { fileName: file.name, reasons, title, requiresReview },
+      }),
   };
 }
 

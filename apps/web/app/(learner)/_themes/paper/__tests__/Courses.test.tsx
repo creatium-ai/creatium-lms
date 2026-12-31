@@ -60,7 +60,7 @@ describe('My courses', () => {
   it('says so when there are no courses yet', () => {
     show(list([]));
     expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
@@ -357,6 +357,7 @@ describe('Show more courses', () => {
 
   it.each([
     ['the sign-in has ended', 'unauthenticated', 401],
+    ['an administrator turned off the account', 'deactivated', 403],
     ['the cursor is no longer good', 'validation_failed', 400],
   ])('asks the server for the page again when %s', async (_name, code, status) => {
     refuse(code, status);
@@ -376,9 +377,9 @@ describe('Show more courses', () => {
     expect(more()).toBeTruthy();
   });
 
-  it.each([false, true])(
-    'paginates a fresh first page while an obsolete request settles (failed: %s)',
-    async (failed) => {
+  it.each([null, 'validation_failed', 'deactivated'] as const)(
+    'paginates a fresh first page while an obsolete request settles (refusal: %s)',
+    async (code) => {
       const old = Promise.withResolvers<ClientResult<MyCourseList>>();
       const current = Promise.withResolvers<ClientResult<MyCourseList>>();
       vi.mocked(fetchCourses).mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
@@ -390,8 +391,11 @@ describe('Show more courses', () => {
 
       await act(async () =>
         old.resolve(
-          failed
-            ? { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } }
+          code
+            ? {
+                ok: false,
+                failure: { code, status: code === 'deactivated' ? 403 : 400, requestId: null },
+              }
             : { ok: true, data: list([course(3, 'Obsolete')]) },
         ),
       );

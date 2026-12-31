@@ -10,6 +10,8 @@ export const HINT =
   'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_ or ck_live_.';
 export const UNREADABLE = 'The Creatium settings could not be read. Reload to try again.';
 export const LOST_KEY = 'This key can no longer be read. Replace it to use Creatium.';
+export const SAVED_KEY_CHECK_FAILED =
+  'The saved key could not be checked. Reload to see its current status.';
 export const KEY_ERROR =
   'Paste the whole Creatium key, with no spaces. It starts with sk_live_ or ck_live_.';
 

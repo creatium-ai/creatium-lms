@@ -1,16 +1,27 @@
-import type { CreateNotificationBody } from '@open-lms/contracts';
+import type {
+  NotificationGroup,
+  NotificationPeople,
+  CreateNotificationBody,
+} from '@open-lms/contracts';
 import type { Audience } from '../../courses/_actions/assign';
 import type { CoursePick } from '../../courses/_actions/find-courses';
-import { future } from './copy';
+import { future, countPeople } from './copy';
 
 export const everyone = 'everyone';
+export const people = 'people';
+export const group = 'group';
 export const team = 'team';
 export const course = 'course';
+
+export type Person = NotificationPeople['items'][number];
 
 export interface Draft {
   title: string;
   message: string;
   kind: CreateNotificationBody['audience']['kind'];
+  people: Person[];
+  group: NotificationGroup | null;
+  pendingGroupId?: string;
   team: Audience | null;
   course: CoursePick | null;
   linking: boolean;
@@ -19,16 +30,19 @@ export interface Draft {
   local: string;
 }
 
+const empty = '';
 export const blank: Draft = {
-  title: '',
-  message: '',
+  title: empty,
+  message: empty,
   kind: everyone,
+  people: [],
+  group: null,
   team: null,
   course: null,
   linking: false,
   link: null,
   later: false,
-  local: '',
+  local: empty,
 };
 
 export type Fields = {
@@ -42,11 +56,18 @@ function audienceOf(draft: Draft) {
   if (kind === everyone) {
     return { audience: { kind }, name: everyone };
   }
+  if (kind === people) {
+    const ids = draft.people.map((person) => person.id);
+    return ids.length ? { audience: { kind, ids }, name: countPeople(ids.length) } : null;
+  }
   const selected = draft[kind];
   if (!selected) {
     return null;
   }
   const name = 'title' in selected ? `people on ${selected.title}` : selected.name;
+  if (kind === group) {
+    return { audience: { kind, id: selected.id, name }, name };
+  }
   return { audience: { kind, id: selected.id }, name };
 }
 
@@ -75,13 +96,13 @@ export function prepare(draft: Draft): Ready | string {
   }
   const target = audienceOf(draft);
   if (!target) {
-    return `Choose a ${draft.kind}.`;
-  }
-  if (draft.linking && !draft.link) {
-    return 'Choose a course to link or remove the link.';
+    return draft.kind === people ? 'Choose at least one person.' : `Choose a ${draft.kind}.`;
   }
   const body: CreateNotificationBody = { title, message, audience: target.audience };
-  if (draft.linking && draft.link) {
+  if (draft.linking) {
+    if (!draft.link) {
+      return 'Choose a course to link or remove the link.';
+    }
     body.courseId = draft.link.id;
   }
   if (draft.later) {
@@ -91,5 +112,6 @@ export function prepare(draft: Draft): Ready | string {
     }
     body.sendAt = time;
   }
-  return { body, question: `Send to ${target.name}?` };
+  const act = body.sendAt ? 'Schedule for' : 'Send to';
+  return { body, question: `${act} ${target.name}?` };
 }

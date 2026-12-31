@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
-import { siteDetails, siteLabel, siteName, watchName } from '../site-name.mjs';
+import { pageLabel, siteDetails, siteLabel, siteName, watchName } from '../site-name.mjs';
 
 test('uses only the same-origin learner tab title suffix', () => {
   const address = 'https://academy.example.com/';
@@ -117,4 +117,22 @@ test('keeps the last learner name and leaves hosted sign-in titles alone', () =>
   page.emit('did-finish-load');
   assert.equal(win.title, 'accounts.example');
   assert.deepEqual(saved, ['School']);
+});
+
+test('an open company with a shared name is shown with its address', () => {
+  const sites = [
+    { address: 'https://one.example/', name: 'Art school' },
+    { address: 'https://two.example/', name: 'Art school' },
+  ];
+  const label = (title) => {
+    const [data] = sites;
+    const page = { getTitle: () => title, getURL: () => data.address };
+    const saved = { data, label: () => siteLabel(data, sites) };
+    return pageLabel({ win: { webContents: page }, saved });
+  };
+  assert.equal(label('Home · Art school'), 'Art school · https://one.example/');
+  assert.equal(label('Home · Other school'), 'Other school');
+  assert.equal(label('Home'), 'one.example');
+  sites.pop();
+  assert.equal(label('Home · Art school'), 'Art school');
 });

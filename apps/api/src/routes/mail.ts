@@ -35,7 +35,7 @@ const changes = {
 } as const;
 type GetDb = () => Database;
 
-async function checkInstall(db: GetDb): Promise<void> {
+export async function checkInstall(db: GetDb): Promise<void> {
   if (!(await mayUseOwnMail(db()))) {
     throw refusalOf('not_allowed');
   }

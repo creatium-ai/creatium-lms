@@ -28,9 +28,23 @@ export const visibleModules = (modules: MyModule[]): MyModule[] =>
 /** A course of one item is drawn as a course that was never divided: without a list of one line. */
 export const isSingle = (outline: MyOutline): boolean => itemsOf(outline).length === 1;
 
+/** Someone marked the course as completed for the learner, whatever they opened. */
+export const isMarkedDone = (outline: MyOutline): boolean =>
+  outline.state === 'completed' && outline.completedByHand === true;
+
 /** The course can be finished even while its only lesson is still open. */
 export const isMarkedSingle = (outline: MyOutline): boolean =>
-  outline.state === 'completed' && outline.completedByHand === true && isSingle(outline);
+  isMarkedDone(outline) && isSingle(outline);
+
+/** Every item too, also one that was added after the course was completed. */
+export const allDone = (outline: MyOutline): boolean => {
+  const items = itemsOf(outline);
+  return outline.state === 'completed' && doneIn(items) === items.length;
+};
+
+/** Nothing is left to do in the course, so a lesson can say so of the whole course. */
+export const isCourseDone = (outline: MyOutline): boolean =>
+  isMarkedSingle(outline) || allDone(outline);
 
 /** Null once the item is not in the course any more. */
 export function placeOf(outline: MyOutline, itemId: string): Place | null {

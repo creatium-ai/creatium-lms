@@ -5,7 +5,7 @@ import { PastEnd } from '../../../_list/PastEnd';
 import { AdminIcon } from '../../../_ui/AdminIcon';
 import { Card } from '../../../_ui/parts';
 import { Rows as List } from '../../../_ui/settings-styles';
-import { path } from './copy';
+import { how, path } from './copy';
 import * as S from './styles';
 
 const locale = 'en-US';
@@ -41,10 +41,12 @@ interface RowProps {
 }
 
 function Details({ row, ask }: RowProps) {
-  const { opened, recipients } = row;
-  const percentage = recipients ? Math.round((100 * opened) / recipients) : 0;
   if (row.state === 'sent') {
-    return <p>{percentage}% opened</p>;
+    return (
+      <Button variant="secondary" id={'result-' + row.id} onClick={() => ask(row)}>
+        {how}
+      </Button>
+    );
   }
   return (
     <>
@@ -64,11 +66,12 @@ function Row({ row, ask }: RowProps) {
   const when = <When at={sendAt} />;
   return (
     <li>
-      <details>
+      <details id={'notice-' + row.id}>
         <S.Row>
           <S.Words>
             <span>
               <strong>{title}</strong>
+              {row.reminder && <span>Reminder</span>}
               <small>
                 {audience.name}
                 {!scheduled && <> &middot; {when}</>}

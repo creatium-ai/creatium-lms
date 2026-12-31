@@ -104,7 +104,7 @@ function registerSettings(api: Api, db: () => Database): void {
         throw noSuchCourse();
       }
       if (saved === 'changed') {
-        throw new ApiError('conflict', 'These questions changed meanwhile, so nothing was saved');
+        throw new ApiError('conflict', 'Feedback settings changed meanwhile, so nothing was saved');
       }
       return readSurvey(db(), { organisationId: principal.organisationId, ...params });
     },

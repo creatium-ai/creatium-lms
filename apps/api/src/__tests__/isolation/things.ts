@@ -6,6 +6,7 @@ import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
@@ -21,6 +22,7 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  noticeGroup: string;
   notification: string;
   scheduled: string;
   iconVersion: string;
@@ -46,6 +48,7 @@ export interface Things {
   rule: string;
   path: string;
   assignment: string;
+  certificate: string;
   libraryItem: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
@@ -69,6 +72,8 @@ export interface Things {
   video: string;
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
+  /** One that was taken out of `dividedCourse`, and can be brought back. */
+  removedItem: string;
   ltiTool: string;
   ltiChoice: string;
   lineItem: string;
@@ -76,7 +81,10 @@ export interface Things {
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
+type Found = Omit<
+  Things,
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem'
+>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -106,6 +114,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
@@ -136,6 +145,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
+    certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
@@ -151,6 +161,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.courseCatalogSettings)
+    .set({ enabled: true })
+    .where(eq(schema.courseCatalogSettings.courseId, things.course));
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
@@ -261,6 +275,24 @@ async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   return id;
 }
 
+/** The same for a lesson taken out of a course, which can come back for a month only. */
+export const REMOVAL = new Date().toISOString().replace('Z', '000Z');
+
+async function removedItem(db: Db, organisationId: string, courseId: string): Promise<string> {
+  const place = { organisationId, courseId };
+  const [{ id }] = await db
+    .insert(schema.courseItems)
+    .values({
+      ...LINK_CONTENT,
+      ...place,
+      title: 'Taken out',
+      position: 0,
+      removedAt: new Date(REMOVAL),
+    })
+    .returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -280,6 +312,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
+    removedItem: await removedItem(db, organisationId, things.dividedCourse),
   };
 }
 

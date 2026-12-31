@@ -30,11 +30,15 @@ export type TakeBackResult =
   | { status: 'taken_back'; enrolment: EnrolmentRow; changed: boolean }
   | { status: 'not_enrolled' | 'not_marked' | 'mark_changed' };
 
-const toColumns = ({ day, reason }: Mark) => ({
-  completedAt: atDay(day),
+const toColumns = (before: EnrolmentRow, { day, reason }: Mark) => ({
+  completedAt: momentOf(before, day),
   completedReason: reason,
   completedDay: day,
 });
+
+/** The same day keeps its moment, so a new reason is not a new completion. */
+const momentOf = (before: EnrolmentRow, day: string) =>
+  before.completedDay === day ? sql`${enrolments.completedAt}` : atDay(day);
 
 const markOn = ({ completedDay: day, completedReason: reason }: EnrolmentRow): Mark | null =>
   day === null || reason === null ? null : { day, reason };
@@ -101,7 +105,7 @@ export const markComplete = (
     }
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ ...toColumns({ day, reason }), completedBy: actor.id })
+      .set({ ...toColumns(before, { day, reason }), completedBy: actor.id })
       .where(eq(enrolments.id, before.id))
       .returning();
     const details = { courseId, day, reason };

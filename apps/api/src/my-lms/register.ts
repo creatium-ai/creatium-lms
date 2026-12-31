@@ -12,6 +12,7 @@ import { showsMyLms } from './service.js';
 import { makingSetup } from './setup.js';
 
 interface ManyLmsOptions {
+  db?: Database;
   invites?: Partial<InviteSetup>;
   /** What each new company starts with. */
   sampleCourses?: SampleCourses;
@@ -24,13 +25,13 @@ interface ManyLmsOptions {
 export function registerManyLms(
   api: Api,
   db: () => Database,
-  { invites, sampleCourses }: ManyLmsOptions,
+  { invites, sampleCourses, db: configured }: ManyLmsOptions,
   log: Log,
 ): SignUp | undefined {
   const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
   void warnNearCompanyLimit(db, log, signUp?.limits.maxCompanies);
   const making = makingSetup(signUp, log);
-  registerMeRoutes(api, (principal) => showsMyLms(principal, making));
+  registerMeRoutes(api, configured ? db : undefined, (principal) => showsMyLms(principal, making));
   const membersMayMake = making !== undefined && making.more.who !== 'off';
   registerCompanySignUpRoutes(api, db, signUp && { ...signUp, membersMayMake });
   registerMyLmsRoutes(api, db, making);

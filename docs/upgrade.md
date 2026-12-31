@@ -157,9 +157,18 @@ API, and drain the old API instances before deploying the new web app. A lost up
 retried without creating another file only if both requests reach an API that understands the upload
 key. If either request reaches an older API, the retry can keep a second file and use quota again.
 
+For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
+revision check. An older API accepts the request without checking `revision`. After the rollout, a
+request that supplies a stale revision receives `409 modules_changed`. If an upload response was
+lost, review the refreshed course before adding the package again. This change requires no migration.
+
 **Don't delete a company's own fields for people, or a choice of one, until no older API is running.** An
 older API does not know that people have values in them. It deletes a field together with what everybody has
 in it, and does not say so. A choice that somebody has stays, but the answer is an error.
+
+**Don't send or schedule a notification for chosen people or a saved group, and don't send a
+reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
+gets it. It also cannot show the notification list while such a notification or a reminder is in it.
 
 ## Manual realm changes by release
 

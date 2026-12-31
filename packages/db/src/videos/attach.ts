@@ -8,6 +8,7 @@ import { type Database } from '../sign-in.js';
 import { givingWay, holdCompanyLast, holdCourseOfUpload, holdItemsOfUpload } from './give-way.js';
 import { changedSince } from './held.js';
 import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
+import { completionId, ownsCompletion, type VideoCompletionClaim } from './states.js';
 import { type VideoRow } from './uploads.js';
 
 const { courses, videos } = schema;
@@ -45,8 +46,12 @@ export interface CourseSeenToAttach {
   wasPublished?: boolean;
 }
 
-async function lockedFor(tx: Transaction, organisationId: string, videoId: string) {
-  const mine = and(eq(videos.id, videoId), eq(videos.organisationId, organisationId));
+async function lockedFor(
+  tx: Transaction,
+  organisationId: string,
+  claim: VideoCompletionClaim | string,
+) {
+  const mine = and(eq(videos.id, completionId(claim)), eq(videos.organisationId, organisationId));
   // The course first, as deleting a course does: the other way round the two could deadlock.
   // A launch takes a share of this row, so no launch sees half a swap.
   const [upload] = await tx.select().from(videos).where(mine);
@@ -56,7 +61,7 @@ async function lockedFor(tx: Transaction, organisationId: string, videoId: strin
   const [video] = await tx
     .select()
     .from(videos)
-    .where(and(mine, eq(videos.state, 'completing')))
+    .where(and(mine, ownsCompletion(claim)))
     .for('update');
   return { video, course };
 }
@@ -168,12 +173,12 @@ const recordAttached = (
 export function attachVideo(
   db: Database,
   actor: AuditActor,
-  videoId: string,
+  claim: VideoCompletionClaim | string,
   probed: ProbedVideo,
   { wasPublished }: CourseSeenToAttach = {},
 ): Promise<AttachResult> {
   return givingWay(db, async (tx) => {
-    const { video, course } = await lockedFor(tx, actor.organisationId, videoId);
+    const { video, course } = await lockedFor(tx, actor.organisationId, claim);
     if (!video) {
       return { status: 'not_completing' };
     }

@@ -190,6 +190,13 @@ describe('the document of the real app', () => {
     expect(paths['/groups/{id}'].delete.responses['204']).toEqual({ description: 'No Content' });
   });
 
+  it('describes the signed-in phone alert check without a body or a write limit', () => {
+    const check = paths['/me/devices'].get;
+    expect(check['x-access']).toBe('signed-in');
+    expect(check.responses['204']).toEqual({ description: 'No Content' });
+    expect(check.responses['429']).toBeUndefined();
+  });
+
   // `errors` is written by hand on a route, so the ones the real app has are pinned here.
   it.each(['/me/profile', '/admin/learners/{userId}/profile'])(
     'lists nothing found for %s, which its handler answers',
@@ -197,6 +204,13 @@ describe('the document of the real app', () => {
       expect(paths[path].get.responses['404']['x-error-codes']).toEqual(['not_found']);
     },
   );
+
+  it('documents an unknown job and a run that changed', () => {
+    const { responses } = paths['/admin/jobs/{job}/retry'].post;
+    expect(responses['400']['x-error-codes']).toContain('validation_failed');
+    expect(responses).not.toHaveProperty('404');
+    expect(responses['409']['x-error-codes']).toContain('job_changed');
+  });
 
   it('describes the mail settings and the limit on test emails', () => {
     const mail = paths['/admin/mail'];
@@ -232,15 +246,31 @@ describe('the document of the real app', () => {
     expect(responses['503']['x-error-codes']).toContain('content_unavailable');
   });
 
-  it('says a new item may find its module or its course full', () => {
-    const { responses } = paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
+  it('documents revision checks and capacity for uploads to a module', () => {
+    const { parameters, responses } =
+      paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
+    expect(parameters).toContainEqual(
+      expect.objectContaining({ name: 'revision', in: 'query', required: false }),
+    );
     expect(responses['409']['x-error-codes']).toEqual([
       'company_changed',
       'conflict',
       'company_storage_limit',
       'module_full',
       'course_full',
+      'modules_changed',
     ]);
+  });
+
+  it('describes reviewed Admin grant removal as one authorized operation', () => {
+    const { requestBody, responses } = paths['/people/{id}/roles/remove-admin'].post;
+    expect(requestBody.required).toBe(true);
+    expect(JSON.stringify(requestBody)).toContain('adminGrantReview');
+    expect(responses['403']['x-error-codes']).toContain('forbidden');
+    expect(responses['409']['x-error-codes']).toContain('conflict');
+    expect(paths['/people/{id}/roles/{role}'].delete.parameters).toContainEqual(
+      expect.objectContaining({ name: 'grant', in: 'query', required: false }),
+    );
   });
 
   it('is valid OpenAPI 3.1', async () => {

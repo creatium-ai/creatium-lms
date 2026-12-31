@@ -182,6 +182,45 @@ it('keeps focus where the learner moved it while waiting for more', async () => 
   expect(document.activeElement).toBe(previous);
 });
 
+const deactivated = () => Response.json({ error: { code: 'deactivated' } }, { status: 403 });
+
+it('refreshes an inbox when loading more finds the account turned off', async () => {
+  fetcher.mockResolvedValue(deactivated());
+  show([item], 'older');
+  press(moreName);
+  await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('ignores deactivation reported by an obsolete inbox page', async () => {
+  const reply = Promise.withResolvers<Response>();
+  fetcher.mockReturnValue(reply.promise);
+  const { rerender } = show([item], 'older');
+  press(moreName);
+  rerender(<Inbox first={{ items: [], nextCursor: null }} />);
+  await act(async () => reply.resolve(deactivated()));
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('Nothing new')).toBeTruthy();
+});
+
+it('keeps the inbox and retries the same cursor after a temporary failure', async () => {
+  fetcher
+    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ items: [], nextCursor: null }));
+  show([item], 'older');
+  press(moreName);
+  await screen.findByText('Could not load more notifications. Try again.');
+  expect(screen.getByText(item.title)).toBeTruthy();
+  press(moreName);
+  await screen.findByText('0 more loaded.');
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    api + '?cursor=older',
+    api + '?cursor=older',
+  ]);
+  expect(navigation.refresh).not.toHaveBeenCalled();
+});
+
 it('has a quiet empty state', () => {
   show([]);
   expect(screen.getByText('Nothing new')).toBeTruthy();

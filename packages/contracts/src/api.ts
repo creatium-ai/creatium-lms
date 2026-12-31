@@ -29,6 +29,7 @@ export const ERROR_CODES = [
   'page_changed',
   /** An item was given other content while an upload to replace it came in. Nothing was replaced. */
   'item_changed',
+  'job_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -70,7 +71,8 @@ export const MOVE_WAITING_MESSAGE =
   'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
 /** In the message about a full storage. The admin pages have the way to those courses after it. */
-export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
+export const DELETED_COURSES_COUNT =
+  'Deleted courses and lessons count until they are gone for good.';
 
 const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
 const LIMITS = {
@@ -153,5 +155,9 @@ export const MeResponse = z.object({
   rolesNeedSignIn: z.literal(true).optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
   manyLms: z.literal(true).optional(),
+  /** Set when the company lists a published course, even if the person already joined it. */
+  hasCatalog: z.literal(true).optional(),
+  /** The catalog check failed. Ask for the list on the Courses page. */
+  catalogCheckFailed: z.literal(true).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

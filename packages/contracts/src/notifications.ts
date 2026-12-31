@@ -18,8 +18,23 @@ const message = z
   .max(300)
   .refine((value) => !value.includes('\u0000'))
   .refine(canBeSeen, NOT_SEEN);
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
+  .refine(canBeSeen, NOT_SEEN);
 const ahead = 90 * 86_400_000;
+const ids = z
+  .array(id.toLowerCase())
+  .min(1)
+  .max(500)
+  .refine((values) => new Set(values).size === values.length);
 const audience = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('people'), ids }),
+  // With the name the sender confirmed, a group renamed since is refused.
+  z.strictObject({ kind: z.literal('group'), id, name: name.optional() }),
   z.strictObject({ kind: z.literal('everyone') }),
   z.strictObject({ kind: z.literal('team'), id }),
   z.strictObject({ kind: z.literal('course'), id }),
@@ -51,11 +66,15 @@ export type NotificationsQuery = z.infer<typeof NotificationsQuery>;
 export const AdminNotification = z.object({
   id,
   title,
-  audience: z.object({ kind: z.enum(['everyone', 'team', 'course']), name: z.string() }),
+  audience: z.object({
+    kind: z.enum(['everyone', 'team', 'course', 'people', 'group']),
+    name: z.string(),
+  }),
   sendAt: z.string(),
   state: z.enum(['scheduled', 'sent']),
   recipients: count,
   opened: count,
+  reminder: z.boolean().optional(),
 });
 export type AdminNotification = z.infer<typeof AdminNotification>;
 
@@ -73,3 +92,44 @@ const nextCursor = z.string().nullable();
 export const AdminNotifications = z.object({ items: z.array(AdminNotification), nextCursor });
 export const LearnerNotifications = z.object({ items: z.array(LearnerNotification), nextCursor });
 export const UnopenedNotifications = z.object({ count });
+
+export const RenameNotificationGroup = z.strictObject({ name });
+export const SaveNotificationGroup = RenameNotificationGroup.extend({ ids });
+export const NotificationGroup = z.object({ id, name });
+export type NotificationGroup = z.infer<typeof NotificationGroup>;
+export const NotificationGroups = z.object({ items: z.array(NotificationGroup) });
+export const NotificationPeopleQuery = NotificationsQuery.extend({
+  matches: z.enum(['count', 'all']).optional(),
+  cursor: z.string().min(1).max(4096).optional(),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((value) => !value.includes('\0'))
+    .optional(),
+  teamId: id.optional(),
+  courseId: id.optional(),
+  progress: z.enum(['not_started', 'started', 'finished']).optional(),
+})
+  .refine((q) => !q.progress || !!q.courseId)
+  .refine((q) => q.matches !== 'all' || !q.cursor);
+export type NotificationPeopleQuery = z.infer<typeof NotificationPeopleQuery>;
+export const NotificationPeople = z.object({
+  total: count.optional(),
+  items: z.array(
+    z.object({ id, name: z.string(), email: z.string(), team: z.string().nullable() }),
+  ),
+  nextCursor,
+});
+export type NotificationPeople = z.infer<typeof NotificationPeople>;
+export const NotificationResult = z.object({
+  title,
+  recipients: count,
+  opened: count,
+  /** Have not opened it and would get a reminder: people who left are not among them. */
+  waiting: count,
+  started: count.optional(),
+  teams: z.array(z.object({ name: z.string(), path: z.string(), percent: count.max(100) })),
+  reminder: z.enum(['ready', 'early', 'sent', 'none']),
+});
+export type NotificationResult = z.infer<typeof NotificationResult>;
