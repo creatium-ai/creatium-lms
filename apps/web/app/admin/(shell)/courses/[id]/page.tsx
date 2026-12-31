@@ -9,6 +9,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadFeedback } from '../_feedback/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
@@ -66,14 +67,16 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [[assigned, learners], address, tools, assistants, certificates] = await Promise.all([
-    loadPeople(course.id, abilities, query),
-    openAddress(),
-    loadOtherTools(course),
-    loadAssistants(course),
-    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-  ]);
-  return { assigned, learners, address, tools, assistants, certificates };
+  const [[assigned, learners], address, tools, assistants, feedback, certificates] =
+    await Promise.all([
+      loadPeople(course.id, abilities, query),
+      openAddress(),
+      loadOtherTools(course),
+      loadAssistants(course),
+      loadFeedback(course.id),
+      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    ]);
+  return { assigned, learners, address, tools, assistants, feedback, certificates };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {

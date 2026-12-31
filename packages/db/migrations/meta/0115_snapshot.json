@@ -1,6 +1,6 @@
 {
-  "id": "476a4213-e16c-4017-bd41-a539eb430711",
-  "prevId": "aa3fec92-866d-4385-ac07-28b6f5ef33ab",
+  "id": "0a847ff4-5c20-413f-8ddd-a1da08064bd2",
+  "prevId": "476a4213-e16c-4017-bd41-a539eb430711",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12801,6 +12801,21 @@
             },
             {
               "expression": "completed_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "certificate_of_enrolment": {
+          "name": "certificate_of_enrolment",
+          "columns": [
+            {
+              "expression": "enrolment_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
