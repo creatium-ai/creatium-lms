@@ -131,6 +131,15 @@ describe('package rules in a course that opens in order', () => {
     expect(waits(pre, closed, lesson('Teach'), lesson('Exam', 'in_progress'))).toEqual(shut);
     expect(waits(pre, closed, lesson('Teach', 'completed'), lesson('Exam'))).toEqual(shut);
   });
+  it('keeps the order while a failed test has to be passed for a required lesson', () => {
+    const rule = { id: 'Test', status: 'passed' };
+    const after = [lesson('Exam', 'not_started', rule), lesson('Last')];
+    const test = (status: string) => ({ ...lesson('Test', 'completed'), status });
+    expect(waits(test('failed'), ...after)).toEqual({ Exam: 'Test', Last: 'Exam' });
+    // One that says no more than that it is done may never give a pass.
+    expect(waits(test('completed'), ...after)).toEqual({ Exam: 'Test' });
+    expect(waits(test('passed'), ...after)).toEqual({ Last: 'Exam' });
+  });
   it('names a lesson once when the course and the rule ask for the same one', () => {
     const conditionOf = (rule: ScormOrder['rule']) =>
       waitingIn([lesson('A'), lesson('B'), lesson('C', 'not_started', rule)], true).get('C');

@@ -29,6 +29,13 @@ describe('the lessons that are enough for a rule', () => {
     expect(sets).toEqual(expected);
   });
 
+  it('takes one of many, and all but one', () => {
+    const many = Array.from({ length: 100 }, (_, at) => [[String(at)]]);
+    expect(enoughOf(many, 1)).toEqual(many.flat());
+    expect(enoughOf(many.slice(0, 8), 1)).toHaveLength(8);
+    expect(enoughOf(many, 99)).toHaveLength(100);
+  });
+
   it('asks for all of them when there are too many ways', () => {
     const many = Array.from({ length: 30 }, (_, at) => [[String(at)]]);
     expect(enoughOf(many, 15)).toEqual([many.flat(2)]);

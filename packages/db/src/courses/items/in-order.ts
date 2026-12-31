@@ -127,21 +127,30 @@ function bothOf(before: LessonBefore, rule: LessonBefore): LessonBefore {
   };
 }
 
-/** Only unfinished required lessons and their unmet package prerequisites can move the course on. */
+/**
+ * Only unfinished required lessons and their unmet package prerequisites can move the course on. A
+ * failed test counts as done, but one of those lessons can still wait for it to be passed.
+ */
 function canContinue(
   lessons: OrderedLesson[],
   course: Map<string, LessonBefore>,
   waiting: Map<string, LessonBefore>,
 ): boolean {
-  const unfinished = lessons.filter(({ state }) => state !== 'completed');
-  const needed = new Set(unfinished.filter(({ optional }) => !optional).map(({ id }) => id));
+  const required = lessons.filter(({ state, optional }) => state !== 'completed' && !optional);
+  const needed = new Set(required.map(({ id }) => id));
   // Follow chains of prerequisites once, even when two lessons wait for each other.
   for (const id of needed) {
     for (const before of waiting.get(id)?.alternatives ?? []) {
       needed.add(before);
     }
   }
-  return unfinished.some(({ id }) => needed.has(id) && !course.has(id) && !waiting.has(id));
+  return lessons.some(
+    ({ id, state, status }) =>
+      needed.has(id) &&
+      (state !== 'completed' || status === 'failed') &&
+      !course.has(id) &&
+      !waiting.has(id),
+  );
 }
 
 export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {

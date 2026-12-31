@@ -173,6 +173,17 @@ async function addPage(address = PAGE): Promise<void> {
 }
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
 
+const pickPackage = () => {
+  const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
+  const picker = document.querySelector('input[type="file"]')!;
+  fireEvent.change(picker, { target: { files: [file] } });
+};
+
+const choosePackage = async () => {
+  await openDialog(/^SCORM or cmi5/);
+  pickPackage();
+};
+
 describe('the three steps of a new course', () => {
   function onlyOptional() {
     const item = { ...anItem(1, 'Guide', { optional: true }), id: null, key: 'new-2' };
@@ -197,6 +208,17 @@ describe('the three steps of a new course', () => {
     await addPage(`${PAGE}/practice`);
     await press(NEW_COPY.toPreview);
     expect(button(NEW_COPY.publish)).toBeTruthy();
+  });
+
+  it('says that an upload needs a required lesson first', async () => {
+    onlyOptional();
+    await openDialog(/^SCORM or cmi5/);
+    expect(screen.getByRole('dialog').textContent).toContain(NEW_COPY.requiredFirst);
+    pickPackage();
+    await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('alert'));
+    expect(document.activeElement?.textContent).toBe('Mark at least one lesson as required.');
+    expect(addCourseAction).not.toHaveBeenCalled();
+    expect(sendPackage).not.toHaveBeenCalled();
   });
 
   it('offers a spreadsheet on the first step only', async () => {
@@ -267,13 +289,6 @@ describe('the three steps of a new course', () => {
     await press(NEW_COPY.cancel);
     expect(router.push).toHaveBeenCalledWith('/admin/courses');
   });
-
-  const choosePackage = async () => {
-    await openDialog(/^SCORM or cmi5/);
-    const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
-    const picker = document.querySelector('input[type="file"]')!;
-    fireEvent.change(picker, { target: { files: [file] } });
-  };
 
   it.each([false, true])(
     'keeps the package draft and pending cover on the same course (pending: %s)',

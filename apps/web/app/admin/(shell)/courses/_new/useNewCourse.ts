@@ -52,8 +52,9 @@ function useStep(isNamed: boolean, needsRequired: boolean): Step {
 export interface NewCourseState extends KeptCourseState {
   step: Step;
   needsRequired: boolean;
-  /** New each time the next step was asked for without a required lesson. */
+  /** New each time something that needs a required lesson was asked for without one. */
   blocked: object | null;
+  askRequired: () => void;
   values: FormValues;
   errors: FieldErrors;
   /** Its modules, as they are here and as they were last saved. */
@@ -130,5 +131,6 @@ export function useNewCourse(owner: string): NewCourseState {
     setBlocked(available === next ? null : {});
     show(available);
   };
-  return { step, needsRequired, blocked, touched, ...typed, ...own, go, refuseDetails, ...kept };
+  const required = { needsRequired, blocked, askRequired: () => setBlocked({}) };
+  return { step, ...required, touched, ...typed, ...own, go, refuseDetails, ...kept };
 }
