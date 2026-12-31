@@ -76,7 +76,9 @@ export function useActiveCourse(
   const [held, setHeld] = useState<{ courseId: string; first: MyCourseList } | null>(null);
   const { save, isUnsure } = useSavedChoice(first.activeCourseId !== undefined);
   const kept = held?.first === first ? held.courseId : null;
-  const row = activeOf({ ...grouped, picked: pickedHere ?? kept ?? asked });
+  // One in the address keeps its place in the list when they enroll in it, as any other.
+  const joined = grouped.joined?.filter(({ courseId }) => courseId === pickedHere);
+  const row = activeOf({ ...grouped, joined, picked: pickedHere ?? kept ?? asked });
   return {
     row,
     pickedHere,

@@ -33,6 +33,28 @@ it('focuses the first active heading in Room only when the learner picks it', as
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: title }));
 });
 
+it.each(THEMES)(
+  'keeps the row and the focus of the course named in the address in $name',
+  async ({ Courses }) => {
+    renderInTheme(
+      <Courses first={first} offers={[offer]} asked={id} enroll={async () => 'enrolled'} />,
+    );
+    enroll();
+    await waitFor(() =>
+      expect(document.activeElement?.closest('[data-course]')?.getAttribute('data-course')).toBe(
+        id,
+      ),
+    );
+    expect(screen.queryByRole('region', { name: 'Active course' })).toBeNull();
+  },
+);
+
+it('says what the list in Room is about', () => {
+  renderInTheme(<Room first={first} offers={[offer]} />);
+  expect(screen.getByRole('heading', { name: 'Courses you can join' })).toBeTruthy();
+  expect(screen.queryByText('Assigned to you')).toBeNull();
+});
+
 it('leaves focus alone when Room opens with a saved choice', () => {
   renderInTheme(<Room first={{ items: [myCourse()], nextCursor: null }} asked={id} />);
   expect(screen.getByRole('heading', { name: title })).toBeTruthy();

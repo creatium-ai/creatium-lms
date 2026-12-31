@@ -66,7 +66,7 @@ function Assigned(props: AssignedProps): JSX.Element {
   return (
     <>
       <div className={styles.head}>
-        <h2 id="assigned">Assigned to you</h2>
+        <h2 id="assigned">{tab === NOT_ENROLLED ? 'Courses you can join' : 'Assigned to you'}</h2>
         <CourseFilter tab={tab} hasOffers={offered.any} onChange={change} />
       </div>
       <PathList groups={paths} activeKey={active?.key} onMakeActive={onMakeActive} />
