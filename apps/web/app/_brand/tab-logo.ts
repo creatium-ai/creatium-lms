@@ -48,3 +48,16 @@ export function useSquareMark(logo: string | null, icon: string | null): string 
   const speck = useLogoOf(logo, isSpeck);
   return speck === null ? logo : icon;
 }
+
+const TRIES = 2;
+
+/** An icon that did not load is asked for once more, and then counts as none. */
+export function useLoadedIcon(icon: string | null) {
+  const [missed, setMissed] = useState({ icon, times: 0 });
+  const times = missed.icon === icon ? missed.times : 0;
+  return {
+    icon: times < TRIES ? icon : null,
+    times,
+    miss: () => setMissed({ icon, times: times + 1 }),
+  };
+}
