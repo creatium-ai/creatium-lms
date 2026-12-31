@@ -26,6 +26,9 @@ export async function mayChangeInstall(tx: Transaction, actor: PeopleActor, poli
   if (!(await openScene(tx, actor, policy))) {
     return false;
   }
+  // The company before the move into it, in the order of a move that is canceled at the same time.
+  const own = eq(organisations.id, actor.organisationId);
+  await tx.select({ id: organisations.id }).from(organisations).where(own).for('key share');
   // Prevent a second organisation arriving between the count and the change.
   await tx.execute(sql`lock table organisations in share mode`);
   return singleOrganisation(tx);

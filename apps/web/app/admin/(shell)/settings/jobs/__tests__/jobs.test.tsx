@@ -112,6 +112,20 @@ it('asks for the newest results every minute', async () => {
   }
 });
 
+it('keeps asking after a read that failed', async () => {
+  vi.useFakeTimers();
+  try {
+    send.mockRejectedValueOnce(new Error('offline'));
+    renderInTheme(await Page());
+    expect(screen.getByRole('alert').textContent).toMatch(/Could not load/);
+    navigation.refresh.mockClear();
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(navigation.refresh).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('shows that a worker is off after the last result', async () => {
   await open({ ...failedMail, canRetry: false, turnedOff: true });
   expect(rowText()).toEqual(['Outgoing emailFailed 5 minutes ago (2 failures)Turned off']);

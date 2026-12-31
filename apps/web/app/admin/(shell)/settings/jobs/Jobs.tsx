@@ -97,15 +97,8 @@ function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
 const problem = ({ outcome, importBlocked }: BackgroundJob) =>
   importBlocked || outcome === 'failed' || outcome === 'stopped';
 
-export function JobsUnavailable() {
-  return (
-    <Notice tone="warning" role="alert">
-      Could not load background jobs. Reload the page.
-    </Notice>
-  );
-}
-
-export function Jobs({ items }: { items: BackgroundJob[] }) {
+/** Asks for the newest results every minute, also after a try that failed. */
+function useNewest() {
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -116,6 +109,20 @@ export function Jobs({ items }: { items: BackgroundJob[] }) {
     }, 60_000);
     return () => clearInterval(timer);
   }, [router]);
+  return now;
+}
+
+export function JobsUnavailable() {
+  useNewest();
+  return (
+    <Notice tone="warning" role="alert">
+      Could not load background jobs. Reload the page.
+    </Notice>
+  );
+}
+
+export function Jobs({ items }: { items: BackgroundJob[] }) {
+  const now = useNewest();
   const sorted = items.toSorted((a, b) => Number(problem(b)) - Number(problem(a)));
   const healthy = !items.some(problem) && items.some(({ outcome }) => outcome !== 'never');
   return (
