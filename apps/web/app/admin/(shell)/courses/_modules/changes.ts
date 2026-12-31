@@ -18,8 +18,13 @@ export interface Place {
   index: number;
 }
 
-/** The module an item belongs in, with its name in case it has to be made again. */
-export type Home = Pick<DraftModule, 'key' | 'title'>;
+/** The module an item belongs in, with what it needs in case it has to be made again. */
+export type Home = Pick<DraftModule, 'key' | 'title' | 'hidden'>;
+
+export const homeOf = ({ key, title, hidden }: DraftModule): Home => ({
+  ...{ key, title },
+  ...(hidden && { hidden }),
+});
 
 /** One thing a person did to the list. Kept as data, so it can be done again on a newer list. */
 export type Change =
@@ -99,7 +104,7 @@ function removeModule(draft: Draft, key: string, holding: readonly DraftItem[]):
 function addItem(draft: Draft, home: Home, item: DraftItem): Draft {
   return draft.some(({ key }) => key === home.key)
     ? changeModule(draft, home.key, (module) => ({ ...module, items: [...module.items, item] }))
-    : [...draft, { key: home.key, id: null, title: home.title, items: [item] }];
+    : [...draft, { ...home, id: null, items: [item] }];
 }
 
 /**

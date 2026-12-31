@@ -2,7 +2,15 @@
 
 import { useState } from 'react';
 import type { Choice } from './_add/choices';
-import { isModuleFull, itemAt, placeOf, type Change, type Home, type Place } from './changes';
+import {
+  homeOf,
+  isModuleFull,
+  itemAt,
+  placeOf,
+  type Change,
+  type Home,
+  type Place,
+} from './changes';
 import {
   calledIn,
   emptyModule,
@@ -89,22 +97,22 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
     close();
   };
   return {
-    addItem: (item: DraftItem, { key, title }: DraftModule) => {
-      const home = { key, title };
+    addItem: (item: DraftItem, module: DraftModule) => {
+      const home = homeOf(module);
       const change = { do: 'add_item', home, item } as const;
       act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
     /** Without a word about it: whoever types the name sees it. */
-    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
-      apply({ do: 'change_item', home: { key, title }, item }),
+    renameItem: (item: DraftItem, module: DraftModule) =>
+      apply({ do: 'change_item', home: homeOf(module), item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its file went in with the upload, so it is in the draft already. */
     uploaded: (item: DraftItem, into: string, count: number) =>
       tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, into), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
-    changeItem: (item: DraftItem, { key, title }: DraftModule) => {
-      const change = { do: 'change_item', home: { key, title }, item } as const;
+    changeItem: (item: DraftItem, module: DraftModule) => {
+      const change = { do: 'change_item', home: homeOf(module), item } as const;
       act(change, SAID.changed(item.title), menuOf(item.key));
       close();
     },
@@ -144,10 +152,10 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       ask({ kind: 'write', moduleKey, key: item?.key ?? nextKey(draft) }),
     /** A save gave the lesson that is being written, and its module, ids of their own. */
     writeOn: (moduleKey: string, key: string) => ask({ kind: 'write', moduleKey, key }),
-    written: (key: string, { key: moduleKey, title }: DraftModule, written: Written) => {
+    written: (key: string, module: DraftModule, written: Written) => {
       const item = pageItem(key, itemAt(draft, key), written);
       // One that is not there yet is added by this too.
-      apply({ do: 'change_item', home: { key: moduleKey, title }, item });
+      apply({ do: 'change_item', home: homeOf(module), item });
     },
     /** `title`: of the lesson, if there is one by now. */
     stopWriting: (key: string, moduleKey: string, title?: string) => {

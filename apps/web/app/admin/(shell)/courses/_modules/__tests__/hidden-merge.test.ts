@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
-import type { Change } from '../changes';
+import { homeOf, type Change } from '../changes';
 import { draftOf, savedOf } from '../draft';
 import { editOf, reconcile, withChange } from '../edit';
 
@@ -46,6 +46,18 @@ it('keeps a lesson that somebody else hid hidden when its name changes here', ()
   const mine = edited({ do: 'change_item', home, item });
   const { edit } = after(mine, { items: [{ ...guide, hidden: true }, review] });
   expect(edit.draft[0]?.items[0]).toMatchObject({ title: 'New guide', hidden: true });
+});
+
+it('makes a hidden module that somebody else removed again as a hidden one', () => {
+  const mine = edited(hide('module'));
+  const home = homeOf(mine.draft[0]!);
+  const item = { key: guide.id, ...guide, title: 'New guide' };
+  const { edit } = reconcile(withChange(mine, { do: 'change_item', home, item }), {
+    ...start,
+    revision: start.revision + 1,
+    modules: [],
+  });
+  expect(edit.draft).toMatchObject([{ title: 'Basics', hidden: true }]);
 });
 
 it('says of a module and its lesson only what was ever hidden, so nothing else changes', () => {

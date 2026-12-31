@@ -25,7 +25,7 @@ const Item = z.object({
   package: ItemPackage.nullable().optional(),
 });
 const Module = z.object({ key: Text, id: Id, title: Name, hidden: Hidden, items: z.array(Item) });
-const Home = z.object({ key: Text, title: Name });
+const Home = z.object({ key: Text, title: Name, hidden: Hidden });
 const Index = z.int().min(0);
 
 const Change = z.discriminatedUnion('do', [
