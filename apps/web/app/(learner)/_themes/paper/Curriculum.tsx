@@ -1,6 +1,7 @@
 import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { lessonsText } from '../../_learning/lessons-text';
 import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
 import styles from './curriculum.module.css';
 import { LessonIcon } from './LessonIcon';
@@ -72,7 +73,8 @@ function Lesson(props: LessonProps): JSX.Element {
 }
 
 /** How far a module is, or what comes before it. */
-function standingOf({ items: all, opensAfter }: CourseModule): string {
+function standingOf(module: CourseModule): string {
+  const { items: all, opensAfter } = module;
   const items = all.filter((item) => !item.optional);
   if (!items.length) {
     return 'Optional';
@@ -84,9 +86,7 @@ function standingOf({ items: all, opensAfter }: CourseModule): string {
   if (opensAfter !== null) {
     return `Opens after ${opensAfter}`;
   }
-  // The list below has the optional ones too.
-  const kind = items.length < all.length ? 'required lesson' : 'lesson';
-  const lessons = items.length === 1 ? `1 ${kind}` : `${items.length} ${kind}s`;
+  const lessons = lessonsText(items.length, [module]);
   return done === 0 ? lessons : `${done} of ${lessons}`;
 }
 

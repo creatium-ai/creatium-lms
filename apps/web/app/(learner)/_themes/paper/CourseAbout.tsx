@@ -3,21 +3,21 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { lessonsText } from '../../_learning/lessons-text';
 import { nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
 
-const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${count} lessons`);
-
 function Lessons({ course }: { course: Course }): JSX.Element {
   const { done, total } = progressOf(course);
+  const lessons = lessonsText(total, course.modules);
   return done === 0 ? (
-    <li>{lessonsText(total)}</li>
+    <li>{lessons}</li>
   ) : (
     <li>
-      {done} of {lessonsText(total)} done
+      {done} of {lessons} done
     </li>
   );
 }

@@ -117,10 +117,7 @@ export function registerCourseForAssistants(
         courseId,
         revision: answer.revision,
         modules: answer.modules.length,
-        lessons: answer.modules.reduce(
-          (count, { lessons }) => count + lessons.filter((lesson) => !lesson.optional).length,
-          0,
-        ),
+        lessons: answer.modules.reduce((count, { lessons }) => count + lessons.length, 0),
         whole: answer.leftOut === null,
       });
       return answer;

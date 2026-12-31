@@ -96,6 +96,30 @@ describe('how far an author is in a preview', () => {
     expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
   });
 
+  it('opens an optional lesson that a required one before it waits for', () => {
+    const after = (id: string, title: string) => ({ opensAfter: { id, title } });
+    const condition = 'you finish "Welcome" and you pass or complete "Our pricing page"';
+    const both = { id: welcome, title: 'Welcome', condition, alternatives: [welcome, pricing] };
+    const data = fresh(
+      changed(outline(), (item) => ({
+        ...item,
+        optional: item.id === pricing,
+        ...(item.id === objections && { opensAfter: both }),
+        ...(item.id === pricing && after(objections, 'Price objections')),
+        ...(item.id === game && after(objections, 'Price objections')),
+      })),
+    );
+    const progress = new PreviewProgress();
+    expect(waiting(progress.over(data))).toEqual([objections, pricing, game]);
+    progress.opened(answer(welcome, link()));
+    progress.finish(welcome);
+    // Without this, nothing could be opened. The order of the course gives way for the rest too.
+    expect(waiting(progress.over(data))).toEqual([objections]);
+    progress.opened(answer(pricing, link()));
+    progress.finish(pricing);
+    expect(waiting(progress.over(data))).toEqual([game]);
+  });
+
   describe('with the rule of a package', () => {
     const ruled = (alternatives: string[]) => {
       const before = { id: objections, title: 'Price objections', alternatives };

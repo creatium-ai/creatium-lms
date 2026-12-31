@@ -157,7 +157,7 @@ export class PreviewProgress {
   /** The course as the server has it, for someone who has done in it what was done in this tab. */
   over(outline: MyOutline): MyOutline {
     const items = itemsOf(outline).map((item) => this.withAttempt(item));
-    const waiting = opensAfterIn(items);
+    const waiting = this.turnsIn(items);
     const seen = new Map(items.map((item) => [item.id, this.withTurn(item, waiting)]));
     const attempts = items.flatMap(({ attempt }) => attempt ?? []);
     const required = items.filter((item) => !item.optional);
@@ -190,6 +190,28 @@ export class PreviewProgress {
       return item;
     }
     return { ...item, attempt, state: attempt.completedAt ? 'completed' : 'in_progress' } as MyItem;
+  }
+
+  /**
+   * What waits because of the order of the course. As for a learner, the order gives way when it
+   * would leave nothing to go on with, and nobody waits for a lesson that is closed for good.
+   */
+  private turnsIn(items: readonly MyItem[]): ReturnType<typeof opensAfterIn> {
+    const turns = opensAfterIn(items.filter((item) => item.opensAfter?.alternatives?.length !== 0));
+    const rules = new Map(
+      items.flatMap(({ id, opensAfter }) => {
+        const left = opensAfter?.condition ? this.ruleLeft(opensAfter) : undefined;
+        return left ? [[id, left] as const] : [];
+      }),
+    );
+    const toDo = items.filter(({ state }) => state !== 'completed');
+    const needed = new Set(toDo.filter(({ optional }) => !optional).map(({ id }) => id));
+    // A set also goes through what is added on the way.
+    for (const id of needed) {
+      rules.get(id)?.alternatives?.forEach((before) => needed.add(before));
+    }
+    const isOpen = ({ id, opensAfter }: MyItem) => !rules.has(id) && !(opensAfter && turns.has(id));
+    return toDo.some((item) => needed.has(item.id) && isOpen(item)) ? turns : new Map();
   }
 
   /**

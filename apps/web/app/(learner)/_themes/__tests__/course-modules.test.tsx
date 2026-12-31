@@ -26,6 +26,9 @@ it.each(THEMES)('shows optional lessons outside the required count in $name', ({
   const course = toCourse(data, null);
   expect(progressOf(course)).toMatchObject({ done: 0, total: 3 });
   renderInTheme(<Course course={course} />);
+  if (id !== 'studio') {
+    expect(document.body.textContent).toContain('3 required lessons');
+  }
   if (id === 'paper') {
     expect(module(MODULES[0]!).textContent).toContain('1 required lesson');
     expect(module(MODULES[1]!).textContent).toContain('2 lessons');

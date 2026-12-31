@@ -111,7 +111,7 @@ it('counts only the lesson that became required after completion', () => {
   const source = outline({ state: 'completed', completedAt: DATE });
   const data = changed(source, (item) => ({ ...item, optional: item.id !== ITEMS.welcome }));
   const { rerender } = renderInTheme(<Course course={toCourse(data, null)} />);
-  expect(screen.queryByText(/required lesson/)).toBeNull();
+  expect(screen.queryByText(/required lessons? left/)).toBeNull();
   const updated = changed(data, (item) =>
     item.id === ITEMS.pricing ? { ...item, optional: false } : item,
   );

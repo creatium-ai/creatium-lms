@@ -9,6 +9,7 @@ import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
+import { lessonsText } from '../../_learning/lessons-text';
 import { longDay, nextItemOf, progressOf, type Course as CourseData } from '../../_learning/model';
 import { Course as PaperCourse } from '../paper/Course';
 import { RequiredLessonsLeft } from '../paper/CourseAbout';
@@ -28,7 +29,7 @@ function Progress({ course }: Props): JSX.Element {
   return (
     <div className={styles.facts}>
       <p>
-        {done} of {total} {total === 1 ? 'lesson' : 'lessons'}
+        {done} of {lessonsText(total, course.modules)}
         {due && `, due ${longDay(due)}`}
         {overdue && <strong> (Overdue)</strong>}
       </p>
