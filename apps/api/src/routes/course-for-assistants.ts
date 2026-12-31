@@ -32,6 +32,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     id,
     title,
     kind: content.kind,
+    ...(item.optional && { optional: true }),
     ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),

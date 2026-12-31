@@ -3,11 +3,12 @@ import { fetchModules } from '../../../../_api/course-modules';
 import type { Course, CourseModules } from '../../../../_api/course-shape';
 import { loadToolChoices } from './load';
 
-/** The tools of its lessons, but for the last one: nothing comes after that. */
+/** Only a required lesson with another lesson after it can block progress. */
 const toolsBeforeOthers = ({ modules }: CourseModules): string[] =>
   modules
     .flatMap(({ items }) => items)
     .slice(0, -1)
+    .filter((item) => !item.optional)
     .flatMap(({ content }) => (content?.kind === 'lti' ? [content.toolId] : []));
 
 /**

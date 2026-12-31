@@ -35,6 +35,8 @@ interface Elsewhere {
 
 export interface PreviewOutline {
   course: MyCourse['course'];
+  /** Its lessons open in order. The modules have the rules of packages alone. */
+  inOrder: boolean;
   modules: (Omit<MyModule, 'items'> & { items: (MyItem & Elsewhere)[] })[];
 }
 
@@ -72,7 +74,7 @@ export async function previewOutline(
   }
   const course = toSeenCourse(found, null);
   const modules = found.hasModules
-    ? await modulesOf(tx, { courseId: found.id, enrolmentId: null })
+    ? await modulesOf(tx, { courseId: found.id, enrolmentId: null, rulesOnly: true })
     : asOneItem({ course, state: 'not_started', attempt: null });
   const atCreatium = await lessonsAtCreatium(tx, found.id);
   const onOtherSites = await lessonsOnOtherSites(tx, found.id);
@@ -83,6 +85,7 @@ export async function previewOutline(
   });
   return {
     course,
+    inOrder: found.hasModules && found.inOrder,
     modules: modules.map((module) => ({ ...module, items: module.items.map(withPlace) })),
   };
 }

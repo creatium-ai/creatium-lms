@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changed, coached, only, outline, ITEMS } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
+import { progressOf } from '../../_learning/model';
 import { toCourse } from '../../_learning/from-outline';
+import { SAMPLE_COURSES } from '../../_learning/sample-courses';
 import { THEMES } from '../index';
 
 vi.mock(
@@ -18,6 +20,52 @@ const isOpen = (title: string) => module(title).getAttribute('aria-expanded') ==
 const lessons = () => screen.queryAllByRole('listitem').filter((row) => row.closest('ul[id]'));
 
 afterEach(cleanup);
+
+it.each(THEMES)('shows optional lessons outside the required count in $name', ({ Course, id }) => {
+  const data = changed(outline(), (item) => ({ ...item, optional: item.id === ITEMS.welcome }));
+  const course = toCourse(data, null);
+  expect(progressOf(course)).toMatchObject({ done: 0, total: 3 });
+  renderInTheme(<Course course={course} />);
+  if (id !== 'studio') {
+    expect(document.body.textContent).toContain('3 required lessons');
+  }
+  if (id === 'paper') {
+    expect(module(MODULES[0]!).textContent).toContain('1 required lesson');
+    expect(module(MODULES[1]!).textContent).toContain('2 lessons');
+  }
+  if (id !== 'studio') {
+    fireEvent.click(module(MODULES[0]!));
+  }
+  expect(screen.getByText(/Optional/)).toBeTruthy();
+  expect(screen.getByText('Welcome')).toBeTruthy();
+});
+
+describe.each(THEMES)('a finished course in $name', ({ Course, id }) => {
+  const remaining =
+    id === 'studio'
+      ? /^Completed on Dec 8, 2026 · \d+ of \d+ done$/
+      : /^3 required lessons left\. The course stays completed\.$/;
+
+  it('keeps a course completed when more lessons are required', () => {
+    const [course] = SAMPLE_COURSES;
+    const { rerender } = renderInTheme(
+      <Course course={{ ...course!, finishedOn: '2026-12-08T12:00:00.000Z' }} />,
+    );
+    expect(screen.getByText('Dec 8, 2026')).toBeTruthy();
+    const said = (_: string, node: Element | null) =>
+      node?.tagName === 'P' && remaining.test(node.textContent);
+    expect(screen.getByText(said)).toBeTruthy();
+    rerender(<Course course={SAMPLE_COURSES.at(-1)!} />);
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it('shows no lessons left when someone marked the course as completed', () => {
+    const marked = { finishedOn: '2026-12-08', marked: true };
+    renderInTheme(<Course course={{ ...SAMPLE_COURSES[0]!, ...marked }} />);
+    expect(screen.getByText('Dec 8, 2026')).toBeTruthy();
+    expect(screen.queryByText(/required lessons? left|\d+ of \d+ done/)).toBeNull();
+  });
+});
 
 const FOLDS = THEMES.filter(({ id }) => id !== 'studio');
 const ROOM = THEMES.filter(({ id }) => id === 'studio');

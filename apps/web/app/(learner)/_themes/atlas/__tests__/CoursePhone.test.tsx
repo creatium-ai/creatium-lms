@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { inOrder, ITEMS, outline } from '../../../../../test/outline';
+import { changed, inOrder, ITEMS, outline } from '../../../../../test/outline';
 import { renderInTheme } from '../../../../../test/render';
 import { toCourse } from '../../../_learning/from-outline';
 import { Course } from '../Course';
@@ -97,14 +97,26 @@ it('says the rule of a lesson that never opens', () => {
   expect(screen.queryByText(/Opens after/)).toBeNull();
 });
 
-it('keeps the completion, added lessons, certificate and expired access', () => {
+it('shows completion, required lessons left, certificate and expired access', () => {
   const access = { endsAt: DATE, ended: true };
   renderInTheme(<Course course={{ ...course, access, finishedOn: DATE, certificateAt: 80 }} />);
   expect(screen.getByText(/Your access ended/)).toBeTruthy();
-  expect(screen.getByText(/3 lessons were added/)).toBeTruthy();
+  expect(screen.getByText('3 required lessons left. The course stays completed.')).toBeTruthy();
   expect(screen.getByText('Certificate at 80%')).toBeTruthy();
   toggle(BASICS);
   expect(screen.getAllByRole('link')).toHaveLength(1);
+});
+
+it('counts only the lesson that became required after completion', () => {
+  const source = outline({ state: 'completed', completedAt: DATE });
+  const data = changed(source, (item) => ({ ...item, optional: item.id !== ITEMS.welcome }));
+  const { rerender } = renderInTheme(<Course course={toCourse(data, null)} />);
+  expect(screen.queryByText(/required lessons? left/)).toBeNull();
+  const updated = changed(data, (item) =>
+    item.id === ITEMS.pricing ? { ...item, optional: false } : item,
+  );
+  rerender(<Course course={toCourse(updated, null)} />);
+  expect(screen.getByText('1 required lesson left. The course stays completed.')).toBeTruthy();
 });
 
 it('uses the existing Paper overview on a wider screen', () => {

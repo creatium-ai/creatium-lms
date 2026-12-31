@@ -75,10 +75,21 @@ it('uses the course picture on a package before it opens', () => {
   expect(document.querySelector('iframe')).toBeNull();
 });
 
-it.each([
+const PRACTICE = [
   ['coach', 'Coach', COACH],
   ['roleplay', 'Roleplay', 'Start roleplay'],
-] as const)(
+] as const;
+
+it.each(PRACTICE)('shows the type and Optional in the phone bar for %s', (kind, name) => {
+  const completion = { rule: 'on_result' } as const;
+  const source = changed(outline({ coverVersion: '1' }), (item) =>
+    item.id === ITEMS.pricing ? { ...item, kind, completion, optional: true } : item,
+  );
+  show(ITEMS.pricing, source);
+  expect(screen.getByText(`${name} · Optional`, { selector: '[data-practice] > p' })).toBeTruthy();
+});
+
+it.each(PRACTICE)(
   'keeps %s idle until pressed and opens the existing stage',
   async (kind, name, start) => {
     const launchPractice = vi.fn().mockResolvedValue({

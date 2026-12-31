@@ -78,7 +78,11 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
             <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
           ) : null}
         </span>
-        {item.done ? <span className={styles.note}>Done</span> : null}
+        {item.optional || item.done ? (
+          <span className={styles.note}>
+            {[item.optional && 'Optional', item.done && 'Done'].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
         <Way item={item} {...way} />
       </div>
     </li>
