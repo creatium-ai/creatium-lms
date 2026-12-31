@@ -67,6 +67,27 @@ describe('enrollment failures', () => {
     expect(enroll).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['goes back to the button it was on', false],
+    ['stays where the learner went meanwhile', true],
+  ])('the focus %s', async (_name, movesOn) => {
+    let fail = () => {};
+    const enroll = vi.fn(
+      () => new Promise<never>((_, reject) => (fail = () => reject(new Error()))),
+    );
+    render(<CourseCatalog courses={[course]} enroll={enroll} />);
+    // A browser takes the focus off a disabled button and jsdom does not, so it starts on nothing.
+    click();
+    expect(document.activeElement).toBe(document.body);
+    if (movesOn) {
+      searchBox().focus();
+    }
+    fail();
+    await screen.findByRole('alert');
+    const expected = movesOn ? searchBox() : screen.getByRole(button);
+    await waitFor(() => expect(document.activeElement).toBe(expected));
+  });
+
   it('moves focus to the unavailable message when it replaces the button', async () => {
     const enroll = vi.fn(async () => 'unavailable' as const);
     render(<CourseCatalog courses={[course]} enroll={enroll} />);

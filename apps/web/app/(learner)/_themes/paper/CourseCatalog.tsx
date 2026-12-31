@@ -59,19 +59,21 @@ interface CardProps {
 function useResultFocus(state: CardProps['state']) {
   const link = useRef<HTMLAnchorElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const previous = useRef(state);
   useEffect(() => {
     // Filtering can mount the card again while the learner is typing.
     if (previous.current !== state && document.activeElement === document.body) {
-      (link.current ?? message.current)?.focus();
+      // A button that was disabled while waiting has lost the focus too.
+      (link.current ?? message.current ?? button.current)?.focus();
     }
     previous.current = state;
   }, [state]);
-  return { link, message };
+  return { link, message, button };
 }
 
 function Action({ course, state, join }: CardProps): JSX.Element {
-  const { link, message } = useResultFocus(state);
+  const { link, message, button } = useResultFocus(state);
   if (state === 'unavailable') {
     return (
       <p role={STATUS} ref={message} tabIndex={-1}>
@@ -93,6 +95,7 @@ function Action({ course, state, join }: CardProps): JSX.Element {
     <>
       {state === RETRY ? <p role="alert">Couldn’t enroll you. Try again.</p> : null}
       <button
+        ref={button}
         type="button"
         disabled={state === WORKING}
         aria-label={`Enroll in ${course.title}`}

@@ -144,8 +144,16 @@ describe('catalog settings', () => {
     await manager().delete(`/courses/${course}/enrolments/${row.userId}`).expect(200);
     expect((await as(row.userId).get(list)).body.courses).toEqual([]);
     await as(row.userId).put(join()).expect(404);
-    const outsider = as(learner, 'learner', await seedOrganisation(t.db));
+    expect((await as(learner).get(list)).body.courses).toMatchObject([{ id: course }]);
+    const elsewhere = await seedOrganisation(t.db);
+    const outsiderId = await seedPerson(t.db, elsewhere, { status: 'active' });
+    const outsider = as(outsiderId, 'learner', elsewhere);
     await outsider.put(join()).expect(404);
     expect((await outsider.get(list)).body).toEqual(hidden);
+    const theirs = await t.db
+      .select()
+      .from(schema.enrolments)
+      .where(eq(schema.enrolments.userId, outsiderId));
+    expect(theirs).toEqual([]);
   });
 });

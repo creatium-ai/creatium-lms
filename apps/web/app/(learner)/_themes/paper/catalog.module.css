@@ -69,6 +69,11 @@
   font: inherit;
 }
 
+.search input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
 .grid {
   display: grid;
   padding: 0;
@@ -118,6 +123,10 @@
   .catalog header p,
   .summary {
     display: none;
+  }
+
+  .search {
+    max-width: none;
   }
 }
 

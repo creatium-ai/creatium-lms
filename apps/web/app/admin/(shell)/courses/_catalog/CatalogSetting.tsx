@@ -1,9 +1,20 @@
 'use client';
 
 import { Button, Switch } from '@open-lms/maker-ui';
+import { styled } from '@mui/material/styles';
 import { useState } from 'react';
-import { CardTitle, Head, PanelCard, Ways } from '../_course/panel-styles';
+import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
 import type { CatalogEdit } from '@open-lms/contracts';
+
+/** Under the words of the switch: the buttons, or how the last change went. */
+const Below = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 12,
+  marginTop: 16,
+  '&:empty': { display: 'none' },
+  '& > p': { margin: 0 },
+});
 
 const SAVING = 'saving';
 const SAVED = 'saved';
@@ -57,7 +68,7 @@ function useCatalog({ courseId, initial, save, read }: Props) {
 
 function Feedback({ status }: { status: Status | null }) {
   return (
-    <>
+    <Below>
       {status === UNKNOWN ? (
         <p role="alert">We couldn’t check the saved setting. Check again before editing.</p>
       ) : null}
@@ -65,7 +76,7 @@ function Feedback({ status }: { status: Status | null }) {
         <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
       ) : null}
       {status === SAVED ? <p role="status">Catalog setting saved.</p> : null}
-    </>
+    </Below>
   );
 }
 
@@ -86,7 +97,7 @@ export function CatalogSetting(props: Props) {
         description="Anyone in your organization can enroll when this course is published."
       />
       {enabled !== saved ? (
-        <Ways>
+        <Below>
           <Button type="button" loading={saving} busyLabel="Saving…" onClick={() => void submit()}>
             {unknown ? 'Check again' : 'Save changes'}
           </Button>
@@ -98,7 +109,7 @@ export function CatalogSetting(props: Props) {
           >
             Cancel
           </Button>
-        </Ways>
+        </Below>
       ) : null}
       <Feedback status={status} />
     </PanelCard>
