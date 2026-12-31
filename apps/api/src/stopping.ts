@@ -8,7 +8,7 @@ interface Running {
   http: DrainingHttp;
   /** What the routes run, which goes on when whoever asked has left. */
   running: RunningWork;
-  stopSync?: () => void;
+  stopSync?: () => Promise<void> | void;
   stopMovingIn?: () => Promise<void>;
   stopMail: () => Promise<void>;
   stopNotifications?: () => Promise<void> | undefined;
@@ -24,10 +24,10 @@ interface Running {
 export async function stopApi(what: Running): Promise<void> {
   const { http, running, stopMovingIn, stopMail, mailer } = what;
   http.startDraining();
-  what.stopSync?.();
   const answered = new Promise((resolve) => http.server.close(resolve));
   await Promise.allSettled([
     answered,
+    what.stopSync?.(),
     stopMail(),
     stopMovingIn?.(),
     what.stopNotifications?.(),
