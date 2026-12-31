@@ -12,6 +12,7 @@ import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
+import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -104,8 +105,13 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
       }
       // It may be saved all the same, with only the answer lost.
       const now = await read();
+      const refused = afterLostConfirmation(now);
+      if (refused) {
+        fail(refused);
+        return true;
+      }
       const attempt = now.ok ? now.data.attempt : null;
-      if (attempt !== null && attempt.completedAt !== null) {
+      if (attempt?.completedAt) {
         took(attempt);
         return true;
       }

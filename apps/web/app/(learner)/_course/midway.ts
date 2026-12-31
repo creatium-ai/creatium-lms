@@ -1,6 +1,7 @@
-import type { ClientFailure } from '../_client/learner-api';
+import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
 import { closedWords, endedWords } from '../_courses/access';
 import type { MessageKind } from '../_ui/state-copy';
+import type { Playable } from './use-course';
 
 export interface Midway {
   kind: MessageKind;
@@ -10,6 +11,15 @@ export interface Midway {
 }
 
 export type Refusal = Pick<ClientFailure, 'code' | 'requestId'> & Pick<Midway, 'unsaved'>;
+
+/** The read after a lost confirmation can still tell why the learner cannot continue. */
+export function afterLostConfirmation(read: ClientResult<Playable>): Refusal | null {
+  if (!read.ok) {
+    return isTransient(read.failure) ? null : { ...read.failure, unsaved: true };
+  }
+  const { attempt, ended } = read.data;
+  return ended ? { code: 'access_ended', requestId: null, unsaved: !attempt?.completedAt } : null;
+}
 
 // These are about the person, not the course: the page guard draws them.
 const FOR_THE_GUARD = new Set([
