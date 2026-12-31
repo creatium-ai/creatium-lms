@@ -36,5 +36,14 @@
   "devDependencies": {
     "@types/react": "^19.3.4",
     "typescript": "^5.7.2"
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "expo-notifications"
+        ]
+      }
+    }
   }
 }

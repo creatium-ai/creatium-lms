@@ -10,7 +10,7 @@ Run `pnpm test`, `pnpm lint` and `pnpm typecheck`.
 
 ## Phone alerts
 
-For Android alerts, a company needs a Firebase project. Set `GOOGLE_SERVICES_JSON` to the path to its `google-services.json` when building the mobile app. Set up the server with a service account key from the same project. Without the file, alerts stay off. iPhone support comes later.
+For Android alerts, a company needs a Firebase project. Set `GOOGLE_SERVICES_JSON` to the path to its `google-services.json` when building the mobile app. Set up the server with a service account key from the same project. Without the file, alerts stay off. The Google Play workflow does not pass the file yet, so a build from there has alerts off. iPhone support comes later; until then an iPhone build leaves the notifications package out.
 
 ## What is not there yet
 
