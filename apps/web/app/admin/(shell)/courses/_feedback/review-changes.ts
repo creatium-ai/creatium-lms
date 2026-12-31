@@ -1,6 +1,6 @@
 import type { CourseSurvey, SurveyQuestion } from '@open-lms/contracts';
 import { CHANGE_COPY as C } from './copy';
-import { bodyOf, type Draft } from './draft';
+import { bodyOf, dropsWaiting, type Draft } from './draft';
 import { forReplacement, sameOptions } from './review-draft';
 
 type Wanted = ReturnType<typeof bodyOf>['questions'][number];
@@ -28,10 +28,12 @@ function questionChanges(wanted: readonly Wanted[], saved: readonly SurveyQuesti
 
 /** What replacing the saved settings with this draft changes, one line for each. */
 export function changesOf(draft: Draft, current: CourseSurvey): string[] {
-  const { enabled, withNames, questions } = bodyOf(forReplacement(draft, current));
+  const replacing = forReplacement(draft, current);
+  const { enabled, withNames, questions } = bodyOf(replacing);
   return [
     ...(enabled === current.enabled ? [] : [enabled ? C.on : C.off]),
     ...(withNames === current.withNames ? [] : [withNames ? C.named : C.unnamed]),
     ...questionChanges(questions, current.questions),
+    ...(dropsWaiting(replacing, current) ? [C.dropped] : []),
   ];
 }

@@ -10,6 +10,7 @@ const [stars, choice, words] = DRAFT.questions as [
   (typeof DRAFT.questions)[number],
   (typeof DRAFT.questions)[number],
 ];
+const DROPPED = 'Answers that are not shown yet are dropped';
 const asks = (...questions: typeof DRAFT.questions) => ({ ...DRAFT, questions });
 
 describe('what a draft changes of the saved settings', () => {
@@ -20,22 +21,29 @@ describe('what a draft changes of the saved settings', () => {
     [
       'the words of a question',
       asks(edited(stars, { text: 'Was it useful?' }), choice, words),
-      [`Question changed: “${STARS.text}” to “Was it useful?”`],
+      [`Question changed: “${STARS.text}” to “Was it useful?”`, DROPPED],
     ],
     [
       'the options of a question',
       asks(stars, edited(choice, { options: 'Too slow\nToo fast' }), words),
-      [`Other ways to answer: ${CHOICE.text}`],
+      [`Other ways to answer: ${CHOICE.text}`, DROPPED],
     ],
     [
       'a new question',
       asks(stars, choice, words, newQuestion('new', 'Anything else?')),
-      ['New question: Anything else?'],
+      ['New question: Anything else?', DROPPED],
     ],
-    ['one question less', asks(stars, words), [`Question removed: ${CHOICE.text}`]],
-    ['the order', asks(choice, stars, words), ['The questions are in another order']],
+    ['one question less', asks(stars, words), [`Question removed: ${CHOICE.text}`, DROPPED]],
+    ['the order', asks(choice, stars, words), ['The questions are in another order', DROPPED]],
   ])('says %s', (_case, draft, lines) => {
     expect(changesOf(draft, SAVED)).toEqual(lines);
+  });
+
+  it('drops no answers where names are shown, or where feedback is off', () => {
+    const draft = asks(stars, words);
+    for (const saved of [{ withNames: true }, { enabled: false }]) {
+      expect(changesOf(draft, aSurvey(saved))).not.toContain(DROPPED);
+    }
   });
 
   it('calls a question new again that was deleted in the meantime', () => {

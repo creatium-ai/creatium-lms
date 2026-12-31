@@ -56,6 +56,7 @@ export const CHANGE_COPY = {
   named: 'Names are shown with new answers',
   unnamed: 'Names are hidden on new answers',
   order: 'The questions are in another order',
+  dropped: 'Answers that are not shown yet are dropped',
   added: (text: string): string => `New question: ${text || 'not written yet'}`,
   removed: (text: string): string => `Question removed: ${text}`,
   reworded: (from: string, to: string): string =>
