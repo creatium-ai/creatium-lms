@@ -10,9 +10,8 @@ import { changePersonAction } from '../../_actions/actions';
 import { PersonScreen } from '../PersonScreen';
 import type { Viewer } from '../rules';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-}));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../_actions/actions', () => ({ changePersonAction: vi.fn() }));
 
 const action = vi.mocked(changePersonAction);
@@ -46,7 +45,10 @@ const sayYes = () =>
     within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove role' }),
   );
 
-beforeEach(() => action.mockReset());
+beforeEach(() => {
+  action.mockReset();
+  router.refresh.mockReset();
+});
 afterEach(cleanup);
 
 describe('the switch of your own last role that manages roles', () => {
@@ -146,7 +148,11 @@ describe('the role switches of a deactivated person', () => {
     await userEvent.click(roleSwitch('Creator'));
     await sayYes();
 
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+    });
   });
 
   it('say so when the API refuses a role for a person deactivated meanwhile', async () => {
@@ -183,4 +189,38 @@ it('says before giving a role that the open invite of the person ends', async ()
   await userEvent.click(roleSwitch('Manager'));
 
   expect(screen.getByRole('alertdialog').textContent).toContain('Their open invite stops working.');
+});
+
+it('submits the role grant from the confirmation and refreshes after a newer grant', async () => {
+  const grant = '11111111-1111-4111-8111-111111111111';
+  const prior = aPerson({ roles: [{ ...held('author'), manualGrant: grant }] });
+  const nextGrant = '22222222-2222-4222-8222-222222222222';
+  const current = aPerson({ roles: [{ ...held('author'), manualGrant: nextGrant }] });
+  action
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'role_changed', person: current })
+    .mockResolvedValueOnce({ kind: 'done', person: aPerson() });
+  const admin = viewerWith('admin');
+  const { rerender } = show(prior, admin);
+  router.refresh.mockImplementationOnce(() => rerender(screenOf(current, admin)));
+  await userEvent.click(roleSwitch('Creator'));
+  await sayYes();
+
+  expect(action).toHaveBeenCalledWith(PERSON_ID, {
+    kind: 'remove_role',
+    role: 'author',
+    mode: 'reviewed',
+    grant,
+  });
+  expect(await roles().findByText('Review the role again before removing it.')).toBeTruthy();
+  expect(roleSwitch('Creator').getAttribute('aria-checked')).toBe('true');
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+
+  await userEvent.click(roleSwitch('Creator'));
+  await sayYes();
+  expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+    kind: 'remove_role',
+    role: 'author',
+    mode: 'reviewed',
+    grant: nextGrant,
+  });
 });

@@ -75,7 +75,10 @@ export function usePersonChanges(person: Person, onStart?: () => void): PersonCh
       setPending(null);
       setOutcome({ action, result });
       setStale(isStale(person, action, result));
-      if (result.kind === 'signed_out') {
+      if (
+        result.kind === 'signed_out' ||
+        (result.kind === 'refused' && result.reason === 'role_changed')
+      ) {
         router.refresh();
       } else if (result.kind === 'unreachable') {
         leaveStale();

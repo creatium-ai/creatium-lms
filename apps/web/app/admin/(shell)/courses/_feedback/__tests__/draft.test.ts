@@ -14,6 +14,7 @@ import {
   without,
   type Draft,
 } from '../draft';
+import { forReplacement, matchesSavedSettings } from '../review-draft';
 
 const [SLOW, RIGHT] = CHOICE.options.map(({ id }) => ({ id }));
 const survey = aSurvey({ questions: [STARS, CHOICE] });
@@ -191,5 +192,29 @@ describe('what has to be put right', () => {
   it('is nothing for a good one, and the words of an empty one', () => {
     expect(errorsOf({ ...choice, options: 'Yes\nNo' })).toEqual({});
     expect(errorsOf(newQuestion('new-1'))).toEqual({ text: FIELD_ERRORS.question });
+  });
+});
+
+describe('reviewing what was saved', () => {
+  it('allocates a new id for an option removed meanwhile and preserves other live ids', () => {
+    const current = aSurvey({
+      questions: [
+        {
+          ...CHOICE,
+          options: [slow(), { id: '5e5e5e5e-0000-4000-8000-000000000099', text: 'Too fast' }],
+        },
+      ],
+    });
+    expect(bodyOf(forReplacement(draft, current)).questions).toEqual([
+      { kind: STARS.kind, text: STARS.text, options: [] },
+      { ...CHOICE, options: [slow(), { text: 'Just right' }] },
+    ]);
+  });
+
+  it('does not treat an identified question that was replaced as a lost save', () => {
+    const current = aSurvey({
+      questions: [{ ...STARS, id: '5e5e5e5e-0000-4000-8000-000000000099' }, CHOICE],
+    });
+    expect(matchesSavedSettings(bodyOf(draft), current)).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import {
   PersonParams,
   PersonRoleGiven,
   PersonRoleParams,
+  RemovePersonRoleQuery,
   PersonUnitRoleList,
 } from '@open-lms/contracts';
 import {
@@ -79,10 +80,14 @@ function registerRoles(api: Api, db: () => Database, setup: CodeSetup): void {
     path: ROLE_PATH,
     access: MANAGE_ROLES,
     params: PersonRoleParams,
+    query: RemovePersonRoleQuery,
     response: Person,
-    handler: async ({ principal, requestId, params }) => {
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, params, query }) => {
       const actor = actorOf(principal, requestId);
-      const outcome = await removeRole(db(), actor, policy, params.id, params.role);
+      const role =
+        query.grant === undefined ? params.role : { role: params.role, grant: query.grant };
+      const outcome = await removeRole(db(), actor, policy, params.id, role);
       return shownPerson(db(), principal.organisationId, outcome);
     },
   });

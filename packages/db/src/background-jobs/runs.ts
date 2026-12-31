@@ -75,7 +75,7 @@ export async function startJob(db: Database, name: JobName, retryOnly = false) {
         retryRunId: sql`case when ${requested} and ${retryEligible} then ${jobs.runId} end`,
       },
       setWhere:
-        name === 'package-files' || name === 'video-files'
+        name === 'package-files' || name === 'video-files' || name === 'lesson-files'
           ? and(noRetryRunning, canStartFileSweep)
           : noRetryRunning,
     })

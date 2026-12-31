@@ -2,12 +2,13 @@
 
 import type { Person, Role } from '@open-lms/contracts';
 import type { JSX } from 'react';
+import { SHOWN_ADMIN } from '../../../../_api/one-admin';
 import { nameOf } from '../../people/_copy/people';
 import { doneCopy } from '../../people/_copy/reasons';
 import { sourcesNote } from '../../people/_copy/roles';
 import { takeRoleQuestion } from '../../people/_copy/take-role';
 import { ActionMessage } from '../../people/_person/ActionMessage';
-import type { Viewer } from '../../people/_person/rules';
+import type { PersonAction, Viewer } from '../../people/_person/rules';
 import { usePersonChanges } from '../../people/_person/usePersonChanges';
 import { BLOCK_COPY, goneCopy, removeLabel } from '../_copy/screen';
 import { removeBlocked, type HolderBlock } from '../_rules/holders';
@@ -41,7 +42,11 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
   const block = removeBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
   const remove = async (): Promise<void> => {
-    const action = { kind: 'remove_role', role } as const;
+    const grant = person.roles.find((held) => held.role === role)?.manualGrant;
+    const action: PersonAction =
+      role === SHOWN_ADMIN
+        ? { kind: 'remove_role', role, mode: 'current' }
+        : { kind: 'remove_role', role, mode: 'reviewed', grant };
     const result = await changes.run(action);
     if (result?.kind === 'done') {
       onDone(doneCopy(action, result.person));

@@ -18,10 +18,14 @@ export interface RemoveButtonProps {
 /** Remove, on a row of people who hold a role: small in a wide page, a thumb's size on a phone. */
 export function RemoveButton(props: RemoveButtonProps): JSX.Element {
   const { label, question, loading, onRemove } = props;
-  const [open, setOpen] = useState(false);
+  const [reviewed, setReviewed] = useState<Pick<RemoveButtonProps, 'question' | 'onRemove'> | null>(
+    null,
+  );
+  const presented = reviewed?.question ?? question;
+  const close = () => setReviewed(null);
   const remove = async (): Promise<void> => {
-    await onRemove();
-    setOpen(false);
+    await reviewed?.onRemove();
+    close();
   };
   return (
     <>
@@ -32,20 +36,20 @@ export function RemoveButton(props: RemoveButtonProps): JSX.Element {
             size={touch ? 'lg' : 'sm'}
             aria-label={label}
             loading={loading}
-            onClick={() => setOpen(true)}
+            onClick={() => setReviewed({ question, onRemove })}
           >
             Remove
           </Button>
         )}
       </TouchSized>
       <ConfirmDialog
-        open={open}
+        open={reviewed !== null}
         tone="danger"
-        title={question.title}
-        message={question.message}
-        confirmLabel={question.confirm}
+        title={presented.title}
+        message={presented.message}
+        confirmLabel={presented.confirm}
         loading={loading}
-        onClose={() => setOpen(false)}
+        onClose={close}
         onConfirm={() => void remove()}
       />
     </>
