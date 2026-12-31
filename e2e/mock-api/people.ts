@@ -3,6 +3,7 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
+import { ADMIN_GRANTS_CHANGED, RemoveAdminGrantsBody } from '@open-lms/contracts';
 import type {
   CourseEmailsBody,
   MailSettings,
@@ -37,18 +38,21 @@ import {
   unitsOf,
 } from './people-teams.ts';
 import {
+  adminReviewOf,
   createPerson,
   deactivatePerson,
   giveRole,
   listPeople,
   permissionsOf,
   reactivatePerson,
+  removeAdminGrants,
   removeRole,
   updatePerson,
   type Outcome,
   type Refusal,
   type Scene,
   BY_HAND,
+  manualGrantOf,
 } from './people-rules.ts';
 import {
   BROKEN_REQUEST_ID,
@@ -188,8 +192,8 @@ function shownRole(held: PersonRole, review: boolean): PersonRole {
   if (!review || role === 'admin' || role === 'it_admin' || !sources.includes(BY_HAND)) {
     return { role, sources };
   }
-  held.manualGrant ??= crypto.randomUUID();
-  return { role, sources, manualGrant: held.manualGrant };
+  const manualGrant = manualGrantOf(held);
+  return { role, sources, ...(manualGrant === null ? {} : { manualGrant }) };
 }
 
 // Only someone still waiting to sign in holds an invite, whatever is kept about an earlier one.
@@ -197,6 +201,7 @@ const shown = (person: Person, review: boolean | string = false): Person => ({
   ...person,
   invite: person.status === 'invited' ? person.invite : null,
   roles: person.roles.map((held) => shownRole(held, review === true || review === held.role)),
+  ...(review === true ? { adminGrantReview: adminReviewOf(person) } : {}),
 });
 
 const roleChanged = () =>
@@ -290,6 +295,24 @@ function roleChange(
   return answerOf(removeRole(scene, id, role, grant?.toLowerCase()));
 }
 
+function removeReviewedAdmin(call: Call, id: string): Answer {
+  const parsed = RemoveAdminGrantsBody.safeParse(call.body);
+  const detail = { path: ADMIN_GRANTS_CHANGED, message: 'Review the Admin role again' };
+  if (!parsed.success) {
+    return failure('validation_failed', [detail]);
+  }
+  const result = removeAdminGrants(sceneOf(call, MANAGE_ROLES), id, parsed.data.adminGrantReview);
+  if (!result.ok) {
+    return result.refused === 'admin_grants_changed'
+      ? failure('conflict', [detail])
+      : failure(REFUSAL_CODES[result.refused]);
+  }
+  return {
+    status: 200,
+    body: { ...shown(result.person), adminGrantReview: { admin: null, itAdmin: null } },
+  };
+}
+
 const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/people$/, access: READ, overUnits: true, run: list },
   {
@@ -347,6 +370,12 @@ const ROUTES: Route[] = [
           ? { status: 200, body: unitRolesOf(treeNow(call.token), id) }
           : failure('not_found'),
       ),
+  },
+  {
+    method: 'POST',
+    pattern: new RegExp(`^${ONE}\\/roles\\/remove-admin$`),
+    access: MANAGE_ROLES,
+    run: (call, parts) => withId(parts, (id) => removeReviewedAdmin(call, id)),
   },
   ...(['PUT', 'DELETE'] as const).map((method): Route => ({
     method,

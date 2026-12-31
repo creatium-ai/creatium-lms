@@ -9,6 +9,7 @@ import type {
   ROLES as ContractRoles,
   Permission,
   Person,
+  PersonRole,
   PersonStatus,
   Role,
 } from '@open-lms/contracts';
@@ -344,11 +345,77 @@ export function giveRole(scene: Scene, id: string, role: Role): Outcome {
 // Asked only when the person would stop holding the role, not when another source still gives it.
 function losingIt(scene: Scene, me: Person, target: Person, role: Role): Refusal | undefined {
   const left = roleNames(target).filter((name) => name !== role);
+  return losingRoles(scene, me, target, left);
+}
+
+function losingRoles(
+  scene: Scene,
+  me: Person,
+  target: Person,
+  left: string[],
+): Refusal | undefined {
   if (target.id === me.id && !permissionsOf(left).includes(MANAGES_ROLES)) {
     return 'own_admin_role';
   }
-  const losesThemAll = isAdminRole(role) && !left.some(isAdminRole);
+  const losesThemAll = roleNames(target).some(isAdminRole) && !left.some(isAdminRole);
   return losesThemAll && isLastActiveAdmin(scene.people, target) ? 'last_holder' : undefined;
+}
+
+export function manualGrantOf(role: PersonRole | undefined): string | null {
+  return role?.sources.includes(BY_HAND) ? (role.manualGrant ??= crypto.randomUUID()) : null;
+}
+
+type AdminReview = NonNullable<Person['adminGrantReview']>;
+
+export function adminReviewOf(person: Person): AdminReview {
+  const grant = (role: string) => manualGrantOf(person.roles.find((held) => held.role === role));
+  return { admin: grant('admin'), itAdmin: grant('it_admin') };
+}
+
+function withoutAdminGrants(roles: PersonRole[]): PersonRole[] {
+  return roles.flatMap((held) => {
+    const { role, sources } = held;
+    if (!isAdminRole(role)) {
+      return [held];
+    }
+    const left = sources.filter((source) => source !== BY_HAND);
+    return left.length > 0 ? [{ role, sources: left }] : [];
+  });
+}
+
+const sameAdminReview = (current: AdminReview, review: AdminReview): boolean =>
+  current.admin === (review.admin?.toLowerCase() ?? null) &&
+  current.itAdmin === (review.itAdmin?.toLowerCase() ?? null);
+
+export function removeAdminGrants(
+  scene: Scene,
+  id: string,
+  review: AdminReview,
+): Outcome<'admin_grants_changed'> {
+  return change<'admin_grants_changed'>(scene, id, (inner, me, target) => {
+    if (!ADMIN_ROLES.every((role) => mayAssign(me, role))) {
+      return 'role_above_actor';
+    }
+    const current = adminReviewOf(target);
+    if (!sameAdminReview(current, review)) {
+      return 'admin_grants_changed';
+    }
+    if (current.admin === null && current.itAdmin === null) {
+      return undefined;
+    }
+    const left = withoutAdminGrants(target.roles);
+    const refusal = losingRoles(
+      inner,
+      me,
+      target,
+      left.map(({ role }) => role),
+    );
+    if (refusal) {
+      return refusal;
+    }
+    target.roles = left;
+    return undefined;
+  });
 }
 
 export function removeRole(
