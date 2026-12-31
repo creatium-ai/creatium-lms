@@ -16,6 +16,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'courses/assign-file.ts': [2, 'a file of assignments says of each whether access has ended'],
   'courses/certificate-download.ts': [1, 'a certificate stays its owner’s after the end'],
   'courses/completion-mark.ts': [1, 'an admin marks somebody also after the end'],
+  'courses/course-grades.ts': [1, 'the gradebook keeps everyone, so it asks for scores of everyone'],
   'courses/due.ts': [1, 'a late person stays late in the admin lists after the end'],
   'courses/enrol-by-hand.ts': [1, 'an admin changes a due date'],
   'courses/enrolments.ts': [4, 'an admin enrolls and removes'],

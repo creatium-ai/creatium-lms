@@ -3,8 +3,8 @@ import type { FileProblem } from '../../../_ui/useFileExport';
 
 export const GRADEBOOK_COPY = {
   title: 'Gradebook',
-  intro: 'The best score of each person in each lesson.',
-  teams: 'The people of your teams, with their best score in each lesson.',
+  intro: 'The latest score of each person in each lesson.',
+  teams: 'The people of your teams, with their latest score in each lesson.',
   off: 'This course gives no course grade. An author can turn it on in the course details.',
   table: 'Scores by person and lesson',
   name: 'Name',

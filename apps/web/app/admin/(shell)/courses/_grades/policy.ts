@@ -51,6 +51,20 @@ export function checked({ enabled, weights }: Draft, { lessons }: CourseGrading)
     : { ok: false, problem: 'nothing_counts' };
 }
 
+/** The draft with what was read anew. What the author typed since `saved` stays as it is. */
+export function broughtUpToDate(draft: Draft, saved: CourseGrading, fresh: CourseGrading): Draft {
+  const before = draftOf(saved);
+  const now = draftOf(fresh);
+  const weights = Object.entries(now.weights).map(([id, weight]) => {
+    const typed = draft.weights[id];
+    return [id, typed === undefined || typed === before.weights[id] ? weight : typed];
+  });
+  return {
+    enabled: draft.enabled === before.enabled ? now.enabled : draft.enabled,
+    weights: Object.fromEntries(weights),
+  };
+}
+
 export function different(saved: CourseGrading, { enabled, weights }: Draft): boolean {
   return (
     saved.enabled !== enabled ||

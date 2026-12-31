@@ -65,9 +65,14 @@ describe('the grade settings of a course', () => {
   });
 
   it('leave out an optional lesson, so that a grade can be complete without it', async () => {
+    await score(who.items[2]);
+    expect((await read())?.hasScores).toBe(true);
     const isSecond = eq(courseItems.id, who.items[2]);
     await t.db.update(courseItems).set({ optional: true }).where(isSecond);
-    expect((await read())?.lessons).toEqual([{ id: who.items[0], title: 'First', weight: 1 }]);
+    expect(await read()).toMatchObject({
+      hasScores: false,
+      lessons: [{ id: who.items[0], title: 'First', weight: 1 }],
+    });
   });
 
   it('keep the weights while grades are off, and record each change once', async () => {

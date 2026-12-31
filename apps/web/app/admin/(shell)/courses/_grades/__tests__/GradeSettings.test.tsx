@@ -97,6 +97,36 @@ describe('the grade settings of a course', () => {
     expect(field('Quiz').value).toBe('4');
   });
 
+  it('take in lessons that were added or removed meanwhile, and keep what was typed', async () => {
+    api.mockResolvedValueOnce({ ok: true, data: grading() });
+    const page = renderInTheme(await loadGradesCard(COURSE_ID));
+    type('Quiz', '4');
+    const lab = '7a7a7a7a-0000-4000-8000-000000000003';
+    const lessons = [
+      { id: quiz, title: 'Quiz', weight: 1 },
+      { id: lab, title: 'Lab', weight: 1 },
+    ];
+    api.mockResolvedValueOnce({ ok: true, data: grading({ lessons }) });
+    page.rerender(await loadGradesCard(COURSE_ID));
+    expect(screen.queryByRole('textbox', { name: 'Weight of Exam' })).toBeNull();
+    expect([field('Quiz').value, field('Lab').value]).toEqual(['4', '1']);
+    api.mockResolvedValueOnce({ ok: true, data: grading({ lessons }) });
+    fireEvent.click(save());
+    await screen.findByText('Grade settings saved.');
+    const was = lessons.map(({ id, weight }) => ({ itemId: id, weight }));
+    expect(api).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ was: { enabled: true, weights: was } }),
+      }),
+    );
+  });
+
+  it('say so when nothing counts any more', async () => {
+    await show(grading({ lessons: [{ id: quiz, title: 'Quiz', weight: 0 }] }));
+    expect(screen.getByText('Give at least one lesson a weight above 0.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
   it('cannot be turned on in a course without a scored lesson', async () => {
     await show(grading({ enabled: false, lessons: [] }));
     expect(toggle().disabled).toBe(true);

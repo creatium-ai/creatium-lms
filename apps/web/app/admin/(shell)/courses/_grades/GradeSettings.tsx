@@ -23,7 +23,7 @@ const Line = styled('div')(({ theme }) => ({
 
 const COPY = {
   nothing: 'No lesson here brings a score yet. SCORM, cmi5 and LTI lessons can.',
-  hint: 'A higher weight counts more. Give 0 to a lesson that should not count.',
+  hint: 'A higher weight counts more. Give 0 to a lesson that should not count, or that reports no percentage: the grade would wait for it.',
   nothingCounts: 'Give at least one lesson a weight above 0.',
   changesGrades: 'People already have scores here. Their grades change at once, their scores stay.',
 } as const;
@@ -41,7 +41,6 @@ function SaveChanges({ state }: { state: GradesState }): JSX.Element {
   const { saving, cancel, submit, problem, saved } = state;
   return (
     <>
-      {problem === 'nothing_counts' ? <p role="alert">{COPY.nothingCounts}</p> : null}
       {saved.hasScores && problem === null ? <p>{COPY.changesGrades}</p> : null}
       <Line>
         <Button
@@ -65,7 +64,7 @@ function SaveChanges({ state }: { state: GradesState }): JSX.Element {
 export function GradeSettings(props: GradesProps): JSX.Element {
   const title = useId();
   const state = useGrades(props);
-  const { saved, draft, edit, saving, changed, outcome } = state;
+  const { saved, draft, edit, saving, changed, outcome, problem } = state;
   const nothing = saved.lessons.length === 0;
   // A course that is one thing of its own has nothing to weigh against it.
   const weighs = draft.enabled && saved.lessons.some(({ id }) => id !== props.courseId);
@@ -87,6 +86,7 @@ export function GradeSettings(props: GradesProps): JSX.Element {
           <LessonWeights state={state} />
         </>
       ) : null}
+      {weighs && problem === 'nothing_counts' ? <p role="alert">{COPY.nothingCounts}</p> : null}
       {changed ? <SaveChanges state={state} /> : null}
       {outcome && OUTCOME[outcome]}
     </Body>
