@@ -39,6 +39,7 @@ CREATE TABLE "course_certificates" (
 ALTER TABLE "course_certificate_settings" ADD CONSTRAINT "certificate_settings_course" FOREIGN KEY ("course_id","organisation_id") REFERENCES "public"."courses"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "course_certificates" ADD CONSTRAINT "certificate_enrolment" FOREIGN KEY ("enrolment_id","organisation_id") REFERENCES "public"."enrolments"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "certificate_of_company" ON "course_certificates" USING btree ("organisation_id","completed_on");--> statement-breakpoint
+CREATE INDEX "certificate_of_enrolment" ON "course_certificates" USING btree ("enrolment_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "certificate_completion" ON "course_certificates" USING btree ("enrolment_id","completed_at") WHERE "course_certificates"."withdrawn_at" is null;--> statement-breakpoint
 -- All completion writers finish the enrolment, including manual marks, LTI and bulk settlement.
 -- PostgreSQL runs this block in a subtransaction. A failed award cannot undo the completion.
@@ -47,6 +48,9 @@ LANGUAGE plpgsql SET lock_timeout = '250ms' AS $$
 DECLARE
   policy public.course_certificate_settings%ROWTYPE;
   prior public.course_certificates%ROWTYPE;
+  corrected public.course_certificates%ROWTYPE;
+  started date;
+  term integer;
   finished date;
   expiry date;
 BEGIN
@@ -66,7 +70,11 @@ BEGIN
     IF OLD.completed_day IS NOT NULL THEN
       UPDATE public.course_certificates SET withdrawn_at = now(), shared = false
       WHERE enrolment_id = OLD.id AND organisation_id = OLD.organisation_id
-        AND completed_at = OLD.completed_at AND withdrawn_at IS NULL;
+        AND completed_at = OLD.completed_at AND withdrawn_at IS NULL
+      RETURNING * INTO corrected;
+      IF NEW.completed_day IS NULL THEN
+        corrected := NULL;
+      END IF;
     END IF;
   END IF;
   IF NEW.completed_at IS NULL OR NEW.removed_at IS NOT NULL THEN
@@ -74,7 +82,7 @@ BEGIN
   END IF;
   SELECT * INTO policy FROM public.course_certificate_settings
     WHERE course_id = NEW.course_id AND organisation_id = NEW.organisation_id AND enabled;
-  IF NOT FOUND THEN
+  IF NOT FOUND AND corrected.id IS NULL THEN
     RETURN NULL;
   END IF;
 
@@ -86,10 +94,17 @@ BEGIN
     RETURN NULL;
   END IF;
   finished := coalesce(NEW.completed_day, (NEW.completed_at AT TIME ZONE 'UTC')::date);
+  term := policy.valid_for_months;
+  -- A corrected day keeps the term it was earned with, also when certificates are off now.
+  IF corrected.id IS NOT NULL THEN
+    started := greatest(corrected.completed_on, prior.expires_on);
+    term := 12 * (extract(year FROM corrected.expires_on) - extract(year FROM started))
+      + extract(month FROM corrected.expires_on) - extract(month FROM started);
+  END IF;
   -- Adding calendar months clamps to the last day of a shorter month.
-  IF policy.valid_for_months IS NOT NULL THEN
+  IF term IS NOT NULL THEN
     expiry := (greatest(finished, prior.expires_on)
-      + make_interval(months => policy.valid_for_months))::date;
+      + make_interval(months => term))::date;
   END IF;
   INSERT INTO public.course_certificates
     (organisation_id, enrolment_id, completed_at, completed_on, expires_on, company, course, recipient, issued_at)

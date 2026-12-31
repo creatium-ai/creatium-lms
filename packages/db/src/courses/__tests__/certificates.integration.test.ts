@@ -203,6 +203,43 @@ describe('issuing certificates on completion', () => {
     expect((await records()).filter((a) => !a.withdrawnAt)).toEqual([before]);
   });
 
+  it.each([
+    [null, 6, null],
+    [1, 6, '2024-02-29'],
+    [6, null, '2024-07-30'],
+    [12, 1, '2025-01-30'],
+    [120, 1, '2034-01-30'],
+  ])(
+    'keeps the award and its term of %s months when the day is corrected after certificates are off',
+    async (term, later, expiresOn) => {
+      await enable(term);
+      const actor = {
+        id: await seedPerson(t.db, who.organisationId),
+        organisationId: who.organisationId,
+        requestId: 'sample',
+      };
+      const mark = (on: string) => markComplete(t.db, actor, { ...who, day: on, reason: 'Class' });
+      await mark(day);
+      await t.db
+        .update(settings)
+        .set({ enabled: false, validForMonths: later })
+        .where(eq(settings.courseId, who.courseId));
+      expect(await mark('2024-01-30')).toMatchObject({ status: 'marked', changed: true });
+      const active = () => records().then((all) => all.filter((a) => !a.withdrawnAt));
+      expect(await active()).toMatchObject([{ completedOn: '2024-01-30', expiresOn }]);
+      expect(await takeBackMark(t.db, actor, who)).toMatchObject({ status: 'taken_back' });
+      expect(await active()).toEqual([]);
+    },
+  );
+
+  it('has an index for deleting an enrollment with withdrawn certificates', async () => {
+    const { rows } = await t.db.execute<{ indexdef: string }>(
+      sql`select indexdef from pg_indexes where indexname = 'certificate_of_enrolment'`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].indexdef).toMatch(/\(enrolment_id\)$/);
+  });
+
   it('gives none when an admin edits a completion from before certificates', async () => {
     const actor = {
       id: await seedPerson(t.db, who.organisationId),

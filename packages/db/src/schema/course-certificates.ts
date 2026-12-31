@@ -52,6 +52,7 @@ export const courseCertificates = pgTable(
   },
   (t) => [
     index('certificate_of_company').on(t.organisationId, t.completedOn),
+    index('certificate_of_enrolment').on(t.enrolmentId),
     foreignKey({
       name: 'certificate_enrolment',
       columns: [t.enrolmentId, t.organisationId],
