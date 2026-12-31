@@ -202,6 +202,29 @@ it('passes on which package the page showed, and refuses what is no such thing',
   expect(seen.url).toBe(`/courses/${COURSE}/scorm-package?seenPackage=none`);
 });
 
+it.each(['scorm', 'cmi5'])('forwards a reviewed module revision for %s', async (kind) => {
+  const zip = upload(CHUNK);
+  const error = { code: 'modules_changed', message: 'Changed', requestId: 'req-1' };
+  const { seen, context } = await api(zip.given, 409, { error });
+  const moduleId = theModules().modules[1]!.id;
+  const showing = (query: string) =>
+    new Request(`http://lms.test/x?${query}`, upload(CHUNK).request);
+  const to = { ...TO, moduleId, kind };
+  for (const query of ['revision=-1', 'revision=1.5', 'revision=1&revision=2']) {
+    expect(await forwardItemPackage(showing(query), to, context)).toMatchObject({
+      failure: { code: 'validation_failed' },
+    });
+    expect(seen.url).toBeUndefined();
+  }
+  expect(await forwardItemPackage(showing('revision=0'), to, context)).toMatchObject({
+    failure: { code: 'modules_changed', status: 409 },
+  });
+  expect([seen.method, seen.url]).toEqual([
+    'POST',
+    `/courses/${COURSE}/modules/${moduleId}/${kind}-package?revision=0`,
+  ]);
+});
+
 describe('a package that is refused here, without calling the API', () => {
   const context = { token: 'abc.def', baseUrl: 'http://127.0.0.1:1' };
 

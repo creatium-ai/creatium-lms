@@ -54,7 +54,7 @@ it('removes a file nothing names, and leaves one that is in use', async () => {
   const gone = await forgotten();
   const used = await forgotten();
   await seedLibraryItem(t.db, org, { ...FILE_ITEM, fileId: used.id });
-  await sweep();
+  expect(await sweep()).toEqual({ succeeded: 1, failed: 0 });
   expect(store.keys()).toEqual([used.key]);
   expect(await rows()).toEqual([used.id]);
   expect(gone.id).not.toBe(used.id);
@@ -71,10 +71,19 @@ it('removes only the very place of a file', async () => {
 
 it('keeps the row of a file storage would not remove, for the next sweep', async () => {
   const { id, key } = await forgotten();
-  const refusing = vi.spyOn(store, 'delete').mockRejectedValue(new Error('down'));
-  await sweep();
+  const another = await forgotten();
+  const actualRemove = store.delete.bind(store);
+  const refusing = vi
+    .spyOn(store, 'delete')
+    .mockImplementation((which) =>
+      which === key ? Promise.reject(new Error('down')) : actualRemove(which),
+    );
+  expect(await sweep()).toEqual({ succeeded: 1, failed: 1 });
   expect([store.keys(), await rows()]).toEqual([[key], [id]]);
-  expect(lines).toMatchObject([{ level: 'error', msg: 'lesson file not removed', fileId: id }]);
+  expect(store.keys()).not.toContain(another.key);
+  expect(lines).toContainEqual(
+    expect.objectContaining({ level: 'error', msg: 'lesson file not removed', fileId: id }),
+  );
   refusing.mockRestore();
   await sweep();
   expect([store.keys(), await rows()]).toEqual([[], []]);

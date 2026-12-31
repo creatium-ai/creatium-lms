@@ -1,4 +1,4 @@
-import { ErrorBody } from '@open-lms/contracts';
+import { ErrorBody, Group } from '@open-lms/contracts';
 import { schema, type Database } from '@open-lms/db';
 import {
   openTestDb,
@@ -251,4 +251,46 @@ describe('profile routes: failures and logs', () => {
     expect(all).not.toContain(ae.userId);
     expect(all).not.toContain(PERSON.email);
   });
+});
+
+it('applies an admin role downgrade to the next request in the same signed session', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const actor = await callerWithRole(organisationId, 'admin');
+  await addRole(t.db, organisationId, actor.userId, 'manager');
+  const otherAdmin = await callerWithRole(organisationId, 'admin');
+  const { app } = appWithLogs();
+  const session = (token: string) => request.agent(app).set('authorization', `Bearer ${token}`);
+  const actorSession = session(actor.token);
+
+  const created = await actorSession.post('/groups').send({ name: 'Review team' });
+  expect(created.status).toBe(201);
+  const { id } = Group.parse(created.body);
+  const groupPath = `/groups/${id}`;
+  const accepted = await actorSession.patch(groupPath).send({ description: 'Reviewed' });
+  expect(accepted.status).toBe(200);
+  const downgraded = await session(otherAdmin.token).delete(`/people/${actor.userId}/roles/admin`);
+  expect(downgraded.status).toBe(200);
+
+  const group = () => t.db.select().from(schema.groups).where(eq(schema.groups.id, id));
+  const audit = () =>
+    t.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.targetId, id))
+      .orderBy(schema.auditEvents.id);
+  const stored = await group();
+  const events = await audit();
+  expect(stored).toMatchObject([{ description: 'Reviewed' }]);
+  expect(events).toEqual(
+    expect.arrayContaining([expect.objectContaining({ action: 'group.updated' })]),
+  );
+
+  const refused = await actorSession.patch(groupPath).send({ description: 'Disallowed edit' });
+  expect(refused.status).toBe(403);
+  expect(codeOf(refused.body)).toBe('forbidden');
+  const visible = await actorSession.get(groupPath);
+  expect(visible.status).toBe(200);
+  expect(Group.parse(visible.body).description).toBe('Reviewed');
+  expect(await group()).toEqual(stored);
+  expect(await audit()).toEqual(events);
 });

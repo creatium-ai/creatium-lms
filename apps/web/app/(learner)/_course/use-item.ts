@@ -6,7 +6,7 @@ import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { ClientResult } from '../_client/learner-api';
 import { useCalls } from './calls';
 import type { Refusal } from './midway';
-import { itemsOf, needsOrderCheck, placeOf, playableOf, withAttemptAt } from './outline-model';
+import { needsOrderCheck, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
 import { useLive, type Live } from './use-live';
 
@@ -15,11 +15,17 @@ const GONE = 'item_not_found';
 const LOCKED = 'opens_after';
 
 const stateOf = (outline: MyOutline): string =>
-  [outline, ...itemsOf(outline)]
-    .map((lesson) =>
-      'opensAfter' in lesson ? [lesson.state, JSON.stringify(lesson.opensAfter)] : lesson.state,
-    )
-    .join();
+  JSON.stringify([
+    outline.state,
+    outline.modules.map(({ id, items }) => [
+      id,
+      items.map((lesson) => [
+        lesson.id,
+        lesson.state,
+        'opensAfter' in lesson ? lesson.opensAfter : null,
+      ]),
+    ]),
+  ]);
 
 /** A course made of modules on screen, with how far the learner is in each item. */
 export function useOutline(source: MyOutline): Live<MyOutline> {
