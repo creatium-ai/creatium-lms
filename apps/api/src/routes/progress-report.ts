@@ -80,7 +80,13 @@ function registerCourseReports(api: Api, db: () => Database): void {
     handler: async ({ principal, scope, params, query: { cursor, ...query } }) => {
       await mustSeeAmong(db(), { principal, scope }, query);
       const after = decodeCursor(EnrolmentListKey, cursor);
-      return learnersPage(db(), { scope, courseId: params.courseId, ...query, after });
+      return learnersPage(db(), {
+        scope,
+        courseId: params.courseId,
+        ...query,
+        after,
+        includeRemovalReview: principal.permissions.includes('enrolments.manage'),
+      });
     },
   });
 }
