@@ -70,6 +70,31 @@ describe('lessons that open in order', () => {
     expect(nextItemOf(toCourse(finished, null))).toBeUndefined();
   });
 
+  it('offers a failed test again while a required lesson waits for its pass', () => {
+    const { welcome, objections, pricing, game } = ITEMS;
+    const after = (...alternatives: string[]) => ({
+      opensAfter: {
+        id: alternatives[0],
+        title: 'Test',
+        condition: 'you pass "Test"',
+        alternatives,
+      },
+    });
+    const next = (before: string[]) => {
+      const data = changed(outline(), (item) => {
+        if (item.id === objections) {
+          return { ...item, ...after(...before) } as typeof item;
+        }
+        return item.id === pricing ? done(item) : { ...item, optional: item.id === game };
+      });
+      return [openNext(data)?.id, nextItemOf(toCourse(data, null))?.id];
+    };
+    // A fail completes the test, and the server goes on asking for a pass.
+    expect(next([pricing])).toEqual([pricing, pricing]);
+    // One that was never done comes first.
+    expect(next([welcome, game])).toEqual([game, game]);
+  });
+
   it('has nothing to offer when a required lesson is closed for good', () => {
     const opensAfter = { id: ITEMS.welcome, title: 'Welcome', condition: 'x', alternatives: [] };
     const data = changed(outline(), (item) => {

@@ -61,7 +61,11 @@ it('records optional work without awarding credit or delaying completion', async
   const itemCounts = { total: 1, completed: 0 };
   expect(await findMyOutline(t.db, who)).toMatchObject({
     outline: {
-      course: { itemCounts, attempt: { progress: 0 }, completedAt: null },
+      course: {
+        itemCounts: { ...itemCounts, optional: 1 },
+        attempt: { progress: 0 },
+        completedAt: null,
+      },
       itemCounts,
       modules: [{ items: [{ optional: true, state: 'completed' }, { state: 'not_started' }] }],
     },

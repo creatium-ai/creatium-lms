@@ -25,8 +25,8 @@ const MOCK = `http://localhost:${MOCK_API_PORT}`;
 const lessonsOf = ({ modules }: CourseModules): CourseItem[] =>
   modules.flatMap(({ items }) => items);
 
-/** Nobody has begun here, so in an order every lesson waits for the one before it. */
-function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
+/** Nobody has begun here. The page works out which ones wait when they open in order. */
+function toItem(item: CourseItem): MyItem {
   const { id, title, description, content } = item;
   const completion = completionOf(content);
   if (completion === null) {
@@ -44,7 +44,6 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
     ...(content.kind === 'video' && {
       video: { uploaded: content.file !== null, resumeAtSeconds: 0 },
     }),
-    ...(before && { opensAfter: { id: before.id, title: before.title } }),
     state: 'not_started',
     attempt: null,
   };
@@ -52,13 +51,6 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
 
 function outlineOf(course: Course, held: CourseModules): MyOutline {
   const lessons = lessonsOf(held);
-  const beforeOf = (item: CourseItem) =>
-    course.inOrder
-      ? lessons
-          .slice(0, lessons.indexOf(item))
-          .filter((one) => !one.optional)
-          .at(-1)
-      : undefined;
   return {
     courseId: course.id,
     title: course.title,
@@ -71,10 +63,11 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     available: true,
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
+    ...(course.inOrder && { inOrder: true }),
     modules: held.modules.map(({ id, title, items }) => ({
       id,
       title,
-      items: items.map((item) => toItem(item, beforeOf(item))),
+      items: items.map((item) => toItem(item)),
     })),
   };
 }

@@ -7,7 +7,8 @@ import {
   type Stretch,
 } from '@open-lms/contracts';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { doneIn, itemsOf, opensAfterIn } from '../_course/outline-model';
+import { doneIn, itemsOf } from '../_course/outline-model';
+import { turnsIn } from './turns';
 
 /** As the server counts it: the length is in whole seconds, and the video may end just before. */
 const GRACE_SECONDS = 1;
@@ -157,8 +158,8 @@ export class PreviewProgress {
   /** The course as the server has it, for someone who has done in it what was done in this tab. */
   over(outline: MyOutline): MyOutline {
     const items = itemsOf(outline).map((item) => this.withAttempt(item));
-    const waiting = this.turnsIn(items);
-    const seen = new Map(items.map((item) => [item.id, this.withTurn(item, waiting)]));
+    const turns = turnsIn(items, outline.inOrder === true);
+    const seen = new Map(items.map((item) => [item.id, this.withTurn(item, turns)]));
     const attempts = items.flatMap(({ attempt }) => attempt ?? []);
     const required = items.filter((item) => !item.optional);
     const state = courseState(required, attempts.length > 0);
@@ -192,46 +193,10 @@ export class PreviewProgress {
     return { ...item, attempt, state: attempt.completedAt ? 'completed' : 'in_progress' } as MyItem;
   }
 
-  /**
-   * What waits because of the order of the course. As for a learner, the order gives way when it
-   * would leave nothing to go on with, and nobody waits for a lesson that is closed for good.
-   */
-  private turnsIn(items: readonly MyItem[]): ReturnType<typeof opensAfterIn> {
-    const turns = opensAfterIn(items.filter((item) => item.opensAfter?.alternatives?.length !== 0));
-    const rules = new Map(
-      items.flatMap(({ id, opensAfter }) => {
-        const left = opensAfter?.condition ? this.ruleLeft(opensAfter) : undefined;
-        return left ? [[id, left] as const] : [];
-      }),
-    );
-    const toDo = items.filter(({ state }) => state !== 'completed');
-    const needed = new Set(toDo.filter(({ optional }) => !optional).map(({ id }) => id));
-    // A set also goes through what is added on the way.
-    for (const id of needed) {
-      rules.get(id)?.alternatives?.forEach((before) => needed.add(before));
-    }
-    const isOpen = ({ id, opensAfter }: MyItem) => !rules.has(id) && !(opensAfter && turns.has(id));
-    return toDo.some((item) => needed.has(item.id) && isOpen(item)) ? turns : new Map();
-  }
-
-  /**
-   * A rule from a package asks for a result, which nobody keeps here. It is met once every lesson
-   * it waits for is done in this tab. With none to wait for, the lesson is closed for good.
-   */
-  private ruleLeft(rule: NonNullable<MyItem['opensAfter']>): MyItem['opensAfter'] {
-    const lessons = rule.alternatives ?? [rule.id];
-    const isDone = (id: string) => Boolean(this.kept.get(id)?.attempt.completedAt);
-    return lessons.length > 0 && lessons.every(isDone) ? undefined : rule;
-  }
-
-  /** The server says which lessons have an order: in it, all but the first one wait at the start. */
-  private withTurn(item: MyItem, waiting: ReturnType<typeof opensAfterIn>): MyItem {
-    if (!item.opensAfter) {
-      return item;
-    }
-    const { opensAfter: before, ...open } = item;
-    const turn = before.condition ? this.ruleLeft(before) : waiting.get(item.id);
-    const after = this.openedAnyway.has(item.id) ? undefined : turn;
+  /** A lesson whose turn has not come waits, unless the author opened it anyway. */
+  private withTurn(item: MyItem, turns: ReturnType<typeof turnsIn>): MyItem {
+    const { opensAfter: _rule, ...open } = item;
+    const after = this.openedAnyway.has(item.id) ? undefined : turns.get(item.id);
     return (after ? { ...open, opensAfter: after } : open) as MyItem;
   }
 }

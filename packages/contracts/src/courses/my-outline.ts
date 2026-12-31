@@ -85,6 +85,11 @@ export const MyOutline = z.object({
   /** Whether its items can be opened now. False once unpublished, and once access ended. */
   available: z.boolean(),
   itemCounts: ItemCounts,
+  /**
+   * Only in the preview of a course whose lessons open in order. There `opensAfter` has the rules of
+   * packages alone: the page works out the order from what was done in it.
+   */
+  inOrder: z.boolean().optional(),
   /** The course as a whole: the average of its required items. Nothing is reported to its id. */
   attempt: AttemptProgress.nullable(),
   modules: z.array(MyModule),

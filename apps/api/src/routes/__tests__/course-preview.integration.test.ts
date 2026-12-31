@@ -189,13 +189,17 @@ describe('the outline of a course in the preview', () => {
     expect(JSON.stringify(mine.body)).not.toContain('onOtherSite');
   });
 
-  it('says which lessons wait for another one', async () => {
+  it('says that lessons open in order, and leaves who waits to the page', async () => {
     const { courseId, items } = await draftOf([LINK, LINK], { inOrder: true });
 
-    const [first, second] = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    const seen = MyOutline.parse((await outline(courseId)).body);
+    const free = await draftOf([LINK]);
 
-    expect(first).not.toHaveProperty('opensAfter');
-    expect(second.opensAfter).toEqual({ id: items[0], title: LINK.title });
+    expect(seen.inOrder).toBe(true);
+    expect(seen.modules[0].items.map(({ id }) => id)).toEqual(items);
+    // It alone knows what was done in it.
+    expect(JSON.stringify(seen)).not.toContain('opensAfter');
+    expect((await outline(free.courseId)).body).not.toHaveProperty('inOrder');
   });
 
   it('has one lesson for a course that was never divided, and none for an empty one', async () => {

@@ -18,7 +18,7 @@ Other readers under `packages/db/src`
 - `overview/{daily,learning,units}`, `people/summary`, `learning-paths/{mine,standing,report}`, `enrolment-rules/{after-course,dry-run}` and `person-data/learning-tables`.
 - `course-emails/letter` and `due-reminders/{letter,look,weekly,manager-letter}`.
 
-In `packages/db/migrations`, 0074 uses `course_emails_added` and `course_emails_restored` on enrollment insert and restore. In 0082, `enrolment_rule_matches` and `enrolment_rules_enrol` use stored completion. No SQL trigger counts lessons or issues certificates.
+In `packages/db/migrations`, 0074 uses `course_emails_added` and `course_emails_restored` on enrollment insert and restore. In 0082, `enrolment_rule_matches` and `enrolment_rules_enrol` use stored completion. No SQL trigger counts lessons. In 0115, `course_certificates_on_completion` issues a certificate when a stored completion is set, so making a lesson optional can finish the course for a learner and award one.
 
 ## API and exports
 

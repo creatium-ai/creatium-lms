@@ -108,8 +108,9 @@ export const addedText = (added: number): string =>
 
 function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | null {
   if (itemCounts !== undefined) {
-    const { completed, total } = itemCounts;
-    const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
+    const { completed, total, optional } = itemCounts;
+    const lesson = optional ? 'required lesson' : 'lesson';
+    const lessons = total === 1 ? `1 ${lesson}` : `${total} ${lesson}s`;
     return state === 'in_progress' ? `${completed} of ${lessons}` : lessons;
   }
   return course.kind === null ? null : KIND_LABEL[course.kind];

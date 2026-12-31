@@ -119,10 +119,13 @@ function rowsOf(
     .orderBy(asc(courseModules.position), asc(courseItems.position));
 }
 
-/** A course's modules, with how far an enrolment is in each item. Without one nothing is started. */
+/**
+ * A course's modules, with how far an enrolment is in each item. Without one nothing is started.
+ * `rulesOnly` leaves out the order of the course: a lesson then waits for its package's rule alone.
+ */
 export async function modulesOf(
   db: Database,
-  of: { courseId: string; enrolmentId: string | null },
+  of: { courseId: string; enrolmentId: string | null; rulesOnly?: boolean },
 ): Promise<MyModule[]> {
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
@@ -136,7 +139,8 @@ export async function modulesOf(
       lessons.push({ ...lesson, optional: item.optional, order, upload, status });
     }
   }
-  return inOrder([...modules.values()], waitingIn(lessons, !!rows[0]?.isInOrder));
+  const isInOrder = !of.rulesOnly && !!rows[0]?.isInOrder;
+  return inOrder([...modules.values()], waitingIn(lessons, isInOrder));
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.

@@ -7,10 +7,13 @@ import { type CourseKindName } from './authoring.js';
 import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
+import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
+
+export { itemCounts, type ItemCounts };
 
 const { attempts, courses, enrolments } = schema;
 
@@ -43,19 +46,6 @@ export const currentAttempt = and(
   sql`${attempts.number} = (select max(n.number) from attempts n
     where n.enrolment_id = ${enrolments.id} and n.item_id is null)`,
 );
-
-/** Required lessons in the course now and how many the learner has completed. */
-export interface ItemCounts {
-  total: number;
-  completed: number;
-}
-
-/** Null for a course that is not made of modules. For a read of `courses` with `enrolments`. */
-export const itemCounts = sql<ItemCounts | null>`case when ${courses.hasModules} then (
-  select jsonb_build_object('total', count(*), 'completed', count(a.completed_at))
-  from course_items i
-  left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
-  where i.course_id = ${courses.id} and i.removed_at is null and not i.optional) end`;
 
 export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {
   if (!attempt) {
