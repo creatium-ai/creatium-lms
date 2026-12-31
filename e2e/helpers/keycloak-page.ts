@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
 const THEME = new URL('../../deploy/keycloak/themes/open-lms/login/', import.meta.url);
-const read = (path: string): string => readFileSync(new URL(path, THEME), 'utf8');
+export const readTheme = (path: string): string => readFileSync(new URL(path, THEME), 'utf8');
 
 /** What Keycloak's own stylesheets, PatternFly's, do to the parts that place the card. */
 const PATTERNFLY = `
@@ -23,22 +23,22 @@ const PATTERNFLY = `
 /** The name or logo and the lines under it, which every page has above its card. */
 function header(): string {
   const [, text = ''] =
-    /^loginTitleHtml=(.*)$/m.exec(read('messages/messages_en.properties')) ?? [];
+    /^loginTitleHtml=(.*)$/m.exec(readTheme('messages/messages_en.properties')) ?? [];
   return text.replace('{0}', 'Northwind');
 }
 
 /**
- * Shows a page of Keycloak in the sign-in theme, without a Keycloak: the frame every page has,
- * around `body`. Only the place and size of the card are true to the real page.
+ * A page of Keycloak in the sign-in theme, without a Keycloak: the frame every page has, around
+ * `body`. Only the place and size of the card are true to the real page. `head` is for its scripts.
  */
-export async function showKeycloakPage(page: Page, body: string): Promise<void> {
-  await page.setContent(`<!doctype html>
+export const keycloakPage = (body: string, head = ''): string => `<!doctype html>
     <html class="login-pf" lang="en">
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Sign in</title>
         <style>${PATTERNFLY}</style>
-        <style>${read('resources/css/open-lms.css')}</style>
+        <style>${readTheme('resources/css/open-lms.css')}</style>
+        ${head}
       </head>
       <body>
         <div class="pf-v5-c-login"><div class="pf-v5-c-login__container">
@@ -51,5 +51,7 @@ export async function showKeycloakPage(page: Page, body: string): Promise<void> 
           </main>
         </div></div>
       </body>
-    </html>`);
-}
+    </html>`;
+
+export const showKeycloakPage = (page: Page, body: string): Promise<void> =>
+  page.setContent(keycloakPage(body));

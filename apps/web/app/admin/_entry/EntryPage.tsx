@@ -33,11 +33,27 @@ export interface EntryPageProps {
 const photoOf = ({ photo }: EntryBrand): CSSProperties =>
   ({ '--entry-photo': `url("${photo ?? SIGN_IN_PHOTO}")` }) as CSSProperties;
 
+/**
+ * Has the browser keep the company's look for Keycloak's pages, which come next and are drawn in it.
+ * Asked in the same way as their company-look.js does, or the browser would not use this answer.
+ */
+function useLookReady(address: string | undefined): void {
+  useEffect(() => {
+    if (address) {
+      // Read to its end, or it may not be kept. Without it those pages only take longer.
+      void fetch(address, { credentials: 'omit', cache: 'reload' })
+        .then((answer) => answer.text())
+        .catch(() => undefined);
+    }
+  }, [address]);
+}
+
 /** The frame of sign-in and of the admin's sign-up: the photo and one card. */
 export function EntryPage(props: EntryPageProps): JSX.Element {
   const { brand, label, title = C.title, lead = C.lead, children } = props;
   const main = useRef<HTMLElement>(null);
   const stockLook = brand.photo ? null : (brand.look ?? null);
+  useLookReady(brand.lookAt);
   // Signed out in the middle of work: focus would otherwise be lost along with the old page.
   useEffect(() => {
     if (takeStateFocus()) {

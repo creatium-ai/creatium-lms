@@ -40,11 +40,18 @@ const isCertificate = (request: Request): boolean =>
   request.method() === 'GET' &&
   /^https?:\/\/[^/]+\/learner-api\/me\/courses\/[^/]+\/certificate(\?|$)/.test(request.url());
 
+/** A company's sign-in page fetches its look ahead, for the next page, and may be left meanwhile. */
+const isLookAhead = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/companies\/[^/]+\/look$/.test(request.url());
+
 /** The browser's own pages, such as the fonts of its PDF viewer, are not files of the app. */
 const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
 
 const isHarmless = (request: Request): boolean =>
-  [isTabIcon, isMark, isBellCount, isCertificate, isBrowserOwn].some((is) => is(request));
+  [isTabIcon, isMark, isBellCount, isCertificate, isLookAhead, isBrowserOwn].some((is) =>
+    is(request),
+  );
 
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
