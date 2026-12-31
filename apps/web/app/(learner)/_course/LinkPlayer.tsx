@@ -46,23 +46,24 @@ function settled(course: Playable): boolean {
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
   const watching = opened && !settled(live.course);
   useEffect(() => {
     if (!watching) {
       return undefined;
     }
-    const read = (): void => void refresh();
+    const read = (): void => void live.refresh();
     const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
     const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-  }, [watching, refresh]);
+  }, [watching, live.refresh]);
   const { sentTo } = useCalls();
   const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
