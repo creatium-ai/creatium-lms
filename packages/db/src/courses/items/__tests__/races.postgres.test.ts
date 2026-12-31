@@ -8,7 +8,8 @@ import {
   seedInModules,
   type InModules,
 } from '../../../__tests__/course-item-seeds.js';
-import { seedItem } from '../../../__tests__/module-seeds.js';
+import { seedScormPackage, commitCounting, launchScorm } from '../../../__tests__/scorm-seeds.js';
+import { seedItem, SCORM_ITEM } from '../../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
@@ -91,6 +92,27 @@ describe.skipIf(!url)('items of one course at the same moment', { timeout: 120_0
     throw new Error('nobody waited');
   }
 
+  it('serialises a negative prerequisite against a simultaneous pass', async () => {
+    const who = await seedInModules(db, org, [SCORM_ITEM, SCORM_ITEM]);
+    const [a, b] = who.items;
+    const first = await seedScormPackage(db, org, who.courseId, {
+      target: { itemId: a },
+      lessonOrder: { identifier: 'A' },
+    });
+    await seedScormPackage(db, org, who.courseId, {
+      target: { itemId: b },
+      storagePrefix: first.storagePrefix,
+      lessonOrder: { identifier: 'B', rule: { not: { id: 'A' } } },
+    });
+    const run = await launchScorm(db, who, { itemId: a });
+    const [commit, early] = await Promise.all([
+      commitCounting(db, run.tokenHash, {}, { completed: true, success: 'passed', settled: true }),
+      launchItem(db, { ...who, itemId: b }),
+    ]);
+    expect(commit.status).toBe('stored');
+    expect(['launched', 'opens_after']).toContain(early.status);
+    expect((await launchItem(db, { ...who, itemId: b })).status).toBe(early.status);
+  });
   it('the last ones finished at once finish the course', async () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const { who, open } = await started(4);

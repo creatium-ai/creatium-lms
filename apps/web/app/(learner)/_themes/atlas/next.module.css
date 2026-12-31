@@ -1,0 +1,78 @@
+/* The lesson that comes next stands under a thin line. */
+.next {
+  position: relative;
+  display: none;
+  grid-column: 1 / -1;
+  gap: 10px;
+  align-items: center;
+  padding: 18px 0 0;
+  margin-top: 24px;
+  color: var(--on-teal);
+  border-top: 1px solid color-mix(in srgb, var(--on-teal) 14%, transparent);
+}
+
+/* Tall enough to press, with the same space around the words as on the other sides. */
+.next::after {
+  position: absolute;
+  inset: 0 -12px -12px;
+  content: '';
+}
+
+.next:hover b {
+  text-decoration: underline;
+}
+
+.next:focus-visible {
+  outline: 3px solid var(--gold-on-teal);
+  outline-offset: 6px;
+  box-shadow: none;
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: -2px;
+  color: var(--gold-on-teal);
+}
+
+.icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.next b {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.next small {
+  flex: none;
+  font-size: 14px;
+  line-height: 22px;
+  color: color-mix(in srgb, var(--on-teal) 80%, transparent);
+}
+
+@media (width >= 700px) {
+  .next {
+    display: flex;
+    gap: 12px;
+    padding-top: 20px;
+    margin-top: 25px;
+  }
+}

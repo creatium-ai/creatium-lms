@@ -43,11 +43,25 @@ type Page = Awaited<ReturnType<typeof findLessons>>;
 const hasMoved = (cursor: string | null, page: Page): boolean =>
   cursor !== null && !page.ok && page.failure.code === 'validation_failed';
 
-/** `before` are the lessons this page comes after. */
-function withPage(now: Found, words: string, before: readonly FoundLesson[], page: Page): Found {
+/** Keep visible matches during a temporary failure while restarting the same search at page one. */
+const canKeepMatches = (now: Found, words: string, status: number): boolean =>
+  now.words === words && (status === 0 || status === 429 || status >= 500);
+
+function withPage(now: Found, words: string, cursor: string | null, page: Page): Found {
+  const before = cursor === null ? [] : now.items;
   if (!page.ok) {
-    const cursor = before.length > 0 ? now.cursor : null;
-    return { words, items: before, cursor, status: 'failed', firstAdded: -1 };
+    const { status } = page.failure;
+    if (status === 401 || status === 403) {
+      return { ...NONE, words, status: 'failed' };
+    }
+    const items = canKeepMatches(now, words, status) ? now.items : before;
+    return {
+      words,
+      items,
+      cursor: before.length > 0 ? cursor : null,
+      status: 'failed',
+      firstAdded: -1,
+    };
   }
   const added = notYetIn(before, page.data.items, keyOfLesson);
   return {
@@ -74,7 +88,7 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     if (hasMoved(cursor, page)) {
       await ask(null);
     } else {
-      setFound((now) => withPage(now, words, cursor === null ? [] : now.items, page));
+      setFound((now) => withPage(now, words, cursor, page));
     }
   };
   useEffect(() => {

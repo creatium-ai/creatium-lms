@@ -184,7 +184,7 @@ test('a company with full storage is led to its deleted courses', async ({
   await expect(new DeletedCoursesPage(page).title).toBeVisible();
 });
 
-test('an answer that got lost says the file may be kept, and it can be sent again', async ({
+test('a lost file upload answer retries the same upload key', async ({
   pageExpecting,
   request,
   signInAs,
@@ -196,13 +196,32 @@ test('an answer that got lost says the file may be kept, and it can be sent agai
   await controlLessonFiles(request, token, { op: 'lose', answers: true });
   await modules.open(COURSES.divided);
   await modules.courses.startItem(D.practice, 'File');
-  await upload.choose(await aPdfFile(testInfo, 'Prices.pdf'));
+  const file = await aPdfFile(testInfo, 'Prices.pdf');
+  const nextUpload = () =>
+    page.waitForRequest(
+      (sent) =>
+        sent.method() === 'POST' && new URL(sent.url()).pathname === '/admin-api/lesson-files',
+    );
+  const first = nextUpload();
+  await upload.choose(file);
+  const key = new URL((await first).url()).searchParams.get('key');
+  expect(key).toEqual(expect.stringMatching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i));
   await expect(upload.dialog.getByText(/The LMS may keep it for a day\./)).toBeVisible();
   expect(await lessonFilesLog(request, token)).toEqual({ kept: 1, cut: 0 });
   await expectSound(page);
 
   await controlLessonFiles(request, token, { op: 'lose', answers: false });
+  const retry = nextUpload();
   await upload.button('Try again').click();
+  expect(new URL((await retry).url()).searchParams.get('key') === key).toBe(true);
+  await expect(upload.button('Add file')).toBeEnabled();
+
+  await upload.button('Choose another').click();
+  const another = nextUpload();
+  await upload.choose(file);
+  const nextKey = new URL((await another).url()).searchParams.get('key');
+  expect(nextKey).toEqual(expect.stringMatching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i));
+  expect(nextKey === key).toBe(false);
   await expect(upload.button('Add file')).toBeEnabled();
 });
 

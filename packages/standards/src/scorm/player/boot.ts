@@ -29,7 +29,12 @@ async function post(body: string, { leaving }: { leaving: boolean }): Promise<An
     body,
     keepalive: leaving,
   });
-  const { applied, finished, error } = (await answer.json()) as Body;
+  // A malformed response still needs a retry, but an online event will not fix the response.
+  const bodyOfAnswer = await (answer.json() as Promise<Body>).catch(() => null);
+  if (bodyOfAnswer === null) {
+    return { status: 503 };
+  }
+  const { applied, finished, error } = bodyOfAnswer;
   return { status: answer.status, code: error?.code, applied, finished };
 }
 
@@ -37,7 +42,8 @@ function show(session: PlayerSession): HTMLIFrameElement {
   const frame = document.createElement('iframe');
   frame.title = 'Course content';
   // `unload`: a course's last save, which Chromium only lets it make when every page around it agrees.
-  frame.allow = 'fullscreen; autoplay; unload *';
+  const plays = 'fullscreen; autoplay; unload *';
+  frame.allow = session.mayRecord ? `microphone; ${plays}` : plays;
   frame.src = new URL(`f/${session.launchHref}`, here).href;
   Object.assign(document.body.style, { margin: '0' });
   Object.assign(frame.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
@@ -47,10 +53,16 @@ function show(session: PlayerSession): HTMLIFrameElement {
 }
 
 function saveOnTheWayOut(sender: Sender): void {
+  const online = () => sender.online();
+  window.addEventListener('online', online);
   setInterval(() => void sender.flush(), SAVE_EVERY);
-  window.addEventListener('pagehide', () => sender.leave(true));
+  window.addEventListener('pagehide', () => {
+    window.removeEventListener('online', online);
+    sender.leave(true);
+  });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      window.addEventListener('online', online);
       sender.comeBack();
     }
   });

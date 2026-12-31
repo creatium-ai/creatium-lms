@@ -8,6 +8,8 @@ import { PageBody } from '../../_page/PageBody';
 import { usePrinting } from '../../_page/use-printing';
 import { turnBy } from './book-keys';
 
+/** With more chapters, an open list takes the place of the words. */
+const LONGEST_OPEN = 8;
 const phone = () => window.matchMedia?.('(max-width: 600px)').matches;
 type Entries = ReturnType<typeof numbered>;
 const fromAddress = () => new URLSearchParams(window.location.search).get('chapter');
@@ -81,7 +83,7 @@ function Contents({
   at: number;
   open: (id: string) => void;
 }): JSX.Element {
-  const [expanded] = useState(() => !phone());
+  const [expanded] = useState(() => !phone() && entries.length <= LONGEST_OPEN);
   return (
     <Nav aria-label="Book contents">
       <details open={expanded}>

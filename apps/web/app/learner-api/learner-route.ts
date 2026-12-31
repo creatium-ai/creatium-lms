@@ -54,8 +54,8 @@ export const refuse = (
   status: number,
   code: string,
   requestId: string | null = null,
-  paths?: readonly string[],
-): Response => answer(status, { error: { code, requestId, ...(paths ? { paths } : {}) } });
+  named: Pick<ApiFailure, 'paths' | 'line' | 'column'> = {},
+): Response => answer(status, { error: { code, requestId, ...named } });
 
 /**
  * A failure of the server's own is always a 500 here, never a 502, 503 or 504: a host may put its
@@ -104,11 +104,16 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths, limit, refused } = result.failure;
+      const { code, requestId, paths, line, column, limit, refused } = result.failure;
       if (limit !== undefined) {
         return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
       }
-      return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
+      return refuse(
+        statusOf(result.failure),
+        code,
+        requestId,
+        options.paths ? { paths, line, column } : {},
+      );
     } catch (error) {
       logCrash(error);
       return refuse(SERVER_ERROR, 'unexpected');

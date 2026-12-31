@@ -201,12 +201,10 @@ describe('a lesson in the preview', () => {
     ['coach', 'Learners talk to a coach here. The preview doesn’t start a session.'],
     ['roleplay', 'Learners practice in a roleplay here. The preview doesn’t start a session.'],
     ['lti', /^This lesson opens in another tool/],
-    ['scorm', 'Packages can’t be played in the preview yet.'],
-    ['cmi5', 'Packages can’t be played in the preview yet.'],
     ['file', 'Uploaded files can’t be opened in the preview yet.'],
     ['other', 'This lesson can’t be opened in the preview yet.'],
   ])('does not open a %s, and says why', async (kind, why) => {
-    await show(course({ kind, linkHost: null, hasPage: kind === 'scorm' } as Partial<MyItem>));
+    await show(course({ kind, linkHost: null } as Partial<MyItem>));
     expect(screen.getByText(why)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /start|open|play/i })).toBeNull();
     expect(asked()).toEqual([]);
@@ -227,6 +225,18 @@ describe('a lesson before its turn', () => {
     expect(screen.queryByText('This lesson is not open yet')).toBeNull();
     const open = screen.getByRole('button', { name: /^Open the page/ });
     expect(document.activeElement?.contains(open)).toBe(true);
+  });
+
+  it('says why a package closed one for good, which can be opened anyway too', async () => {
+    const condition = 'You already completed "Price objections"';
+    const before = { id: ITEMS.objections, title: 'Price objections' };
+    await show(course({ opensAfter: { ...before, condition, alternatives: [] } }));
+    expect(screen.getByText('This lesson is closed')).toBeTruthy();
+    expect(screen.getByText(`${condition}.`)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Go to/ })).toBeNull();
+    await press('Open it anyway');
+    expect(screen.queryByText('This lesson is closed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 });
 

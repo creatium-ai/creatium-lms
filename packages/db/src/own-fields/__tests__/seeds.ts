@@ -20,8 +20,9 @@ export async function madeField(
   db: TestDb,
   actor: AuditActor,
   more: Partial<NewOwnField> = {},
+  rules = RULES,
 ): Promise<OwnFieldRow> {
-  const made = await createOwnField(db, actor, newField(more), RULES);
+  const made = await createOwnField(db, actor, newField(more), rules);
   if (!made.ok) {
     throw new Error(made.refused);
   }

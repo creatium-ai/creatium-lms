@@ -63,6 +63,7 @@ function linesOf(text: string): { lines: FileLine[]; ignored: string[] } | null 
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_LENGTH = 'YYYY-MM-DD'.length;
 const isPast = (day: string): boolean => Date.parse(endOfDay(day)) <= Date.now();
 
 /** Why a cell is no day that can be saved. An empty one asks for nothing. */
@@ -76,10 +77,11 @@ function badDay<Bad, Passed>(day: string, bad: Bad, passed: Passed): Bad | Passe
   return isPast(day) ? passed : undefined;
 }
 
-const badDays = ({ due, ends }: Typed): AssignFileReason | undefined =>
+/** `endsNow`: the day their access ends already. It stays, so that of the file does not matter. */
+const badDays = ({ due, ends }: Typed, endsNow?: string): AssignFileReason | undefined =>
   badDay(due, 'bad_due', 'due_passed') ??
-  badDay(ends, 'bad_end', 'end_passed') ??
-  (due && ends && due > ends ? 'due_after_end' : undefined);
+  badDay(ends, 'bad_end', endsNow ? undefined : 'end_passed') ??
+  (due && due > (endsNow ?? (ends || due)) ? 'due_after_end' : undefined);
 
 function courseOf(typed: string, courses: readonly Course[]): Course | AssignFileReason {
   if (typed === '') {
@@ -114,6 +116,19 @@ const refused = (row: Row, reason: AssignFileReason): Judged => ({
   ...{ ...row, ...EMPTY, outcome: 'refused', reason },
 });
 
+/** Why the days of a line cannot be saved. An end they have already stays, and is the one that counts. */
+function refusedDays(row: Row, held: Enrolled | undefined): Judged | null {
+  const endsNow = held?.removedAt === null ? held.endsAt?.slice(0, DAY_LENGTH) : undefined;
+  const reason = badDays(row.typed, endsNow);
+  if (!reason) {
+    return null;
+  }
+  if (reason !== 'due_after_end' || !endsNow) {
+    return refused(row, reason);
+  }
+  return { ...refused(row, reason), endsNow, notes: isPast(endsNow) ? ['access_ended'] : [] };
+}
+
 /** A line whose person and course are found. */
 function assign(row: Row, person: Person, course: Course, held: Enrolled | undefined): Judged {
   const outcome = outcomeOf(held);
@@ -121,9 +136,9 @@ function assign(row: Row, person: Person, course: Course, held: Enrolled | undef
     return { ...row, ...EMPTY, outcome };
   }
   const { typed } = row;
-  const bad = badDays(typed);
+  const bad = refusedDays(row, held);
   if (bad) {
-    return refused(row, bad);
+    return bad;
   }
   const days = { due: typed.due || null, ends: typed.ends || null };
   const notes: AssignFileRow['notes'] = [
@@ -215,6 +230,13 @@ function weigh(text: string, company: Company, courseEmails: boolean) {
 const badFile = (): Answer =>
   failure('validation_failed', [{ path: 'file.columns', message: 'mock' }]);
 
+/** The answer for a quote that nothing closes. No cell of a test's file goes over two lines. */
+function openQuote(text: string): Answer | null {
+  const at = text.split(/\r\n|\n/).findIndex((line) => (line.split('"').length - 1) % 2 === 1);
+  const detail = { path: 'file.quotes', message: 'mock', line: at + 1 };
+  return at === -1 ? null : failure('validation_failed', [detail]);
+}
+
 export interface FileCall extends Company {
   text: string;
   courseEmails: boolean;
@@ -222,7 +244,7 @@ export interface FileCall extends Company {
 
 export function checkAssignFile(call: FileCall): Answer {
   const file = weigh(call.text, call, call.courseEmails);
-  return file ? { status: 200, body: file.check } : badFile();
+  return openQuote(call.text) ?? (file ? { status: 200, body: file.check } : badFile());
 }
 
 export function saveAssignFile(

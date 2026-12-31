@@ -8,7 +8,9 @@ import {
 import { getMcpSettings, updateMcpSettings, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
+import type { AssistantAccess } from '../mcp/access.js';
 import { groupsWith } from '../mcp/catalog.js';
+import { needsWriting } from '../mcp/tools.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 
@@ -37,14 +39,25 @@ function checkGroups(tools: Api['tools'], named: McpGroupMoves = []): void {
   }
 }
 
+type Server = Pick<AssistantAccess, 'resource' | 'writes'>;
+
 /** Report saved preferences separately from the installation's ability to serve MCP. */
-export function registerMcpSettings(api: Api, db: () => Database, resource?: string): void {
-  const describe = ({ groupsOff, ...settings }: Saved): McpSettings => ({
+const describer =
+  (api: Api, server?: Server) =>
+  ({ groupsOff, ...settings }: Saved): McpSettings => ({
     ...settings,
-    serverEnabled: !!resource,
-    url: resource ?? null,
-    groups: withSwitch(api.tools, groupsOff),
+    serverEnabled: !!server,
+    serverWrites: server?.writes ?? false,
+    url: server?.resource ?? null,
+    groups: withSwitch(
+      // Those for writing have a switch of its own, and stand here once that is on.
+      api.tools.filter(({ mcp }) => !needsWriting(mcp) || (server?.writes && settings.write)),
+      groupsOff,
+    ),
   });
+
+export function registerMcpSettings(api: Api, db: () => Database, server?: Server): void {
+  const describe = describer(api, server);
 
   api.route({
     method: 'get',
@@ -63,7 +76,7 @@ export function registerMcpSettings(api: Api, db: () => Database, resource?: str
     response: McpSettings,
     errors: ['forbidden', 'conflict'],
     handler: async ({ principal, requestId, body, log }) => {
-      if (!resource) {
+      if (!server) {
         throw new ApiError('forbidden', 'MCP is disabled on this server');
       }
       checkGroups(api.tools, body.groups);

@@ -97,6 +97,15 @@ test('title bar actions cannot go forward or reload during a pending load', () =
   assert.equal(state(page, site).name, 'login.example.org');
 });
 
+test('search and what is due wait until someone has signed in', () => {
+  const { page } = fixture();
+  const signedIn = (data) =>
+    state(page, { data: { address: page.getURL(), ...data }, label: () => 'My courses' }).signedIn;
+  assert.equal(signedIn({}), false);
+  assert.equal(signedIn({ id: 'company' }), true);
+  assert.equal(signedIn({ id: 'company', signedOut: true }), false);
+});
+
 test('Ctrl K or Cmd K works from either focus target and F6 reaches the bar', () => {
   for (const mac of [false, true]) {
     const { win, bar, page, calls } = fixture();

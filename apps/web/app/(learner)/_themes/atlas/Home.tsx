@@ -63,7 +63,9 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
   return (
     <>
       <h1 className={styles.hidden}>Home</h1>
-      <Main home={home} />
+      <div className={board.home}>
+        <Main home={home} />
+      </div>
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}
     </>
   );

@@ -7,6 +7,7 @@ import { fromPage } from './frame.mjs';
 import { pageOf } from './page.mjs';
 import { navigate, shortcuts, state } from './actions.mjs';
 import { today } from '../background/panels.mjs';
+import { hasSession } from '../background/account.mjs';
 import { reminderCompany } from '../background/reader.mjs';
 import { show } from '../quick/desktop.mjs';
 
@@ -86,6 +87,7 @@ export function attachBar(win, site, background) {
 
 async function checkedState(site, current) {
   const state = current();
+  state.signedIn ||= !site.data.signedOut && (await hasSession(site));
   if (state.due) {
     const company = await reminderCompany(site).catch(() => undefined);
     state.due = company?.id === site.data.id && Boolean(site.data.id);

@@ -36,6 +36,12 @@ export type ApiFailure =
   | { kind: 'unreadable'; requestId: string | null }
   | { kind: 'error'; requestId: string | null };
 
+/** A write may have succeeded despite an unusable reply. */
+export const couldHaveSaved = (failure: ApiFailure): boolean =>
+  failure.kind === 'unreadable' ||
+  failure.kind === 'error' ||
+  (failure.kind === 'unavailable' && failure.reason === 'network');
+
 export type AccountState =
   'not_registered' | 'email_not_verified' | 'deactivated' | 'company_closed' | 'company_changed';
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiFailure);

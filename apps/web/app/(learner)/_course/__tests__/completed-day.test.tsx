@@ -44,7 +44,7 @@ it.each(THEMES)(
       </Panel>,
     );
     const date = container.querySelector('[role="status"] time');
-    expect(date?.textContent).toBe('26 Dec 2026');
+    expect(date?.textContent).toBe('Dec 26, 2026');
     expect(date?.getAttribute('datetime')).toBe(MARKED.completedDay);
     expect(container.textContent).not.toMatch(/Lesson completed|was added later/);
     expect(getByRole('button', { name: /^Open the page/ })).toBeTruthy();
@@ -60,7 +60,7 @@ it.each([
 ])('says after %s the day somebody marked', (_what, page) => {
   const text = renderInTheme(page).container.textContent;
   expect(text).toContain('Course completed');
-  expect(text).toContain('on 26 Dec 2026');
+  expect(text).toContain('on Dec 26, 2026');
 });
 
 it.each(['paper', 'studio'])(

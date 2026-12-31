@@ -97,7 +97,14 @@ export function companyLimitMessage(
   return `This LMS has a limit of ${size(limit)}.${count} ${next}`;
 }
 
-export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
+export const ErrorDetail = z.object({
+  path: z.string(),
+  message: z.string(),
+  /** The line of an uploaded file it is about; the first line is 1. */
+  line: z.int().min(1).optional(),
+  /** The column of an uploaded file it is about; the first one is 1. */
+  column: z.int().min(1).optional(),
+});
 export type ErrorDetail = z.infer<typeof ErrorDetail>;
 
 /** The one shape every failed request answers with. */

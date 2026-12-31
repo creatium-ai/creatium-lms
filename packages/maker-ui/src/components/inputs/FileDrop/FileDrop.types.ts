@@ -10,6 +10,8 @@ export interface FileDropProps {
   defaultValue?: File | null;
   /** Called with an accepted file, or null after Remove. Rejected files never reach it. */
   onChange?: (file: File | null) => void;
+  /** Called when a file is refused here, for its type or size. */
+  onReject?: () => void;
   /** Same syntax as the native `accept`: `.png`, `image/*`, `application/pdf`. */
   accept?: string;
   /** Largest accepted size in bytes. */

@@ -6,6 +6,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
+import { CoursesPage } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -29,7 +30,7 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expect(page).toHaveURL('/admin/setup');
   // The server sends the browser on, so Home is never drawn for a moment.
   expect(first?.request().redirectedFrom()?.url()).toMatch(/\/admin$/);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL('/admin');
   const open = page.getByRole('link', { name: 'Open setup' });
   await open.click();
@@ -101,6 +102,22 @@ test('an unnamed install can preview a website on a phone and save it with Conti
   await page.goto('/admin/brand');
   await expect(page.getByRole('button', { name: 'Main color, #B84B21' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Second color, #145A67' })).toBeVisible();
+});
+
+test('who is invited in setup has the course that was picked there', async ({ page, signInAs }) => {
+  await signInAs('new-admin');
+  await page.goto('/admin/setup?step=content');
+  await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('They also get the course “A short welcome”.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Emails' }).fill('jo@example.org');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(READ_MS);
+  await page.getByRole('button', { name: 'Send invites' }).click();
+  await expect(page.getByText('Invite sent')).toBeVisible();
+  await press(page, 'Continue', 'Your LMS is ready');
+  await page.getByRole('link', { name: 'Open the sample course' }).click();
+  await new CoursesPage(page).openTab('People');
+  await expect(page.getByRole('main')).toContainText('jo@example.org');
 });
 
 test('every step can be skipped with the keyboard', async ({ page, signInAs }) => {

@@ -15,6 +15,7 @@ import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
@@ -63,6 +64,7 @@ export function registerContentRoutes(
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
+  registerDraftCourses(api, db);
   registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
@@ -75,7 +77,7 @@ export function registerContentRoutes(
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
-  registerCoursePreviewRoutes(api, readOnly(db));
+  registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
   registerPageVersions(api, db);
   registerLessonPageMarkdown(api, db);

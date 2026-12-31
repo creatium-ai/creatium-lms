@@ -26,7 +26,7 @@ function Questions({ feedback }: { feedback: Feedback }): JSX.Element {
       ) : null}
       <Checkbox
         label={C.names}
-        description={withNames ? C.named : C.unnamed}
+        description={<S.Hint>{withNames ? C.named : C.unnamed}</S.Hint>}
         checked={withNames}
         onChange={(names) => feedback.set({ withNames: names })}
       />
@@ -50,7 +50,7 @@ export function AskCard({ feedback }: { feedback: Feedback }): JSX.Element {
         <S.Stack>
           <Switch
             label={C.ask}
-            description={C.askHint}
+            description={<S.Hint>{C.askHint}</S.Hint>}
             checked={draft.enabled}
             onChange={(enabled) => feedback.set({ enabled })}
           />

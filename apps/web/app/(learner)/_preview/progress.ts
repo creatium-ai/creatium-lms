@@ -14,6 +14,8 @@ const GRACE_SECONDS = 1;
 const FULL = 100;
 
 interface Watched {
+  /** The uploaded file, or the address of a video elsewhere. */
+  source: string | null;
   /** Null while the author has not said how long the video is: nothing can be counted then. */
   lengthSeconds: number | null;
   percent: number;
@@ -26,10 +28,27 @@ interface Kept {
   video: Watched | null;
 }
 
-const videoOf = ({ content }: ItemLaunchResponse, seen: Stretch[] = []): Watched | null =>
-  content.kind === 'video'
-    ? { lengthSeconds: content.durationSeconds, percent: content.completionPercent, seen }
-    : null;
+function videoOf({ content, playback }: ItemLaunchResponse): Watched | null {
+  if (content.kind !== 'video') {
+    return null;
+  }
+  const { url, durationSeconds: lengthSeconds, completionPercent: percent } = content;
+  return { source: playback?.videoId ?? url, lengthSeconds, percent, seen: [] };
+}
+
+/** Where a lesson goes on. Another video in it starts from its beginning: nothing of it was seen. */
+function goingOn(held: Kept | undefined, answer: ItemLaunchResponse): Omit<Kept, 'attempt'> {
+  const video = videoOf(answer);
+  if (!held || (video && video.source !== held.video?.source)) {
+    return { positionSeconds: 0, video };
+  }
+  const { positionSeconds, video: before } = held;
+  return { positionSeconds, video: video && { ...video, seen: before?.seen ?? [] } };
+}
+
+/** A late word on a file that was replaced counts for nothing, as on the server. */
+const isOfAnother = ({ videoId }: ProgressReportBody, { video }: Kept): boolean =>
+  videoId !== undefined && videoId !== video?.source;
 
 const now = (): string => new Date().toISOString();
 
@@ -76,11 +95,13 @@ export class PreviewProgress {
   opened(answer: ItemLaunchResponse): ItemLaunchResponse {
     const { id } = answer.item;
     const held = this.kept.get(id);
-    const before = held?.attempt ?? begun(id);
+    // The end of what was opened is counted from here, by the server's clock.
+    const { lastActivityAt } = answer.attempt;
+    const before = { ...(held?.attempt ?? begun(id)), lastActivityAt };
     const attempt = answer.attempt.completedAt === null ? before : finished(before);
-    const positionSeconds = held?.positionSeconds ?? 0;
-    this.kept.set(id, { attempt, positionSeconds, video: videoOf(answer, held?.video?.seen) });
-    return { ...answer, attempt, resumePositionSeconds: positionSeconds };
+    const next = goingOn(held, answer);
+    this.kept.set(id, { attempt, ...next });
+    return { ...answer, attempt, resumePositionSeconds: next.positionSeconds };
   }
 
   /** A page on another site was opened in a new tab, which says nothing to this one. */
@@ -100,6 +121,9 @@ export class PreviewProgress {
     const held = this.kept.get(attemptId);
     if (!held) {
       return null;
+    }
+    if (isOfAnother(report, held)) {
+      return held.attempt;
     }
     held.positionSeconds = report.positionSeconds;
     const attempt = { ...held.attempt, timeSpentSeconds: report.watchedSeconds };
@@ -160,13 +184,24 @@ export class PreviewProgress {
     return { ...item, attempt, state: attempt.completedAt ? 'completed' : 'in_progress' } as MyItem;
   }
 
+  /**
+   * A rule from a package asks for a result, which nobody keeps here. It is met once every lesson
+   * it waits for is done in this tab. With none to wait for, the lesson is closed for good.
+   */
+  private ruleLeft(rule: NonNullable<MyItem['opensAfter']>): MyItem['opensAfter'] {
+    const lessons = rule.alternatives ?? [rule.id];
+    const isDone = (id: string) => Boolean(this.kept.get(id)?.attempt.completedAt);
+    return lessons.length > 0 && lessons.every(isDone) ? undefined : rule;
+  }
+
   /** The server says which lessons have an order: in it, all but the first one wait at the start. */
   private withTurn(item: MyItem, waiting: ReturnType<typeof opensAfterIn>): MyItem {
     if (!item.opensAfter) {
       return item;
     }
-    const { opensAfter: _before, ...open } = item;
-    const after = this.openedAnyway.has(item.id) ? undefined : waiting.get(item.id);
+    const { opensAfter: before, ...open } = item;
+    const turn = before.condition ? this.ruleLeft(before) : waiting.get(item.id);
+    const after = this.openedAnyway.has(item.id) ? undefined : turn;
     return (after ? { ...open, opensAfter: after } : open) as MyItem;
   }
 }

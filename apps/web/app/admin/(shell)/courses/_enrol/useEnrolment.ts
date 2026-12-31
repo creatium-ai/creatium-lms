@@ -34,13 +34,15 @@ function useSending(courseId: string, due: DueForm) {
       return;
     }
     running.current = true;
+    const dated = by.kind !== 'none';
     const isRetry = step.kind === 'finished';
     const show = (done: number) => setStep({ kind: 'running', done, total: ids.length, isRetry });
     show(0);
     const results = await enrolInRounds(
       ids,
-      (round) => enrolRoundAction(courseId, round, by.kind === 'none' ? undefined : by),
+      (round) => enrolRoundAction(courseId, round, dated ? by : undefined),
       show,
+      dated,
     );
     running.current = false;
     if (results === null) {

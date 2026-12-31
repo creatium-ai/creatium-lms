@@ -8,6 +8,7 @@ import { itemAt, placeOf } from './changes';
 import {
   calledIn,
   changedTo,
+  hasPage,
   isPackage,
   isUploadedVideo,
   needsUpload,
@@ -27,10 +28,13 @@ import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
+import { useWritingEnd } from './useWritingEnd';
 import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   draft: Draft;
+  /** The modules as they are stored. */
+  stored?: Draft;
   editor: Editor;
   packages: PackageHost;
 }
@@ -53,19 +57,24 @@ function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
 }
 
 function WritePage(props: WriteProps): JSX.Element {
-  const { draft, editor, module, itemKey } = props;
+  const { draft, stored = [], editor, packages, module, itemKey } = props;
   const item = itemAt(draft, itemKey);
+  // The saved lesson stays in the stored modules even when its draft moves or gets a new page.
+  const saved = item?.id ? itemAt(stored, item.id) : undefined;
   const packing = usePacking(props);
-  const stop = () => editor.stopWriting(itemKey, module.key);
+  const done = useWritingEnd({ draft, stored, editor, packages, module, itemKey });
   return (
     <Writer
       title={item?.title ?? ''}
       pageId={item ? pageOf(item.content) : null}
+      savedPageId={saved && pageOf(saved.content)}
       isCopy={item?.libraryItemId !== undefined}
+      isInCourse={hasPage(itemAt(stored, itemKey), item)}
+      savesCourse={packages.isDraft}
       packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
-      onClose={stop}
-      onLeave={stop}
+      onClose={done}
+      onLeave={() => editor.stopWriting(itemKey, module.key, item?.title)}
     />
   );
 }
@@ -161,17 +170,18 @@ function AboutItem(props: ItemProps): JSX.Element {
 }
 
 function AboutModule(props: ModuleProps): JSX.Element {
-  const { draft, editor, packages, module } = props;
+  const { draft, stored, editor, packages, module } = props;
   const { asking, close, back } = editor;
   switch (asking?.kind) {
     case 'write':
-      return <WritePage {...{ draft, editor, module, packages }} itemKey={asking.key} />;
+      return <WritePage {...{ draft, stored, editor, module, packages }} itemKey={asking.key} />;
     case 'add':
       return (
         <AddDialog
           {...{ draft, module, packages }}
           start={asking.as}
           onSave={editor.addItem}
+          onRename={editor.renameItem}
           onInto={editor.addInto}
           onUploaded={editor.uploaded}
           onWrite={() => editor.write(module.key)}

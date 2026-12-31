@@ -10,7 +10,10 @@ import { Action, Member } from './styles';
 import { useChange } from './useChange';
 import { useNextFocus } from './useNextFocus';
 
-const Members = styled(L.SideBlock)({ gap: 0 });
+/** Of the list of people who have the title. */
+export const PEOPLE_ID = 'people-with-title';
+
+const Members = styled(L.SideBlock)({ gap: 0, scrollMarginTop: 90 });
 const PeopleHead = styled(L.BlockHead)({ minHeight: 44 });
 
 function useMembers(initial: JobDetail) {
@@ -39,7 +42,7 @@ export function JobPeople({ initial }: { initial: JobDetail }) {
   };
   return (
     <L.Side>
-      <Members ref={list}>
+      <Members ref={list} id={PEOPLE_ID} tabIndex={-1}>
         <PeopleHead>
           <L.SideTitle>{peopleText(peopleCount)}</L.SideTitle>
           {job.manual && (

@@ -198,11 +198,11 @@ export const CONTENT_ORIGIN = 'https://pkg.content.example.org';
 // Twelve hours after the launch, by the server's clock.
 const EXPIRES = '2026-12-01T21:00:00.000Z';
 
-export function scormAnswer(): LaunchResponse {
+export function scormAnswer(mayRecord = false): LaunchResponse {
   const playerUrl = `${CONTENT_ORIGIN}/s/launch/`;
   return launchAnswer({
     content: { kind: 'scorm' },
-    scorm: { scormVersion: '1.2', playerUrl, expiresAt: EXPIRES },
+    scorm: { scormVersion: '1.2', playerUrl, mayRecord, expiresAt: EXPIRES },
   });
 }
 

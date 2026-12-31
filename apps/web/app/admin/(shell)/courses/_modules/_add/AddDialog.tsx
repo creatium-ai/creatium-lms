@@ -38,6 +38,8 @@ export interface AddDialogProps {
   /** The step it opens at, where the page asked already what is added. */
   start?: Choice;
   onSave: (item: DraftItem, module: DraftModule) => void;
+  /** What was uploaded here got a name. */
+  onRename: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
@@ -96,7 +98,7 @@ function Step(props: BodyProps): JSX.Element | null {
     <S.WithPreview>
       <LessonFields
         {...{ form, into }}
-        upload={<UploadStep {...uploading} video={video} />}
+        upload={<UploadStep {...props} {...uploading} />}
         isSending={video.state.stage.kind !== 'choosing'}
       />
       {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}

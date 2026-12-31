@@ -18,7 +18,7 @@ import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
-import { useLessonFrame, type LessonFrameProps } from './look';
+import { useLessonFrame, useLessonParts, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -88,12 +88,13 @@ interface PageProps {
 
 /** The player with its title and what it came to, and how far it is beside them. */
 function Page({ course, due, objectives, children, survey }: PageProps): JSX.Element {
+  const parts = useLessonParts();
   return (
     <Split>
-      <Column>
-        <BackLink />
+      <Column className={parts.column}>
+        <BackLink lesson={course.course} />
         {children}
-        <TitleRow>
+        <TitleRow className={parts.titleRow}>
           <Title>
             <h1>{course.course.title}</h1>
             <p>

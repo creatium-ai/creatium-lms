@@ -92,6 +92,18 @@ export async function publishElsewhere(
   expect(response.ok(), 'mock API published it').toBe(true);
 }
 
+/** Someone else takes a course back to a draft. */
+export async function unpublishElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${id}/unpublish`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(response.ok(), 'mock API unpublished it').toBe(true);
+}
+
 /** Someone else gives a person another due date in a course, or takes it away. */
 export async function redateElsewhere(
   request: APIRequestContext,
@@ -103,6 +115,19 @@ export async function redateElsewhere(
     data: { due },
   });
   expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else sets the day a person's access to a course ends, where none was set. */
+export async function endAccessElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, person, endsAt }: { course: string; person: string; endsAt: string },
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/courses/${course}/enrolments/${person}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { endsAt, endsAtWas: null },
+  });
+  expect(response.ok(), 'mock API saved the end').toBe(true);
 }
 
 /** Someone else marks a course as completed for a person, whatever is there. */

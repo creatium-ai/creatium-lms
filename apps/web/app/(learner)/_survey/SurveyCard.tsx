@@ -22,7 +22,7 @@ function Questions({ survey }: { survey: Survey }): JSX.Element | null {
     return null;
   }
   return (
-    <S.Root aria-labelledby={titleId}>
+    <S.Root aria-labelledby={titleId} data-survey>
       <S.Title id={titleId}>{C.title}</S.Title>
       {asked.questions.map((question) => (
         <QuestionField

@@ -43,9 +43,10 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
   const { values, picture, reading, draft, failed, go, isLive } = props;
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
+  const statusInAlert = isLive && failed !== null;
   return (
     <>
-      <SaveAlert failed={failed} />
+      <SaveAlert failed={failed} published={statusInAlert} />
       <CoverAnswer answer={reading.answer} />
       {reason && !isLive ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
@@ -54,7 +55,7 @@ export function PreviewStep(props: PreviewStepProps): JSX.Element {
         objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}
         cover={{ thumbnailUrl: addressOf(picture), coverPhoto: values.coverPhoto }}
-        status={STATE_COPY[isLive ? 'published' : 'ready'].label}
+        status={statusInAlert ? null : STATE_COPY[isLive ? 'published' : 'ready'].label}
         modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(draft)}
         editContent={
           <EditButton type="button" onClick={() => go('content')}>

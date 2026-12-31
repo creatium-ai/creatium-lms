@@ -15,7 +15,7 @@ On the page of a course, and in the last step of a draft that is saved, choose *
 
 - In a course that goes in order, **Skip to** leads to the next lesson before its turn, and **Open it anyway** opens it. Learners have neither.
 - Coaches, roleplays and outside tools don't open in the preview, because they keep records of their own.
-- SCORM and cmi5 packages don't play in the preview yet.
+- A SCORM or cmi5 package starts new each time. It is done in the preview once you close it. One that opens in a tab of its own is done once you opened it.
 
 ## What can go in a module
 

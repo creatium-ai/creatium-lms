@@ -56,6 +56,11 @@ export const Row = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
 }));
 
+/** Left out on a phone, where the label says enough. A screen reader still has it. */
+export const Hint = styled('span')(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
 export const Said = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,

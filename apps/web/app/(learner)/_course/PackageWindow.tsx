@@ -4,7 +4,14 @@ import { Button } from '@open-lms/maker-ui';
 import { useCallback, useState, type JSX } from 'react';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import type { PackageOpening } from '../_player/package-launch';
-import { NOT_DONE_YET, WAITS_FOR_TOOL, type CoverNote } from './package-copy';
+import { useCalls } from './calls';
+import {
+  COME_BACK,
+  COMES_WITH_YOU,
+  NOT_DONE_YET,
+  WAITS_FOR_TOOL,
+  type CoverNote,
+} from './package-copy';
 import { Actions, Lines, Panel, PanelTitle } from './CourseView.styles';
 import { Focused } from './Focused';
 import { OpenLink } from './Package.styles';
@@ -70,15 +77,13 @@ function NotOpenedYet({ opening, onOpen }: OpenerProps): JSX.Element {
     <>
       <PanelTitle>{say('This course opens in a new tab')}</PanelTitle>
       <Lines>
-        <p>Keep this page open and come back to it when you are done. It shows how far you are.</p>
+        <p>{say(COME_BACK)}</p>
       </Lines>
       {/* It works once, so it goes; after the press has been followed. */}
       <Opener opening={opening} onOpen={onOpen} />
     </>
   );
 }
-
-const COMES_WITH_YOU = 'Your progress here is brought up to date when you come back to this page.';
 
 /** What is known while it is open. An attempt that moved on is no longer one that just waits. */
 function useStanding({ course, state, attempt }: Playable): string {
@@ -116,20 +121,28 @@ function Opened({ standing, onAgain }: OpenedProps): JSX.Element {
 /** Launched content that must not run in a frame, or that a site of its own holds. */
 export function PackageWindow({ opening, course, live }: OpenPackageProps): JSX.Element {
   const [opened, setOpened] = useState(false);
-  const { stop, begin } = course;
+  const { stop, begin, again } = course;
+  const { closed } = useCalls();
   const close = useCallback(async (note: CoverNote) => stop(note), [stop]);
   useWatch({ opening, live, course, close });
   // For as long as this shows, as the browser reads it only once it has begun to follow the form.
   useNamedOrigin(opening.form !== null);
   const { attempt } = live.course;
   const standing = useStanding(live.course);
+  const open = (): void => {
+    setOpened(true);
+    if (closed) {
+      closed(live.course.course);
+      again.settle();
+    }
+  };
   return (
     <Focused key={String(opened)}>
       <Panel>
         {opened ? (
           <Opened standing={standing} onAgain={begin} />
         ) : (
-          <NotOpenedYet opening={opening} onOpen={() => setOpened(true)} />
+          <NotOpenedYet opening={opening} onOpen={open} />
         )}
         {attempt === null ? null : <ProgressBar value={shareOf(live.course)} target={null} />}
       </Panel>
