@@ -12,6 +12,8 @@ interface Running {
   stopMovingIn?: () => Promise<void>;
   stopMail: () => Promise<void>;
   stopNotifications?: () => Promise<void> | undefined;
+  /** Every other job that looks for work now and then. */
+  stopSweeps?: () => Promise<void>;
   mailer: Mailer;
 }
 
@@ -24,7 +26,13 @@ export async function stopApi(what: Running): Promise<void> {
   http.startDraining();
   what.stopSync?.();
   const answered = new Promise((resolve) => http.server.close(resolve));
-  await Promise.allSettled([answered, stopMail(), stopMovingIn?.(), what.stopNotifications?.()]);
+  await Promise.allSettled([
+    answered,
+    stopMail(),
+    stopMovingIn?.(),
+    what.stopNotifications?.(),
+    what.stopSweeps?.(),
+  ]);
   await running.ended();
   closeMailer(mailer);
 }
