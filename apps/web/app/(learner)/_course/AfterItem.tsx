@@ -4,8 +4,8 @@ import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/make
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
-import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { LocalDate } from '../_courses/LocalDate';
+import { CourseCertificate } from './AfterCourse';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
@@ -109,12 +109,11 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
 /** What the item came to, and where to go once there is no next one to open. */
 export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   const { item, next } = place;
-  const { earns } = useCalls();
   const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <CompletionNotice outline={outline} place={place} />
-      {earns && isCourseDone(outline) ? <EarnedCertificate courseId={outline.courseId} /> : null}
+      <CourseCertificate outline={outline} />
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

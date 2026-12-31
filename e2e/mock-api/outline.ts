@@ -77,6 +77,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     objectives: objectivesOf(found.course),
     ...coverOf(found.course),
     state,
+    renewing: found.renewing,
     completedAt: found.completedAt,
     completedByHand: found.completedByHand,
     completedDay: found.completedDay,

@@ -4,7 +4,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseAward } from '../../_certificates/CourseAward';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
@@ -45,9 +45,9 @@ function Progress({ course }: Props): JSX.Element {
               stays completed.
             </p>
           )}
-          <EarnedCertificate courseId={course.id} />
         </>
       )}
+      <CourseAward course={course} />
     </div>
   );
 }

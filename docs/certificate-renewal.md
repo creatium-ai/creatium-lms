@@ -1,7 +1,8 @@
 # Renewing a certificate
 
 A course can give a certificate that expires. The person who holds it can take the course again to
-get a new one. This is in the API only for now: no page has a button for it yet.
+get a new one: from 60 days before its last day, the page of the finished course has a **Renew**
+button beside the certificate.
 
 `POST /me/courses/:courseId/certificate/renewal` begins it, for whoever asks and nobody else.
 

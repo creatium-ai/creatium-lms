@@ -1,0 +1,79 @@
+import { LEARNER_THEMES } from '@open-lms/contracts';
+import { expect, test } from '../../../fixtures/learner';
+import { expectNoA11yViolations, untilStill } from '../../../helpers/a11y';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
+import { change } from '../../../helpers/learning';
+import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
+import { LearnerModulesPage } from '../../../pages/learner-modules-page';
+
+const COURSE = MODULE_COURSES.onSite;
+const LINE = 'Renewing your certificate';
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
+
+const dayIn = (days: number): string =>
+  new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.now() + days * 86_400_000));
+
+for (const theme of LEARNER_THEMES) {
+  test(`a certificate near its end is renewed by taking the course again: ${theme}`, async ({
+    page,
+    context,
+    request,
+    signInAs,
+  }) => {
+    await pickTheme(request, await signInAs('admin'), theme);
+    const token = await signInAs('modules-path-learner');
+    await change(request, token, { action: 'certificate-ends', courseId: COURSE, count: 20 });
+    const learner = new LearnerModulesPage(page);
+    const looksRight = async () => {
+      for (const size of [PHONE, DESKTOP]) {
+        await page.setViewportSize(size);
+        await untilStill(page);
+        await expectNoHorizontalOverflow(page);
+        await expectNoA11yViolations(page);
+      }
+    };
+
+    await test.step('the finished course says when it expires, and asks once', async () => {
+      await learner.openCourse(COURSE);
+      await expect(learner.main).toContainText(`Expires on ${dayIn(20)}`);
+      await looksRight();
+      await learner.button('Renew').click();
+      const question = page.getByRole('alertdialog', { name: 'Renew your certificate?' });
+      await expect(question).toContainText(`stays valid until ${dayIn(20)}`);
+      await looksRight();
+      await question.getByRole('button', { name: 'Renew' }).click();
+    });
+
+    await test.step('the course is to do again, with the certificate still there', async () => {
+      await expect(learner.main.getByText(LINE)).toBeVisible();
+      await expect(learner.button('Renew')).toHaveCount(0);
+      await expect(learner.button('Certificate')).toBeVisible();
+      await looksRight();
+    });
+
+    await test.step('finishing it gives the new certificate', async () => {
+      for (const place of [1, 2]) {
+        await learner.open(`/courses/${COURSE}/items/${itemId('onSite', place)}`);
+        const [tab] = await Promise.all([
+          context.waitForEvent('page'),
+          learner.button(/^Open the page/).click(),
+        ]);
+        await tab.close();
+        await expect(
+          learner.main.getByRole('status').filter({ hasText: /ompleted/ }),
+        ).toBeVisible();
+      }
+      await learner.openCourse(COURSE);
+      await expect(learner.main.getByText(LINE)).toHaveCount(0);
+      await expect(learner.main).toContainText(`Expires on ${dayIn(385)}`);
+      await expect(learner.button('Renew')).toHaveCount(0);
+    });
+  });
+}

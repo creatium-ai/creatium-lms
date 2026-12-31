@@ -39,6 +39,12 @@ describe('the courses on a person\u2019s page', () => {
   });
 });
 
+it('says that a finished course is taken again for a new certificate', () => {
+  const again: PersonCourseRow = { ...HALF, state: 'completed', share: 1, renewing: true };
+  renderInTheme(<CoursesSection view={{ kind: 'given', courses: [again], more: false }} />);
+  expect(card().getByRole('listitem').textContent).toBe('SafetyCompleted · Renewing100%');
+});
+
 it('says 100% only of a finished course', () => {
   const almost: PersonCourseRow = { ...HALF, share: 1 };
   renderInTheme(<CoursesSection view={{ kind: 'given', courses: [almost], more: false }} />);

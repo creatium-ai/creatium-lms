@@ -4,7 +4,7 @@ import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import { nextItemOf, progressOf, type Course } from '../../_learning/model';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseAward } from '../../_certificates/CourseAward';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
@@ -58,15 +58,17 @@ function Progress({ course }: { course: Course }): JSX.Element | null {
 
 /** Completed is completed: what was added since then is there to open, not to catch up on. */
 function Finished({ course }: { course: Course }): JSX.Element | null {
-  if (course.finishedOn === null) {
-    return null;
+  const { finishedOn, renewing } = course;
+  const certificate = <CourseAward course={course} />;
+  if (finishedOn === null) {
+    return renewing ? <div className={styles.finished}>{certificate}</div> : null;
   }
   const { done, total } = progressOf(course);
   const added = course.marked ? 0 : total - done;
   return (
     <div className={styles.finished}>
       <p>
-        Completed <LocalDate iso={course.finishedOn} />
+        Completed <LocalDate iso={finishedOn} />
       </p>
       {added === 0 ? null : (
         <p>
@@ -74,7 +76,7 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
           stays completed.
         </p>
       )}
-      <EarnedCertificate courseId={course.id} />
+      {certificate}
     </div>
   );
 }

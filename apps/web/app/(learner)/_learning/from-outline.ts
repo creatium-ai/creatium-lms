@@ -86,11 +86,14 @@ export function toCourse(
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: places.coverOf({ ...outline, id: courseId }),
-    due: outline.ended ? null : (due?.at ?? dueAt),
+    due: outline.ended || outline.renewing ? null : (due?.at ?? dueAt),
     access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedOn(outline),
+    // While the certificate is renewed the first completion stays, and the lessons are to do.
+    ...(outline.renewing
+      ? { finishedOn: null, renewing: true }
+      : { finishedOn: completedOn(outline) }),
     marked: outline.completedByHand,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.

@@ -1,0 +1,139 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../test/render';
+import { leaveFor } from '../../../_lms/leave';
+import { EarnedCertificate } from '../EarnedCertificate';
+import { isRenewable, whyNot } from '../renewal';
+
+vi.mock('../../../_lms/leave', () => ({ leaveFor: vi.fn() }));
+
+const courseId = 'aaaabbbb-7faf-4904-8308-e9f1445c5315';
+const RENEWAL = `/learner-api/me/courses/${courseId}/certificate/renewal`;
+const award = {
+  certificateId: '180235fc-0193-4916-b8d9-9e99f4720ee7',
+  company: 'Northwind',
+  recipient: 'Amelia Rose',
+  course: 'Listening and feedback',
+  completedOn: '2026-03-28',
+  expiresOn: '2027-03-28',
+  status: 'valid',
+};
+const begun = {
+  startedAt: '2027-03-01T09:00:00.000Z',
+  certificateId: award.certificateId,
+  expiresOn: award.expiresOn,
+};
+const refusal = (code: string, paths?: string[], status = 409) =>
+  Response.json({ error: { code, requestId: null, paths } }, { status });
+const post = vi.fn<() => Promise<Response>>();
+let held: object;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2027-03-01T12:00:00Z'), toFake: ['Date'] });
+  held = award;
+  post.mockReset();
+  vi.mocked(leaveFor).mockReset();
+  vi.stubGlobal('fetch', async (url: string) => (url === RENEWAL ? post() : Response.json(held)));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const show = (props: { renewing?: boolean; opens?: boolean } = { opens: true }) =>
+  renderInTheme(<EarnedCertificate courseId={courseId} {...props} />);
+const button = (name: string) => screen.queryByRole('button', { name });
+
+async function ask() {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Renew' }));
+  const question = await screen.findByRole('alertdialog', { name: 'Renew your certificate?' });
+  return { question, yes: within(question).getByRole('button', { name: 'Renew' }) };
+}
+
+describe('when a certificate can be renewed', () => {
+  it.each([
+    ['2027-03-28', '2027-01-26T23:59:59Z', false],
+    ['2027-03-28', '2027-01-27T00:00:00Z', true],
+    ['2027-03-28', '2028-01-01T00:00:00Z', true],
+    [null, '2027-03-01T00:00:00Z', false],
+  ])('one that expires on %s, at %s: %s', (expiresOn, now, can) => {
+    expect(isRenewable(expiresOn, new Date(now))).toBe(can);
+  });
+
+  it('says when it expires, and offers nothing while that is far away', async () => {
+    held = { ...award, expiresOn: '2027-09-28' };
+    show();
+    expect(await screen.findByText('Expires', { exact: false })).toBeTruthy();
+    expect(screen.getByText('Sep 28, 2027')).toBeTruthy();
+    expect(button('Renew')).toBeNull();
+  });
+
+  it('offers nothing where the lessons do not open', async () => {
+    show({ opens: false });
+    await screen.findByRole('button', { name: 'Certificate' });
+    expect(button('Renew')).toBeNull();
+  });
+
+  it('is offered for one that has expired, without a word of how long it is valid', async () => {
+    held = { ...award, status: 'expired', expiresOn: '2027-02-01' };
+    const { question } = await ask();
+    expect(screen.getByText('Expired', { exact: false })).toBeTruthy();
+    expect(question.textContent).toContain('The lessons start again.');
+    expect(question.textContent).not.toContain('stays valid');
+  });
+});
+
+describe('renewing', () => {
+  it('asks first, then begins once and reads the course again, also for a double click', async () => {
+    post.mockImplementation(async () => Response.json(begun));
+    const { question, yes } = await ask();
+    expect(question.textContent).toContain('stays valid until Mar 28, 2027');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith(`/courses/${courseId}`));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(leaveFor).toHaveBeenCalledTimes(1);
+  });
+
+  it('is no error when another tab began it', async () => {
+    post.mockResolvedValueOnce(refusal('conflict', ['renewal.running']));
+    fireEvent.click((await ask()).yes);
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says why it cannot be, and can be asked again', async () => {
+    post
+      .mockResolvedValueOnce(refusal('conflict', ['renewal.certificates_off']))
+      .mockResolvedValueOnce(Response.json(begun));
+    const { yes } = await ask();
+    fireEvent.click(yes);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/does not give certificates/);
+    expect(leaveFor).not.toHaveBeenCalled();
+    fireEvent.click(yes);
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['access_ended', 'Your access to this course has ended.'],
+    ['course_not_published', 'This course is not open right now.'],
+    ['offline', 'Could not start the renewal. Try again.'],
+  ])('has words for %s', (code, words) => {
+    expect(whyNot({ code, status: 409, requestId: null })).toBe(words);
+  });
+
+  it('keeps the certificate in reach, and takes the new one once it is finished', async () => {
+    const view = show({ renewing: true, opens: true });
+    expect(screen.getByText('Renewing your certificate')).toBeTruthy();
+    await screen.findByText('Mar 28, 2027');
+    expect(button('Certificate')).toBeTruthy();
+    expect(button('Renew')).toBeNull();
+    held = { ...award, completedOn: '2027-03-01', expiresOn: '2028-03-28' };
+    view.rerender(<EarnedCertificate courseId={courseId} opens />);
+    expect(await screen.findByText('Mar 28, 2028')).toBeTruthy();
+    expect(screen.queryByText('Renewing your certificate')).toBeNull();
+  });
+});

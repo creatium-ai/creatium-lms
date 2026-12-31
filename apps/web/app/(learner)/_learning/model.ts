@@ -44,6 +44,8 @@ export interface Course {
   overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;
+  /** It is taken again for a new certificate, so it is to do. */
+  renewing?: true;
   /** Somebody marked it as completed: what is not done was there before, and not added later. */
   marked?: boolean;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */

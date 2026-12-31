@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
 import { seedEnrolment, stored } from '../../__tests__/course-seeds.js';
+import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import {
   awardsOf,
@@ -13,7 +14,8 @@ import {
   roundOf,
 } from '../../__tests__/renewal-seeds.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { enrolments } from '../../schema.js';
+import { recordLtiScore, type ScoreRecord } from '../../lti/scores.js';
+import { enrolments, ltiResults } from '../../schema.js';
 import { launchItem } from '../items/launch.js';
 import { launchCourse } from '../launch.js';
 import { confirmCompletion } from '../progress.js';
@@ -153,5 +155,37 @@ describe.skipIf(!url)('a renewal and something of the same moment', { timeout: 1
     });
     expect(await renewed).toMatchObject({ status: 'started' });
     expect(await stored.attemptsOf(db, who.id)).toHaveLength(1);
+  });
+
+  /** A course that is one outside tool, finished by its score. */
+  async function scoredByTool() {
+    const learner = await seedLtiLearner(db, org);
+    const who = { ...learner, id: learner.enrolmentId };
+    await giveCertificates(db, who);
+    const { lineItemId, subject } = await startedLaunch(db, learner);
+    const send = (scoreGiven: number) => {
+      const score: ScoreRecord = {
+        ...{ lineItemId, subject, scoreGiven, scoreMaximum: 10, comment: null, completed: true },
+        ...{ timestamp: new Date().toISOString(), activityProgress: 'Completed' },
+        gradingProgress: 'FullyGraded',
+      };
+      return recordLtiScore(db, { toolId: learner.toolId, organisationId: org }, score);
+    };
+    expect(await send(7)).toBe('recorded');
+    await expiresIn(db, who, 5);
+    return { who, send };
+  }
+
+  it('ignores the score of a tool that waited while the renewal began', async () => {
+    const { who, send } = await scoredByTool();
+    let sent: Promise<string> | undefined;
+    await db.transaction(async (tx) => {
+      expect(await renew(tx as unknown as TestDb, who)).toMatchObject({ status: 'started' });
+      sent = send(2);
+      await untilWaiting(1);
+    });
+    expect(await sent).toBe('stale');
+    const kept = await db.select().from(ltiResults).where(eq(ltiResults.userId, who.userId));
+    expect(kept.map(({ scoreGiven }) => scoreGiven)).toEqual([7]);
   });
 });
