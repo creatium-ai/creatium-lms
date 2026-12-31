@@ -68,6 +68,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('one course', () => {
+  it('only shows the optional certificate control in Details', () => {
+    show({ certificates: <button type="button">Issue certificates</button> });
+    expect(button('Issue certificates')).toBeNull();
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeTruthy();
+  });
+
+  it('hides certificate settings from an audit reader without course management access', () => {
+    show({
+      abilities: abilitiesOf(['audit.read']),
+      certificates: <button type="button">Issue certificates</button>,
+    });
+    openTab(/^Details/);
+    expect(button('Issue certificates')).toBeNull();
+  });
+
   it('confirms a live save when the new course is already published', () => {
     show({ mark: 'added', view: { kind: 'course', course: aCourse({ published: true }) } });
     expect(screen.getByText('Changes saved. Learners can see them now.')).toBeTruthy();
