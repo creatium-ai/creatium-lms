@@ -52,6 +52,7 @@ describe('the Settings address', () => {
       'company',
       [
         ['Name', '/admin/settings/general'],
+        ['Fields for people', '/admin/settings/people-fields'],
         ['Email', '/admin/settings/email'],
         ['Notifications', '/admin/settings/notifications'],
         ['Audit log', '/admin/settings/audit-log'],
