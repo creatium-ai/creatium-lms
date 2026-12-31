@@ -48,8 +48,8 @@ const usableName = sql<string>`public.course_certificate_name(${users.displayNam
  * A name saved in the same moment as the completion can miss the award it belongs to: neither
  * transaction sees the other. The award then waits here until its owner asks for it.
  */
-async function releaseWaiting(db: Database, who: Learner): Promise<boolean> {
-  const released = await db
+async function releaseWaiting(db: Database, who: Learner): Promise<void> {
+  await db
     .update(awards)
     .set({ recipient: usableName, issuedAt: sql`now()` })
     .from(enrolments)
@@ -66,9 +66,7 @@ async function releaseWaiting(db: Database, who: Learner): Promise<boolean> {
         isNull(awards.withdrawnAt),
         isNotNull(usableName),
       ),
-    )
-    .returning({ id: awards.id });
-  return released.length > 0;
+    );
 }
 
 /**
@@ -78,5 +76,10 @@ async function releaseWaiting(db: Database, who: Learner): Promise<boolean> {
  */
 export async function ownCompletedCertificate(db: Database, who: Request) {
   const found = await issued(db, who);
-  return found ?? ((await releaseWaiting(db, who)) ? issued(db, who) : null);
+  if (found) {
+    return found;
+  }
+  await releaseWaiting(db, who);
+  // Also when nothing was released here: another request may just have done it.
+  return issued(db, who);
 }

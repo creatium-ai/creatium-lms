@@ -37,7 +37,8 @@ export interface CertificateView {
 // The dialog and its print copy use the same opaque paper, including in Room.
 const paper = createMakerTheme();
 
-function Award({ award, brand }: CertificateView) {
+export function AwardPaper({ award, brand }: CertificateView) {
+  // A light brand color is darkened until the name reads on the white paper.
   const color = parseHex(brand?.primary ?? '');
   const primary = color ? readable(color, paper.maker.surface.actionSecondary) : undefined;
   return (
@@ -63,7 +64,7 @@ export function Certificate(props: CertificateView): JSX.Element {
   const valid = status === 'valid';
   return (
     <Page>
-      <Award {...props} />
+      <AwardPaper {...props} />
       <div className={styles.actions}>
         <Footer>
           <div data-expired={!valid || undefined}>
@@ -92,7 +93,7 @@ export function CertificateButton(props: CertificateView) {
       {open && props.award.status === 'valid'
         ? createPortal(
             <div className={styles.printOnly} aria-hidden="true">
-              <Award {...props} />
+              <AwardPaper {...props} />
             </div>,
             document.body,
           )

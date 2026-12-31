@@ -32,6 +32,16 @@ export const isSingle = (outline: MyOutline): boolean => itemsOf(outline).length
 export const isMarkedSingle = (outline: MyOutline): boolean =>
   outline.state === 'completed' && outline.completedByHand === true && isSingle(outline);
 
+/** Every item too, also one that was added after the course was completed. */
+export const allDone = (outline: MyOutline): boolean => {
+  const items = itemsOf(outline);
+  return outline.state === 'completed' && doneIn(items) === items.length;
+};
+
+/** Nothing is left to do in the course, so a lesson can say so of the whole course. */
+export const isCourseDone = (outline: MyOutline): boolean =>
+  isMarkedSingle(outline) || allDone(outline);
+
 /** Null once the item is not in the course any more. */
 export function placeOf(outline: MyOutline, itemId: string): Place | null {
   const all = itemsOf(outline);

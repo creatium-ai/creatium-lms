@@ -6,9 +6,9 @@ import { localFonts } from './face.js';
 // A completion is kept as a day. Where clocks are ahead of UTC, that day starts up to 14 hours early.
 const AHEAD_OF_UTC_MS = 14 * 60 * 60 * 1000;
 
-const EMAIL = /[^\s@]@[^\s@]/;
+const EMAIL = /[^\s@]@[^\s@]+\.[^\s@]/;
 
-/** "Safety @ Work" is a title. An email address is not. */
+/** "Safety@Work" is a title. An email address is not. */
 function printable(label: string): boolean {
   return Title.safeParse(label).success && !EMAIL.test(label.normalize('NFKC'));
 }
@@ -20,6 +20,19 @@ function eligible(record: CertificateRecord, now: Date): boolean {
     printable(record.company) &&
     printable(record.course)
   );
+}
+
+function page({ award }: CertificateRecord): PDFKit.PDFDocument {
+  return new PDFDocument({
+    size: 'A4',
+    layout: 'landscape',
+    tagged: true,
+    displayTitle: true,
+    lang: 'en',
+    margin: 0,
+    // A fixed day, so the same certificate is the same file each time.
+    info: { Title: 'Certificate of completion', CreationDate: new Date(award.completedAt) },
+  });
 }
 
 /** Renders entirely in Node from an authorised record, without fetching a logo or font. */
@@ -37,15 +50,7 @@ export async function certificatePdf(
   }
   const fonts = await localFonts(details);
   return new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({
-      size: 'A4',
-      layout: 'landscape',
-      tagged: true,
-      displayTitle: true,
-      lang: 'en',
-      margin: 0,
-      info: { Title: 'Certificate of completion' },
-    });
+    const doc = page(record);
     const buffers: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => buffers.push(chunk));
     doc.once('error', reject);

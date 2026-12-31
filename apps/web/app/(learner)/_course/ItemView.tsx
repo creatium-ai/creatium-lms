@@ -10,12 +10,14 @@ import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
 import { AfterItem, Steps } from './AfterItem';
+import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { useCalls } from './calls';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
 import { Under, useLessonFrame, useLessonParts } from './look';
 import {
+  isCourseDone,
   isMarkedSingle,
   isSingle,
   itemsOf,
@@ -100,6 +102,16 @@ interface OpenItemProps extends StageProps {
 const canRetry = (outline: MyOutline, item: MyItem): boolean =>
   canTryAgain(outline) && !item.opensAfter;
 
+/** A frame shows the player alone, without what comes after the lesson. */
+function FramedCertificate({ outline }: { outline: MyOutline }): JSX.Element | null {
+  const { earns } = useCalls();
+  return earns && isCourseDone(outline) ? (
+    <Under>
+      <EarnedCertificate courseId={outline.courseId} />
+    </Under>
+  ) : null;
+}
+
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
@@ -113,6 +125,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       <AddedLater outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       {noteOn ? <Under>{noteOn(place)}</Under> : null}
+      {Frame ? <FramedCertificate outline={outline} /> : null}
       <LessonStage live={live} place={place} paths={paths} />
     </>
   );

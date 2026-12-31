@@ -203,6 +203,29 @@ describe('issuing certificates on completion', () => {
     expect((await records()).filter((a) => !a.withdrawnAt)).toEqual([before]);
   });
 
+  it('gives none when an admin edits a completion from before certificates', async () => {
+    const actor = {
+      id: await seedPerson(t.db, who.organisationId),
+      organisationId: who.organisationId,
+      requestId: 'sample',
+    };
+    const mark = (on: string) => markComplete(t.db, actor, { ...who, day: on, reason: 'Class' });
+    const own = await confirmTwice();
+    // The state an admin's mark leaves on a course the person also finished alone.
+    await t.db
+      .update(enrolments)
+      .set({ completedAt: at, completedDay: day, completedReason: 'Class' })
+      .where(eq(enrolments.id, who.id));
+    await enable(12);
+    expect(await mark('2024-01-30')).toMatchObject({ status: 'marked', changed: true });
+    expect(await records()).toEqual([]);
+    expect(await takeBackMark(t.db, actor, who)).toMatchObject({
+      status: 'taken_back',
+      enrolment: { completedAt: own },
+    });
+    expect(await records()).toEqual([]);
+  });
+
   it('keeps the award of an invited person until they join', async () => {
     const setStatus = (status: 'invited' | 'active') =>
       t.db.update(users).set({ status }).where(eq(users.id, who.userId));

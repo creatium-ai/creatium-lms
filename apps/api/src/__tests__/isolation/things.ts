@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
@@ -174,17 +174,6 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
     sealedWith: 'k1',
   });
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
-  // Their certificate is for a finished course.
-  await db
-    .update(schema.enrolments)
-    .set({ completedAt: schema.courseCertificates.completedAt })
-    .from(schema.courseCertificates)
-    .where(
-      and(
-        eq(schema.courseCertificates.id, things.certificate),
-        eq(schema.courseCertificates.enrolmentId, schema.enrolments.id),
-      ),
-    );
   await db
     .insert(schema.enrolments)
     .values({ organisationId, userId: lead, courseId: dividedCourse });

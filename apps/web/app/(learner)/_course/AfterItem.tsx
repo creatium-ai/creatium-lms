@@ -9,7 +9,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { doneIn, isMarkedSingle, itemsOf, type Place } from './outline-model';
+import { allDone, doneIn, isCourseDone, itemsOf, type Place } from './outline-model';
 import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
@@ -17,15 +17,10 @@ interface AfterItemProps {
   place: Place;
 }
 
-const allDone = (outline: MyOutline): boolean => {
-  const items = itemsOf(outline);
-  return outline.state === 'completed' && doneIn(items) === items.length;
-};
-
 /** Announced when it appears, without moving focus: the learner may still be watching. */
 function CompletionNotice({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
-  const isCourse = isMarkedSingle(outline) || allDone(outline);
+  const isCourse = isCourseDone(outline);
   const completedAt = isCourse ? completedOn(outline) : (attempt?.completedAt ?? null);
   return (
     <div role="status">
@@ -119,7 +114,7 @@ export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   return (
     <Outcome>
       <CompletionNotice outline={outline} place={place} />
-      {earns && allDone(outline) ? <EarnedCertificate courseId={outline.courseId} /> : null}
+      {earns && isCourseDone(outline) ? <EarnedCertificate courseId={outline.courseId} /> : null}
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

@@ -55,6 +55,13 @@ BEGIN
       AND OLD.completed_day IS NOT DISTINCT FROM NEW.completed_day THEN
       RETURN NULL;
     END IF;
+    -- A mark on a completion without a certificate, such as one from before they began, gives none.
+    IF OLD.completed_at IS NOT NULL AND coalesce(OLD.completed_day, NEW.completed_day) IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM public.course_certificates
+        WHERE enrolment_id = OLD.id AND organisation_id = OLD.organisation_id
+          AND completed_at = OLD.completed_at AND withdrawn_at IS NULL) THEN
+      RETURN NULL;
+    END IF;
     -- Correcting or undoing a manual mark is not an early renewal.
     IF OLD.completed_day IS NOT NULL THEN
       UPDATE public.course_certificates SET withdrawn_at = now(), shared = false

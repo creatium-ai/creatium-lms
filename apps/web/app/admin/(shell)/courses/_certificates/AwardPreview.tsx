@@ -2,7 +2,8 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState } from 'react';
-import { CertificateFace, type CertificateBrand } from '../../../../_certificates/CertificateFace';
+import { AwardPaper } from '../../../../(learner)/_certificates/Certificate';
+import type { CertificateBrand } from '../../../../_certificates/CertificateFace';
 
 export interface PreviewDetails {
   course: string;
@@ -29,7 +30,7 @@ export function AwardPreview({ details, term }: { details: PreviewDetails; term:
         description="Sample learner and dates"
         size="lg"
       >
-        <CertificateFace
+        <AwardPaper
           brand={details.brand}
           award={{
             company: details.company,

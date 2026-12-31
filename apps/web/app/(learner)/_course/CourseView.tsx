@@ -17,7 +17,7 @@ import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
-import { useLessonFrame, useLessonParts, type LessonFrameProps } from './look';
+import { Under, useLessonFrame, useLessonParts, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -135,7 +135,11 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       ) : (
         <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
       )}
-      {course.state === 'completed' ? <EarnedCertificate courseId={course.course.id} /> : null}
+      {course.state === 'completed' ? (
+        <Under>
+          <EarnedCertificate courseId={course.course.id} />
+        </Under>
+      ) : null}
     </>
   );
   return Frame === null ? (
