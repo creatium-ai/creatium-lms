@@ -3,13 +3,17 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { answered, aSurvey, STARS, WORDS } from '../../../../../../test/survey';
-import { moreTextsAction, saveFeedbackAction } from '../actions';
+import { moreTextsAction, readFeedbackAction, saveFeedbackAction } from '../actions';
 import { FEEDBACK_COPY, FIELD_ERRORS } from '../copy';
 import { FeedbackScreen } from '../FeedbackScreen';
 import type { FirstTexts } from '../load';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('../actions', () => ({ saveFeedbackAction: vi.fn(), moreTextsAction: vi.fn() }));
+vi.mock('../actions', () => ({
+  saveFeedbackAction: vi.fn(),
+  moreTextsAction: vi.fn(),
+  readFeedbackAction: vi.fn(),
+}));
 
 const OFF = aSurvey({ enabled: false, questions: [] });
 const emptySettings = { enabled: false, withNames: false, questions: [] };
@@ -30,6 +34,7 @@ const write = (number: number, value: string) =>
 beforeEach(() => {
   vi.mocked(saveFeedbackAction).mockReset().mockResolvedValue({ ok: true, survey: aSurvey() });
   vi.mocked(moreTextsAction).mockReset();
+  vi.mocked(readFeedbackAction).mockReset();
 });
 afterEach(cleanup);
 
@@ -199,5 +204,77 @@ describe('what people answered', () => {
     });
     expect(results().getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+});
+
+describe('reviewing a conflicting save', () => {
+  it('keeps the draft and replaces the saved settings only after reviewing them', async () => {
+    const source = aSurvey({ questions: [STARS], withNames: true });
+    const current = aSurvey({ questions: [WORDS], withNames: false });
+    vi.mocked(saveFeedbackAction)
+      .mockResolvedValueOnce({ ok: false, reason: 'The saved settings changed.', review: current })
+      .mockResolvedValueOnce({ ok: true, survey: aSurvey() });
+    show(source);
+    write(1, 'Was it useful?');
+    await press('Save');
+
+    expect(screen.getByDisplayValue('Was it useful?')).toBeTruthy();
+    await press('Review saved settings');
+    const review = within(screen.getByRole('alertdialog', { name: 'Review saved settings' }));
+    expect(review.getByText(WORDS.text)).toBeTruthy();
+    expect(review.getByText('Names are hidden')).toBeTruthy();
+    expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
+    await press('Cancel');
+    expect(screen.getByDisplayValue('Was it useful?')).toBeTruthy();
+
+    await press('Review saved settings');
+    await press('Replace saved settings');
+    expect(saveFeedbackAction).toHaveBeenNthCalledWith(2, 'c1', {
+      enabled: true,
+      withNames: true,
+      questions: [{ kind: 'stars', text: 'Was it useful?', options: [] }],
+      was: { enabled: true, withNames: false, questions: [WORDS] },
+    });
+  });
+
+  it('recognizes the same settings after the first successful save lost its reply', async () => {
+    const current = aSurvey({ questions: [STARS] });
+    vi.mocked(saveFeedbackAction)
+      .mockRejectedValueOnce(new Error('reply was lost'))
+      .mockResolvedValueOnce({ ok: false, reason: 'The saved settings changed.', review: current });
+    show(OFF);
+    ask();
+    await press('Save');
+    expect(screen.getByText(/may not have been saved/)).toBeTruthy();
+    await press('Save');
+
+    expect(screen.getByText('Saved settings match your edits.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Review saved settings' })).toBeNull();
+    expect(saveFeedbackAction).toHaveBeenCalledTimes(2);
+    write(1, 'Any suggestions?');
+    await press('Save');
+    expect(saveFeedbackAction).toHaveBeenNthCalledWith(3, 'c1', {
+      enabled: true,
+      withNames: false,
+      questions: [{ ...STARS, text: 'Any suggestions?' }],
+      was: { enabled: true, withNames: false, questions: [STARS] },
+    });
+  });
+
+  it('checks the latest settings again when the first read was unavailable', async () => {
+    vi.mocked(saveFeedbackAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'The saved settings changed.',
+      review: null,
+    });
+    vi.mocked(readFeedbackAction).mockResolvedValueOnce(aSurvey({ questions: [WORDS] }));
+    show(aSurvey({ questions: [STARS] }));
+    write(1, 'Was it useful?');
+    await press('Save');
+    await press('Check saved settings');
+    await press('Review saved settings');
+    expect(screen.getByText(WORDS.text)).toBeTruthy();
+    expect(screen.getByDisplayValue('Was it useful?')).toBeTruthy();
+    expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
   });
 });

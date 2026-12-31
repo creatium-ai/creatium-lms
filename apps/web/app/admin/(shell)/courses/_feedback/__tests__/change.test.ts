@@ -3,12 +3,17 @@ import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { aSurvey, STARS, WORDS } from '../../../../../../test/survey';
-import { fetchSurveyTexts, saveCourseSurvey } from '../../../../../_api/course-survey';
+import {
+  fetchCourseSurvey,
+  fetchSurveyTexts,
+  saveCourseSurvey,
+} from '../../../../../_api/course-survey';
 import { readMoreTexts, saveFeedback } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/course-survey', () => ({
   fetchSurveyTexts: vi.fn(),
+  fetchCourseSurvey: vi.fn(),
   saveCourseSurvey: vi.fn(),
 }));
 
@@ -38,10 +43,19 @@ describe('saving what a course asks', () => {
     expect(saveCourseSurvey).not.toHaveBeenCalled();
   });
 
-  it('says why it was refused', async () => {
+  it('reads the current settings after a refused comparison', async () => {
     vi.mocked(saveCourseSurvey).mockResolvedValue({ ok: false, kind: 'conflict' });
+    vi.mocked(fetchCourseSurvey).mockResolvedValue({
+      ok: true,
+      data: aSurvey({ withNames: true }),
+    });
     const answer = await saveFeedback(COURSE_ID, BODY);
-    expect(answer).toMatchObject({ ok: false, reason: expect.stringContaining('meanwhile') });
+    expect(answer).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('not the ones you started from'),
+      review: { withNames: true },
+    });
+    expect(fetchCourseSurvey).toHaveBeenCalledWith(COURSE_ID);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
