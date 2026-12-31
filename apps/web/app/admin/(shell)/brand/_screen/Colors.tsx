@@ -96,25 +96,25 @@ function Rows({ look, open }: { look: BrandLook; open: (field: Field) => void })
 function usePicker(brand: BrandDraft) {
   const [field, setField] = useState<Field>();
   const visit = useRef<ReturnType<BrandDraft['keepColors']>>(undefined);
-  const touched = useRef(new Set<Field>());
+  const touched = useRef(false);
   const open = (which: Field) => {
     visit.current = brand.keepColors();
-    touched.current.clear();
+    touched.current = false;
     setField(which);
   };
   const change = (patch: ColorEdits) => {
-    (Object.keys(patch) as Field[]).forEach((key) => touched.current.add(key));
+    touched.current = true;
     brand.setLook(previewLook(brand.look, patch, brand.explicitGold), patch);
   };
   const close = () => {
     setField(undefined);
-    if (touched.current.size > 0) {
+    if (touched.current) {
       void brand.saveNow();
     }
   };
   const cancel = () => {
-    if (touched.current.size > 0) {
-      visit.current?.([...touched.current]);
+    if (touched.current) {
+      visit.current?.();
     }
     close();
   };

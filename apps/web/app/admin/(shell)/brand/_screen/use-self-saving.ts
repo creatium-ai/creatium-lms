@@ -3,10 +3,10 @@ import { STANDARD_LOOK } from '../../../../_brand/palette';
 import { choiceOf, ownBeside, partsOf, type Choice, type Part } from './brand-parts';
 import type { SavesItself } from './last-change';
 import type { ColorEdits } from './palettes';
-import type { useLostAnswers } from './lost-answers';
 import type { Turn } from './turn';
 import { useAutosave } from './use-autosave';
 import type { Chosen } from './use-chosen';
+import type { useSeen } from './use-seen';
 
 /**
  * Colors and the theme can be put back exactly, so they save themselves. Files cannot: the one
@@ -20,7 +20,7 @@ const ownParts = (choice: Choice, inUse: Choice): Part[] =>
 
 interface Options {
   turn: Turn;
-  answers: ReturnType<typeof useLostAnswers>;
+  answers: ReturnType<typeof useSeen>;
   fallback: LearnerThemeId;
   on: boolean;
 }
@@ -44,8 +44,8 @@ function editsOf(chosen: Chosen['chosen'], begin: () => void, touch: (of: SavesI
     keepColors: () => {
       begin();
       const putBack = chosen.keepColors();
-      return (fields: readonly (keyof BrandLook)[]) => {
-        putBack(fields);
+      return () => {
+        putBack();
         touch('look');
       };
     },
@@ -59,7 +59,7 @@ export function useSelfSaving({ chosen, live, saved, onSaved }: Chosen, options:
     turn,
     partsNow: () => (on ? ownParts(chosen.now.current, choiceOf(live.current, fallback)) : []),
     guard: (part) => {
-      const seen = answers.seen(live.current);
+      const seen = answers.seen();
       return answers.track({ ...part, send: (previous) => part.send(previous, seen) });
     },
     choiceOfBrand: (brand = live.current) => choiceOf(brand, fallback),

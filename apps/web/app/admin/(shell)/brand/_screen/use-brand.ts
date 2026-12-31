@@ -60,7 +60,7 @@ export interface BrandDraft {
   /** Takes back the last change that saved itself, and saves that. */
   undoSaved: () => void;
   /** Begins a visit to the color picker. What it gives puts these colors back. */
-  keepColors: () => (fields: readonly (keyof BrandLook)[]) => void;
+  keepColors: () => () => void;
   /** The theme learners see now. */
   liveTheme: LearnerThemeId;
   getLiveLook: () => BrandLook;

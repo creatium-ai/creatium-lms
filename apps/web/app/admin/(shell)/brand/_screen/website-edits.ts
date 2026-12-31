@@ -37,12 +37,12 @@ function keepColors(draft: BrandDraft, edits: React.RefObject<Turns>) {
   const { mainColor, accentColor, main, colors } = edits.current;
   const suggested = colors && { ...colors };
   const putBack = draft.keepColors();
-  return (fields: readonly (keyof BrandLook)[]) => {
+  return () => {
     // A website can have suggested others during the visit.
     const newer = edits.current.colors;
     const latest = newer === colors ? suggested : newer;
     Object.assign(edits.current, { mainColor, accentColor, main, colors: latest });
-    putBack(fields);
+    putBack();
   };
 }
 

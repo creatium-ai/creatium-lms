@@ -38,7 +38,7 @@ export const picturesOf = (
 
 /** What a page knows was in use. Null: none was chosen. */
 export interface Seen {
-  looks: readonly (Partial<BrandLook> | null)[];
+  looks: readonly Partial<BrandLook>[];
   themes: readonly (LearnerThemeId | null)[];
 }
 
@@ -132,13 +132,7 @@ const lookSender =
     const latest = previous ? (previous.look ?? STANDARD_LOOK) : inUse;
     const other = colors.mainColor ? latest.accentColor : latest.mainColor;
     const rest = colors.mainColor && colors.accentColor ? [] : [other];
-    return seen
-      ? changeLookAction(
-          colors,
-          rest[0],
-          seen.looks.map((look) => look ?? STANDARD_LOOK),
-        )
-      : changeLookAction(colors, ...rest);
+    return seen ? changeLookAction(colors, rest[0], seen.looks) : changeLookAction(colors, ...rest);
   };
 
 /** Only what changed is sent, one part at a time. */

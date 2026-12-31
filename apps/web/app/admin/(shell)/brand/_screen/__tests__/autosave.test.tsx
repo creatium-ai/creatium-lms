@@ -210,7 +210,7 @@ const canceled = async (brand: Brand, meanwhile?: () => void) => {
   drag(brand, RED);
   await pass();
   meanwhile?.();
-  act(() => escape?.(['mainColor']));
+  act(() => escape?.());
   await pass();
 };
 const MAIN = STANDARD_LOOK.mainColor;
@@ -242,26 +242,70 @@ it('goes back to the published website color, which is no suggestion any more', 
   expect([brand.current.look.mainColor, brand.current.toPublish]).toEqual([BLUE, []]);
 });
 
-it('holds a color back after the warning, also once their color is known, until a new pick', async () => {
-  const brand = start(true, { ...NONE, logo: '/logo?v=1' });
-  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'brand_changed' });
+/** The answer to another change shows that someone else made the main color green. */
+const theirs = (own: Partial<BrandView> = {}): BrandResult => ({
+  kind: 'done',
+  brand: { ...NONE, ...own, look: { mainColor: GREEN, accentColor: gold } },
+});
+const lastSeen = () => vi.mocked(changeLookAction).mock.lastCall?.[2];
+
+it('does not take their color for seen when it comes with the answer about the theme', async () => {
+  const brand = start();
+  vi.mocked(changeThemeAction).mockResolvedValue(theirs({ theme: 'paper' }));
+  act(() => brand.current.setTheme('paper'));
   pick(brand, RED);
   await pass();
-  const look = { mainColor: GREEN, accentColor: gold };
-  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
+  expect([sent(), lastSeen()]).toEqual([[RED], [STANDARD_LOOK]]);
+});
+
+it('does not take it for seen when it comes between a failure and Try again', async () => {
+  const brand = start(true, { ...NONE, logo: '/logo?v=1' });
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'brand_changed' });
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
+  pick(brand, RED);
+  await pass();
+  vi.mocked(changePictureAction).mockResolvedValue(theirs());
   act(() => brand.current.remove('logo'));
   await act(() => brand.current.publish());
+  await act(() => brand.current.saveAgain('look'));
+  expect([sent(), lastSeen()]).toEqual([[RED, RED], [STANDARD_LOOK]]);
+  expect(brand.current.whyNotSaved.look?.reload).toBe(true);
+  // Leaving tries once more, is refused again, and so asks.
   let allSaved = true;
   await act(async () => {
     allSaved = await brand.current.saveNow();
   });
-  expect([sent(), allSaved]).toEqual([[RED], false]);
-  expect(brand.current.look.mainColor).toBe(RED);
-  expect(brand.current.whyNotSaved.look?.reload).toBe(true);
-  pick(brand, BLUE);
+  expect([allSaved, lastSeen()]).toEqual([false, [STANDARD_LOOK]]);
+});
+
+it('leaves their main color alone when Escape puts back only the second', async () => {
+  const brand = start();
+  let escape: ReturnType<typeof brand.current.keepColors> | undefined;
+  act(() => {
+    escape = brand.current.keepColors();
+  });
+  vi.mocked(changeLookAction).mockResolvedValueOnce({
+    kind: 'done',
+    brand: { ...NONE, look: { mainColor: GREEN, accentColor: BLUE } },
+  });
+  act(() => brand.current.setLook({ ...STANDARD_LOOK, accentColor: BLUE }, { accentColor: BLUE }));
   await pass();
-  expect(sent()).toEqual([RED, BLUE]);
-  expect(brand.current.whyNotSaved.look).toBeUndefined();
+  vi.mocked(changeLookAction).mockResolvedValueOnce(theirs());
+  act(() => escape?.());
+  await pass();
+  expect(vi.mocked(changeLookAction).mock.lastCall?.[0]).toEqual({ accentColor: gold });
+  expect(brand.current.look.mainColor).toBe(GREEN);
+});
+
+it('may save over their color once the page has shown it', async () => {
+  const brand = start();
+  vi.mocked(changeThemeAction).mockResolvedValue(theirs({ theme: 'paper' }));
+  act(() => brand.current.setTheme('paper'));
+  await pass();
+  expect(brand.current.look.mainColor).toBe(GREEN);
+  pick(brand, RED);
+  await pass();
+  expect(lastSeen()).toEqual([{ mainColor: GREEN, accentColor: gold }]);
 });
 
 it('says Saved only once no other save waits for its turn', async () => {

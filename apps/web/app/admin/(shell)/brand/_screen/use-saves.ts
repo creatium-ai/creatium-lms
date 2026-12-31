@@ -2,13 +2,13 @@ import type { LearnerThemeId } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { ownBeside } from './brand-parts';
 import { STANDARD_LOOK } from '../../../../_brand/palette';
-import { useLostAnswers } from './lost-answers';
 import type { Message } from './Outcome';
 import type { OnSaved } from './send-parts';
 import type { Turn } from './turn';
 import type { Chosen } from './use-chosen';
 import type { Say } from './use-pictures';
 import { usePublish, type usePublishEdits } from './use-publish';
+import { useSeen } from './use-seen';
 import { useSelfSaving } from './use-self-saving';
 
 export interface SaveOptions {
@@ -34,7 +34,7 @@ export function useSaves(draft: Chosen, page: Page) {
     setUnsure(null);
     draft.onSaved(...answer);
   };
-  const answers = useLostAnswers();
+  const answers = useSeen(draft, fallback);
   const itself = { turn, answers, fallback, on: !!page.savesItself };
   const own = useSelfSaving({ ...draft, onSaved }, itself);
   const publishing = usePublish({

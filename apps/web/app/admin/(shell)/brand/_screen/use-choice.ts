@@ -9,23 +9,34 @@ function keepLive(choice: Choice, changes: ColorEdits) {
   return choice.followLive?.filter((key) => changes[key] === undefined);
 }
 
-/** Gives what puts these colors back, whatever a website suggested meanwhile. */
-function keepColors(now: RefObject<Choice>, change: (next: Choice) => void) {
+const changedIn = (look: BrandLook, before: BrandLook) =>
+  (['mainColor', 'accentColor'] as const).filter((key) => look[key] !== before[key]);
+
+type Fields = RefObject<ReadonlySet<keyof BrandLook>>;
+
+/** Gives what puts back the colors that were changed since, and leaves the others as they are now. */
+function keepColors(now: RefObject<Choice>, moved: Fields, change: (next: Choice) => void) {
   const before = now.current;
-  return (fields: readonly (keyof BrandLook)[]) => {
+  moved.current = new Set();
+  return () => {
     const current = now.current;
-    const { look, explicitGold, followLive, own } = before;
-    if (own || !current.own) {
-      change({ ...current, look, explicitGold, followLive, own });
-      return;
-    }
-    // A website answered during the visit: only what was picked by hand goes back.
-    const back = fields.map((field) => [field, look[field]]);
-    const colors = Object.fromEntries(back) as Partial<BrandLook>;
+    const own = before.own ?? before.look;
+    const pair = (color: (key: keyof BrandLook) => string): BrandLook => ({
+      mainColor: color('mainColor'),
+      accentColor: color('accentColor'),
+    });
+    const isMoved = (key: keyof BrandLook) => moved.current.has(key);
+    // A pick also saved the other color a website suggested.
+    const goesBack = (key: keyof BrandLook) => isMoved(key) || own[key] !== before.look[key];
+    const latest = current.own ?? current.look;
+    const { explicitGold, followLive } = current.own ? current : before;
     change({
       ...current,
-      look: { ...current.look, ...colors },
-      own: { ...current.own, ...colors },
+      explicitGold,
+      followLive,
+      look: pair((key) => (isMoved(key) ? before : current).look[key]),
+      own:
+        before.own || current.own ? pair((key) => (goesBack(key) ? own : latest)[key]) : undefined,
     });
   };
 }
@@ -35,6 +46,8 @@ export function useChoice(first: Choice, say: Say) {
   const [choice, setChoice] = useState(first);
   // As it is now, also once an answer comes to what was sent before the last change.
   const now = useRef(first);
+  /** The colors changed since the picker opened. */
+  const moved: Fields = useRef(new Set());
   const change = (next: Choice) => {
     now.current = next;
     setChoice(next);
@@ -48,6 +61,7 @@ export function useChoice(first: Choice, say: Say) {
     });
   };
   const setLook = (look: BrandLook, edits?: ColorEdits) => {
+    moved.current = new Set([...moved.current, ...changedIn(look, now.current.look)]);
     const mainOnly = edits && edits.accentColor === undefined;
     const explicitGold = mainOnly
       ? now.current.explicitGold
@@ -63,13 +77,6 @@ export function useChoice(first: Choice, say: Say) {
     const followLive = [...(keepLive(current, colors) ?? []), ...withdrawn];
     change({ ...current, look, followLive, own: current.own ?? current.look });
   };
-  return {
-    choice,
-    now,
-    change,
-    edit,
-    setLook,
-    suggestLook,
-    keepColors: () => keepColors(now, change),
-  };
+  const visit = () => keepColors(now, moved, change);
+  return { choice, now, change, edit, setLook, suggestLook, keepColors: visit };
 }

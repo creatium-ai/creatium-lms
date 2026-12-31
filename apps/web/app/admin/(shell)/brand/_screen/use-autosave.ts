@@ -96,10 +96,6 @@ async function sendPart(
 ): Promise<boolean> {
   const { guard, choiceOfBrand, onSaved } = options;
   const { notSaved, last, now, sent } = note;
-  // Someone else's change stays until the page is read again, or this is changed once more.
-  if (notSaved.now.current[of]?.reload) {
-    return true;
-  }
   // As it is when this is sent: another change can begin before the answer.
   const { visit } = now.current;
   const result = await sendAll([guard(part)], (one, brand, rest) => {
