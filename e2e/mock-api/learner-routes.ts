@@ -399,6 +399,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.endsAt = endsAt ?? null)),
+  'optional-item': (session, { courseId, itemId }) =>
+    heldIn(session, courseId)
+      .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => {
+        course.optional = true;
+      }),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)

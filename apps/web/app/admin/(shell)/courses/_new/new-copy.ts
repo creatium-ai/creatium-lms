@@ -17,6 +17,7 @@ export const stepCount = (at: number, of: number): string => `Step ${at} of ${of
 
 export const NEW_COPY = {
   draftFirst: 'The course is saved as a draft first.',
+  requiredFirst: 'Mark at least one lesson as required before you upload.',
   steps: 'Steps',
   detailsTitle: 'Name your course',
   detailsLead: 'You can change all of this later.',

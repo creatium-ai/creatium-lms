@@ -24,9 +24,14 @@ export interface GradedCourse {
 
 /**
  * Which lessons have a place in the course grade: the one rule for the settings, the gradebook,
- * its file and the learner. A lesson that was taken out has none.
+ * its file and the learner. One that was taken out has none, and neither has an optional one: a
+ * learner may leave it, and the grade has to be complete without it.
  */
-const inTheGrade = and(isNull(courseItems.removedAt), inArray(courseItems.kind, SCORED_KINDS));
+const inTheGrade = and(
+  isNull(courseItems.removedAt),
+  eq(courseItems.optional, false),
+  inArray(courseItems.kind, SCORED_KINDS),
+);
 
 /**
  * A course with the lessons that can bring a score, in order. Undefined for one the scope does not

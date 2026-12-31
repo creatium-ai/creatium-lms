@@ -1,5 +1,5 @@
 {
-  "id": "3f255eff-30a8-4596-a215-6dd8b6e49605",
+  "id": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "prevId": "dd8af461-a3c9-40ad-a4ea-689a072646a1",
   "version": "7",
   "dialect": "postgresql",
@@ -2840,13 +2840,6 @@
           "notNull": true,
           "default": false
         },
-        "grades_enabled": {
-          "name": "grades_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -5226,6 +5219,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "optional": {
+          "name": "optional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5335,13 +5335,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "grade_weight": {
-          "name": "grade_weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         },
         "removed_at": {
           "name": "removed_at",
@@ -5651,10 +5644,6 @@
         "course_items_position_in_range": {
           "name": "course_items_position_in_range",
           "value": "\"course_items\".\"position\" between 0 and 99"
-        },
-        "course_items_grade_weight_in_range": {
-          "name": "course_items_grade_weight_in_range",
-          "value": "\"course_items\".\"grade_weight\" between 0 and 100"
         },
         "course_items_content_url_http": {
           "name": "course_items_content_url_http",

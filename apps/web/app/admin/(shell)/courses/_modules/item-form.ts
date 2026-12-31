@@ -31,7 +31,7 @@ import { ITEM_ERRORS } from './editor-copy';
 export type ItemCheck = { ok: true; item: DraftItem } | { ok: false; errors: FieldErrors };
 
 /** What the form holds about an item. */
-export type ItemValues = FormValues & LinkValues;
+export type ItemValues = FormValues & LinkValues & { optional?: boolean };
 
 export const EMPTY_ITEM: ItemValues = { ...EMPTY_FORM, ...EMPTY_LINK };
 
@@ -44,6 +44,7 @@ export const addressName = (url: string): string =>
 
 export const itemValues = (item: DraftItem | null): ItemValues => ({
   ...(item ? valuesOf(item) : EMPTY_FORM),
+  ...(item?.optional && { optional: true }),
   ...(item?.content.kind === 'link' ? linkValuesOf(item.content) : EMPTY_LINK),
 });
 
@@ -126,7 +127,7 @@ export function checkItem(values: ItemValues, was: DraftItem | null, key: string
   if (!content || Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
-  const typed = { title, description: description || null, content };
+  const typed = { optional: values.optional, title, description: description || null, content };
   return {
     ok: true,
     item: was ? changedTo(was, typed) : { key, id: null, started: false, ...typed },

@@ -24,6 +24,7 @@ import { mayOpenAt } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { toCourseModules } from './course-modules.js';
 import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
+import { REFUSALS as SAVE_REFUSALS } from './module-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/removed-items';
@@ -49,6 +50,7 @@ const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
     ),
   module_full: conflict('The last module is full. Add a module after it, or make room in it'),
   course_full: conflict('This course is full. Take another lesson out first'),
+  required_lesson: SAVE_REFUSALS.required_lesson,
   not_launchable: conflict('This course is published, and this video has no length yet'),
 };
 
