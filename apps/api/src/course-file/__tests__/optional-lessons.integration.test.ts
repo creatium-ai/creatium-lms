@@ -29,7 +29,7 @@ async function draft() {
 it('counts required lessons and preserves the mark on older saves and assistant reads', async () => {
   const id = await draft();
   const course = Course.parse((await author.call('get', path(id))).body);
-  expect(course.moduleCounts).toEqual({ modules: 1, items: 1 });
+  expect(course.moduleCounts).toEqual({ modules: 1, items: 1, optional: 1 });
   const read = await author.call('get', path(id) + '/content');
   const { modules } = CourseContentForAssistant.parse(read.body);
   const [first, second] = modules[0].lessons;

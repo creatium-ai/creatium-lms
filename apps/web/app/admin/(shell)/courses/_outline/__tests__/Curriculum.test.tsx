@@ -41,6 +41,14 @@ it('counts all lessons among the facts, and says how many are optional', () => {
   expect(lessons()).toBe(`${total}, 1 optional`);
 });
 
+it('shows optional lessons when only the counts are available', () => {
+  const counts = { modules: 1, items: 1, optional: 2 };
+  expect(factsOf({ modules: [], counts, status: null })).toContainEqual([
+    'Lessons',
+    '3, 2 optional',
+  ]);
+});
+
 it('marks an optional lesson, and says how many there are', () => {
   const data = theModules();
   data.modules[0]!.items[1]!.optional = true;

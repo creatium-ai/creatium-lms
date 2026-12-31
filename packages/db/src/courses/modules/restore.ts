@@ -11,7 +11,7 @@ import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
 import { lessonsWithoutTool, overHttps, type MayOpenAt } from './tools.js';
-import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+import { canLaunchItem, closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
@@ -88,7 +88,7 @@ async function notForLearners(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  if (!canBePublished(modules)) {
+  if (!canLaunchItem(item)) {
     return { status: 'not_launchable' };
   }
   const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
@@ -122,7 +122,6 @@ async function putBack(
     .set({ moduleId, position, removedAt: null })
     .where(eq(courseItems.id, item.id));
   if (published) {
-    // Nobody is finished by it: there is one more to do.
     await settleCourse(tx, courseId);
   }
   const details = { itemId: item.id };

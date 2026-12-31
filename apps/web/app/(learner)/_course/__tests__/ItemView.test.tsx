@@ -322,19 +322,21 @@ describe('finishing an item', () => {
 });
 
 describe('a course that changed', () => {
-  it('stays completed for someone who had finished it before an item was added', () => {
+  it('keeps completion without guessing why a required lesson is unfinished', () => {
     const grown = changed(finished(), (item) =>
       item.id === ITEMS.game ? { ...item, state: 'not_started', attempt: null } : item,
     );
     show(ITEMS.game, grown);
-    expect(screen.getByText(/was added later, and your course stays completed/)).toBeTruthy();
+    expect(
+      screen.getByText('Even if you skip this lesson, your course stays completed.'),
+    ).toBeTruthy();
     expect(screen.queryByText('Course completed')).toBeNull();
   });
 
   it('says nothing of it to somebody whose course was marked, as the item was there before', () => {
     const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
     show(ITEMS.objections, { ...outline(), ...marked });
-    expect(screen.queryByText(/was added later/)).toBeNull();
+    expect(screen.queryByText(/your course stays completed/)).toBeNull();
   });
 
   it('says an item is gone, and leads back to the course', async () => {

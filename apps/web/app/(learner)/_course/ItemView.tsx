@@ -77,13 +77,16 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
   );
 }
 
-/** For someone who had finished the course before this item was put in it. */
-function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
+function StillCompleted({
+  outline,
+  place,
+}: {
+  outline: MyOutline;
+  place: Place;
+}): JSX.Element | null {
   const isFinished = outline.state === 'completed' && !outline.completedByHand;
   return isFinished && !place.item.optional && place.item.state !== 'completed' ? (
-    <Notice tone="info">
-      You have completed this course. This item was added later, and your course stays completed.
-    </Notice>
+    <Notice tone="info">Even if you skip this lesson, your course stays completed.</Notice>
   ) : null;
 }
 
@@ -113,7 +116,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const { item } = place;
   const player = (
     <>
-      <AddedLater outline={outline} place={place} />
+      <StillCompleted outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       {noteOn ? <Under>{noteOn(place)}</Under> : null}
       <LessonStage live={live} place={place} paths={paths} />

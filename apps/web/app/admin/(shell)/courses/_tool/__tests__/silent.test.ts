@@ -44,6 +44,14 @@ it('names each tool without a result that has a lesson after it', async () => {
   expect(api.fetchToolChoices).toHaveBeenCalledOnce();
 });
 
+it('skips an optional tool even when another lesson follows it', async () => {
+  const course = lessons(COACH.id, null);
+  course.modules[0]!.items[0]!.optional = true;
+  answer(course);
+  expect(await loadSilentTools(COURSE)).toEqual([]);
+  expect(api.fetchToolChoices).not.toHaveBeenCalled();
+});
+
 it('asks for no tools where no lesson opens one', async () => {
   answer(lessons(null, null));
   expect(await loadSilentTools(COURSE)).toEqual([]);

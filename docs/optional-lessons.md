@@ -8,8 +8,9 @@ Under `packages/db/src/courses`
 
 - `items/total` calculates progress and records first completion. `modules/{save,publish,lessons,packages}` call `settleCourse` after edits, including deletions. Existing completions keep their date.
 - `items/launch`, `launch`, `launch-result`, `attempt-state`, `progress`, `content-result`, `scorm/session` and `../lti/{scores,tool-results}` handle attempts. `completion-mark` and `mark-read` handle manual marks.
-- `items/outline` and `my-course` count required lessons. `items/in-order` skips optional steps. `../lesson-search/searched` and `../videos/watchable` follow the same order. `scorm/order` enforces package prerequisites.
-- `modules/{refusals,values}` check saves and publication. `modules/read`, `deleted-list` and `file/{read,write}` supply admin and course file counts.
+- `items/outline` and `my-course` count required lessons. `items/in-order` counts open optional work only when a required lesson needs it. `../lesson-search/searched` and `../videos/{watchable,captions}` follow the same order. `scorm/order` enforces package prerequisites.
+- `modules/{refusals,values}` check saves and publication. `modules/restore` checks the lesson alone and keeps its optional setting.
+- `modules/read` and `deleted-list` report required lessons in `moduleCounts.items` and optional lessons in `moduleCounts.optional` when present. `file/{read,write}` supply course file counts.
 - `lists`, `active-course`, `my-summary`, `counted-as`, `due`, `due-courses`, `progress-counts`, `learner-status`, `enrolment-page`, `enrolments`, `learner-rows`, `learners-file`, `learners-of-all` and `survey/mine` use course status. `lesson-report`, `lesson-history` and `scores` retain individual results.
 
 Other readers under `packages/db/src`
@@ -36,7 +37,8 @@ Under `apps/web/app/(learner)`
 
 Under `apps/web/app/admin/(shell)`
 
-- `courses/_outline/{Curriculum,DetailsCard,course-modules}`, `courses/_course/{model,CoursePanel,SavedOutline,LiveScreen}`, `courses/_deleted/DeletedRows`, `courses/_file/Made` and `courses/_learners/{LearnerDialog,LessonHistory,model}`.
+- `courses/_copy/courses` and `courses/_outline/DetailsCard` show the total and how many lessons are optional.
+- `courses/_outline/{Curriculum,course-modules}`, `courses/_course/{model,CoursePanel,SavedOutline,LiveScreen}`, `courses/_deleted/DeletedRows`, `courses/_file/Made` and `courses/_learners/{LearnerDialog,LessonHistory,model}`.
 - `analytics/export/rows`, `analytics/[id]/export/export-learners` and `analytics/learners/export/export-all-learners`.
 
 The browser fixtures use `e2e/mock-api/{admin-modules,course-preview,learning,lesson-order,my-summary,outline,learner-routes}`. Storage limits, search, upload sizes and row positions still include every lesson.

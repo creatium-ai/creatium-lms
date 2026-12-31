@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
-import { changed, done, ITEMS, only, outline } from '../../../../test/outline';
+import { changed, done, inOrder, ITEMS, only, outline } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
 import { toCourse } from '../../_learning/from-outline';
 import { homeModules } from '../home-modules';
@@ -33,6 +33,16 @@ describe('the modules beside the course', () => {
     expect(cards(data)?.[1]).not.toHaveProperty('optional');
     const all = changed(data, (item) => (item.optional ? done(item) : item));
     expect(cards(all)?.[0]).toMatchObject({ optional: true, state: 'done', percent: 100 });
+  });
+
+  it('opens the second optional lesson when another module needs it', () => {
+    const data = changed(inOrder(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.welcome || item.id === ITEMS.objections,
+      state: 'not_started',
+      attempt: null,
+    }));
+    expect(cardsOf(data)[0]).toEqual(['The basics', 'current', 0, ITEMS.objections]);
   });
 
   it('has one current module, and each leads to its next lesson', () => {

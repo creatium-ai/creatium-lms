@@ -125,6 +125,23 @@ function bothOf(before: LessonBefore, rule: LessonBefore): LessonBefore {
   };
 }
 
+/** Only unfinished required lessons and their unmet package prerequisites can move the course on. */
+function canContinue(
+  lessons: OrderedLesson[],
+  course: Map<string, LessonBefore>,
+  waiting: Map<string, LessonBefore>,
+): boolean {
+  const unfinished = lessons.filter(({ state }) => state !== 'completed');
+  const needed = new Set(unfinished.filter(({ optional }) => !optional).map(({ id }) => id));
+  // Follow chains of prerequisites once, even when two lessons wait for each other.
+  for (const id of needed) {
+    for (const before of waiting.get(id)?.alternatives ?? []) {
+      needed.add(before);
+    }
+  }
+  return unfinished.some(({ id }) => needed.has(id) && !course.has(id) && !waiting.has(id));
+}
+
 export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   const waiting = applyOrders(lessons, new Map());
   if (!inOrder) {
@@ -133,10 +150,7 @@ export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   // A lesson that is closed for good can never be done, so the ones after it do not wait for it.
   const course = opensAfterIn(lessons.filter(({ id }) => !isClosed(waiting.get(id))));
   // A reverse prerequisite must not leave the learner with no way to start.
-  const canContinue = lessons.some(
-    ({ id, state }) => state !== 'completed' && !course.has(id) && !waiting.has(id),
-  );
-  if (!canContinue) {
+  if (!canContinue(lessons, course, waiting)) {
     return waiting;
   }
   for (const [id, before] of course) {

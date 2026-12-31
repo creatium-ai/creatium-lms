@@ -1,6 +1,7 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
+import type { Course } from '../../../../_api/course-shape';
 import { itemLabel } from '../_copy/courses';
 import type { Pictured } from '../_cover/picture';
 import { useCoursePicture } from '../_cover/useCoursePicture';
@@ -22,7 +23,7 @@ export interface DetailsCardProps {
   status: string | null;
   modules: readonly CurriculumModule[];
   /** How many it has, where that is all that is known of them. */
-  counts?: { modules: number; items: number };
+  counts?: Course['moduleCounts'];
   /** The way to change these details, for someone who can. */
   edit?: ReactNode;
 }
@@ -46,11 +47,12 @@ export function factsOf({
 }: Pick<DetailsCardProps, 'modules' | 'counts' | 'status'>): (readonly [string, string])[] {
   const divided = counts !== undefined || modules.some(({ title }) => title !== null);
   const items = modules.flatMap((module) => module.items);
-  const optional = items.filter((item) => item.optional).length;
-  const lessons = optional > 0 ? `${items.length}, ${optional} optional` : String(items.length);
+  const optional = counts ? (counts.optional ?? 0) : items.filter((item) => item.optional).length;
+  const total = counts ? counts.items + optional : items.length;
+  const lessons = optional > 0 ? `${total}, ${optional} optional` : String(total);
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
-    ['Lessons', counts === undefined ? lessons : String(counts.items)],
+    ['Lessons', lessons],
     ['Includes', includes(labelsIn(modules))],
     ['Status', status ?? ''],
   ] as const;

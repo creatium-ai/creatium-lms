@@ -47,7 +47,9 @@ export const watchableInItem = (itemId: SQL): SQL => sql`${MAY_LEARN}
       where i.id = ${itemId} and i.course_id = c.id and i.removed_at is null)
     when c.id = ${itemId} then c.video_id end)`;
 
-/** Who may watch video `v` anywhere in course `c`, for what belongs to the file itself. */
-export const WATCHABLE = sql`${MAY_LEARN} and (v.id = c.video_id or exists (
-  select 1 from course_items i
-  where i.course_id = c.id and i.video_id = v.id and i.removed_at is null and not ${WAITS}))`;
+/** A null item is open. Package rules can lift a wait, so check those items with opensLater. */
+export const WATCHABLE = sql`select c.id as "courseId",
+    case when c.video_id is distinct from v.id and ${WAITS} then i.id end as "itemId"
+  from courses c
+  left join course_items i on i.course_id = c.id and i.video_id = v.id and i.removed_at is null
+  where ${MAY_LEARN} and (v.id = c.video_id or i.id is not null)`;

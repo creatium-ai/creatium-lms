@@ -36,10 +36,13 @@ const lessonsOf = ({ modules }: Course): Part[] =>
     items.map((item) => ({ id: item.id, title: item.title, items: [item], opensAfter })),
   );
 
-function hrefOf(courseId: string, part: Part): string {
+function hrefOf(courseId: string, part: Part, next: CourseItem | undefined): string {
   // One that waits for another has nothing to open yet; the course's page says for which.
   if (part.opensAfter !== null) {
     return coursePath(courseId);
+  }
+  if (next && part.items.includes(next)) {
+    return next.href;
   }
   const [first] = part.items;
   const item = nextItemOf({ modules: [part] }) ?? (first?.opensAfter ? undefined : first);
@@ -64,7 +67,7 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
       state: stateOf(part, next),
       percent: percentIn(countedIn(part.items)),
       ...(part.items.every(({ optional }) => optional) && { optional: true }),
-      href: hrefOf(course.id, part),
+      href: hrefOf(course.id, part, next),
     })),
   };
 }

@@ -109,7 +109,9 @@ export function ToolLessonFields({ lesson, into, ...where }: ToolLessonFieldsPro
       <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
-        <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+        {!values.optional && (
+          <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+        )}
       </div>
     </S.Steps>
   );

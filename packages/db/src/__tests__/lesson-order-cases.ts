@@ -1,5 +1,4 @@
-// Who may open which lesson of a course in order. The launch checks it in TypeScript and the
-// search in SQL: both are held to this one table.
+// Launch, search, video previews and captions all follow the same lesson order.
 
 /** How far the person is in a lesson, or that the author took it out. */
 export type Lesson = 'new' | 'begun' | 'done' | 'removed';
@@ -14,6 +13,8 @@ export interface OrderCase {
   optional?: number[];
   /** Which lessons wait, counted from 0 over all modules. */
   locked: number[];
+  /** One package lesson needs another, by position. */
+  prerequisite?: [number, number];
 }
 
 export const ORDER_CASES: OrderCase[] = [
@@ -47,6 +48,20 @@ export const ORDER_CASES: OrderCase[] = [
     modules: [['begun', 'new']],
     optional: [0],
     locked: [],
+  },
+  {
+    name: 'an unrelated open optional lesson does not hide a reverse prerequisite',
+    modules: [['new', 'new', 'new', 'new']],
+    optional: [0, 2],
+    prerequisite: [1, 3],
+    locked: [1],
+  },
+  {
+    name: 'an open optional prerequisite keeps the course in order',
+    modules: [['new', 'new', 'new']],
+    optional: [0],
+    prerequisite: [1, 0],
+    locked: [1, 2],
   },
   { name: 'the switch is off', inOrder: false, modules: [['new', 'new'], ['new']], locked: [] },
 ];

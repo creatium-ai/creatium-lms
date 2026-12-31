@@ -162,6 +162,7 @@ export const findCourseModules = (
 export interface ModuleTotals {
   modules: number;
   items: number;
+  optional?: number;
 }
 
 /** How many modules and items each of these courses has. A course without modules has no entry. */
@@ -176,9 +177,12 @@ export async function moduleTotals(
   const modules = db.$count(courseModules, eq(courseModules.courseId, courses.id));
   const ofCourse = and(eq(courseItems.courseId, courses.id), isNull(courseItems.removedAt));
   const items = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, false)));
+  const optional = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, true)));
   const found = await db
-    .select({ id: courses.id, modules, items })
+    .select({ id: courses.id, modules, items, optional })
     .from(courses)
     .where(inArray(courses.id, ids));
-  return new Map(found.map(({ id, ...totals }) => [id, totals]));
+  return new Map(
+    found.map(({ id, optional, ...totals }) => [id, optional ? { ...totals, optional } : totals]),
+  );
 }

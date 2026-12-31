@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedInModules, type InModules } from '../../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../../__tests__/course-seeds.js';
+import { removalOf } from '../../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import {
   copyCourse,
   findCourseModules,
   findMyOutline,
   launchItem,
+  restoreItem,
   saveCourseModules,
 } from '../../index.js';
 
@@ -34,6 +36,23 @@ function save(who: InModules, revision: number, marks: boolean[]) {
     modules: [{ id: who.module.id, title: 'Practice', items }],
   });
 }
+
+it('restores an optional lesson in a published course with its setting intact', async () => {
+  const who = await course();
+  await save(who, 0, [false, true]);
+  await save(who, 1, [false]);
+  const itemId = who.items[1];
+  const back = await restoreItem(t.db, unnamed(who.organisationId), {
+    courseId: who.courseId,
+    itemId,
+    removal: await removalOf(t.db, itemId),
+    wasPublished: true,
+  });
+  expect(back).toMatchObject({
+    status: 'restored',
+    course: { modules: [{ items: [{ optional: false }, { id: itemId, optional: true }] }] },
+  });
+});
 
 it('records optional work without awarding credit or delaying completion', async () => {
   const who = await course();
