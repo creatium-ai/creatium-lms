@@ -108,7 +108,7 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
       const now = await read();
       const refused = afterLostConfirmation(now);
       if (refused) {
-        fail(refused);
+        fail({ ...refused, refreshOnLeave: true });
         return true;
       }
       const attempt = now.ok ? now.data.attempt : null;
