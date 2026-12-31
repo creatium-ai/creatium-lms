@@ -95,6 +95,29 @@ export const Counts = styled('dl')(({ theme }) => ({
   '& dd': { margin: 0, textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
 }));
 
+/** One half of the window that reviews the saved settings. */
+export const Part = styled('section')(({ theme }) => ({
+  ...theme.typography.body,
+  display: 'grid',
+  gridTemplateColumns: ONE_COLUMN,
+  gap: theme.maker.space.sm,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+  '& h3': { ...theme.typography.label, margin: 0 },
+  '& p': { margin: 0 },
+  '& ul, & ol': {
+    display: 'grid',
+    gap: theme.maker.space.sm,
+    margin: 0,
+    paddingInlineStart: theme.maker.space.lg,
+  },
+  '& small': {
+    ...theme.typography.caption,
+    display: 'block',
+    color: theme.maker.text.secondary,
+  },
+}));
+
 export const Texts = styled('ul')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
