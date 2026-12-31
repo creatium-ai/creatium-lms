@@ -858,14 +858,17 @@ const requests: Record<string, With | With[]> = {
       () => notifications + '/reach',
       (a) => ({ audience: { kind: 'everyone' }, courseId: a.course }),
     ),
-    ...(['team', 'course', 'group'] as const).map((kind) =>
-      at(
-        () => notifications + '/reach',
-        (a) => ({
-          audience: { kind, id: { team: a.unit, course: a.course, group: a.noticeGroup }[kind] },
-          courseId: a.course,
-        }),
-      ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'team', id: a.unit }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'course', id: a.course }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'group', id: a.noticeGroup }, courseId: a.course }),
     ),
     at(
       () => notifications + '/reach',
