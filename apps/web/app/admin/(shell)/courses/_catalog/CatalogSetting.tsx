@@ -2,7 +2,7 @@
 
 import { Button, Switch } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
 import type { CatalogEdit } from '@open-lms/contracts';
 
@@ -83,7 +83,8 @@ function Feedback({ status }: { status: Status | null }) {
 function useSwitchFocus(editing: boolean) {
   const card = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
-  useEffect(() => {
+  // Before the page is painted: the button that had the focus is gone by then.
+  useLayoutEffect(() => {
     if (!editing && focused.current) {
       focused.current = false;
       card.current?.querySelector<HTMLElement>('[role="switch"]')?.focus();
