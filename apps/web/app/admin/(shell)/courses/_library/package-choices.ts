@@ -51,7 +51,7 @@ export function chooseAnother(session: UploadSession, show: ShowState): void {
   leaveCompany(session, show);
 }
 
-export function clearSession(session: UploadSession): void {
+function clearSession(session: UploadSession): void {
   stopWork(session);
   session.earlier.clear();
 }

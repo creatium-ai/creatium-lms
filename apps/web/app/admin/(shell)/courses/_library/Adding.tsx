@@ -32,7 +32,7 @@ function Popup({ adding }: { adding: AddingState }): JSX.Element | null {
     );
   }
   if (asked === 'package') {
-    return <AddPackageDialog onAdded={addedPackage} {...dialog} />;
+    return <AddPackageDialog session={adding.packages} onAdded={addedPackage} {...dialog} />;
   }
   return asked === 'file' ? (
     <AddFileDialog onAdded={added} {...dialog} />

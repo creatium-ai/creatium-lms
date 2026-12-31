@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { FormKind } from './copy';
+import { uploadSession } from './package-choices';
 import { useLibraryPage, type LibraryPageOptions } from './useLibraryPage';
 
 export interface AddingOptions extends LibraryPageOptions {
@@ -16,6 +17,7 @@ type Asked = FormKind | 'package';
 export function useAdding({ shown, onStart, onAdded, onChanged }: AddingOptions) {
   const [asked, setAsked] = useState<Asked | 'choose' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const { current: packages } = useRef(uploadSession());
   const close = () => setAsked(null);
   const added = (title: string) => {
     close();
@@ -25,6 +27,7 @@ export function useAdding({ shown, onStart, onAdded, onChanged }: AddingOptions)
   return {
     asked,
     button,
+    packages,
     page,
     added,
     close,

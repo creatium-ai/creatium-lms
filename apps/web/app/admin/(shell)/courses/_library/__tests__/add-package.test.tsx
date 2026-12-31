@@ -186,6 +186,51 @@ describe('an upload that stands still', () => {
   });
 });
 
+describe('a window that is opened again', () => {
+  const again = async () => {
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to library' })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: TILE }));
+  };
+
+  it('sends the same file under its old key after a lost answer', async () => {
+    vi.mocked(putFile).mockResolvedValueOnce({ kind: 'lost' }).mockResolvedValueOnce(ADDED);
+    await openPackage();
+    await choose();
+    await dialog().findByText('We couldn’t confirm the upload');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await again();
+    await choose();
+    expect(await screen.findByText('Safety training is in the library.')).toBeTruthy();
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+
+  it('starts empty, and sends a file that was added before as a new one', async () => {
+    vi.mocked(putFile).mockResolvedValue(ADDED);
+    await openPackage();
+    await choose();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await again();
+    expect(dialog().getByRole('button', { name: 'Choose a file' })).toBeTruthy();
+    await choose();
+    await waitFor(() => expect(putFile).toHaveBeenCalledTimes(2));
+    expect(keyOf(1)).not.toBe(keyOf(0));
+  });
+
+  it('keeps no key for another company', async () => {
+    vi.mocked(putFile).mockResolvedValueOnce({ kind: 'lost' }).mockResolvedValueOnce(ADDED);
+    await openPackage();
+    await choose();
+    await dialog().findByText('We couldn’t confirm the upload');
+    await userEvent.keyboard('{Escape}');
+    vi.mocked(pageLms).mockReturnValue('oak');
+    await again();
+    await choose();
+    await waitFor(() => expect(putFile).toHaveBeenCalledTimes(2));
+    expect(keyOf(1)).not.toBe(keyOf(0));
+  });
+});
+
 describe('closing while the package is on its way', () => {
   it('does not promise that nothing is kept on a second try', async () => {
     vi.mocked(putFile)
@@ -221,5 +266,11 @@ describe('closing while the package is on its way', () => {
     await userEvent.click(question.getByRole('button', { name: 'Close anyway' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(signal?.aborted).toBe(true);
+    // Its last bytes may have arrived, so the same file still has its key.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to library' })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: TILE }));
+    await choose();
+    await waitFor(() => expect(putFile).toHaveBeenCalledTimes(2));
+    expect(keyOf(1)).toBe(keyOf(0));
   });
 });

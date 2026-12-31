@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pageLms } from '../../../../_lms/page-lms';
 import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
@@ -8,11 +8,9 @@ import { runLibraryPackage, UNCONFIRMED, type LibraryPackageState } from './libr
 import {
   chooseAnother,
   CHOOSING,
-  clearSession,
   leaveCompany,
   previousChoice,
   stopWork,
-  uploadSession,
   scopeTo,
   type Attempt,
   type Choice,
@@ -135,10 +133,6 @@ async function chooseFile(session: UploadSession, file: File, show: ShowState): 
 }
 
 function controls(session: UploadSession, show: ShowState) {
-  const forget = () => {
-    clearSession(session);
-    leaveCompany(session, show);
-  };
   const retry = () => {
     const run = session.active;
     // One that stands still is offered again too.
@@ -168,19 +162,21 @@ function controls(session: UploadSession, show: ShowState) {
   };
   const another = () => chooseAnother(session, show);
   const choose = (file: File) => void chooseFile(session, file, show);
-  return { choose, another, retry, cancel, forget };
+  return { choose, another, retry, cancel };
 }
 
-/** Library-only upload lifecycle. Mount from Add to library once that API write is available. */
-export function useLibraryPackageUpload() {
+/**
+ * Library-only upload lifecycle, for one opening of the window. The session belongs to the page: a
+ * file whose answer was lost keeps its key when the window is opened again.
+ */
+export function useLibraryPackageUpload(session: UploadSession) {
   const [snapshot, setSnapshot] = useState<{ state: LibraryPackageState; company: string | null }>({
     state: CHOOSING,
     company: null,
   });
-  const { current: session } = useRef(uploadSession());
   const company = pageLms();
   useEffect(() => scopeTo(session, company), [session, company]);
-  useEffect(() => () => clearSession(session), [session]);
+  useEffect(() => () => stopWork(session), [session]);
   const state = snapshot.company === company ? snapshot.state : CHOOSING;
   return {
     ...state,
