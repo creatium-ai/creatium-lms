@@ -102,6 +102,17 @@ test('the card of a course without modules fills the screen', async ({ page, sig
   await atEverySize(page, () => expect(active).toBeVisible());
 });
 
+test('a course without modules leaves the skills their place on a phone', async ({
+  page,
+  signInAs,
+}) => {
+  const learner = new LearnerPage(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs('learner');
+  await learner.open('/learner');
+  await expect(learner.main.getByRole('heading', { name: 'Your skills' })).toBeInViewport();
+});
+
 test('the light home says once that no course is assigned, at every size', async ({
   page,
   signInAs,

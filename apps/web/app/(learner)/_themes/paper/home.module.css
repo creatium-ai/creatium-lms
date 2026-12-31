@@ -190,13 +190,14 @@
   }
 }
 
-/* A course without modules is all there is, so its card fills the screen down to the coach. */
+/* A course without modules fills the screen down to the coach. On a small screen it does so only when
+   nothing comes after it, as skills or due courses would. A template is a part still on its way. */
 .home[data-modules='off'] {
   --row: 0px;
 }
 
 @media (width < 700px) {
-  .home[data-modules='off'] {
+  .home[data-modules='off']:not(:has(~ :not(template))) {
     --fill: calc(100dvh - 174px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 
     margin-bottom: -8px;
@@ -208,7 +209,7 @@
 }
 
 @media (width >= 700px) {
-  .home[data-modules='off'] {
+  .home[data-modules='off']:not(:has(~ :not(template))) {
     --fill: calc(100dvh - 180px);
 
     margin-top: 12px;
