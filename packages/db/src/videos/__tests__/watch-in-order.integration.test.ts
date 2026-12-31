@@ -23,6 +23,9 @@ async function filmed(of: Case) {
   const films = new Map<number, string>();
   const states = of.modules.flat();
   const who = await seedOrderCase(t.db, org, of, async (index) => {
+    if (of.prerequisite?.includes(index)) {
+      return {};
+    }
     if (states[index] !== 'new') {
       return { ...PAGE_ITEM, pageId: (await seedPage(t.db, org, `Page ${index}`)).pageId };
     }

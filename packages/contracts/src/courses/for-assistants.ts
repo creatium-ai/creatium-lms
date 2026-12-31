@@ -13,7 +13,12 @@ export const ListedCourse = Course.pick({ id: true, title: true, published: true
 export type ListedCourse = z.infer<typeof ListedCourse>;
 
 /** What a lesson is and where it leads, without what only its settings page needs. */
-export const LessonForAssistant = CourseItem.pick({ id: true, title: true, started: true }).extend({
+export const LessonForAssistant = CourseItem.pick({
+  id: true,
+  title: true,
+  started: true,
+  optional: true,
+}).extend({
   kind: z.string(),
   prerequisiteNote: z.string().optional(),
   /** Left out with `url` when the course is too long to answer whole. */

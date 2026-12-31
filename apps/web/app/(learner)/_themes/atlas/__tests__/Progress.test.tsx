@@ -64,7 +64,7 @@ it('counts a completed course with new lessons as in progress again', () => {
   show({ reopened: 1, recent: [recently('a', { added: 3 })] });
   expect(numbers().slice(0, 2)).toEqual(['Completed 2', 'In progress 2']);
   const recent = within(screen.getByText('Recent courses').parentElement!);
-  expect(recent.getByText('3 new lessons')).toBeTruthy();
+  expect(recent.getByText('3 required lessons left')).toBeTruthy();
   expect(recent.queryByText('Completed')).toBeNull();
 });
 

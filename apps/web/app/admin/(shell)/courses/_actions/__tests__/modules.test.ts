@@ -25,6 +25,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('saving the modules', () => {
+  it('explains why the last required lesson must stay', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['modules'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'required_lesson');
+    expect(contentFailure(result, true)).toContain('at least one required lesson');
+  });
+
   it('drops what the pages kept once they are saved', async () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: true, data: theModules() });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });

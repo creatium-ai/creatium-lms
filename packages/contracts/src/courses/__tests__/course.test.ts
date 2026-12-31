@@ -7,12 +7,20 @@ import {
   MAX_DESCRIPTION_LENGTH,
   MAX_SEARCH_LENGTH,
   MAX_TITLE_LENGTH,
+  ModuleCounts,
   UpdateCourseBody,
 } from '../course.js';
 import { EnrolmentParams } from '../enrolment.js';
 import { DEFAULT_PAGE_SIZE, MAX_CURSOR_LENGTH, MAX_PAGE_SIZE, PageQuery } from '../paging.js';
 
 const content = { kind: 'link', url: 'https://example.test/a' };
+
+it('reads lesson counts with and without a separate optional count', () => {
+  const previous = { modules: 1, items: 1 };
+  const current = { ...previous, optional: 2 };
+  expect(ModuleCounts.parse(previous)).toEqual(previous);
+  expect(ModuleCounts.parse(current)).toEqual(current);
+});
 
 describe('creating a course', () => {
   it('needs only a title, with the spaces around it removed', () => {

@@ -87,6 +87,26 @@ it('keeps the mail server until the email on its way has gone', async () => {
   expect(mailer.close).toHaveBeenCalledOnce();
 });
 
+it.each([
+  ['a job that looks for work now and then', 'stopSweeps'],
+  ['the connector sync', 'stopSync'],
+])('starts no new round of %s, and waits for the one that is running', async (_what, name) => {
+  const { http } = await listening((_req, res) => res.end());
+  const round = gate();
+  const stop = vi.fn(() => round.passed);
+  const mailer = mailServer();
+  const running = runningWork();
+
+  const stopped = stopApi({ http, running, stopMail: nothing, mailer, [name]: stop });
+  expect(stop).toHaveBeenCalledOnce();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(mailer.close).not.toHaveBeenCalled();
+
+  round.open();
+  await stopped;
+  expect(mailer.close).toHaveBeenCalledOnce();
+});
+
 it('finishes a busy response and tells the client to use a new connection', async () => {
   const [begun, done] = [gate(), gate()];
   const handled = vi.fn();

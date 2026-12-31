@@ -1,6 +1,7 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
 import { moduleName } from '../../_api/module-name';
+import { openFirst } from '../_learning/open-first';
 import { movedOn } from './moved-on';
 import type { Playable } from './use-course';
 
@@ -36,10 +37,10 @@ export const isMarkedDone = (outline: MyOutline): boolean =>
 export const isMarkedSingle = (outline: MyOutline): boolean =>
   isMarkedDone(outline) && isSingle(outline);
 
-/** Every item too, also one that was added after the course was completed. */
+/** Every required item too, also one that was added after the course was completed. */
 export const allDone = (outline: MyOutline): boolean => {
-  const items = itemsOf(outline);
-  return outline.state === 'completed' && doneIn(items) === items.length;
+  const items = requiredItems(outline);
+  return items.length > 0 && outline.state === 'completed' && doneIn(items) === items.length;
 };
 
 /** Nothing is left to do in the course, so a lesson can say so of the whole course. */
@@ -80,7 +81,7 @@ function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
-type Ordered = Pick<MyItem, 'id' | 'title' | 'state'>;
+type Ordered = Pick<MyItem, 'id' | 'title' | 'state' | 'optional'>;
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
@@ -91,11 +92,11 @@ export function opensAfterIn(
 ): Map<string, Pick<MyItem, 'id' | 'title'>> {
   const waiting = new Map<string, Pick<MyItem, 'id' | 'title'>>();
   let toDo: Pick<MyItem, 'id' | 'title'> | undefined;
-  for (const { id, title, state } of lessons) {
+  for (const { id, title, state, optional } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
-    if (state !== 'completed') {
+    if (!optional && state !== 'completed') {
       toDo = { id, title };
     }
   }
@@ -141,7 +142,22 @@ export function withAttemptAt(
 
 /** Where to send someone who came to a locked lesson: the first still to do that opens. */
 export const openNext = (outline: MyOutline): MyItem | undefined =>
-  itemsOf(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
+  openFirst(itemsOf(outline).map(toStep))?.item;
+
+const toStep = (item: MyItem) => ({
+  id: item.id,
+  optional: item.optional,
+  done: item.state === 'completed',
+  waitsFor: waitsForOf(item),
+  item,
+});
+
+/** The lessons that can open this one. None at all: it is closed for good. */
+export const waitsForOf = ({ opensAfter }: MyItem): readonly string[] | undefined =>
+  opensAfter && (opensAfter.alternatives ?? [opensAfter.id]);
+
+export const requiredItems = (outline: MyOutline): MyItem[] =>
+  itemsOf(outline).filter((item) => !item.optional);
 
 export const doneIn = (items: readonly Pick<MyItem, 'state'>[]): number =>
   items.filter(({ state }) => state === 'completed').length;
