@@ -813,6 +813,13 @@
       "when": 1798726192952,
       "tag": "0117_course_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798752330954,
+      "tag": "0118_company_policies",
+      "breakpoints": true
     }
   ]
 }

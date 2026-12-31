@@ -62,6 +62,13 @@ export const LISTS: readonly List[] = [
     of: ({ course, question }) => [course, question],
     key: 'text',
   },
+  {
+    route: '/company-policies/:id/people',
+    counted: 'always',
+    who: 'admin',
+    of: ({ policy }) => policy,
+    filters: ['accepted=no', 'accepted=yes'],
+  },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
     route: '/groups',

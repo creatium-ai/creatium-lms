@@ -1,4 +1,4 @@
-import type { BrandLook, CalendarLink, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CalendarLink, LearnerThemeId, MyCompanyPolicy } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -99,6 +99,8 @@ export interface SettingsProps {
   lms?: readonly LmsRow[];
   /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
   calendar?: CalendarLink | 'failed';
+  /** The company's published policies, once it has one. */
+  policies?: readonly MyCompanyPolicy[];
 }
 
 /**
