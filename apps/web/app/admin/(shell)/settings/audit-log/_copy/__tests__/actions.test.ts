@@ -71,6 +71,7 @@ describe('what the log calls each change', () => {
       'enrolment.mark_removed',
       'enrolment.marked_complete',
       'enrolment.removed',
+      'enrolment.renewed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',

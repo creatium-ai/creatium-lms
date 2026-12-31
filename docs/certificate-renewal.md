@@ -1,0 +1,46 @@
+# Renewing a certificate
+
+A course can give a certificate that expires. The person who holds it can take the course again to
+get a new one. This is in the API only for now: no page has a button for it yet.
+
+`POST /me/courses/:courseId/certificate/renewal` begins it, for whoever asks and nobody else.
+
+## The rules
+
+- **When:** from 60 days before the certificate expires, and any time after. Days are in UTC.
+- **The new certificate** comes when the course is finished again. Finished before the old one
+  expires, it runs from that day. Finished on that day or later, it runs from the day of finishing. How
+  long it runs is what the course says at that moment.
+- **The old certificate** stays as it is. Both can be downloaded.
+- **One at a time.** The next can begin when this one is finished and the new certificate is due.
+
+It is refused, with the reason, when the person has no certificate from the course, it never expires,
+it has more than 60 days left, a renewal has begun already, their access ended or was taken away, the
+course is not published, or it gives no certificates any more. The audit log keeps who began one.
+
+When certificates are switched off before the person finishes, the renewal ends and gives none.
+
+## What "completed" means meanwhile
+
+The course **was** completed, and stays so with its first date: in every count, report and file, for
+rules and learning paths, and for reminders. Finishing it again does not move that date.
+
+- **The learner** sees the course as in progress, with their lessons to do again.
+- **Admins** see it as completed. `renewing: true` beside it says that the person takes it again.
+  The API leaves that out for everyone else.
+- **Scores, and the history of each lesson,** are those from before until the lesson has a new final
+  score, or is completed again.
+- **If their access ends,** or the course is unpublished, the course reads as completed for the learner
+  too, until it opens again.
+
+## What is kept
+
+Nothing is deleted. What the person did before is set aside: each attempt keeps its id, result, score
+and times. Only its number goes below zero, and its lesson moves from `item_id` to `past_item_id`.
+The database refuses every later change to it, so a player that is still open cannot write into it.
+
+An outside tool has one score for each person, which the next one replaces. So the ones there are
+copied to `lti_earlier_results` first. A tool does not say which launch a score is for. After a
+renewal began, a score from before the person opened the lesson again is ignored.
+
+All of it is in the file of a person's data, and moves with the company to another server.

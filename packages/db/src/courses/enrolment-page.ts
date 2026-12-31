@@ -42,6 +42,8 @@ export interface EnrolmentProgress extends CourseDue {
   endsAt: Date | null;
   /** Left out unless somebody marked it as completed by hand. */
   completionMark?: CompletionMark;
+  /** Taking the course again to renew the certificate. `completedAt` is still the first time. */
+  renewing?: true;
   attempt: AttemptState | null;
 }
 
@@ -50,6 +52,7 @@ interface EnrolmentWithAttempt {
   attempt: Parameters<typeof attemptStateOf>[0];
   due: DueJson;
   markedByName: string | null;
+  renewing: boolean;
 }
 
 export const progressOf = ({
@@ -57,6 +60,7 @@ export const progressOf = ({
   attempt,
   due,
   markedByName,
+  renewing,
 }: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
@@ -64,6 +68,7 @@ export const progressOf = ({
   completedAt: enrolment.completedAt,
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
+  ...(renewing && !enrolment.removedAt ? { renewing } : {}),
   attempt: attemptStateOf(attempt),
   ...toDue(due),
 });

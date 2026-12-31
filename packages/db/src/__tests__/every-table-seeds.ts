@@ -72,16 +72,22 @@ async function seedCertificate(db: TestDb, enrolment: typeof schema.enrolments.$
     .insert(schema.courseCertificateSettings)
     .values({ courseId, organisationId, enabled: true });
   const completedAt = new Date('2026-12-08T09:00:00Z');
-  await db.insert(schema.courseCertificates).values({
-    organisationId,
-    enrolmentId,
-    completedAt,
-    completedOn: '2026-12-08',
-    company: 'Northwind',
-    course: 'Listening and feedback',
-    recipient: 'Amelia Rose',
-    issuedAt: completedAt,
-  });
+  const [award] = await db
+    .insert(schema.courseCertificates)
+    .values({
+      organisationId,
+      enrolmentId,
+      completedAt,
+      completedOn: '2026-12-08',
+      company: 'Northwind',
+      course: 'Listening and feedback',
+      recipient: 'Amelia Rose',
+      issuedAt: completedAt,
+    })
+    .returning();
+  await db
+    .insert(schema.courseRenewals)
+    .values({ organisationId, enrolmentId, certificateId: award.id, finishedAt: new Date() });
   // After the award, which is then the one of this completion.
   await db
     .update(schema.enrolments)
@@ -172,6 +178,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  // One that a renewal set aside.
+  const setAside = { organisationId: org, enrolmentId: enrolment.id, number: -1_999_000_001 };
+  await db.insert(schema.attempts).values(setAside);
   await someoneWatching(db, org);
   await seedVideo(db, org, course.id, { uploadedBy: lead, storageUploadId: 'open' });
   const played = await seedEnrolment(db, org);

@@ -463,6 +463,7 @@ describe('the routes', () => {
       'get /courses/:courseId/certificate-settings': 'courses.manage',
       'put /courses/:courseId/certificate-settings': 'courses.manage',
       'get /me/courses/:courseId/certificate': 'signed-in',
+      'post /me/courses/:courseId/certificate/renewal': 'signed-in',
       'get /me/certificates/:certificateId': 'signed-in',
       'get /me/certificates/:certificateId/download': 'signed-in',
       'get /courses/:courseId/survey': 'courses.manage',

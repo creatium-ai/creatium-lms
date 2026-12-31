@@ -108,6 +108,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/certificate-settings', 'courses.manage'],
   ['put', '/courses/:courseId/certificate-settings', 'courses.manage'],
   ['get', '/me/courses/:courseId/certificate', 'signed-in'],
+  ['post', '/me/courses/:courseId/certificate/renewal', 'signed-in'],
   ['get', '/admin/mail', 'platform.manage'],
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],

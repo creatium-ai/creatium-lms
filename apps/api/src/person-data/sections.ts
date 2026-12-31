@@ -69,6 +69,13 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['withdrawn_at', 'Withdrawn'],
     ],
   },
+  certificate_renewals: {
+    title: 'Certificate renewals',
+    columns: [
+      ['started_at', 'Started'],
+      ['finished_at', 'Finished'],
+    ],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
@@ -107,6 +114,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   outside_tool_scores: {
     title: 'Scores in outside tools',
+    columns: [
+      ['score_given', 'Score'],
+      ['score_maximum', 'Out of'],
+      ['scored_at', 'Scored'],
+    ],
+  },
+  earlier_outside_tool_scores: {
+    title: 'Scores in outside tools before a renewal',
     columns: [
       ['score_given', 'Score'],
       ['score_maximum', 'Out of'],

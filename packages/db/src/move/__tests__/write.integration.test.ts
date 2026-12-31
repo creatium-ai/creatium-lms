@@ -229,6 +229,7 @@ describe('writing a company into a new LMS', () => {
       course_certificate_settings: settings,
       enrolments: done,
       course_certificates: [],
+      course_renewals: [],
     });
     expect(done).not.toEqual([]);
     expect(await t.db.select().from(schema.courseCertificateSettings)).toHaveLength(

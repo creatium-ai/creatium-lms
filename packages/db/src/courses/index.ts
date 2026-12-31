@@ -22,6 +22,7 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './certificates.js';
 export * from './certificate-download.js';
+export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
 export * from './rename-category.js';

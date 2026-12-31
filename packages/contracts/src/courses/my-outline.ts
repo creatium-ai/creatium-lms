@@ -6,6 +6,7 @@ import {
   LaunchResponse,
   LearnerCompletion,
 } from './attempt.js';
+import { Renewing } from './certificate-renewal.js';
 import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
@@ -72,6 +73,7 @@ export const MyOutline = z.object({
   objectives: z.array(z.string()),
   ...CourseCover.shape,
   state: LearnerState,
+  renewing: Renewing,
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
   completedByHand: CompletedByHand,

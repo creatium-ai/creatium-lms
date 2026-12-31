@@ -697,6 +697,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'POST /me/courses/:courseId/certificate/renewal': at(
+    (a) => `/me/courses/${a.course}/certificate/renewal`,
+  ),
   'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
   'GET /me/certificates/:certificateId/download': at(
     (a) => `/me/certificates/${a.certificate}/download`,

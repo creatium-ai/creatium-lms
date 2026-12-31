@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { courses, enrolments, organisations, users } from '../schema.js';
 import { courseCertificates as awards } from '../schema/course-certificates.js';
 import type { Database } from '../sign-in.js';
@@ -6,6 +6,10 @@ import { visibleTo, type Learner } from './my-course.js';
 import { notDeleted } from './not-deleted.js';
 
 type Request = Learner & ({ courseId: string } | { certificateId: string });
+
+/** The one of the first completion stays with it, and each renewal has its own. */
+const givenByRenewal = sql`exists (select 1 from course_renewals r
+  where r.enrolment_id = ${awards.enrolmentId} and r.finished_at = ${awards.completedAt})`;
 
 async function issued(db: Database, who: Request) {
   const [row] = await db
@@ -34,11 +38,13 @@ async function issued(db: Database, who: Request) {
         notDeleted,
         eq(users.status, 'active'),
         isNull(organisations.closedAt),
-        eq(awards.completedAt, enrolments.completedAt),
+        or(eq(awards.completedAt, enrolments.completedAt), givenByRenewal),
         isNotNull(awards.issuedAt),
         isNull(awards.withdrawnAt),
       ),
-    );
+    )
+    .orderBy(desc(awards.completedAt))
+    .limit(1);
   return row?.recipient ? { ...row, recipient: row.recipient } : null;
 }
 
@@ -70,7 +76,7 @@ async function releaseWaiting(db: Database, who: Learner): Promise<void> {
 }
 
 /**
- * Find the owner's current award from a course, or recheck the same access at download time.
+ * Find the owner's newest award from a course, or recheck the same access at download time.
  * Match the recorded completion even if withdrawing a previous manual award failed. An
  * admin turning off future awards does not invalidate one that has already been earned.
  */

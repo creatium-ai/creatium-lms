@@ -151,6 +151,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
   'enrolment.mark_removed': ['person', { courseId: ID }],
+  'enrolment.renewed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],

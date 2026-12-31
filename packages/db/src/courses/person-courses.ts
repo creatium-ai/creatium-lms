@@ -13,6 +13,7 @@ import {
 } from './enrolment-page.js';
 import { currentAttempt } from './my-course.js';
 import { markedByName } from './mark-read.js';
+import { renewing } from './renewing.js';
 import { toPage, type Page } from './paging.js';
 
 const { attempts, courses, enrolments, users } = schema;
@@ -65,6 +66,7 @@ export async function listPersonCourses(
       attempt: attempts,
       due: dueOfEnrolment,
       markedByName,
+      renewing,
       at: enrolledAtText,
     })
     .from(enrolments)
@@ -81,9 +83,6 @@ export async function listPersonCourses(
     )
     .orderBy(desc(enrolments.createdAt), desc(enrolments.id))
     .limit(limit + 1);
-  const page = toPage(rows, limit, (row) => ({ at: row.at, id: row.enrolment.id }));
-  return {
-    items: page.items.map((row) => ({ ...progressOf(row), course: row.course })),
-    next: page.next,
-  };
+  const { items, next } = toPage(rows, limit, (row) => ({ at: row.at, id: row.enrolment.id }));
+  return { items: items.map((row) => ({ ...progressOf(row), course: row.course })), next };
 }

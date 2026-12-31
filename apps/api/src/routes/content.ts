@@ -26,6 +26,7 @@ import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerCertificateDownloadRoutes } from './certificate-download.js';
 import { registerCourseCertificateRoutes } from './course-certificates.js';
+import { registerCertificateRenewalRoute } from './certificate-renewal.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
@@ -67,6 +68,7 @@ function registerSurveys(api: Api, db: () => Database): void {
 function registerCertificates(api: Api, db: () => Database): void {
   registerCourseCertificateRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
+  registerCertificateRenewalRoute(api, db);
 }
 
 /** Courses, enrolments, learning, progress and learning paths. */
