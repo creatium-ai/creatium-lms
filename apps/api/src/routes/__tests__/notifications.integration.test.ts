@@ -111,6 +111,7 @@ it('pages both lists and marks only personal receipts', async () => {
     'id',
     'opened',
     'recipients',
+    'reminder',
     'sendAt',
     'state',
     'title',

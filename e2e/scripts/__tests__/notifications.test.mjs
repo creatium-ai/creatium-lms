@@ -49,3 +49,26 @@ test('the mock shares sent messages, read counts and cancellations across sign-i
   const { items } = await read(manager, admin);
   assert.deepEqual(items, [{ ...sent.body, opened: 1 }]);
 });
+
+test('saved groups keep their audience after deletion and results hide small teams', async () => {
+  const get = (path) => request(manager, 'GET', path).then((answer) => answer.body);
+  const post = (path, body) => request(manager, 'POST', path, body);
+  const { items } = await get(admin + '/people?search=Rin');
+  assert.equal(items.length, 1);
+  const groups = admin + '/groups';
+  const saved = await post(groups, { name: 'North crew', ids: [items[0].id] });
+  const audience = { kind: 'group', id: saved.body.id };
+  const sent = await post(admin, { title: 'Practice', message: 'Join us.', audience });
+  assert.equal(sent.status, 201);
+  assert.equal((await request(manager, 'DELETE', groups + '/' + audience.id)).status, 204);
+  const path = admin + '/' + sent.body.id;
+  assert.deepEqual(await get(path + '/result'), {
+    title: 'Practice',
+    recipients: 1,
+    opened: 0,
+    waiting: 1,
+    teams: [],
+    reminder: 'early',
+  });
+  assert.equal((await post(path + '/remind')).status, 409);
+});

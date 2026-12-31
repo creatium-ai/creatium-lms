@@ -8,19 +8,16 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
-import { loadMe } from '../../../../_api/me';
 import {
   createPerson,
-  fetchPerson,
   setPersonActive,
   setPersonRole,
   updatePerson,
 } from '../../../../_api/people';
 import { PEOPLE_PATH } from '../_list/list-state';
-import { isEmailMoved, plainReason, type Refusal } from './email-moved';
-import { removePersonRole, roleNeedsReview } from './role-removal';
+import { removePersonRole } from './role-removal';
 import type { EditKey, Field } from './fields';
-import { whyOwnRefused, type OwnRefusal } from './own-refusals';
+import { refusal } from './person-refusal';
 import {
   Action,
   apiNames,
@@ -31,7 +28,7 @@ import {
   issueNames,
   readAction,
 } from './read-action';
-import { whyConflict, whyForbidden, type PersonAction, type Reason } from '../_person/rules';
+import type { PersonAction, Reason } from '../_person/rules';
 
 export type ChangeResult =
   | CompanyLimit
@@ -57,15 +54,6 @@ export type AddResult =
   | { kind: 'failed'; requestId: string | null };
 
 const SIGNED_OUT = { kind: 'signed_out' } as const;
-// The states of `/me` that the shell answers with a page of its own.
-const NO_SESSION: ReadonlySet<string> = new Set([
-  'signed_out',
-  'not_registered',
-  'email_not_verified',
-  'deactivated',
-  'company_closed',
-  'company_changed',
-]);
 
 function send(id: string, action: PersonAction): Promise<ApiResult<Person | PersonRoleGiven>> {
   switch (action.kind) {
@@ -80,48 +68,6 @@ function send(id: string, action: PersonAction): Promise<ApiResult<Person | Pers
     case 'remove_role':
       return removePersonRole(id, action);
   }
-}
-
-const ownRefusalOf = (action: PersonAction, why: Refusal): OwnRefusal | null =>
-  action.kind === 'edit' && why.kind === 'conflict'
-    ? whyOwnRefused(action.changes, why.paths ?? [])
-    : null;
-
-function refusalWithCurrent(
-  action: PersonAction,
-  why: Refusal,
-  me: Awaited<ReturnType<typeof loadMe>>,
-  fresh: Awaited<ReturnType<typeof fetchPerson>>,
-): ChangeResult {
-  if (roleNeedsReview(why)) {
-    return { kind: 'refused', reason: 'role_changed', person: fresh.ok ? fresh.data : null };
-  }
-  const own = ownRefusalOf(action, why);
-  if (!fresh.ok) {
-    return { kind: 'refused', reason: plainReason(why), ...own, person: null };
-  }
-  const person = fresh.data;
-  if (own) {
-    return { kind: 'refused', person, ...own };
-  }
-  if (why.kind === 'conflict') {
-    const reason = isEmailMoved(why) ? 'email_moved' : whyConflict(action, person);
-    return { kind: 'refused', reason, person };
-  }
-  const reason = me.kind === 'ok' ? whyForbidden(action, me.me, person) : 'not_allowed';
-  return { kind: 'refused', reason, person };
-}
-
-async function refusal(id: string, action: PersonAction, why: Refusal): Promise<ChangeResult> {
-  const current = roleNeedsReview(why) ? fetchPerson(id, undefined, true) : fetchPerson(id);
-  const [me, fresh] = await Promise.all([loadMe(), current]);
-  if (NO_SESSION.has(me.kind)) {
-    return SIGNED_OUT;
-  }
-  if (!fresh.ok && fresh.kind === 'not_found') {
-    return { kind: 'gone' };
-  }
-  return refusalWithCurrent(action, why, me, fresh);
 }
 
 /** What every answer but "done", "no" and "no such person" becomes, for a change or an add. */
@@ -186,7 +132,10 @@ export async function changePerson(id: unknown, action: unknown): Promise<Change
     return read;
   }
   const result = await outcomeOf(params.data.id, read, await send(params.data.id, read));
-  if (SHOWS_FRESH_STATE.has(result.kind)) {
+  if (
+    SHOWS_FRESH_STATE.has(result.kind) &&
+    !(result.kind === 'refused' && result.reason === 'admin_review_needed')
+  ) {
     forgetShownPeople();
   }
   return result;

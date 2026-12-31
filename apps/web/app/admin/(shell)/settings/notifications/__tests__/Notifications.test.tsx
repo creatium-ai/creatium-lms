@@ -190,8 +190,9 @@ it('schedules for course learners in local time', async () => {
   const wall = new Date(local.getTime() - local.getTimezoneOffset() * 60000);
   type(/Date and time/, wall.toISOString().slice(0, 16));
   expect(screen.getByText('2:30 PM')).toBeTruthy();
-  await userEvent.click(button(send));
-  await accept();
+  await userEvent.click(button('Schedule'));
+  const question = dialog('Schedule for people on Training?');
+  await userEvent.click(question.getByRole(role, { name: 'Schedule' }));
   await screen.findByText('Notification scheduled.');
   const audience = { kind: 'course', id };
   const sendAt = local.toISOString();

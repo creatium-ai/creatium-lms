@@ -1,7 +1,7 @@
 'use client';
 
 import type { Person, Role } from '@open-lms/contracts';
-import { ArrowRightIcon, Button, Dialog, Switch } from '@open-lms/maker-ui';
+import { ArrowRightIcon, Button, Dialog, Notice, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { nameOf } from '../_copy/people';
 import { SHOWN_ADMIN } from '../../../../_api/one-admin';
@@ -9,7 +9,7 @@ import { ROLE_BLOCK_COPY } from '../_copy/reasons';
 import { describeRole, roleLabel, rolesShown, sourcesNote } from '../_copy/roles';
 import { ActionLink } from '../../../_ui/parts';
 import { unitManagersHref } from '../../roles/_state/address';
-import { ActionMessage } from './ActionMessage';
+import { ActionMessage, Reload } from './ActionMessage';
 import { HeldRole, sourcesOf, unknownRoles } from './HeldRole';
 import { RoleQuestion, type RoleChange } from './RoleQuestion';
 import { roleBlocked, type RoleBlock, type Viewer } from './rules';
@@ -47,24 +47,45 @@ function describedWith(role: Role, note: string | null): ReactNode {
   );
 }
 
+function removalOf(person: Person, role: Role): RoleChange {
+  if (role === SHOWN_ADMIN) {
+    return {
+      kind: 'remove_role',
+      role,
+      mode: 'reviewed',
+      adminGrantReview: person.adminGrantReview,
+    };
+  }
+  const grant = person.roles.find((held) => held.role === role)?.manualGrant;
+  return { kind: 'remove_role', role, mode: 'reviewed', ...(grant === undefined ? {} : { grant }) };
+}
+
+function adminReviewState(
+  role: Role,
+  held: boolean,
+  person: Person,
+  changes: PersonChanges,
+): 'ready' | 'missing' | 'reload' {
+  if (role !== SHOWN_ADMIN || !held) {
+    return 'ready';
+  }
+  const result = changes.outcome?.result;
+  if (result?.kind === 'refused' && result.reason === 'admin_review_needed') {
+    return 'reload';
+  }
+  return person.adminGrantReview === undefined ? 'missing' : 'ready';
+}
+
 function RoleRow({ person, viewer, role, changes, onAsk }: RoleRowProps): JSX.Element {
   const held = sourcesOf(person, role).length > 0;
   const block = roleBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
+  const review = adminReviewState(role, held, person, changes);
+  const disabled = block !== null || review !== 'ready';
   const toggle = (on: boolean): void => {
     // Still focusable while another change is on its way, so the keyboard does not lose its place.
-    if (changes.pending === null) {
-      const grant = person.roles.find((held) => held.role === role)?.manualGrant;
-      onAsk(
-        on
-          ? { kind: 'give_role', role }
-          : {
-              kind: 'remove_role',
-              role,
-              mode: role === SHOWN_ADMIN ? 'current' : 'reviewed',
-              ...(grant === undefined ? {} : { grant }),
-            },
-      );
+    if (changes.pending === null && !disabled) {
+      onAsk(on ? { kind: 'give_role', role } : removalOf(person, role));
     }
   };
   return (
@@ -73,10 +94,15 @@ function RoleRow({ person, viewer, role, changes, onAsk }: RoleRowProps): JSX.El
         label={roleLabel(role)}
         description={describedWith(role, note)}
         checked={held}
-        disabled={block !== null}
+        disabled={disabled}
         aria-disabled={changes.pending !== null || undefined}
         onChange={toggle}
       />
+      {review === 'missing' && block === null ? (
+        <Notice tone="warning" action={<Reload />}>
+          Admin removal is unavailable until the grants can be reviewed.
+        </Notice>
+      ) : null}
       <ActionMessage changes={changes} place={`role:${role}`} />
     </S.RoleItem>
   );
@@ -96,10 +122,9 @@ interface ManagedRolesProps {
 
 /** A switch for each role. Every change is asked about, with its answer under the switch. */
 function ManagedRoles({ person, viewer, changes }: ManagedRolesProps): JSX.Element {
-  const [asked, setAsked] = useState<{ change: RoleChange | null; open: boolean }>({
-    change: null,
-    open: false,
-  });
+  const [asked, setAsked] = useState<{ person: Person; change: RoleChange; open: boolean } | null>(
+    null,
+  );
   const roles = rolesShown(
     (role) => sourcesOf(person, role).length > 0 || isAnswered(changes, role),
   );
@@ -113,7 +138,7 @@ function ManagedRoles({ person, viewer, changes }: ManagedRolesProps): JSX.Eleme
             viewer={viewer}
             role={role}
             changes={changes}
-            onAsk={(change) => setAsked({ change, open: true })}
+            onAsk={(change) => setAsked({ person, change, open: true })}
           />
         ))}
         {unknownRoles(person).map((role) => (
@@ -121,11 +146,11 @@ function ManagedRoles({ person, viewer, changes }: ManagedRolesProps): JSX.Eleme
         ))}
       </S.RoleList>
       <RoleQuestion
-        person={person}
-        change={asked.change}
-        open={asked.open}
+        person={asked?.person ?? person}
+        change={asked?.change ?? null}
+        open={asked?.open === true && asked.person.id === person.id}
         changes={changes}
-        onClose={() => setAsked((current) => ({ ...current, open: false }))}
+        onClose={() => setAsked((current) => current && { ...current, open: false })}
       />
     </>
   );

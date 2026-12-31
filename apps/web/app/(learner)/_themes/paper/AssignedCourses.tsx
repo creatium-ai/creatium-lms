@@ -1,4 +1,4 @@
-import { useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, type JSX, type ReactNode } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import {
   filterGroups,
@@ -9,7 +9,7 @@ import {
 } from '../../_courses/filter-rows';
 import type { Offers } from '../../_courses/use-offers';
 import type { Grouped } from '../../_courses/path-groups';
-import { useFoundLessons, type LessonsFound } from '../../_courses/use-found-lessons';
+import type { LessonsFound } from '../../_courses/use-found-lessons';
 import type { CourseListProps, ListParts } from './list-parts';
 import { FoundLessons } from './parts';
 import { PathList } from './PathList';
@@ -69,6 +69,7 @@ function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
 interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows' | 'onEnroll'> {
   parts: ListParts;
   offered: Pick<Offers, 'any' | 'join' | 'settle'>;
+  searchState: LessonSearchState;
   moreToLoad: boolean;
   /** What to say above the courses. */
   note?: ReactNode;
@@ -76,19 +77,25 @@ interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows' | '
   more: ReactNode;
 }
 
+export interface LessonSearchState {
+  filter: CourseFilter;
+  onChange: (filter: CourseFilter) => void;
+  found: LessonsFound;
+}
+
 /** The active course stands first; its learning path, if it has one, comes with it. */
 function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
   return [...all].sort((one, other) => Number(isFirst(other)) - Number(isFirst(one)));
 }
 
-function useFilter({ offered, onMakeActive }: AssignedCoursesProps) {
-  const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+function useFilter({ offered, searchState, onMakeActive }: AssignedCoursesProps) {
+  const { filter, onChange } = searchState;
   const hasAllOffers = filter.shown === 'not_enrolled';
   const change = (next: CourseFilter): void => {
     if (next.shown !== filter.shown) {
       offered.settle();
     }
-    setFilter(next);
+    onChange(next);
   };
   const pick = (row: CourseRow) => {
     if (hasAllOffers) {
@@ -103,7 +110,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const { groups, singles, dueOf, active, parts, offered } = props;
   const { filter, change, hasAllOffers, pick } = useFilter(props);
   const search = useRef<HTMLInputElement>(null);
-  const found = useFoundLessons(filter);
+  const { found } = props.searchState;
   const activity = { active, onMakeActive: pick, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
   const paths = firstWhere(filterGroups(groups, filter), ({ steps }) =>

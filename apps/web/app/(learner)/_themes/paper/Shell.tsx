@@ -101,7 +101,7 @@ function PaperHeader({
 
 const Footer = ({ owner }: { owner: string }): JSX.Element => (
   <footer className={styles.footer}>
-    © {new Date().getFullYear()} {owner}
+    © {new Date().getUTCFullYear()} {owner}
   </footer>
 );
 

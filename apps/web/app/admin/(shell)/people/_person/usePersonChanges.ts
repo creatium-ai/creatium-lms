@@ -29,7 +29,12 @@ export interface PersonChanges {
 }
 
 // The form says these beside what was typed.
-const TOLD: ReadonlySet<Reason> = new Set(['email_moved', 'own_moved', 'own_field_gone']);
+const TOLD: ReadonlySet<Reason> = new Set([
+  'email_moved',
+  'own_moved',
+  'own_field_gone',
+  'admin_review_needed',
+]);
 
 function isStale(shown: Person, action: PersonAction, result: SentResult): boolean {
   if (result.kind === 'done') {

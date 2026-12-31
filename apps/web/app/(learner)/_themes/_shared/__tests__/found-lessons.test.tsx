@@ -2,7 +2,7 @@ import type { FoundLesson } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../../test/learning';
-import { resetNavigation } from '../../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { findLessons } from '../../../_client/lesson-search';
 import { Courses as AtlasCourses } from '../../atlas/Courses';
@@ -38,6 +38,10 @@ const page = (items: FoundLesson[], nextCursor: string | null = null): Answer =>
   data: { items, nextCursor },
 });
 const FAILED: Answer = { ok: false, failure: { code: 'offline', status: 0, requestId: null } };
+const DEACTIVATED: Answer = {
+  ok: false,
+  failure: { code: 'deactivated', status: 403, requestId: null },
+};
 const answers = (...all: Answer[]) =>
   all.forEach((one) => vi.mocked(findLessons).mockResolvedValueOnce(one));
 
@@ -308,6 +312,7 @@ describe('the lessons found', () => {
     await wait();
     expect(screen.getByRole('alert').textContent).toContain('Lessons could not be searched.');
     expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(navigation.refresh).not.toHaveBeenCalled();
     await press('Try again');
     expect(document.activeElement?.textContent).toBe('Lifting a box');
     expect(group()).toBeTruthy();
@@ -390,7 +395,54 @@ describe('the lessons found', () => {
     expect(screen.getByText(NOTHING)).toBeTruthy();
   });
 
-  it('ignores an old answer even after returning to the same search', async () => {
+  it.each([
+    ['Atlas', AtlasCourses],
+    ['Paper', PaperCourses],
+  ])(
+    'shows only the account state if another lesson page is refused in %s',
+    async (_name, Courses) => {
+      answers(page([lesson()], 'next'), DEACTIVATED);
+      renderInTheme(<Courses first={{ items: [myCourse()], nextCursor: 'more-courses' }} />);
+      type('box');
+      await wait();
+      expect(group()).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Show more courses' })).toBeTruthy();
+      await press('Show more lessons');
+      const headings = screen.getAllByRole('heading', { level: 1 });
+      expect(headings.map((node) => node.textContent)).toEqual(['Your account is turned off']);
+      expect(group()).toBeNull();
+      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Show more courses' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(navigation.refresh).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('forgets a held search when the course list empties and fills again', async () => {
+    let finish: (answer: Answer) => void = () => undefined;
+    answers(page([lesson()], 'next'));
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const full = <AtlasCourses first={{ items: [myCourse()], nextCursor: null }} />;
+    const { rerender } = renderInTheme(full);
+    type('box');
+    await wait();
+    expect(group()).toBeTruthy();
+    await press('Show more lessons');
+    expect(findLessons).toHaveBeenLastCalledWith('box', 'next');
+
+    rerender(<AtlasCourses first={{ items: [], nextCursor: null }} />);
+    expect(screen.getByText('You don’t have any courses yet.')).toBeTruthy();
+    await act(async () => finish(DEACTIVATED));
+    expect(screen.getByText('You don’t have any courses yet.')).toBeTruthy();
+    expect(navigation.refresh).not.toHaveBeenCalled();
+
+    rerender(full);
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
+    expect(group()).toBeNull();
+    expect(findLessons).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores an old deactivation answer even after returning to the same search', async () => {
     let late: (answer: Answer) => void = () => undefined;
     vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
     answers(page([lesson()]));
@@ -400,9 +452,10 @@ describe('the lessons found', () => {
     type('other');
     type('box');
     await wait();
-    await act(async () => late(FAILED));
+    await act(async () => late(DEACTIVATED));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    expect(navigation.refresh).not.toHaveBeenCalled();
   });
 
   it('are those of the words typed last, however late an answer comes', async () => {

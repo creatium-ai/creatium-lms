@@ -2,7 +2,7 @@
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
-import { useCallback, useRef, useState, type JSX } from 'react';
+import { useCallback, useRef, useState, type JSX, type RefCallback } from 'react';
 import { isTransient, type ClientFailure } from '../_client/learner-api';
 import { useCalls } from '../_course/calls';
 import { Actions, Lines, Panel } from '../_course/CourseView.styles';
@@ -75,7 +75,7 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
   return { open, status, begin, close };
 }
 
-function Cover({ kind, course, start, picture }: CoverProps): JSX.Element {
+function Cover({ kind, course, start, picture, focusStart }: CoverProps): JSX.Element {
   const { Picture, practice } = useLessonParts();
   const isFramed = useLessonFrame() !== null;
   const { title, start: first, again } = COPY[kind];
@@ -95,6 +95,7 @@ function Cover({ kind, course, start, picture }: CoverProps): JSX.Element {
       </Lines>
       <Actions>
         <Button
+          ref={focusStart}
           size="lg"
           startIcon={Picture ? undefined : <PlayIcon />}
           loading={status === 'starting'}
@@ -118,6 +119,7 @@ interface CoverProps {
   kind: PracticeKind;
   course: Playable;
   start: ReturnType<typeof usePracticeStart>;
+  focusStart: RefCallback<HTMLButtonElement>;
 }
 
 interface PracticePlayerProps extends PlayerProps {
@@ -127,14 +129,34 @@ interface PracticePlayerProps extends PlayerProps {
 function PracticePlayer({ kind, live, paths }: PracticePlayerProps): JSX.Element {
   const start = usePracticeStart(live);
   const { open, close } = start;
+  const returning = useRef(false);
+  const focusStart = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !returning.current) {
+      return;
+    }
+    returning.current = false;
+    if (document.activeElement === document.body) {
+      button.focus();
+    }
+  }, []);
+  const closeStage = () => {
+    returning.current = true;
+    close();
+  };
   return open === null ? (
-    <Cover kind={kind} course={live.course} start={start} picture={live.picture} />
+    <Cover
+      kind={kind}
+      course={live.course}
+      start={start}
+      picture={live.picture}
+      focusStart={focusStart}
+    />
   ) : (
     <PracticeStage
       key={open.launch.launchId}
       {...{ kind, live, ...open }}
       signInPath={paths.signInPath}
-      onClose={close}
+      onClose={closeStage}
     />
   );
 }

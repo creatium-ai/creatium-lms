@@ -181,8 +181,8 @@ it('rejects receipts with either foreign key from another company', async () => 
   const { admin, organisationId, person } = await setup();
   const other = await setup();
   const result = await createNotification(db, admin, rights, { ...draft, audience: everyone });
-  if (typeof result === 'string') {
-    throw new Error(result);
+  if (typeof result === 'string' || !('id' in result)) {
+    throw new Error('Expected a sent notification');
   }
   const receipt = { notificationId: result.id, userId: other.person.id };
   for (const company of [organisationId, other.organisationId]) {

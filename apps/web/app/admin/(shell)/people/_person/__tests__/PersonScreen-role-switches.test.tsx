@@ -79,14 +79,21 @@ describe('the switch of your own last role that manages roles', () => {
 
   it('can be used while another of your roles still manages roles', () => {
     const both = viewerWith('it_admin', 'admin');
-    show(aPerson({ id: both.id, roles: [held('it_admin'), held('admin')] }), both);
+    const adminGrantReview = { admin: PERSON_ID, itAdmin: both.id };
+    show(
+      aPerson({ id: both.id, roles: [held('it_admin'), held('admin')], adminGrantReview }),
+      both,
+    );
 
     expect(roleSwitch('Admin').disabled).toBe(false);
     expect(roles().queryByText(BLOCK_COPY.own_last_manager)).toBeNull();
   });
 
   it('can be used on the same role of another person', () => {
-    show(aPerson({ roles: [held('admin')] }), ADMIN);
+    show(
+      aPerson({ roles: [held('admin')], adminGrantReview: { admin: PERSON_ID, itAdmin: null } }),
+      ADMIN,
+    );
 
     expect(roleSwitch('Admin').disabled).toBe(false);
   });
@@ -169,7 +176,14 @@ describe('the role switches of a deactivated person', () => {
 });
 
 it('asks before a role is switched off, and keeps it after Cancel', async () => {
-  show(aPerson({ displayName: 'Grace Mbeki', roles: [held('admin')] }), viewerWith('admin'));
+  show(
+    aPerson({
+      displayName: 'Grace Mbeki',
+      roles: [held('admin')],
+      adminGrantReview: { admin: PERSON_ID, itAdmin: null },
+    }),
+    viewerWith('admin'),
+  );
 
   await userEvent.click(roleSwitch('Admin'));
 
@@ -223,4 +237,56 @@ it('submits the role grant from the confirmation and refreshes after a newer gra
     mode: 'reviewed',
     grant: nextGrant,
   });
+});
+
+it('keeps the Admin review from the original question and only resends after Reload and confirmation', async () => {
+  const currentReview = { admin: '11111111-1111-4111-8111-111111111111', itAdmin: null };
+  const nextReview = { admin: '22222222-2222-4222-8222-222222222222', itAdmin: null };
+  const prior = aPerson({
+    displayName: 'Grace Mbeki',
+    roles: [held('admin')],
+    adminGrantReview: currentReview,
+  });
+  const current = aPerson({ ...prior, displayName: 'Grace M.', adminGrantReview: nextReview });
+  const viewer = viewerWith('admin');
+  const { rerender } = show(prior, viewer);
+  action
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'admin_review_needed', person: current })
+    .mockResolvedValueOnce({ kind: 'done', person: aPerson() });
+  router.refresh.mockImplementationOnce(() => rerender(screenOf(current, viewer)));
+
+  await userEvent.click(roleSwitch('Admin'));
+  rerender(screenOf(current, viewer));
+  expect(
+    screen.getByRole('alertdialog', { name: 'Take the Admin role from Grace Mbeki?' }),
+  ).toBeTruthy();
+  await sayYes();
+  expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+    kind: 'remove_role',
+    role: 'admin',
+    mode: 'reviewed',
+    adminGrantReview: currentReview,
+  });
+  expect(router.refresh).not.toHaveBeenCalled();
+  await userEvent.click(await roles().findByRole('button', { name: 'Reload' }));
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+  await userEvent.click(roleSwitch('Admin'));
+  await sayYes();
+  expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+    kind: 'remove_role',
+    role: 'admin',
+    mode: 'reviewed',
+    adminGrantReview: nextReview,
+  });
+});
+
+it('offers Reload without a removal on an older server that sends no Admin review', async () => {
+  show(aPerson({ roles: [held('admin')] }), viewerWith('admin'));
+  expect(roleSwitch('Admin').disabled).toBe(true);
+  await userEvent.click(roles().getByRole('button', { name: 'Reload' }));
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+  expect(action).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(roleSwitch('Admin').disabled).toBe(true);
 });
