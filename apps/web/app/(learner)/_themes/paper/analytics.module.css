@@ -411,8 +411,14 @@
     inset: 0;
   }
 
+  /* Keep the zero in the reading order without drawing it above an empty bar. */
   .chart[data-kind='bars'] li[data-none] b {
-    display: none;
+    right: auto;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .sessions li {
