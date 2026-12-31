@@ -159,6 +159,54 @@ describe('changing the brand', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
 
+  describe('that saves itself', () => {
+    const SEEN = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
+    const reads = (brand: object) =>
+      vi.mocked(readBrandToEdit).mockResolvedValue({ ok: true, data: { ...NONE, ...brand } });
+
+    it('saves colors that nobody changed since, whatever happened to the other one', async () => {
+      reads({ look: { ...SEEN, accentColor: '#111111' } });
+      const look = { mainColor: LOOK.mainColor, accentColor: '#111111' };
+      vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look } });
+      const result = await changeLook({ mainColor: LOOK.mainColor }, undefined, SEEN);
+      expect(result).toMatchObject({ kind: 'done', brand: { look } });
+      expect(saveLook).toHaveBeenCalledExactlyOnceWith({ mainColor: LOOK.mainColor });
+    });
+
+    it('takes the standard colors for a company that has none', async () => {
+      reads({});
+      vi.mocked(saveLook).mockResolvedValue({ ok: true, data: { ...NONE, look: LOOK } });
+      expect(await changeLook(LOOK, undefined, STANDARD_LOOK)).toMatchObject({ kind: 'done' });
+    });
+
+    it('never saves over the color or theme of someone else', async () => {
+      reads({ look: { ...SEEN, mainColor: '#111111' }, theme: 'studio' });
+      expect(await changeLook(LOOK, undefined, SEEN)).toEqual({ kind: 'brand_changed' });
+      expect(await changeTheme('paper', 'atlas')).toEqual({ kind: 'brand_changed' });
+      expect(await changeTheme('paper', null)).toEqual({ kind: 'brand_changed' });
+      expect(saveLook).not.toHaveBeenCalled();
+      expect(saveTheme).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing twice when an answer was lost and it is there already', async () => {
+      reads({ look: LOOK, theme: 'paper' });
+      const there = { kind: 'done', brand: { look: LOOK, theme: 'paper' } };
+      expect(await changeLook(LOOK, undefined, SEEN)).toMatchObject(there);
+      expect(await changeTheme('paper', 'atlas')).toMatchObject(there);
+      expect(saveLook).not.toHaveBeenCalled();
+      expect(saveTheme).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing while the brand cannot be read, or when what was seen is no color', async () => {
+      vi.mocked(readBrandToEdit).mockResolvedValue({ ok: false, kind: 'unavailable' } as never);
+      expect(await changeLook(LOOK, undefined, SEEN)).toEqual({ kind: 'failed' });
+      expect(await changeTheme('paper', 'atlas')).toEqual({ kind: 'failed' });
+      expect(await changeLook(LOOK, undefined, { mainColor: 'red' })).toEqual({ kind: 'invalid' });
+      expect(await changeTheme('paper', 'nice')).toEqual({ kind: 'invalid' });
+      expect(saveLook).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends nothing that is not a picture, a look or a theme', async () => {
     const svg = { ...BODY, contentType: 'image/svg+xml' };
     for (const result of [

@@ -1,5 +1,5 @@
 import type { BrandLook } from '@open-lms/contracts';
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { STANDARD_LOOK } from '../../../../_brand/palette';
 import type { Choice } from './brand-parts';
 import { previewLook, type ColorEdits } from './palettes';
@@ -7,6 +7,23 @@ import type { Say } from './use-pictures';
 
 function keepLive(choice: Choice, changes: ColorEdits) {
   return choice.followLive?.filter((key) => changes[key] === undefined);
+}
+
+/** Gives what puts these colors back, whatever a website suggested meanwhile. */
+function keepColors(now: RefObject<Choice>, change: (next: Choice) => void) {
+  const before = now.current;
+  return (fields: readonly (keyof BrandLook)[]) => {
+    const current = now.current;
+    const { look, explicitGold, followLive, suggested } = before;
+    if (suggested || !current.suggested) {
+      change({ ...current, look, explicitGold, followLive, suggested });
+      return;
+    }
+    // A website answered during the visit: only what was picked by hand goes back.
+    const back = fields.map((field) => [field, look[field]]);
+    const colors = Object.fromEntries(back) as Partial<BrandLook>;
+    change({ ...current, look: { ...current.look, ...colors } });
+  };
 }
 
 /** The colors and the theme chosen here. */
@@ -20,7 +37,11 @@ export function useChoice(first: Choice, say: Say) {
   };
   const edit = (part: Partial<Choice>) => {
     say(null);
-    change({ ...now.current, ...(part.look && { followLive: undefined }), ...part });
+    change({
+      ...now.current,
+      ...(part.look && { followLive: undefined, suggested: undefined }),
+      ...part,
+    });
   };
   const setLook = (look: BrandLook, edits?: ColorEdits) => {
     const mainOnly = edits && edits.accentColor === undefined;
@@ -36,7 +57,15 @@ export function useChoice(first: Choice, say: Say) {
       ? { ...current.look, ...colors }
       : previewLook(current.look, colors, current.explicitGold);
     const followLive = [...(keepLive(current, colors) ?? []), ...withdrawn];
-    change({ ...current, look, followLive });
+    change({ ...current, look, followLive, suggested: true });
   };
-  return { choice, now, change, edit, setLook, suggestLook };
+  return {
+    choice,
+    now,
+    change,
+    edit,
+    setLook,
+    suggestLook,
+    keepColors: () => keepColors(now, change),
+  };
 }

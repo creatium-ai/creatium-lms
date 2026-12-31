@@ -41,12 +41,15 @@ export interface Part {
   colors?: Partial<BrandLook>;
   /** What is sent, for a part that is a picture. */
   picture?: { kind: PictureKind; body: PictureBody | null };
-  send: (previous?: BrandView) => Promise<BrandResult>;
+  /** With `seen`, it is saved only if nobody changed it since. */
+  send: (previous?: BrandView, seen?: BrandView) => Promise<BrandResult>;
 }
 
 /** What is chosen, and not a picture. */
 export interface Choice {
   explicitGold?: boolean;
+  /** The colors came from a website, and nobody picked them here yet: they wait for Publish. */
+  suggested?: boolean;
   /** A withdrawn website suggestion follows even a publish already in progress. */
   followLive?: readonly (keyof BrandLook)[];
   look: BrandLook;
@@ -108,6 +111,23 @@ const pictureParts = (picked: Picked, iconVersion = 'none'): Part[] =>
     return [{ of: kind, picture: { kind, body }, send }];
   });
 
+const themeSender =
+  (theme: LearnerThemeId): Part['send'] =>
+  (_previous, seen) =>
+    seen ? changeThemeAction(theme, seen.theme) : changeThemeAction(theme);
+
+const lookSender =
+  (colors: Partial<BrandLook>, inUse: BrandLook): Part['send'] =>
+  (previous, seen) => {
+    // Publishing the theme first may have revealed a newer color.
+    const latest = previous ? (previous.look ?? STANDARD_LOOK) : inUse;
+    const other = colors.mainColor ? latest.accentColor : latest.mainColor;
+    const rest = colors.mainColor && colors.accentColor ? [] : [other];
+    return seen
+      ? changeLookAction(colors, rest[0], seen.look ?? STANDARD_LOOK)
+      : changeLookAction(colors, ...rest);
+  };
+
 /** Only what changed is sent, one part at a time. */
 export function partsOf(
   choice: Choice,
@@ -118,7 +138,7 @@ export function partsOf(
   const { look, theme } = choice;
   const parts: Part[] = [];
   if (theme !== inUse.theme) {
-    parts.push({ of: 'theme', send: () => changeThemeAction(theme) });
+    parts.push({ of: 'theme', send: themeSender(theme) });
   }
   if (!sameLook(look, inUse.look)) {
     const colors = {
@@ -128,14 +148,7 @@ export function partsOf(
     parts.push({
       of: 'look',
       colors,
-      send: (previous) => {
-        if (colors.mainColor && colors.accentColor) {
-          return changeLookAction(colors);
-        }
-        // Publishing the theme first may have revealed a newer color.
-        const latest = previous ? (previous.look ?? STANDARD_LOOK) : inUse.look;
-        return changeLookAction(colors, colors.mainColor ? latest.accentColor : latest.mainColor);
-      },
+      send: lookSender(colors, inUse.look),
     });
   }
   return [...parts, ...pictureParts(picked, iconVersion)];
@@ -148,7 +161,7 @@ const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one
  * part since. One that was not changed here goes along with it, and one that is being sent does not.
  */
 export function choiceAfter(
-  { look, theme, explicitGold, followLive }: Choice,
+  { look, theme, explicitGold, followLive, suggested }: Choice,
   before: Choice,
   now: Choice,
   sent: readonly Part[],
@@ -160,6 +173,7 @@ export function choiceAfter(
   };
   return {
     followLive,
+    suggested,
     explicitGold: explicitGold && color('accentColor') === look.accentColor,
     look: { mainColor: color('mainColor'), accentColor: color('accentColor') },
     theme: !isAmong(sent, 'theme') && theme === before.theme ? now.theme : theme,
@@ -173,25 +187,4 @@ export function picturesAfter(picked: Picked, before: BrandView, sent: readonly 
     ...changedPictures(picked, before),
     ...Object.fromEntries(own.map((kind) => [kind, picked[kind]])),
   };
-}
-
-/** `sent` is that part and those that are sent after it. */
-export type OnSaved = (part: Part, brand: BrandView, sent: readonly Part[]) => void;
-
-/** Stops at the first part that fails. Publishing again then sends only what is not saved yet. */
-export async function sendAll(
-  parts: readonly Part[],
-  onSaved: OnSaved,
-): Promise<BrandResult | null> {
-  let previous: BrandView | undefined;
-  for (const [at, part] of parts.entries()) {
-    // A call that never left throws; the person needs the same words as for no answer.
-    const last = await part.send(previous).catch((): BrandResult => ({ kind: 'unreachable' }));
-    if (last.kind !== 'done') {
-      return last;
-    }
-    previous = last.brand;
-    onSaved(part, last.brand, parts.slice(at));
-  }
-  return previous ? { kind: 'done', brand: previous } : null;
 }

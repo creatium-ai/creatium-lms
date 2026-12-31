@@ -32,10 +32,24 @@ export function manualLook(main: string, draft: BrandDraft, edits: Turns) {
     : lookFor(main, draft.getLiveLook());
 }
 
+/** What puts the colors back also forgets that they were picked by hand. */
+function keepColors(draft: BrandDraft, edits: React.RefObject<Turns>) {
+  const { mainColor, accentColor, main, colors } = edits.current;
+  const suggested = colors && { ...colors };
+  const putBack = draft.keepColors();
+  return (fields: readonly (keyof BrandLook)[]) => {
+    // A website can have suggested others during the visit.
+    const newer = edits.current.colors;
+    const latest = newer === colors ? suggested : newer;
+    Object.assign(edits.current, { mainColor, accentColor, main, colors: latest });
+    putBack(fields);
+  };
+}
+
 function manualColors(
   draft: BrandDraft,
   edits: React.RefObject<Turns>,
-): Pick<BrandDraft, 'setLook' | 'setColor'> {
+): Pick<BrandDraft, 'setLook' | 'setColor' | 'keepColors'> {
   function main(color: string) {
     edits.current.mainColor++;
     edits.current.main = color;
@@ -47,6 +61,7 @@ function manualColors(
   }
   return {
     setColor,
+    keepColors: () => keepColors(draft, edits),
     setLook(look, colors) {
       const picked = colors ?? look;
       if (picked.mainColor !== undefined) {

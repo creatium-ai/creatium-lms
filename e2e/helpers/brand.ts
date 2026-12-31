@@ -40,6 +40,16 @@ export async function pickLogo(page: Page, shape: LogoShape): Promise<void> {
   );
 }
 
+/** On the Brand page: picks a tab icon, which waits to be published. */
+export async function pickIcon(page: Page): Promise<void> {
+  const icon = drawn({ width: 64, height: 64, color: '#1447C8' });
+  await pickFile(
+    page.locator('input[type=file][aria-label="Change Tab icon"]'),
+    { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: icon },
+    page.locator('[data-kind="icon"] img[src^="data:"]'),
+  );
+}
+
 export async function setColor(
   page: Page,
   value: string,
@@ -54,6 +64,12 @@ export async function setColor(
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+/** Colors and the theme save themselves. The last one changed says when it is saved. */
+export async function expectSaved(page: Page, what: 'colors' | 'theme'): Promise<void> {
+  await expect(page.getByRole('button', { name: `Undo ${what}`, exact: true })).toBeVisible();
+}
+
+/** For the logo, the pictures and what a website suggested. */
 export async function publishBrand(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Published. People see it')).toBeVisible();

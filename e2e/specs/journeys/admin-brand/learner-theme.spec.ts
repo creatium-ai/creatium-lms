@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectSaved } from '../../../helpers/brand';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { stored } from '../../../helpers/learning';
@@ -21,15 +22,12 @@ const words = (page: Page) =>
 
 const SCREENS = ['/learner', '/courses', '/analytics', '/settings'];
 
-test('the theme an admin publishes is the one every learner screen has', async ({
-  page,
-  signInAs,
-}) => {
+test('the theme an admin picks is the one every learner screen has', async ({ page, signInAs }) => {
   await signInAs('modules-learner');
   await page.goto('/learner');
   const onPaper = await words(page);
 
-  await test.step('is picked with the keyboard, and saved with the page', async () => {
+  await test.step('is picked with the keyboard, and saves itself', async () => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
     const theme = page.getByRole('radiogroup', { name: 'Learner theme' });
@@ -39,8 +37,7 @@ test('the theme an admin publishes is the one every learner screen has', async (
     await expect(theme.getByRole('radio', { name: 'Room' })).toBeChecked();
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
-    await page.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectSaved(page, 'theme');
     await page.reload();
     await expect(theme.getByRole('radio', { name: 'Room' })).toBeChecked();
   });
