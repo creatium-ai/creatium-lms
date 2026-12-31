@@ -6,4 +6,10 @@ describe('PackagesStatusResponse', () => {
     const told = { configured: false, origin: 'https://content.example.net' };
     expect(PackagesStatusResponse.parse(told)).toEqual({ configured: false });
   });
+
+  it('may leave out the library, as a server of an earlier version does', () => {
+    expect(PackagesStatusResponse.parse({ configured: true })).toEqual({ configured: true });
+    const both = { configured: true, library: true };
+    expect(PackagesStatusResponse.parse(both)).toEqual(both);
+  });
 });

@@ -19,6 +19,7 @@ const CHOICES: readonly Choice[] = [
   onOff('COMPANY_SHARED_ACCOUNTS'),
   onOff('MOVE_OUT'),
   onOff('MOVE_IN'),
+  onOff('LIBRARY_PACKAGES'),
   onOff('MCP_ENABLED'),
   onOff('MCP_WRITE_ENABLED'),
   onOff('CONNECTORS_ENABLED'),
