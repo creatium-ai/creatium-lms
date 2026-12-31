@@ -1430,7 +1430,10 @@ set up the Apple Push Notification service (APNs) key in Firebase too.
 Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
 `private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
 the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
-Leave the setting unset to disable sending and both `/me/devices` routes.
+Leave the setting unset to disable sending and all `/me/devices` routes.
+
+From the signed-in page, ask for permission only if `GET /learner-api/me/devices` succeeds
+(404 means alerts are off). Use PUT there to register the phone and DELETE to remove it.
 
 For each install, generate 32 random bytes with a secure random number generator. Encode
 them as 43 base64url characters without padding. Store this key securely on the phone.
