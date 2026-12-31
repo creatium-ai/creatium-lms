@@ -168,7 +168,11 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         size={requiresReview ? 'md' : 'lg'}
         busy={closing.isSaving || isBusy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack || direct.review ? <Back onClick={adding.goBack} /> : undefined}
+        headerActions={
+          canGoBack || direct.review ? (
+            <Back onClick={adding.goBack} disabled={isBusy} />
+          ) : undefined
+        }
         onClose={() => {
           if (!isBusy) {
             closing.close();

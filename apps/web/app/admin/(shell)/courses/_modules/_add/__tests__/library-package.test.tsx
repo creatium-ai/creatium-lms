@@ -150,6 +150,22 @@ it('goes back to the upload, and keeps the focus in the window both ways', async
   expect(button(L.choose)).toBeTruthy();
 });
 
+it('takes no file and does not go back while the course is saved first', async () => {
+  let finish!: (ready: Ready) => void;
+  spies.ready.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  show();
+  await press(L.choose);
+  expect(button('Choose a file')).toHaveProperty('disabled', true);
+  expect(button(C.back)).toHaveProperty('disabled', true);
+  await act(async () => finish({ ok: true, courseId: COURSE_ID, saved: null, revision: 4 }));
+  expect(button('Attach package')).toBeTruthy();
+  expect(button(C.back)).toHaveProperty('disabled', false);
+});
+
 it('cannot be closed while the answer is on its way', async () => {
   let finish!: (answer: AttachLibraryPackageAnswer) => void;
   action.attachLibraryPackageAction.mockReturnValueOnce(
@@ -161,6 +177,7 @@ it('cannot be closed while the answer is on its way', async () => {
   await choose();
   await press('Attach package');
   expect(button('Cancel')).toHaveProperty('disabled', true);
+  expect(button(C.back)).toHaveProperty('disabled', true);
   await userEvent.keyboard('{Escape}');
   expect(spies.onClose).not.toHaveBeenCalled();
   await act(async () => finish({ kind: 'attached', modules: withLessons('Ladders') }));

@@ -68,7 +68,9 @@ export function PackageStep(props: PackageStepProps): JSX.Element {
   const isAsking = upload.stage.kind === 'choosing' && !upload.refused?.requiresReview;
   return (
     <S.Steps>
-      {isAsking && isFull ? null : <PackagePart upload={upload} hint={P.moduleHint} />}
+      {isAsking && isFull ? null : (
+        <PackagePart upload={upload} hint={P.moduleHint} disabled={library.isBusy} />
+      )}
       {isAsking ? <Asking {...props} /> : null}
     </S.Steps>
   );
