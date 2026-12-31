@@ -11,10 +11,12 @@ import { createApi, type Api, type Authenticate } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext, type LtiOptions } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
 import type { AssistantAccess } from './mcp/access.js';
+import { notWorking } from './not-working.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
+import { NO_CREATIUM, type Creatium } from './modules/creatium/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
 import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
@@ -28,7 +30,9 @@ import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
+import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
+import { registerCreatiumRoutes } from './routes/creatium.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
@@ -67,6 +71,7 @@ import { type MediaStore } from './storage/media-store.js';
 
 export interface AppOptions extends LessonFileOptions {
   db?: Database;
+  pushEnabled?: boolean;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
   logger?: Logger;
@@ -92,6 +97,8 @@ export interface AppOptions extends LessonFileOptions {
   lti?: LtiOptions;
   /** Keeps the AI provider keys. Without it the page says what IT has to set. */
   aiProviders?: AiProviders;
+  /** Keeps the Creatium keys. Without it the page says what IT has to set. */
+  creatium?: Creatium;
   /** The model that makes course pictures, and how many a company may make in a day. */
   coursePictures?: PictureSettings;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
@@ -123,24 +130,15 @@ function withMail(given: AppOptions): WithMail {
   return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
-// Optional features that are set up but cannot run: /ready shows each one as a false check.
-const notWorking = (options: AppOptions): string[] => [
-  ...(options.launchSigningBroken ? ['launchSigning'] : []),
-  ...(options.mcpBroken ? ['mcp'] : []),
-  ...(options.connectorsBroken ? ['connectors'] : []),
-  ...(options.aiProviders?.status === 'bad_install_key' ? ['aiProvider'] : []),
-];
-
 function registerDataRoutes(
   api: Api,
   db: () => Database,
   { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
-  const { sampleCourses } = options;
   registerPeopleRoutes(api, db, invites);
   if (options.firstAdminPage) {
-    registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
+    registerFirstAdminRoutes(api, db, options.firstAdminPage, options.sampleCourses);
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
@@ -163,8 +161,10 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
+  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
+  registerNotificationRoutes(api, db, options.pushEnabled);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */
@@ -183,12 +183,11 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
 /** The connector routes exist only while connectors are on. */
 function registerConnectors(api: Api, options: AppOptions): void {
   const { connectors } = options;
-  if (!connectors) {
-    return;
+  if (connectors) {
+    const db = databaseOf(options);
+    registerConnectorAppRoutes(api, db, connectors);
+    registerMyConnectorRoutes(api, db, connectors);
   }
-  const db = databaseOf(options);
-  registerConnectorAppRoutes(api, db, connectors);
-  registerMyConnectorRoutes(api, db, connectors);
 }
 
 export function createApp(given: AppOptions = {}): Express {
@@ -212,7 +211,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerLaunchRoutes(api, options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
-  registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
+  registerMcpSettings(api, databaseOf(options), options.mcp);
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });

@@ -200,6 +200,8 @@ services:
       MIGRATE_ON_START: 'true'
       # Serves AI assistants at /mcp when true; off by default (docs/architecture/mcp-server.md).
       MCP_ENABLED: ${MCP_ENABLED:-false}
+      # Also lets assistants create draft courses. Register them again first (docs/deploy.md).
+      MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-false}
       MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-}
       # Names the connector in an assistant, with "LMS" after it. Learners see the name itself.
       LMS_NAME: ${LMS_NAME:-}
@@ -252,6 +254,10 @@ services:
       CONNECTOR_APP_LINEAR_SECRET: ${CONNECTOR_APP_LINEAR_SECRET:-}
       CONNECTOR_APP_GITHUB_ID: ${CONNECTOR_APP_GITHUB_ID:-}
       CONNECTOR_APP_GITHUB_SECRET: ${CONNECTOR_APP_GITHUB_SECRET:-}
+      # Alerts on phones, off while it is empty (docs/deploy.md, "Phone alerts").
+      PUSH_FCM_KEY: ${PUSH_FCM_KEY:-}
+      # Only when Creatium gives you another address (docs/creatium.md).
+      CREATIUM_API_URL: ${CREATIUM_API_URL:-}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_BASE_URL: ${AI_BASE_URL:-}
       COURSE_PICTURE_MODEL: ${COURSE_PICTURE_MODEL:-}

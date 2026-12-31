@@ -1,7 +1,7 @@
 'use client';
 
 import { MAX_JOIN_DOMAINS, type DomainJoinSettings } from '@open-lms/contracts';
-import { Button, Notice, Switch, TextArea, UsersIcon } from '@open-lms/maker-ui';
+import { Button, Notice, Switch, TextArea } from '@open-lms/maker-ui';
 import { useState, useTransition, type SubmitEvent } from 'react';
 import { Copyable } from '../../../../../_ui/Copyable';
 import { Fold, Lead } from '../../../../_ui/Fold';
@@ -105,11 +105,7 @@ function Feedback({ answer }: { answer?: Answer }) {
 export function DomainJoinCard({ settings }: { settings: DomainJoinSettings }) {
   const form = useDomains(settings);
   return (
-    <Fold
-      title={C.TITLE}
-      icon={<UsersIcon size={22} />}
-      state={form.settings.enabled ? 'On' : 'Off'}
-    >
+    <Fold title={C.TITLE} state={form.settings.enabled ? 'On' : 'Off'}>
       <Lead>{C.LEAD}</Lead>
       {form.settings.available ? null : <Notice tone="neutral">{C.SETUP}</Notice>}
       <S.Form aria-label={C.TITLE} onSubmit={form.submit}>

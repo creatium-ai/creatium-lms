@@ -3,6 +3,7 @@
 import { SegmentedTabs } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
+import { RetryButton } from '../../../_ui/StateActions';
 import { CoursePicture } from '../../courses/_cover/CoursePicture';
 import { scoresIn } from '../../courses/_scores/score-words';
 import { Scores } from '../../courses/_scores/Scores';
@@ -15,7 +16,7 @@ import type { PersonCourseRow, PersonCoursesView } from './person-courses';
 import { Small } from './styles';
 
 const TITLE = 'Courses';
-const PROBLEM = 'The courses could not be loaded. Reload to try again.';
+const PROBLEM = 'The courses could not be loaded.';
 const MORE = 'Only the newest courses are shown, so neither list is complete.';
 const TABS: Readonly<Record<CourseTab, string>> = { todo: 'To do', done: 'Done' };
 const NONE_IN: Readonly<Record<CourseTab, string>> = {
@@ -60,9 +61,9 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
   );
 }
 
-const Said = ({ children, role }: { children: string; role?: 'status' }): JSX.Element => (
+const Said = ({ children }: { children: string }): JSX.Element => (
   <Note>
-    <Small role={role}>{children}</Small>
+    <Small>{children}</Small>
   </Note>
 );
 
@@ -133,7 +134,12 @@ function SplitList({ view, title }: { view: Given; title: string }): JSX.Element
 /** Why there is no list: they could not be read, or there are none. */
 const noList = (view: PersonCoursesView): JSX.Element =>
   view.kind === 'problem' ? (
-    <Said role="status">{PROBLEM}</Said>
+    <Note>
+      <L.BlockHead>
+        <Small role="status">{PROBLEM}</Small>
+        <RetryButton statusAlign="start" />
+      </L.BlockHead>
+    </Note>
   ) : (
     <Said>{view.more ? NONE_FOUND : `${NO_COURSES} yet.`}</Said>
   );

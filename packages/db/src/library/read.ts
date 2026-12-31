@@ -54,7 +54,7 @@ const LABELLED = ['video', 'coach', 'roleplay'] as const;
 /** A link counts as what it is labelled; one with a label no kind has stays with the links. */
 function isShownAs(kind: LibraryKindName) {
   const isKind = eq(libraryItems.kind, kind);
-  if (kind === 'page' || kind === 'file' || kind === 'lti') {
+  if (kind === 'page' || kind === 'file' || kind === 'lti' || kind === 'scorm' || kind === 'cmi5') {
     return isKind;
   }
   return kind === 'link'
@@ -65,15 +65,24 @@ function isShownAs(kind: LibraryKindName) {
     : or(isKind, eq(libraryItems.activity, kind));
 }
 
-export const inLibrary = (organisationId: string, id: string) =>
-  and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));
+export const inLibrary = (organisationId: string, id: string, kinds?: readonly LibraryKindName[]) =>
+  and(
+    eq(libraryItems.id, id),
+    eq(libraryItems.organisationId, organisationId),
+    kinds ? inArray(libraryItems.kind, [...kinds]) : undefined,
+  );
 
 /** The item as it is, held until the transaction ends. */
-export async function held(tx: Transaction, actor: AuditActor, id: string) {
+export async function held(
+  tx: Transaction,
+  actor: AuditActor,
+  id: string,
+  kinds?: readonly LibraryKindName[],
+) {
   const [item] = await tx
     .select()
     .from(libraryItems)
-    .where(inLibrary(actor.organisationId, id))
+    .where(inLibrary(actor.organisationId, id, kinds))
     .for('update');
   if (!item) {
     return undefined;
@@ -96,12 +105,13 @@ export async function findLibraryItem(
   db: Database,
   organisationId: string,
   id: string,
+  kinds?: readonly LibraryKindName[],
 ): Promise<LibraryItemRecord | undefined> {
   const [found] = await db
     .select({ item: record, file: lessonFiles })
     .from(libraryItems)
     .leftJoin(lessonFiles, itsFile)
-    .where(inLibrary(organisationId, id));
+    .where(inLibrary(organisationId, id, kinds));
   return found && { ...found.item, file: found.file };
 }
 

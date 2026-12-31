@@ -6,7 +6,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changePersonAction } from '../_actions/actions';
 import type { ChangeResult } from '../_actions/change';
-import { changedBehindYou, type PersonAction } from './rules';
+import { changedBehindYou } from './behind-you';
+import type { PersonAction, Reason } from './rules';
 
 export type SentResult = ChangeResult;
 
@@ -27,12 +28,14 @@ export interface PersonChanges {
   clear: () => void;
 }
 
+// The form says these beside what was typed.
+const TOLD: ReadonlySet<Reason> = new Set(['email_moved', 'own_moved', 'own_field_gone']);
+
 function isStale(shown: Person, action: PersonAction, result: SentResult): boolean {
   if (result.kind === 'done') {
     return changedBehindYou(shown, action, result.person);
   }
-  // Another email is told in the form, beside what was typed.
-  return result.kind === 'refused' && result.reason !== 'email_moved' && result.person !== null
+  return result.kind === 'refused' && !TOLD.has(result.reason) && result.person !== null
     ? changedBehindYou(shown, null, result.person)
     : false;
 }

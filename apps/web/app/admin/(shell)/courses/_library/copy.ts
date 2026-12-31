@@ -16,16 +16,15 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   coach: 'Coach',
   roleplay: 'Roleplay',
 };
-const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+const KIND_LABEL: Readonly<Record<ShownLibraryKind, string>> = {
   page: 'Page',
   file: 'File',
   lti: 'Outside tool',
+  scorm: 'SCORM package',
+  cmi5: 'cmi5 package',
+  other: 'Another type',
   ...LINKED_LABEL,
 };
-
-/** A type newer than this page is only told apart from the ones it knows. */
-const libraryKindLabel = (kind: ShownLibraryKind): string =>
-  kind === 'other' ? 'Another type' : KIND_LABEL[kind];
 
 type Labelled = { kind: ShownLibraryKind } & LinkShown & FileShown;
 
@@ -34,7 +33,7 @@ export function libraryLabel({ kind, activity, fileType }: Labelled): string {
   if (activity) {
     return ACTIVITY_LABEL[activity];
   }
-  return fileType ? FILE_LABEL[fileType] : libraryKindLabel(kind);
+  return fileType ? FILE_LABEL[fileType] : KIND_LABEL[kind];
 }
 
 export const KIND_CHOICES = (Object.keys(LINKED_LABEL) as LinkedKind[]).map((value) => ({

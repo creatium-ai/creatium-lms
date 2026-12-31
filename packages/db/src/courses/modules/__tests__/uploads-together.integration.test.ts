@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedInModules } from '../../../__tests__/course-item-seeds.js';
+import { expireRemovedLessons, seedInModules } from '../../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { DAYS_AGO, FILE_ITEM, seedLessonFile } from '../../../__tests__/file-seeds.js';
 import { seedLibraryItem } from '../../../__tests__/library-seeds.js';
@@ -115,12 +115,27 @@ describe('a course with an uploaded video and a document', () => {
     expect(await save(courseId, [link])).toMatchObject({ status: 'saved' });
     expect(await swept(both)).toEqual({ video: false, file: false });
     expect(await save(copy.id, [link])).toMatchObject({ status: 'saved' });
-    const left = await t.db.select().from(courseItems).where(eq(courseItems.courseId, courseId));
-    expect(left.filter(({ removedAt }) => removedAt !== null)).toMatchObject([
+    const hidden = () =>
+      t.db
+        .select()
+        .from(courseItems)
+        .where(and(eq(courseItems.courseId, courseId), isNotNull(courseItems.removedAt)));
+    const retained = await hidden();
+    expect(retained).toHaveLength(2);
+    expect(retained).toEqual(
+      expect.arrayContaining(shared.map((refs) => expect.objectContaining(refs))),
+    );
+    expect(await used()).toBe(1500);
+    expect(await swept(both)).toEqual({ video: false, file: false });
+    expect(await expireRemovedLessons(t.db, courseId, copy.id)).toEqual({
+      deleted: 2,
+      released: 2,
+    });
+    expect(await hidden()).toMatchObject([
       { videoId: null, fileId: null },
       { videoId: null, fileId: null },
     ]);
-    // Nothing plays the video. The document waits for a lesson until the clean-up takes it.
+    // The document remains counted until the file sweep takes it.
     expect(await used()).toBe(1000);
     expect(await sweptADayLater(both)).toEqual({ video: true, file: true });
     expect(await used()).toBe(0);

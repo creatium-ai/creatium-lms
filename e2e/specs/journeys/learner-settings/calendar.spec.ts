@@ -6,6 +6,7 @@ import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { change } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
+import { openRow } from '../../../helpers/open-row';
 import { expectTouchTarget } from '../../../helpers/targets';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -174,6 +175,7 @@ for (const look of LEARNER_THEMES) {
     await signInAs('learner');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/settings');
+    await openRow(page, 'Calendar', look);
     await button(page, 'Make a link').click();
     await expect(button(page, 'Copy link')).toBeFocused();
     await expectInSight(cardOf(page).getByText(/shown only this once/));
@@ -191,11 +193,13 @@ for (const look of LEARNER_THEMES) {
     await signInAs('learner');
     await page.goto('/settings');
     const inView = async (name: string): Promise<void> => {
+      await openRow(page, 'Calendar', look);
       const width = page.viewportSize()?.width ?? 0;
       const box = await button(page, name).boundingBox();
       expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(width);
     };
     await atEverySize(page, () => inView('Make a link'));
+    await openRow(page, 'Calendar', look);
     await button(page, 'Make a link').click();
     await expect(field(page)).toBeVisible();
     await atEverySize(page, () => inView('Copy link'));

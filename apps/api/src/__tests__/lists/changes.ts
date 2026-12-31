@@ -62,6 +62,15 @@ const addTexts = ({ organisationId, course, question }: ListedCompany) => [
     from generate_series(1, ${ROWS}::int) number`,
 ];
 
+const addRemovedItems = ({ removedItemsCourse }: ListedCompany) =>
+  [2, 0].map((days) =>
+    copyOf(
+      'course_items',
+      sql`select id from course_items where course_id = ${removedItemsCourse} limit 1`,
+      { removed_at: new Date(Date.now() - days * 86_400_000).toISOString() },
+    ),
+  );
+
 const PEOPLE = { move: rename('users', 'display_name') };
 const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
 const UNITS = {
@@ -104,6 +113,10 @@ const TARGETS: Changes = {
 
 /** By route and cursor. */
 export const CHANGES: Readonly<Record<string, Changes>> = {
+  '/admin/notifications': {
+    remove: removeFrom('notifications'),
+    ...addTimed('notifications', 'send_at'),
+  },
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
   '/courses': {
@@ -111,6 +124,11 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  '/courses/:courseId/removed-items': {
+    remove: (id) =>
+      sql`update course_items set removed_at = now() - interval '31 days' where id = ${id}`,
+    add: addRemovedItems,
+  },
   // Nobody can change what they wrote. It goes with its author, or when its course does.
   '/courses/:courseId/survey/questions/:questionId/texts': {
     remove: (text, { question }) =>
@@ -155,6 +173,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
     remove: removePath,
   },
+  '/me/notifications': { remove: removeFrom('notifications') },
   '/me/lesson-search': {
     move: (id, to, company) =>
       sql`update enrolments set created_at = ${ENROLLED[to]} where course_id = ${id}

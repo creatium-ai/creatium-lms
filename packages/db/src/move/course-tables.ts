@@ -54,6 +54,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.courseCertificateSettings,
+    moves: columns('course_id organisation_id enabled valid_for_months'),
+  },
+  {
     table: schema.courseSurveys,
     moves: columns('course_id organisation_id enabled with_names questions updated_at'),
   },
@@ -81,8 +85,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id organisation_id state file_name byte_size content_type storage_key uploaded_by created_at
        ready_at course_gone_at`,
     ),
-    // The new LMS finds out by itself what nothing uses, and waits its own day.
-    leaves: columns('unused_since'),
+    // The new LMS starts its own retention clock and has no requests in flight from the old one.
+    leaves: columns('unused_since upload_attempt_id'),
     // One that is still coming in has no file yet. It is uploaded again on the new LMS.
     whose: (organisationId) =>
       sql`lesson_files.organisation_id = ${organisationId} and lesson_files.state = 'ready'`,
@@ -117,8 +121,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.scormPackages,
     moves: columns(
-      `id organisation_id course_id item_id version scorm_version title launch_href settings
-       warnings file_count total_bytes storage_prefix uploaded_by created_at`,
+      `id organisation_id course_id item_id library_item_id library_kind version scorm_version title launch_href settings
+       may_record lesson_order warnings file_count total_bytes storage_prefix uploaded_by created_at`,
     ),
     atATime: LARGE,
   },
@@ -131,7 +135,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.cmi5Packages,
     moves: columns(
-      `id organisation_id course_id item_id version title structure warnings file_count total_bytes
+      `id organisation_id course_id item_id library_item_id library_kind version title structure warnings file_count total_bytes
        storage_prefix uploaded_by created_at`,
     ),
     atATime: LARGE,

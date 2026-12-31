@@ -4,6 +4,7 @@ import {
   companyLimitMessage,
   MOVE_FINISHING_MESSAGE,
   MOVE_WAITING_MESSAGE,
+  NOT_SEEN,
   type ErrorBody,
 } from '@open-lms/contracts';
 import {
@@ -12,6 +13,7 @@ import {
   CompanyLimitError,
   faultOf,
   MoveFinishingError,
+  UnseenNameError,
 } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestIdOf, type Log } from './request-context.js';
@@ -55,6 +57,10 @@ function fromDatabase(err: unknown): ApiError | undefined {
   if (err instanceof CompanyLimitError) {
     const { kind, limit, refused } = err;
     return new ApiError(`company_${kind}_limit`, companyLimitMessage(kind, limit, refused));
+  }
+  if (err instanceof UnseenNameError) {
+    const details = [{ path: `body.${err.path}`, message: NOT_SEEN }];
+    return new ApiError('validation_failed', 'Some of the input is not valid', details);
   }
   if (!gaveWay(err)) {
     return undefined;

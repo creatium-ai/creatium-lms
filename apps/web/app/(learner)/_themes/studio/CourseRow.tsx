@@ -59,7 +59,8 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
 function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
   return (
     <span className={styles.after}>
-      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>Opens after {lesson}
+      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>
+      {lesson}
     </span>
   );
 }
@@ -73,7 +74,9 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>
           {item.title}
-          {item.opensAfter && !item.done ? <LockedAfter lesson={item.opensAfter} /> : null}
+          {item.opensAfter && !item.done ? (
+            <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
+          ) : null}
         </span>
         {item.done ? <span className={styles.note}>Done</span> : null}
         <Way item={item} {...way} />

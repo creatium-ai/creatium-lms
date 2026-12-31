@@ -122,7 +122,7 @@ Nothing, until you turn it on.
 
 | What                      | Sends                                                        | Turned on by                                         |
 | ------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| **Email**                 | Invites, codes and password resets                           | [Your mail settings](deploy.md#email-invites)        |
+| **Email**                 | Invites, codes, password resets and sign-in notices          | [Your mail settings](deploy.md#email-invites)        |
 | **LTI tools**             | An id. Name, email or role only when an admin allows it      | [LTI](architecture/lti.md)                           |
 | **Coaches and roleplays** | Only what the admin allows and the learner agreed to         | [The context packet](architecture/context-packet.md) |
 | **Connectors**            | A request to the service a learner connected. They only read | [Connectors](connectors.md)                          |
@@ -153,6 +153,10 @@ Three rules keep it easy to change:
 - **A shipped migration never changes.** A new version adds a new one, and the API runs them when it
   starts.
 - **Anything new is off until it's set up.** An update never sends data somewhere new by itself.
+
+The removed-lesson index is built concurrently by the deployment migration runner on a dedicated
+database session. If the build is interrupted, the next run retries an invalid index with the
+expected definition. A conflicting object stops the migration for operator review.
 
 ## Read more about one part
 

@@ -7,6 +7,7 @@ import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import {
   type PathActor,
@@ -147,6 +148,7 @@ export function updatePath(db: Database, actor: PathActor, id: string, changes: 
     if (!before) {
       return undefined;
     }
+    requireSeen('title', changes.title, before.title);
     const changed = changedFields(changes, before);
     if (changed.length > 0) {
       await tx

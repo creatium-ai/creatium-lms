@@ -85,6 +85,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   clearCookies();
 });
 
@@ -172,6 +174,47 @@ describe('the frame', () => {
     expect(tileOf(<AdminShell data={MANAGER}>page</AdminShell>)).not.toBe(own);
   });
 
+  it.each([
+    ['a square logo', [80, 80], '/icon.png', '/own.png'],
+    ['a wide logo beside a tab icon', [320, 40], '/icon.png', '/icon.png'],
+    ['a wide logo alone', [320, 40], null, '/logo-mark.svg'],
+    ['a logo without a size', [0, 0], '/icon.png', '/own.png'],
+  ] as const)('shows the right mark for %s', async (_case, [width, height], icon, shown) => {
+    const decoded = vi.fn(() => Promise.resolve());
+    vi.stubGlobal(
+      'Image',
+      class extends Image {
+        override decode = decoded;
+      },
+    );
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(width);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(height);
+    renderInTheme(
+      <AdminShell data={MANAGER} logo="/own.png" icon={icon}>
+        page
+      </AdminShell>,
+    );
+    const mark = () =>
+      screen.getByRole('link', { name: 'Admin home' }).querySelector('img')?.getAttribute('src');
+    // The logo stays until its size is known, so a square one never blinks.
+    expect(mark()).toBe('/own.png');
+    await vi.waitFor(() => expect(decoded).toHaveBeenCalled());
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(mark()).toBe(shown);
+  });
+
+  it("fills the window with the company's own photo, once", () => {
+    renderInTheme(
+      <AdminShell data={MANAGER} background="/office.webp">
+        <p>Page</p>
+      </AdminShell>,
+    );
+    const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
+    expect(shell?.getAttribute('data-picture')).toBe('own');
+    expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe('url("/office.webp")');
+    expect(shell?.style.getPropertyValue('--maker-ground-size')).toBe('cover');
+  });
+
   it('paints the sketch ground behind the page', () => {
     renderShell(MANAGER);
     const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
@@ -180,25 +223,18 @@ describe('the frame', () => {
   });
 
   it.each([
-    [null, '/company.webp', '/maker-ground.webp', false],
-    [
-      { mainColor: '#10515A', accentColor: '#D9A73E' },
-      '/company.webp',
-      '/maker-ground.webp',
-      false,
-    ],
-    [{ mainColor: '#203A80', accentColor: '#DBE0FF' }, null, '/maker-ground.webp', true],
-    [{ mainColor: '#203A80', accentColor: '#DBE0FF' }, '/picture?v=2', '/picture?v=2', true],
-  ] as const)('paints the right ground for %o and %s', (look, background, picture, own) => {
+    [null, false],
+    [{ mainColor: '#10515A', accentColor: '#D9A73E' }, false],
+    [{ mainColor: '#203A80', accentColor: '#DBE0FF' }, true],
+  ] as const)('paints its own ground for %o', (look, own) => {
     renderInTheme(
-      <AdminShell data={MANAGER} look={look} background={background}>
+      <AdminShell data={MANAGER} look={look}>
         <h1>Page</h1>
       </AdminShell>,
     );
     const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
     expect(shell?.hasAttribute('data-company-look')).toBe(own);
-    expect(shell?.hasAttribute('data-company-photo')).toBe(own && !!background);
-    expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe(`url("${picture}")`);
+    expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe('url("/maker-ground.webp")');
   });
 
   it('leaves focus alone when the shell first appears', () => {

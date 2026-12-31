@@ -231,4 +231,46 @@ describe('the library in the Add lesson popup', () => {
     await Promise.resolve();
     expect(await rows()).toHaveLength(1);
   });
+
+  it('keeps deliberate selections while replacing results for a new search', async () => {
+    const oldPage = Promise.withResolvers<FindResult>();
+    const newSearch = Promise.withResolvers<FindResult>();
+    answers(found([SALES, MANAGER], 'n1'));
+    actions.findItemsAction
+      .mockReturnValueOnce(oldPage.promise)
+      .mockReturnValueOnce(newSearch.promise);
+    const onToggle = show({ chosen: [MANAGER] });
+    await press('Show more');
+    await type('manager');
+    await waitFor(() =>
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'manager' }),
+    );
+    expect(screen.getByRole('status').textContent).toBe('Loading the library.');
+    await act(async () => oldPage.resolve(found([pick('3', 'Obsolete page result')])));
+    expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(onToggle).not.toHaveBeenCalled();
+
+    await act(async () => newSearch.resolve(found([MANAGER])));
+    expect(await rows()).toEqual(['Manager guide Web page']);
+    expect((await tile('Manager guide Web page')).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each(['forbidden', 'signed_out'] as const)(
+    'starts at page one after a later page reports %s',
+    async (kind) => {
+      answers(found([SALES]), found([SALES], 'n1'), { kind }, found([MANAGER]));
+      show();
+      await tile('Sales guide Web page');
+      await type('guide');
+      await press('Show more');
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'guide', cursor: 'n1' });
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+
+      await press('Try again');
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'guide' });
+      expect(await rows()).toEqual(['Manager guide Web page']);
+    },
+  );
 });

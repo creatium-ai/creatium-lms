@@ -1,7 +1,8 @@
 'use client';
 
 import type { CaptionLanguage, Playback } from '@open-lms/contracts';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
+import type { MyItem, MyOutline } from '../../_api/my-outline';
 import {
   captionsAddress,
   confirmFinished,
@@ -16,6 +17,9 @@ import {
 } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
+import type { MessageKind } from '../_ui/state-copy';
+import type { Place } from './outline-model';
+import type { Playable } from './use-course';
 
 /**
  * What the lessons of a course ask the server for, and where they link to. `at` is the address of
@@ -25,6 +29,8 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Whether a learner can use the regular launch while lesson words are unavailable. */
+  startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
   sendProgress: typeof sendProgress;
   renewPlayback: typeof renewPlayback;
@@ -45,13 +51,31 @@ export interface LessonCalls {
   itemPath: typeof itemPath;
   /** Where someone goes from the course as a whole. */
   home: { title: string; href: string };
+  /** Hears that the form was sent which opens a page on another site. */
+  sentTo?: (lesson: Playable['course']) => void;
+  /** Opens a lesson before its turn, and says how the course is then. Without it nobody can. */
+  openAnyway?: (itemId: string) => (outline: MyOutline) => MyOutline;
+  /** Why a lesson does not open here, in place of its player. */
+  whyNotHere?: (item: MyItem) => string | null;
+  /** The course is the learner's own, so finishing it can give them a certificate. */
+  earns?: boolean;
+  /** Said with every lesson. */
+  noteOn?: (place: Place) => ReactNode;
+  /** In place of the usual words of a message. */
+  words?: Partial<Record<MessageKind, string>>;
+  /** In place of what the players say, by their usual words. */
+  instead?: ReadonlyMap<string, string>;
+  /** Hears that a package was closed, or opened in a tab of its own, whose end nobody hears of. */
+  closed?: (lesson: Playable['course']) => void;
 }
 
 /** Of a learner, in a course of their own. */
 export const LEARNER_CALLS: LessonCalls = {
+  earns: true,
   readOutline,
   launchItem,
   readItemPage,
+  startWithoutPage: true,
   confirmFinished,
   sendProgress,
   renewPlayback,

@@ -185,6 +185,8 @@ describe('loading', () => {
       connector_sign_ins: 0,
       // None: a key belongs to one company.
       ai_provider_keys: 0,
+      creatium_keys: 0,
+      creatium_courses: 0,
       // None: a package is files in the store, and the sample writes only to the database.
       scorm_packages: 0,
       package_leftovers: 0,
@@ -231,6 +233,9 @@ describe('loading', () => {
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
+      // None: a course gives a certificate once its author says so.
+      course_certificate_settings: 0,
+      course_certificates: 0,
       survey_asked: 0,
       survey_answers: 0,
       course_picture_settings: 0,
@@ -257,6 +262,9 @@ describe('loading', () => {
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,
+      notifications: 0,
+      notification_receipts: 0,
+      push_devices: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

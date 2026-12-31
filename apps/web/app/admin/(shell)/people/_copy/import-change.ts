@@ -31,6 +31,8 @@ const NONE: Readonly<Record<ImportChange['what'], string>> = {
   team: 'no team',
   role: LEARNER,
 };
+/** For an own field in which someone has nothing yet. */
+export const NOTHING = 'nothing';
 /** Said between the two instead of the arrow, which a screen reader may leave out. */
 export const BECOMES = 'becomes';
 

@@ -164,6 +164,11 @@ const UNANSWERED = {
     vi.mocked(unmarkLearnerAction).mockImplementation(lost);
     await takeBack();
   },
+  'a new due date': async () => {
+    vi.mocked(changeOwnDueAction).mockImplementation(lost);
+    await changeDue();
+    await press('Cancel');
+  },
 };
 
 describe.each(Object.entries(UNANSWERED))('the focus, when no answer came to %s', (_, change) => {

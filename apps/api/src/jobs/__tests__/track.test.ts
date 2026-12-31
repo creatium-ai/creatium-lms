@@ -21,20 +21,25 @@ it('does no work on a retry poll without a claim', async () => {
   expect(work).not.toHaveBeenCalled();
 });
 
+function overlappingPoll() {
+  const checked = Promise.withResolvers<boolean>();
+  const work = vi.fn((retry: boolean) => (retry ? checked.promise : Promise.resolve(true)));
+  const stop = pollJob({
+    name: 'old-mail',
+    log: vi.fn(),
+    work,
+    immediate: false,
+    everyMs: 61_000,
+    retryEveryMs: 60_000,
+  });
+  return { checked, work, stop };
+}
+
 it.each([false, true])(
   'runs a missed scheduled sweep only when the overlapping retry had no work (%s)',
   async (claimed) => {
     vi.useFakeTimers();
-    const checked = Promise.withResolvers<boolean>();
-    const work = vi.fn((retry: boolean) => (retry ? checked.promise : Promise.resolve(true)));
-    const stop = pollJob({
-      name: 'old-mail',
-      log: vi.fn(),
-      work,
-      immediate: false,
-      everyMs: 61_000,
-      retryEveryMs: 60_000,
-    });
+    const { checked, work, stop } = overlappingPoll();
     try {
       await vi.advanceTimersByTimeAsync(61_000);
       expect(work.mock.calls).toEqual([[true]]);
@@ -48,3 +53,27 @@ it.each([false, true])(
     }
   },
 );
+
+it('drains a pending retry check without starting its queued sweep after stop', async () => {
+  vi.useFakeTimers();
+  const { checked, work, stop } = overlappingPoll();
+  try {
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(work.mock.calls).toEqual([[true]]);
+
+    const drained = vi.fn();
+    const stopping = Promise.resolve(stop()).then(drained);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(drained).not.toHaveBeenCalled();
+
+    checked.resolve(false);
+    await stopping;
+    await vi.advanceTimersByTimeAsync(122_000);
+    expect(drained).toHaveBeenCalledOnce();
+    expect(work.mock.calls).toEqual([[true]]);
+  } finally {
+    checked.resolve(false);
+    await stop();
+    vi.useRealTimers();
+  }
+});

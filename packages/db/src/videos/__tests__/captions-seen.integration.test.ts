@@ -35,7 +35,11 @@ const words = async () => {
   return rows.map(({ vtt }) => vtt);
 };
 const records = async () => {
-  const rows = await t.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+  const rows = await t.db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.targetId, videoId))
+    .orderBy(auditEvents.createdAt);
   return rows.map(({ action }) => action);
 };
 

@@ -27,15 +27,15 @@ async function logoOf(db: Database, id: string, address: string): Promise<MailLo
 export async function companyLookOf(
   db: Database,
   slug: string | null | undefined,
-  webOrigin: string,
+  webOrigin: string | undefined,
 ): Promise<CompanyLook | undefined> {
   const company = slug && companyAddressesOn() ? await findOrganisationBySlug(db, slug) : undefined;
   if (!slug || !company) {
     return undefined;
   }
   const { id, look } = company;
-  const address = `${webOrigin}/learner-api/companies/${slug}/logo`;
-  const logo = company.logo && (await logoOf(db, id, address));
+  const address = `${webOrigin}/learner-api/companies/${slug}/mail-logo`;
+  const logo = webOrigin && company.logo && (await logoOf(db, id, address));
   return {
     slug,
     ...(logo ? { logo } : {}),

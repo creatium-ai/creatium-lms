@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/first-admin';
+import { expectAbort } from '../../../fixtures/page-problems';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { ADMIN_SIGN_IN, ADMIN_SIGN_UP } from '../../../pages/admin-shell-page';
@@ -103,9 +104,22 @@ test('the first visitor corrects the form and goes on to sign in by keyboard', a
 
   await test.step('the corrected password leads straight to sign-in, with setup next', async () => {
     await replaceText(page, GOOD);
+    // Chromium can report the successful action as aborted when the sign-in form navigates away.
+    // Only this response may be interrupted. The sign-in request and destination are checked below.
+    const created = page
+      .waitForResponse((response) => {
+        const request = response.request();
+        return (
+          response.url() === `${install.web}/admin` &&
+          request.method() === 'POST' &&
+          request.resourceType() === 'fetch' &&
+          response.status() === 200
+        );
+      })
+      .then((response) => expectAbort(response.request()));
     const signingIn = page.waitForRequest(`${install.web}/auth/sign-in`);
     await page.keyboard.press('Enter');
-    const sent = await signingIn;
+    const [sent] = await Promise.all([signingIn, created]);
     expect(sent.method()).toBe('POST');
     expect(Object.fromEntries(new URLSearchParams(sent.postData() ?? ''))).toEqual({
       email: EMAIL,

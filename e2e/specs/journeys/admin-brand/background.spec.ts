@@ -39,6 +39,11 @@ const behind = (page: Page) =>
     .first()
     .evaluate((shell) => getComputedStyle(shell, '::before').backgroundImage);
 
+const behindAdmin = (page: Page) =>
+  page
+    .locator('[data-ground]')
+    .evaluate((shell) => getComputedStyle(shell, '::before').backgroundImage);
+
 /** Without a course the page shows the picture itself, beside a welcome, and has paper behind it. */
 const inWelcome = (page: Page) => page.locator('[data-shows-picture] section > div').first();
 
@@ -53,17 +58,13 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
 
   await test.step('a file that is no picture is refused in words', async () => {
     const text = { name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') };
-    await pickFile(
-      fileOf(page, 'Learner home'),
-      text,
-      page.getByText('This file could not be used'),
-    );
+    await pickFile(fileOf(page, 'Background'), text, page.getByText('This file could not be used'));
   });
 
   await test.step('a picture with more pixels than a browser can open is refused for that', async () => {
     const huge = { name: 'plan.png', mimeType: 'image/png', buffer: pngStart(30_000, 20_000) };
     await pickFile(
-      fileOf(page, 'Learner home'),
+      fileOf(page, 'Background'),
       huge,
       page.getByText('This picture is too large to open here'),
     );
@@ -73,11 +74,18 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
   await test.step('a picture is shown in its row, then saved', async () => {
     const buffer = await photo(page);
     const file = { name: 'office.png', mimeType: 'image/png', buffer };
-    await fileOf(page, 'Learner home').setInputFiles(file);
+    await fileOf(page, 'Background').setInputFiles(file);
     await expect(page.locator('img[data-kind="background"]')).toHaveAttribute('src', /^data:/);
     await expectNoHorizontalOverflow(page);
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
+    await expectNoA11yViolations(page);
+  });
+
+  await test.step('it is behind the admin pages, and they still read well', async () => {
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await behindAdmin(page)).toMatch(OWN);
     await expectNoA11yViolations(page);
   });
 
@@ -99,8 +107,8 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
   await test.step('the standard picture comes back', async () => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
-    await page.getByRole('button', { name: 'Change learner home picture' }).click();
-    await page.getByRole('button', { name: /^Reset.*Learner home$/ }).click();
+    await page.getByRole('button', { name: 'Change background picture' }).click();
+    await page.getByRole('button', { name: /^Reset.*Background$/ }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
     await page.goto('/courses');

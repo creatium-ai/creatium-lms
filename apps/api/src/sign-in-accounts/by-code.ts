@@ -18,7 +18,7 @@ interface Ready {
 }
 
 async function make(call: AdminCall, settings: AccountSettings, person: InvitedPerson) {
-  const { location } = await createAccount(call, person.email, person.name);
+  const { location } = await createAccount(call, person.email, person);
   const id = createdUserId(location, settings);
   return id && { id, issueSignInPass: () => signInPass(settings, id) };
 }

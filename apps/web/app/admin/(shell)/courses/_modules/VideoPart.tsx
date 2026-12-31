@@ -1,10 +1,12 @@
 'use client';
 
+import type { VideoUpload } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { CompletedUpload } from '../../../../_api/course-shape';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { StorageText } from '../_deleted/StorageText';
+import { AskLive } from '../_upload/AskLive';
 import { CancelQuestion } from '../_upload/CancelQuestion';
 import { Choosing, saidOf } from '../_upload/Choosing';
 import type { Stage, UploadDesk } from '../_upload/desk';
@@ -42,16 +44,18 @@ function Done({ course }: { course: CompletedUpload }): JSX.Element {
 }
 
 const isRunning = (stage: Stage): stage is RunningProps['stage'] =>
-  stage.kind === 'sending' || stage.kind === 'paused';
+  stage.kind === 'sending' || stage.kind === 'paused' || stage.kind === 'asking';
 
 interface RunningProps {
   desk: UploadDesk;
-  stage: Extract<Stage, { kind: 'sending' | 'paused' }>;
+  stage: Extract<Stage, { upload: VideoUpload }>;
   problem: string | null;
+  /** Who sees the video, once it goes in. */
+  note: string | null;
   onCancel: (uploadId: string) => void;
 }
 
-const Running = ({ desk, stage, problem, onCancel }: RunningProps): JSX.Element => (
+const Running = ({ desk, stage, problem, note, onCancel }: RunningProps): JSX.Element => (
   <>
     {problem !== null ? (
       <div role="alert">
@@ -60,13 +64,22 @@ const Running = ({ desk, stage, problem, onCancel }: RunningProps): JSX.Element 
         </Notice>
       </div>
     ) : null}
+    {stage.kind === 'asking' && note ? <U.Soft>{note}</U.Soft> : null}
     <S.Plain>
-      <Sending
-        stage={stage}
-        onPause={desk.pause}
-        onResume={() => void desk.resume()}
-        onCancel={() => onCancel(stage.upload.uploadId)}
-      />
+      {stage.kind === 'asking' ? (
+        <AskLive
+          upload={stage.upload}
+          onPutIn={() => void desk.resume()}
+          onCancel={() => onCancel(stage.upload.uploadId)}
+        />
+      ) : (
+        <Sending
+          stage={stage}
+          onPause={desk.pause}
+          onResume={() => void desk.resume()}
+          onCancel={() => onCancel(stage.upload.uploadId)}
+        />
+      )}
     </S.Plain>
   </>
 );
@@ -79,7 +92,7 @@ export interface VideoPartProps {
 
 /** Choosing a video, sending it and what came of that, inside a dialog. */
 export function VideoPart({ video, before }: VideoPartProps): JSX.Element {
-  const { desk, state } = video;
+  const { desk, state, note } = video;
   const { stage, problem, said } = state;
   const [cancelling, setCancelling] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -93,7 +106,9 @@ export function VideoPart({ video, before }: VideoPartProps): JSX.Element {
     <S.PackageArea ref={area} tabIndex={-1}>
       {stage.kind === 'choosing' ? before : null}
       {stage.kind === 'done' ? <Done course={stage.course} /> : null}
-      {isRunning(stage) ? <Running {...{ desk, stage, problem }} onCancel={setCancelling} /> : null}
+      {isRunning(stage) ? (
+        <Running {...{ desk, stage, problem, note }} onCancel={setCancelling} />
+      ) : null}
       {stage.kind === 'choosing' || stage.kind === 'starting' ? (
         <S.Plain>
           <Choosing desk={desk} state={state} />

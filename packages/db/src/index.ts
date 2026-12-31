@@ -1,16 +1,22 @@
 import { fileURLToPath } from 'node:url';
-import { sql } from 'drizzle-orm';
+import { entityKind, sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { outliveLostConnections, type OnLost } from './lost-connections.js';
+import { migrateOnlineIndex } from './online-index.js';
 import * as schema from './schema.js';
 
 export { schema };
 export * from './ai-provider.js';
+export * from './creatium.js';
+export * from './creatium-courses.js';
+export * from './creatium-drafts.js';
+export * from './creatium-courses-made.js';
 export * from './audit.js';
 export * from './course-emails/index.js';
 export * from './due-reminders/index.js';
+export * from './notifications/index.js';
 export * from './mail-queue/index.js';
 export * from './mail-settings.js';
 export * from './mcp-settings.js';
@@ -55,9 +61,11 @@ export * from './google-accounts.js';
 export * from './groups/index.js';
 export * from './group-role-mappings.js';
 export * from './scim-tokens.js';
+export * from './seen-name.js';
 export * from './setup.js';
 export * from './org-tree-change.js';
 export * from './job-roles.js';
+export * from './job-delete.js';
 export * from './job-read.js';
 export * from './job-write.js';
 export * from './own-fields/index.js';
@@ -96,8 +104,20 @@ export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
 /** Folder with the generated SQL migrations; shipped with the package. */
 export const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
+/** The in-process smoke tests use Drizzle's PGlite driver, without a node-postgres connection. */
+function isEmbeddedTestDb(db: Db): boolean {
+  const driver = db.constructor as { [entityKind]?: string };
+  return driver[entityKind] === 'PgliteDatabase';
+}
+
 /** Applies every migration that has not run yet. Safe to call on each start. */
 export async function runMigrations(db: Db): Promise<void> {
+  if (
+    !isEmbeddedTestDb(db) &&
+    (await migrateOnlineIndex(db.$client, migrationsFolder, 'drizzle'))
+  ) {
+    return;
+  }
   await migrate(db, { migrationsFolder });
 }
 
@@ -106,6 +126,9 @@ export async function runMigrations(db: Db): Promise<void> {
  * runs CREATE SCHEMA, which Postgres then refuses even for a schema that exists.
  */
 export async function runMigrationsInPublic(db: Db): Promise<void> {
+  if (!isEmbeddedTestDb(db) && (await migrateOnlineIndex(db.$client, migrationsFolder, 'public'))) {
+    return;
+  }
   const history = sql`public.__drizzle_migrations`;
   await db.execute(
     sql`create table if not exists ${history} (id serial primary key, hash text not null, created_at bigint)`,

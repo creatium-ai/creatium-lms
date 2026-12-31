@@ -68,6 +68,17 @@ it('counts half an hour from the first save, keeping the last words of each writ
   });
 });
 
+it('can keep the last words of the same session when replacing a draft', async () => {
+  await save(1);
+  const target = { id, revision: 2, keepPrevious: true };
+  await savePage(t.db, org, target, words('Published'), writer);
+  const kept = await history();
+  expect(kept).toHaveLength(1);
+  expect(await read(kept[0].id)).toEqual(pageDoc('2'));
+  await save(3);
+  expect(await history()).toEqual(kept);
+});
+
 it('keeps the words when a writer is deleted, without a name', async () => {
   await save(1, other);
   await t.db.delete(users).where(eq(users.id, writer));
@@ -103,6 +114,31 @@ it('limits the list and prunes in the save transaction, without billing for text
   expect(await read(listed[49].id)).toBeUndefined();
   expect(await read((await history())[0].id)).toEqual(pageDoc('1'));
   expect(await storage()).toEqual(before);
+});
+
+async function expiredVersion() {
+  await save(1, other);
+  const [{ id: versionId }] = await history();
+  await t.db
+    .update(lessonPageVersions)
+    .set({ keptAt: sql`now() - interval '91 days'` })
+    .where(eq(lessonPageVersions.id, versionId));
+  expect(await keptCount()).toBe(1);
+  return versionId;
+}
+
+it('refuses to read an expired version by id before cleanup', async () => {
+  expect(await read(await expiredVersion())).toBeUndefined();
+});
+
+it('refuses to restore an expired version by id before cleanup', async () => {
+  const versionId = await expiredVersion();
+  const page = { id, revision: 2 };
+  const result = await savePage(t.db, org, page, {
+    versionId,
+    read: (doc) => ({ doc, pictureIds: [] }),
+  });
+  expect(result).toEqual({ status: 'not_found' });
 });
 
 it.each(['save', 'sweep'])('expires versions after 90 days on %s', async (how) => {

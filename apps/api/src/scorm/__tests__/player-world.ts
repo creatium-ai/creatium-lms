@@ -5,6 +5,7 @@ import { schema } from '@open-lms/db';
 import { type AppOptions } from '../../app.js';
 import { type Actor, openWorld, type World } from '../../__tests__/world.js';
 import { type LogEntry } from '../../http/request-context.js';
+import { type SecretBox } from '../../modules/secrets/secret-box.js';
 import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
 import { createContentApp } from '../content/app.js';
 import { loadPlayerScript } from '../content/player-script.js';
@@ -28,13 +29,16 @@ export interface PlayerWorld extends World {
 export async function openPlayerWorld(
   settings = SETTINGS,
   lti?: AppOptions['lti'],
-  options: Pick<
+  {
+    box,
+    ...options
+  }: Pick<
     NonNullable<Parameters<typeof openWorld>[0]>,
     'launchKey' | 'contextInstallMode' | 'on'
-  > = {},
+  > & { box?: SecretBox } = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();
-  const world = await openWorld({ scorm: { store, settings }, lti, ...options });
+  const world = await openWorld({ scorm: { store, settings, box }, lti, ...options });
   const contentLog: LogEntry[] = [];
   const content = createContentApp({
     db: world.db,
@@ -42,6 +46,7 @@ export async function openPlayerWorld(
     settings,
     player: await loadPlayerScript(),
     log: (entry) => void contentLog.push(entry),
+    box,
   });
   return { ...world, content, store, contentLog, author: await world.actor(['author']) };
 }

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from './audit.js';
-import { type AuditActor } from './audit-actor.js';
+import { queueSignInChange, type SignInActor } from './people/sign-in-letter.js';
 import { openOrganisation } from './company-access.js';
 import { googleAccounts, signInServices, users, vouchedAccounts } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -147,7 +147,7 @@ export async function googleSince(db: Database, subject: string): Promise<Date |
 /** End only the confirmed link. The sign-in response exposes millisecond precision. */
 export function endGoogleLink(
   db: Database,
-  actor: AuditActor & { id: string },
+  actor: SignInActor,
   subject: string,
   since?: string,
 ): Promise<boolean> {
@@ -171,6 +171,7 @@ export function endGoogleLink(
       targetId: actor.id,
       details: {},
     });
+    await queueSignInChange(tx, actor, 'person.google_unlinked');
     return true;
   });
 }

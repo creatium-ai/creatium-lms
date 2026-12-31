@@ -175,7 +175,28 @@ describe('checking a file', () => {
     );
     expect(said(answer)).toEqual({ 2: 'also', 3: 'due_after_end' });
     expect(answer.rows.at(-1)).toMatchObject({ ends: null, notes: ['keeps_end'] });
+    // The file has no end for it, so the page has to say which one is meant.
+    expect(answer.rows[0]).toMatchObject({
+      line: 3,
+      ends: null,
+      endsNow: dayFromNow(10),
+      notes: [],
+    });
+    expect(answer.rows[1]).not.toHaveProperty('endsNow');
     expect(answer.daysNotUsed).toBe(1);
+  });
+
+  it('says when the end that is in the way of a due date has passed', async () => {
+    const ana = await person('ana@example.test');
+    const ended = dayFromNow(-5);
+    const fire = await seedCourse(w.db, org, { title: 'Fire' });
+    await give(ana, fire, { byHand: false, endsAt: new Date(endOfDay(ended)) });
+
+    const { rows } = await check(csv(`ana@example.test,Fire,${dayFromNow(5)},`));
+
+    expect(rows).toMatchObject([
+      { reason: 'due_after_end', endsNow: ended, notes: ['access_ended'] },
+    ]);
   });
 
   it('has what it assigns in the order of the file, whichever way they have it now', async () => {
@@ -479,6 +500,40 @@ describe('checking a file', () => {
     expect(answer.rows).toHaveLength(ASSIGN_FILE_LIMITS.rowsShown);
     expect(answer.rows.slice(0, 2).map(({ outcome }) => outcome)).toEqual(['refused', 'returns']);
     expect(answer.rowsLeftOut).toBe(7);
+  });
+
+  it('always shows a line with a day that is not used, in the order of the file', async () => {
+    const ana = await person('ana@example.test');
+    const many = ASSIGN_FILE_LIMITS.rowsShown + 5;
+    await w.db
+      .insert(courses)
+      .values(
+        Array.from({ length: many }, (_, at) => ({ organisationId: org, title: `Many ${at}` })),
+      );
+    const endsAt = new Date(endOfDay(dayFromNow(10)));
+    await give(ana, await seedCourse(w.db, org, { title: 'Theirs' }));
+    await give(ana, await seedCourse(w.db, org, { title: 'By rule' }), { byHand: false, endsAt });
+    const lines = Array.from({ length: many }, (_, at) => `ana@example.test,Many ${at}`);
+    const day = dayFromNow(20);
+    const answer = await check(
+      csv(...lines, `ana@example.test,Theirs,${day},`, `ana@example.test,By rule,,${day}`),
+    );
+    expect(answer.daysNotUsed).toBe(2);
+    expect(answer.rows).toHaveLength(ASSIGN_FILE_LIMITS.rowsShown);
+    expect(answer.rowsLeftOut).toBe(7);
+    expect(answer.rows.slice(-3)).toMatchObject([
+      { outcome: 'new', courseTitle: `Many ${ASSIGN_FILE_LIMITS.rowsShown - 3}` },
+      { outcome: 'also', courseTitle: 'By rule', notes: ['keeps_end'] },
+      { outcome: 'existing', courseTitle: 'Theirs', notes: ['keeps_days'] },
+    ]);
+  });
+
+  it('says on which line a quote is opened and never closed', async () => {
+    const res = await send(csv('ana@example.test,Fire', 'ben@example.test,"Fire'));
+    expect(res.status).toBe(400);
+    expect(ErrorBody.parse(res.body).error.details).toMatchObject([
+      { path: 'file.quotes', line: 3 },
+    ]);
   });
 
   it('refuses a file that is too large, and logs nothing of what is in one', async () => {

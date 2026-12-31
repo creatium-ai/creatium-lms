@@ -9,13 +9,13 @@ import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
+import { FramedCertificate, Survey } from './AfterCourse';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
-import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
-import { LockedLesson } from './LockedLesson';
-import { useLessonFrame } from './look';
+import { LessonStage, type StageProps } from './LessonStage';
+import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isSingle,
@@ -27,10 +27,8 @@ import {
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { OpenedPlayer } from './players';
-import { useItem, useOutline } from './use-item';
+import { useOutline } from './use-item';
 import type { Midway } from './midway';
-import type { Live } from './use-live';
 import { PlayedContext } from './words';
 
 const GONE: Midway = { kind: 'item_not_found', requestId: null };
@@ -94,27 +92,9 @@ const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JS
   </Title>
 );
 
-interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
-  live: Live<MyOutline>;
-  place: Place;
+interface OpenItemProps extends StageProps {
   about: string | null;
   openFailed: boolean;
-}
-
-type StageProps = Pick<OpenItemProps, 'live' | 'place' | 'paths'>;
-
-/** The player of the lesson, or why there is none to show. */
-function Stage({ live, place, paths }: StageProps): JSX.Element {
-  const outline = live.now;
-  const { item } = place;
-  const played = useItem(live, item);
-  if (!outline.available) {
-    return <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />;
-  }
-  if (item.opensAfter) {
-    return <LockedLesson outline={outline} after={item.opensAfter.title} />;
-  }
-  return <OpenedPlayer key={`${item.id}:${item.kind}`} item={item} live={played} paths={paths} />;
 }
 
 /** A closed course or a locked lesson says why in place of the player: another try cannot help. */
@@ -124,6 +104,7 @@ const canRetry = (outline: MyOutline, item: MyItem): boolean =>
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
+  const { noteOn } = useCalls();
   const outline = live.now;
   const back = useBack(outline);
   const single = isSingle(outline);
@@ -132,7 +113,9 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
     <>
       <AddedLater outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
-      <Stage live={live} place={place} paths={paths} />
+      {noteOn ? <Under>{noteOn(place)}</Under> : null}
+      {Frame ? <FramedCertificate outline={outline} /> : null}
+      <LessonStage live={live} place={place} paths={paths} />
     </>
   );
   if (Frame === null) {
@@ -148,6 +131,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
+      after={<Survey outline={outline} place={place} />}
     >
       {player}
     </Frame>
@@ -155,6 +139,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
 }
 
 function OpenItem(props: OpenItemProps): JSX.Element {
+  const parts = useLessonParts();
   const { live, place, about } = props;
   const outline = live.now;
   const { item } = place;
@@ -165,15 +150,16 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const isRead = item.kind === 'page' || item.hasPage === true || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
-    <Column>
-      <BackLink {...back} />
+    <Column className={parts.column}>
+      <BackLink {...back} lesson={item} outline={outline} />
       {isRead ? title : null}
       <Opened {...props} />
-      <TitleRow>
+      <TitleRow className={parts.titleRow}>
         {isRead ? <span /> : title}
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
+      <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>

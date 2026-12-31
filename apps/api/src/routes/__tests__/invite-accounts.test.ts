@@ -62,6 +62,26 @@ describe('the sign-in account an invite asks for', () => {
     );
   });
 
+  it('is told the name that an admin gave before the invite, also when it is sent again', async () => {
+    const email = anAddress();
+    const made = await as(w, w.admin, wired)
+      .post('/people')
+      .send({ email, displayName: 'Asha van der Rao' });
+    expect(made.status).toBe(201);
+    asked.length = 0;
+
+    const res = await invite([email]);
+    const { personId } = res.body.results[0];
+    await aMinuteLater(w, personId);
+    await resend(personId);
+
+    const knownAs = { firstName: 'Asha', lastName: 'van der Rao' };
+    expect(asked).toMatchObject([
+      { personId, email, knownAs },
+      { personId, email, knownAs },
+    ]);
+  });
+
   it('is asked again when the invite is sent again', async () => {
     const email = anAddress();
     const res = await invite([email]);

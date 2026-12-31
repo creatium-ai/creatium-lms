@@ -1,6 +1,7 @@
 import { type RequestListener } from 'node:http';
 import { type Database } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
+import { type SecretBox } from '../modules/secrets/secret-box.js';
 import { s3Settings, s3Store } from '../storage/s3-store.js';
 import { createContentApp } from './content/app.js';
 import { splitByHost } from './content/by-host.js';
@@ -23,7 +24,12 @@ const OFF: StartedScorm = { scorm: undefined, withContent: (api) => api };
  * Sets up SCORM courses from the environment. A setting that is missing or wrong leaves them off
  * and the rest of the API running; the line says which one.
  */
-export async function startScorm(env: Env, db: Database, log: Log): Promise<StartedScorm> {
+export async function startScorm(
+  env: Env,
+  db: Database,
+  log: Log,
+  box?: SecretBox,
+): Promise<StartedScorm> {
   try {
     const settings = contentSettings(env);
     if (!settings) {
@@ -35,11 +41,11 @@ export async function startScorm(env: Env, db: Database, log: Log): Promise<Star
     }
     const store = s3Store(storage);
     const player = await loadPlayerScript();
-    const content = createContentApp({ db, store, settings, player, log });
+    const content = createContentApp({ db, store, settings, player, log, box });
     const apart = separatesPackages(settings);
     log({ level: 'info', msg: 'scorm courses on', contentOrigin: settings.origin, apart });
     return {
-      scorm: { store, settings },
+      scorm: { store, settings, box },
       withContent: (api) => splitByHost(settings, content, api),
     };
   } catch (err) {

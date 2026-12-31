@@ -37,9 +37,10 @@ export const ACTION_GROUPS = {
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.', 'skill.', 'own_field.').filter(other),
+  notifications: startingWith('notification.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
-  ai: startingWith('context_policy.', 'ai_provider.'),
+  ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;
 export const GROUP_KEYS = [
@@ -59,6 +60,7 @@ export const GROUP_KEYS = [
   'connectors',
   'tools',
   'organisation',
+  'notifications',
   'email',
   'mcp',
   'ai',
@@ -81,6 +83,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   connectors: 'Connectors',
   tools: 'Outside tools',
   organisation: 'Organization',
+  notifications: 'Notifications',
   email: 'Email',
   mcp: 'Claude and ChatGPT',
   ai: 'AI and data',

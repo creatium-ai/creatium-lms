@@ -1,5 +1,5 @@
 {
-  "id": "4112b962-abfa-4a4b-a8be-cdefc5d3cbe5",
+  "id": "b0c75f35-7d01-414d-ad13-b935dd9d5f5a",
   "prevId": "90eb5126-97dc-4f21-9cc9-2eae06f62360",
   "version": "7",
   "dialect": "postgresql",
@@ -1121,234 +1121,6 @@
         "company_sign_ups_created_together": {
           "name": "company_sign_ups_created_together",
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_codes": {
-      "name": "domain_join_codes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tries": {
-          "name": "tries",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "domain_join_codes_company_email": {
-          "name": "domain_join_codes_company_email",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "domain_join_codes_expiry": {
-          "name": "domain_join_codes_expiry",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "domain_join_codes_organisation_id_organisations_id_fk": {
-          "name": "domain_join_codes_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_codes",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_codes_lower_case": {
-          "name": "domain_join_codes_lower_case",
-          "value": "\"domain_join_codes\".\"email\" = lower(\"domain_join_codes\".\"email\")"
-        },
-        "domain_join_codes_tries_nonnegative": {
-          "name": "domain_join_codes_tries_nonnegative",
-          "value": "\"domain_join_codes\".\"tries\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_domains": {
-      "name": "domain_join_domains",
-      "schema": "",
-      "columns": {
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "domain_join_domains_company": {
-          "name": "domain_join_domains_company",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "domain_join_domains_organisation_id_organisations_id_fk": {
-          "name": "domain_join_domains_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_domains",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_domains_lower_case": {
-          "name": "domain_join_domains_lower_case",
-          "value": "\"domain_join_domains\".\"domain\" = lower(\"domain_join_domains\".\"domain\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domain_join_settings": {
-      "name": "domain_join_settings",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "domain_join_settings_organisation_id_organisations_id_fk": {
-          "name": "domain_join_settings_organisation_id_organisations_id_fk",
-          "tableFrom": "domain_join_settings",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "domain_join_version_nonnegative": {
-          "name": "domain_join_version_nonnegative",
-          "value": "\"domain_join_settings\".\"version\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -5225,6 +4997,15 @@
             "id",
             "organisation_id"
           ]
+        },
+        "library_items_package_owner_unique": {
+          "name": "library_items_package_owner_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "organisation_id",
+            "kind"
+          ]
         }
       },
       "policies": {},
@@ -5239,7 +5020,7 @@
         },
         "library_items_kind_known": {
           "name": "library_items_kind_known",
-          "value": "\"library_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti')"
+          "value": "\"library_items\".\"kind\" in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti', 'scorm', 'cmi5')"
         },
         "library_items_content_url_http": {
           "name": "library_items_content_url_http",
@@ -8256,7 +8037,19 @@
           "name": "course_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "library_item_id": {
+          "name": "library_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_kind": {
+          "name": "library_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "item_id": {
           "name": "item_id",
@@ -8334,6 +8127,28 @@
         }
       },
       "indexes": {
+        "scorm_packages_library_entry": {
+          "name": "scorm_packages_library_entry",
+          "columns": [
+            {
+              "expression": "library_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"scorm_packages\".\"library_item_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "scorm_packages_course_version": {
           "name": "scorm_packages_course_version",
           "columns": [
@@ -8436,6 +8251,23 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "scorm_packages_library_owner_fk": {
+          "name": "scorm_packages_library_owner_fk",
+          "tableFrom": "scorm_packages",
+          "tableTo": "library_items",
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id",
+            "library_kind"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id",
+            "kind"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "scorm_packages_item_organisation_fk": {
           "name": "scorm_packages_item_organisation_fk",
           "tableFrom": "scorm_packages",
@@ -8480,6 +8312,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "scorm_packages_one_owner": {
+          "name": "scorm_packages_one_owner",
+          "value": "(\"scorm_packages\".\"course_id\" is null) <> (\"scorm_packages\".\"library_item_id\" is null)\n      and (\"scorm_packages\".\"library_item_id\" is null or \"scorm_packages\".\"item_id\" is null)"
+        },
+        "scorm_packages_library_kind": {
+          "name": "scorm_packages_library_kind",
+          "value": "\"scorm_packages\".\"library_kind\" is not distinct from\n      (case when \"scorm_packages\".\"library_item_id\" is not null then 'scorm' end)"
+        },
         "scorm_packages_version_positive": {
           "name": "scorm_packages_version_positive",
           "value": "\"scorm_packages\".\"version\" >= 1"
@@ -8682,7 +8522,19 @@
           "name": "course_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "library_item_id": {
+          "name": "library_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_kind": {
+          "name": "library_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "item_id": {
           "name": "item_id",
@@ -8748,6 +8600,28 @@
         }
       },
       "indexes": {
+        "cmi5_packages_library_entry": {
+          "name": "cmi5_packages_library_entry",
+          "columns": [
+            {
+              "expression": "library_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cmi5_packages\".\"library_item_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "cmi5_packages_course_version": {
           "name": "cmi5_packages_course_version",
           "columns": [
@@ -8850,6 +8724,23 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "cmi5_packages_library_owner_fk": {
+          "name": "cmi5_packages_library_owner_fk",
+          "tableFrom": "cmi5_packages",
+          "tableTo": "library_items",
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id",
+            "library_kind"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id",
+            "kind"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "cmi5_packages_item_organisation_fk": {
           "name": "cmi5_packages_item_organisation_fk",
           "tableFrom": "cmi5_packages",
@@ -8894,6 +8785,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "cmi5_packages_one_owner": {
+          "name": "cmi5_packages_one_owner",
+          "value": "(\"cmi5_packages\".\"course_id\" is null) <> (\"cmi5_packages\".\"library_item_id\" is null)\n      and (\"cmi5_packages\".\"library_item_id\" is null or \"cmi5_packages\".\"item_id\" is null)"
+        },
+        "cmi5_packages_library_kind": {
+          "name": "cmi5_packages_library_kind",
+          "value": "\"cmi5_packages\".\"library_kind\" is not distinct from\n      (case when \"cmi5_packages\".\"library_item_id\" is not null then 'cmi5' end)"
+        },
         "cmi5_packages_version_positive": {
           "name": "cmi5_packages_version_positive",
           "value": "\"cmi5_packages\".\"version\" >= 1"

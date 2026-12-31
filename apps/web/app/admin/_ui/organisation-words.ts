@@ -4,6 +4,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'skill.renamed': 'renamed',
   'job_role.created': 'created',
   'job_role.renamed': 'renamed',
+  'job_role.deleted': 'deleted',
   'job_role.targets_updated': 'changed skill targets for',
   'person.job_title_changed': 'changed the job title of',
   'own_field.created': 'created',

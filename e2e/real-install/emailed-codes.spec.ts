@@ -3,6 +3,7 @@ import { InvitePage } from '../pages/invite-page';
 import { inviteByMail, signUpWithEmail } from './parts/join';
 import { codeIn } from './parts/mail';
 import { enterCode, giveName, setUpCode } from './parts/people';
+import { addToList } from './parts/roles';
 
 // Runs on its own, after the install has been told to email sign-in codes (real-install.yml).
 test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
@@ -50,6 +51,19 @@ test('invited people come in without a password, and before they open the invite
     const first = await byCode(browser, email, 2);
     // The LMS did not know their name, so it is asked for once.
     await giveName(first, { first: 'Paul', last: 'Reed' });
+    await expect(first).toHaveURL('/learner');
+    await first.context().close();
+  });
+
+  await test.step('the name an admin gave is already filled in', async () => {
+    const who = { first: 'Nadia', last: 'Cole', email: 'nadia.cole@example.test' };
+    await addToList(page, who);
+    await inviteByMail(page, who.email);
+    const first = await byCode(browser, who.email, 2);
+    const name = first.getByRole('textbox', { name: 'Your name' });
+    await expect(name).toHaveValue('Nadia Cole');
+    // They only confirm it.
+    await name.press('Enter');
     await expect(first).toHaveURL('/learner');
     await first.context().close();
   });

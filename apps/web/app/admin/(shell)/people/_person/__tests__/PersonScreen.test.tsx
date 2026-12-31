@@ -116,6 +116,28 @@ describe('one person', () => {
     expect(section('Status').getByText('Added. Has not signed in yet.')).toBeTruthy();
   });
 
+  it('retries unreadable courses without losing an edit to the person', async () => {
+    const view: PersonView = { kind: 'person', person: aPerson() };
+    const props = { view, viewer: ADMIN, added: false };
+    const { rerender } = renderInTheme(<PersonScreen {...props} courses={{ kind: 'problem' }} />);
+    const courses = () => section('Courses');
+    const error = courses().getByText('The courses could not be loaded.');
+    expect(error.getAttribute('role')).toBe('status');
+    await click(button('Edit details'));
+    const name = () => screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement;
+    fireEvent.change(name(), { target: { value: 'New name' } });
+    courses().getByRole('button', { name: 'Try again' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    const outcome = await courses().findByText('That did not work. You can try again.');
+    expect(getComputedStyle(outcome).textAlign).toBe('start');
+
+    rerender(<PersonScreen {...props} courses={{ kind: 'given', courses: [], more: false }} />);
+    expect(courses().getByText('No courses yet.')).toBeTruthy();
+    expect(courses().queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(name().value).toBe('New name');
+  });
+
   it('says nothing of groups when the page was given none', () => {
     show();
     expect(screen.queryByRole('region', { name: /groups/i })).toBeNull();

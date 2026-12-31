@@ -1,9 +1,10 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedPerson, type TestDb } from '../../__tests__/test-db.js';
+import { myNotifications, sendDueNotifications } from '../../notifications/index.js';
 import * as schema from '../../schema.js';
 import { cancelMoveIn, finishMoveIn, startMoveIn } from '../arrive.js';
 import { countMovedRows, type MovedCounts } from '../count.js';
@@ -68,6 +69,26 @@ describe.skipIf(!url)('a move between two databases, on real Postgres', () => {
 
   const finish = () => finishMoveIn(after, { adminId, organisationId: oak, role: ROLE, counts });
   const cancel = () => cancelMoveIn(after, adminId);
+
+  it('keeps the inbox and sends only the scheduled notification after opening', async () => {
+    const { notifications, notificationReceipts } = schema;
+    const [receipt] = await before.select().from(notificationReceipts);
+    const person = { organisationId: oak, id: receipt.userId };
+    const inbox = (db: TestDb) => myNotifications(db, person, { limit: 10 });
+    const history = await inbox(before);
+    expect(history.map((row) => row.opened)).toEqual([false, true]);
+    expect(await inbox(after)).toEqual(history);
+    const [due] = await after
+      .update(notifications)
+      .set({ sendAt: sql`now()` })
+      .where(isNull(notifications.sentAt))
+      .returning();
+    expect(await sendDueNotifications(after)).toBe(0);
+    expect(await finish()).toMatchObject({ status: 'finished' });
+    expect(await sendDueNotifications(after)).toBe(1);
+    expect(await sendDueNotifications(after)).toBe(0);
+    expect(await inbox(after)).toEqual([expect.objectContaining({ id: due.id }), ...history]);
+  });
 
   it('copies everything as it was, and enrolls people by itself again afterwards', async () => {
     const written = await copyOf(after, oak);

@@ -11,8 +11,8 @@ const ended = { endsAt: PAST, ended: true as const, available: false, dueAt: PAS
 
 describe('a course whose access ends', () => {
   it('says until when it is open, and afterwards that access ended', () => {
-    expect(accessWords(accessOf({ endsAt: AHEAD })!)).toBe('Open until 14 Jan 2999');
-    expect(accessWords(accessOf(ended)!)).toBe('Your access ended on 14 Jan 2020');
+    expect(accessWords(accessOf({ endsAt: AHEAD })!)).toBe('Open until Jan 14, 2999');
+    expect(accessWords(accessOf(ended)!)).toBe('Your access ended on Jan 14, 2020');
     expect(accessOf({})).toBeNull();
   });
 
@@ -36,7 +36,7 @@ describe('a course whose access ends', () => {
 describe('the words for someone who was in the course when it closed', () => {
   it('say the day once it is known to have passed, and none otherwise', () => {
     expect(closedWords(PAST)).toBe(
-      'Your access ended on 14 Jan. What you did before then is saved.',
+      'Your access ended on Jan 14. What you did before then is saved.',
     );
     const unknown = 'Your access ended. What you did before then is saved.';
     expect([closedWords(undefined), closedWords(AHEAD)]).toEqual([unknown, unknown]);

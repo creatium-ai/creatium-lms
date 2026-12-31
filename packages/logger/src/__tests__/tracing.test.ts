@@ -72,9 +72,11 @@ describe('initTracing', () => {
   });
 
   const token = 'x'.repeat(43);
+  const pass = `5e5e5e5e-0000-4000-8000-000000000001.${'0'.repeat(16)}.${'x'.repeat(60)}`;
   it.each([
     ['a video address', '/media/videos/not-a-real-token', '/media/videos/[Redacted]'],
     ['a SCORM launch', `/s/${token}/f/index.html`, '/s/[Redacted]/f/index.html'],
+    ['a package in a preview', `/p/${pass}/f/index.html`, '/p/[Redacted]/f/index.html'],
   ])(
     'keeps the token of %s out of the span, and leaves the rest alone',
     async (_of, path, kept) => {

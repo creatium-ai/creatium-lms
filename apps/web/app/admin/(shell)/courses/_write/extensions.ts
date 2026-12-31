@@ -28,6 +28,13 @@ const TYPED = [
 
 const PageHeading = Heading.extend({
   parseHTML: () => Object.entries(LEVEL).map(([tag, level]) => ({ tag, attrs: { level } })),
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      // There is no larger one, as for "# " at the start of a line.
+      'Mod-Alt-1': ({ editor }) => editor.commands.toggleHeading({ level: 2 }),
+    };
+  },
   addInputRules() {
     return TYPED.map(({ find, level }) =>
       textblockTypeInputRule({ find, type: this.type, getAttributes: { level } }),

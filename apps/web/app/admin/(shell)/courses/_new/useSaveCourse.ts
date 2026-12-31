@@ -10,12 +10,13 @@ import type { SeenForm } from '../_form/seen-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
 import { readStored } from '../_modules/read-stored';
-import { packageNote } from '../_modules/useContent';
+import { packageNote } from '../_modules/package-note';
 import { useIsLeft } from '../_modules/useIsLeft';
 import { useLive } from '../_modules/useLive';
 import type { PackageHost } from '../_modules/usePackageItem';
 import { NEW_COPY } from './new-copy';
-import { saveCourse, type CourseEnd } from './save-course';
+import type { CourseEnd, SavePart } from './course-end';
+import { saveCourse } from './save-course';
 import type { NewCourseState } from './useNewCourse';
 
 /** The two ways a new course is finished. */
@@ -28,8 +29,7 @@ export type SaveProblem =
   | {
       kind: 'refused';
       problem: Problem;
-      /** The course is there as a draft, and only what is in it is not saved. */
-      made: boolean;
+      part: SavePart;
       /** Lessons that have to be uploaded again, by name. */
       lost?: readonly string[];
     };
@@ -60,8 +60,8 @@ const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
     return end;
   }
   return end.kind === 'invalid'
-    ? { kind: 'refused', problem: CONFLICT, made: false }
-    : { kind: 'refused', problem: end.failure, made: end.made, lost: end.lost };
+    ? { kind: 'refused', problem: CONFLICT, part: 'creation' }
+    : { kind: 'refused', problem: end.failure, part: end.part, lost: end.lost };
 };
 
 const NOTHING = () => undefined;
@@ -72,6 +72,18 @@ const pictureFor = ({ picture }: NewCourseState, how: Saving) => ({
   picture: how === 'package' ? null : picture,
   picturePending: picture !== null,
 });
+
+function learnPublication(
+  end: CourseEnd,
+  learn: ReturnType<typeof useLive>['learn'],
+  reset: () => void,
+): void {
+  if (end.kind === 'refused' && end.failure.kind === 'gone') {
+    reset();
+  } else {
+    learn(end);
+  }
+}
 
 /** Saves the new course with what is in it, one save at a time. */
 function useSaving(course: NewCourseState) {
@@ -100,7 +112,7 @@ function useSaving(course: NewCourseState) {
       return { ok: true, end };
     }
     over();
-    learn(end);
+    learnPublication(end, learn, reset);
     if (end.kind === 'invalid' && isAboutDetails(end.errors)) {
       return { ok: false, tell: () => course.refuseDetails(end.errors) };
     }
@@ -126,9 +138,11 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
   const { courseId, edit } = course;
   const packages: PackageHost = {
     note: noteOf(course, isLive),
+    isDraft: !isLive,
+    isLive,
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: edit.revision };
       }
       const ended = await run('package');
       if (!ended.ok) {

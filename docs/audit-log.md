@@ -32,7 +32,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
-- Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
+- Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
+  enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to
@@ -43,7 +44,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - The brand: its look, logo, pictures and learner theme
 - The AI coach, and the AI provider and model. Never the key
 - Connectors, and the apps people connect through. Never a key or a secret
-- The mail server, course emails, and due date reminders
+- The mail server, course emails, due date reminders, and weekly emails to team managers
 - The organization itself: created, renamed, closed, reopened, and moved to or from another server
 - The sign-in service that opens the organization, set or removed by whoever runs the server. The record
   does not name the service
@@ -81,9 +82,15 @@ There are four exceptions:
 
 Authors who can manage courses can read and restore earlier versions. Saves by one author
 within 30 minutes of the first save count as one version. Restoring always starts another.
+When a draft has its own page, history shows versions of both pages. Restoring from the
+published page keeps the previous draft so you can restore it in turn.
+When a save gives a lesson or a library item a new page, as in a published course, it always
+keeps a version, so 50 quick saves of that kind replace every older one.
 The LMS keeps up to 50 earlier versions for up to 90 days after replacement, with their
 pictures. A deleted course hides them until it is restored. Once it is deleted for good
 nobody can open them, and the cleanup removes them with the page.
+The LMS also removes versions when a lesson leaves its course or a library item changes
+from a page to another kind of content.
 Versions belong to the company and stay out of personal data exports. Deleting a writer's
 account removes their name from the history.
 

@@ -1,0 +1,29 @@
+@media (width < 700px) {
+  .identity {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    padding-bottom: 16px;
+  }
+
+  .identity .face {
+    width: 84px;
+    height: 84px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+  }
+
+  .number {
+    min-height: 54px;
+  }
+
+  .row {
+    display: grid;
+    align-items: center;
+    min-height: 65px;
+  }
+
+  .row + .row {
+    border-top: 1px solid var(--line);
+  }
+}

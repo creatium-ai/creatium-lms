@@ -84,6 +84,7 @@ PaletteIcon
 PanelCard
 PencilIcon
 PersonIcon
+PhoneIcon
 PlayIcon
 PlusIcon
 REDUCED_MOTION_QUERY

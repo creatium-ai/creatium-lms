@@ -41,6 +41,21 @@ An empty cell or a missing column changes nothing. Someone who is moved loses th
 
 A line is left out, with the reason, for someone who is deactivated, is in several teams, or whose name or team a directory keeps. A file never changes an email, takes a role away or deactivates anyone. If someone is changed after the check, nothing is saved, and you check the file again.
 
+### Your own fields
+
+If your company keeps fields of its own about people, such as an employee number, a column with the name of a field fills it, for new people and for those you update. Capital letters make no difference. The check names the fields it found, and the columns it does not use.
+
+| Field holds | What to write in a cell                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| Text        | Any text. In some fields, no two people can have the same                                               |
+| Number      | Digits and a point, such as `1234.5`. `1,234` is not read                                               |
+| Date        | Best as `2026-12-28`. `3/4/2026` is only read if another date in the column shows which part is the day |
+| List        | The name of a choice. A file never adds one to the list                                                 |
+
+A line with a value that cannot be used is left out, with the name of the field and the reason.
+
+If one of these fields is renamed or deleted after the check, nothing is saved, and you check the file again.
+
 ## Create their sign-in account too
 
 An invite can also create the account, so people pick their password from the link. Add these settings and start the LMS again. Leave this off if people sign in through a school, a company or LDAP.
