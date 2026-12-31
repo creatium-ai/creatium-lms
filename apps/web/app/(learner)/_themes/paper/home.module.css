@@ -208,13 +208,15 @@
   }
 }
 
-@media (width >= 700px) {
+@media (700px <= width < 1080px) {
   .home[data-modules='off']:not(:has(~ :not(template))) {
     --fill: calc(100dvh - 180px);
 
     margin-top: 12px;
   }
+}
 
+@media (width >= 700px) {
   .home[data-modules='off']:has(> .coach) {
     --row: 92px;
   }
