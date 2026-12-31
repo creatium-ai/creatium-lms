@@ -45,6 +45,12 @@ export type PersonRoleParams = z.infer<typeof PersonRoleParams>;
 export const PersonReadQuery = z.object({ roleReview: z.literal('true').optional() });
 export const RemovePersonRoleQuery = z.object({ grant: z.guid().optional() });
 export const PERSON_ROLE_CHANGED = 'query.grant';
+export const ADMIN_GRANTS_CHANGED = 'body.adminGrantReview';
+export const AdminGrantReview = z.object({
+  admin: z.guid().nullable(),
+  itAdmin: z.guid().nullable(),
+});
+export const RemoveAdminGrantsBody = z.object({ adminGrantReview: AdminGrantReview });
 
 export const NewPersonBody = z.strictObject({
   email: Email,
@@ -151,6 +157,8 @@ export const Person = z.object({
   hasSignedIn: z.boolean(),
   source: z.string(),
   roles: z.array(PersonRole),
+  /** Both organization-wide manual Admin grants, only on an authorized review. */
+  adminGrantReview: AdminGrantReview.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   deactivatedAt: z.iso.datetime().nullable(),
