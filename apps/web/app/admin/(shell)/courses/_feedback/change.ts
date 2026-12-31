@@ -16,7 +16,8 @@ import { failureText } from '../_copy/reasons';
 export type SaveFeedbackResult = { ok: true; survey: CourseSurvey } | { ok: false; reason: string };
 export type MoreTextsResult = { ok: true; page: SurveyTexts } | { ok: false };
 
-const CHANGED = 'Someone changed these questions meanwhile. Reload to see them, then try again.';
+const CHANGED =
+  'Someone changed feedback settings meanwhile. Your edits are still here. Open the latest settings in another tab to review them.';
 const FAILED = failureText({ kind: 'failed', requestId: null }, CHANGED);
 
 /** Saves what a course asks. What arrives is read as untrusted input. */

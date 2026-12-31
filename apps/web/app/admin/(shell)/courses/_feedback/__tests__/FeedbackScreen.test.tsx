@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('../actions', () => ({ saveFeedbackAction: vi.fn(), moreTextsAction: vi.fn() }));
 
 const OFF = aSurvey({ enabled: false, questions: [] });
+const emptySettings = { enabled: false, withNames: false, questions: [] };
 const show = (survey: CourseSurvey, texts: FirstTexts = {}) =>
   renderInTheme(
     <FeedbackScreen
@@ -42,6 +43,7 @@ describe('what a course asks', () => {
       enabled: true,
       withNames: false,
       questions: [{ kind: 'stars', text: 'How useful was this course?', options: [] }],
+      was: emptySettings,
     });
     expect(screen.getByText('Saved.')).toBeTruthy();
   });
@@ -60,6 +62,7 @@ describe('what a course asks', () => {
         { kind: 'stars', text: 'How useful was this course?', options: [] },
         { kind: 'text', text: 'What would you change?', options: [] },
       ],
+      was: emptySettings,
     });
   });
 
@@ -147,6 +150,25 @@ describe('what a course asks', () => {
     await press('Save');
     expect(screen.getByText(/may not have been saved/)).toBeTruthy();
     expect(screen.getByDisplayValue('Was it useful?')).toBeTruthy();
+  });
+
+  it('keeps the editor draft and the original settings after a conflicting save', async () => {
+    const reason =
+      'Someone changed feedback settings. Review the saved settings before trying again.';
+    vi.mocked(saveFeedbackAction).mockResolvedValue({ ok: false, reason });
+    show(aSurvey({ questions: [STARS], withNames: true }));
+    const draft = 'Was it useful?';
+    const was = { enabled: true, withNames: true, questions: [STARS] };
+    write(1, draft);
+    await press('Save');
+    expect(screen.getByRole('alert').textContent).toContain(reason);
+    expect(screen.getByDisplayValue(draft)).toBeTruthy();
+    expect(saveFeedbackAction).toHaveBeenCalledTimes(1);
+    expect(saveFeedbackAction).toHaveBeenCalledWith('c1', {
+      ...was,
+      questions: [{ ...STARS, text: draft }],
+      was,
+    });
   });
 });
 

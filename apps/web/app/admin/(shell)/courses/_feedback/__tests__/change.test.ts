@@ -23,8 +23,9 @@ beforeEach(() => {
 
 describe('saving what a course asks', () => {
   it('sends it, and draws the course anew', async () => {
-    expect(await saveFeedback(COURSE_ID, BODY)).toEqual({ ok: true, survey: aSurvey() });
-    expect(saveCourseSurvey).toHaveBeenCalledWith(COURSE_ID, BODY);
+    const guarded = { ...BODY, was: { enabled: false, withNames: false, questions: [] } };
+    expect(await saveFeedback(COURSE_ID, guarded)).toEqual({ ok: true, survey: aSurvey() });
+    expect(saveCourseSurvey).toHaveBeenCalledWith(COURSE_ID, guarded);
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/courses/${COURSE_ID}`, 'layout');
   });
 
