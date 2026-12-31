@@ -17,9 +17,13 @@ export const isPartWay = ({ status, share, removed }: LearnerRow): boolean =>
 
 type Rule = readonly [applies: (row: LearnerRow) => boolean, standing: Standing];
 
-/** The first that applies is said: what needs a look comes before how far they are. */
+/**
+ * The first that applies is said: what needs a look comes before how far they are. Whoever marked
+ * somebody as done has had that look.
+ */
 const RULES: readonly Rule[] = [
   [({ removed }) => removed, { word: 'Removed', tone: 'plain' }],
+  [({ mark }) => mark !== null, { word: 'Done, by hand', signal: 'done', tone: 'good' }],
   [hasFailed, { word: 'Failed', signal: 'failed', tone: 'bad' }],
   [({ overdue }) => overdue, { word: 'Overdue', signal: 'overdue', tone: 'bad' }],
   [({ status }) => status === 'completed', { word: 'Done', signal: 'done', tone: 'good' }],

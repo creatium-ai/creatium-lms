@@ -34,7 +34,7 @@ export async function putSetupOff(page: Page): Promise<void> {
   await expectSetupOpen(page);
   await bothSizes(page, 'setup-first-question');
   await page.waitForTimeout(1000);
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL('/admin');
   await expect(setupNotice(page)).toBeVisible();
   await new AdminShellPage(page).openShell('/admin');

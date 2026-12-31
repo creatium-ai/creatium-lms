@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
+import type { Me } from '../../../_api/me';
 import { adminSectionPage, adminSectionTitle } from '../../_guard/admin-page';
+import { mailSettingsFor } from '../../_guard/mail';
 import { sectionPagesFor } from '../../_menu/access';
 import { tabsWith } from '../../_menu/settings-tabs';
 import { SettingsRows, SettingsStack, SettingsTop } from '../../_ui/settings';
@@ -7,6 +9,15 @@ import { rowStatesOf } from './_rows/states';
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+async function showJobs(me: Me) {
+  try {
+    const answer = await mailSettingsFor(me);
+    return answer.ok || answer.kind !== 'forbidden';
+  } catch {
+    return true;
+  }
 }
 
 export const generateMetadata = adminSectionTitle('settings');
@@ -24,7 +35,12 @@ export default adminSectionPage('settings', async (me, props: Props | undefined)
   return (
     <SettingsStack>
       <SettingsTop current={tab} />
-      <SettingsRows tab={tab} states={rowStatesOf(keys)} />
+      <SettingsRows
+        desktopApp={tab === 'company' && keys.includes('general')}
+        tab={tab}
+        states={rowStatesOf(keys)}
+        serverAccess={keys.includes('jobs') ? showJobs(me) : undefined}
+      />
     </SettingsStack>
   );
 });

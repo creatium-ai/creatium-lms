@@ -14,9 +14,9 @@ const TOKENS = JSON.parse(
     ),
     'utf8',
   ),
-) as Record<string, Record<string, string>>;
+) as Record<string, Record<string, string | number>>;
 
-const token = (path: string): string => {
+const token = (path: string): string | number => {
   const [group, name] = path.split('.');
   return TOKENS[group][name];
 };

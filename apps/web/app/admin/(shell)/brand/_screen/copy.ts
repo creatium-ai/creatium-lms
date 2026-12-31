@@ -52,7 +52,7 @@ export const THEME_LINES: Readonly<Record<LearnerThemeId, string>> = {
 /** What each picture is called, beside it. */
 export const PICTURE_NAMES = {
   signIn: 'Sign-in page',
-  background: 'Learner home',
+  background: 'Background',
   adminHome: 'Admin home',
 } as const;
 
@@ -78,6 +78,17 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
 };
 
 export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
+
+export const WEBSITE_PROBLEMS = {
+  company_closed: failureOf('company_closed'),
+  company_changed: failureOf('company_changed'),
+  deactivated: failureOf('deactivated'),
+  invalid: 'Check the website address and try again.',
+  busy: 'Please wait a moment before trying again.',
+  refused: 'Ask an administrator for permission to read website suggestions.',
+  signed_out: 'Sign in again to look up a website.',
+  failed: 'We could not read this website. Check the address, or add your logo below.',
+};
 
 const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
 

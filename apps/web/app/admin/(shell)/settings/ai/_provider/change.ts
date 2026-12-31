@@ -22,9 +22,13 @@ import { lost } from './lost';
 const AI_PATH = '/admin/settings/ai';
 
 export type AiField = 'key' | 'model' | 'endpoint';
+export type AiFieldFeedback = {
+  key?: 'too_short' | 'too_long';
+  model?: 'required' | 'too_long';
+};
 export type AiProviderFailure =
   /** The fields to put right. */
-  | { kind: 'invalid'; fields: AiField[] }
+  | { kind: 'invalid'; fields: AiField[]; feedback?: AiFieldFeedback }
   /** The provider refused the key that was to be saved, so nothing was. */
   | { kind: 'key_refused' }
   /** Signed out, or may no longer do this. */
@@ -58,6 +62,36 @@ type Change = Exclude<z.output<typeof Input>, Check>;
 const FIELDS: readonly AiField[] = ['key', 'model', 'endpoint'];
 const fieldsIn = (paths: readonly string[]): AiField[] =>
   FIELDS.filter((field) => paths.includes(`body.${field}`));
+
+// The model format in AiProviderBody allows at most 128 characters.
+const MODEL_LIMIT = 128;
+const ModelInput = z.object({ body: z.object({ model: z.string().trim() }) });
+
+function modelFeedback(raw: unknown): AiFieldFeedback['model'] {
+  const name = ModelInput.safeParse(raw).data?.body.model;
+  if (name === '') {
+    return 'required';
+  }
+  return name !== undefined && name.length > MODEL_LIMIT ? 'too_long' : undefined;
+}
+
+function localFeedback(issues: readonly z.core.$ZodIssue[], raw: unknown): AiFieldFeedback {
+  const key = issues.find(({ path }) => path.join('.') === 'body.key');
+  const model = issues.some(({ path }) => path.join('.') === 'body.model')
+    ? modelFeedback(raw)
+    : undefined;
+  const feedback: AiFieldFeedback = {};
+  if (key?.code === 'too_small') {
+    feedback.key = 'too_short';
+  }
+  if (key?.code === 'too_big') {
+    feedback.key = 'too_long';
+  }
+  if (model) {
+    feedback.model = model;
+  }
+  return feedback;
+}
 
 function failureOf(failure: ApiFailure, what: AiProviderAction['do']): AiProviderFailure {
   if (mayBeDone(failure)) {
@@ -144,9 +178,12 @@ async function check({ provider, body }: Check): Promise<AiProviderAnswer> {
 export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const input = Input.safeParse(raw);
   if (!input.success) {
+    const { issues } = input.error;
+    const feedback = localFeedback(issues, raw);
     return {
       kind: 'invalid',
-      fields: fieldsIn(input.error.issues.map(({ path }) => path.join('.'))),
+      fields: fieldsIn(issues.map(({ path }) => path.join('.'))),
+      ...(feedback.key || feedback.model ? { feedback } : {}),
     };
   }
   const { data } = input;

@@ -1,8 +1,9 @@
 'use client';
 
-import { BookIcon, Button, EmptyState, PageHeader } from '@open-lms/maker-ui';
+import { BookIcon, EmptyState, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, type JSX, type ReactNode, type RefObject } from 'react';
+import { OwnPills } from '../_library/OwnPills';
 import { NumberedPager } from '../../../_list/NumberedPager';
 import { firstPage } from '../../../_list/page-numbers';
 import { usePaging, type Paging } from '../../../_list/paging';
@@ -10,23 +11,16 @@ import { PastEnd } from '../../../_list/PastEnd';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { Renaming } from '../_category/Renaming';
 import { useRenaming } from '../_category/useRenaming';
-import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
+import { countText, LIST_COPY } from '../_copy/courses';
 import { deletedHref } from '../_deleted/deleted-state';
-import { OwnPills } from '../_library/OwnPills';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
 import { CourseSections } from './CourseSections';
 import { CourseTable } from './CourseTable';
 import { CoursesProblem } from './CoursesProblem';
 import { CourseToolbar } from './CourseToolbar';
-import {
-  ADD_PATH,
-  clearedHref,
-  hasFilters,
-  listHref,
-  OWN_PATH,
-  type ListState,
-} from './list-state';
+import { HeadActions } from './HeadActions';
+import { clearedHref, hasFilters, listHref, OWN_PATH, type ListState } from './list-state';
 import { ListNotices } from './ListNotices';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
@@ -112,6 +106,7 @@ interface CourseListProps {
   area: Area;
   refusedSearch: boolean;
   deleted: boolean;
+  lead: ReactNode;
 }
 
 /**
@@ -126,7 +121,7 @@ function useUsedAddress({ recovered, state }: CoursesView, wrong: boolean, base:
   }, [recovered, wrong, state, base]);
 }
 
-function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
+function CourseList({ view, area, refusedSearch, deleted, lead }: CourseListProps): JSX.Element {
   const { base } = area;
   const router = useRouter();
   const { pending, go } = useListNavigation(view.state, base);
@@ -146,7 +141,7 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
             ? () => router.push(deletedHref({ q: view.state.q, after: null }))
             : undefined
         }
-        lead={base === OWN_PATH ? <OwnPills q={view.state.q} /> : null}
+        lead={lead}
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
       <Renaming renaming={renaming} />
@@ -165,21 +160,20 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
   );
 }
 
-function NewCourse(): JSX.Element {
-  const router = useRouter();
-  return <Button onClick={() => router.push(ADD_PATH)}>{NEW_COURSE}</Button>;
-}
-
 export interface CoursesScreenProps {
   view: ListView;
   area?: AreaName;
   refusedSearch?: boolean;
   /** The course the person came from was just deleted. */
   deleted?: boolean;
+  /** The person may assign courses, so the way to assign many is shown. */
+  mayAssign?: boolean;
   /** Stands beside the heading in place of the way to add a course. */
   actions?: ReactNode;
   /** What was just done here. */
   said?: ReactNode;
+  /** On Own, the library has reusable packages to filter by. */
+  hasPackageItems?: boolean;
 }
 
 /** The courses page: its heading and the way to add one, then the list or why there is none. */
@@ -188,22 +182,26 @@ export function CoursesScreen({
   area: name = 'library',
   refusedSearch = false,
   deleted = false,
+  mayAssign = false,
   actions,
   said,
+  hasPackageItems,
 }: CoursesScreenProps): JSX.Element {
   const area = AREAS[name];
+  const lead =
+    area.base === OWN_PATH ? <OwnPills q={view.state.q} hasPackageItems={hasPackageItems} /> : null;
   return (
     <PageStack>
       <PageHeader
         title={area.title}
         description={area.intro}
-        actions={actions ?? (area.canAdd ? <NewCourse /> : undefined)}
+        actions={actions ?? (area.canAdd ? <HeadActions mayAssign={mayAssign} /> : undefined)}
       />
       {said}
       {view.kind === 'problem' ? (
         <CoursesProblem problem={view.problem} base={area.base} />
       ) : (
-        <CourseList {...{ view, area, refusedSearch, deleted }} />
+        <CourseList {...{ view, area, refusedSearch, deleted, lead }} />
       )}
     </PageStack>
   );

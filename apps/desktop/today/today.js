@@ -1,4 +1,6 @@
 /* global window, document */
+import { dueLabel } from './dates.mjs';
+import { coverPath } from '../chrome/covers.mjs';
 const node = (id) => document.getElementById(id);
 const aria = 'aria-label';
 const whenInput = /** @type {HTMLInputElement} */ (node('when'));
@@ -6,39 +8,13 @@ const buttonById = (id) => /** @type {HTMLButtonElement} */ (node(id));
 const dialog = document.querySelector('dialog');
 const statusLine = node('status');
 const list = node('courses');
-const DAY = 86400000;
 const local = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 });
-const date = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+
 let selected;
 let sequence = 0;
-
-function heading(due, now) {
-  const day = Math.floor(due / DAY) - Math.floor(now / DAY);
-  const label = date.format(due);
-  if (due <= now) {
-    return 'Overdue · ' + label;
-  }
-  if (day === 0) {
-    return 'Today · ' + label;
-  }
-  if (day === 1) {
-    return 'Tomorrow · ' + label;
-  }
-  return new Date(due).toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
 
 function localInput(time) {
   const offset = new Date(time).getTimezoneOffset();
@@ -90,22 +66,28 @@ function entry(row, current, primary) {
   );
   button.addEventListener('click', () => edit(row));
   const resume = /** @type {HTMLButtonElement} */ (article.querySelector('.continue'));
-  if (primary && resume) {
-    resume.hidden = false;
-    resume.setAttribute(aria, 'Continue ' + row.title);
-    resume.onclick = () => visit(row);
-    button.classList.add('compact');
-    button.title = button.getAttribute(aria);
-  }
+  resume.classList.toggle('primary', primary);
+  resume.textContent = primary ? 'Continue' : 'Open';
+  resume.setAttribute(aria, resume.textContent + ' ' + row.title);
+  resume.onclick = () => visit(row);
+  button.title = button.getAttribute(aria);
   article.querySelector('strong').textContent = row.title;
   article.querySelector('.open').addEventListener('click', () => visit(row));
   const small = article.querySelector('small');
-  small.textContent = row.started ? 'In progress' : 'Not started';
+  small.textContent = dueLabel(row.due, Date.now());
+  small.classList.toggle('late', row.due <= Date.now());
   if (row.reminder) {
-    showReminder(small, row.reminder);
+    const saved = document.createElement('small');
+    showReminder(saved, row.reminder);
+    small.after(saved);
   }
-  if (current) {
-    small.textContent = 'Reminder · Now';
+  const image = article.querySelector('img');
+  const cover = coverPath(row.cover);
+  if (cover) {
+    image.onload = () => {
+      image.hidden = false;
+    };
+    image.src = cover;
   }
   return article;
 }
@@ -116,24 +98,28 @@ function render(rows, highlight) {
   const primary = rows.find((row) => row.started);
   let last;
   for (const row of rows) {
-    const label = heading(row.due, now);
+    const label = dueLabel(row.due, now);
     if (label !== last) {
       const title = document.createElement('h2');
-      title.textContent = label;
+      title.className = 'sr';
+      title.textContent = label === 'Due today' ? 'Today' : label;
       list.append(title);
       last = label;
     }
     list.append(entry(row, highlight === row.key, primary === row));
   }
-  list.querySelector('.current')?.scrollIntoView({ block: 'nearest' });
+  const selectedRow = rows.find((row) => row.key === highlight);
+  if (selectedRow && !dialog.open) {
+    edit(selectedRow);
+  }
 }
 
 async function refresh() {
   const version = ++sequence;
   list.replaceChildren();
-  if (node('empty')) {
-    node('empty').hidden = true;
-  }
+  dialog.close();
+  selected = undefined;
+  node('home').hidden = node('empty').hidden = true;
   statusLine.textContent = 'Loading your courses…';
   const data = await window.today.list().catch(() => undefined);
   if (sequence !== version) {
@@ -143,16 +129,19 @@ async function refresh() {
     statusLine.textContent = 'Could not load your courses. Check your connection, then refresh.';
     return;
   }
-  node('address').textContent = data.name || 'Your LMS';
+  node('address').textContent = data.name;
+  if (data.away) {
+    statusLine.textContent = 'Today is for ' + data.name + '.';
+    node('home').textContent = 'Open ' + data.name;
+    node('home').hidden = false;
+    return;
+  }
   if (!data.rows) {
     statusLine.textContent = 'Sign in on your learner home, then refresh your due dates.';
     return;
   }
-  statusLine.textContent =
-    data.rows.length || node('empty') ? '' : 'Nothing due. You’re up to date.';
-  if (node('empty')) {
-    node('empty').hidden = data.rows.length > 0;
-  }
+  statusLine.textContent = '';
+  node('empty').hidden = data.rows.length > 0;
   render(data.rows, data.highlight);
 }
 
@@ -181,6 +170,7 @@ async function update(remove, when) {
   }
 }
 
+node('home').onclick = () => window.today.home();
 node('refresh').addEventListener('click', refresh);
 node('cancel').addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', (event) => {

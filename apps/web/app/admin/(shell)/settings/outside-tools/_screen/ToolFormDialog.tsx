@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { Form } from '../../sign-in/_screen/styles';
+import { SavedByOthers } from '../../../../_form/SavedByOthers';
 import type { Changes } from '../../sign-in/_screen/useChanges';
 import { addedTitle, ADDRESSES_LEAD } from '../_copy/connect';
 import * as C from '../_copy/form';
@@ -10,6 +11,7 @@ import { CANCEL, DONE, SAID } from '../_copy/screen';
 import type { OutsideTool } from '../_state/tool';
 import { NewAddresses } from './Addresses';
 import { ToolFields } from './ToolFields';
+import { Controls } from './styles';
 import { useToolForm } from './useToolForm';
 
 export interface ToolFormDialogProps {
@@ -46,10 +48,9 @@ export function ToolFormDialog(props: ToolFormDialogProps): JSX.Element {
   const { open, tool, sharesPersonData, changes, onClose } = props;
   const formId = useId();
   const form = useToolForm({ tool, changes, onChanged: onClose });
-  const { added } = form;
-  const copy = tool ? C.EDIT : C.ADD;
+  const copy = form.tool ? C.EDIT : C.ADD;
   const finish = (): void => {
-    if (added) {
+    if (form.added) {
       changes.say({ tone: 'done', text: SAID.added });
     }
     onClose();
@@ -58,24 +59,27 @@ export function ToolFormDialog(props: ToolFormDialogProps): JSX.Element {
     <Dialog
       open={open}
       dividers
-      title={added ? addedTitle(added.name) : copy.title}
-      description={added ? ADDRESSES_LEAD : copy.lead}
+      title={form.added ? addedTitle(form.added.name) : copy.title}
+      description={form.added ? ADDRESSES_LEAD : copy.lead}
       busy={changes.pending}
       // A press beside the dialog must not lose what was typed.
-      onClose={(reason) => (reason === 'scrim' && !added ? undefined : finish())}
+      onClose={(reason) => (reason === 'scrim' && !form.added ? undefined : finish())}
       actions={
-        added ? (
+        form.added ? (
           <Button onClick={finish}>{DONE}</Button>
         ) : (
           <Ask formId={formId} copy={copy} busy={changes.pending} onCancel={onClose} />
         )
       }
     >
-      {added ? (
-        <NewAddresses tool={added} />
+      {form.added ? (
+        <NewAddresses tool={form.added} />
       ) : (
         <Form id={formId} noValidate aria-label={copy.title} onSubmit={form.submit}>
-          <ToolFields form={form} tool={tool} sharesPersonData={sharesPersonData} />
+          <Controls disabled={changes.pending}>
+            <ToolFields form={form} tool={form.tool} sharesPersonData={sharesPersonData} />
+          </Controls>
+          <SavedByOthers what="tool" theirs={form.theirs} />
         </Form>
       )}
     </Dialog>

@@ -15,6 +15,10 @@ const OVER_UNITS = overUnits('progress.read');
 
 // Adding a route, or changing who may call one, means changing this list on purpose.
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
+  ['get', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['put', '/courses/:courseId/catalog', 'enrolments.manage'],
+  ['get', '/me/catalog', 'signed-in'],
+  ['put', '/me/catalog/:courseId', 'signed-in'],
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
   ['post', '/courses/spreadsheet/check', 'courses.manage'],
@@ -26,6 +30,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/publish', 'courses.manage'],
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
+  ['post', '/courses/drafts', 'courses.manage'],
   // The covers are on the progress pages too.
   ['get', '/courses/:courseId/picture/make', 'courses.manage'],
   ['post', '/courses/:courseId/picture/make', 'courses.manage'],
@@ -37,6 +42,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/import', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/removed-items', 'courses.manage'],
+  ['post', '/courses/:courseId/removed-items/:itemId/restore', 'courses.manage'],
   ['get', '/courses/:courseId/survey', 'courses.manage'],
   ['put', '/courses/:courseId/survey', 'courses.manage'],
   ['get', '/courses/:courseId/survey/questions/:questionId/texts', 'courses.manage'],
@@ -46,12 +53,15 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/content', 'courses.manage'],
   ['get', '/courses/:courseId/preview/outline', 'courses.manage'],
   ['post', '/courses/:courseId/preview/items/:itemId/open', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/items/:itemId/page', 'courses.manage'],
   // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],
+  ['post', '/enrolments/spreadsheet', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
@@ -99,22 +109,33 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/learning-paths', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId/learners', OVER_UNITS],
+  ['get', '/courses/:courseId/certificate-settings', 'courses.manage'],
+  ['put', '/courses/:courseId/certificate-settings', 'courses.manage'],
+  ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['get', '/admin/mail', 'platform.manage'],
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],
   ['post', '/admin/mail/test', 'platform.manage'],
+  ['get', '/admin/jobs', 'platform.manage'],
+  ['post', '/admin/jobs/:job/retry', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
+  ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],
+  ['post', '/courses/:courseId/items/:itemId/video-uploads', 'courses.manage'],
   ['get', '/video-uploads/:uploadId', 'courses.manage'],
   ['put', '/video-uploads/:uploadId/parts/:partNumber', 'courses.manage'],
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
   ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/video-preview', 'signed-in'],
+  ['get', '/courses/:courseId/preview/items/:itemId/video', 'courses.manage'],
+  ['get', '/courses/:courseId/preview/items/:itemId/captions/:language', 'courses.manage'],
+  ['get', '/me/courses/:courseId/items/:itemId/file', 'signed-in'],
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

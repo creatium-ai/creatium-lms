@@ -128,7 +128,7 @@ describe('a page that could not be opened', () => {
       endsAt: '2020-01-14T23:59:59.000Z',
     });
     renderInTheme(<CourseView course={closed} paths={PATHS} openFailed />);
-    expect(screen.getByText('Your access ended on 14 Jan 2020.')).toBeTruthy();
+    expect(screen.getByText('Your access ended on Jan 14, 2020.')).toBeTruthy();
     expect(screen.queryByText(/could not be opened/)).toBeNull();
   });
 
@@ -242,6 +242,29 @@ describe('a course the learner marks as finished', () => {
     await pass(1000);
     expect(screen.getByRole('button', { name: FINISHED })).toBeTruthy();
     expect(screen.queryByText(COMPLETED)).toBeNull();
+  });
+
+  it('recovers an opened lesson when the network returns after its checks failed', async () => {
+    vi.mocked(readCourse).mockResolvedValue({
+      ok: false,
+      failure: { code: 'offline', status: 0, requestId: null },
+    });
+    show(linkCourse('on_confirm'));
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(readCourse).not.toHaveBeenCalled();
+    fireEvent.submit(form());
+    await pass(8_000);
+    expect(readCourse).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+
+    reads(started('on_confirm'));
+    await act(async () => window.dispatchEvent(new Event('online')));
+
+    expect(screen.getByRole('button', { name: FINISHED })).toBeTruthy();
+    expect(readCourse).toHaveBeenCalledTimes(4);
+    expect(confirmFinished).not.toHaveBeenCalled();
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(readCourse).toHaveBeenCalledTimes(4);
   });
 
   it('completes on the server’s word after the press', async () => {
@@ -375,4 +398,38 @@ it('shows the description the author wrote', () => {
   const course = linkCourse('on_open');
   show({ ...course, course: { ...course.course, description: 'Read before your first shift.' } });
   expect(screen.getByText('Read before your first shift.')).toBeTruthy();
+});
+
+it('clears cached pages when leaving after a lost finish confirmed by the ended course read', async () => {
+  refuses('offline', 0);
+  reads({ ...completed('on_confirm'), ended: true, available: false });
+  const held = show(started('on_confirm'));
+  fireEvent.click(screen.getByRole('button', { name: FINISHED }));
+  await pass(0);
+  expect(screen.getByRole('heading', { name: 'This course has closed for you' })).toBeTruthy();
+  expect(confirmFinished).toHaveBeenCalledTimes(1);
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  held.unmount();
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('clears cached pages when a late lost finish read shows enrollment removal after leaving', async () => {
+  refuses('offline', 0);
+  let answer: (result: ClientResult<MyCourse>) => void = () => undefined;
+  vi.mocked(readCourse).mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  const held = show(started('on_confirm'));
+  fireEvent.click(screen.getByRole('button', { name: FINISHED }));
+  await pass(0);
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  held.unmount();
+  expect(navigation.refresh).not.toHaveBeenCalled();
+  await act(async () =>
+    answer({ ok: false, failure: { code: 'not_enrolled', status: 403, requestId: null } }),
+  );
+  expect(navigation.refresh).toHaveBeenCalledTimes(1);
 });

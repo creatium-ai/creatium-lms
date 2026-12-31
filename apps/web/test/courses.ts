@@ -110,6 +110,7 @@ export function aLearner(changes: Partial<LearnerProgress> = {}): LearnerProgres
     overdue: false,
     byHand: true,
     ownDueAt: null,
+    removalReview: 'a'.repeat(64),
     attempt: {
       attemptId: '44444444-4444-4444-8444-444444444401',
       progress: 0.34,

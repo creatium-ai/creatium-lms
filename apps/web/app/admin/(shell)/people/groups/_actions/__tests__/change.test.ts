@@ -83,6 +83,27 @@ describe('a permission lost while the page is open', () => {
   });
 });
 
+describe('an add to a group', () => {
+  it.each([
+    ['unreadable', { requestId: 'req-1' }, 'req-1'],
+    ['error', { requestId: 'req-2' }, 'req-2'],
+    ['unavailable', { reason: 'network' }, null],
+  ])('says the membership is unconfirmed after %s', async (kind, more, reference) => {
+    api.addGroupMembers.mockResolvedValue(no(kind, more));
+    expect(await addMembers(GROUP_ID, [MEMBER_ID])).toEqual(refused('unconfirmed', reference));
+    expect(api.revalidatePath).toHaveBeenCalledWith('/admin/people', 'layout');
+  });
+
+  it.each([
+    ['conflict', {}, 'failed'],
+    ['unavailable', { reason: 'auth' }, 'failed'],
+    ['not_found', {}, 'gone'],
+  ])('keeps a definite %s as a refusal', async (kind, more, reason) => {
+    api.addGroupMembers.mockResolvedValue(no(kind, more));
+    expect(await addMembers(GROUP_ID, [MEMBER_ID])).toEqual(refused(reason));
+  });
+});
+
 describe('changing a group', () => {
   it('saves a new name and clears a description', async () => {
     api.updateGroup.mockResolvedValue(ok(aGroup({ name: 'Road sales', description: null })));

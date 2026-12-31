@@ -1,11 +1,13 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../test/me';
+import { personWith, signedInAs } from '../../../test/me';
 import { resetRequest } from '../../../test/next-headers';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { loadBrand } from '../../_api/brand';
 import { loadMe } from '../../_api/me';
+import AdminShellLayout from '../../admin/(shell)/layout';
+import { loadCoach } from '../_home/coach';
 import { learnerTitle } from '../_guard/learner-page';
 import LearnerLayout from '../layout';
 
@@ -16,6 +18,7 @@ vi.mock(
 vi.mock('next/headers', async () => (await import('../../../test/next-headers')).headersMock);
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../_home/coach', () => ({ loadCoach: vi.fn(async () => null) }));
 
 const brand = (logo: string | null) =>
   vi.mocked(loadBrand).mockResolvedValue({
@@ -54,5 +57,30 @@ it('shows the logo of the company, read out as its name', async () => {
   brand('/learner-api/me/logo?v=1');
   renderInTheme(await LearnerLayout({ children: null }));
   const logo = screen.getByRole('img', { name: 'Maple Works' });
-  expect(logo.getAttribute('src')).toBe('/learner-api/me/logo?v=1');
+  expect(logo.getAttribute('src')).toBe(
+    '/learner-api/me/logo?v=1&lms=' + personWith().organisationId,
+  );
 });
+
+it('keeps the admin logo with the company on the page', async () => {
+  vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+  brand('/learner-api/me/logo?v=1');
+  renderInTheme(await AdminShellLayout({ children: null }));
+  const logo = document.querySelector('img[src^="/learner-api/me/logo"]');
+  expect(logo?.getAttribute('src')).toBe(
+    '/learner-api/me/logo?v=1&lms=' + personWith().organisationId,
+  );
+});
+
+it.each(['/learner-api/me/coach-picture?v=1', 'https://example.org/logo.png'])(
+  'binds only the private coach picture to the page company for %s',
+  async (image) => {
+    resetNavigation('/settings/desktop');
+    brand(null);
+    vi.mocked(loadCoach).mockResolvedValueOnce({ name: 'Coach', image, href: '/coach' });
+    renderInTheme(await LearnerLayout({ children: null }));
+    const picture = screen.getByText('Ask your coach').parentElement!.querySelector('img');
+    const suffix = image.startsWith('/') ? '&lms=' + personWith().organisationId : '';
+    expect(picture?.getAttribute('src')).toBe(image + suffix);
+  },
+);

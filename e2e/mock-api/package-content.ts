@@ -1,9 +1,21 @@
 // Packages the mock API plays: a small page in place of a course's real content. Like the real
 // one it saves by itself, under the address its launch gave, and a SCORM one tells the page
 // around it how it is doing. Nothing it does goes through the web app.
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { MockEnrolment } from './courses.ts';
+import { MOCK_API_PORT } from './personas.ts';
 import { launchedAs } from './sessions.ts';
+
+/** What the author of a course looks at, by an id made up for it. What it saves is dropped. */
+const previewed = new Map<string, string>();
+
+/** Where a package plays in the preview of a course. */
+export function previewAddress(title: string, kind: 'scorm' | 'cmi5'): string {
+  const id = randomUUID();
+  previewed.set(id, title);
+  return `http://localhost:${MOCK_API_PORT}/__packages/${id}/${kind}`;
+}
 
 const ADDRESS = /^\/__packages\/([0-9a-f-]{36})\/(scorm|cmi5|save)$/;
 
@@ -20,15 +32,15 @@ const SCRIPT = `
   const show = () => {
     document.querySelector('output').textContent = 'Page ' + (Math.round(progress * 10) + 1) + ' of 11';
   };
-  async function save(finish, leaving) {
-    const body = JSON.stringify({ progress, finish });
+  async function save(finish, leaving, complete) {
+    const body = JSON.stringify({ progress, finish, complete });
     const sent = progress;
     const answer = await fetch('save', { method: 'POST', body, keepalive: leaving }).catch(() => null);
     if (answer === null || answer.status >= 500) {
       if (!waits) say({ event: 'waiting' });
       waits = true;
       say({ event: 'stopped', reason: 'offline' });
-      setTimeout(() => save(finish, false), 500);
+      setTimeout(() => save(finish, false, complete), 500);
       return;
     }
     if (!answer.ok) {
@@ -38,12 +50,14 @@ const SCRIPT = `
     }
     saved = sent;
     waits = false;
-    say({ event: finish ? 'finished' : 'saved' });
+    say({ event: finish ? 'finished' : 'saved', ...(complete && { completed: true }) });
   }
   const turn = () => { progress = Math.min(1, Math.round(progress * 10 + 1) / 10); show(); };
   document.querySelector('#read').onclick = turn;
   document.querySelector('#save').onclick = () => { turn(); save(false, false); };
   document.querySelector('#finish').onclick = () => { progress = 1; show(); save(true, false); };
+  // Plenty of real courses say that they are done and never that they have finished.
+  document.querySelector('#complete').onclick = () => { progress = 1; show(); save(false, false, true); };
   // Not pagehide: plenty of real courses know only this one, and browsers block it by default.
   addEventListener('unload', () => { if (saved !== progress) save(false, true); });
   show();
@@ -57,12 +71,18 @@ const STYLE = `
   button { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit }
 `;
 
-const page = ({ course, attempt }: MockEnrolment, reports: boolean): string =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${course.title}</title>` +
+interface Shown {
+  title: string;
+  start: number;
+}
+
+const page = ({ title, start }: Shown, reports: boolean): string =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>` +
   `<meta name="viewport" content="width=device-width"><style>${STYLE}</style></head>` +
-  `<body data-reports="${reports ? 'yes' : 'no'}" data-start="${attempt?.progress ?? 0}"><main>` +
+  `<body data-reports="${reports ? 'yes' : 'no'}" data-start="${start}"><main>` +
   `<h1>The lesson itself</h1><p>Stands in for the content of a package.</p><output></output>` +
   `<button id="read">Read on</button><button id="save">Read on and save</button>` +
+  `<button id="complete">Complete and go on</button>` +
   `<button id="finish">Finish the lesson</button></main><script>${SCRIPT}</script></body></html>`;
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -76,9 +96,11 @@ const refuse = (res: ServerResponse, status: number, code: string): void =>
 interface Work {
   progress: number;
   finish: boolean;
+  /** Done, while the content goes on. */
+  complete?: boolean;
 }
 
-function keep(enrolment: MockEnrolment, { progress, finish }: Work): void {
+function keep(enrolment: MockEnrolment, { progress, finish, complete }: Work): void {
   const now = new Date().toISOString();
   const { attempt } = enrolment;
   if (attempt === null) {
@@ -86,7 +108,7 @@ function keep(enrolment: MockEnrolment, { progress, finish }: Work): void {
   }
   attempt.lastActivityAt = now;
   attempt.progress = Math.max(attempt.progress, progress);
-  if (finish) {
+  if (finish || complete) {
     attempt.completedAt ??= now;
     enrolment.completedAt ??= now;
   }
@@ -98,7 +120,9 @@ async function save(req: IncomingMessage, res: ServerResponse, launchId: string)
     chunks.push(chunk as Buffer);
   }
   const found = launchedAs(launchId);
-  if (found === null) {
+  if (previewed.has(launchId)) {
+    send(res, 200, { ok: true });
+  } else if (found === null) {
     refuse(res, 409, 'launch_superseded');
   } else if (found.session.failSaves > 0) {
     found.session.failSaves -= 1;
@@ -111,6 +135,20 @@ async function save(req: IncomingMessage, res: ServerResponse, launchId: string)
   }
 }
 
+function shownAt(launchId: string): Shown | null {
+  const title = previewed.get(launchId);
+  if (title !== undefined) {
+    return { title, start: 0 };
+  }
+  const found = launchedAs(launchId);
+  return (
+    found && {
+      title: found.enrolment.course.title,
+      start: found.enrolment.attempt?.progress ?? 0,
+    }
+  );
+}
+
 /** Answers what a launched package asks for. False when the address is not one of its. */
 export function answerPackage(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   const [, launchId, what] = ADDRESS.exec(url.pathname) ?? [];
@@ -121,8 +159,8 @@ export function answerPackage(req: IncomingMessage, res: ServerResponse, url: UR
     void save(req, res, launchId);
     return true;
   }
-  const found = launchedAs(launchId);
-  if (found === null) {
+  const shown = shownAt(launchId);
+  if (shown === null) {
     refuse(res, 404, 'not_found');
     return true;
   }
@@ -131,6 +169,6 @@ export function answerPackage(req: IncomingMessage, res: ServerResponse, url: UR
     'cache-control': 'no-store',
     'permissions-policy': 'unload=*',
   });
-  res.end(page(found.enrolment, what === 'scorm'));
+  res.end(page(shown, what === 'scorm'));
   return true;
 }

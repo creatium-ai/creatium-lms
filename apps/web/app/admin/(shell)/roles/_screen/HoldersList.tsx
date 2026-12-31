@@ -12,6 +12,7 @@ import type { Viewer } from '../../people/_person/rules';
 import * as C from '../_copy/screen';
 import { rolesHref, type RolesState } from '../_state/address';
 import type { HoldersView } from '../_state/load';
+import { AdminReviewScope } from './AdminRemoveButton';
 import { HolderRow } from './HolderRow';
 import * as S from './styles';
 import { WhoLine } from './WhoLine';
@@ -31,18 +32,26 @@ function OnePage({ state, view, viewer, onDone }: HoldersListProps): JSX.Element
     return <S.Small>{after === null ? C.noHolders(role) : C.PAST_END}</S.Small>;
   }
   return (
-    <S.HolderList aria-label={C.holdersCaption(role)}>
-      {view.people.map((person) =>
-        // Nobody is given "no role", so there is nothing to take away either.
-        role === NO_ROLE ? (
-          <S.Holder key={person.id}>
-            <WhoLine person={person} />
-          </S.Holder>
-        ) : (
-          <HolderRow key={person.id} person={person} role={role} viewer={viewer} onDone={onDone} />
-        ),
-      )}
-    </S.HolderList>
+    <AdminReviewScope>
+      <S.HolderList aria-label={C.holdersCaption(role)}>
+        {view.people.map((person) =>
+          // Nobody is given "no role", so there is nothing to take away either.
+          role === NO_ROLE ? (
+            <S.Holder key={person.id}>
+              <WhoLine person={person} />
+            </S.Holder>
+          ) : (
+            <HolderRow
+              key={person.id}
+              person={person}
+              role={role}
+              viewer={viewer}
+              onDone={onDone}
+            />
+          ),
+        )}
+      </S.HolderList>
+    </AdminReviewScope>
   );
 }
 

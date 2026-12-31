@@ -30,6 +30,9 @@ Only proceed where the organisation permits that sharing.
 4. Add the connector and tell learners its name. For role requirements and current controls,
    see [Anthropic's workspace instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
 
+If the LMS moves to a new public URL, follow
+[Change the connector address](architecture/mcp-server.md#change-the-connector-address).
+
 ## Learner
 
 Find the connector on Claude's **Connectors** page and select **Connect**. Check the

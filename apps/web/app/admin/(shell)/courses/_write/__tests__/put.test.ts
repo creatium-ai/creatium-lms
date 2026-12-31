@@ -36,7 +36,7 @@ const PUTS: [string, PageBlock['type'], () => void][] = [
   ['a divider', 'horizontalRule', () => putPart(editor, { type: 'horizontalRule' })],
   ['a button', 'button', () => putPart(editor, BUTTON)],
   ['a note', 'note', () => putNote(editor)],
-  ['a table', 'table', () => putTable(editor)],
+  ['a table', 'table', () => putTable(editor, { columns: 3, rows: 3 })],
   ['a fold-out', 'details', () => putFold(editor)],
   ['a quote', 'blockquote', () => putQuote(editor)],
 ];

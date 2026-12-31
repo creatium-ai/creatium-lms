@@ -35,10 +35,11 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
     );
   }
   const state = row.state === 'in_progress' ? 'In progress' : 'Not started';
+  const facts = [row.kind, row.duration].filter(Boolean);
   return (
     <>
-      <VisuallyHidden>{state}</VisuallyHidden>
-      {[row.kind, row.duration].filter(Boolean).map((fact) => (
+      {facts.length > 0 ? <VisuallyHidden>{state}</VisuallyHidden> : <span>{state}</span>}
+      {facts.map((fact) => (
         <span key={fact}>{fact}</span>
       ))}
       {due === undefined ? null : <Due due={due} />}

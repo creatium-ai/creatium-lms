@@ -1,46 +1,51 @@
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import process from 'node:process';
-import { app, Notification } from 'electron';
+import { app } from 'electron';
 import { localAction, panel } from './panels.mjs';
-import { place } from './tray.mjs';
+import { popover, position } from './popover.mjs';
 
 const file = path.join(import.meta.dirname, 'notice');
-
-localAction('notice-text', file + '.html', ({ title, body }) => ({ title, body, name: app.name }));
-localAction('notice-open', file + '.html', (host) => {
-  host.toast.close();
-  void host.click();
+const html = file + '.html';
+localAction('notice-text', html, ({ title, body, later, action, name, picture }) => ({
+  title,
+  body,
+  name: name ?? app.name,
+  picture,
+  later: Boolean(later),
+  action,
+}));
+localAction('notice-size', html, (host, height) => position(host.toast, host, height));
+localAction('notice-open', html, (host, later) => {
+  const run = later === true ? host.later : host.click;
+  if (run) {
+    host.toast.close();
+    void run();
+  }
 });
 
-// Uninstalled Windows builds have no Start menu shortcut for native toast activation.
-function fallback(title, body, click) {
-  const host = { title, body, click };
-  const win = panel(host, 'toast', app.name, file, {
-    width: 364,
-    height: 126,
-    minHeight: 126,
-    frame: false,
-    resizable: false,
+export function notify(title, body, click, options = {}) {
+  if (process.argv.includes('--hidden')) {
+    return Object.assign(new EventEmitter(), { close() {} });
+  }
+  const host = { title, body, click, name: app.name, action: 'Open', ...options };
+  const win = panel(host, 'toast', host.name ?? app.name, file, {
+    ...popover(),
     alwaysOnTop: true,
-    skipTaskbar: true,
     inactive: true,
   });
-  place(win);
+  position(win, host, 118);
   const events = Object.assign(new EventEmitter(), { close: () => win.destroy() });
   win.once('closed', () => events.emit('close'));
   return events;
 }
 
-export function notify(title, body, click) {
-  if (process.argv.includes('--hidden')) {
-    return Object.assign(new EventEmitter(), { close() {} });
-  }
-  if (!Notification.isSupported() || (process.platform === 'win32' && !app.isPackaged)) {
-    return fallback(title, body, click);
-  }
-  const notice = new Notification({ title, body });
-  notice.once('click', click);
-  notice.show();
-  return notice;
+export function stillRunning(open, site) {
+  const icon = process.platform === 'darwin' ? 'menu bar' : 'tray';
+  return notify(
+    (site?.label() ?? app.name) + ' is still running',
+    'Use the ' + icon + ' icon to open it or quit.',
+    open,
+    { name: site?.label(), picture: site?.picture },
+  );
 }

@@ -1,18 +1,23 @@
 import { type Database, readOnly, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { toolsAreOff } from '../lti/opens-at.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { videoLimits as defaultLimits } from '../videos/settings.js';
+import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
+import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
@@ -20,6 +25,9 @@ import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
+import { registerCertificateDownloadRoutes } from './certificate-download.js';
+import { registerCourseCertificateRoutes } from './course-certificates.js';
+import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
 import { registerMyPathRoutes } from './my-paths.js';
@@ -28,6 +36,8 @@ import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
 import { registerProgressReportRoutes } from './progress-report.js';
+import { type LessonFileOptions } from './lesson-files.js';
+import { lessonFileMaxBytes } from '../lesson-files/settings.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
@@ -40,33 +50,55 @@ interface Uploads {
   videoLimits?: UploadLimits;
 }
 
+/** Learning paths: what is in them, who has them and how far those are. */
+function registerPaths(api: Api, db: () => Database): void {
+  registerLearningPathRoutes(api, db);
+  registerPathAssignmentRoutes(api, db);
+  registerMyPathRoutes(api, db);
+  registerPathReportRoutes(api, db);
+}
+
+/** What a course asks for feedback, and what the learner answers. */
+function registerSurveys(api: Api, db: () => Database): void {
+  registerCourseSurveyRoutes(api, db);
+  registerMySurveyRoutes(api, db);
+}
+
+/** Whether a course gives a certificate, and the learner's own ones. */
+function registerCertificates(api: Api, db: () => Database): void {
+  registerCourseCertificateRoutes(api, db);
+  registerCertificateDownloadRoutes(api, db);
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  {
-    media,
-    maker,
-    scorm,
-    videoLimits = defaultLimits(),
-    ...sample
-  }: Uploads & SampleOptions & { maker: PictureMaker },
+  options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
 ): void {
+  const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
+  registerCatalogRoutes(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
+  registerDraftCourses(api, db);
   registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
-  registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });
+  const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
+  const settings = toolsAreOff(lti) ? undefined : lti().settings;
+  const stores = { packages: scorm?.store, videos: media };
+  registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
-  registerCourseSurveyRoutes(api, db);
-  registerMySurveyRoutes(api, db);
+  registerRemovedItems(api, db, lti);
+  registerSurveys(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
-  registerCoursePreviewRoutes(api, readOnly(db));
+  registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
+  registerPageVersions(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
+  registerAssignFile(api, db);
   registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
@@ -76,8 +108,6 @@ export function registerContentRoutes(
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
-  registerLearningPathRoutes(api, db);
-  registerPathAssignmentRoutes(api, db);
-  registerMyPathRoutes(api, db);
-  registerPathReportRoutes(api, db);
+  registerPaths(api, db);
+  registerCertificates(api, db);
 }

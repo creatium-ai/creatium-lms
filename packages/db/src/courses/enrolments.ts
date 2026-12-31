@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { rowsOf, timeText } from './raw.js';
+import { matchesRemovalReview } from './removal-review.js';
 
 const { courses, enrolments, users } = schema;
 
@@ -145,10 +146,31 @@ export type KeptBy = 'rule' | 'path';
 export type RemovalResult =
   | { status: 'removed'; enrolment: EnrolmentRow; changed: boolean }
   | { status: 'kept_by_rule'; enrolment: EnrolmentRow; changed: true; keptBy: KeptBy }
-  | { status: 'not_enrolled' | 'held_by_rule' | 'held_by_path' };
+  | { status: 'not_enrolled' | 'held_by_rule' | 'held_by_path' | 'review_changed' };
+
+async function coverOfEnrolment(
+  tx: Database,
+  { courseId, userId }: EnrolmentRow,
+): Promise<KeptBy | null> {
+  const [{ byRule, byPath }] = await rowsOf<{ byRule: boolean; byPath: boolean }>(
+    tx,
+    sql`select coalesce(bool_or(m.source = 'rule'), false) as "byRule",
+               coalesce(bool_or(m.source = 'path'), false) as "byPath"
+        from enrolment_rule_matches m
+        where m.course_id = ${courseId} and m.user_id = ${userId}`,
+  );
+  if (byRule) {
+    return 'rule';
+  }
+  return byPath ? 'path' : null;
+}
 
 /** Takes away what was given by hand. The row, its attempts and its completion stay. */
-export function removeEnrolment(db: Database, target: EnrolmentTarget): Promise<RemovalResult> {
+export function removeEnrolment(
+  db: Database,
+  target: EnrolmentTarget,
+  review?: string,
+): Promise<RemovalResult> {
   return db.transaction(async (tx) => {
     // Whether a rule covers the person must not change between the look and the write.
     await tx.execute(sql`select enrolment_rules_lock(${target.organisationId})`);
@@ -159,16 +181,13 @@ export function removeEnrolment(db: Database, target: EnrolmentTarget): Promise<
     if (current.removedAt !== null) {
       return { status: 'removed', enrolment: current, changed: false };
     }
-    const [{ byRule, byPath }] = await rowsOf<{ byRule: boolean; byPath: boolean }>(
-      tx,
-      sql`select coalesce(bool_or(m.source = 'rule'), false) as "byRule",
-                 coalesce(bool_or(m.source = 'path'), false) as "byPath"
-          from enrolment_rule_matches m
-          where m.course_id = ${current.courseId} and m.user_id = ${current.userId}`,
-    );
-    const covered = byRule || byPath;
+    if (review !== undefined && !(await matchesRemovalReview(tx, current, review))) {
+      return { status: 'review_changed' };
+    }
+    const keptBy = await coverOfEnrolment(tx, current);
+    const covered = keptBy !== null;
     if (covered && !current.byHand) {
-      return { status: byRule ? 'held_by_rule' : 'held_by_path' };
+      return { status: keptBy === 'rule' ? 'held_by_rule' : 'held_by_path' };
     }
     // This began before it had the lock: a course finished meanwhile was finished before it was lost.
     const removedAt = covered ? null : sql`greatest(now(), ${enrolments.completedAt})`;
@@ -178,7 +197,7 @@ export function removeEnrolment(db: Database, target: EnrolmentTarget): Promise<
       .where(eq(enrolments.id, current.id))
       .returning();
     return covered
-      ? { status: 'kept_by_rule', enrolment, changed: true, keptBy: byRule ? 'rule' : 'path' }
+      ? { status: 'kept_by_rule', enrolment, changed: true, keptBy }
       : { status: 'removed', enrolment, changed: true };
   });
 }

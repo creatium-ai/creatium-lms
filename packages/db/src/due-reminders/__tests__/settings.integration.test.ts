@@ -8,6 +8,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { storedDetails } from '../../audit.js';
 import { dropEmail, emailFailed, emailSent, endRestoredEmails } from '../../mail-queue/index.js';
 import { type PeopleActor } from '../../people/types.js';
 import { dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
@@ -15,7 +16,7 @@ import { readDueLetter } from '../letter.js';
 import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
 import * as w from './world.js';
 
-const AT_FIRST = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const AT_FIRST = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const ON = { ...AT_FIRST, enabled: true };
 
 let t: OpenTestDb;
@@ -48,13 +49,15 @@ describe('the settings of the reminders', () => {
     expect(await findReminderSettings(t.db, await seedOrganisation(t.db))).toEqual(AT_FIRST);
     const details = { reminders: 'on', daysBefore: ['7', '1'], daysAfter: ['1', '7'] };
     expect((await pageOf(t.db, org)).events).toMatchObject([
-      { action: 'reminders.changed', details },
+      { action: 'reminders.changed', details: { ...details, managerEmails: 'off' } },
     ]);
+    expect(storedDetails('reminders.changed', details)).toEqual(details);
+    expect(storedDetails('reminders.changed', { ...details, managerEmails: 'yes' })).toEqual({});
   });
 
   it('keep the days in order, also while they are off', async () => {
-    await save({ enabled: false, daysBefore: [1, 14, 3], daysAfter: [] });
-    expect(await find()).toEqual({ enabled: false, daysBefore: [14, 3, 1], daysAfter: [] });
+    await save({ ...AT_FIRST, daysBefore: [1, 14, 3], daysAfter: [] });
+    expect(await find()).toEqual({ ...AT_FIRST, daysBefore: [14, 3, 1], daysAfter: [] });
   });
 
   it('record nothing when it was so already', async () => {
@@ -69,7 +72,9 @@ describe('the settings of the reminders', () => {
     expect(await save(ON)).toBe('not_allowed');
     expect(await find()).toEqual(AT_FIRST);
   });
+});
 
+describe('the reminder days', () => {
   it.each([
     ['too many', [9, 8, 7, 6], [1]],
     ['a double', [7, 7], [1]],

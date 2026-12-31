@@ -9,6 +9,7 @@ import { percentOf } from '../../_courses/course-row';
 import { accessOf } from '../../_courses/access';
 import { AccessLine, AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay, DueDay } from '../../_courses/DueDay';
+import { completedOn } from '../../_courses/completed-on';
 import { LocalDate } from '../../_courses/LocalDate';
 import styles from './lesson.module.css';
 
@@ -52,7 +53,7 @@ function Standing({ lesson, due }: StandingProps): JSX.Element {
   const done = lesson.state === 'completed';
   return (
     <div className={styles.standing}>
-      <p role="status">{done ? <CompletedOn at={lesson.completedAt} /> : null}</p>
+      <p role="status">{done ? <CompletedOn at={completedOn(lesson)} /> : null}</p>
       {done ? null : <ToDo lesson={lesson} due={due} />}
     </div>
   );
@@ -77,7 +78,14 @@ function Leave({ talks, back }: { talks: boolean } & Pick<LessonFrameProps, 'bac
 }
 
 /** A lesson over the whole screen: the room dark and out of focus, and the player in one panel. */
-export function Lesson({ title, lesson, due, back, children }: LessonFrameProps): JSX.Element {
+export function Lesson({
+  title,
+  lesson,
+  due,
+  back,
+  children,
+  after,
+}: LessonFrameProps): JSX.Element {
   const [under, setUnder] = useState<HTMLElement | null>(null);
   const talks = TALKS.has(lesson.course.activity ?? lesson.course.kind);
   return (
@@ -93,6 +101,7 @@ export function Lesson({ title, lesson, due, back, children }: LessonFrameProps)
       <div className={styles.under}>
         <div ref={setUnder} className={styles.finish} />
         <Standing lesson={lesson} due={due} />
+        {after}
       </div>
     </div>
   );

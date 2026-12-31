@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
-import { ChangeDueBody, DueDate } from './due-date.js';
+import { ChangeDueBody, DeleteAssignmentDueQuery, DueDate } from './due-date.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation', 'course'] as const;
 
@@ -34,6 +34,15 @@ export type EnrolmentRuleTarget = z.infer<typeof EnrolmentRuleTarget>;
 export const EnrolmentRuleDryRunBody = z.strictObject({ target: EnrolmentRuleTarget });
 export type EnrolmentRuleDryRunBody = z.infer<typeof EnrolmentRuleDryRunBody>;
 
+/** A display summary of the ordered path, whose final step returns to the first course. */
+export function summarizeCourseCircle(titles: readonly string[]): string {
+  if (titles.length <= 5) {
+    return titles.join(', ');
+  }
+  const shown = titles.slice(0, 3);
+  return `${shown.join(', ')}, and ${titles.length - shown.length} more steps`;
+}
+
 /** Without `due`: no due date, or for a rule that is there already, the one it has. */
 export const NewEnrolmentRuleBody = EnrolmentRuleDryRunBody.extend({ due: DueDate.optional() });
 export type NewEnrolmentRuleBody = z.infer<typeof NewEnrolmentRuleBody>;
@@ -48,21 +57,7 @@ export type CourseRulesParams = z.infer<typeof CourseRulesParams>;
 export const EnrolmentRuleParams = z.object({ courseId: Id, ruleId: Id });
 export type EnrolmentRuleParams = z.infer<typeof EnrolmentRuleParams>;
 
-const DueSeen = z
-  .string()
-  .max(128)
-  .transform((value, context): unknown => {
-    try {
-      return JSON.parse(value) as unknown;
-    } catch {
-      context.addIssue({ code: 'custom', message: 'Send a JSON due date' });
-      return z.NEVER;
-    }
-  })
-  .pipe(DueDate);
-
-/** `dueWas` is the JSON due date last seen, or absent for callers that do not check it. */
-export const DeleteEnrolmentRuleQuery = z.object({ dueWas: DueSeen.optional() });
+export const DeleteEnrolmentRuleQuery = DeleteAssignmentDueQuery;
 
 export const EnrolmentRulesQuery = PageQuery;
 export type EnrolmentRulesQuery = z.infer<typeof EnrolmentRulesQuery>;

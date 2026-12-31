@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { seedCourse, stored } from '@open-lms/db/testing';
+import { openTestDb, seedCourse, stored } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
 import {
   LMS,
@@ -19,7 +19,10 @@ let admin: Actor;
 
 beforeAll(async () => {
   tool = await testTool(() => world.server);
-  world = await openWorld({ lti: ltiOptions({ fetch: tool.fetch }) });
+  world = await openWorld({
+    lti: ltiOptions({ fetch: tool.fetch }),
+    on: await openTestDb(),
+  });
   admin = await world.actor(['it_admin']);
 });
 
@@ -57,6 +60,7 @@ async function launchedLearner() {
   const ags = claims[lti.CLAIMS.ags] as { lineitem: string };
   const attemptId = (launch.body as { attempt: { attemptId: string } }).attempt.attemptId;
   return {
+    learner,
     toolId,
     clientId: platform.clientId,
     courseId,
@@ -107,6 +111,75 @@ it('a score that completes a course writes one line, however often the tool says
   expect((await post(at(2))).status).toBe(204);
   expect((await post(at(3))).status).toBe(204);
   expect(lines()).toEqual(['attempt started', 'course completed']);
+});
+
+it('lets the learner download one private certificate after repeated LTI completion scores', async () => {
+  const launched = await launchedLearner();
+  await world.db
+    .update(schema.users)
+    .set({ displayName: 'G33 Learner' })
+    .where(eq(schema.users.id, launched.learner.id));
+  await world.db.execute(sql`
+    insert into course_certificate_settings (course_id, organisation_id, enabled)
+    values (${launched.courseId}, ${world.org}, true)
+  `);
+  const awards = () =>
+    world.db.execute<{ id: string; shared: boolean }>(sql`
+    select id, shared from course_certificates where enrolment_id = ${launched.enrolmentId}
+  `);
+  const lookup = `/me/courses/${launched.courseId}/certificate`;
+  expect((await awards()).rows).toEqual([]);
+  expect((await launched.learner.call('get', lookup)).status).toBe(404);
+
+  const token = await tokenFor(launched.clientId);
+  const submitted = score(launched.subject);
+  const post = () =>
+    tool
+      .raw()
+      .post(`${new URL(launched.lineItem).pathname}/scores`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', lti.MEDIA_TYPES.score)
+      .send(JSON.stringify(submitted));
+  await post().expect(204);
+
+  expect((await stored.enrolment(world.db, launched.enrolmentId)).completedAt).toBeInstanceOf(Date);
+  const { rows } = await awards();
+  expect(rows).toEqual([{ id: expect.any(String), shared: false }]);
+  const award = rows[0]!;
+
+  const details = `/me/certificates/${award.id}`;
+  const result = await launched.learner.call('get', lookup);
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({
+    certificateId: award.id,
+    recipient: 'G33 Learner',
+    status: 'valid',
+  });
+  expect(result.headers['cache-control']).toBe('private, no-store');
+
+  await post().expect(204);
+  expect((await awards()).rows).toEqual(rows);
+  expect((await launched.learner.call('get', lookup)).body).toEqual(result.body);
+
+  const byId = await launched.learner.call('get', details);
+  expect(byId.status).toBe(200);
+  expect(byId.body).toMatchObject({ recipient: 'G33 Learner', status: 'valid' });
+
+  const download = `${details}/download`;
+  const pdf = await launched.learner.call('get', download);
+  expect(pdf.status).toBe(200);
+  expect(pdf.headers).toMatchObject({
+    'content-type': 'application/pdf',
+    'content-disposition': 'attachment; filename=certificate.pdf',
+    'cache-control': 'private, no-store',
+  });
+  expect((pdf.body as Buffer).toString('ascii', 0, 5)).toBe('%PDF-');
+
+  for (const peer of [await world.actor(), await world.actor([], world.otherOrg)]) {
+    for (const path of [lookup, details, download]) {
+      expect((await peer.call('get', path)).status).toBe(404);
+    }
+  }
 });
 
 describe('the token endpoint', () => {

@@ -132,11 +132,12 @@ export const Lead = styled('p')({
   '@media (max-width: 340px)': { fontSize: 14 },
 });
 
+const brandControls = '& [data-field-frame], & [data-read-website]';
+
 export const Gap = styled('div')({
-  // The one field that can be here is drawn like the logo box under it.
   '& > div:has(> label)': { gap: 8 },
   '& > div > label': { fontSize: 14, lineHeight: 1.55 },
-  '& [data-field-frame]': { height: 48, padding: '0 19px', borderRadius: 12 },
+  [brandControls]: { height: 48, padding: '0 19px', borderRadius: 12 },
   '& [data-field-frame]:not(:hover, :focus-within, [data-invalid="true"])': {
     boxShadow: `inset 0 0 0 1px ${SETUP.fieldLine}`,
   },
@@ -149,7 +150,7 @@ export const Gap = styled('div')({
     gap: 30,
     marginTop: 30,
     '& > div > label': { fontSize: 14 },
-    '& [data-field-frame]': { height: 51, borderRadius: 12 },
+    [brandControls]: { height: 51 },
     '& [data-field-frame] input': { fontSize: 16 },
   },
 });

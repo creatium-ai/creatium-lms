@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fromPage } from '../chrome/frame.mjs';
 import { app, ipcMain, Menu } from 'electron';
 import { dismissQuick } from '../quick/desktop.mjs';
 import { localWindow, reveal } from '../windows.mjs';
-import { place } from './tray.mjs';
+import { away } from './reader.mjs';
+import { position, popover } from './popover.mjs';
 
 const pages = new WeakMap();
 const owners = new WeakMap();
@@ -13,17 +14,13 @@ export function owner(win, site) {
 }
 
 export function localAction(channel, file, handler) {
-  const expected = pathToFileURL(file).href;
+  const files = [file].flat();
   ipcMain.handle(channel, (event, ...args) => {
-    const page = pages.get(event.sender);
-    if (
-      !page ||
-      event.senderFrame !== event.sender.mainFrame ||
-      event.senderFrame.url !== expected
-    ) {
+    const entry = pages.get(event.sender);
+    if (!entry || !files.includes(entry.file) || !fromPage(event, entry.sender, entry.file)) {
       throw new Error('Only the local window can use this action.');
     }
-    return handler(page, ...args);
+    return handler(entry.host, ...args);
   });
 }
 
@@ -35,12 +32,19 @@ export function panel(site, name, title, file, { inactive = false, preload = fil
   const win = localWindow(
     title,
     preload + '.cjs',
-    { minWidth: 350, minHeight: 320, ...size },
+    {
+      minWidth: 350,
+      minHeight: 320,
+      ...((site.site ?? site).image && { icon: (site.site ?? site).image }),
+      ...size,
+    },
     inactive,
   );
   site[name] = win;
   win.setMenuBarVisibility(false);
-  pages.set(win.webContents, site);
+  const sender = win.webContents;
+  pages.set(sender, { sender, host: site, file: file + '.html' });
+  win.once('closed', () => pages.delete(sender));
   win.once('closed', () => {
     site[name] = undefined;
   });
@@ -49,32 +53,43 @@ export function panel(site, name, title, file, { inactive = false, preload = fil
 }
 
 const schedule = path.join(import.meta.dirname, 'schedule');
-const editor = path.join(import.meta.dirname, 'notifications');
+export function changePanel(win, file) {
+  const entry = pages.get(win.webContents);
+  // Revoke the previous pane before replacing it, even when switching
+  // between two LMSs on the same HTML file.
+  entry.file = undefined;
+  win.webContents.once('did-navigate', () => {
+    entry.file = file;
+  });
+  void win.loadFile(file).catch(() => {});
+}
 
-export function today(site, bounds) {
-  site.today?.webContents.send('refresh-today');
+export function today(site, bounds, owner = undefined, highlight = undefined) {
+  site.anchor = owner?.getContentBounds();
+  site.trayBounds = bounds;
+  site.highlight = highlight;
+  const existing = site.today;
   const win = panel(site, 'today', 'Today and next', schedule, {
-    width: 490,
-    height: 640,
+    ...popover(),
+    parent: owner,
     preload: path.resolve(import.meta.dirname, '../today/today'),
   });
-  if (bounds) {
-    place(win, bounds);
+  if (existing) {
+    win.webContents.send('refresh-today');
+  } else {
+    win.once('blur', () => win.close());
   }
+  position(win, site, 232);
 }
 
 export function notifications(site) {
-  panel(site, 'editor', 'Notifications', editor, {
-    width: 500,
-    height: 740,
-    preload: path.resolve(import.meta.dirname, '../reminders/settings'),
-  });
+  site.settings('notifications');
 }
 
 export function closePanels(site) {
   dismissQuick(site.window ?? site);
   site.today?.destroy();
-  site.editor?.destroy();
+  site.invalidateSettings?.();
 }
 
 function menu(id, label, show) {
@@ -98,25 +113,36 @@ export const notificationMenu = menu(
   notifications,
 );
 
+async function scheduleRows(site) {
+  if (await away(site)) {
+    return { name: site.label(), away: true };
+  }
+  const rows = await site.monitor.list();
+  const name = site.label();
+  return (await away(site)) ? { name, away: true } : { name, rows, highlight: site.highlight };
+}
+
 export function registerPanels() {
-  const menu = Menu.getApplicationMenu();
   app.on('browser-window-focus', (_event, win) => {
     for (const { id } of [todayMenu, notificationMenu]) {
-      menu.getMenuItemById(id).enabled = owners.has(win);
+      Menu.getApplicationMenu().getMenuItemById(id).enabled = owners.has(win);
     }
   });
   const scheduleAction = (name, handler) =>
     localAction('today-' + name, schedule + '.html', handler);
-  scheduleAction('list', async (site) => ({
-    rows: await site.monitor.list(),
-    name: site.label(),
-  }));
+  scheduleAction('size', (site, height) => position(site.today, site, height));
+  scheduleAction('list', scheduleRows);
+  scheduleAction('home', (site) => site.openHome());
   scheduleAction('open', ({ monitor }, key) => monitor.choose(key));
-  scheduleAction('remind', ({ monitor }, key, at) => monitor.choose(key, at));
-  scheduleAction('remove', ({ monitor }, key) => monitor.cancel(key));
-  localAction('get-reminders', editor + '.html', ({ label, monitor }) => ({
-    name: label(),
-    options: monitor.preferences(),
-  }));
-  localAction('save-reminders', editor + '.html', ({ monitor }, options) => monitor.save(options));
+  scheduleAction('remind', (site, key, at) => {
+    site.highlight = undefined;
+    return Number.isSafeInteger(at) && site.monitor.choose(key, at);
+  });
+  scheduleAction('remove', async (site, key) => {
+    if (await away(site)) {
+      return;
+    }
+    site.highlight = undefined;
+    return site.monitor.cancel(key);
+  });
 }

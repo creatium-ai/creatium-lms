@@ -183,6 +183,27 @@ describe('a website on the Brand page', () => {
     expect(screen.getByText(/Please wait/)).toBeTruthy();
     expect(logo()).toContain(saved.data);
   });
+  it.each([
+    ['invalid', 'Check the website address and try again.'],
+    ['failed', 'We could not read this website. Check the address, or add your logo below.'],
+  ] as const)('keeps the address open to correct when it is %s', async (kind, problem) => {
+    vi.mocked(suggestBrand).mockResolvedValue({ kind });
+    vi.mocked(suggestPictures).mockResolvedValue({ kind });
+    await show();
+    await start();
+    expect((await screen.findByText(problem)).getAttribute('role')).toBe('alert');
+    const address = screen.getByLabelText<HTMLInputElement>('Company website');
+    expect(address.value).toBe('sample.example');
+    expect(address.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText(/^From /)).toBeNull();
+    vi.mocked(suggestBrand).mockResolvedValue(look);
+    vi.mocked(suggestPictures).mockResolvedValue(logos);
+    fireEvent.change(address, { target: { value: 'right.example' } });
+    expect(screen.queryByText(problem)).toBeNull();
+    await start();
+    await screen.findByText(both);
+    expect(screen.getByText('From right.example')).toBeTruthy();
+  });
   it('offers the chooser directly with no results', async () => {
     vi.mocked(suggestPictures).mockResolvedValue({
       kind: 'ready',
@@ -255,7 +276,7 @@ describe('a website on the Brand page', () => {
     await start();
     await found();
     expect(screen.queryByRole('button', { name: 'Change sign-in page picture' })).toBeNull();
-    await click('Change standard learner home picture');
+    await click('Change standard background picture');
     await screen.findByText(/Pick only pictures your company may use/);
     expect(shrinkFor).not.toHaveBeenCalled();
     await click('Use picture');

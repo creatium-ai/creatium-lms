@@ -15,12 +15,15 @@ export type ListedCourse = z.infer<typeof ListedCourse>;
 /** What a lesson is and where it leads, without what only its settings page needs. */
 export const LessonForAssistant = CourseItem.pick({ id: true, title: true, started: true }).extend({
   kind: z.string(),
+  prerequisiteNote: z.string().optional(),
   /** Left out with `url` when the course is too long to answer whole. */
   description: z.string().nullable().optional(),
   url: z.string().nullable().optional(),
   /** Only for a page written here: the page to read, and the `revision` a change to it needs. */
   pageId: z.guid().optional(),
   pageRevision: LessonPage.shape.revision.optional(),
+  /** Only for an uploaded PDF, Word file or slide deck: what the file is called. */
+  fileName: z.string().optional(),
 });
 export type LessonForAssistant = z.infer<typeof LessonForAssistant>;
 

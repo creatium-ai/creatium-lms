@@ -10,6 +10,7 @@ import {
 import { seedLtiLearner } from '../../__tests__/lti-seeds.js';
 import { seedModule } from '../../__tests__/module-seeds.js';
 import {
+  asWritten,
   openTestDb,
   seedOrganisation,
   seedPerson,
@@ -22,7 +23,8 @@ import { launchCourse } from '../../courses/launch.js';
 import { findCourseModules, saveCourseModules } from '../../courses/modules/index.js';
 import { reportProgress } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
-import { attachVideo, findAttachedCourse, type ProbedVideo } from '../attach.js';
+import { attachVideo, type ProbedVideo } from '../attach.js';
+import { findAttachedCourse } from '../attached.js';
 
 const { attempts, auditEvents, courses } = schema;
 
@@ -98,7 +100,8 @@ describe('attaching an uploaded file', () => {
     const [event] = await t.db
       .select()
       .from(auditEvents)
-      .where(eq(auditEvents.targetId, enrolment.courseId));
+      .where(eq(auditEvents.targetId, enrolment.courseId))
+      .orderBy(asWritten);
     expect(event).toMatchObject({
       action: 'course.video_attached',
       targetType: 'course',
@@ -300,7 +303,8 @@ describe('changing a course that plays a file', () => {
     const events = await t.db
       .select()
       .from(auditEvents)
-      .where(eq(auditEvents.targetId, enrolment.courseId));
+      .where(eq(auditEvents.targetId, enrolment.courseId))
+      .orderBy(asWritten);
     expect(events.map((e) => [e.action, e.details])).toEqual([
       ['course.video_detached', { videoId: enrolment.videoId }],
       ['course.updated', { changed: ['content'] }],

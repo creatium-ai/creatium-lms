@@ -1,11 +1,15 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { CHANGE_CUT_OFF, ErrorBody, MySignIn } from '@open-lms/contracts';
-import { linkGoogle } from '@open-lms/db';
+import { linkGoogle, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { auditAbout } from '../../__tests__/people.js';
 import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
+import { logTo } from '../../http/request-context.js';
+import { sendWaiting } from '../../mail-queue/send.js';
+import { queueMail } from '../../mail-queue/writers.js';
 import { fakeMailer } from '../../mail/mailer.js';
 import {
   startFakeKeycloak,
@@ -40,6 +44,10 @@ beforeAll(async () => {
   t = await openTestDb();
   signIn = await startSignIn(t.db);
   org = await seedOrganisation(t.db);
+  await t.db
+    .update(schema.organisations)
+    .set({ name: 'North' })
+    .where(eq(schema.organisations.id, org));
   keycloak = await startFakeKeycloak();
 });
 afterAll(async () => {
@@ -47,7 +55,8 @@ afterAll(async () => {
   await signIn.idp.close();
   await t.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await t.db.delete(schema.mailQueue);
   vi.stubEnv('REQUIRE_ADMIN_MFA', undefined);
   keycloak.failing = {};
   keycloak.rules.minLength = 0;
@@ -124,7 +133,16 @@ const turnOff = (token: string) => ask('delete', '/me/two-step', token);
 const codeOf = (body: unknown) => ErrorBody.parse(body).error.code;
 const detailsOf = (body: unknown) => ErrorBody.parse(body).error.details;
 const actions = async (userId: string) => (await auditAbout(t, userId)).map((row) => row.action);
-const subjects = () => mailer.sent.map((mail) => mail.subject);
+const subjects = async () => {
+  expect(mailer.sent).toEqual([]);
+  const queue = {
+    db: t.db,
+    log: logTo(world.logger),
+    ...queueMail(mailer, 'https://learn.example.test'),
+  };
+  await sendWaiting(queue, new AbortController().signal);
+  return mailer.sent.map((mail) => mail.subject);
+};
 
 describe('a person’s own password', () => {
   it('is created by someone who signs in by code, who then has both ways', async () => {
@@ -138,7 +156,9 @@ describe('a person’s own password', () => {
     expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
     expect(me.account.roles).toEqual([MARK]);
     expect(await actions(me.userId)).toEqual(['person.password_created']);
-    expect(subjects()).toEqual(['A password was added to your account']);
+    expect(await subjects()).toEqual([
+      'A password was added to your account for the North learning platform',
+    ]);
   });
 
   it('is changed, recorded and mailed to its owner, and kept out of the log and the mail', async () => {
@@ -150,7 +170,9 @@ describe('a person’s own password', () => {
     expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
     expect(other.account.credentials).toEqual([OLD]);
     expect(await actions(me.userId)).toEqual(['person.password_changed']);
+    expect(await subjects()).toEqual(['Your password was changed for the North learning platform']);
     expect(mailer.sent).toMatchObject([{ automatic: true }]);
+    expect(JSON.stringify(world.lines())).not.toContain('@');
     for (const written of [mailer.sent, world.lines(), await auditAbout(t, me.userId)]) {
       expect(JSON.stringify(written)).not.toContain(PASSWORD);
     }
@@ -166,7 +188,7 @@ describe('a person’s own password', () => {
     expect([res.status, codeOf(res.body)]).toEqual([403, 'sign_in_again']);
     expect(me.account.credentials).toEqual([OLD]);
     expect(await actions(me.userId)).toEqual([]);
-    expect(mailer.sent).toEqual([]);
+    expect(await subjects()).toEqual([]);
     expect((await save(await me.tokenAt(1))).status).toBe(200);
   });
 
@@ -203,7 +225,7 @@ describe('a person’s own password', () => {
       { path: 'body.password', message: 'Invalid password: minimum length 40.' },
     ]);
     expect(await actions(me.userId)).toEqual([]);
-    expect(mailer.sent).toEqual([]);
+    expect(await subjects()).toEqual([]);
     expect((await save(me.token, 'short')).status).toBe(400);
   });
 
@@ -239,7 +261,7 @@ describe('a person’s own password', () => {
     ]);
     expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
     expect(await actions(me.userId)).toEqual([`person.password_${done}`]);
-    expect(mailer.sent).toHaveLength(1);
+    expect(await subjects()).toHaveLength(1);
   });
 
   it('says it was cut off, and no more, when the save got no answer', async () => {
@@ -337,14 +359,14 @@ describe('an install that asks nobody for a code', () => {
     });
     expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
     expect(me.account).toMatchObject({ credentials, roles: ['lms-admin'] });
-    expect(mailer.sent).toEqual([]);
+    expect(await subjects()).toEqual([]);
 
     const res = await turnOff(me.token);
 
     expect([res.status, res.body]).toEqual([200, NOTHING_ON]);
     expect(me.account).toMatchObject({ credentials: [OLD], roles: [] });
     expect(await actions(me.userId)).toEqual(['person.two_step_off']);
-    expect(subjects()).toEqual(['Two-step sign-in is off']);
+    expect(await subjects()).toEqual(['Two-step sign-in is off for the North learning platform']);
   });
 
   it('asks for a fresh sign-in first, and leaves an account kept elsewhere alone', async () => {
@@ -377,14 +399,14 @@ describe('two-step sign-in, where the install requires it of every admin', () =>
     expect(all.map((state) => state.twoStep?.on)).toEqual([true, true, true]);
     await read(me.token);
     expect(await actions(me.userId)).toEqual(['person.two_step_on']);
-    expect(subjects()).toEqual(['Two-step sign-in is on']);
+    expect(await subjects()).toEqual(['Two-step sign-in is on for the North learning platform']);
   });
 
   it('says nothing about one that was there long before', async () => {
     const me = await someone({ credentials: [OLD, otp()] });
     expect((await read(me.token)).twoStep?.on).toBe(true);
     expect(await actions(me.userId)).toEqual([]);
-    expect(mailer.sent).toEqual([]);
+    expect(await subjects()).toEqual([]);
   });
 
   it('is turned off by its owner soon after signing in, with a record and a mail', async () => {
@@ -397,7 +419,7 @@ describe('two-step sign-in, where the install requires it of every admin', () =>
     expect(res.body.twoStep).toEqual({ on: false, canTurnOn: true, canTurnOff: false });
     expect(me.account).toMatchObject({ credentials: [OLD], roles: [] });
     expect(await actions(me.userId)).toEqual(['person.two_step_off']);
-    expect(subjects()).toEqual(['Two-step sign-in is off']);
+    expect(await subjects()).toEqual(['Two-step sign-in is off for the North learning platform']);
   });
 
   it('is off when the sign-in server fails after the authenticator went', async () => {
@@ -451,6 +473,19 @@ describe('a Google account that opens it', () => {
   };
   const disconnect = (token: string) => ask('delete', '/me/google', token);
 
+  it('keeps the current Google link when a stale confirmation arrives', async () => {
+    const me = await connected({});
+    const current = (await read(me.token)).google!;
+    const remove = (since: string) =>
+      ask('delete', `/me/google?since=${encodeURIComponent(since)}`, me.token);
+    const old = new Date(Date.parse(current.since) - 1000).toISOString();
+    expect((await remove(old)).status).toBe(409);
+    expect((await read(me.token)).google).toEqual(current);
+    expect(await actions(me.userId)).toEqual(['person.google_linked']);
+    expect((await remove(current.since)).status).toBe(200);
+    expect((await read(me.token)).google).toBeUndefined();
+  });
+
   it('is still shown after turning off two-step sign-in', async () => {
     const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
     const { id: subject, email } = me.account;
@@ -480,7 +515,9 @@ describe('a Google account that opens it', () => {
       'person.google_linked',
       'person.google_unlinked',
     ]);
-    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    expect(await subjects()).toEqual([
+      'Google was disconnected from your account for the North learning platform',
+    ]);
     for (const content of [mailer.sent[0].text, mailer.sent[0].html]) {
       expect(content).toContain('“Continue with Google” reconnects your Google account');
     }
@@ -506,7 +543,9 @@ describe('a Google account that opens it', () => {
     keycloak.failing = {};
     expect((await read(me.token)).google).toBeUndefined();
     expect((await disconnect(me.token)).status).toBe(200);
-    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    expect(await subjects()).toEqual([
+      'Google was disconnected from your account for the North learning platform',
+    ]);
     expect((await actions(me.userId)).sort()).toEqual([
       'person.google_linked',
       'person.google_unlinked',

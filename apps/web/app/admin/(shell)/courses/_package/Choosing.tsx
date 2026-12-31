@@ -1,21 +1,27 @@
 'use client';
 
 import { FileDrop, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { StorageText } from '../_deleted/StorageText';
-import { percentOf } from '../_upload/amounts';
+import { tenthsText } from '../_upload/amounts';
 import { PACKAGE_COPY as C } from './package-copy';
 import type { UploadState } from './follow';
 import * as S from './styles';
 
 const ACCEPT = '.zip,application/zip,application/x-zip-compressed';
 
+export type RefusedProps = NonNullable<UploadState<never>['refused']> & {
+  /** What can be done about it right here. */
+  action?: ReactNode;
+};
+
 /** Why the last file was not added. Focus comes here, since what had it is gone. */
 export function Refused({
   fileName,
   reasons,
   title: words = C.refused(fileName),
-}: NonNullable<UploadState<never>['refused']>): JSX.Element {
+  action,
+}: RefusedProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
@@ -36,12 +42,15 @@ export function Refused({
           ))}
         </S.Reasons>
       )}
+      {action}
     </Notice>
   );
 }
 
 interface ChoosingProps {
   onChoose: (file: File) => void;
+  /** A file of another kind was chosen, which is said here. */
+  onWrong: () => void;
   label?: string;
   hint?: string;
   /** For a file of another kind. */
@@ -52,7 +61,7 @@ interface ChoosingProps {
 
 /** Where a zip is dropped or chosen. */
 export function Choosing(props: ChoosingProps): JSX.Element {
-  const { onChoose, label = C.file, hint = C.hint, notZip = C.notZip, takeFocus } = props;
+  const { onChoose, onWrong, label = C.file, hint = C.hint, notZip = C.notZip, takeFocus } = props;
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) {
@@ -70,12 +79,12 @@ export function Choosing(props: ChoosingProps): JSX.Element {
         messages={{ type: (file) => notZip(file.name) }}
         value={null}
         onChange={(file) => (file ? onChoose(file) : undefined)}
+        onReject={onWrong}
       />
     </S.Area>
   );
 }
 
-const TENTH = 10;
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
 export function saidOf(
   stage: UploadState<{ kind: 'done' }>['stage'],
@@ -87,13 +96,8 @@ export function saidOf(
       return C.looking;
     case 'saving':
       return C.saving;
-    case 'sending': {
-      if (stage.isStalled) {
-        return C.stalled;
-      }
-      const percent = percentOf(stage.sent);
-      return `${percent - (percent % TENTH)}% sent`;
-    }
+    case 'sending':
+      return stage.isStalled ? C.stalled : tenthsText(stage.sent);
     case 'checking':
       return checking;
     default:

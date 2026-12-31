@@ -80,6 +80,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('adding from the view of what is assigned on its own', () => {
+  it('returns to a package type from Own while preserving the search', async () => {
+    renderInTheme(
+      <OwnScreen view={{ ...NONE, state: { ...NONE.state, q: 'safety' } }} hasPackageItems />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Library type' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'cmi5 packages' }));
+    expect(navigation.push).toHaveBeenCalledWith('/admin/courses/library?q=safety&type=cmi5');
+  });
+
   it('asks the same question as the library', async () => {
     renderInTheme(<OwnScreen view={NONE} />);
     await userEvent.click(add());
@@ -114,7 +123,12 @@ describe('adding from the view of what is assigned on its own', () => {
   });
 
   it('writes a page here, and says that it is in the library', async () => {
-    actions.keepPageAction.mockResolvedValue({ kind: 'kept', id: 'item-1' });
+    actions.keepPageAction.mockImplementation(async ({ title, pageId }) => ({
+      kind: 'kept',
+      id: 'item-1',
+      title,
+      pageId,
+    }));
     renderInTheme(<OwnScreen view={NONE} />);
     await startPage();
     await userEvent.click(screen.getByRole('button', { name: 'Write' }));

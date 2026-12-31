@@ -1,5 +1,8 @@
+import { ok } from 'node:assert/strict';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { CourseProgress, MyCourse } from '@open-lms/contracts';
+import { CourseProgress, MyCourse, MyOutline, MyProgress } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import { eq } from 'drizzle-orm';
 import { type Actor } from '../../__tests__/world.js';
 import { launchedLearner, openToolWorld, type ToolWorld } from './launched-learner.js';
 
@@ -13,7 +16,7 @@ beforeAll(async () => {
 afterAll(() => w.close());
 
 async function gradebook() {
-  const { learner, courseId, clientId, lineItem, subject } = await launchedLearner(w);
+  const { learner, courseId, clientId, lineItem, subject, attemptId } = await launchedLearner(w);
   const granted = await w.tool.askToken(await w.tool.assertion(clientId));
   expect(granted.status).toBe(200);
   const token = (granted.body as { access_token: string }).access_token;
@@ -34,7 +37,24 @@ async function gradebook() {
     const res = await learner.call('get', `/me/courses/${courseId}`);
     return MyCourse.parse(res.body);
   };
-  return { send, report, course };
+  return { send, report, course, learner, courseId, attemptId };
+}
+
+async function expectCompleted(book: Awaited<ReturnType<typeof gradebook>>, completedAt: string) {
+  const { learner, courseId, attemptId } = book;
+  const outline = await learner.call('get', `/me/courses/${courseId}/outline`);
+  const progress = await learner.call('get', `/me/progress?courseId=${courseId}`);
+  expect([outline.status, progress.status]).toEqual([200, 200]);
+  const completed = { courseId, state: 'completed', completedAt, attempt: { attemptId } };
+  expect(MyOutline.parse(outline.body)).toMatchObject(completed);
+  expect(MyProgress.parse(progress.body)).toMatchObject(completed);
+}
+
+async function savedGrade(attemptId: string) {
+  const { ltiResults } = schema;
+  const rows = await w.db.select().from(ltiResults).where(eq(ltiResults.attemptId, attemptId));
+  expect(rows).toHaveLength(1);
+  return rows[0];
 }
 
 const points = { scoreGiven: 7, scoreMaximum: 10 };
@@ -46,15 +66,37 @@ it('shows a correction to zero as a final grade', async () => {
   expect(await report()).toMatchObject([{ raw: 0, scaled: 0, final: true }]);
 });
 
-it('removes a withdrawn grade while the work is regraded and keeps the completion date', async () => {
-  const { send, report, course } = await gradebook();
+it('keeps a withdrawn grade hidden until a newer correction without moving completion', async () => {
+  const book = await gradebook();
+  const { send, report, course, attemptId } = book;
   expect((await send(1, points)).status).toBe(204);
   expect(await report()).toMatchObject([{ raw: 7, final: true }]);
   const { completedAt } = await course();
-  expect(completedAt).not.toBeNull();
-  expect((await send(2, { gradingProgress: 'PendingManual' })).status).toBe(204);
+  ok(completedAt);
+  await expectCompleted(book, completedAt);
+  expect(await savedGrade(attemptId)).toMatchObject({
+    scoreGiven: 7,
+    gradingProgress: 'FullyGraded',
+  });
+  expect((await send(3, { gradingProgress: 'PendingManual' })).status).toBe(204);
   expect(await report()).toEqual([]);
   expect((await course()).completedAt).toBe(completedAt);
+  await expectCompleted(book, completedAt);
+  expect(await savedGrade(attemptId)).toMatchObject({ gradingProgress: 'PendingManual' });
+
+  for (const second of [2, 3]) {
+    expect((await send(second, points)).status).toBe(204);
+    expect(await report()).toEqual([]);
+  }
+
+  expect((await send(4, { ...points, scoreGiven: 9 })).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 9, scaled: 0.9, final: true }]);
+  expect((await course()).completedAt).toBe(completedAt);
+  await expectCompleted(book, completedAt);
+  expect(await savedGrade(attemptId)).toMatchObject({
+    scoreGiven: 9,
+    gradingProgress: 'FullyGraded',
+  });
 });
 
 it('shows a final grade for a submission while the learner can still resubmit', async () => {

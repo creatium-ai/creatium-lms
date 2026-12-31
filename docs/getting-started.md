@@ -73,7 +73,7 @@ Open **Courses** and choose **New course**. It takes three steps.
 | Something to explain in words and pictures | **Page**                | The learner says they are done                         |
 | A video on YouTube, Vimeo or another page  | **Video**               | The learner says they are done                         |
 | The address of a video file                | **Video**               | Enough of it was watched. 90% unless you change it     |
-| A web page or a PDF                        | **Web page or PDF**     | The learner says they are done                         |
+| A web page or a PDF                        | **Web page**            | The learner says they are done                         |
 | A course made in another tool              | **SCORM or cmi5**       | The course itself reports it                           |
 | An AI coach or a roleplay                  | **Coach**, **Roleplay** | The learner says they are done, or the tool reports it |
 | A test in another tool                     | **Assessment**          | The learner says they are done, or the tool reports it |
@@ -114,6 +114,8 @@ Open the course and choose how people get it.
 | ----------------- | -------------------------------------------------------------------- |
 | **Enroll people** | A few people you pick by name                                        |
 | **Assign**        | A team, a group or everyone. Whoever joins later gets the course too |
+
+For many people and courses at once, use [a spreadsheet](assign-from-a-spreadsheet.md).
 
 You can add a due date. It is a day, or a number of days after each person gets the course. See
 [due dates](course-due-dates.md) for the exact rules.

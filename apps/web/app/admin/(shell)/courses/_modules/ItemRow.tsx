@@ -2,12 +2,17 @@
 
 import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import type { ComponentProps, JSX } from 'react';
+import { fileShownOf } from '../../../../_api/lesson-file';
+import { FILE_COPY } from '../_lesson-file/file-copy';
+import { openFile } from '../_lesson-file/open-file';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
+import { LIBRARY_COPY } from '../_library/copy';
 import { KindIcon } from '../_outline/KindIcon';
 import { KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
-import { isPackage, pageOf, type DraftItem, type DraftModule } from './draft';
+import { UPLOAD_COPY } from '../_upload/upload-copy';
+import { isPackage, isUploadedVideo, pageOf, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
 import { EDITOR_COPY as C } from './editor-copy';
 import * as S from './editor-styles';
@@ -58,9 +63,42 @@ const aboutItem = (item: DraftItem): string =>
 const signOf = ({ content }: DraftItem): ComponentProps<typeof KindIcon>['kind'] =>
   ('activity' in content && content.activity) || content.kind;
 
+const typeOf = ({ content }: DraftItem): string =>
+  isUploadedVideo(content)
+    ? LIBRARY_COPY.uploaded
+    : itemLabel({ ...content, ...fileShownOf(content) });
+
+/** What the menu calls putting another file in its place, or null where that cannot be done. */
+function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): string | null {
+  if (content.kind === 'file') {
+    return FILE_COPY.replace;
+  }
+  if (isUploadedVideo(content)) {
+    // One just picked from the library is no lesson yet to upload to.
+    return id === null ? null : UPLOAD_COPY.replace;
+  }
+  return takesPackages && isPackage(content) ? C.replace : null;
+}
+
 interface ItemRowProps extends RowProps {
   item: DraftItem;
   module: DraftModule;
+}
+
+/** For what came from an upload: another one in its place. A file can be looked at here too. */
+function uploadEntries(
+  item: DraftItem,
+  takesPackages: boolean,
+  askReplace: () => void,
+): MenuEntry[] {
+  const { content } = item;
+  const label = replaceLabel(item, takesPackages);
+  const replace: MenuEntry[] = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+  if (content.kind !== 'file') {
+    return replace;
+  }
+  const { fileId } = content.file;
+  return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
 }
 
 function entriesOf(
@@ -70,10 +108,7 @@ function entriesOf(
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
   const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const replace: MenuEntry[] =
-    takesPackages && isPackage(item.content)
-      ? [{ id: 'replace', label: C.replace, onSelect: askReplace }]
-      : [];
+  const uploaded = uploadEntries(item, takesPackages, askReplace);
   const isLast = at === module.items.length - 1;
   return [
     {
@@ -84,7 +119,7 @@ function entriesOf(
           ? editor.write(module.key, item)
           : editor.ask({ kind: 'change', key: item.key }),
     },
-    ...replace,
+    ...uploaded,
     { kind: 'divider', id: 'moving' },
     { id: 'up', label: C.up, disabled: at === 0, onSelect: () => move(at - 1) },
     { id: 'down', label: C.down, disabled: isLast, onSelect: () => move(at + 1) },
@@ -109,7 +144,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
-  const type = itemLabel(item.content);
+  const type = typeOf(item);
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
@@ -122,6 +157,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
           <span>{about ? `${type} · ` : type}</span>
           {about}
         </S.Soft>
+        {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
       </S.ItemText>
       <span data-menu={item.key}>
         <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />

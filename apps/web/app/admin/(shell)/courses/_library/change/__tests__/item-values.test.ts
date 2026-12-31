@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LinkedContent } from '../../copy';
+import type { FormContent } from '../../copy';
 import { changesOf, itemValuesOf, type EditableItem } from '../item-values';
 
 const LINK = {
@@ -17,16 +17,22 @@ const VIDEO = {
   completionPercent: 70,
 } as const;
 const COACH = { kind: 'coach', url: 'https://coach.example.org/', targetId: 'sales-1' } as const;
-const item = (content: LinkedContent): EditableItem => ({
+const item = (content: FormContent): EditableItem => ({
   title: 'Our pricing page',
   description: null,
   content,
 });
 /** The change the form sends after an edit. */
-const edited = (content: LinkedContent, change: Partial<ReturnType<typeof itemValuesOf>>) => {
+const edited = (content: FormContent, change: Partial<ReturnType<typeof itemValuesOf>>) => {
   const was = item(content);
   return changesOf(was, { ...itemValuesOf(was), ...change });
 };
+
+it('can be changed while it has a name from before that nobody can see', () => {
+  const was = { ...item(COACH), title: '\u200b' };
+  const typed = { ...itemValuesOf(was), description: 'New' };
+  expect(changesOf(was, typed)).toMatchObject({ ok: true, body: { description: 'New' } });
+});
 
 describe('an item as the form shows it', () => {
   it.each([

@@ -11,18 +11,24 @@ import type { Draft, DraftItem, DraftModule } from './draft';
 /** Whether a file can go in now. A module or an item has to be stored before one can. */
 export type Ready =
   /** `saved`: what is stored now. Null when nothing had to be saved. */
-  | { ok: true; courseId: string; saved: CourseModules | null }
+  | { ok: true; courseId: string; saved: CourseModules | null; revision?: number }
   /** `tell` puts the reason on the page, once the dialog over it is gone. */
   | { ok: false; tell: () => void };
 
-/** What the page around the modules does for an upload. */
+/** What the page around the modules does for an upload, of a package or of a video. */
 export interface PackageHost {
   /** What happens before the file is sent and who sees it then, said before it is chosen. */
   note: string | null;
+  /** No learner sees what is saved, so "Done" on a new page saves the course too. */
+  isDraft?: boolean;
+  /** Whether the page says that learners get a file at once. A video asks when that has changed. */
+  isLive?: boolean;
   ready: () => Promise<Ready>;
   /** Shows what is stored now. Nothing was changed here since it was saved. */
   take: (stored: CourseModules) => void;
   read: (courseId: string) => Promise<CourseModules | null>;
+  /** Shows what is there now besides the modules: a video left half sent is on the page. */
+  refresh: () => void;
 }
 
 export interface Place {
@@ -55,6 +61,15 @@ async function lookAt({ host, place, onFound }: Options, courseId: string): Prom
   return found;
 }
 
+function packageTarget(
+  { courseId, saved, revision }: Extract<Ready, { ok: true }>,
+  place: Place['kind'],
+  id: string,
+) {
+  const target = { courseId, place: { kind: place, id }, seen: shownId(itemWith(saved, id)) };
+  return place === 'module' ? { ...target, revision: saved?.revision ?? revision } : target;
+}
+
 /** Uploads a package into a place of the course, after saving what was changed. */
 export function usePackageItem(options: Options) {
   const { host, has, place, shown, only, onPlaced, onAdded, onClose } = options;
@@ -78,7 +93,7 @@ export function usePackageItem(options: Options) {
         onPlaced?.(id, saved);
       }
       // One that the save has just made is known from here on.
-      return { courseId, place: { kind: place.kind, id }, seen: shownId(itemWith(saved, id)) };
+      return packageTarget(ready, place.kind, id);
     },
     onStored: (stored) => {
       host.take(stored.course);

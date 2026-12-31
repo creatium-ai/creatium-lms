@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -79,7 +79,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(shrinkFor).mockResolvedValue(BODY);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('the Brand page', () => {
   it('keeps the optional company font preview independent of publishing', async () => {
@@ -103,14 +107,8 @@ describe('the Brand page', () => {
       within(card('Brand settings'))
         .getAllByRole('button')
         .map((row) => row.textContent),
-    ).toEqual([
-      'Logo',
-      'Tab icon',
-      '+Your own colors',
-      'Main color#10515A',
-      'Second color#D9A73E',
-      'FontInter',
-    ]);
+    ).toEqual(['Logo', 'Tab icon', '+Your own colors', 'Main color#10515A', 'Second color#D9A73E']);
+    expect(within(card('Brand settings')).getByText('Font')).toBeTruthy();
     for (const name of [signIn, adminHome]) {
       expect(button(changeName(name))?.textContent).toBe(name);
       expect(button(changeName(name))?.querySelector('img')).toBeTruthy();
@@ -133,8 +131,8 @@ describe('the Brand page', () => {
         expect(sourceOf(background)).toBe('/room.webp');
       } else {
         expect(sourceOf(background)).toBeUndefined();
-        expect(button('Change standard learner home picture')?.textContent).toBe(
-          'Standard Learner home',
+        expect(button('Change standard background picture')?.textContent).toBe(
+          'Standard Background',
         );
       }
     },
@@ -220,7 +218,7 @@ describe('the Brand page', () => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
     show({ [kind]: '/own' });
     await goBack(kind);
-    const label = kind === 'background' ? 'Change standard learner home picture' : changeName(name);
+    const label = kind === 'background' ? 'Change standard background picture' : changeName(name);
     expect(button(label)).toBe(document.activeElement);
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(sourceOf(name)).toBe(original);
@@ -255,7 +253,7 @@ describe('the Brand page', () => {
       <BrandScreen current={NONE} themes={THEMES} fallback="atlas" logo="/original.svg" />,
     );
     expect(button(changeName(signIn))).toBeNull();
-    expect(button('Change standard learner home picture')).toBeTruthy();
+    expect(button('Change standard background picture')).toBeTruthy();
   });
 
   it.each(['unreadable', 'tooLarge'] as const)(
@@ -380,7 +378,7 @@ describe('what is not live yet', () => {
     expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Atlas');
     await choose(background);
     await waitFor(() =>
-      expect(bar()).toBe('2 changes are not live yet: Learner theme, Learner home'),
+      expect(bar()).toBe('2 changes are not live yet: Learner theme, Background'),
     );
     expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe(bar());
     expect(screen.getAllByText(COPY.notLive)).toHaveLength(3);
@@ -459,12 +457,40 @@ describe('what is not live yet', () => {
   });
 });
 
+/** Every picture is read, and has this size. */
+const pictureSize = (naturalWidth: number, naturalHeight: number) => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.stubGlobal(
+    'Image',
+    class extends Image {
+      override decode = async () => {};
+    },
+  );
+  const picture = HTMLImageElement.prototype;
+  vi.spyOn(picture, 'naturalWidth', 'get').mockReturnValue(naturalWidth);
+  vi.spyOn(picture, 'naturalHeight', 'get').mockReturnValue(naturalHeight);
+};
+
+it.each([
+  ['a wide', 300, 60],
+  ['a high', 60, 300],
+])('shows the default tab icon beside %s logo, as the tab does', async (_shape, width, height) => {
+  pictureSize(width, height);
+  show({ logo: '/wordmark' });
+  await act(async () => {});
+  expect(sourceOf(COPY.icon)).toBe('/maker-icon.svg');
+  await choose(COPY.yourLogo);
+  await waitFor(() => expect(sourceOf(COPY.yourLogo)).toBe(PICKED));
+  expect(sourceOf(COPY.icon)).toBe('/maker-icon.svg');
+});
+
 it('keeps the icon in the Logo card and previews the draft logo again on reset', async () => {
+  pictureSize(64, 60);
   show({ logo: '/wordmark', icon: '/own' });
   expect(within(card('Brand settings')).getByText('Tab icon')).toBeTruthy();
   expect(sourceOf(COPY.icon)).toBe('/own');
   await goBack('icon');
-  expect(sourceOf(COPY.icon)).toBe('/wordmark');
+  await waitFor(() => expect(sourceOf(COPY.icon)).toBe('/wordmark'));
   expect(bar()).toBe('1 change is not live yet: Tab icon');
   await choose(COPY.yourLogo);
   await waitFor(() => expect(sourceOf(COPY.icon)).toBe(PICKED));

@@ -39,6 +39,14 @@ chmod 600 .env
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
 
+## Emails about sign-in changes
+
+Once email is set up, the LMS emails people when they add or change a password under **Your account**, turn two-step sign-in on or off, or disconnect Google. There is no separate setting.
+
+Each change takes effect right away. The LMS sends one email per change, in order. If the mail server is down, the LMS tries again for up to 12 hours.
+
+Each email names the company, shows when the change happened in UTC and has no links. See [what to do if you don’t recognize a change](learner-guide.md#if-you-get-an-email-about-a-sign-in-change).
+
 ## Emails about new courses
 
 Once email works, learners can get an email when they get a course.
@@ -58,11 +66,21 @@ Learners can also get an email before and after the due date of a course.
 2. Turn on **Due date reminders**.
 3. Choose the days. At first these are 7 days and 1 day before, and 1 day and 7 days after.
 
-Each change is saved at once. Everybody gets one email a day at most. It has all of their courses that are due soon or late, with a button for each.
+Each change is saved at once. Learners get one reminder a day at most. It has all of their courses that are due soon or late, with a button for each.
 
 Nobody gets a reminder about days before you turned it on, or about a course they completed.
 
 A day ends at midnight UTC, so an email can arrive in the evening of the day before in America.
+
+## Weekly emails to team managers
+
+With **Due date reminders** on, check **Also email team managers once a week**. This option starts off unchecked. Turning reminders off stops both emails and keeps your choices.
+
+Both settings must be on when the week starts on Monday at midnight UTC. In America that is Sunday evening. Each manager gets one email for all the teams they manage and the teams below them. Managers never appear on their own lists. If no one else is late, they get no email.
+
+If a sign-in group makes someone a manager, they get the email if they signed in on the web in the last 7 days. A manager role given directly always counts.
+
+The email lists up to 20 people with overdue courses, starting with those who are furthest behind, and up to 5 courses for each. It links to **Analytics**. A learning path's due date counts even if the course has no due date of its own.
 
 ## If an email does not arrive
 

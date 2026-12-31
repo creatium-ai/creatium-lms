@@ -1,8 +1,11 @@
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyArrivals as arrivals, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { LEASE } from './claim.js';
 import { newLms } from './new-lms.js';
+
+export { claimArrival, startArrival } from './claim.js';
 
 // How far a company is on its way here. One server at a time copies, and another one takes over
 // when it went down. Each step is kept in the same transaction as the rows it wrote.
@@ -20,9 +23,6 @@ export type NewArrival = Pick<
   | 'bytes'
   | 'organisationId'
 >;
-
-/** A server that says nothing for this long has lost the copy to another one. */
-const LEASE = sql`clock_timestamp() + interval '1 minute'`;
 
 const of = (organisationId: string) => eq(arrivals.organisationId, organisationId);
 
@@ -52,54 +52,6 @@ export function saveArrival(
   });
 }
 
-/** Starts the copy, or goes on with one that stopped. False: there is nothing to start. */
-export async function startArrival(db: Database, organisationId: string): Promise<boolean> {
-  const started = await db
-    .update(arrivals)
-    .set({
-      trouble: null,
-      troubleFile: null,
-      step: sql`case when ${arrivals.step} = 'connected' then 'copying' else ${arrivals.step} end`,
-    })
-    .where(
-      and(
-        of(organisationId),
-        ne(arrivals.step, 'canceling'),
-        or(eq(arrivals.step, 'connected'), isNotNull(arrivals.trouble)),
-      ),
-    )
-    .returning({ id: arrivals.organisationId });
-  return started.length === 1;
-}
-
-/**
- * What goes on by itself with trouble: both LMSs may be closed when the old one does not answer in
- * the last step, and when only the opening is left. The files of a canceled move have to go too.
- */
-const goesOnByItself = or(
-  inArray(arrivals.step, ['opening', 'canceling']),
-  and(eq(arrivals.step, 'finishing'), eq(arrivals.trouble, 'later')),
-);
-
-/**
- * Gives this server a copy that nobody works on, if there is one. Any other with trouble waits for
- * the admin.
- */
-export async function claimArrival(db: Database, worker: string): Promise<Arrival | undefined> {
-  const [claimed] = await db
-    .update(arrivals)
-    .set({ worker, workerUntil: LEASE })
-    .where(
-      and(
-        ne(arrivals.step, 'connected'),
-        or(isNull(arrivals.trouble), goesOnByItself),
-        or(isNull(arrivals.workerUntil), lt(arrivals.workerUntil, sql`clock_timestamp()`)),
-      ),
-    )
-    .returning();
-  return claimed;
-}
-
 /** The copy was canceled, or another server does it now. Whatever was being written is undone. */
 export class LostArrival extends Error {
   constructor() {
@@ -126,7 +78,8 @@ export interface Worker {
 const mine = ({ organisationId, worker }: Worker) =>
   and(of(organisationId), eq(arrivals.worker, worker));
 
-const clearing = eq(arrivals.step, 'canceling');
+const canceling = 'canceling';
+const clearing = eq(arrivals.step, canceling);
 
 /** Keeps how far this server got, and the copy for another minute. */
 export async function keepArrival(
@@ -143,7 +96,7 @@ export async function keepArrival(
       copiedFiles: sql`${arrivals.copiedFiles} + ${copied}`,
       workerUntil: LEASE,
     })
-    .where(and(mine(who), who.clearing ? clearing : ne(arrivals.step, 'canceling')))
+    .where(and(mine(who), who.clearing ? clearing : ne(arrivals.step, canceling)))
     .returning({ id: arrivals.organisationId });
   if (kept.length === 0) {
     throw new LostArrival();
@@ -228,7 +181,7 @@ export function cancelArrival(
     if (late && !(canceledThere && found.step === 'finishing')) {
       return 'too_late';
     }
-    const cleared = { step: 'canceling', trouble: null, troubleFile: null } as const;
+    const cleared = { step: canceling, trouble: null, troubleFile: null } as const;
     const isOpen = !!found.arrivingId && !(await takeAway(tx, found.arrivingId));
     await tx
       .update(arrivals)

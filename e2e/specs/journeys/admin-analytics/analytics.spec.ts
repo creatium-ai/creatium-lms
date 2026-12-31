@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { controlCourses } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -256,6 +257,36 @@ test('a manager of one team sees the progress of that team, and of nobody else',
     await expect(courses.main.getByText(/Handling|Grace Mbeki/)).toHaveCount(0);
     await expectSound(page);
   });
+});
+
+test('the page does not get wider than a phone while the chart still has its old width', async ({
+  page,
+  signInAs,
+}) => {
+  // Holds back every new measure of a size once `data-hold` is set, as a busy browser does.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(tell: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (!('hold' in document.documentElement.dataset)) {
+            tell(entries, observer);
+          }
+        });
+      }
+    };
+  });
+  await page.setViewportSize({ width: 412, height: 839 });
+  const courses = new CoursesPage(page);
+  await signInAs('unit-manager');
+  await courses.open(REPORT_PATH);
+  const chart = courses.main.locator('.recharts-wrapper');
+  await expect(chart).toBeVisible();
+  const before = (await chart.boundingBox())!.width;
+  await page.evaluate(() => (document.documentElement.dataset.hold = ''));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(412);
+  expect((await chart.boundingBox())!.width).toBeCloseTo(before, 0);
+  await expectNoHorizontalOverflow(page);
 });
 
 test('a manager of one team takes only their own numbers along, and opens no other team', async ({

@@ -5,8 +5,9 @@ import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
-import { itemsWhere, itemTitle, type PlaceRefusal, uploaded } from './packages.js';
-import { holdForItems } from './publish.js';
+import { itemTitle, type PackagePlace, type PlaceRefusal, uploaded } from './packages.js';
+import { itemsWhere } from './room.js';
+import { holdForItems, isUnseen } from './publish.js';
 import { nextRevision } from './revision.js';
 
 const { courseItems, courseModules } = schema;
@@ -20,6 +21,8 @@ export interface LessonGroup<L> {
 
 export interface LessonsPlace extends DeletionSeen {
   moduleId: string;
+  revisionSeen?: number;
+  kind?: PackagePlace['kind'];
   /** Only the first can be without a title; each of the others becomes a module after it. */
   groups: readonly LessonGroup<{ title: string }>[];
 }
@@ -55,7 +58,7 @@ async function noRoom(
 /** Makes the new modules right after the one uploaded to, and gives their ids. */
 async function addModules(
   tx: Transaction,
-  { organisationId, courseId }: LessonsPlace,
+  { organisationId, courseId, kind = 'scorm' }: LessonsPlace,
   after: Module,
   titles: readonly string[],
 ): Promise<string[]> {
@@ -74,7 +77,7 @@ async function addModules(
     id: randomUUID(),
     organisationId,
     courseId,
-    title: itemTitle(title, 'scorm'),
+    title: itemTitle(title, kind),
     position: after.position + 1 + at,
   }));
   await tx.insert(courseModules).values(rows);
@@ -87,18 +90,18 @@ async function addItems(
   module: Module,
   held: number,
 ): Promise<string[]> {
-  const { organisationId, courseId, groups } = place;
+  const { organisationId, courseId, groups, kind = 'scorm' } = place;
   const titles = groups.flatMap(({ title }) => (title === null ? [] : [title]));
   const added = await addModules(tx, place, module, titles);
   const moduleIds = titles.length < groups.length ? [module.id, ...added] : added;
   const items = groups.flatMap(({ title: named, lessons }, group) =>
     lessons.map(({ title }, at) => ({
-      ...uploaded('scorm'),
+      ...uploaded(kind),
       id: randomUUID(),
       organisationId,
       courseId,
       moduleId: moduleIds[group],
-      title: itemTitle(title, 'scorm'),
+      title: itemTitle(title, kind),
       position: at + (named === null ? held : 0),
     })),
   );
@@ -112,6 +115,9 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
   const course = await holdForItems(tx, organisationId, courseId);
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
+  }
+  if (isUnseen(course, place.revisionSeen)) {
+    return { status: 'modules_changed' };
   }
   if (!course.hasModules) {
     return { status: 'not_divided' };

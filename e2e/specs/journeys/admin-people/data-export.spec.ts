@@ -4,6 +4,7 @@ import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
+import { openRow } from '../../../helpers/open-row';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { PERSON_DATA_FILES } from '../../../helpers/zip-files';
 import { FIXTURES } from '../../../mock-api/people-data';
@@ -54,10 +55,14 @@ for (const look of ['paper', 'studio', 'atlas'] as const) {
     await signInAs('learner');
     await page.goto('/settings');
     const button = page.getByRole('button', { name: 'Download my data' });
+    await openRow(page, 'Your data', look);
     if (isMobile) {
       await expectTouchTarget(button, 'download');
     }
     await saves(page, 'Download my data');
-    await atEverySize(page, async () => expect(button).toBeVisible());
+    await atEverySize(page, async () => {
+      await openRow(page, 'Your data', look);
+      await expect(button).toBeVisible();
+    });
   });
 }

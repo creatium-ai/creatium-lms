@@ -1,27 +1,16 @@
 import { z } from 'zod';
 import { CaptionLanguage } from './captions.js';
 import { VideoType } from './content.js';
+import { FileName, MAX_FILE_NAME } from './file-name.js';
+import { YesOrNo } from './course.js';
 
 /** Parts are this size, the last one the remainder. 8 MiB passes Node's 300 s request limit at 220 kbit/s. */
 export const VIDEO_PART_BYTES = 8 * 1024 * 1024;
 /** S3 allows 10,000 parts in one upload. */
 export const MAX_VIDEO_PARTS = 10_000;
-export const MAX_VIDEO_FILE_NAME = 255;
+export const MAX_VIDEO_FILE_NAME = MAX_FILE_NAME;
 
 const Timestamp = z.iso.datetime();
-
-const plainNameCharacter = (character: string): boolean => {
-  const code = character.charCodeAt(0);
-  return code >= 0x20 && code !== 0x7f && character !== '/' && character !== '\\';
-};
-
-// The name is shown back to the author only; slashes and control characters have no use in it.
-const FileName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(MAX_VIDEO_FILE_NAME)
-  .refine((name) => [...name].every(plainNameCharacter), 'Give the file name without a path');
 
 /** The size is checked against the install's limit; the type is learned from the bytes. */
 export const CreateVideoUploadBody = z.strictObject({
@@ -36,6 +25,10 @@ export type CreateVideoUploadBody = z.infer<typeof CreateVideoUploadBody>;
 export const VideoUploadParams = z.object({ uploadId: z.guid().toLowerCase() });
 export type VideoUploadParams = z.infer<typeof VideoUploadParams>;
 
+/** Whether the caller saw a published course. Left out, the video goes in whichever it is. */
+export const CompleteVideoUploadQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export type CompleteVideoUploadQuery = z.infer<typeof CompleteVideoUploadQuery>;
+
 export const VideoPartParams = VideoUploadParams.extend({
   partNumber: z.coerce.number().int().min(1).max(MAX_VIDEO_PARTS),
 });
@@ -48,6 +41,10 @@ export type VideoPartParams = z.infer<typeof VideoPartParams>;
 export const VideoUpload = z.object({
   uploadId: z.guid(),
   courseId: z.guid(),
+  /** The module it becomes a new item of. Neither this nor `itemId`: it is the course's own. */
+  moduleId: z.guid().optional(),
+  /** The item whose content it replaces. */
+  itemId: z.guid().optional(),
   fileName: z.string(),
   byteSize: z.int(),
   partSize: z.int(),
@@ -71,7 +68,10 @@ export type CancelledVideoUpload = z.infer<typeof CancelledVideoUpload>;
 
 /** What a learner sees of a video before opening it. It starts nothing and is no address. */
 export const VideoBefore = z.object({
-  /** An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. */
+  /**
+   * An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. For an
+   * item it is `GET /me/courses/{courseId}/items/{itemId}/video-preview`.
+   */
   uploaded: z.boolean(),
   /** Where a launch would carry on from. 0 at the start, and once it is completed. */
   resumeAtSeconds: z.number().min(0),

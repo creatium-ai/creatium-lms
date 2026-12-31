@@ -1,3 +1,4 @@
+import { styled } from '@mui/material/styles';
 import type { JSX, ReactNode } from 'react';
 import { IconButton } from '../../actions/IconButton';
 import {
@@ -9,6 +10,10 @@ import {
   OverlayTitle,
 } from './overlay.styles';
 import { CloseIcon } from '../../../icons';
+
+const OverlayClose = styled(IconButton)(({ theme }) => ({
+  color: theme.maker.additive.overlay.closeColor,
+}));
 
 export interface OverlayHeaderProps {
   titleId: string;
@@ -46,14 +51,14 @@ export function OverlayHeader(props: OverlayHeaderProps): JSX.Element {
         <OverlayHeadActions data-overlay="tools">{props.actions}</OverlayHeadActions>
       ) : null}
       {hideClose ? null : (
-        <IconButton
+        <OverlayClose
           data-overlay="close"
           aria-label={closeLabel}
           disabled={busy}
           onClick={props.onClose}
         >
           <CloseIcon size={18} />
-        </IconButton>
+        </OverlayClose>
       )}
     </OverlayHead>
   );

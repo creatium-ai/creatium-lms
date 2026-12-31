@@ -4,32 +4,27 @@ import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/make
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
-import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
+import { EarnedCertificate } from '../_certificates/EarnedCertificate';
 import { LocalDate } from '../_courses/LocalDate';
-import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
+import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { doneIn, itemsOf, type Place } from './outline-model';
+import { allDone, doneIn, isCourseDone, itemsOf, type Place } from './outline-model';
+import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
   outline: MyOutline;
   place: Place;
-  certificate?: CertificateView;
 }
 
-const allDone = (outline: MyOutline): boolean => {
-  const items = itemsOf(outline);
-  return outline.state === 'completed' && doneIn(items) === items.length;
-};
-
 /** Announced when it appears, without moving focus: the learner may still be watching. */
-function Finished({ outline, place }: AfterItemProps): JSX.Element {
+function CompletionNotice({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
-  const isCourse = allDone(outline);
-  const completedAt = isCourse ? outline.completedAt : (attempt?.completedAt ?? null);
+  const isCourse = isCourseDone(outline);
+  const completedAt = isCourse ? completedOn(outline) : (attempt?.completedAt ?? null);
   return (
     <div role="status">
-      {state === 'completed' ? (
+      {isCourse || state === 'completed' ? (
         <DoneBanner>
           <CheckCircleIcon size={20} />
           <b>{isCourse ? 'Course completed' : 'Lesson completed'}</b>
@@ -49,6 +44,7 @@ const offered = (item: Place['next']): Place['next'] => (item?.opensAfter ? null
 
 /** Beside the title, and at the bottom of a phone. Nothing moves on by itself. */
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
+  const { itemPath } = useCalls();
   const { item } = place;
   const previous = offered(place.previous);
   const next = offered(place.next);
@@ -95,10 +91,11 @@ function whereTo(left: number): string {
 
 /** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
+  const { coursePath, home } = useCalls();
   const items = itemsOf(outline);
   return allDone(outline) ? (
-    <ActionLink href={MY_COURSES_PATH}>
-      Back to {MY_COURSES_TITLE}
+    <ActionLink href={home.href}>
+      Back to {home.title}
       <ArrowRightIcon />
     </ActionLink>
   ) : (
@@ -110,13 +107,14 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
 }
 
 /** What the item came to, and where to go once there is no next one to open. */
-export function AfterItem({ outline, place, certificate }: AfterItemProps): JSX.Element {
+export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   const { item, next } = place;
+  const { earns } = useCalls();
   const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
-      <Finished outline={outline} place={place} />
-      {certificate && allDone(outline) ? <CertificateButton {...certificate} /> : null}
+      <CompletionNotice outline={outline} place={place} />
+      {earns && isCourseDone(outline) ? <EarnedCertificate courseId={outline.courseId} /> : null}
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

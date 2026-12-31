@@ -24,6 +24,12 @@ const personNamed = (finds: Selected['finds']) => (index: number) =>
 /** One or more for each list that takes a filter. */
 export const SELECTED: readonly Selected[] = [
   {
+    route: '/admin/notifications/people',
+    filter: 'search=asha',
+    rows: 'people',
+    finds: (i) => i % 2 === 0 && personNamed(ASHA)(i),
+  },
+  {
     route: '/audit-events',
     filter: 'action=person.created',
     rows: 'events',

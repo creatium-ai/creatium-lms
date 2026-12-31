@@ -31,6 +31,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   last_activity: { title: 'Last activity', columns: [['last_active_at', 'Last active']] },
   job_role: { title: 'Job role', columns: [['name', 'Job role'], CHANGED] },
+  own_fields: {
+    title: 'Details your company added',
+    columns: [['field', 'Field'], ['value', 'Value'], CHANGED],
+  },
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
@@ -53,6 +57,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       DUE,
       ['completed_at', 'Completed'],
       ['removed_at', 'Removed'],
+    ],
+  },
+  certificates: {
+    title: 'Certificates',
+    columns: [
+      COURSE,
+      ['recipient', 'Name on it'],
+      ['completed_on', 'Completed'],
+      ['expires_on', 'Valid until'],
+      ['withdrawn_at', 'Withdrawn'],
     ],
   },
   automatic_enrollments: {
@@ -128,6 +142,22 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   consent_history: {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
+  },
+  notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
+  notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
+  devices: {
+    title: 'Phones for alerts',
+    columns: [
+      ['platform', 'Platform'],
+      ['created_at', 'Registered'],
+    ],
+  },
+  notifications: {
+    title: 'Notifications',
+    columns: [
+      ['sent_at', 'Delivered'],
+      ['opened_at', 'Opened'],
+    ],
   },
   emails: {
     title: 'Emails the LMS sends by itself',

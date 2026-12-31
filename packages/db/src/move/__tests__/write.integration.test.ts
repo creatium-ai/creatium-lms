@@ -1,5 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { addScormLessons } from '../../courses/scorm/lessons.js';
+import { launchItem } from '../../courses/items/launch.js';
+import { findMyOutline } from '../../courses/items/outline.js';
+import { sampleBook, seedPicture } from '../../__tests__/page-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
@@ -32,20 +37,55 @@ let oak: string;
 let mover: string;
 let toolId: string;
 let toolLesson: string;
+let ltiParams: string;
+const deepLinkUrl = 'https://tool.example.test/list';
 let rules: Awaited<ReturnType<typeof addRules>>;
+let moved: Awaited<ReturnType<typeof seedPackage>>;
+async function seedPackage() {
+  const who = await seedInModules(old.db, oak, []);
+  const upload = newPackage(who.courseId);
+  const lessons = ['A', 'B'].map((title) => ({
+    title,
+    settings: upload.settings,
+    launchHref: upload.launchHref,
+    lessonOrder: { identifier: title, ...(title === 'B' && { rule: { id: 'A' } }) },
+  }));
+  const added = await addScormLessons(
+    old.db,
+    { organisationId: oak, id: null, requestId: null },
+    { ...upload, moduleId: who.module.id, groups: [{ title: null, lessons }] },
+  );
+  if (added.status !== 'added') {
+    throw Error(added.status);
+  }
+  return { ...who, itemId: added.itemIds[1] };
+}
 let copy: Copy;
 let counts: MovedCounts;
 let adminId: string;
 
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
-  toolId = (await seedLtiTool(old.db, oak)).id;
+  toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
   const { items } = await seedInModules(old.db, oak, [toolItem(toolId)]);
   [toolLesson] = items;
+  ltiParams = JSON.stringify({
+    toolId,
+    url: toolItem(toolId).contentUrl,
+    custom: { activity: 'maps' },
+  });
+  await old.db
+    .update(schema.courseItems)
+    .set({ ltiParams })
+    .where(eq(schema.courseItems.id, toolLesson));
   await old.db
     .insert(schema.ltiLineItems)
     .values({ organisationId: oak, toolId, itemId: toolLesson });
-  await seedLibraryItem(old.db, oak, toolItem(toolId));
+  const library = await seedLibraryItem(old.db, oak, toolItem(toolId));
+  await old.db
+    .update(schema.libraryItems)
+    .set({ ltiParams })
+    .where(eq(schema.libraryItems.id, library));
 }
 
 beforeAll(async () => {
@@ -62,7 +102,12 @@ beforeAll(async () => {
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
+  const pictureIds = [await seedPicture(old.db, oak)];
+  await old.db
+    .insert(schema.lessonPages)
+    .values({ organisationId: oak, doc: sampleBook(pictureIds), pictureIds });
   rules = await addRules(old.db, oak);
+  moved = await seedPackage();
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
 });
@@ -92,10 +137,21 @@ const companies = async () =>
   (await t.db.select({ id: organisations.id }).from(organisations)).map(({ id }) => id);
 
 describe('writing a company into a new LMS', () => {
+  it('checks package rules on the receiving server', async () => {
+    await arrive(t.db, adminId, copy);
+    await finish();
+    const result = await findMyOutline(t.db, moved);
+    expect(result).toMatchObject({
+      status: 'found',
+      outline: { modules: [{ items: [{}, { opensAfter: { title: 'A' } }] }] },
+    });
+    expect((await launchItem(t.db, moved)).status).toBe('opens_after');
+  });
   // The database enrolls people by itself. This is what fails when it does so during a move.
   it('gives back exactly what was read: no second enrollment and no new due date', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);
+    expect(JSON.stringify(written.lesson_pages)).toContain('chapters');
     for (const table of Object.keys(copy)) {
       expect(written[table], table).toEqual(copy[table]);
     }
@@ -110,10 +166,24 @@ describe('writing a company into a new LMS', () => {
     expect(String(shown?.may_record)).toMatch(/^t/);
   });
 
+  it('refuses a lesson file that is kept in another place than its own', async () => {
+    const [file] = copy.lesson_files;
+    const place = `lesson-files/${oak}/`;
+    expect(file.storage_key).toBe(`${place}${String(file.id)}`);
+    // With this one the clean-up would remove every file of the company.
+    const wrong = { ...copy, lesson_files: [{ ...file, storage_key: place }] };
+    await expect(arrive(t.db, adminId, wrong)).rejects.toMatchObject({
+      cause: { constraint: 'lesson_files_storage_key_own' },
+    });
+  });
+
   it('keeps the tool of a lesson and of the library, and the score column of the lesson', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);
-    const withTool = { kind: 'lti', lti_tool_id: toolId };
+    const withTool = { kind: 'lti', lti_tool_id: toolId, lti_params: ltiParams };
+    expect(written.lti_tools).toContainEqual(
+      expect.objectContaining({ id: toolId, deep_link_url: deepLinkUrl }),
+    );
     expect(written.course_items).toContainEqual(
       expect.objectContaining({ id: toolLesson, ...withTool }),
     );
@@ -144,6 +214,27 @@ describe('writing a company into a new LMS', () => {
     );
     expect(await t.db.select().from(enrolments)).not.toEqual([]);
     expect(await t.db.select().from(schema.mailQueue)).toEqual([]);
+  });
+
+  it('gives nobody a certificate again for what they finished before', async () => {
+    const settings = copy.courses.map(({ id }) => ({
+      course_id: id,
+      organisation_id: oak,
+      enabled: 'true',
+      valid_for_months: null,
+    }));
+    const done = copy.enrolments.map((row) => ({ ...row, completed_at: '2026-12-08 09:00:00+00' }));
+    await arrive(t.db, adminId, {
+      ...copy,
+      course_certificate_settings: settings,
+      enrolments: done,
+      course_certificates: [],
+    });
+    expect(done).not.toEqual([]);
+    expect(await t.db.select().from(schema.courseCertificateSettings)).toHaveLength(
+      settings.length,
+    );
+    expect(await t.db.select().from(schema.courseCertificates)).toEqual([]);
   });
 
   it('enrolls people by itself again afterwards', async () => {

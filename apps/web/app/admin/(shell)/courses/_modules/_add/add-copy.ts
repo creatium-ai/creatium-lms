@@ -5,9 +5,11 @@ const LINKED = 'Link or embed code';
 export const ADD_COPY = {
   ask: 'Add content',
   back: 'Back',
+  reviewCourse: 'Review course',
   format: 'How do you add it?',
   link: 'Link',
   embed: 'Embed code',
+  upload: 'Upload',
   linkExample: 'https://',
   embedExample: '<iframe src="https://…"></iframe>',
   name: 'Name',
@@ -15,6 +17,7 @@ export const ADD_COPY = {
   recognized: 'Embed code recognized.',
   keeps: 'We keep only its link.',
   videoHint: 'YouTube, Vimeo or any video page.',
+  addFile: 'Add file',
   change: 'Change',
   hide: 'Hide',
   isFile: 'This is the link of a video file',
@@ -27,8 +30,9 @@ export const ADD_COPY = {
 /** What a kind of lesson is called on its tile, and the format it comes in. */
 export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   page: { name: 'Page', format: 'Write it here' },
-  video: { name: 'Video', format: LINKED },
-  link: { name: 'Web page or PDF', format: LINKED },
+  video: { name: 'Video', format: 'Link or upload' },
+  file: { name: 'File', format: 'PDF, Word or slides' },
+  link: { name: 'Web page', format: LINKED },
   package: { name: 'SCORM or cmi5', format: 'Upload' },
   coach: { name: 'Coach', format: 'Link' },
   roleplay: { name: 'Roleplay', format: 'Link' },
@@ -38,7 +42,8 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   video: 'Add a video',
-  link: 'Add a web page or PDF',
+  file: 'Add a file',
+  link: 'Add a web page',
   package: 'Add a package',
   coach: 'Add a coach',
   roleplay: 'Add a roleplay',
@@ -72,7 +77,9 @@ export const RECEIPT = {
   overLimit: (count: number): string => `Choose up to ${count} for this module.`,
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
+  file: 'File',
   package: 'Package, zip file',
+  upload: 'Video, file',
   tool: ROW.tool,
   allLessons: 'All its lessons',
   place: (name: string, module: string): string =>

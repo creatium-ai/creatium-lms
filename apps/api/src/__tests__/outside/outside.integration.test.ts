@@ -29,7 +29,11 @@ const differing = (before: Answers, after: Answers): string[] =>
 
 it.each(Object.entries(CALLERS))('has answers of its own: %s', (who, { reads, ...rest }) => {
   const own = [...last.get(who as Name)!];
-  const without = own.filter(([, { status }]) => status !== 200).map(([label]) => label);
+  // The phone check only says that alerts are on, so it answers with nothing in it.
+  const good = (label: string) => (label === 'GET /me/devices' ? 204 : 200);
+  const without = own
+    .filter(([label, { status }]) => status !== good(label))
+    .map(([label]) => label);
   expect(own.map(([label]) => label)).toContain(reads);
   const notFound = 'notFound' in rest ? rest.notFound : [];
   expect(without).toEqual(notFound);

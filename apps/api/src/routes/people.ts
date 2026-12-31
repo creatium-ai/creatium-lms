@@ -9,6 +9,9 @@ import {
   Person,
   PersonChangesBody,
   PersonParams,
+  PersonReadQuery,
+  ROLES,
+  type Permission,
   type Role,
 } from '@open-lms/contracts';
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
@@ -19,6 +22,7 @@ import { inviteSetup } from '../invites/setup.js';
 import { shownPerson } from '../invites/shown.js';
 import { actorOf, NO_SUCH_PERSON, personOr } from '../people/answer.js';
 import { decodeCursor, encodeCursor } from '../people/cursor.js';
+import { ownFieldsOf, refuseOwnFields } from '../people/own-fields.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
@@ -37,6 +41,34 @@ interface RoleFilter {
   noRole?: boolean;
 }
 
+function withAdminGrantReview(person: Person): Person {
+  const manual = (role: string) =>
+    person.roles.find((held) => held.role === role)?.manualGrant ?? null;
+  const admins: readonly string[] = ADMIN_ROLES;
+  return {
+    ...person,
+    adminGrantReview: { admin: manual('admin'), itAdmin: manual('it_admin') },
+    roles: person.roles.map((held) =>
+      admins.includes(held.role) ? { role: held.role, sources: held.sources } : held,
+    ),
+  };
+}
+
+async function personDetail(
+  db: Database,
+  reader: Parameters<typeof onePerson>[1],
+  id: string,
+  wantsReview: boolean,
+): Promise<Person> {
+  const review = wantsReview && reader.principal.permissions.includes('roles.manage');
+  const person = await findPerson(db, reader.scope, id, review ? [] : undefined);
+  if (!person) {
+    throw new ApiError('not_found', NO_SUCH_PERSON);
+  }
+  const shown = await onePerson(db, reader, person);
+  return review ? withAdminGrantReview(shown) : shown;
+}
+
 // Three values of the filter are not a role anyone holds.
 function roleFilter(role: PeopleQuery['role']): RoleFilter {
   if (role === NO_ROLE) {
@@ -48,7 +80,20 @@ function roleFilter(role: PeopleQuery['role']): RoleFilter {
   return { role: role === ANY_ADMIN ? ADMIN_ROLES : role };
 }
 
-function registerReading(api: Api, db: () => Database): void {
+function reviewedRole(query: PeopleQuery, permissions: readonly Permission[]): string | undefined {
+  const { role } = query;
+  if (
+    query.roleReview === 'true' &&
+    permissions.includes('roles.manage') &&
+    ROLES.some((value) => value === role) &&
+    !ADMIN_ROLES.some((value) => value === role)
+  ) {
+    return role;
+  }
+  return undefined;
+}
+
+function registerListing(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: '/people',
@@ -57,34 +102,38 @@ function registerReading(api: Api, db: () => Database): void {
     response: PeoplePage,
     mcp: findPeopleTool,
     handler: async ({ principal, scope, query }) => {
-      const page = await listPeople(db(), scope, {
+      const filter = {
         search: query.q,
         status: query.status,
         ...roleFilter(query.role),
         limit: query.limit,
         after: query.cursor === undefined ? undefined : decodeCursor(query.cursor),
-      });
+      };
+      const page = await listPeople(
+        db(),
+        scope,
+        filter,
+        reviewedRole(query, principal.permissions),
+      );
       return {
         items: await listedPeople(db(), { principal, scope }, page.people),
         nextCursor: page.next ? encodeCursor(page.next) : null,
       };
     },
   });
+}
 
+function registerPersonReading(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: PERSON_PATH,
     access: READ_PEOPLE,
     params: PersonParams,
+    query: PersonReadQuery,
     response: Person,
     mcp: personTool,
-    handler: async ({ principal, scope, params }) => {
-      const person = await findPerson(db(), scope, params.id);
-      if (!person) {
-        throw new ApiError('not_found', NO_SUCH_PERSON);
-      }
-      return onePerson(db(), { principal, scope }, person);
-    },
+    handler: ({ principal, scope, params, query }) =>
+      personDetail(db(), { principal, scope }, params.id, query.roleReview === 'true'),
   });
 }
 
@@ -113,7 +162,9 @@ function registerEditing(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params, body }) => {
       const actor = actorOf(principal, requestId);
       const outcome = await updatePerson(db(), actor, policy, params.id, body);
-      return shownPerson(db(), principal.organisationId, outcome);
+      refuseOwnFields(outcome, body);
+      const person = await shownPerson(db(), principal.organisationId, outcome);
+      return { ...person, ...(await ownFieldsOf(db(), principal, person.id)) };
     },
   });
 }
@@ -123,7 +174,8 @@ export function registerPeopleRoutes(
   db: () => Database,
   setup: CodeSetup = inviteSetup(),
 ): void {
-  registerReading(api, db);
+  registerListing(api, db);
+  registerPersonReading(api, db);
   registerRoleExport(api, db);
   registerEditing(api, db);
   registerPeopleAccessRoutes(api, db, setup);

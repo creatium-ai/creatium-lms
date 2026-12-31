@@ -89,3 +89,25 @@ export const fieldsOf =
   ({ changed }: { changed: T[] }) => ({
     changed: changed.map((field) => oneOf(allowed, field, 'a changed field')),
   });
+
+export interface MappingAudit {
+  'group_role_mapping.created': MappingDetails;
+  'group_role_mapping.updated': MappingUpdate;
+  'group_role_mapping.deleted': MappingDetails;
+}
+
+export const MAPPING = 'group_role_mapping';
+
+export const MAPPING_DETAILS: {
+  [A in keyof MappingAudit]: (given: MappingAudit[A]) => MappingAudit[A];
+} = {
+  'group_role_mapping.created': mapping,
+  'group_role_mapping.updated': mappingUpdate,
+  'group_role_mapping.deleted': mapping,
+};
+
+export const MAPPING_TARGETS: Record<keyof MappingAudit, string> = {
+  'group_role_mapping.created': MAPPING,
+  'group_role_mapping.updated': MAPPING,
+  'group_role_mapping.deleted': MAPPING,
+};

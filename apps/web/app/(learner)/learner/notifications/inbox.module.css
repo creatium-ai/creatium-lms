@@ -1,0 +1,169 @@
+.bell,
+.back {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--teal, var(--ink));
+  border-radius: var(--button-large, var(--corner-small));
+}
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold, var(--ink));
+}
+
+.bell .dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+
+.inbox {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 760px);
+  align-content: start;
+  color: var(--teal, var(--ink));
+  overflow-wrap: anywhere;
+}
+
+.tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tools button,
+.more {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.inbox h1 {
+  font-size: clamp(28px, 9vw, 36px);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: var(--title-spacing, -0.03em);
+}
+
+.inbox ul {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.card,
+.back {
+  background: var(--panel, var(--glass));
+  border: 1px solid var(--line);
+  backdrop-filter: blur(22px);
+}
+
+.card {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  border-radius: var(--corner);
+  padding: 18px 22px;
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: var(--words-weight, 400);
+}
+
+.card[aria-disabled='true'] {
+  cursor: default;
+}
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.message {
+  white-space: pre-wrap;
+  margin-top: 3px;
+}
+
+.card time {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.open {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+@media (hover: hover) {
+  .card:not([aria-disabled='true']):hover,
+  .back:hover,
+  .bell:hover {
+    background: var(--hover, var(--panel));
+  }
+
+  .tools button:hover,
+  .more:hover {
+    text-decoration: underline;
+  }
+}
+
+:global([data-learner-theme='studio']) :is(.inbox, .bell) {
+  background: var(--panel);
+  backdrop-filter: blur(22px);
+
+  &.inbox {
+    padding: clamp(12px, 3vw, 24px);
+    border-radius: var(--corner);
+  }
+
+  &.bell {
+    border-radius: 50%;
+  }
+}
+
+@media (width < 700px) {
+  .inbox {
+    gap: 14px;
+  }
+
+  .inbox h1 {
+    font-size: 24px;
+  }
+
+  .inbox ul {
+    gap: 10px;
+  }
+
+  .card {
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+
+  .title {
+    font-size: 16px;
+  }
+
+  .card time {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .tools button,
+  .more {
+    font-size: 14px;
+  }
+}
