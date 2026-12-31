@@ -20,6 +20,7 @@ import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
+import { type Players } from './learning-launch.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
@@ -42,6 +43,7 @@ import { registerScormPackageRoutes } from './scorm-packages.js';
 interface Uploads {
   media?: MediaStore;
   scorm?: ScormContent;
+  scoring?: Players['scoring'];
   /** The largest video taken; see `videoLimits`. */
   videoLimits?: UploadLimits;
 }
@@ -61,7 +63,7 @@ export function registerContentRoutes(
   lti: () => LtiContext,
   options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
 ): void {
-  const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
+  const { media, maker, scorm, scoring, videoLimits = defaultLimits(), ...sample } = options;
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);
@@ -87,7 +89,7 @@ export function registerContentRoutes(
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);
-  registerLearningRoutes(api, db, lti, scorm);
+  registerLearningRoutes(api, db, { lti, scorm, scoring });
   registerProgressReportRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);

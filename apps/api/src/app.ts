@@ -17,7 +17,6 @@ import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { NO_CREATIUM, type Creatium } from './modules/creatium/settings.js';
-import { type LaunchKey } from './modules/context/launch-keys.js';
 import { PICTURE_DEFAULTS, type PictureSettings } from './modules/course-picture/settings.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
@@ -39,14 +38,13 @@ import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
-import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
-import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
+import { registerLaunchRoutes, scoringOf, type LaunchOptions } from './routes/launches.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveInRoutes } from './routes/move-in.js';
@@ -69,7 +67,7 @@ import { type ScormContent } from './scorm/launch.js';
 import { type MoveInDeps } from './move-in/deps.js';
 import { type MediaStore } from './storage/media-store.js';
 
-export interface AppOptions extends LessonFileOptions {
+export interface AppOptions extends LessonFileOptions, LaunchOptions {
   db?: Database;
   pushEnabled?: boolean;
   readiness?: ReadinessChecks;
@@ -83,10 +81,6 @@ export interface AppOptions extends LessonFileOptions {
   mcpBroken?: boolean;
   /** Browser origins /mcp answers (MCP_ALLOWED_ORIGINS). Unset refuses every Origin. */
   mcpOrigins?: readonly string[];
-  /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
-  launchKey?: LaunchKey;
-  /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
-  contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
   launchSigningBroken?: boolean;
   /** Reads company systems for the admin. Off unless CONNECTORS_ENABLED is true. */
@@ -157,7 +151,8 @@ function registerDataRoutes(
   registerAuditEventRoutes(api, db);
   const ai = options.aiProviders ?? NO_AI_PROVIDERS;
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
-  registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
+  const scoring = scoringOf(options);
+  registerContentRoutes(api, db, lti, { ...options, maker, scoring, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
@@ -165,19 +160,6 @@ function registerDataRoutes(
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
   registerNotificationRoutes(api, db, options.pushEnabled);
-}
-
-/** The launch routes exist only on an install that holds a launch key. */
-function registerLaunchRoutes(api: Api, options: AppOptions): void {
-  const { launchKey } = options;
-  if (!launchKey) {
-    return;
-  }
-  registerLaunchKeyRoutes(api, launchKey);
-  registerContextLaunchRoutes(api, databaseOf(options), {
-    key: launchKey,
-    installMode: options.contextInstallMode,
-  });
 }
 
 /** The connector routes exist only while connectors are on. */
@@ -208,7 +190,7 @@ export function createApp(given: AppOptions = {}): Express {
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));
-  registerLaunchRoutes(api, options);
+  registerLaunchRoutes(api, databaseOf(options), options);
   const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp);

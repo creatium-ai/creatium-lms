@@ -27,13 +27,11 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
-import { type LtiContext } from '../lti/context.js';
-import { type ScormContent } from '../scorm/launch.js';
 import { registerActiveCourse } from './active-course.js';
 import { toByHand } from './course-days.js';
 import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
-import { registerLaunch } from './learning-launch.js';
+import { registerLaunch, type Players } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyOutline } from './my-outline.js';
@@ -186,18 +184,13 @@ function registerAttempt(api: Api, db: () => Database): void {
   });
 }
 
-export function registerLearningRoutes(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  scorm?: ScormContent,
-): void {
+export function registerLearningRoutes(api: Api, db: () => Database, players: Players): void {
   registerMyCourses(api, db);
   registerActiveCourse(api, db);
   registerMyProgress(api, db);
   registerMySummary(api, db);
   registerMyOutline(api, db);
   registerMyLessonSearch(api, db);
-  registerLaunch(api, db, lti, scorm);
+  registerLaunch(api, db, players);
   registerAttempt(api, db);
 }

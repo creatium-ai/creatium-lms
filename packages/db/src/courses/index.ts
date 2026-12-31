@@ -55,6 +55,7 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './signed-result.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
 export * from './lesson-report.js';

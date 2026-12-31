@@ -10,6 +10,7 @@ serviceAccount:
 # Name of a pre-created API Secret. Empty selects <fullname>-secrets.
 # Supply DATABASE_URL and REDIS_URL. Optional private settings such as
 # BOOTSTRAP_ADMIN_EMAIL, SMTP_PASSWORD, LTI_KEY_ENCRYPTION_KEY, LTI_KEY_ENCRYPTION_KEY_PREVIOUS,
+# CONTEXT_LAUNCH_SIGNING_KEY, CONTEXT_LAUNCH_PREVIOUS_PUBLIC_KEYS,
 # CONNECTOR_SECRETS_KEY, CONNECTOR_SECRETS_PREVIOUS_KEY, the CONNECTOR_APP_* settings, the
 # SIGN_IN_ACCOUNTS_* settings, GOOGLE_CLIENT_ID with GOOGLE_CLIENT_SECRET, PUSH_FCM_KEY, and
 # OTEL_EXPORTER_OTLP_HEADERS can go here too.
@@ -94,6 +95,8 @@ config:
   # MAIL_FROM: 'Example School <no-reply@example.org>' # Sender of every email. See docs/deploy.md.
   # LMS_PUBLIC_URL: https://lms.example.com # Where tools reach /lti. Its key goes in the API Secret.
   # LTI_FRAME_ANCESTORS: https://lms.example.com # The web app's origin, if LMS_PUBLIC_URL has another.
+  # LAUNCH_RESULT_SENDERS: https://coach.example.com # Whose scores are taken. Needs
+  # CONTEXT_LAUNCH_SIGNING_KEY in the API Secret. See docs/deploy.md.
   # MCP_ENABLED: 'true' # Quoted. Lets AI assistants read a learner's own data. See docs/deploy.md.
   # MCP_WRITE_ENABLED: 'true' # Quoted. Also lets them create draft courses. See docs/deploy.md first.
   # MCP_RESOURCE_URL: https://lms.example.com/mcp # The address people enter in the assistant.

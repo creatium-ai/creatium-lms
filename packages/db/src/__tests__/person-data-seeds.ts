@@ -143,6 +143,15 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.signedLaunches).values({
+    launchId: randomUUID(),
+    organisationId,
+    attemptId: attempt.id,
+    contentUrl: 'https://activity.example.test/lesson',
+    launchTargetId: 'activity-1',
+    score: 0.7,
+    signedAt: new Date(),
+  });
   return { courseId, attemptId: attempt.id };
 }
 

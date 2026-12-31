@@ -88,6 +88,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
     ],
   },
+  signed_scores: {
+    title: 'Scores reported by activity providers',
+    columns: [
+      ['opened_at', 'Opened'],
+      ['score', 'Score (0 to 1)'],
+      ['signed_at', 'Reported'],
+    ],
+  },
   practice_scores: {
     title: 'Scores with coaches and roleplays',
     columns: [

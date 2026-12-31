@@ -109,7 +109,7 @@ arrive is almost always DNS or a closed port 80. Fix that before you try again, 
 Encrypt limits how often it answers a name.
 
 **What the proxy opens.** The web app, sign-in for the `lms` realm, and the API's addresses for other
-systems: `/scim/v2`, `/mcp`, `/lti`, `/move` and the two under `/.well-known`. Those are on the LMS's own
+systems: `/scim/v2`, `/mcp`, `/lti`, `/launch-results`, `/move` and the two under `/.well-known`. Those are on the LMS's own
 name, and one more on the sign-in name [tells an assistant its client ID](#ai-assistants-mcp). So use `https://learn.example.org/scim/v2` for `SCIM_BASE_URL`,
 `https://learn.example.org/mcp` for `MCP_RESOURCE_URL` and `https://learn.example.org` for
 `LMS_PUBLIC_URL`. The rest of the API stays private.
@@ -1589,6 +1589,54 @@ stop once the old one is gone.
    use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
+
+## Scores from your own coaches, roleplays and assessments
+
+A coach, roleplay or assessment that runs on a site of your own can send its score back, signed by
+its own server. The learner's browser never carries the score, so nobody can make one up. Links to
+any other site open as always and send none. [How it works](architecture/signed-results.md).
+
+| Setting                      | Value                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `LMS_PUBLIC_URL`             | Public address of the API's paths below. The same one [LTI](#learning-tools-lti) uses                                            |
+| `CONTEXT_LAUNCH_SIGNING_KEY` | A P-256 private key of the LMS, on one line. It is a secret                                                                      |
+| `LAUNCH_RESULT_SENDERS`      | The sites' origins, separated by commas. Add `=` and an address when a site's keys are not at its own `/.well-known/jwks.json`   |
+| `CONTEXT_INSTALL_MODE`       | `connected`, for a course that is a coach or roleplay. An assessment link does not need it: it is told nothing about the learner |
+
+1. Make the key, and keep it with your other secrets:
+
+   ```sh
+   node -e "const {privateKey}=crypto.generateKeyPairSync('ec',{namedCurve:'P-256'});console.log(JSON.stringify(privateKey.export({format:'jwk'})))"
+   ```
+
+2. Send `/launch-results` and `/.well-known/jwks.json` to the API. The LMS's own proxy already does.
+3. Set the values and restart the API. A setting that does not fit is named in the log at start.
+4. On the other site, turn on LMS launches and trust the address in `LMS_PUBLIC_URL`.
+
+The one-click installs do not ask for these settings. Add them to the API yourself.
+
+### Upgrading a preview that took signed scores
+
+Before upgrading a database that ran the old `0059_signed_launches` preview, pause writes and
+make a backup. In that preview, `0059_move_finished` could be skipped silently. Check for both
+the column and its constraint on a restored copy.
+
+```sql
+SELECT to_regclass('public.signed_launches') IS NOT NULL AS has_scores,
+       EXISTS (SELECT FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'company_moves'
+                 AND column_name = 'finished_at') AS has_finished_at,
+       EXISTS (SELECT FROM pg_constraint
+               WHERE conrelid = 'public.company_moves'::regclass
+                 AND conname = 'company_moves_paused_before_finished') AS has_finish_check;
+```
+
+If that preview ran, stop the normal upgrade even if both checks pass. A newer migration might
+also try to create `signed_launches` again. Restore the last backup from before the preview into
+a fresh database and run the ordered release migrations there. Verify all three checks and reconcile
+any later writes, including scores, with the database owner before switching over. Without that
+backup, have the owner compare the schema and migration history on a copy before planning a repair.
+Keep the original database and its migration records intact.
 
 ## AI assistants (MCP)
 

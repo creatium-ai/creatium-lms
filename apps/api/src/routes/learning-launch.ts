@@ -8,9 +8,9 @@ import {
 import {
   type Alongside,
   type Database,
+  keepSignedLaunch,
   launchCourse,
   launchItem,
-  type Launched,
   type LaunchRequest,
   type LaunchResult,
   OPENED_ITEM_KINDS,
@@ -21,6 +21,7 @@ import { type Api } from '../http/route.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
+import { isScoredLink, scoredLink, type Scoring } from '../modules/context/scored-link.js';
 import { type ScormContent, scormLaunch } from '../scorm/launch.js';
 import { noSuchCourse } from './course-shapes.js';
 import { launchAnswer } from './launch-answer.js';
@@ -32,15 +33,37 @@ const PLAYED_KINDS = OPENED_ITEM_KINDS;
 const isTool = ({ course, item }: Pick<Launched, 'course' | 'item'>): boolean =>
   (item ?? course).kind === 'lti';
 
-interface Servers {
-  db: () => Database;
+/** What the kinds of content need to be opened, beside the database. */
+export interface Players {
   lti: () => LtiContext;
   scorm?: ScormContent;
+  /** Set when scores come back from the install's own sites. */
+  scoring?: Scoring;
+}
+
+interface Servers extends Players {
+  db: () => Database;
+  log: Log;
+}
+
+type Launched = Extract<LaunchResult, { status: 'launched' }>;
+
+async function answerOf(servers: Servers, request: LaunchRequest, launched: Launched) {
+  const answer = await launchAnswer(servers.db(), request, launched, servers.log);
+  if (!answer) {
+    throw REFUSED.changed();
+  }
+  const { content } = answer;
+  if (content.kind !== 'link') {
+    return answer;
+  }
+  const url = await scoredLink(content.url, launched, servers.scoring);
+  return { ...answer, content: { ...content, url } };
 }
 
 /** Runs a launch with what its kind of content needs, and says what to open. */
 async function launched(
-  servers: Servers & { log: Log },
+  servers: Servers,
   request: LaunchRequest,
   launch: (alongside: Alongside) => Promise<LaunchResult>,
 ): Promise<ItemLaunchResponse> {
@@ -52,16 +75,17 @@ async function launched(
       servers.lti();
     }
     await scorm.open(tx, started);
-    return cmi5.open(tx, started);
+    const opened = await cmi5.open(tx, started);
+    if (isScoredLink(started, servers.scoring)) {
+      await keepSignedLaunch(tx, started);
+    }
+    return opened;
   });
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
   await afterLearning(servers.log, result.attempt.events, giveNextIn(servers.db()));
-  const answer = await launchAnswer(servers.db(), request, result, servers.log);
-  if (!answer) {
-    throw REFUSED.changed();
-  }
+  const answer = await answerOf(servers, request, result);
   const learner = { organisationId: request.organisationId, id: request.userId };
   const start = isTool(result) ? await startLti(servers.lti(), learner, result) : undefined;
   return {
@@ -72,13 +96,8 @@ async function launched(
   };
 }
 
-export function registerLaunch(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  scorm?: ScormContent,
-): void {
-  const servers = { db, lti, scorm };
+export function registerLaunch(api: Api, db: () => Database, players: Players): void {
+  const servers = { db, ...players };
 
   /** Starts my attempt at a course or carries on with it, and says what to open. */
   api.route({

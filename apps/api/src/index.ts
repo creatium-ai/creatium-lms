@@ -25,7 +25,7 @@ import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startCreatiumCourses } from './modules/creatium/course-work.js';
 import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
-import { startLaunchSigning } from './modules/context/launch-keys.js';
+import { startLaunches } from './modules/context/start-launches.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { pictureSettings, type PictureSettings } from './modules/course-picture/settings.js';
 import { startMoveLimit } from './move/overdue.js';
@@ -96,7 +96,7 @@ const mcp = startAssistantAccess(
 );
 logTo(logger)(mcpSwitchLine(!!mcp.access));
 
-const launchSigning = await startLaunchSigning(process.env, (line) => logger.error(line));
+const launches = await startLaunches(process.env, (line) => logger.error(line));
 logger.info(adminMfaLine(process.env));
 const lti = ltiSettings(process.env);
 if (!lti.ok) {
@@ -137,9 +137,7 @@ const app = createApp({
   mcp: mcp.access,
   mcpBroken: mcp.broken,
   mcpOrigins: mcpAllowedOrigins(process.env),
-  launchKey: launchSigning.key,
-  launchSigningBroken: launchSigning.broken,
-  contextInstallMode: contextInstallMode(process.env),
+  ...launches,
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,

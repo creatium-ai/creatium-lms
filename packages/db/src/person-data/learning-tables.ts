@@ -144,6 +144,16 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: ofAttempt,
   },
   {
+    table: schema.signedLaunches,
+    time: schema.signedLaunches.openedAt,
+    file: 'learning',
+    as: 'signed_scores',
+    why: 'when they opened a scored activity and what its server reported',
+    gives: columns('attempt_id opened_at score signed_at'),
+    leaves: columns('launch_id organisation_id content_url launch_target_id'),
+    whose: ofAttempt,
+  },
+  {
     table: schema.ltiResults,
     time: schema.ltiResults.scoredAt,
     file: 'learning',

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
-import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import { changed, done, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
@@ -32,11 +32,16 @@ const PATHS = { signInPath: null, signOutPath: null };
 const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
 type Link = Extract<CourseContent, { kind: 'link' }>;
 
-function lesson(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+/** The course with its page shown as a frame, as the server describes it. */
+function framed(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
   const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
-  const source = changed(outline(), (item) =>
+  return changed(outline(), (item) =>
     item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
   );
+}
+
+function lesson(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+  const source = framed(activity, rule, over);
   return <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />;
 }
 
@@ -198,6 +203,20 @@ describe('a lesson shown inside the page, once started', () => {
     await press('Start the video');
     expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+  });
+
+  it('notices a score that came in when the learner comes back from it', async () => {
+    show('assessment');
+    await press('Start the assessment');
+    expect(screen.queryByText('Lesson completed')).toBeNull();
+    const finished = changed(framed('assessment'), (item) =>
+      item.id === ITEMS.pricing ? done(item) : item,
+    );
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: finished });
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+    expect(frame()).toBeTruthy();
   });
 
   it('says so when the finish was not saved', async () => {

@@ -58,6 +58,14 @@ describe("one person's data", () => {
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
   });
 
+  it('gives only their signed score and times, without the launch address or target', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.signed_scores).toHaveLength(1);
+    const [score] = data.signed_scores;
+    expect(Object.keys(score).sort()).toEqual(['attempt_id', 'opened_at', 'score', 'signed_at']);
+    expect(Number(score.score)).toBe(0.7);
+  });
+
   it('keeps anonymous feedback separate and gives only the named answers of this learner', async () => {
     const { data } = await readAs(admin, seeded.person.id);
     expect(data.survey_outcomes).toEqual([{ enrolment_id: expect.any(String), outcome: 'sent' }]);
