@@ -20,9 +20,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
     'courses/modules/own-packages.ts haveAllPackages',
-    'courses/modules/own-pages.ts replace',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts lastModule',
+    'courses/modules/restore.ts putBack',
+    'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/room.ts roomIn',
     'courses/modules/write.ts divide',
@@ -32,6 +34,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
     'lesson-pages/change.ts savePage',
+    'lesson-pages/change.ts rewrite',
     'lesson-pages/versions.ts beforeSave',
     'lesson-pages/versions.ts finishVersion',
     'lesson-pages/copy.ts copyHeld',
@@ -45,11 +48,20 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/versions.ts findPageVersion',
     'lesson-pages/versions.ts pageVersions',
   ],
-  'the caller holds the library item that is giving up the page': [
-    'library/own-page.ts withOwnPage',
+  'the caller holds the course or library item giving up the page': [
+    'lesson-pages/copy.ts replacePage',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
+  ],
+  'it looks for the course first, with the condition': [
+    'courses/modules/removed.ts listRemovedItems',
+  ],
+  'the destination is held and checked by holdForItems before writing an attachment': [
+    'library/attach-package.ts attachEntries',
+  ],
+  'the package belongs to a library item, independently of any course': [
+    'library/attach-package.ts entriesOf',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -64,21 +76,31 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/scorm/launch.ts newestPackage',
     'lti/launches.ts spendLtiStart',
   ],
+  'the preview, once it found the lesson in a course with the condition': [
+    'courses/preview/course.ts lessonsAtCreatium',
+    'courses/preview/course.ts lessonsOnOtherSites',
+    'courses/preview/packages.ts previewCmi5File',
+    'courses/preview/packages.ts previewCmi5Package',
+    'courses/preview/packages.ts previewScormFile',
+    'courses/preview/packages.ts previewScormPackage',
+  ],
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     // The preview reads it without an enrolment, once it found the course with the condition.
-    'courses/items/outline.ts modulesOf',
+    'courses/items/outline.ts rowsOf',
     'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
   ],
+  'the join to the newest package, `currentPackage`, has the condition': [
+    'lesson-search/searched.ts withRules',
+  ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
-    'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
     // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.
     'videos/watchable.ts FILE_OF_ATTEMPT',
@@ -119,6 +141,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/findable.ts isOnPage',
     'lesson-pages/findable.ts shown',
   ],
+  'a reservation must find even a hidden attempt to prevent reuse. Replay checks fileCanBeFound before reading and returning it':
+    ['lesson-files/upload.ts claimLessonUpload'],
   'an upload that no lesson names yet': [
     'lesson-files/upload.ts dropLessonFile',
     'lesson-files/upload.ts finishLessonFile',
@@ -128,11 +152,15 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // The expiry job also handles a lesson whose course was deleted after removal.
+    'courses/modules/removed.ts cleanOne',
+    'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
+    'lesson-pages/gone.ts pagesAreGone',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',

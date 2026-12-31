@@ -31,6 +31,13 @@ async function heldResult(page: Page, request: APIRequestContext, token: string)
   return { learner, coach };
 }
 
+/**
+ * With the keyboard: the button goes away as soon as it is pressed. After a click Playwright can
+ * find nothing where it was, take the click for a miss and wait for a button that is gone.
+ */
+const saveAgain = (learner: LearnerPage): Promise<void> =>
+  learner.button(SAVE_AGAIN).press('Enter');
+
 test.describe('a coaching result whose sign-in ended', () => {
   test('is saved after a new sign-in in another tab, once', async ({
     context,
@@ -60,12 +67,12 @@ test.describe('a coaching result whose sign-in ended', () => {
     await test.step('an answer that got lost can be asked for again', async () => {
       await change(request, token, { action: 'restore' });
       const letThrough = await loseAnswers(page, '/learner-api/me/launches/*/result');
-      await learner.button(SAVE_AGAIN).click();
+      await saveAgain(learner);
       await expect(learner.main.getByText(/did not save/)).toBeVisible();
       const { completedAt } = await stored(request, token, COURSE_IDS.feedback);
       expect(completedAt).not.toBeNull();
       await letThrough();
-      await learner.button(SAVE_AGAIN).click();
+      await saveAgain(learner);
       await expect(learner.completed).toBeVisible();
       await expect(learner.main.getByText(SCORE)).toBeVisible();
       expect((await stored(request, token, COURSE_IDS.feedback)).completedAt).toBe(completedAt);
@@ -83,7 +90,7 @@ test.describe('a coaching result whose sign-in ended', () => {
     const first = await signInAs('learner');
     const { learner } = await heldResult(page, request, first);
     const other = await signInAs('manager');
-    await learner.button(SAVE_AGAIN).click();
+    await saveAgain(learner);
     await expect(learner.main.getByText(/somebody else is signed in now/)).toBeVisible();
     await expect(learner.main.getByText(SCORE)).toHaveCount(0);
     await expect(learner.completed).toHaveCount(0);
@@ -91,7 +98,7 @@ test.describe('a coaching result whose sign-in ended', () => {
 
     await change(request, first, { action: 'restore' });
     await context.addCookies([{ name: ACCESS_TOKEN_COOKIE, value: first, url: baseURL }]);
-    await learner.button(SAVE_AGAIN).click();
+    await saveAgain(learner);
     await expect(learner.main.getByText(SCORE)).toBeVisible();
     expect((await stored(request, other, COURSE_IDS.feedback)).completedAt).toBeNull();
   });
@@ -106,7 +113,7 @@ test.describe('a coaching result whose sign-in ended', () => {
     const { learner } = await heldResult(page, request, token);
     await change(request, token, { action: 'restore' });
     await launchCoachElsewhere(request, token, COURSE_IDS.feedback);
-    await learner.button(SAVE_AGAIN).click();
+    await saveAgain(learner);
     await expect(learner.main.getByText(/started again since/)).toBeVisible();
     expect((await stored(request, token, COURSE_IDS.feedback)).completedAt).toBeNull();
   });
@@ -121,7 +128,7 @@ test.describe('a coaching result whose sign-in ended', () => {
     const { learner } = await heldResult(page, request, token);
     await change(request, token, { action: 'restore' });
     await change(request, token, { action: 'remove', courseId: COURSE_IDS.feedback });
-    await learner.button(SAVE_AGAIN).click();
+    await saveAgain(learner);
     await expect(learner.main.getByText(/has closed for you/)).toBeVisible();
     await expect(learner.button(SAVE_AGAIN)).toHaveCount(0);
     await learner.button('Close').click();

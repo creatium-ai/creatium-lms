@@ -29,7 +29,8 @@ export interface BulkDialogProps {
 
 /** Whether everyone was seen to, so the choice has served, however the window is closed. */
 const served = ({ step }: Sending): boolean =>
-  step.kind === 'finished' && step.answers.every(({ kind }) => kind !== 'failed');
+  step.kind === 'finished' &&
+  step.answers.every(({ kind }) => kind === 'done' || kind === 'already');
 
 function Actions(props: BulkDialogProps): JSX.Element {
   const { sending, ready, send, onSend, onClose } = props;

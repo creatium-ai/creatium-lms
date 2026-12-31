@@ -9,6 +9,7 @@ import { languageName } from './language-name';
 import { GROUP_FIELDS, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
+import { PACKAGE_DETAILS } from './package-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { VIDEO_REFUSED } from './video-refused';
@@ -35,6 +36,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
+  certificates: 'certificate settings',
   catalog: 'catalog visibility',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
@@ -47,6 +49,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
+  write: 'Create drafts',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   tools: 'what assistants can do',
@@ -81,6 +84,7 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'fontVersion',
   'name',
+  'title',
   'ruleId',
   'afterCourseId',
   // Ids. The person's page says what each field is called.
@@ -138,9 +142,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   from: ([day = '']) => `Before: ${endDay(day)}`,
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
-  version: ([version]) => `Package version ${version}`,
   fontSlot: ([slot]) => `Font file ${slot}`,
-  scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
@@ -150,6 +152,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
+  ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
 

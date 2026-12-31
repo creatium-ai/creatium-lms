@@ -1,6 +1,9 @@
 import { loadBrand } from '../../_api/brand';
 import type { Me } from '../../_api/me';
+import { PhoneCode } from '../../_phone/Code';
+import { phoneAddress } from '../../_phone/home';
 import { learnersLink } from '../../_lms/learners-link';
+import { forLms } from '../../_lms/page-param';
 import { adminPage, adminTitle } from '../_guard/admin-page';
 import { needsSetup, openSetupFirst } from '../_guard/open-setup';
 import { recentActivityFor } from '../_guard/recent-activity';
@@ -45,6 +48,7 @@ export default adminPage('overview', async ({ me, name }) => {
     me.permissions.includes(MANAGE_COURSES) ? loadTakesPackages() : true,
     givesTheLink(me) ? learnersLink() : null,
   ]);
+  const phone = phoneAddress(link);
   return (
     <PackagesStatus takesPackages={takesPackages}>
       <HomeInShell
@@ -54,7 +58,8 @@ export default adminPage('overview', async ({ me, name }) => {
         activity={activity}
         setup={setup}
         learnersLink={link}
-        photo={adminHome}
+        phoneCode={phone && <PhoneCode address={phone} />}
+        photo={adminHome && forLms(adminHome, me.organisationId)}
         canChangePhoto={me.permissions.includes('org.manage')}
       />
     </PackagesStatus>

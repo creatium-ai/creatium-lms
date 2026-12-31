@@ -9,7 +9,7 @@ body {
 header {
   height: var(--controlHeight-lg);
   display: grid;
-  grid-template-columns: 1fr minmax(0, 420px) 1fr;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   padding-left: var(--space-sm);
   border-bottom: 1px solid var(--border-default);
@@ -46,28 +46,6 @@ span {
   padding: 0 var(--space-xs);
   max-width: calc(100% - 112px);
 }
-#find {
-  gap: var(--space-xs);
-  padding: 0 6px 0 10px;
-  border: 1px solid var(--border-default);
-  background: var(--surface-actionSecondary);
-  font-size: 13px;
-}
-#find:hover {
-  border-color: var(--border-input);
-}
-kbd {
-  margin-left: auto;
-  font:
-    500 11px Inter,
-    system-ui,
-    sans-serif;
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  padding: 2px 6px;
-  background: var(--paper-50);
-  white-space: nowrap;
-}
 .end {
   justify-content: flex-end;
   margin-right: calc(100vw - env(titlebar-area-width, calc(100vw - 138px)) + var(--space-xs));
@@ -90,23 +68,26 @@ kbd {
   background: var(--status-error-fg);
   border: 1.5px solid var(--paper-50);
 }
-@media (max-width: 1060px) {
-  header {
-    grid-template-columns: minmax(176px, 1fr) minmax(240px, 38vw) auto;
-    gap: var(--space-xs);
+/* The page can take a few seconds. Only a moving line says the app still works. */
+hr {
+  width: 160px;
+  height: 3px;
+  margin-top: var(--space-xs);
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--surface-action) 0 0) -64px 0 / 64px 100% no-repeat
+    var(--border-default);
+  animation: waiting 1.4s ease-in-out infinite;
+}
+@keyframes waiting {
+  to {
+    background-position-x: 160px;
   }
 }
-@media (max-width: 760px) {
-  header {
-    grid-template-columns: 1fr 32px auto;
-    gap: 4px;
-  }
-  #find {
-    padding: 0;
-  }
-  #find span,
-  kbd {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  hr {
+    background-position-x: 48px;
+    animation: none;
   }
 }
 @media (max-width: 560px) {

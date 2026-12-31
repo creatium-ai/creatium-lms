@@ -1,0 +1,53 @@
+.actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+@media (width >= 700px) {
+  .actions {
+    position: absolute;
+    right: 0;
+    gap: 6px;
+  }
+
+  .actions > :is(details, button, a),
+  .actions > div > :is(button, a) {
+    position: relative;
+    inset: auto;
+  }
+
+  .actions > [data-bar-phone][data-bar-phone] {
+    position: static;
+  }
+
+  /* Keep the menu centered until the controls need more than half the free space. */
+  :not([data-learner-theme='studio']) > header:has(> .actions > details) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+
+    & > div:has(> nav) {
+      display: contents;
+    }
+
+    & > .actions {
+      position: static;
+      justify-self: end;
+      margin-left: 6px;
+    }
+  }
+
+  :global([data-learner-theme='studio']) header:has(> .actions > details) {
+    & > .actions {
+      top: 0;
+    }
+
+    @media (width < 940px) {
+      justify-content: space-between;
+
+      & > .actions {
+        position: relative;
+      }
+    }
+  }
+}

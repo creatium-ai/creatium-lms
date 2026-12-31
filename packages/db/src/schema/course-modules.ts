@@ -167,6 +167,9 @@ export const courseItems = pgTable(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
     ),
+    index('course_items_removed')
+      .on(t.removedAt)
+      .where(sql`${t.removedAt} is not null`),
     check(
       'course_items_removed_leaves',
       sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`,

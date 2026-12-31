@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { oneSpelling } from './one-spelling.js';
-import { OWN_FIELD_LIMITS } from './own-fields.js';
-import { hasVisibleName } from './visible-name.js';
+import { OWN_FIELD_LIMITS, PeopleHash } from './own-fields.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const OWN_VALUE_LIMITS = {
@@ -38,10 +38,7 @@ const Text = z
       .regex(/^[^\p{Cc}]*$/u, 'Control characters are not allowed')
       .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
       .refine(wholeCharacters, NO_HALF_CHARACTER)
-      .refine(
-        (text) => text === '' || hasVisibleName(text),
-        'Use at least one character that can be seen',
-      ),
+      .refine((text) => text === '' || canBeSeen(text), NOT_SEEN),
   )
   .transform((text) => (text === '' ? null : text));
 
@@ -69,3 +66,14 @@ export const OwnValuesSeen = z
 /** A value of a person, by the id of its field. `GET /own-fields` says what each field is. */
 export const OwnValue = z.object({ id: z.guid(), value: z.union([z.string(), z.number()]) });
 export type OwnValue = z.infer<typeof OwnValue>;
+
+const People = z.number().int().min(0);
+/** How many people would lose something if a field, or one of its choices, went. */
+export const OwnFieldUse = z.object({
+  people: People,
+  /** Stands for exactly these people: what a deletion sends back. Null for nobody. */
+  peopleHash: PeopleHash.nullable(),
+  /** Choices that somebody has. */
+  options: z.array(z.object({ id: z.guid(), people: People })),
+});
+export type OwnFieldUse = z.infer<typeof OwnFieldUse>;

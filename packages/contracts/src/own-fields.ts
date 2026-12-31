@@ -106,6 +106,12 @@ export const NewOwnFieldBody = z
   });
 export type NewOwnFieldBody = z.infer<typeof NewOwnFieldBody>;
 
+/**
+ * Stands for exactly the people who would lose something: it is another one as soon as one of them
+ * is, also when they are as many as before.
+ */
+export const PeopleHash = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const OwnFieldChangesBody = z
   .strictObject({
     /** The `revision` that was seen. The change is refused (409) when the field is another by now. */
@@ -114,9 +120,14 @@ export const OwnFieldChangesBody = z
     options: Options.optional(),
     isUnique: z.literal(false).optional(),
     managersSee: z.boolean().optional(),
+    /**
+     * For choices that are left out of `options` and that people have: takes them from those people
+     * too. The answer that refuses it without this says for whom it stands and how many they are.
+     */
+    seenPeopleHash: PeopleHash.optional(),
   })
   .refine(
-    ({ revision: _revision, ...changes }) =>
+    ({ revision: _revision, seenPeopleHash: _people, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
     'Nothing to change',
   );
@@ -142,6 +153,8 @@ export const OwnFieldSeen = z.strictObject({
     .string()
     .regex(/^\d{1,9}$/, 'A whole number')
     .transform(Number),
+  /** The `peopleHash` of `GET /own-fields/:id/use`. Left out when nobody has a value in it. */
+  seenPeopleHash: PeopleHash.optional(),
 });
 
 export const OwnField = z.object({
@@ -165,6 +178,12 @@ export const OwnFieldList = z.object({
 });
 export type OwnFieldList = z.infer<typeof OwnFieldList>;
 
+/**
+ * How the file of the lines that were left out names its first two columns. No field of a company
+ * can have such a name, so the import never reads them.
+ */
+export const LEFT_OUT_COLUMNS = ['left out line', 'left out reason'] as const;
+
 // What the LMS keeps about a person by itself, and what a file of people calls it. A second place
 // for one of these would soon say something else than the first.
 const RESERVED: Readonly<Record<OwnFieldAbout, ReadonlySet<string>>> = {
@@ -174,6 +193,7 @@ const RESERVED: Readonly<Record<OwnFieldAbout, ReadonlySet<string>>> = {
     ...['status', 'role', 'roles', 'manager', 'managers'],
     ...['team', 'teams', 'division', 'divisions', 'group', 'groups'],
     ...['job title', 'job titles', 'job role', 'job roles'],
+    ...LEFT_OUT_COLUMNS,
   ]),
 };
 

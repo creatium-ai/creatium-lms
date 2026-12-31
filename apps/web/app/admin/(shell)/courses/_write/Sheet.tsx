@@ -4,8 +4,10 @@ import type { Editor } from '@tiptap/core';
 import { EditorContent } from '@tiptap/react';
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import type { JSX, KeyboardEvent, Ref, ReactNode } from 'react';
+import { ChapterTitle } from './Chapters';
 import { AddMenu } from './AddMenu';
 import { StartFrom } from './StartFrom';
+import { WholeBook } from './WholeBook';
 import type { AddMenuState } from './useAddMenu';
 import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
@@ -33,11 +35,13 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
   return (
     <S.Title
       ref={inputRef}
-      autoFocus={writing.title === ''}
+      autoFocus={!writing.book.current && writing.title === ''}
       aria-label={C.title}
       placeholder={C.title}
       rows={1}
       maxLength={MAX_TITLE_LENGTH}
+      // The course is saved with the name it has now, so one typed after "Done" would be lost.
+      readOnly={writing.isClosing}
       value={writing.title}
       onKeyDown={toWords}
       onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
@@ -62,6 +66,8 @@ export function Sheet({ editor, writing, menu, heading, zoom }: SheetProps): JSX
       }
     >
       {heading}
+      <WholeBook book={writing.book} />
+      <ChapterTitle book={writing.book} />
       <Words data-lesson-words onKeyDownCapture={onTyping}>
         <EditorContent data-lesson-body editor={editor} />
         <StartFrom editor={editor} writing={writing} menuOpen={menu.way !== null} />

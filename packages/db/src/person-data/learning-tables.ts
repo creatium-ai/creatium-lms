@@ -30,6 +30,18 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.courseCertificates,
+    time: schema.courseCertificates.completedAt,
+    file: 'learning',
+    as: 'certificates',
+    why: 'the certificates they earned',
+    gives: columns(
+      `id completed_on expires_on company course recipient issued_at withdrawn_at shared`,
+    ),
+    leaves: columns('organisation_id enrolment_id completed_at'),
+    whose: ofEnrolment,
+  },
+  {
     table: schema.surveyAsked,
     time: null,
     file: 'learning',

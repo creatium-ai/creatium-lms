@@ -20,6 +20,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
+import { actingAs, type ActingAssistant } from './assistant-grant.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
 import { applyDirectoryGroups } from './directory-groups.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
@@ -27,6 +28,7 @@ import { adminMfaRequired } from './settings.js';
 import { keepSignIn, pastTime } from './signed-in-at.js';
 import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
+import { turnedAway } from './turned-away.js';
 
 /** The person behind a request, with what they may do across their organisation. */
 export interface Principal {
@@ -51,6 +53,8 @@ export interface Principal {
   rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
   toolsOff?: readonly McpToolGroup[];
+  /** Set when an AI assistant is calling for the person. Never answered. */
+  assistant?: ActingAssistant;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -99,32 +103,6 @@ async function findOrLink(
     throw failure;
   }
   return linked;
-}
-
-const NO_ACCOUNT = 'No account matches this sign-in. Ask an administrator to add you.';
-
-// The caller hears little; the log line says which of the reasons it was, by subject, never email.
-function turnedAway(claims: TokenClaims): ApiError {
-  const why = (reason: string): ErrorOptions => ({
-    cause: new Error(`no account for subject ${claims.subject}: ${reason}`),
-  });
-  if (!claims.email) {
-    return new ApiError('not_registered', NO_ACCOUNT, undefined, why('the token has no email'));
-  }
-  if (!claims.emailVerified) {
-    return new ApiError(
-      'email_not_verified',
-      'Your email address is not verified yet. Verify it, then sign in again.',
-      undefined,
-      why('the email in the token is not verified'),
-    );
-  }
-  return new ApiError(
-    'not_registered',
-    NO_ACCOUNT,
-    undefined,
-    why('nobody this sign-in may open an LMS as, and no single person waiting with the email'),
-  );
 }
 
 async function principalFor(
@@ -228,7 +206,7 @@ export async function loadAssistantPrincipal(
       throw denied();
     }
     // Added to the same object, which is what the sign-in is remembered by.
-    return Object.assign(principal, { toolsOff: settings.groupsOff });
+    return Object.assign(principal, actingAs(client, settings, claims.assistantWrites));
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

@@ -48,11 +48,12 @@ const config = {
   },
   nsis: {
     artifactName: 'Your-LMS-Test-Setup-${version}-${arch}.${ext}',
-    oneClick: false,
+    // No choices and no last page: it installs for this person and opens the app.
+    oneClick: true,
     perMachine: false,
     allowElevation: false,
     packElevateHelper: false,
-    runAfterFinish: false,
+    runAfterFinish: true,
     include: 'packaging/uninstall.nsh',
   },
   portable: { artifactName: 'Your-LMS-Test-Portable-${version}-${arch}.${ext}' },

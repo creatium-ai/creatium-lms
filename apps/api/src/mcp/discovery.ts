@@ -6,7 +6,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import type { Express } from 'express';
-import { ASSISTANT_SCOPE } from '../auth/assistant-grant.js';
+import { assistantScopes } from '../auth/assistant-grant.js';
 import type { Principal } from '../auth/principal.js';
 import { signInOf } from '../auth/signed-in-at.js';
 import type { Api } from '../http/route.js';
@@ -48,23 +48,26 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
       const providers = settings.enabled ? McpProvider.options.filter((key) => settings[key]) : [];
       const enabled = providers.length > 0;
       const asked = { ...principal, toolsOff: settings.groupsOff };
-      const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool)) : [];
+      const mayWrite = access.writes && settings.write;
+      const offered = enabled ? api.tools.filter((tool) => isOffered(asked, tool, mayWrite)) : [];
       const groups = groupsWith(offered.map(({ mcp }) => mcp.name));
       return { enabled, url: enabled ? access.resource : null, providers, groups };
     },
   });
 }
 
-export function mountDiscovery(app: Express, { name, resource, issuer }: AssistantAccess): string {
+export function mountDiscovery(app: Express, access: AssistantAccess): string {
+  const { name, resource, issuer } = access;
+  const scopes = assistantScopes(access.writes);
   app.get(PATH, (_req, res) => {
     res.set('Cache-Control', 'no-store').json({
       resource,
       resource_name: name,
       authorization_servers: [issuer],
-      scopes_supported: [ASSISTANT_SCOPE],
+      scopes_supported: scopes,
       bearer_methods_supported: ['header'],
     });
   });
   const metadata = new URL(PATH, resource).href;
-  return `Bearer resource_metadata="${metadata}", scope="${ASSISTANT_SCOPE}"`;
+  return `Bearer resource_metadata="${metadata}", scope="${scopes.join(' ')}"`;
 }

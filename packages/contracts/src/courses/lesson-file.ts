@@ -14,7 +14,7 @@ export type LessonFileType = z.infer<typeof LessonFileType>;
 export const DEFAULT_LESSON_FILE_MB = 100;
 
 /** The file itself is the raw body. Its name is only shown: what it is, is told from the bytes. */
-export const UploadLessonFileQuery = z.object({ fileName: FileName });
+export const UploadLessonFileQuery = z.object({ fileName: FileName, key: z.uuid().optional() });
 export type UploadLessonFileQuery = z.infer<typeof UploadLessonFileQuery>;
 
 /** Name it in the `content` of an item within a day, or it is removed. */

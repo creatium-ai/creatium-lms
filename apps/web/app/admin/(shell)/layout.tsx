@@ -54,9 +54,10 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
       <AdminShell
         data={data}
         logo={logo}
+        icon={icon}
+        background={background}
         brand={entryBrand()}
         look={look}
-        background={background}
         connect={connect}
       >
         {twoStep === 'notice' ? (

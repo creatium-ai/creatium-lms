@@ -60,6 +60,7 @@ export const AUDIT_ACTIONS = [
   'course.scorm_package_added',
   'course.cmi5_package_added',
   'course.modules_changed',
+  'course.item_restored',
   'course.exported',
   'course.learners_exported',
   'course.category_renamed',
@@ -93,6 +94,7 @@ export const AUDIT_ACTIONS = [
   'unit.created',
   'job_role.created',
   'job_role.renamed',
+  'job_role.deleted',
   'job_role.targets_updated',
   'person.job_title_changed',
   'own_field.created',
@@ -140,10 +142,15 @@ export const AUDIT_ACTIONS = [
   'ai_provider.removed',
   'ai_provider.chosen',
   'ai_provider.new_course_pictures_set',
+  'creatium.key_saved',
+  'creatium.key_removed',
+  'creatium.course_asked',
   'mail_settings.saved',
   'mail_settings.removed',
   'course_emails.changed',
   'reminders.changed',
+  'notification.created',
+  'notification.deleted',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

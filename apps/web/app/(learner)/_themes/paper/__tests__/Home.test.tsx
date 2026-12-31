@@ -57,6 +57,16 @@ const homeOf = (over: Partial<LearnerHome> = {}): LearnerHome => ({
   ...over,
 });
 const show = (over?: Partial<LearnerHome>) => renderInTheme(<Home home={homeOf(over)} />);
+it('shows one course, and the others only behind its arrow', () => {
+  show({ hasMore: true });
+  expect(screen.getByRole('region', { name: 'Active course' })).toBeTruthy();
+  expect(screen.queryByText('Your other courses')).toBeNull();
+  expect(screen.queryByText('First aid')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'See all' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Change course' }));
+  expect(screen.getByRole('link', { name: /First aid/ })).toBeTruthy();
+});
+
 const course = () => within(screen.getByRole('region', { name: 'Active course' }));
 const opener = () => screen.getByRole('button', { name: 'Change course' });
 const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
@@ -79,7 +89,7 @@ describe('the active course', () => {
 
   it('changes to another course from the arrow, which Escape closes again', () => {
     show();
-    expect(screen.queryByRole('link', { name: /First aid/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^First aid Not started/ })).toBeNull();
     fireEvent.click(opener());
     expect(hrefOf('First aid Not started')).toBe('/learner?course=b');
     const now = screen.getByRole('link', { name: 'Fire safety 40% done' });

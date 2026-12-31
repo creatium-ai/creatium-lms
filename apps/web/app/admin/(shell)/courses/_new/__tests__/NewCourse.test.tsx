@@ -18,6 +18,8 @@ import {
   sendPictureAction,
 } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
+import { addCourse } from '../../_actions/add-course';
+import { createCourse } from '../../../../../_api/courses';
 import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
@@ -39,6 +41,7 @@ const moved = new Set<() => void>();
 vi.mock('../../_library/pick/actions', () => ({
   findItemsAction: () => Promise.resolve({ kind: 'found', items: [], next: null }),
 }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   useSearchParams: () =>
@@ -67,6 +70,7 @@ vi.mock('../../../../_ui/double-tap', () => ({
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 vi.mock('../../_package/look', () => ({ lookAt: vi.fn() }));
 vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
+vi.mock('../../../../../_api/courses', () => ({ createCourse: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   addCourseAction: vi.fn(),
   changeCourseAction: vi.fn(),
@@ -98,6 +102,12 @@ const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`
 const fill = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+/** A dialog that closes after a save is gone a moment before the page behind it can be found. */
+const backOnThePage = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(title()).toBeTruthy();
+  });
 
 const go = { push: window.history.pushState, replace: window.history.replaceState };
 
@@ -275,7 +285,11 @@ describe('the three steps of a new course', () => {
         vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
       }
       const place = { kind: 'module', id: moduleId(101) };
-      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ courseId: ID, place });
+      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+        courseId: ID,
+        place,
+        revision: 1,
+      });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
       await press(NEW_COPY.toPreview);
@@ -293,7 +307,7 @@ describe('the three steps of a new course', () => {
     vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
     await toContent();
     await choosePackage();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await backOnThePage();
     await openDialog(/^SCORM or cmi5/);
     expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
   });
@@ -302,7 +316,7 @@ describe('the three steps of a new course', () => {
     vi.mocked(addCourseAction).mockResolvedValue({ kind: 'forbidden' });
     await toContent();
     await choosePackage();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await backOnThePage();
     expect((await screen.findByRole('alert')).textContent).toMatch(/no longer add courses/);
     expect(sendPackage).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
@@ -355,9 +369,11 @@ describe('a new course with nothing in it', () => {
     await press(FIRST_COPY.write);
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe(FIRST_COPY.title);
-    expect(document.activeElement).toBe(button(/^Video/));
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe(FIRST_COPY.title);
+      expect(document.activeElement).toBe(button(/^Video/));
+    });
   }, 60_000);
 
   it('starts with a page that is written at once, and saves it with the course', async () => {
@@ -369,8 +385,23 @@ describe('a new course with nothing in it', () => {
     const name = await screen.findByRole('textbox', { name: WRITE_COPY.title });
     await userEvent.type(name, 'Before the call');
     await press(WRITE_COPY.done);
-    await waitFor(() => expect(dialog()).toBeNull());
-    expect(title()).toBe('Price talk');
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+      expect(title()).toBe('Price talk');
+    });
+    // "Done" made the draft, with the page in it.
+    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(saved()).toHaveLength(1);
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: PAGE_ID, revision: 1, doc: { type: 'doc', content: [] } },
+    });
+    await press(EDITOR_COPY.itemActions('Before the call'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: EDITOR_COPY.change }));
+    const again = within(await screen.findByRole('dialog', writer));
+    expect(await again.findByText('Saved')).toBeTruthy();
+    await press(WRITE_COPY.done);
+    await backOnThePage();
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };
@@ -513,7 +544,18 @@ describe('saving a new course', () => {
     expect(screen.getByText('Draft', { exact: true })).toBeTruthy();
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
-    expect(screen.getByText('Published', { exact: true })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The details were saved, but the lessons were not.',
+    );
+    const published = screen.getByText('Published', { exact: true });
+    expect(
+      within(screen.getByRole('alert')).getByRole('heading', { name: 'Published', level: 2 }),
+    ).toBe(published);
+    expect(
+      within(screen.getByRole('group', { name: 'Course details' })).queryByText('Status', {
+        exact: true,
+      }),
+    ).toBeNull();
     expect(screen.queryByText('Draft', { exact: true })).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /^Publish/ })).toBeNull();
@@ -521,6 +563,81 @@ describe('saving a new course', () => {
     await press('Save live changes');
     expect(publishCourseAction).not.toHaveBeenCalled();
     expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the current draft title and retries against it only after another save', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'forbidden' });
+    const now = seenFormOf(
+      aCourse({
+        id: ID,
+        title: 'Colleague title',
+        description: 'Their notes',
+        published: false,
+        content: null,
+      }),
+    );
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    fill('Course name', 'Price talk');
+    fill('Description', 'Original notes');
+    await press(NEW_COPY.toContent);
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    await press(NEW_COPY.editDetails);
+    fill('Course name', 'My title');
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toContain('Colleague title');
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+    await press(/^Save/);
+    const calls = vi.mocked(changeCourseAction).mock.calls;
+    expect(calls[0]?.[1]).toMatchObject({
+      values: { title: 'My title', description: 'Their notes' },
+      opened: { values: { title: 'Colleague title' } },
+    });
+    expect(calls[0]?.[1]).toMatchObject({ opened: { values: { description: 'Their notes' } } });
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so before the details of the draft that is there go live, too', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'forbidden' });
+    const now = seenFormOf(
+      aCourse({ id: ID, title: 'Price talk', published: false, content: null }),
+    );
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    await press(NEW_COPY.editDetails);
+    fill('Course name', 'New title');
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(saveModulesAction).toHaveBeenCalledTimes(1);
+    await press(/^Save/);
+    const sent = vi.mocked(changeCourseAction).mock.calls.map(([, input]) => input);
+    expect(sent).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
+    for (const input of sent) {
+      expect(input).toMatchObject({
+        values: { title: 'New title', coverPhoto: '' },
+        shownCategory: '',
+        opened: { values: { title: 'Price talk' } },
+      });
+    }
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
@@ -670,6 +787,20 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 
+  it('says which videos went with a draft that a try sent again finds deleted', async () => {
+    const items = [anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const sent = { key: ID, tries: [values] };
+    const edit = editOf(theModules({ courseId: ID, modules }));
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID, sent });
+    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
+  });
+
   it('starts a new try when the course of the lost one was deleted since', async () => {
     vi.mocked(addCourseAction)
       .mockResolvedValueOnce({ kind: 'unreachable' })
@@ -714,19 +845,44 @@ describe('saving a new course', () => {
     expect(addCourseAction).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the recovered publication before saving the changed details', async () => {
+  it('stops calling a restored course a draft when the save reveals its publication', async () => {
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const sent = { key: crypto.randomUUID(), tries: [values] };
+    keepCourse(ADMIN, { step: 'preview', values, edit: NEW_EDIT, courseId: ID, sent });
     const theirs = aCourse({ id: ID, title: 'Their title', content: null, published: true });
     vi.mocked(addCourseAction).mockResolvedValue({
       kind: 'changed_meanwhile',
       now: seenFormOf(theirs),
     });
-    await toContent();
-    await press(STEP_NAME.preview);
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(await screen.findByText(NEW_COPY.halfSaved)).toBeTruthy();
     await press(/^Save/);
 
     expect(screen.getByRole('alert').textContent).toContain(NEW_COPY.publishedSinceAdded);
+    const published = screen.getByText('Published', { exact: true });
+    expect(
+      within(screen.getByRole('alert')).getByRole('heading', { name: 'Published', level: 2 }),
+    ).toBe(published);
+    expect(screen.queryByText(NEW_COPY.halfSaved)).toBeNull();
+    expect(screen.getByText(NEW_COPY.restored)).toBeTruthy();
+    expect(screen.getByRole('link', { name: NEW_COPY.viewCourses }).getAttribute('href')).toBe(
+      '/admin/courses',
+    );
+    expect(button(NEW_COPY.startAgain)).toHaveProperty('disabled', false);
     expect(changeCourseAction).not.toHaveBeenCalled();
+
+    let finish: () => void = () => undefined;
+    vi.mocked(changeCourseAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ kind: 'saved', id: ID });
+      }),
+    );
     await press(NEW_COPY.saveLive);
+    const details = screen.getByRole('group', { name: 'Course details' });
+    expect(within(details).getByText('Published', { exact: true })).toBe(
+      screen.getByText('Published', { exact: true }),
+    );
+    await act(async () => finish());
     expect(changeCourseAction).toHaveBeenCalledOnce();
   });
 
@@ -944,6 +1100,37 @@ describe('a new course that was left unfinished', () => {
     },
   );
 
+  it('keeps the original details across a reload after a lost creation response', async () => {
+    const now = seenFormOf(
+      aCourse({ id: ID, title: 'Price talk', published: false, content: null }),
+    );
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    await press(NEW_COPY.editDetails);
+    fill('Course name', 'Revised');
+    leaveAndReturn();
+    await press(NEW_COPY.toContent);
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Revised' }),
+      expect.any(String),
+      [expect.objectContaining({ title: 'Price talk' })],
+    );
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(vi.mocked(changeCourseAction).mock.calls[0]?.[1]).toMatchObject({
+      values: { title: 'Revised', coverPhoto: '' },
+      opened: { values: { title: 'Price talk' } },
+      shownCategory: '',
+    });
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+  });
+
   it('starts a fresh draft after a restored course was published elsewhere', async () => {
     await toContent();
     await addPage();
@@ -1135,7 +1322,11 @@ describe('the cover picture of a new course', () => {
     const { container } = start();
     await upload(container);
     await saveDraft();
-    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      { ...PICTURE, coverVersion: null },
+      false,
+    );
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
@@ -1161,6 +1352,76 @@ describe('the cover picture of a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
+  it('waits for one more press when someone published the draft since its picture failed', async () => {
+    const live = aCourse({
+      id: ID,
+      title: 'Price talk',
+      description: null,
+      published: true,
+      content: null,
+    });
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: live });
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockImplementation(addCourse);
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'published_meanwhile' })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await press(NEW_COPY.toContent);
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(NEW_COPY.draft.full);
+    expect(await screen.findByText(/saved as a draft, but not its picture/)).toBeTruthy();
+
+    await press(NEW_COPY.draft.full);
+    const { textContent } = screen.getByRole('alert');
+    expect(textContent).toMatch(/published this course in the meantime/);
+    expect(textContent).toContain('The details and lessons were saved, but the picture was not.');
+    expect(textContent).not.toMatch(/what you changed is not saved yet/);
+    expect(router.push).not.toHaveBeenCalled();
+
+    await press(NEW_COPY.saveLive);
+    const sent = vi.mocked(sendPictureAction).mock.calls.map(([, , wasPublished]) => wasPublished);
+    expect(sent).toEqual([false, false, true]);
+    expect(saveModulesAction).toHaveBeenCalledOnce();
+    expect(addCourseAction).toHaveBeenCalledTimes(3);
+    expect(createCourse).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ key: vi.mocked(addCourseAction).mock.calls[0]?.[1] }),
+    );
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('does not carry live confirmation to a new draft if the recovered course was deleted', async () => {
+    const replacement = crypto.randomUUID();
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'saved', id: ID })
+      .mockResolvedValueOnce({ kind: 'gone' })
+      .mockResolvedValueOnce({ kind: 'saved', id: replacement });
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'published_meanwhile' })
+      .mockResolvedValueOnce({ kind: 'saved', id: replacement });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    await press(NEW_COPY.saveLive);
+    await press(NEW_COPY.draft.full);
+
+    const [first, retry, next] = vi.mocked(addCourseAction).mock.calls;
+    expect(retry?.[1]).toBe(first?.[1]);
+    expect(retry?.[4]).toBe(true);
+    expect(next?.[1]).not.toBe(first?.[1]);
+    expect(next?.[4]).toBe(false);
+    expect(sendPictureAction).toHaveBeenLastCalledWith(
+      replacement,
+      { ...PICTURE, coverVersion: null },
+      false,
+    );
+  });
+
   it('asks to review a different stored cover before replacing it with the chosen upload', async () => {
     const coverVersion = crypto.randomUUID();
     const theirs = aCourse({
@@ -1180,12 +1441,51 @@ describe('the cover picture of a new course', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Cover picture is now an uploaded picture',
     );
-    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      { ...PICTURE, coverVersion: null },
+      false,
+    );
     expect(router.push).not.toHaveBeenCalled();
 
     await press(NEW_COPY.draft.full);
-    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion });
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, { ...PICTURE, coverVersion }, false);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('keeps the saved lesson order when another cover conflict adopts the saved description', async () => {
+    const base = seenFormOf(
+      aCourse({ id: ID, title: 'Price talk', description: '', published: false, content: null }),
+    );
+    const first = {
+      ...base,
+      initial: { ...base.initial, inOrder: false, url: 'https://learn.example.org/previous' },
+    };
+    const coverVersion = crypto.randomUUID();
+    const latest = {
+      ...base,
+      course: { ...base.course, coverVersion },
+      initial: { ...base.initial, description: 'Colleague notes', inOrder: true },
+    };
+    vi.mocked(sendPictureAction)
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now: first })
+      .mockResolvedValueOnce({ kind: 'changed_meanwhile', now: latest })
+      .mockResolvedValueOnce({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    await press(NEW_COPY.draft.full);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Cover picture is now an uploaded picture',
+    );
+    await press(NEW_COPY.draft.full);
+    expect(changeCourseAction).toHaveBeenLastCalledWith(
+      ID,
+      expect.objectContaining({
+        values: expect.objectContaining({ description: 'Colleague notes', inOrder: true }),
+        opened: expect.objectContaining({ values: latest.initial }),
+      }),
+    );
   });
 
   const chooseLarge = (container: HTMLElement) => {
@@ -1214,7 +1514,11 @@ describe('the cover picture of a new course', () => {
     await finish(PICTURE);
     expect(isBusy()).toBe(false);
     await press(NEW_COPY.draft.full);
-    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      { ...PICTURE, coverVersion: null },
+      false,
+    );
   });
 
   it('is said to be unreadable at the last step too', async () => {

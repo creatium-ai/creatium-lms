@@ -152,6 +152,26 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.pushDevices,
+    time: schema.pushDevices.createdAt,
+    file: 'person',
+    as: 'devices',
+    why: 'where they asked for phone alerts',
+    gives: columns('platform created_at'),
+    leaves: columns('id organisation_id user_id token key_hash time_zone seen_at'),
+    whose: own,
+  },
+  {
+    table: schema.notificationReceipts,
+    time: schema.notificationReceipts.sentAt,
+    file: 'person',
+    as: 'notifications',
+    why: 'when they received and opened notifications',
+    gives: columns('sent_at opened_at'),
+    leaves: [...PLACE, 'notification_id', 'pushed_at'],
+    whose: own,
+  },
+  {
     table: schema.mailQueue,
     time: schema.mailQueue.createdAt,
     file: 'person',
@@ -160,7 +180,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     gives: columns('kind state created_at ended_at'),
     leaves: columns(
       `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
-       failure`,
+       last_delivery failure`,
     ),
     reads: { course: courseTitle(sql`course_id`) },
     whose: own,

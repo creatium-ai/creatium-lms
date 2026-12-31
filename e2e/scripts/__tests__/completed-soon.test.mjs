@@ -48,7 +48,7 @@ function pageOn({ at, now }, { answers, shownAt }) {
       }
       throw new Error('no such answer');
     },
-    getByText: () => ({
+    completed: {
       async waitFor({ timeout }) {
         const last = now() + timeout / TO_SECONDS;
         await at(Math.min(shownAt, last));
@@ -56,13 +56,14 @@ function pageOn({ at, now }, { answers, shownAt }) {
           throw new Error('not shown in time');
         }
       },
-    }),
+    },
   };
 }
 
 async function measured({ answers = [[0, answerTo('completed')]], shownAt, click }) {
   const clock = fakeClock();
-  const seconds = secondsUntilCompleted(pageOn(clock, { answers, shownAt }), () => click(clock));
+  const page = pageOn(clock, { answers, shownAt });
+  const seconds = secondsUntilCompleted(page, page.completed, () => click(clock));
   const outcome = seconds.then(
     (value) => ({ value }),
     (error) => ({ error: error.message }),

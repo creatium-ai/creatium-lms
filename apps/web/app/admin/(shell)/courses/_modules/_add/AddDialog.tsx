@@ -6,6 +6,7 @@ import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
+import { ADD_COPY } from './add-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
 import { useAdding } from './useAdding';
@@ -38,6 +39,8 @@ export interface AddDialogProps {
   /** The step it opens at, where the page asked already what is added. */
   start?: Choice;
   onSave: (item: DraftItem, module: DraftModule) => void;
+  /** What was uploaded here got a name. */
+  onRename: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
@@ -96,7 +99,7 @@ function Step(props: BodyProps): JSX.Element | null {
     <S.WithPreview>
       <LessonFields
         {...{ form, into }}
-        upload={<UploadStep {...uploading} video={video} />}
+        upload={<UploadStep {...props} {...uploading} />}
         isSending={video.state.stage.kind !== 'choosing'}
       />
       {form.isUpload ? null : <LessonPreview kind={form.kind} title={nameOfNew(form.values)} />}
@@ -130,13 +133,30 @@ function Body(props: BodyProps): JSX.Element {
 const labelOf = ({ draft, module }: AddDialogProps): string =>
   C.moduleLabel(placeOf(draft, module), module.title);
 
+function footer(adding: ReturnType<typeof useAdding>, into: string): JSX.Element | undefined {
+  const { closing, steps, upload } = adding;
+  if (!closing.isIdle) {
+    return undefined;
+  }
+  const closeLabel = upload.refused?.requiresReview ? ADD_COPY.reviewCourse : undefined;
+  return (
+    <Actions
+      {...adding}
+      choice={steps.choice}
+      into={into}
+      onClose={closing.close}
+      closeLabel={closeLabel}
+    />
+  );
+}
+
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
   const { formId, closing, direct, steps } = adding;
   const { choice } = steps;
-  const canGoBack = choice !== null && adding.isChoosing;
-  const hasFoot = closing.isIdle;
+  const requiresReview = adding.upload.refused?.requiresReview === true;
+  const canGoBack = choice !== null && adding.isChoosing && !requiresReview;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
   const goBack = direct.review ? direct.back : adding.toStart;
   return (
@@ -144,7 +164,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
       <AddPanel
         open
         dividers
-        size="lg"
+        size={requiresReview ? 'md' : 'lg'}
         busy={closing.isSaving || direct.library.busy}
         title={<Title steps={steps} />}
         headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
@@ -155,11 +175,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         }}
         initialFocus={steps.first}
         returnFocus={props.returnFocus}
-        actions={
-          hasFoot ? (
-            <Actions {...adding} choice={choice} into={into} onClose={closing.close} />
-          ) : undefined
-        }
+        actions={footer(adding, into)}
       >
         <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
           <Body {...props} {...adding} />

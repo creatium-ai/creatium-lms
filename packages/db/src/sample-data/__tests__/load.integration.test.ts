@@ -69,6 +69,41 @@ async function snapshot(): Promise<string> {
 }
 
 describe('loading', () => {
+  it('accounts for every table without an organization column', async () => {
+    await loadSampleData(t.db, FIFTY);
+    const owned = new Set(await organisationTables());
+    const { rows } = await t.db.execute<{ table_name: string }>(sql`
+      select table_name from information_schema.tables
+      where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`);
+    const stored: Record<string, number> = {};
+    for (const { table_name: table } of rows) {
+      if (!owned.has(table)) {
+        const { rows: counts } = await t.db.execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)}`,
+        );
+        stored[table] = counts[0].n;
+      }
+    }
+    expect(stored).toEqual({
+      // Loading sample data does not start a background worker.
+      background_jobs: 0,
+      cmi5_launches: 0,
+      cmi5_package_files: 0,
+      company_sign_up_wrong_codes: 0,
+      google_accounts: 0,
+      lti_assertions: 0,
+      lti_platform_keys: 0,
+      mail_queue_look: 0,
+      mail_queue_turn: 0,
+      mail_settings: 0,
+      mail_test_attempts: 0,
+      organisations: 1,
+      scorm_launches: 0,
+      scorm_package_files: 0,
+      xapi_documents: 0,
+    });
+  });
+
   it('writes the organisation under its fixed id, dated before everything in it', async () => {
     await loadSampleData(t.db, FIFTY);
 
@@ -150,6 +185,8 @@ describe('loading', () => {
       connector_sign_ins: 0,
       // None: a key belongs to one company.
       ai_provider_keys: 0,
+      creatium_keys: 0,
+      creatium_courses: 0,
       // None: a package is files in the store, and the sample writes only to the database.
       scorm_packages: 0,
       package_leftovers: 0,
@@ -196,6 +233,9 @@ describe('loading', () => {
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
+      // None: a course gives a certificate once its author says so.
+      course_certificate_settings: 0,
+      course_certificates: 0,
       survey_asked: 0,
       survey_answers: 0,
       course_picture_settings: 0,
@@ -222,6 +262,9 @@ describe('loading', () => {
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,
+      notifications: 0,
+      notification_receipts: 0,
+      push_devices: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

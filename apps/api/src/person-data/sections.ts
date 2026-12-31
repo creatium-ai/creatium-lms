@@ -59,6 +59,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['removed_at', 'Removed'],
     ],
   },
+  certificates: {
+    title: 'Certificates',
+    columns: [
+      COURSE,
+      ['recipient', 'Name on it'],
+      ['completed_on', 'Completed'],
+      ['expires_on', 'Valid until'],
+      ['withdrawn_at', 'Withdrawn'],
+    ],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
@@ -132,6 +142,20 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   consent_history: {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
+  },
+  devices: {
+    title: 'Phones for alerts',
+    columns: [
+      ['platform', 'Platform'],
+      ['created_at', 'Registered'],
+    ],
+  },
+  notifications: {
+    title: 'Notifications',
+    columns: [
+      ['sent_at', 'Delivered'],
+      ['opened_at', 'Opened'],
+    ],
   },
   emails: {
     title: 'Emails the LMS sends by itself',

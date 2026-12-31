@@ -153,7 +153,8 @@ export function useFrameState(
       return;
     }
     if (message.event === 'saved' || message.event === 'finished') {
-      again.within(message.event === 'finished' ? 0 : SAVED_READ_WITHIN_MS);
+      const isDone = message.event === 'finished' || message.completed === true;
+      again.within(isDone ? 0 : SAVED_READ_WITHIN_MS);
     }
   };
   useMessages(frame, reports, hear);

@@ -54,8 +54,8 @@ export const refuse = (
   status: number,
   code: string,
   requestId: string | null = null,
-  paths?: readonly string[],
-): Response => answer(status, { error: { code, requestId, ...(paths ? { paths } : {}) } });
+  named: Pick<ApiFailure, 'paths' | 'line' | 'column'> = {},
+): Response => answer(status, { error: { code, requestId, ...named } });
 
 /**
  * A failure of the server's own is always a 500 here, never a 502, 503 or 504: a host may put its
@@ -104,11 +104,16 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths, limit, refused } = result.failure;
+      const { code, requestId, paths, line, column, limit, refused } = result.failure;
       if (limit !== undefined) {
         return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
       }
-      return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
+      return refuse(
+        statusOf(result.failure),
+        code,
+        requestId,
+        options.paths ? { paths, line, column } : {},
+      );
     } catch (error) {
       logCrash(error);
       return refuse(SERVER_ERROR, 'unexpected');
@@ -132,7 +137,7 @@ type Reading<T, P> = (params: P) => Promise<ApiResult<T>>;
 function fileRoute<T, P>(
   read: Reading<T, P>,
   toFile: (data: T) => { type: string; body: BodyInit },
-  { anySite = false }: PictureOptions = {},
+  { anySite = false, name }: PictureOptions & { name?: string } = {},
 ) {
   return async function handler(
     request: Request,
@@ -153,6 +158,7 @@ function fileRoute<T, P>(
           ...(anySite ? ANY_SITE : {}),
           'cache-control': FILE_CACHE,
           'content-type': type,
+          ...(name ? { 'content-disposition': `attachment; filename=${name}` } : {}),
         },
       });
     } catch (error) {
@@ -200,9 +206,9 @@ export const learnerPicture = <P = object>(
 export const learnerCaptions = <P = object>(read: Reading<Captions, P>) =>
   fileRoute(read, ({ vtt }) => ({ type: 'text/vtt; charset=utf-8', body: vtt }));
 
-/** Declares a learner route that answers a ZIP to save. */
-export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
-  const get = fileRoute(read, (body) => ({ type: 'application/zip', body }));
+/** Declares a learner route that answers a file to save, as `type`. */
+function savedFile<P>(read: Reading<ArrayBuffer, P>, type: string, name?: string) {
+  const get = fileRoute(read, (body) => ({ type, body }), { name });
   return async (request: Request, context: { params: Promise<P> }) => {
     // Next sends HEAD to GET too. Asking for the file would put it in the audit log.
     if (request.method === 'HEAD') {
@@ -211,6 +217,12 @@ export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
     return get(request, context);
   };
 }
+
+export const learnerZip = <P = object>(read: Reading<ArrayBuffer, P>) =>
+  savedFile(read, 'application/zip');
+
+export const learnerPdf = <P = object>(read: Reading<ArrayBuffer, P>) =>
+  savedFile(read, 'application/pdf', 'certificate.pdf');
 
 const SEE_OTHER = 303;
 

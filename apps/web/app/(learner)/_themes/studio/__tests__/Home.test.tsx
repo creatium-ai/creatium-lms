@@ -66,7 +66,7 @@ describe('the courses, while there are no skills', () => {
     const closed = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
     show({ courses: [{ ...courses[2]!, closed }] });
     expect(screen.getByRole('listitem').textContent).toBe(
-      'LaddersYour access ended on 14 Jan 2026100%Open',
+      'LaddersYour access ended on Jan 14, 2026100%Open',
     );
     expect(screen.getByRole('link', { name: 'Open Ladders' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Upskill in Ladders' })).toBeNull();

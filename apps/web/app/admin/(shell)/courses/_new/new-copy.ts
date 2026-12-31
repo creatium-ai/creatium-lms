@@ -71,6 +71,12 @@ type NotSaved = Extract<SaveProblem, { kind: 'refused' }>;
 const isLost = ({ problem }: NotSaved): boolean =>
   problem.kind === 'unreachable' || problem.kind === 'failed';
 
+const publishedDuring = {
+  details: 'Your changes to the course details were not saved.',
+  lessons: 'The details were saved, but the lessons were not.',
+  picture: 'The details and lessons were saved, but the picture was not.',
+} as const;
+
 /** What to do about the one lesson that is in the way. */
 const LESSON_IN_THE_WAY = {
   not_in_library: (title: string | null) =>
@@ -84,7 +90,7 @@ const LESSON_IN_THE_WAY = {
 } as const;
 
 /** Why what is in the course was not saved, when the course itself is there already. */
-function contentFailed(failed: NotSaved): string {
+function contentFailed(failed: NotSaved & { part: keyof typeof publishedDuring }): string {
   const { problem } = failed;
   if ('title' in problem) {
     return `The course is saved as a draft, but not what is in it. ${LESSON_IN_THE_WAY[problem.kind](problem.title)}`;
@@ -95,7 +101,7 @@ function contentFailed(failed: NotSaved): string {
     case 'forbidden':
       return 'The course is saved as a draft, but not what is in it: you can no longer change courses. Your roles may have changed.';
     case 'published_meanwhile':
-      return 'Someone else published this course in the meantime, so what is in it is not saved yet. What you changed is still here. Save again, and learners get it at once.';
+      return `Someone else published this course in the meantime. ${publishedDuring[failed.part]} Save again to make the remaining changes live.`;
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:
@@ -116,10 +122,24 @@ export function saveFailed(failed: NotSaved): string {
   if (failed.problem.kind === 'choice_expired') {
     return CHOICE_EXPIRED;
   }
-  if (failed.made) {
-    return contentFailed(failed);
+  if (failed.problem.kind === 'category_moved') {
+    const category = failed.problem.category || 'Uncategorized';
+    return `Someone changed the category to “${category}”. Save again to use your category.`;
   }
-  switch (failed.problem.kind) {
+  if (failed.problem.kind === 'changed_meanwhile') {
+    return failed.problem.now
+      ? 'Someone changed the course details. Review the saved version before saving your edits again.'
+      : 'Someone changed the course details. We couldn’t load them. Try again to check before saving.';
+  }
+  if (failed.part !== 'creation') {
+    return contentFailed({ ...failed, part: failed.part });
+  }
+  return creationFailed(failed);
+}
+
+function creationFailed(failed: NotSaved): string {
+  const { problem } = failed;
+  switch (problem.kind) {
     case 'signed_out':
       return 'Your session has ended. Sign in again in another tab, then try again here. What you typed is still here.';
     case 'forbidden':
@@ -134,4 +154,5 @@ export function saveFailed(failed: NotSaved): string {
 }
 
 /** Whether the course may be there although no good answer came. */
-export const maybeSaved = (failed: NotSaved): boolean => !failed.made && isLost(failed);
+export const maybeSaved = (failed: NotSaved): boolean =>
+  failed.part === 'creation' && isLost(failed);

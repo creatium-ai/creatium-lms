@@ -4,6 +4,7 @@
  */
 import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
+  bookCourses,
   fileCourses,
   filmedCourses,
   linkedCourses,
@@ -31,6 +32,7 @@ export interface MockCourse {
   ownWindow?: boolean;
   /** Left out: a course's lessons open at any time. */
   inOrder?: boolean;
+  prerequisite?: boolean;
 }
 
 export interface MockAttempt extends AttemptProgress {
@@ -386,6 +388,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'long-path-learner': many,
   'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
+  'book-learner': bookCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

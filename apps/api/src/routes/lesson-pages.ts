@@ -44,9 +44,12 @@ const REFUSALS: Record<Exclude<SavePageResult['status'], 'saved'>, () => ApiErro
     new ApiError('validation_failed', 'Some of the input is not valid', [
       { path: 'body.doc', message: 'A picture in it is not there' },
     ]),
+  book: () =>
+    new ApiError('validation_failed', 'A plain page cannot replace a book. Keep the chapters.'),
   changed: () =>
     new ApiError('page_changed', 'Someone else changed this page, so nothing was saved'),
-  live: () => new ApiError('conflict', 'Learners are reading this page, so it stays as it is'),
+  live: () =>
+    new ApiError('conflict', 'The course is published or the lesson was removed. Save a new page.'),
 };
 
 export const written = (doc: Doc) => ({ doc, pictureIds: pagePictures(doc) });
@@ -107,7 +110,7 @@ function registerSave(api: Api, db: () => Database): void {
     response: SavedPage,
     errors: ['not_found', 'page_changed', 'conflict'],
     handler: async ({ principal, params, body }) => {
-      const page = { id: params.pageId, revision: body.revision };
+      const page = { id: params.pageId, revision: body.revision, keepPrevious: body.keepPrevious };
       return saved(
         await savePage(db(), principal.organisationId, page, written(body.doc), principal.id),
       );
@@ -144,8 +147,10 @@ function registerPictures(api: Api, db: () => Database): void {
     handler: async ({ principal, params }) =>
       answered(await findLessonPicture(db(), principal.organisationId, params.pictureId)),
   });
+}
 
-  /** For a learner: only a picture in a page of one of their courses. */
+/** For a learner: only a picture in a page of one of their courses. */
+function registerItemPicture(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: '/me/courses/:courseId/items/:itemId/pictures/:pictureId',
@@ -185,5 +190,6 @@ export function registerLessonPageRoutes(api: Api, db: () => Database): void {
   registerPages(api, db);
   registerSave(api, db);
   registerPictures(api, db);
+  registerItemPicture(api, db);
   registerItemPage(api, db);
 }

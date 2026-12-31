@@ -21,6 +21,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'skill',
   'unit',
   'job_role',
+  'notification',
   'own_field',
   'connector',
   'connector_app',
@@ -41,7 +42,7 @@ export const AUDIT_PARTY_STATUSES = [
 export const AUDIT_LIMITS = {
   pageSize: 100,
   defaultPageSize: 50,
-  actions: 20,
+  actions: 30,
   cursor: 512,
   /** The most records one CSV file holds; a longer search is refused, never cut short. */
   exportRows: 10_000,
@@ -128,6 +129,8 @@ export const AuditEvent = z.object({
   id: z.guid(),
   /** UTC, to the microsecond. */
   at: z.string(),
+  /** The AI assistant the person made the change through. Left out when they made it themselves. */
+  via: z.string().optional(),
   /** A string, not the list above: a row a newer version wrote still lists. */
   action: z.string(),
   actor: AuditParty.nullable(),
@@ -136,8 +139,8 @@ export const AuditEvent = z.object({
   within: AuditParty.optional(),
   /**
    * Names of changed fields, a role, a status, a kind or a file type, ids of things, and counts as
-   * text. A mapping over the whole organisation has `organisation` as its unit. Only the deletion of
-   * a course, a learning path, a unit, a group or a field of the company's own keeps a name.
+   * text. A mapping over the whole organisation has `organisation` as its unit. Some deletions keep a name.
+   * Notification changes keep the title.
    */
   details: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
   requestId: z.string().nullable(),

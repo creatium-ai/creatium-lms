@@ -218,6 +218,28 @@ describe('finishing an item', () => {
     expect(screen.queryByText('Course completed')).toBeNull();
   });
 
+  it('refreshes pages kept for Back when a newly read lesson replaces one in the same state', async () => {
+    const source = started(ITEMS.pricing);
+    const replacement = '4d5e6f7a-0000-4000-8000-000000000005';
+    const revised = changed(source, (item) => {
+      if (item.id === ITEMS.pricing && item.kind === 'link') {
+        return { ...item, completion: { rule: 'on_open' } };
+      }
+      return item.id === ITEMS.game
+        ? { ...item, id: replacement, title: 'New pricing game' }
+        : item;
+    });
+    vi.mocked(confirmFinished).mockResolvedValue(refused('conflict', 409));
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: revised });
+    show(ITEMS.pricing, source);
+    expect(goesTo('Next lesson: Pricing game')).toBe(`${ITEM}/${ITEMS.game}`);
+
+    await press('I have finished');
+
+    expect(goesTo('Next lesson: New pricing game')).toBe(`${ITEM}/${replacement}`);
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('points to what is left once the last item is done', async () => {
     await finish(changed(started(ITEMS.pricing), (item) => (item.id === ITEMS.game ? null : item)));
     expect(goesTo('See the lesson still to do')).toBe(COURSE);

@@ -1,4 +1,11 @@
-import { MAX_PAGE_EMBEDS, PageDocInput, type PageDoc, type SavedPage } from '@open-lms/contracts';
+import {
+  chaptersOf,
+  MAX_PAGE_EMBEDS,
+  PageDocInput,
+  type LessonPage,
+  type PageDoc,
+  type SavedPage,
+} from '@open-lms/contracts';
 import type { PageCalls } from './pages-client';
 import type { SaveState } from './write-copy';
 
@@ -7,6 +14,9 @@ export const RETRY_AFTER_MS = 5000;
 /** Once nobody is there to be told, it is not tried forever. */
 export const TRIES_AFTER_LEAVING = 3;
 const MAX_UNANSWERED = 10;
+
+const missingTitle = (doc: PageDoc) =>
+  doc.book && chaptersOf(doc).some((entry) => !entry.title.trim());
 
 export interface SaverOptions {
   /** The page to write over. Null: the first save makes a new one. */
@@ -31,23 +41,58 @@ export class Saver {
   private isDropped = false;
   /** Sent, and no answer came. The page may have been kept as one of these. */
   private unanswered: string[] = [];
+  private onRead?: (page: LessonPage) => void;
 
   constructor(private readonly options: SaverOptions) {
     this.page = options.page;
   }
 
+  get saved(): SavedPage | null {
+    return this.page;
+  }
+
+  rememberUnanswered(doc: PageDoc, onRead?: (page: LessonPage) => void): void {
+    this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+    if (onRead) {
+      this.onRead = onRead;
+      this.options.onState('uncertain');
+    }
+  }
+
+  /** The restore route already confirmed the source is live. Never write back to it. */
+  startCopy(): void {
+    this.onRead = undefined;
+    this.page = null;
+    this.unanswered = [];
+  }
+
+  /** A confirmed restore already wrote this revision on the server. */
+  restored(page: SavedPage): void {
+    this.onRead = undefined;
+    this.page = page;
+    this.unanswered = [];
+    this.options.onState('saved');
+  }
+
   /** Whether something written is not kept yet. */
   get isDue(): boolean {
-    return this.waiting !== null || this.running !== null;
+    return this.waiting !== null || this.running !== null || !!this.onRead;
   }
 
   /** Whether something written is not kept, and the last try to keep it did not work. */
   get isStuck(): boolean {
-    return this.waiting !== null && this.trouble !== null;
+    return !!this.onRead || (this.waiting !== null && this.trouble !== null);
   }
 
   write(doc: PageDoc): void {
+    this.onRead = undefined;
     this.waiting = doc;
+    if (missingTitle(doc)) {
+      clearTimeout(this.timer);
+      this.trouble = 'missing_title';
+      this.options.onState(this.trouble);
+      return;
+    }
     this.options.onState('waiting');
     this.later(SAVE_AFTER_MS);
   }
@@ -56,6 +101,13 @@ export class Saver {
   async flush(): Promise<boolean> {
     clearTimeout(this.timer);
     await this.running;
+    // With no new typing, check the restore without writing the old words back.
+    if (this.onRead && this.page) {
+      const read = await this.options.calls.read(this.page.id);
+      if (read.ok) {
+        this.onRead?.(read.data);
+      }
+    }
     if (this.waiting) {
       this.running = this.run().finally(() => (this.running = null));
       await this.running;
@@ -66,6 +118,10 @@ export class Saver {
   /** Writes over what someone else saved meanwhile. */
   async keepMine(): Promise<void> {
     const theirs = this.page && (await this.options.calls.read(this.page.id));
+    if (theirs?.ok && theirs.data.doc.book && !this.waiting?.book) {
+      this.options.onState('now_book');
+      return;
+    }
     if (theirs?.ok) {
       this.page = { id: theirs.data.id, revision: theirs.data.revision };
     }
@@ -82,6 +138,7 @@ export class Saver {
 
   /** What is still waiting is not wanted, such as when what someone else saved is. */
   drop(): void {
+    this.onRead = undefined;
     clearTimeout(this.timer);
     this.isDropped = true;
     this.waiting = null;
@@ -116,6 +173,9 @@ export class Saver {
   }
 
   private async send(doc: PageDoc): Promise<SaveState | null> {
+    if (missingTitle(doc)) {
+      return 'missing_title';
+    }
     const checked = PageDocInput.safeParse(doc);
     if (!checked.success) {
       if (doc.content.filter((part) => part.type === 'embed').length > MAX_PAGE_EMBEDS) {
@@ -157,7 +217,7 @@ export class Saver {
     if (answer.ok) {
       this.unanswered = [];
     } else if (answer.passes) {
-      this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+      this.rememberUnanswered(doc);
     }
     return answer;
   }

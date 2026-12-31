@@ -36,6 +36,17 @@ const print = `@media print {
   [data-lesson-sheet] a { text-decoration: underline; color: inherit; }
   [data-lesson-sheet] a[href]:not([href^="#"])::after { content: " (" attr(href) ")"; }
   [data-lesson-sheet] .ProseMirror { min-height: 0; caret-color: transparent !important; }
+  /* The line to go on writing after a package or a picture would get a page of its own. */
+  [data-lesson-sheet] .ProseMirror > p:last-child:has(> .ProseMirror-trailingBreak:only-child) {
+    display: none !important;
+  }
+  /* So would the space under the last block, on a page that is just full. What is in it keeps its own. */
+  [data-lesson-sheet] .ProseMirror > :last-child,
+  [data-lesson-sheet] .ProseMirror > :last-child > :last-child,
+  [data-lesson-sheet] .ProseMirror:has(> p:last-child > .ProseMirror-trailingBreak:only-child) > :nth-last-child(2),
+  [data-lesson-sheet] .ProseMirror:has(> p:last-child > .ProseMirror-trailingBreak:only-child) > :nth-last-child(2) > :last-child {
+    margin-bottom: 0 !important;
+  }
   [data-lesson-sheet] .ProseMirror-gapcursor { display: none !important; }
   [data-lesson-sheet] aside::before { display: none !important; }
   [data-lesson-sheet] aside { padding-inline-start: 20px !important; }
@@ -74,6 +85,7 @@ const print = `@media print {
     min-width: 0 !important;
     overflow-wrap: anywhere !important;
   }
+  [data-lesson-sheet] > [data-print-book] ~ * { display: none !important; }
 }`;
 
 function printing(editor: Editor, title: string) {

@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { endOverdueEmails, endRestoredEmails, takeEmail } from '../index.js';
-import { courses, mailQueue, mailQueueLook } from '../../schema.js';
+import { courses, dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import {
   openTestDb,
@@ -86,4 +86,27 @@ it('sends what is added after that', async () => {
   await t.db.insert(mailQueue).values(row);
   expect(await look()).toEqual([]);
   expect(await takeEmail(t.db, { kinds: ['news'] })).toMatchObject({ userId: someone });
+});
+
+it('resumes at Monday midnight UTC after a Sunday restore when local clocks fall back', async () => {
+  const { organisationId } = await rowOf();
+  await t.db.insert(dueReminderSettings).values({
+    organisationId,
+    enabled: true,
+    daysBefore: [1],
+    daysAfter: [],
+    managersSince: new Date(0),
+  });
+  await look();
+  await t.db.update(mailQueueLook).set({ writtenBy: sql`'1'` });
+  await t.db.execute(sql`set time zone 'America/New_York'`);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-01T12:00:00Z'));
+  try {
+    await look();
+    const [settings] = await t.db.select().from(dueReminderSettings);
+    expect(settings.lookedAt.toISOString()).toBe('2026-11-02T00:00:00.000Z');
+  } finally {
+    clock.mockRestore();
+    await t.db.execute(sql`reset time zone`);
+  }
 });

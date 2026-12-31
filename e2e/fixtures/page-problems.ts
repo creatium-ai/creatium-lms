@@ -1,5 +1,6 @@
 import type { Page, Request } from '@playwright/test';
 import { handOvers } from './hand-over.ts';
+import { leftBehind } from './left-behind.ts';
 
 const expectedAborts = new WeakSet<Request>();
 
@@ -18,6 +19,33 @@ const isTabIcon = (request: Request): boolean =>
   request.resourceType() === 'other' &&
   /^https?:\/\/[^/]+\/maker-icon\.svg$/.test(request.url());
 
+/**
+ * After a publish the menu and the tab load the new logo and icon, or our own mark in place of a wide
+ * logo, and a test that goes on at once leaves the page meanwhile. One that is missing or refused
+ * still has a status, and is reported.
+ */
+const isMark = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/(learner-api\/me\/(logo|icon)\?v=|_next\/static\/media\/logo-mark\.[\w-]+\.svg$)/.test(
+    request.url(),
+  );
+
+/** The bell asks how many are new on every page, and a test that goes on at once leaves meanwhile. */
+const isBellCount = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/notifications\/unopened$/.test(request.url());
+
+/** A finished course asks for its certificate, and a test that goes on at once leaves meanwhile. */
+const isCertificate = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/courses\/[^/]+\/certificate(\?|$)/.test(request.url());
+
+/** The browser's own pages, such as the fonts of its PDF viewer, are not files of the app. */
+const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
+
+const isHarmless = (request: Request): boolean =>
+  [isTabIcon, isMark, isBellCount, isCertificate, isBrowserOwn].some((is) => is(request));
+
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -28,7 +56,8 @@ export function collectPageProblems(page: Page): string[] {
       problems.splice(at, 1);
     }
   };
-  const left = handOvers((request) => forget(aborted(request.url())));
+  const signUp = handOvers((request) => forget(aborted(request.url())));
+  const old = leftBehind(page);
   page.on('console', (message) => {
     if (message.type() === 'error') {
       problems.push(`console error: ${message.text()}`);
@@ -45,8 +74,9 @@ export function collectPageProblems(page: Page): string[] {
     const mayAbort = () =>
       expectedAborts.has(request) ||
       downloads.has(request.url()) ||
-      isTabIcon(request) ||
-      left.mayAbort(request);
+      isHarmless(request) ||
+      old.mayAbort(request) ||
+      signUp.mayAbort(request);
     if (problem !== aborted(request.url()) || !mayAbort()) {
       problems.push(problem);
     }
@@ -55,7 +85,8 @@ export function collectPageProblems(page: Page): string[] {
     if (response.status() >= FIRST_ERROR_STATUS) {
       problems.push(`HTTP ${response.status()}: ${response.url()}`);
     } else {
-      left.answered(response.request());
+      old.answered(response.request());
+      signUp.answered(response.request());
     }
   });
   return problems;

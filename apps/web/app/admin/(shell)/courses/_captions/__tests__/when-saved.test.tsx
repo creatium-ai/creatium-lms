@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 // On the clock of whoever reads the page, which is the clock the tests run on.
 const BEFORE = new Date(2025, 4, 1, 8, 0).toISOString();
 const LATER = new Date(2025, 4, 3, 9, 30).toISOString();
+const SAME_MINUTE = new Date(2025, 4, 3, 9, 30, 37).toISOString();
 const LAST = new Date(2025, 4, 3, 9, 41).toISOString();
 
 const listOf = (savedAt: Partial<Record<CaptionLanguage, string>>): CaptionsList => ({
@@ -51,17 +52,19 @@ afterEach(() => {
 describe('when the captions of a language were saved', () => {
   it('is said in its row', () => {
     show(listOf({ en: BEFORE, de: LATER }));
-    expect(savedIn('English')).toEqual(['Saved 1 May 2025, 08:00', BEFORE]);
-    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:30', LATER]);
+    expect(savedIn('English')).toEqual(['Saved 1 May 2025, 08:00:00', BEFORE]);
+    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:30:00', LATER]);
   });
 
   it('shows that a colleague saved another file, when a change of another language tells', async () => {
-    show(listOf({ en: BEFORE, de: BEFORE }));
-    send.mockResolvedValue(Response.json(listOf({ en: LATER, de: LAST })));
+    show(listOf({ en: LATER, de: BEFORE }));
+    const englishBefore = savedIn('English');
+    send.mockResolvedValue(Response.json(listOf({ en: SAME_MINUTE, de: LAST })));
     replaceGerman();
     expect(await screen.findByText('German replaced.')).toBeTruthy();
-    expect(savedIn('English')).toEqual(['Saved 3 May 2025, 09:30', LATER]);
-    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:41', LAST]);
+    expect(englishBefore).toEqual(['Saved 3 May 2025, 09:30:00', LATER]);
+    expect(savedIn('English')).toEqual(['Saved 3 May 2025, 09:30:37', SAME_MINUTE]);
+    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:41:00', LAST]);
   });
 
   it('is that of the file there now after an answer was lost', async () => {
@@ -71,7 +74,7 @@ describe('when the captions of a language were saved', () => {
       .mockResolvedValue(Response.json(listOf({ en: BEFORE, de: LATER })));
     replaceGerman();
     expect(await screen.findByText(C.eitherFile)).toBeTruthy();
-    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:30', LATER]);
+    expect(savedIn('German')).toEqual(['Saved 3 May 2025, 09:30:00', LATER]);
   });
 
   it('is left out where it is not known', () => {

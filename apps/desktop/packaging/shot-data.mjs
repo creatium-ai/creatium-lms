@@ -26,6 +26,7 @@ const data = {
 };
 const site = {
   data,
+  session: { cookies: { get: async () => [] } },
   label: () => name,
   monitor: {
     preferences: () => ({ ...DEFAULTS, enabled: true }),

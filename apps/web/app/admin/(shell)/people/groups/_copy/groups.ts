@@ -1,3 +1,4 @@
+import { MAYBE_YOURS } from '../../../../../_ui/lost-answer';
 import type { FindProblem } from '../_group/find';
 import type { Keeper } from '../_group/rules';
 
@@ -39,6 +40,8 @@ export const GROUP_REASONS = {
   path_taken:
     'Another group already uses this directory path. Check the path or unlink that group first.',
   name_taken: 'Another group already has this name. Choose a different one.',
+  /** The same, when it may be from a try here that got no answer. */
+  maybe_yours: MAYBE_YOURS,
   synced: 'A sync keeps this group now, so it cannot be changed here.',
   in_use:
     'Courses are assigned to this group, so it cannot be deleted. Take each of them away first, on its own page under "Assigned to". If there are none, a learning path from before still uses it, and whoever runs your LMS can take that away.',
@@ -46,6 +49,7 @@ export const GROUP_REASONS = {
   gone: 'This group no longer exists. Someone may have deleted it.',
   unreachable:
     'We could not reach the server, so we do not know whether this was saved. Reload the page to check.',
+  unconfirmed: 'The membership may have been saved. Check the group’s members before trying again.',
   signed_out: 'You were signed out. Sign in again, then try once more.',
   failed: 'Something went wrong. Try again. If it keeps happening, tell support.',
 } as const;

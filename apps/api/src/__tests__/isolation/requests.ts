@@ -2,7 +2,7 @@ import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { DELETION, type Things } from './things.js';
+import { DELETION, REMOVAL, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -44,6 +44,12 @@ const TOOL = {
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const PROVIDER = '/admin/ai-provider/openai';
+const devices = '/me/devices';
+const phone = { token: 'test-phone' };
+const CREATIUM = '/admin/creatium';
+const notifications = '/admin/notifications';
+const notice = { title: 'Notice', message: 'Hello' };
+const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -64,6 +70,15 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/devices': at(() => devices),
+  'PUT /me/devices': at(
+    () => devices,
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'Europe/Berlin' }),
+  ),
+  'DELETE /me/devices': at(
+    () => devices,
+    () => phone,
+  ),
   'GET /me/desktop-link': at(() => '/me/desktop-link'),
   'POST /me/desktop-link': at(
     () => '/me/desktop-link',
@@ -190,6 +205,7 @@ const requests: Record<string, With | With[]> = {
     (a) => `/job-roles/${a.jobRole}`,
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
+  'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',
@@ -204,6 +220,7 @@ const requests: Record<string, With | With[]> = {
     () => ({ revision: 0, name: 'Updated field' }),
   ),
   'DELETE /own-fields/:id': at((a) => `/own-fields/${a.ownField}?revision=0`),
+  'GET /own-fields/:id/use': at((a) => `/own-fields/${a.ownField}/use`),
   'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
   'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
   'POST /org-units': at(
@@ -302,6 +319,10 @@ const requests: Record<string, With | With[]> = {
     () => COURSES,
     'text/csv',
   ),
+  'POST /courses/drafts': at(
+    () => '/courses/drafts',
+    () => ({ title: 'New' }),
+  ),
   'POST /courses': [
     at(
       () => '/courses',
@@ -339,6 +360,10 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
+  'POST /courses/:courseId/removed-items/:itemId/restore': at(
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore?removal=${REMOVAL}`,
+  ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
     at(() => '/deleted-courses?search=course'),
@@ -370,6 +395,15 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /courses/:courseId/preview/items/:itemId/open': at(
     (a) => `/courses/${a.dividedCourse}/preview/items/${a.item}/open`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/page': at(
+    (a) => `/courses/${a.dividedCourse}/preview/items/${a.pageItem}/page`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/video': at(
+    (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/video`,
+  ),
+  'GET /courses/:courseId/preview/items/:itemId/captions/:language': at(
+    (a) => `/courses/${a.playedCourse}/preview/items/${a.playedCourse}/captions/en`,
   ),
   'PUT /courses/:courseId/modules': [
     at(
@@ -405,6 +439,13 @@ const requests: Record<string, With | With[]> = {
       }),
     ),
   ],
+  'GET /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+  ),
+  'PUT /courses/:courseId/certificate-settings': at(
+    (a) => `/courses/${a.course}/certificate-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -649,6 +690,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
+  'GET /me/certificates/:certificateId/download': at(
+    (a) => `/me/certificates/${a.certificate}/download`,
+  ),
   'GET /me/courses/:courseId/survey': at((a) => `/me/courses/${a.course}/survey`),
   'POST /me/courses/:courseId/survey': at(
     (a) => `/me/courses/${a.course}/survey`,
@@ -775,17 +821,37 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/mcp': at(() => '/admin/mcp'),
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
-    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+    () => ({ enabled: false, chatgpt: false, claude: false, write: false, version: 1 }),
   ),
   'GET /admin/course-emails': at(() => '/admin/course-emails'),
   'PUT /admin/course-emails': at(
     () => '/admin/course-emails',
     () => ({ enabled: false }),
   ),
+  'GET /admin/notifications': at(() => notifications),
+  'POST /admin/notifications': [
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'team', id: a.unit } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'course', id: a.course } }),
+    ),
+    at(
+      () => notifications,
+      (a) => ({ ...notice, audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+  ],
+  'DELETE /admin/notifications/:id': at((a) => notifications + '/' + a.scheduled),
+  'GET /me/notifications': at(() => inbox),
+  'GET /me/notifications/unopened': at(() => inbox + '/unopened'),
+  'PUT /me/notifications/:id/opened': at((a) => inbox + '/' + a.notification + '/opened'),
+  'PUT /me/notifications/opened': at(() => inbox + '/opened'),
   'GET /admin/reminders': at(() => '/admin/reminders'),
   'PUT /admin/reminders': at(
     () => '/admin/reminders',
-    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
+    () => ({ enabled: false, managers: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
@@ -820,6 +886,21 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
   'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/creatium': at(() => CREATIUM),
+  'PUT /admin/creatium': at(
+    () => CREATIUM,
+    () => ({ key: 'sk_live_made-up-0002' }),
+  ),
+  'DELETE /admin/creatium': at(() => CREATIUM),
+  'GET /creatium/courses': at(() => '/creatium/courses'),
+  'POST /creatium/courses': at(
+    () => '/creatium/courses',
+    () => ({ title: 'New', topic: 'Ladders', themeId: 't1' }),
+  ),
+  'POST /creatium/courses/remix': at(
+    () => '/creatium/courses/remix',
+    (a) => ({ courseId: a.course, title: 'New', changes: 'Shorter' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
@@ -876,6 +957,9 @@ export const leftOut: Record<string, string> = {
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
+  'POST /admin/creatium/check': 'calls Creatium with the key it is given',
+  'GET /creatium/cost': 'asks Creatium with the key of the caller’s organization',
+  'GET /creatium/options': 'asks Creatium with the key of the caller’s organization',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
   'POST /me/connectors/:provider/sync': 'calls the provider for the caller',

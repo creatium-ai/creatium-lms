@@ -74,7 +74,8 @@ test('the three numbers stand on one line on a small phone', async ({ page, sign
   await signInAs('it-admin');
   await people.openPerson(FIXTURES.plain);
   const top = async (name: string) => (await people.number(name).boundingBox())?.y;
-  await expect(people.number('Last learned')).toHaveText(/days ago$/);
+  // A day in the mock data: after thirty days the page shows the date itself.
+  await expect(people.number('Last learned')).toHaveText(/days ago$|^\d{1,2} \w{3} \d{4}$/);
   expect(await top('Last learned')).toBe(await top('Courses done'));
 });
 

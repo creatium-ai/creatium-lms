@@ -9,6 +9,7 @@ import {
   pageOf,
   type ActivityMark,
 } from './activity-view';
+import { AI_DID } from './ai-words';
 import { BRAND_DID } from './brand-words';
 import { COURSE_DID } from './course-words';
 import {
@@ -98,10 +99,9 @@ const DID: Readonly<Record<string, string>> = {
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
   'reminders.changed': 'changed the due date reminders of',
-  'ai_provider.saved': 'changed the AI settings for',
-  'ai_provider.removed': 'removed the key for',
-  'ai_provider.chosen': 'chose the AI provider',
-  'ai_provider.new_course_pictures_set': 'changed the pictures for new courses of',
+  'notification.created': 'created the notification',
+  'notification.deleted': 'deleted the notification',
+  ...AI_DID,
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
   'learning_path.deleted': 'deleted',
@@ -124,6 +124,8 @@ const ENDS = new Set([
   'course.deleted_for_good',
   'learning_path.deleted',
   'own_field.deleted',
+  'job_role.deleted',
+  'notification.deleted',
   'lti_tool.removed',
   ...UPLOAD_ENDS,
 ]);

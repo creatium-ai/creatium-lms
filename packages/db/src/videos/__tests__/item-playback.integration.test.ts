@@ -16,7 +16,8 @@ import { launchItem } from '../../courses/items/launch.js';
 import { reportProgress } from '../../courses/progress.js';
 import * as schema from '../../schema.js';
 import { captionsFor } from '../captions.js';
-import { grantPlayback, mediaFor, previewFor } from '../playback.js';
+import { grantPlayback, mediaFor } from '../playback.js';
+import { previewFor } from '../preview.js';
 
 const { courseItems, courses } = schema;
 

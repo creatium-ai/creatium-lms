@@ -27,7 +27,7 @@ const TRAIL = [
 /** Makes a draft from the file of a course. */
 export function CourseFileScreen(): JSX.Element {
   const [keys] = useState(fileKeys);
-  const { stage, refused, said, choose, retry, cancel } = useUpload<FileDone>((run) =>
+  const { stage, refused, said, choose, forget, retry, cancel } = useUpload<FileDone>((run) =>
     runCourseFile({ ...run, send: sendCourseFile, keys }),
   );
   const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
@@ -41,7 +41,7 @@ export function CourseFileScreen(): JSX.Element {
       />
       {refused ? <Refused {...refused} /> : null}
       {stage.kind === 'choosing' ? (
-        <Choosing {...C} onChoose={choose} takeFocus={said !== ''} />
+        <Choosing {...C} onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
       ) : null}
       {stage.kind === 'done' ? <Made {...stage.made} /> : null}
       {stage.kind === 'choosing' || stage.kind === 'done' ? null : (

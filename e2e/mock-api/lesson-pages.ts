@@ -1,47 +1,106 @@
-// The pages people write: the same paths, statuses and error codes as the real API, which alone
-// checks the words with care. Each access token has pages of its own, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddPageBody, LessonPage, SavedPage, SavePageBody } from '@open-lms/contracts';
+import {
+  AddPageBody,
+  RestorePageBody,
+  SavePageBody,
+  type LessonPage,
+  type PageDoc,
+  type PageVersions,
+} from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { PEOPLE } from './personas.ts';
 
-type Pages = Map<string, LessonPage>;
-
-const ROOT = '/lesson-pages';
-const ONE = /^\/lesson-pages\/([^/]+)$/;
-const CREATED = 201;
-const pagesByToken = new Map<string, Pages>();
-
-function pagesOf(token: string): Pages {
-  const pages: Pages = pagesByToken.get(token) ?? new Map();
-  pagesByToken.set(token, pages);
-  return pages;
+type Version = PageVersions['versions'][number] & { doc: PageDoc };
+interface RecordOfPage {
+  page: LessonPage;
+  writtenAt: string;
+  startedAt: number;
+  authorName: string | null;
+  versions: Version[];
 }
 
-function keep(pages: Pages, page: LessonPage): SavedPage {
-  pages.set(page.id, page);
-  return { id: page.id, revision: page.revision };
+const pages = new Map<string, RecordOfPage>();
+const root = '/lesson-pages';
+const ok = (body: unknown): Answer => ({ status: 200, body });
+
+function add(token: string, actorId: string, body: unknown): Answer {
+  const parsed = AddPageBody.safeParse(body);
+  if (!parsed.success) {
+    return failure('validation_failed');
+  }
+  const id = randomUUID();
+  const page = { id, revision: 1, doc: parsed.data.doc };
+  const authorName =
+    Object.values(PEOPLE).find((person) => person.id === actorId)?.displayName ?? null;
+  pages.set(token + '/' + id, {
+    page,
+    authorName,
+    writtenAt: new Date().toISOString(),
+    startedAt: Date.now(),
+    versions: [],
+  });
+  return { status: 201, body: { id, revision: 1 } };
 }
 
-function save(pages: Pages, page: LessonPage, { revision, doc }: SavePageBody): Answer {
-  return revision === page.revision
-    ? { status: 200, body: keep(pages, { ...page, revision: revision + 1, doc }) }
-    : failure('page_changed');
+// Each token owns its pages, so all saves here are by the same author.
+function save(record: RecordOfPage, { revision, doc, keepPrevious }: SavePageBody): Answer {
+  const { page, versions, writtenAt, authorName } = record;
+  if (page.revision !== revision) {
+    return failure('page_changed');
+  }
+  if (page.doc.book && !doc.book) {
+    return failure('validation_failed');
+  }
+  if (keepPrevious || Date.now() - record.startedAt >= 30 * 60_000) {
+    versions.unshift({ id: randomUUID(), writtenAt, authorName, doc: page.doc });
+    versions.splice(50);
+    record.startedAt = Date.now();
+  }
+  record.writtenAt = new Date().toISOString();
+  record.page = { id: page.id, revision: revision + 1, doc };
+  return ok({ id: page.id, revision: revision + 1 });
 }
 
-/** One page: it is read, or saved over the revision that was seen. */
-async function answerOne(req: IncomingMessage, pages: Pages, id: string): Promise<Answer> {
-  const page = pages.get(id);
-  if (!page) {
+function change(record: RecordOfPage, method: string, body: unknown): Answer {
+  if (method === 'GET') {
+    return ok(record.page);
+  }
+  const parsed = SavePageBody.safeParse(body);
+  return method === 'PUT' && parsed.success
+    ? save(record, parsed.data)
+    : failure('validation_failed');
+}
+
+function restore(record: RecordOfPage, version: Version, body: unknown): Answer {
+  const parsed = RestorePageBody.safeParse(body);
+  return parsed.success
+    ? save(record, { ...parsed.data, doc: version.doc, keepPrevious: true })
+    : failure('validation_failed');
+}
+
+function history(record: RecordOfPage, parts: string[], method: string, body: unknown): Answer {
+  const [, section, versionId, action] = parts;
+  if (section !== 'versions') {
     return failure('not_found');
   }
-  return req.method === 'PUT'
-    ? save(pages, page, (await readJson(req)) as SavePageBody)
-    : { status: 200, body: page };
+  if (!versionId && method === 'GET') {
+    return ok({ versions: record.versions.map(({ doc: _doc, ...row }) => row) });
+  }
+  const version = record.versions.find(({ id }) => id === versionId);
+  if (!version) {
+    return failure('not_found');
+  }
+  if (!action && method === 'GET') {
+    return ok({ doc: version.doc });
+  }
+  return method === 'POST' && action === 'restore'
+    ? restore(record, version, body)
+    : failure('not_found');
 }
 
-async function answer(req: IncomingMessage, { pathname }: URL): Promise<Answer> {
+export function lessonPageAnswer(req: IncomingMessage, path: string, body: unknown): Answer {
   const caller = whoCalls(req);
   if ('status' in caller) {
     return personaFailure(caller);
@@ -49,22 +108,21 @@ async function answer(req: IncomingMessage, { pathname }: URL): Promise<Answer> 
   if (!permissionsNow(caller.token).includes('courses.manage')) {
     return failure('forbidden');
   }
-  const pages = pagesOf(caller.token);
-  const id = ONE.exec(pathname)?.[1];
-  if (id !== undefined) {
-    return answerOne(req, pages, id);
+  const method = req.method ?? 'GET';
+  if (path === root && method === 'POST') {
+    return add(caller.token, caller.actorId, body);
   }
-  const { doc } = (await readJson(req)) as AddPageBody;
-  return { status: CREATED, body: keep(pages, { id: randomUUID(), revision: 1, doc }) };
+  const parts = path.slice(root.length + 1).split('/');
+  const record = pages.get(caller.token + '/' + parts[0]);
+  if (!record || parts.length > 4) {
+    return failure('not_found');
+  }
+  return parts.length === 1 ? change(record, method, body) : history(record, parts, method, body);
 }
 
-export const isLessonPagesPath = (pathname: string): boolean =>
-  pathname === ROOT || ONE.test(pathname);
+export const isLessonPagesPath = (path: string) => path === root || path.startsWith(root + '/');
 
-export async function answerLessonPages(
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: URL,
-): Promise<void> {
-  send(res, await answer(req, url));
+export async function answerLessonPages(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const body = await readJson(req).catch(() => undefined);
+  send(res, lessonPageAnswer(req, url.pathname, body));
 }

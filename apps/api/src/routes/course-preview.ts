@@ -1,56 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import {
-  type CourseContent,
-  type CourseKind,
   CourseParams,
   ItemLaunchResponse,
+  ItemPage,
   ItemParams,
   MyOutline,
   PageDoc,
 } from '@open-lms/contracts';
 import {
-  type CourseToPreview,
   findPage,
-  type PreviewItem,
   previewItem,
   type PreviewOutline,
   previewOutline,
+  previewVideo,
   type ReadOnly,
   REPORT_EVERY_SECONDS,
+  type Transaction,
+  type VideoToPreview,
 } from '@open-lms/db';
+import { openCmi5Preview } from '../cmi5/preview/open.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { noSuchCourse, toContent } from './course-shapes.js';
+import { type ScormContent } from '../scorm/launch.js';
+import { openScormPreview } from '../scorm/preview/open.js';
+import { contentOf, type Found, type Within } from './course-preview-content.js';
+import { previewPlayback } from './course-preview-video.js';
+import { noSuchCourse } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/preview';
 
-/**
- * Whether a lesson of this kind opens in the preview. A coach, a roleplay and an outside tool never
- * do: they keep records of their own, which nobody here could take back.
- */
-const OPENS: Record<CourseKind, boolean> = {
-  link: true,
-  page: true,
-  video: true,
-  scorm: false,
-  cmi5: false,
-  lti: false,
-  coach: false,
-  roleplay: false,
-  // The address of a file is its learner's own, and asks for an enrolment.
-  file: false,
-};
-
-/** Never half of a lesson: a page comes with its words, and anything else with its address. */
-const opensWhole = (content: CourseContent, page: PageDoc | undefined): boolean =>
-  OPENS[content.kind] &&
-  (content.kind === 'page' ? page !== undefined : 'url' in content && content.url !== null);
-
-type Found = Extract<PreviewItem, { status: 'found' }>;
-
-const notOpened = () => new ApiError('conflict', 'The preview does not open this lesson');
 const noSuchItem = REFUSED.item_not_found;
 
 const toOutline = ({ course, modules }: PreviewOutline): MyOutline => ({
@@ -84,19 +64,11 @@ function begun(isDone: boolean): ItemLaunchResponse['attempt'] {
   };
 }
 
-function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunchResponse {
+function toOpened(found: Found, within: Within): ItemLaunchResponse {
+  const { course, item } = found;
+  const { page, video, scorm = null, cmi5 = null } = within;
   const opened = item ?? course;
-  // Before its content is read: a file has none without its row, and is no missing lesson for that.
-  if (opened.kind !== null && !OPENS[opened.kind]) {
-    throw notOpened();
-  }
-  const content = toContent({ ...course, ...item });
-  if (content === null) {
-    throw noSuchItem();
-  }
-  if (!opensWhole(content, page)) {
-    throw notOpened();
-  }
+  const content = contentOf(found, within);
   return {
     attempt: begun(opened.completionRule === 'on_open'),
     course: { id: course.id, title: course.title },
@@ -106,28 +78,45 @@ function toOpened({ course, item }: Found, page: PageDoc | undefined): ItemLaunc
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     ...(page && { page }),
-    playback: null,
-    scorm: null,
-    cmi5: null,
+    playback: video ? previewPlayback({ courseId: course.id, itemId: opened.id }, video) : null,
+    scorm,
+    cmi5,
   };
 }
 
-const openItem = (read: ReadOnly, asked: CourseToPreview & { itemId: string }) =>
-  read(async (tx) => {
-    const found = await previewItem(tx, asked);
-    if (found.status !== 'found') {
-      throw found.status === 'not_found' ? noSuchCourse() : noSuchItem();
-    }
-    const pageId = found.item?.pageId;
-    const page = pageId ? await findPage(tx, asked.organisationId, pageId) : undefined;
-    return toOpened(found, page && PageDoc.parse(page.doc));
-  });
+async function lessonAt(tx: Transaction, asked: VideoToPreview): Promise<Found> {
+  const found = await previewItem(tx, asked);
+  if (found.status !== 'found') {
+    throw found.status === 'not_found' ? noSuchCourse() : noSuchItem();
+  }
+  return found;
+}
 
-/**
- * A course as its learners see it, for whoever may change it: a draft too, and without an
- * enrolment. It gets no database but `read`, so nothing here can be saved.
- */
-export function registerCoursePreviewRoutes(api: Api, read: ReadOnly): void {
+/** The words of a lesson: all of a page, or those around a package. */
+async function wordsOf(tx: Transaction, { course, item }: Found): Promise<PageDoc | undefined> {
+  const page = item?.pageId && (await findPage(tx, course.organisationId, item.pageId));
+  return page ? PageDoc.parse(page.doc) : undefined;
+}
+
+/** What a lesson plays or shows. The words around a package are asked for by themselves. */
+async function withinOf(
+  tx: Transaction,
+  { asked, scorm }: { asked: VideoToPreview & { userId: string }; scorm?: ScormContent },
+  found: Found,
+): Promise<Within> {
+  const { kind } = found.item ?? found.course;
+  if (kind === 'scorm') {
+    return { scorm: await openScormPreview(tx, scorm, asked) };
+  }
+  if (kind === 'cmi5') {
+    return { cmi5: await openCmi5Preview(tx, scorm, asked) };
+  }
+  return kind === 'page'
+    ? { page: await wordsOf(tx, found) }
+    : { video: await previewVideo(tx, asked) };
+}
+
+function registerOutline(api: Api, read: ReadOnly): void {
   api.route({
     method: 'get',
     path: `${PATH}/outline`,
@@ -143,7 +132,9 @@ export function registerCoursePreviewRoutes(api: Api, read: ReadOnly): void {
       return toOutline(outline);
     },
   });
+}
 
+function registerLessons(api: Api, read: ReadOnly, scorm: ScormContent | undefined): void {
   api.route({
     method: 'post',
     path: `${PATH}/items/:itemId/open`,
@@ -151,8 +142,38 @@ export function registerCoursePreviewRoutes(api: Api, read: ReadOnly): void {
     whileMoveFinishes: true,
     params: ItemParams,
     response: ItemLaunchResponse,
-    errors: ['not_found', 'conflict'],
-    handler: ({ principal: { organisationId }, params }) =>
-      openItem(read, { organisationId, ...params }),
+    errors: ['not_found', 'conflict', 'content_unavailable', 'launch_unavailable'],
+    handler: ({ principal: { organisationId, id: userId }, params }) =>
+      read(async (tx) => {
+        const asked = { organisationId, userId, ...params };
+        const found = await lessonAt(tx, asked);
+        return toOpened(found, await withinOf(tx, { asked, scorm }, found));
+      }),
   });
+
+  api.route({
+    method: 'get',
+    path: `${PATH}/items/:itemId/page`,
+    access: ACCESS,
+    params: ItemParams,
+    response: ItemPage,
+    errors: ['not_found'],
+    handler: ({ principal: { organisationId }, params }) =>
+      read(async (tx) => {
+        const page = await wordsOf(tx, await lessonAt(tx, { organisationId, ...params }));
+        if (!page) {
+          throw new ApiError('not_found', 'This lesson has no words');
+        }
+        return { page };
+      }),
+  });
+}
+
+/**
+ * A course as its learners see it, for whoever may change it: a draft too, and without an
+ * enrolment. It gets no database but `read`, so nothing here can be saved.
+ */
+export function registerCoursePreviewRoutes(api: Api, read: ReadOnly, scorm?: ScormContent): void {
+  registerOutline(api, read);
+  registerLessons(api, read, scorm);
 }

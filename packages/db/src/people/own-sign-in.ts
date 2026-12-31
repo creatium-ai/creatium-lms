@@ -1,7 +1,8 @@
-import { and, desc, eq, TransactionRollbackError } from 'drizzle-orm';
+import { and, desc, eq, sql, TransactionRollbackError } from 'drizzle-orm';
 import { recordAudit, type OwnSignInAction, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { queueSignInChange, type SignInActor } from './sign-in-letter.js';
 import { type PeopleActor } from './types.js';
 
 const { auditEvents, users } = schema;
@@ -23,7 +24,7 @@ async function lockSelf(tx: Transaction, { id, organisationId }: PeopleActor): P
  */
 export function changeOwnSignIn(
   db: Database,
-  actor: PeopleActor,
+  actor: SignInActor,
   action: OwnSignInAction,
   change: () => Promise<void>,
 ): Promise<boolean> {
@@ -33,6 +34,7 @@ export function changeOwnSignIn(
     }
     await recordAudit(tx, actor, { action, targetId: actor.id, details: {} });
     await change();
+    await queueSignInChange(tx, actor, action);
     return true;
   });
 }
@@ -67,9 +69,10 @@ export async function recordFirstPassword<T extends { ok: boolean }>(
 
 /**
  * Two-step sign-in is turned on at the sign-in server, so the LMS learns of it afterwards. True
- * the first time an authenticator set up at `since` is seen, however many pages ask at once.
+ * the first time an authenticator set up at `since` is seen in this company, however many pages ask
+ * at once. Each company of the account records it, and one email tells of it.
  */
-export function noteTwoStepOn(db: Database, actor: PeopleActor, since: Date): Promise<boolean> {
+export function noteTwoStepOn(db: Database, actor: SignInActor, since: Date): Promise<boolean> {
   const action = 'person.two_step_on';
   return db.transaction(async (tx) => {
     if (!(await lockSelf(tx, actor))) {
@@ -90,7 +93,10 @@ export function noteTwoStepOn(db: Database, actor: PeopleActor, since: Date): Pr
     if (last && last.at >= since) {
       return false;
     }
-    await recordAudit(tx, actor, { action, targetId: actor.id, details: {} });
+    // Not before `since`: were the sign-in server's clock ahead, each look would count as the first.
+    const seen = sql<Date>`greatest(now(), ${since.toISOString()}::timestamptz)`;
+    await recordAudit(tx, actor, { action, targetId: actor.id, details: {} }, seen);
+    await queueSignInChange(tx, actor, action, since);
     return true;
   });
 }

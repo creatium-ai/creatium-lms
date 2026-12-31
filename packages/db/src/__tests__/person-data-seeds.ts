@@ -10,6 +10,7 @@ import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { seedInbox } from './notification-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
 
@@ -125,6 +126,16 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.surveyAsked)
     .values({ organisationId, enrolmentId: enrolment.id, outcome: 'sent' });
+  await db.insert(schema.courseCertificates).values({
+    organisationId,
+    enrolmentId: enrolment.id,
+    completedAt: new Date('2026-12-08T09:00:00Z'),
+    completedOn: '2026-12-08',
+    company: 'Northwind',
+    course: 'Listening and feedback',
+    recipient: person.name,
+    issuedAt: new Date(),
+  });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,
@@ -283,6 +294,7 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await seedInbox(db, organisationId, person.id, attempted.courseId);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);
   const by = { id: admin.id, organisationId, requestId: 'req-of-the-admin' };

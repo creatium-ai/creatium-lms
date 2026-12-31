@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  AppendModulePackageQuery,
   Cmi5Package,
   CourseParams,
   ItemParams,
@@ -104,9 +105,24 @@ export async function forwardItemPackage(
   const target = targetOf(given);
   const { kind } = given;
   const seen = seenQuery(request);
-  if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
+  const query = seen === null ? null : placeQuery(request, seen, target?.method);
+  if (!target || query === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, path: `${target.path}/${kind}-package${seen}` };
+  const to = { ...target, path: `${target.path}/${kind}-package${query}` };
   return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
+}
+
+/** Carries the append revision to the API while leaving item replacement queries alone. */
+function placeQuery(request: Request, seen: string, method?: Target['method']): string | null {
+  if (method !== 'POST') {
+    return seen;
+  }
+  const revisions = new URL(request.url).searchParams.getAll('revision');
+  const parsed = AppendModulePackageQuery.safeParse({ revision: revisions[0] });
+  if (!parsed.success || revisions.length > 1) {
+    return null;
+  }
+  const { revision } = parsed.data;
+  return revision === undefined ? seen : `${seen || '?'}${seen ? '&' : ''}revision=${revision}`;
 }

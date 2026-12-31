@@ -247,6 +247,7 @@ describe('an audit record as a sentence', () => {
     ['course.scorm_package_added', 'Asha Rao added a SCORM package to Safety basics'],
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
+    ['course.item_restored', 'Asha Rao brought a lesson back into Safety basics'],
     ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
@@ -382,6 +383,7 @@ describe('an audit record as a sentence', () => {
     ['unit', 'unit.created', 'created the team or division Sales (deleted since)'],
     ['unit', 'unit.deleted', 'deleted the team or division Sales'],
     ['course', 'course.published', 'published Sales (deleted since)'],
+    ['job_role', 'job_role.deleted', 'deleted the job title Sales'],
     ['learning_path', 'learning_path.deleted', 'deleted the learning path Sales'],
     ['group', 'group.members_added', 'added people to the group Sales (deleted since)'],
   ])('names a deleted %s that kept its name (%s)', (type, action, expected) => {

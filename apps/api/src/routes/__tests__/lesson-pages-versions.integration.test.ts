@@ -51,6 +51,18 @@ it('restores as a new save even for the same author, and can undo it', async () 
   expect((await first.call('get', page)).body.doc).toEqual(pageDoc('Now'));
 });
 
+it('lets the same author undo a replacement save with ordinary save permissions', async () => {
+  const { page, list } = await written();
+  const body = { revision: 3, doc: pageDoc('Published'), keepPrevious: true };
+  expect((await (await w.actor()).call('put', page, body)).status).toBe(403);
+  expect((await second.call('put', page, body)).status).toBe(200);
+  const { versions } = PageVersions.parse((await second.call('get', list)).body);
+  expect(versions).toHaveLength(2);
+  const undo = list + '/' + versions[0].id + '/restore';
+  expect((await second.call('post', undo, { revision: 4 })).status).toBe(200);
+  expect((await second.call('get', page)).body.doc).toEqual(pageDoc('Now'));
+});
+
 it('requires permission, company and the exact page on each route', async () => {
   const { list, one, restore, version } = await written();
   const check = async (actor: Actor, status: number) => {
@@ -76,6 +88,27 @@ it('refuses restore on a published page', async () => {
     status: 409,
     body: { error: { code: 'conflict' } },
   });
+});
+
+it('opens a link with credentials but leaves the page and history untouched on restore', async () => {
+  const { id, one, restore, version } = await written();
+  const href = 'https://reader:password@example.org/guide';
+  const marks = [{ type: 'link', attrs: { href } }];
+  const content = [{ type: 'text', text: 'Guide', marks }];
+  const doc = { type: 'doc' as const, content: [{ type: 'paragraph', content }] };
+  const { lessonPages, lessonPageVersions: versions } = schema;
+  await w.db.update(versions).set({ doc }).where(eq(versions.id, version.id));
+  expect(await first.call('get', one)).toMatchObject({ status: 200, body: { doc } });
+  const stored = async () => ({
+    page: await w.db.select().from(lessonPages).where(eq(lessonPages.id, id)),
+    history: await w.db.select().from(versions).where(eq(versions.pageId, id)).orderBy(versions.id),
+  });
+  const before = await stored();
+  expect(await first.call('post', restore, { revision: 3 })).toMatchObject({
+    status: 400,
+    body: { error: { code: 'validation_failed' } },
+  });
+  expect(await stored()).toEqual(before);
 });
 
 it('bounds both responses and never restores invalid stored content', async () => {

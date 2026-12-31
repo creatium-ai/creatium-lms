@@ -1,5 +1,5 @@
 {
-  "id": "02f7bfbe-8988-4a44-af88-a0c9d861541c",
+  "id": "90eb5126-97dc-4f21-9cc9-2eae06f62360",
   "prevId": "dde4a991-afd4-439e-ad64-d10ba93f2a2c",
   "version": "7",
   "dialect": "postgresql",
@@ -510,12 +510,6 @@
         },
         "scim_deleted_at": {
           "name": "scim_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "directory_groups_at": {
-          "name": "directory_groups_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -9462,12 +9456,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "directory_path": {
-          "name": "directory_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9531,28 +9519,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "groups_org_directory_path": {
-          "name": "groups_org_directory_path",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory_path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"groups\".\"directory_path\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -9583,10 +9549,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "groups_directory_path": {
-          "name": "groups_directory_path",
-          "value": "\"groups\".\"directory_path\" is null or (\"groups\".\"source\" = 'manual' and\n        char_length(\"groups\".\"directory_path\") between 2 and 512 and \"groups\".\"directory_path\" like '/%')"
-        },
         "groups_name_length": {
           "name": "groups_name_length",
           "value": "char_length(\"groups\".\"name\") between 1 and 200"
@@ -14330,6 +14292,79 @@
           "value": "cardinality(\"due_reminder_settings\".\"days_before\") + cardinality(\"due_reminder_settings\".\"days_after\") > 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.background_jobs": {
+      "name": "background_jobs",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "heartbeat_at": {
+          "name": "heartbeat_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failures": {
+          "name": "failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_success": {
+          "name": "last_success",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retry_run_id": {
+          "name": "retry_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

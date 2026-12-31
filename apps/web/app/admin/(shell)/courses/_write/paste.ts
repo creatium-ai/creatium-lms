@@ -1,3 +1,4 @@
+import { pageColors } from './paste-colors';
 import { plainTables } from './paste-tables';
 
 /**
@@ -130,6 +131,7 @@ export function preparePaste(html: string) {
   plainLinks(body);
   wordLists(body);
   tableGaps(body);
+  pageColors(body);
   const converted = plainTables(body);
   return { html: body.innerHTML, converted };
 }

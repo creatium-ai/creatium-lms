@@ -16,14 +16,16 @@ interface RestoredNoticeProps {
   heading: RefObject<HTMLElement | null>;
   /** While the course is being saved, what was sent stays as it is. */
   saving: boolean;
+  isLive: boolean;
 }
 
 /** Says that what this tab kept was put back, and offers an empty form instead. */
 function RestoredNotice(props: RestoredNoticeProps): JSX.Element | null {
-  const { course, heading, saving } = props;
+  const { course, heading, saving, isLive } = props;
   // While it is being saved, or right after that failed, the step itself says how it stands.
   const uncertain = course.sent !== null && course.courseId === null && !saving;
-  const isThere = course.restored && course.courseId !== null;
+  const isThere = course.courseId !== null;
+  const saved = isLive ? C.restored : C.halfSaved;
   if (!course.restored && !uncertain) {
     return null;
   }
@@ -40,8 +42,7 @@ function RestoredNotice(props: RestoredNoticeProps): JSX.Element | null {
     <Notice role="status" action={again}>
       {uncertain || isThere ? (
         <>
-          {uncertain ? C.possiblySaved : C.halfSaved}{' '}
-          <Link href={COURSES_PATH}>{C.viewCourses}</Link>
+          {uncertain ? C.possiblySaved : saved} <Link href={COURSES_PATH}>{C.viewCourses}</Link>
         </>
       ) : (
         C.restored

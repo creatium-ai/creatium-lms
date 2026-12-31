@@ -10,6 +10,7 @@ import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule, toolItem } from './module-seeds.js';
+import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -63,6 +64,29 @@ async function seedCoursePicture(db: TestDb, organisationId: string, courseId: s
     .where(eq(schema.courses.id, courseId));
   await db.insert(schema.coursePictureSettings).values({ organisationId });
   await db.insert(schema.madePictures).values({ organisationId, courseId, endsAt: new Date() });
+}
+
+async function seedCertificate(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
+  const { id: enrolmentId, organisationId, courseId } = enrolment;
+  await db
+    .insert(schema.courseCertificateSettings)
+    .values({ courseId, organisationId, enabled: true });
+  const completedAt = new Date('2026-12-08T09:00:00Z');
+  await db.insert(schema.courseCertificates).values({
+    organisationId,
+    enrolmentId,
+    completedAt,
+    completedOn: '2026-12-08',
+    company: 'Northwind',
+    course: 'Listening and feedback',
+    recipient: 'Amelia Rose',
+    issuedAt: completedAt,
+  });
+  // After the award, which is then the one of this completion.
+  await db
+    .update(schema.enrolments)
+    .set({ completedAt })
+    .where(eq(schema.enrolments.id, enrolmentId));
 }
 
 async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$inferSelect) {
@@ -140,6 +164,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, userId: lead, courseId: course.id })
     .returning();
   await seedSurvey(db, enrolment);
+  await seedCertificate(db, enrolment);
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId: org, enrolmentId: enrolment.id })
@@ -238,6 +263,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     lastFour: '0001',
     inUse: true,
   });
+  await db
+    .insert(schema.creatiumKeys)
+    .values({ organisationId: org, sealedKey: 'sealed', sealedWith: 'k1', lastFour: '0001' });
+  await db
+    .insert(schema.creatiumCourses)
+    .values({ organisationId: org, title: 'Asked for', requestDigest: 'd1' });
   const [connection] = await db
     .insert(schema.connectorConnections)
     .values({ organisationId: org, provider: 'hubspot', sealedKey: 'sealed', sealedWith: 'k1' })
@@ -282,11 +313,24 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     groupsOff: ['people'],
     version: 1,
   });
+  await seedInbox(db, org, lead, course.id);
   await db.insert(schema.courseEmailSettings).values({ organisationId: org });
   await db
     .insert(schema.dueReminderSettings)
     .values({ organisationId: org, enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] });
   // One for the whole server, so they are there already when a second company is seeded.
+  const now = new Date();
+  await db
+    .insert(schema.backgroundJobs)
+    .values({
+      name: 'mail',
+      runId: randomUUID(),
+      startedAt: now,
+      heartbeatAt: now,
+      outcome: 'running',
+      failures: 0,
+    })
+    .onConflictDoNothing();
   await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
     .insert(schema.mailQueueLook)

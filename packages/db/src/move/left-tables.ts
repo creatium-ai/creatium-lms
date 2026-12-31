@@ -6,9 +6,16 @@ const OPENS = 'opens something here for a while, and nothing on the new server';
 const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
+  { table: schema.backgroundJobs, is: 'stays', why: 'records work on this server' },
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
   { table: schema.coursePictureSettings, is: 'stays', why: 'needs the AI key, which stays too' },
   { table: schema.madePictures, is: 'stays', why: 'counts what was made in the last days' },
+  { table: schema.creatiumKeys, is: 'stays', why: SEALED },
+  {
+    table: schema.creatiumCourses,
+    is: 'stays',
+    why: 'follows courses being made; a finished one moves as a course',
+  },
   // One for the whole server, and read only while a single company is on it.
   { table: schema.mailSettings, is: 'stays', why: SEALED },
   { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },
@@ -36,6 +43,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     why: 'names files to remove from the old storage',
   },
   { table: schema.personInvites, is: 'stays', why: OPENS },
+  { table: schema.pushDevices, is: 'stays', why: 'devices register with each server separately' },
   { table: schema.calendarLinks, is: 'stays', why: OPENS },
   { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companyArrivals, is: 'stays', why: SEALED },

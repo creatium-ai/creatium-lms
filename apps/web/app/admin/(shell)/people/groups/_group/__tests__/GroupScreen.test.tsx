@@ -217,6 +217,7 @@ describe('removing a person', () => {
     await askRemove('Lena Okafor');
     await confirm('Remove');
     rerender(screenOf({ view: view({}, [TOMAS]) }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
     const outcome = { removed: [MEMBER_ID], stillMembers: [], notMembers: [] };
     answer({ kind: 'removed', outcome });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -235,6 +236,53 @@ describe('removing a person', () => {
     expect(actions.removeMembersAction).toHaveBeenCalledWith(GROUP_ID, [MEMBER_ID]);
     expect(await screen.findByText('Lena Okafor was removed from this group.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it.each([
+    ['the viewer can only read', { canManage: false }],
+    ['only the sync keeps the member', { view: view({}, [{ ...LENA, sources: ['scim'] }, TOMAS]) }],
+    ['the member is gone', { view: view({}, [TOMAS]) }],
+    ['another person with that name is shown', { view: view({}, [{ ...LENA, id: TOMAS.id }]) }],
+  ] as const)(
+    'closes an unsent confirmation when the refreshed page changes: %s',
+    async (_, refreshed) => {
+      const { rerender } = show();
+      await askRemove('Lena Okafor');
+      await screen.findByRole('alertdialog', { name: 'Remove Lena Okafor from this group?' });
+      rerender(screenOf(refreshed));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Members list' }));
+      rerender(screenOf());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(actions.removeMembersAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still removes a manual hold when a refresh also shows a directory hold', async () => {
+    actions.removeMembersAction.mockResolvedValue({
+      kind: 'removed',
+      outcome: {
+        removed: [],
+        stillMembers: [{ personId: MEMBER_ID, sources: ['scim'] }],
+        notMembers: [],
+      },
+    });
+    const { rerender } = show();
+    await askRemove('Lena Okafor');
+    rerender(
+      screenOf({ view: view({ source: 'scim' }, [{ ...LENA, sources: ['manual', 'scim'] }]) }),
+    );
+    await confirm('Remove');
+    expect(actions.removeMembersAction).toHaveBeenCalledExactlyOnceWith(GROUP_ID, [MEMBER_ID]);
+    expect(await screen.findByText(/a sync still keeps them in this group/)).toBeTruthy();
+  });
+
+  it('does not carry a removal confirmation into another group with the same member', async () => {
+    const { rerender } = show();
+    await askRemove('Lena Okafor');
+    rerender(screenOf({ view: view({ id: '22222222-2222-4222-8222-222222222299' }) }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(actions.removeMembersAction).not.toHaveBeenCalled();
   });
 
   it('says a sync still keeps them', async () => {

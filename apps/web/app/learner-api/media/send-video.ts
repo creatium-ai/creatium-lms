@@ -1,4 +1,5 @@
 import { VideoType } from '@open-lms/contracts';
+import { previewVideoAt } from '../../_api/preview-address';
 import {
   OWN_HEADERS,
   PART_HEADERS,
@@ -42,25 +43,54 @@ export async function sendVideo(
     : refuse(FORBIDDEN, 'playback_expired');
 }
 
+/** `path` is null where the address of the video names nothing. */
+async function sendTo(
+  request: FileRequest,
+  path: string | null,
+  { signIn, lms }: Asker,
+  source?: FileSource,
+): Promise<Response> {
+  if (path === null) {
+    return refuse(NOT_FOUND, 'not_found');
+  }
+  return signIn === null
+    ? refuse(UNAUTHENTICATED, 'unauthenticated')
+    : sendFrom(request, { path, signIn, lms }, VIDEO, source);
+}
+
 /** What a still picture is asked of: a course that plays one video, or a lesson of a course. */
 export interface Previewed {
   courseId: string;
   itemId?: string;
 }
 
-/** The video of a course or a lesson nobody started yet, to draw a still picture from. It counts for nothing. */
-export async function sendPreview(
-  request: FileRequest,
-  { courseId, itemId }: Previewed,
-  { signIn, lms }: Asker,
-  source?: FileSource,
-): Promise<Response> {
+function stillAt({ courseId, itemId }: Previewed): string | null {
   if (!ID.test(courseId) || (itemId !== undefined && !ID.test(itemId))) {
-    return refuse(NOT_FOUND, 'not_found');
+    return null;
   }
   const at = itemId === undefined ? courseId : `${courseId}/items/${itemId}`;
-  const path = `/me/courses/${at}/video-preview`;
-  return signIn === null
-    ? refuse(UNAUTHENTICATED, 'unauthenticated')
-    : sendFrom(request, { path, signIn, lms }, VIDEO, source);
+  return `/me/courses/${at}/video-preview`;
 }
+
+/** The video of a course or a lesson nobody started yet, to draw a still picture from. It counts for nothing. */
+export const sendPreview = (
+  request: FileRequest,
+  previewed: Previewed,
+  asker: Asker,
+  source?: FileSource,
+): Promise<Response> => sendTo(request, stillAt(previewed), asker, source);
+
+/** What an author's player asks for. `file` is the video it began with. */
+export interface LessonVideo {
+  courseId: string;
+  itemId: string;
+  file?: string;
+}
+
+/** The video of a lesson, for an author who looks at the course as its learners see it. */
+export const sendLesson = (
+  request: FileRequest,
+  at: LessonVideo,
+  asker: Asker,
+  source?: FileSource,
+): Promise<Response> => sendTo(request, previewVideoAt(at), asker, source);

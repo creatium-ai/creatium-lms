@@ -38,7 +38,7 @@ describe('enrolling many people', () => {
   it('keeps the other rounds when one gets no answer', async () => {
     const send = vi.fn(all('enrolled')).mockRejectedValueOnce(new Error('network'));
     const results = await enrolInRounds(ids(15), send, () => undefined);
-    expect([count(results, 'unreachable'), count(results, 'enrolled')]).toEqual([10, 5]);
+    expect([count(results, 'enrolment_unconfirmed'), count(results, 'enrolled')]).toEqual([10, 5]);
   });
 
   it('keeps a lost reply uncertain when another request opened the notice', async () => {
@@ -47,7 +47,7 @@ describe('enrolling many people', () => {
       throw new Error('network');
     });
     const results = await enrolInRounds(ids(15), send, () => undefined);
-    expect([count(results, 'unreachable'), count(results, 'enrolled')]).toEqual([10, 5]);
+    expect([count(results, 'enrolment_unconfirmed'), count(results, 'enrolled')]).toEqual([10, 5]);
   });
 
   it('recognizes a refused round even if the notice has closed', async () => {
@@ -80,7 +80,7 @@ describe('enrolling many people', () => {
       async () => [],
       () => undefined,
     );
-    expect(count(results, 'failed')).toBe(2);
+    expect(count(results, 'enrolment_unconfirmed')).toBe(2);
   });
 
   it('stops asking once the person enrolling may no longer do it', async () => {

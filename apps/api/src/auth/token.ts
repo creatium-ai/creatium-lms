@@ -8,7 +8,7 @@ import {
 } from 'jose';
 import { NewPersonBody } from '@open-lms/contracts';
 import { groupClaims, type GroupClaims } from './group-claims.js';
-import { acceptsGrant, assistantClient } from './assistant-grant.js';
+import { acceptsGrant, assistantOf } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
 import { limitedFetch, SIGN_IN_ANSWER_BYTES } from '../http/limited-fetch.js';
 import { type VerifierSettings } from './settings.js';
@@ -16,6 +16,8 @@ import { type VerifierSettings } from './settings.js';
 export interface TokenClaims extends GroupClaims {
   /** Set only by the assistant verifier from a signed, registered azp. */
   assistantClient?: 'claude' | 'chatgpt';
+  /** The person also agreed that this assistant may make changes for them. */
+  assistantWrites?: true;
   subject: string;
   email?: string;
   /** The person's name, only when it is one the LMS could store. */
@@ -138,7 +140,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
   const name = nameIn(payload);
   return {
     subject: payload.sub,
-    ...(assistant && { assistantClient: assistantClient(payload.azp) }),
+    ...(assistant && assistantOf(payload)),
     ...groupClaims(payload),
     ...(name && { name }),
     email: typeof email === 'string' && email !== '' ? email : undefined,
