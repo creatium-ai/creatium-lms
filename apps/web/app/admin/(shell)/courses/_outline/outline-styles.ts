@@ -85,6 +85,11 @@ export const ModuleCount = styled('span')(({ theme }) => ({
   whiteSpace: 'nowrap',
 }));
 
+/** Left out on a phone, where the name of the module needs the room. */
+export const OptionalCount = styled('span')(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
 export const ModuleBody = styled('div')(({ theme }) => ({
   '&[hidden]': { display: 'none' },
   '&[data-named="true"]': { borderTop: line(theme) },
@@ -154,6 +159,10 @@ export const Soft = styled('span')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
-/** What kind of item it is: first in the line under the name, or in a column where that has room. */
+export const Description = styled(Soft)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
+/** Show the lesson type inline or in its own column when there is room. */
 export const TypeInLine = styled('span')({ [WIDE]: { display: 'none' } });
 export const TypeColumn = styled(Soft)({ display: 'none', [WIDE]: { display: 'block' } });

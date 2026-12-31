@@ -99,8 +99,8 @@ function useSaving(course: NewCourseState) {
   };
   /** Busy until `over`, as what comes next belongs to it. */
   const run = async (how: Saving): Promise<Ended> => {
-    if (sending.current) {
-      return { ok: false, tell: NOTHING };
+    if (sending.current || course.needsRequired) {
+      return { ok: false, tell: sending.current ? NOTHING : course.askRequired };
     }
     sending.current = true;
     setSaving(how);
@@ -130,8 +130,12 @@ function useSaving(course: NewCourseState) {
   return { run, over, saving, isLive, startAgain, failed: holds ? (failed?.why ?? null) : null };
 }
 
-const noteOf = ({ courseId, edit }: NewCourseState, isLive: boolean): string | null =>
-  courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+function noteOf({ courseId, edit, needsRequired }: NewCourseState, isLive: boolean): string | null {
+  if (needsRequired) {
+    return NEW_COPY.requiredFirst;
+  }
+  return courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
+}
 
 /** Lets a package go in: the course is saved as a draft first, with the module it goes to. */
 function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<typeof useSaving>) {

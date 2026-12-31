@@ -20,7 +20,7 @@ export function AddTool({
       onClose={onClose}
       returnFocus={returnFocus}
     >
-      <ToolLessonFields lesson={lesson} />
+      <ToolLessonFields lesson={lesson} inLibrary />
       <div role="alert">{failed}</div>
       <Button
         size="lg"

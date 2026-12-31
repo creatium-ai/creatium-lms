@@ -18,6 +18,7 @@ export type LearnerState = z.infer<typeof LearnerState>;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export const MyItem = z.object({
+  optional: z.boolean().optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -46,6 +47,11 @@ export const MyItem = z.object({
       title: z.string(),
       condition: z.string().optional(),
       alternatives: z.array(z.guid()).optional(),
+      /**
+       * Only in the preview of a course: sets of lessons, one of which is enough. Left out when all
+       * of `alternatives` are needed.
+       */
+      enough: z.array(z.array(z.guid())).optional(),
     })
     .optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
@@ -74,7 +80,7 @@ export const MyOutline = z.object({
   ...CourseCover.shape,
   state: LearnerState,
   renewing: Renewing,
-  /** Kept from the first time every item was done, also when an item is added later. */
+  /** Kept from the first time every required item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
   completedByHand: CompletedByHand,
   completedDay: CompletedDay,
@@ -86,7 +92,12 @@ export const MyOutline = z.object({
   /** Whether its items can be opened now. False once unpublished, and once access ended. */
   available: z.boolean(),
   itemCounts: ItemCounts,
-  /** The course as a whole: the average of its items. Nothing is reported to its id. */
+  /**
+   * Only in the preview of a course whose lessons open in order. There `opensAfter` has the rules of
+   * packages alone: the page works out the order from what was done in it.
+   */
+  inOrder: z.boolean().optional(),
+  /** The course as a whole: the average of its required items. Nothing is reported to its id. */
   attempt: AttemptProgress.nullable(),
   modules: z.array(MyModule),
 });

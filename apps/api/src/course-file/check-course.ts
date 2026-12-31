@@ -62,7 +62,7 @@ function checkIdentifiers(course: CourseFile): void {
       continue;
     }
     const valid = content.prerequisites
-      ? course.version === ORDER_VERSION && content.identifier
+      ? course.version >= ORDER_VERSION && content.identifier
       : (content.identifier?.length ?? 0) <= MAX_IDENTIFIER;
     if (!valid) {
       throw refusedFile('The lesson identifier does not match this file version', COURSE_JSON);

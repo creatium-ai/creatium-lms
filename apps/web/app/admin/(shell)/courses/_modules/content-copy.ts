@@ -5,6 +5,7 @@ import {
   notInLibrary,
   pageChanged,
   PUBLISHED_MEANWHILE,
+  REQUIRED_LESSON,
   SKILL_REMOVED,
   toolRefused,
   toolsOff,
@@ -89,6 +90,7 @@ const REASONS: Partial<Record<Failure['kind'], string>> = {
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   gone: 'This course is no longer there. Someone may have deleted it.',
   no_such_skill: SKILL_REMOVED,
+  required_lesson: REQUIRED_LESSON,
   published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'No answer came back, so your changes may be saved or not. Save again: nothing is added twice.',

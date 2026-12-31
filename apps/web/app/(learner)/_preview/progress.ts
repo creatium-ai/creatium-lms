@@ -7,7 +7,8 @@ import {
   type Stretch,
 } from '@open-lms/contracts';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { doneIn, itemsOf, opensAfterIn } from '../_course/outline-model';
+import { doneIn, itemsOf } from '../_course/outline-model';
+import { turnsIn } from './turns';
 
 /** As the server counts it: the length is in whole seconds, and the video may end just before. */
 const GRACE_SECONDS = 1;
@@ -76,11 +77,17 @@ const isEnough = (seconds: number, lengthSeconds: number, percent: number): bool
 const shareOf = ({ state, attempt }: MyItem): number =>
   state === 'completed' ? 1 : (attempt?.progress ?? 0);
 
-function courseState(items: readonly MyItem[]): MyOutline['state'] {
+const lastCompletion = (items: readonly MyItem[]): string | null =>
+  items
+    .flatMap(({ attempt }) => attempt?.completedAt ?? [])
+    .sort()
+    .at(-1) ?? null;
+
+function courseState(items: readonly MyItem[], started: boolean): MyOutline['state'] {
   if (items.length > 0 && doneIn(items) === items.length) {
     return 'completed';
   }
-  return items.some(({ attempt }) => attempt !== null) ? 'in_progress' : 'not_started';
+  return started ? 'in_progress' : 'not_started';
 }
 
 /**
@@ -90,6 +97,8 @@ function courseState(items: readonly MyItem[]): MyOutline['state'] {
 export class PreviewProgress {
   private readonly kept = new Map<string, Kept>();
   private readonly openedAnyway = new Set<string>();
+  /** Each course as the server gave it, with the rules as they are there. */
+  private readonly sources = new Map<string, MyOutline>();
 
   /** The server's answer to opening a lesson, with what this tab knows of it. */
   opened(answer: ItemLaunchResponse): ItemLaunchResponse {
@@ -150,24 +159,32 @@ export class PreviewProgress {
 
   /** The course as the server has it, for someone who has done in it what was done in this tab. */
   over(outline: MyOutline): MyOutline {
+    this.sources.set(outline.courseId, outline);
     const items = itemsOf(outline).map((item) => this.withAttempt(item));
-    const waiting = opensAfterIn(items);
-    const seen = new Map(items.map((item) => [item.id, this.withTurn(item, waiting)]));
+    const turns = turnsIn(items, outline.inOrder === true);
+    const seen = new Map(items.map((item) => [item.id, this.withTurn(item, turns)]));
     const attempts = items.flatMap(({ attempt }) => attempt ?? []);
-    const state = courseState(items);
+    const required = items.filter((item) => !item.optional);
+    const state = courseState(required, attempts.length > 0);
     const [latest] = attempts.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-    const progress = items.reduce((sum, item) => sum + shareOf(item), 0) / (items.length || 1);
+    const progress =
+      required.reduce((sum, item) => sum + shareOf(item), 0) / (required.length || 1);
     return {
       ...outline,
       state,
-      completedAt: state === 'completed' ? (latest?.lastActivityAt ?? null) : null,
-      itemCounts: { total: items.length, completed: doneIn(items) },
+      completedAt: state === 'completed' ? lastCompletion(required) : null,
+      itemCounts: { total: required.length, completed: doneIn(required) },
       attempt: latest ? { ...latest, progress, completedAt: null } : null,
       modules: outline.modules.map((module) => ({
         ...module,
         items: module.items.map((item) => seen.get(item.id) ?? item),
       })),
     };
+  }
+
+  /** The same for a page that shows one of these answers already. */
+  again(shown: MyOutline): MyOutline {
+    return this.over(this.sources.get(shown.courseId) ?? shown);
   }
 
   private keep(itemId: string, attempt: AttemptProgress): AttemptProgress {
@@ -184,24 +201,10 @@ export class PreviewProgress {
     return { ...item, attempt, state: attempt.completedAt ? 'completed' : 'in_progress' } as MyItem;
   }
 
-  /**
-   * A rule from a package asks for a result, which nobody keeps here. It is met once every lesson
-   * it waits for is done in this tab. With none to wait for, the lesson is closed for good.
-   */
-  private ruleLeft(rule: NonNullable<MyItem['opensAfter']>): MyItem['opensAfter'] {
-    const lessons = rule.alternatives ?? [rule.id];
-    const isDone = (id: string) => Boolean(this.kept.get(id)?.attempt.completedAt);
-    return lessons.length > 0 && lessons.every(isDone) ? undefined : rule;
-  }
-
-  /** The server says which lessons have an order: in it, all but the first one wait at the start. */
-  private withTurn(item: MyItem, waiting: ReturnType<typeof opensAfterIn>): MyItem {
-    if (!item.opensAfter) {
-      return item;
-    }
-    const { opensAfter: before, ...open } = item;
-    const turn = before.condition ? this.ruleLeft(before) : waiting.get(item.id);
-    const after = this.openedAnyway.has(item.id) ? undefined : turn;
+  /** A lesson whose turn has not come waits, unless the author opened it anyway. */
+  private withTurn(item: MyItem, turns: ReturnType<typeof turnsIn>): MyItem {
+    const { opensAfter: _rule, ...open } = item;
+    const after = this.openedAnyway.has(item.id) ? undefined : turns.get(item.id);
     return (after ? { ...open, opensAfter: after } : open) as MyItem;
   }
 }
