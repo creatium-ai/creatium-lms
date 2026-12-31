@@ -136,6 +136,8 @@ const AREAS: readonly Area[] = [
   { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
+  // Before the library and the courses, whose paths it shares.
+  { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
   { holds: isNotificationsPath, answer: answerNotifications },
@@ -151,8 +153,6 @@ const AREAS: readonly Area[] = [
   { holds: isConnectorAppsPath, answer: answerConnectorApps },
   { holds: isContextPolicyPath, answer: answerContextPolicy },
   { holds: isLessonPagesPath, answer: answerLessonPages },
-  // Before the library, whose paths it shares.
-  { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLibraryPath, answer: answerLibrary },
   {
     holds: isOrgTreePath,

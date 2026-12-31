@@ -28,6 +28,7 @@ import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
@@ -64,6 +65,7 @@ interface BodyProps extends AddDialogProps {
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
 }
@@ -87,7 +89,7 @@ function Step(props: BodyProps): JSX.Element | null {
   const isFull = limit !== null;
   const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...uploading} upload={upload} />;
+    return <PackageStep {...uploading} upload={upload} library={props.library} />;
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
@@ -153,23 +155,22 @@ function footer(adding: ReturnType<typeof useAdding>, into: string): JSX.Element
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, closing, direct, steps } = adding;
+  const { formId, closing, direct, steps, isBusy } = adding;
   const { choice } = steps;
   const requiresReview = adding.upload.refused?.requiresReview === true;
   const canGoBack = choice !== null && adding.isChoosing && !requiresReview;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
-  const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
       <AddPanel
         open
         dividers
         size={requiresReview ? 'md' : 'lg'}
-        busy={closing.isSaving || direct.library.busy}
+        busy={closing.isSaving || isBusy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        headerActions={canGoBack || direct.review ? <Back onClick={adding.goBack} /> : undefined}
         onClose={() => {
-          if (!direct.library.busy) {
+          if (!isBusy) {
             closing.close();
           }
         }}
