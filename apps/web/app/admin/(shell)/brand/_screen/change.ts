@@ -123,21 +123,29 @@ async function meanwhile(
   return isSeen(latest.data) ? null : { kind: 'brand_changed' };
 }
 
-function lookMeanwhile(change: Partial<BrandLook>, seen: BrandLook): Promise<BrandResult | null> {
+function lookMeanwhile(
+  change: Partial<BrandLook>,
+  seen: readonly Partial<BrandLook>[],
+): Promise<BrandResult | null> {
   const fields = (['mainColor', 'accentColor'] as const).filter((field) => change[field]);
-  const has = (wanted: Partial<BrandLook>) => (brand: Brand) =>
-    fields.every((field) => (brand.look ?? STANDARD_LOOK)[field] === wanted[field]);
-  return meanwhile(has(seen), has(change));
+  const isOneOf = (looks: readonly Partial<BrandLook>[]) => (brand: Brand) =>
+    fields.every((field) =>
+      looks.some((look) => look[field] === (brand.look ?? STANDARD_LOOK)[field]),
+    );
+  return meanwhile(isOneOf(seen), isOneOf([change]));
 }
 
-/** `seen`: the colors the page showed before, for a change that saves itself. */
+/**
+ * `seen`: the colors the page knows of, for a change that saves itself: those it showed, and those
+ * it sent without an answer.
+ */
 export async function changeLook(
   input: unknown,
   expectedOther?: string,
   seen?: unknown,
 ): Promise<BrandResult> {
   const look = BrandLookChange.safeParse(input);
-  const before = BrandLook.optional().safeParse(seen);
+  const before = BrandLook.partial().array().optional().safeParse(seen);
   if (!look.success || !before.success) {
     return INVALID;
   }
@@ -175,15 +183,15 @@ async function retryLook(
   );
 }
 
-/** `seen`: the theme the page showed before, for a change that saves itself. */
+/** `seen`: the themes the page knows of, in the same way. */
 export async function changeTheme(theme: unknown, seen?: unknown): Promise<BrandResult> {
   const choice = LearnerThemeChoice.safeParse({ theme });
-  const before = LearnerThemeChoice.partial().safeParse({ theme: seen });
+  const before = LearnerThemeChoice.shape.theme.array().optional().safeParse(seen);
   if (!choice.success || !before.success) {
     return INVALID;
   }
-  const has = (wanted: unknown) => (brand: Brand) => brand.theme === wanted;
-  const stopped = seen !== undefined && (await meanwhile(has(seen), has(theme)));
+  const isOneOf = (themes: readonly unknown[]) => (brand: Brand) => themes.includes(brand.theme);
+  const stopped = before.data && (await meanwhile(isOneOf(before.data), isOneOf([theme])));
   return stopped || outcomeOf(await saveTheme(choice.data));
 }
 

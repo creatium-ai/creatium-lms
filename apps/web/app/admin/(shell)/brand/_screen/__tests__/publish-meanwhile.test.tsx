@@ -280,8 +280,8 @@ it.each([
   expect(screen.getByText(COPY.saving)).toBeTruthy();
   expect(await screen.findByText(COPY.saved, {}, { timeout: 3000 })).toBeTruthy();
   expect(vi.mocked(changeLookAction).mock.calls).toEqual([
-    [NAVY, undefined, STANDARD_LOOK],
-    [look, undefined, NAVY],
+    [NAVY, undefined, [STANDARD_LOOK]],
+    [look, undefined, [NAVY]],
   ]);
 });
 
@@ -300,8 +300,8 @@ it.each([
   expect([radio(name).checked, waits()]).toEqual([true, '']);
   await sentLater(() =>
     expect(vi.mocked(changeThemeAction).mock.calls).toEqual([
-      ['studio', null],
-      [theme, 'studio'],
+      ['studio', [null]],
+      [theme, ['studio']],
     ]),
   );
 });

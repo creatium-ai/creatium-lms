@@ -14,15 +14,19 @@ function keepColors(now: RefObject<Choice>, change: (next: Choice) => void) {
   const before = now.current;
   return (fields: readonly (keyof BrandLook)[]) => {
     const current = now.current;
-    const { look, explicitGold, followLive, suggested } = before;
-    if (suggested || !current.suggested) {
-      change({ ...current, look, explicitGold, followLive, suggested });
+    const { look, explicitGold, followLive, own } = before;
+    if (own || !current.own) {
+      change({ ...current, look, explicitGold, followLive, own });
       return;
     }
     // A website answered during the visit: only what was picked by hand goes back.
     const back = fields.map((field) => [field, look[field]]);
     const colors = Object.fromEntries(back) as Partial<BrandLook>;
-    change({ ...current, look: { ...current.look, ...colors } });
+    change({
+      ...current,
+      look: { ...current.look, ...colors },
+      own: { ...current.own, ...colors },
+    });
   };
 }
 
@@ -39,7 +43,7 @@ export function useChoice(first: Choice, say: Say) {
     say(null);
     change({
       ...now.current,
-      ...(part.look && { followLive: undefined, suggested: undefined }),
+      ...(part.look && { followLive: undefined, own: undefined }),
       ...part,
     });
   };
@@ -57,7 +61,7 @@ export function useChoice(first: Choice, say: Say) {
       ? { ...current.look, ...colors }
       : previewLook(current.look, colors, current.explicitGold);
     const followLive = [...(keepLive(current, colors) ?? []), ...withdrawn];
-    change({ ...current, look, followLive, suggested: true });
+    change({ ...current, look, followLive, own: current.own ?? current.look });
   };
   return {
     choice,

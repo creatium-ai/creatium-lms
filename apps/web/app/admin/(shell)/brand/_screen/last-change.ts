@@ -25,7 +25,7 @@ export function withSaved(
   part: Part,
   [before, now]: readonly [Choice, Choice],
 ): LastChange | undefined {
-  const moves: Moves = last?.visit === visit ? { ...last.moves } : {};
+  const moves: Moves = last?.of === of && last.visit === visit ? { ...last.moves } : {};
   for (const field of fieldsOf(part)) {
     const from = moves[field]?.from ?? valuesOf(before)[field];
     const to = valuesOf(now)[field];

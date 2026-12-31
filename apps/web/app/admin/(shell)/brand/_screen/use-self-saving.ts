@@ -1,7 +1,9 @@
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { choiceOf, type Choice, type Part } from './brand-parts';
+import { STANDARD_LOOK } from '../../../../_brand/palette';
+import { choiceOf, ownBeside, partsOf, type Choice, type Part } from './brand-parts';
 import type { SavesItself } from './last-change';
 import type { ColorEdits } from './palettes';
+import type { useLostAnswers } from './lost-answers';
 import type { Turn } from './turn';
 import { useAutosave } from './use-autosave';
 import type { Chosen } from './use-chosen';
@@ -11,13 +13,14 @@ import type { Chosen } from './use-chosen';
  * before is gone once another is saved. Those wait for Publish, and so do suggested colors, which
  * belong to the logo that came with them.
  */
-const savesItself =
-  ({ suggested }: Choice) =>
-  ({ of }: Part): boolean =>
-    of === 'theme' || (of === 'look' && !suggested);
+const ownParts = (choice: Choice, inUse: Choice): Part[] =>
+  partsOf({ ...choice, look: ownBeside(choice, inUse.look) ?? choice.look }, inUse, {}).map(
+    (part) => ({ ...part, itself: true }),
+  );
 
 interface Options {
   turn: Turn;
+  answers: ReturnType<typeof useLostAnswers>;
   fallback: LearnerThemeId;
   on: boolean;
 }
@@ -50,32 +53,32 @@ function editsOf(chosen: Chosen['chosen'], begin: () => void, touch: (of: SavesI
 }
 
 /** What saves itself on the Brand page. Off: nothing does, as in setup. */
-export function useSelfSaving({ chosen, live, partsNow, onSaved }: Chosen, options: Options) {
-  const { turn, fallback, on } = options;
+export function useSelfSaving({ chosen, live, saved, onSaved }: Chosen, options: Options) {
+  const { turn, answers, fallback, on } = options;
   const auto = useAutosave({
     turn,
-    partsNow: () => (on ? partsNow().filter(savesItself(chosen.now.current)) : []),
-    guard: (parts) => {
-      const seen = live.current;
-      return parts.map((part) => ({ ...part, send: (previous) => part.send(previous, seen) }));
+    partsNow: () => (on ? ownParts(chosen.now.current, choiceOf(live.current, fallback)) : []),
+    guard: (part) => {
+      const seen = answers.seen(live.current);
+      return answers.track({ ...part, send: (previous) => part.send(previous, seen) });
     },
     choiceOfBrand: (brand = live.current) => choiceOf(brand, fallback),
     onSaved,
     change: chosen.edit,
   });
-  const without = (parts: readonly Part[], choice: Choice): readonly Part[] =>
-    on ? parts.filter((part) => !savesItself(choice)(part)) : parts;
+  const without = (parts: readonly Part[], waits: unknown): readonly Part[] =>
+    on ? parts.filter(({ of }) => of !== 'theme' && (of !== 'look' || waits)) : parts;
   /** For Undo of what waits for Publish: a color or theme on its way to being saved stays. */
   const withoutWaiting = (inUse: Choice): Choice => {
-    const own = chosen.now.current;
-    if (!on) {
-      return inUse;
-    }
-    return own.suggested ? { look: inUse.look, theme: own.theme } : own;
+    const { now } = chosen;
+    const own = ownBeside(now.current, inUse.look);
+    return on ? { ...now.current, look: own ?? now.current.look, own: undefined } : inUse;
   };
+  const waits = ownBeside(chosen.choice, saved.look ?? STANDARD_LOOK);
   const brand = {
     saving: auto.state,
-    shownLook: chosen.choice.suggested ? null : chosen.choice.look,
+    whyNotSaved: auto.failed,
+    shownLook: waits ? null : chosen.choice.look,
     saveNow: auto.save,
     saveAgain: auto.again,
     undoSaved: auto.undo,

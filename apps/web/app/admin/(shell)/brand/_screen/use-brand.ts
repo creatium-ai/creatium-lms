@@ -10,15 +10,17 @@ import {
   stateOf,
   lookFor,
   choiceOf,
+  ownBeside,
   picturesOf,
   type Choice,
   type Picked,
 } from './brand-parts';
 import { COPY } from './copy';
 import type { Message } from './Outcome';
+import type { SavesItself } from './last-change';
 import type { ColorEdits } from './palettes';
 import type { PartOf } from './unpublished';
-import type { SaveState } from './use-autosave';
+import type { NotSaved, SaveState } from './use-autosave';
 import { useChosen, type Chosen } from './use-chosen';
 import type { useChoice } from './use-choice';
 import type { usePictures } from './use-pictures';
@@ -47,12 +49,14 @@ export interface BrandDraft {
   toPublish: readonly PartOf[];
   /** What came of what saves itself. Null: nothing to say. */
   saving: SaveState | null;
+  /** Why the colors or the theme are not saved. */
+  whyNotSaved: NotSaved;
   /** Colors that may be shown on the whole page: not those a website only suggested. */
   shownLook: BrandLook | null;
   /** Saves now what saves itself. False when it did not work. */
   saveNow: () => Promise<boolean>;
   /** The same after it failed. */
-  saveAgain: () => Promise<boolean>;
+  saveAgain: (of: SavesItself) => Promise<boolean>;
   /** Takes back the last change that saved itself, and saves that. */
   undoSaved: () => void;
   /** Begins a visit to the color picker. What it gives puts these colors back. */
@@ -111,7 +115,7 @@ export function useBrand(
     font,
     busy: saves.busy,
     ...stateOf(chosen.choice, inUse, pictures.picked, changesIn(onWay, waiting)),
-    toPublish: changesIn(onWay, own.without(waiting, chosen.choice)),
+    toPublish: changesIn(onWay, own.without(waiting, ownBeside(chosen.choice, inUse.look))),
     message: message ?? unsure,
     pictures: picturesOf(pictures.picked, saved),
     ...brandActions(draft, edits, () => own.withoutWaiting(inUse), unsure),

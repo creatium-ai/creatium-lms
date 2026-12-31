@@ -182,7 +182,7 @@ describe('the Brand page', () => {
     expect([publish(), screen.queryByText(COPY.notLive)]).toEqual([null, null]);
     expect(screen.getByText(COPY.saving).getAttribute('role')).toBe('status');
     expect((await says(COPY.saved)).getAttribute('role')).toBe('status');
-    expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look, undefined, STANDARD_LOOK);
+    expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look, undefined, [STANDARD_LOOK]);
     expect(changePictureAction).not.toHaveBeenCalled();
     expect(publish()).toBeNull();
   });
@@ -219,7 +219,7 @@ describe('the Brand page', () => {
     expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
       { mainColor: '#7A1F2B' },
       STANDARD_LOOK.accentColor,
-      STANDARD_LOOK,
+      [STANDARD_LOOK],
     );
     expect(await says(COPY.saved)).toBeTruthy();
   });
@@ -399,12 +399,12 @@ describe('the learner theme', () => {
     expect(changeThemeAction).not.toHaveBeenCalled();
     const note = await says(COPY.saved);
     expect(card(COPY.theme).contains(note), 'said beside the theme').toBe(true);
-    expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio', null]]);
+    expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio', [null]]]);
     expect(changeLookAction).not.toHaveBeenCalled();
     await press(COPY.undoNames.theme);
     await says(COPY.undone);
     expect(radio('Atlas').checked).toBe(true);
-    expect(vi.mocked(changeThemeAction).mock.lastCall).toEqual(['atlas', 'studio']);
+    expect(vi.mocked(changeThemeAction).mock.lastCall).toEqual(['atlas', ['studio']]);
   });
 
   it('is picked with the arrow keys, and saves nothing once it is back', async () => {

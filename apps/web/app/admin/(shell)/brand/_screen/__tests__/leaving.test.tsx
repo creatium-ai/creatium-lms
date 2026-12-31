@@ -124,7 +124,7 @@ it('saves the last change before it goes on, without a question', async () => {
   await chooseRoom();
   expect(await goToPeople()).toBe(true);
   await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/people'));
-  expect(changeThemeAction).toHaveBeenCalledExactlyOnceWith('studio', 'paper');
+  expect(changeThemeAction).toHaveBeenCalledExactlyOnceWith('studio', ['paper']);
   expect([question(), unsaved()]).toEqual([null, null]);
 });
 
