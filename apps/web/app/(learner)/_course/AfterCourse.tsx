@@ -8,10 +8,10 @@ import { useCalls } from './calls';
 import { Under } from './look';
 import { allDone, isCourseDone, isMarkedDone, isSingle, type Place } from './outline-model';
 
-/** What the course asks, on the page of a lesson that is done, once the course is. */
+/** Once all required lessons are done, feedback is available on optional lessons too. */
 export function Survey({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
-  const isFinished = allDone(outline) || isMarkedDone(outline);
-  const isDone = isFinished && (isSingle(outline) || place.item.state === 'completed');
+  const marked = isMarkedDone(outline) && (isSingle(outline) || place.item.state === 'completed');
+  const isDone = allDone(outline) || marked;
   return <SurveyCard courseId={outline.courseId} isDone={isDone} />;
 }
 

@@ -44,10 +44,19 @@ for (const theme of LEARNER_THEMES) {
       await learner.openCourse(COURSE);
       await expect(learner.main).toContainText(`Expires on ${dayIn(20)}`);
       await looksRight();
-      await learner.button('Renew').click();
       const question = page.getByRole('alertdialog', { name: 'Renew your certificate?' });
-      await expect(question).toContainText(`stays valid until ${dayIn(20)}`);
-      await looksRight();
+      // Opened at each size: a look may draw its page anew when the window changes between them.
+      for (const size of [PHONE, DESKTOP]) {
+        await page.setViewportSize(size);
+        await learner.button('Renew').click();
+        await expect(question).toContainText(`stays valid until ${dayIn(20)}`);
+        await untilStill(page);
+        await expectNoHorizontalOverflow(page);
+        await expectNoA11yViolations(page);
+        await question.getByRole('button', { name: 'Cancel' }).click();
+        await expect(question).toHaveCount(0);
+      }
+      await learner.button('Renew').click();
       await question.getByRole('button', { name: 'Renew' }).click();
     });
 

@@ -101,6 +101,18 @@ function uploadEntries(
   return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
 }
 
+function editEntries(item: DraftItem, module: DraftModule, editor: Editor): MenuEntry[] {
+  const fields = () => editor.ask({ kind: 'change', key: item.key });
+  const change = { id: 'change', label: C.change, onSelect: fields };
+  if (!pageOf(item.content)) {
+    return [change];
+  }
+  return [
+    { ...change, onSelect: () => editor.write(module.key, item) },
+    { id: 'fields', label: 'Lesson settings', onSelect: fields },
+  ];
+}
+
 function entriesOf(
   { item, module, editor, hasOthers }: ItemRowProps,
   takesPackages: boolean,
@@ -111,14 +123,7 @@ function entriesOf(
   const uploaded = uploadEntries(item, takesPackages, askReplace);
   const isLast = at === module.items.length - 1;
   return [
-    {
-      id: 'change',
-      label: C.change,
-      onSelect: () =>
-        pageOf(item.content) !== null
-          ? editor.write(module.key, item)
-          : editor.ask({ kind: 'change', key: item.key }),
-    },
+    ...editEntries(item, module, editor),
     ...uploaded,
     { kind: 'divider', id: 'moving' },
     { id: 'up', label: C.up, disabled: at === 0, onSelect: () => move(at - 1) },
@@ -154,8 +159,14 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
       <S.ItemText>
         <S.ItemName>{item.title}</S.ItemName>
         <S.Soft>
-          <span>{about ? `${type} · ` : type}</span>
-          {about}
+          {type}
+          {item.optional && (
+            <>
+              {' '}
+              &middot; <span>Optional</span>
+            </>
+          )}
+          {about && <S.Description> &middot; {about}</S.Description>}
         </S.Soft>
         {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
       </S.ItemText>

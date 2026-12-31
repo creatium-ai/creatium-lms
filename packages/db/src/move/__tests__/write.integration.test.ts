@@ -67,7 +67,7 @@ let adminId: string;
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
-  const { items } = await seedInModules(old.db, oak, [toolItem(toolId)]);
+  const { items } = await seedInModules(old.db, oak, [{ ...toolItem(toolId), optional: true }, {}]);
   [toolLesson] = items;
   ltiParams = JSON.stringify({
     toolId,
@@ -185,7 +185,11 @@ describe('writing a company into a new LMS', () => {
       expect.objectContaining({ id: toolId, deep_link_url: deepLinkUrl }),
     );
     expect(written.course_items).toContainEqual(
-      expect.objectContaining({ id: toolLesson, ...withTool }),
+      expect.objectContaining({
+        id: toolLesson,
+        optional: expect.stringMatching(/^t/),
+        ...withTool,
+      }),
     );
     expect(written.library_items).toContainEqual(expect.objectContaining(withTool));
     expect(written.lti_line_items).toContainEqual(

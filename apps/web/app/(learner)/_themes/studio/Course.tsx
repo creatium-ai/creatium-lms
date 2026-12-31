@@ -45,7 +45,7 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
     return (
       <p>
         Completed on <LocalDate iso={course.finishedOn} />
-        {done === total ? null : ` · ${count}`}
+        {course.marked || done === total ? null : ` · ${count}`}
         <AndAccess access={course.access ?? null} />
       </p>
     );

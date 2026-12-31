@@ -89,6 +89,8 @@ describe('a course from a file', () => {
     const files = place();
     await expectFiles(t.db, org, [files]);
     const made = wholeCourse(files);
+    // It is in the file as well, whether somebody has to take it or not.
+    made.modules![0]!.items[1]!.optional = true;
     await add(made);
     const records = await t.db
       .select({ action: auditEvents.action, details: auditEvents.details })
