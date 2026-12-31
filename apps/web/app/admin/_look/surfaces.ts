@@ -1,4 +1,7 @@
-import type { MakerSkin } from '@open-lms/maker-ui';
+import { WINDOW_HEIGHT, type MakerSkin } from '@open-lms/maker-ui';
+
+/** Leaves out the buttons with light words on a color of their own. */
+const NOT_FILLED = ':not([data-variant="primary"]):not([data-variant="danger"])';
 
 /** Lists, pop-ups and messages. */
 export const surfaceSkin: MakerSkin = {
@@ -66,7 +69,7 @@ export const surfaceSkin: MakerSkin = {
       '[data-phone="full"] > &': {
         alignSelf: 'end',
         height: 'auto',
-        maxHeight: 'calc(100dvh - 32px)',
+        maxHeight: `calc(${WINDOW_HEIGHT} - 32px)`,
         '&[data-dividers] > :first-child': { paddingTop: 30 },
       },
       '[data-phone] > &': {
@@ -94,8 +97,9 @@ export const surfaceSkin: MakerSkin = {
     [breakpoints.down('sm')]: { fontSize: 22 },
   }),
   dialogFoot: ({ maker, breakpoints }) => ({
-    // The way out is a button too, with a line around it.
-    '&& > button:first-of-type:not(:last-of-type)': {
+    // The way out is a button too, with a line around it. A main button can come first as well,
+    // and keeps its own colors.
+    [`&& > button:first-of-type:not(:last-of-type)${NOT_FILLED}`]: {
       paddingInline: 20,
       border: `1px solid ${maker.border.default}`,
       background: maker.surface.card,

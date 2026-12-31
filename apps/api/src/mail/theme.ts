@@ -7,6 +7,9 @@ export const MAIL_THEME = {
   primary: '#10515A',
   /** surface.actionHover */
   primaryHover: '#0B3E45',
+  buttonHeight: 48,
+  buttonPaddingX: 24,
+  buttonRadius: 12,
   /** paper.white: a mail reads as a letter, on white, whatever the product's own page tone is */
   page: '#FFFFFF',
   /** text.primary */
@@ -29,6 +32,9 @@ export const MAIL_THEME = {
 export const MAIL_THEME_TOKENS: Record<keyof typeof MAIL_THEME, string> = {
   primary: 'surface.action',
   primaryHover: 'surface.actionHover',
+  buttonHeight: 'controlHeight.lg',
+  buttonPaddingX: 'controlPaddingX.lg',
+  buttonRadius: 'corner.controlLg',
   page: 'paper.white',
   ink: 'text.primary',
   muted: 'text.secondary',

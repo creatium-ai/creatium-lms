@@ -274,3 +274,13 @@ test('a field the API does not know is refused', () => {
 test('a change needs at least one field', () => {
   assert.equal(readChanges({}).ok, false);
 });
+
+test('a stale individual grant cannot remove the current manual role', () => {
+  const people = organisation();
+  const grant = id(10);
+  people[3].roles = [{ ...held('author'), manualGrant: grant }];
+  const admin = roles(people, ADMIN);
+  assert.equal(refusal(removeRole(admin, PLAIN, 'author', id(11))), 'role_changed');
+  assert.deepEqual(people[3].roles, [{ ...held('author'), manualGrant: grant }]);
+  assert.deepEqual(rolesOf(removeRole(admin, PLAIN, 'author', grant)), []);
+});

@@ -72,3 +72,7 @@ export class Latest {
     return result;
   }
 }
+
+export function savedHome(data) {
+  return data?.id && !data.signedOut ? { rows: [{ title: 'Open' }] } : null;
+}

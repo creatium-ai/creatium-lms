@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import { JOB_LABELS, JobKey, type AuditEvent, type AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
@@ -8,8 +8,11 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { OWN_FIELD_PARTS } from './own-field-parts';
+import { PACKAGE_DETAILS } from './package-details';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
+import { VIDEO_REFUSED } from './video-refused';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -18,6 +21,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   userName: 'directory user name',
   externalId: 'directory id',
   invite: 'invitation',
+  ownFields: 'your own fields',
 };
 const UNIT_FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
@@ -32,7 +36,8 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
-  catalog: 'catalog visibility',
+  certificates: 'certificate settings',
+  catalog: 'whether people can enroll themselves',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
   questions: 'feedback questions',
@@ -45,6 +50,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
+  write: 'Create drafts',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   tools: 'what assistants can do',
@@ -61,6 +67,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   learning_path: PATH_FIELDS,
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
+  own_field: OWN_FIELD_PARTS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
@@ -78,8 +85,11 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'fontVersion',
   'name',
+  'title',
   'ruleId',
   'afterCourseId',
+  // Ids. The person's page says what each field is called.
+  'ownFields',
   'assignmentId',
   'videoId',
   'replacedVideoId',
@@ -89,13 +99,6 @@ const DUE: Readonly<Record<string, string>> = {
   none: 'No due date',
   fixed: 'Due on a fixed date',
   relative: 'Due a number of days after it starts',
-};
-const VIDEO_REFUSED: Readonly<Record<string, string>> = {
-  not_a_video: 'it is not an MP4 or WebM video',
-  codec: 'browsers cannot play it',
-  duration: 'its length cannot be read',
-  too_long: 'it is longer than a day',
-  unreadable: 'the file is damaged',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */
@@ -130,6 +133,10 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   previousOrgUnitId: (unit, units) => `Covered before: ${unitText(unit, units)}`,
   previousGroupPath: ([path]) => `Group before: ${path}`,
   status: ([status]) => (status === 'invited' ? 'Has not signed in yet' : 'Can sign in again'),
+  job: ([key]) => {
+    const job = JobKey.safeParse(key);
+    return job.success ? JOB_LABELS[job.data] : 'Background job';
+  },
   host: ([host]) => `Mail server: ${host}`,
   sender: ([sender]) => `Sender: ${sender}`,
   provider: ([provider = '']) => providerDetail(provider),
@@ -140,9 +147,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   from: ([day = '']) => `Before: ${endDay(day)}`,
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
-  version: ([version]) => `Package version ${version}`,
   fontSlot: ([slot]) => `Font file ${slot}`,
-  scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
@@ -152,6 +157,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
+  ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
 
@@ -168,7 +174,8 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
-const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
+/** Lists that say nothing when nothing is in them. */
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
@@ -176,7 +183,7 @@ const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
   !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
-  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
+  !(CAN_BE_EMPTY.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,

@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
-import { controlCourses } from '../../../helpers/courses-api';
+import { controlCourses, markElsewhere } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
+import { FIXTURES } from '../../../mock-api/people-data';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -12,6 +13,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 const REPORT = `${REPORT_PATH}/${COURSES.crowded}?course=Data+privacy`;
 const OVERDUE = 'Lena Tanaka';
 const DONE = 'Aiko Silva';
+const REASON = 'Attended the class on site';
 
 async function exported(page: Page, courses: CoursesPage) {
   const saved = page.waitForEvent('download');
@@ -79,6 +81,34 @@ test('the file has everyone the filter leaves, not only this page', async ({ pag
 
   await courses.main.getByRole('button', { name: 'Next' }).click();
   await expect(page).toHaveURL(/status=finished.*after=/);
+});
+
+test('the file says whose course was completed by hand, on the day chosen for it', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const courses = new CoursesPage(page);
+  const token = await signInAs('admin');
+  const grace = async () => {
+    const { header, people } = await exported(page, courses);
+    expect(header).toMatch(/Score"?,"?Completed by hand"?$/);
+    return people
+      .find((line) => line.includes('Grace Mbeki'))
+      ?.slice(1, -1)
+      .split('","');
+  };
+  await courses.open(`${REPORT_PATH}/${COURSES.watched}`);
+  expect((await grace())?.at(-1)).toBe('No');
+  await markElsewhere(request, token, {
+    course: COURSES.watched,
+    person: FIXTURES.plain,
+    mark: { day: '2026-11-03', reason: REASON },
+  });
+  const marked = await grace();
+  expect(marked).toContain('2026-11-03');
+  expect(marked?.at(-1)).toBe('Yes');
+  expect(marked?.join()).not.toContain(REASON);
 });
 
 test('a filter that leaves nobody says so, and leads back to everyone', async ({

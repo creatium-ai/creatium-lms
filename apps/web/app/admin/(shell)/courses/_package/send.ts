@@ -31,6 +31,8 @@ export interface PackageTarget {
   place?: PackagePlace;
   /** The package that was shown there, null for none. Left out when that is not known. */
   seen?: string | null;
+  /** The reviewed course revision for a module append. */
+  revision?: number;
 }
 
 export type SendEnd = { ok: true; added: AddedPackage; stored?: StoredItem } | NotStored;
@@ -59,13 +61,17 @@ function goodEnd(json: unknown, isPlaced: boolean): SendEnd {
 
 const FOLDER = { module: 'modules', item: 'items' } as const;
 
-const seenQuery = (seen: PackageTarget['seen']): string =>
-  seen === undefined ? '' : `?${new URLSearchParams({ seenPackage: seen ?? 'none' })}`;
-
-function addressOf({ courseId, place, kind, seen }: PackageToSend): string {
+function addressOf({ courseId, place, kind, seen, revision }: PackageToSend): string {
   const within = place ? `/${FOLDER[place.kind]}/${encodeURIComponent(place.id)}` : '';
   const course = `/admin-api/courses/${encodeURIComponent(courseId)}`;
-  return `${course}${within}/package/${kind}${seenQuery(seen)}`;
+  const query = new URLSearchParams();
+  if (seen !== undefined) {
+    query.set('seenPackage', seen ?? 'none');
+  }
+  if (place?.kind === 'module' && revision !== undefined) {
+    query.set('revision', String(revision));
+  }
+  return `${course}${within}/package/${kind}${query.size > 0 ? `?${query}` : ''}`;
 }
 
 /** Sends the zip in one go. The answer comes once the LMS has unpacked and checked it. */

@@ -1,4 +1,9 @@
-import { IMPORT_CHANGED_SINCE, needsCode, type ImportResponse } from '@open-lms/contracts';
+import {
+  IMPORT_CHANGED_SINCE,
+  IMPORT_FIELDS_CHANGED,
+  needsCode,
+  type ImportResponse,
+} from '@open-lms/contracts';
 import {
   CompanyLimitError,
   importPeople,
@@ -14,7 +19,8 @@ import { refusalOf } from '../answer.js';
 import { readUpload } from './body.js';
 import { changesKey } from './changes.js';
 import { codesForImport, importCodeProvider, type ImportDeps } from './codes.js';
-import { readFile, type ImportLine } from './lines.js';
+import { type ImportFile } from './lines.js';
+import { columnsKey, readPeople } from './own-columns.js';
 import { capacityRefusals, howMany, RULES, weighLines } from './weigh.js';
 
 const conflict = (message: string) => () => new ApiError('conflict', message);
@@ -22,6 +28,12 @@ const changedSince = (): ApiError => {
   const message = 'Someone in the file was changed since the check, so nothing was done.';
   return new ApiError('conflict', `${message} Check the file again.`, [
     { path: IMPORT_CHANGED_SINCE, message },
+  ]);
+};
+const fieldsChanged = (): ApiError => {
+  const message = 'A field that the file fills was changed since the check, so nothing was done.';
+  return new ApiError('conflict', `${message} Check the file again.`, [
+    { path: IMPORT_FIELDS_CHANGED, message },
   ]);
 };
 const REFUSALS: Record<ImportRefusal, () => ApiError> = {
@@ -40,6 +52,8 @@ interface Asked {
   updateExisting: boolean;
   /** The key of the changes the caller has seen. Without it those of this moment are made. */
   changes?: string;
+  /** The key of the own fields that had a column at the check. */
+  columns?: string;
 }
 
 interface Imported extends Omit<ImportResponse, 'added'> {
@@ -58,9 +72,9 @@ function onlyWhatWasSeen(changes: ImportedChange[], seen: string | undefined): I
 async function importLines(
   { db, setup }: ImportDeps,
   { principal, actor, skipRefused, updateExisting, changes: seen }: Asked,
-  lines: readonly ImportLine[],
+  file: ImportFile,
 ): Promise<Imported | ImportRefusal> {
-  const { judged } = await weighLines(db, principal, lines, updateExisting);
+  const { judged } = await weighLines(db, principal, file, updateExisting);
   const changes = onlyWhatWasSeen(
     judged.flatMap(({ change }) => change ?? []),
     seen,
@@ -97,7 +111,7 @@ async function importLines(
   };
 }
 
-// How often the lines are read again because a team they name was deleted in between.
+// How often the file is read again because something it names was deleted in between.
 const TRIES = 3;
 
 /** Adds and changes the people of the file in one go: all of those that can be, or nobody. */
@@ -106,10 +120,19 @@ export async function importFile(
   asked: Asked,
   raw: RawBody,
 ): Promise<ImportResponse> {
-  const { lines } = readFile(await readUpload(raw));
-  let result = await importLines(deps, asked, lines);
-  for (let tries = 1; result === 'gone' && tries < TRIES; tries += 1) {
-    result = await importLines(deps, asked, lines);
+  const { db } = deps;
+  const bytes = await readUpload(raw);
+  let { columns } = asked;
+  let result: Imported | ImportRefusal = 'gone';
+  for (let tries = 0; result === 'gone' && tries < TRIES; tries += 1) {
+    const file = await readPeople(db, asked.principal, bytes);
+    const now = columnsKey(file.ownFields);
+    // Also from one try to the next: no column is left out because its field was deleted.
+    if (columns !== undefined && columns !== now) {
+      throw fieldsChanged();
+    }
+    columns = now;
+    result = await importLines(deps, asked, file);
   }
   if (typeof result === 'string') {
     throw REFUSALS[result]();

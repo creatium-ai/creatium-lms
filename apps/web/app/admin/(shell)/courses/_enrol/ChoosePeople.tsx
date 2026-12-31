@@ -20,13 +20,19 @@ interface PersonChoiceProps {
   enrolment: Enrolment;
 }
 
+/** Someone without a name goes by their email, which is not said twice. */
+function aboutPerson({ name, email, canEnrol }: Candidate): string | undefined {
+  const facts = [name === email ? null : email, canEnrol ? null : C.deactivated].filter(Boolean);
+  return facts.join('. ') || undefined;
+}
+
 function PersonChoice({ person, enrolment }: PersonChoiceProps): JSX.Element {
   return (
     <li>
       <Checkbox
         row
         label={person.name}
-        description={person.canEnrol ? person.email : `${person.email}. ${C.deactivated}`}
+        description={aboutPerson(person)}
         checked={enrolment.chosen.has(person.id)}
         disabled={!person.canEnrol}
         onChange={(on) => enrolment.choose([person], on)}

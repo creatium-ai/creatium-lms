@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { stillOpen } from './access.js';
+import { notDeletedIn } from './not-deleted.js';
 import { timeText } from './raw.js';
 
 /** By when a person has to complete a course, and whether that has passed. */
@@ -36,17 +37,22 @@ export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
  * the database's clock, while it is not completed and the person could still complete it. For a
  * read of `enrolments`; a removed one has none.
  */
-export const dueOfEnrolment = sql<DueJson>`(
+const dueOfEnrolmentAt = (clock: SQL): SQL<DueJson> => sql<DueJson>`(
   select jsonb_build_object('at', ${timeText(sql`due.at`)}, 'overdue',
-    due.at < now() and ${enrolments.completedAt} is null
+    due.at < ${clock} and ${enrolments.completedAt} is null
       and exists (select 1 from courses dc join users du on du.organisation_id = dc.organisation_id
         where dc.id = ${enrolments.courseId} and dc.published
           and du.id = ${enrolments.userId} and du.status <> 'deactivated'))
   from (select ${dueAtOfEnrolment} as at) due
   where due.at is not null and ${enrolments.removedAt} is null)`;
 
-/** Whether it is late, for sorting. For a read of `enrolments`. */
-export const isLate = sql<boolean>`coalesce((${dueOfEnrolment} ->> 'overdue')::boolean, false)`;
+export const dueOfEnrolment = dueOfEnrolmentAt(sql`now()`);
+
+/** Whether it is late for sorting at the clock of a page. For a read of `enrolments`. */
+export const isLateAt = (clock: SQL): SQL<boolean> =>
+  sql<boolean>`coalesce((${dueOfEnrolmentAt(clock)} ->> 'overdue')::boolean, false)`;
+
+export const isLate = isLateAt(sql`now()`);
 
 /** Each course of each learning path, with the day by which the person has to complete the path. */
 const PATH_DAYS = sql`learning_path_learners l
@@ -73,24 +79,26 @@ const soonest = (isOver: (day: SQL) => SQL): SQL =>
   sql`case when min(day.own) is not null
     then coalesce(min(${A_DAY}) filter (where not ${isOver(A_DAY)}), min(${A_DAY})) end`;
 
-const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): SQL =>
+type People = readonly string[] | SQL;
+const isOneOf = (organisationId: string, userIds: People, row: SQL): SQL =>
   sql`${row}.organisation_id = ${organisationId}
-    and ${row}.user_id = any (${sql.param([...userIds])}::uuid[])`;
+    and ${row}.user_id = any (${Array.isArray(userIds) ? sql.param(userIds) : userIds}::uuid[])`;
 
 /**
  * That day of every enrolment some people of a company can still work on: it stands, is open and
- * not completed, and its course is published. `isOver` says which days count no more. All days are
+ * not completed, and its course is published. Managers use `earliest`, even for a path alone.
+ * With `isOver`, `at` is the date for learner reminders, ignoring expired days. All days are
  * put in one list and grouped, never joined or asked for each enrolment: right after many people got
  * a rule or a path, Postgres has no statistics of it yet, and can plan a join that compares all with
  * all.
  */
 export const soonestDuesOf = (
   organisationId: string,
-  userIds: readonly string[],
-  isOver: (day: SQL) => SQL,
+  userIds: People,
+  isOver?: (day: SQL) => SQL,
 ): SQL => sql`(
   select (array_agg(day.id) filter (where day.id is not null))[1] as id, day.user_id, day.course_id,
-    ${soonest(isOver)} as at
+    min(${A_DAY}) as earliest ${isOver ? sql`, ${soonest(isOver)} as at` : sql.empty()}
   from (
     select enrolments.id, enrolments.user_id, enrolments.course_id,
       ${BY_HAND} as own, null::timestamptz as by_path
@@ -98,7 +106,7 @@ export const soonestDuesOf = (
     where ${isOneOf(organisationId, userIds, sql`enrolments`)}
       and enrolments.removed_at is null and enrolments.completed_at is null
       and ${stillOpen(sql`enrolments`)}
-      and (select c.published from courses c where c.id = enrolments.course_id)
+      and (select c.published from courses c where c.id = enrolments.course_id and ${notDeletedIn('c')})
     union all
     select null, c.user_id, r.course_id, ${DAY_BY_RULE}, null
     from ${RULES} where ${isOneOf(organisationId, userIds, sql`c`)}

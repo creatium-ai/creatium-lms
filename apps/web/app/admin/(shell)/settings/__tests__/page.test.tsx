@@ -5,6 +5,7 @@ import { personWith, signedInAs } from '../../../../../test/me';
 import { resetRequest } from '../../../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
+import { loadMailSettings } from '../../../../_api/mail';
 import { loadMe, type MeResult } from '../../../../_api/me';
 import { shellData } from '../../../_guard/shell-data';
 import { ADMIN_TITLE } from '../../../_ui/brand';
@@ -18,8 +19,13 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../_rows/states', () => ({ rowStatesOf: vi.fn(() => ({})) }));
 
+const link = 'link';
+const admin = 'admin';
+const email = 'Email';
+const jobs = 'Background jobs';
 const answer = (result: MeResult) => vi.mocked(loadMe).mockResolvedValue(result);
 const visit = (query: Record<string, string> = {}) =>
   SettingsPage({ searchParams: Promise.resolve(query) });
@@ -37,12 +43,13 @@ async function openAs(role: Role, query?: Record<string, string>) {
   });
 }
 const links = () =>
-  screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
+  screen.getAllByRole(link).map((link) => [link.textContent, link.getAttribute('href')]);
 
 beforeEach(() => {
   resetNavigation();
   resetRequest();
   vi.mocked(loadMe).mockReset();
+  vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data: { source: 'server' } });
 });
 afterEach(cleanup);
 
@@ -52,8 +59,11 @@ describe('the Settings address', () => {
       'company',
       [
         ['Name', '/admin/settings/general'],
-        ['Email', '/admin/settings/email'],
+        [email, '/admin/settings/email'],
+        [jobs, '/admin/settings/jobs'],
+        ['Notifications', '/admin/settings/notifications'],
         ['Audit log', '/admin/settings/audit-log'],
+        ['Desktop app', '/admin/settings/general/desktop'],
       ],
     ],
     [
@@ -61,6 +71,7 @@ describe('the Settings address', () => {
       [
         ['AI provider', '/admin/settings/ai'],
         ['AI coach', '/admin/settings/ai-coach'],
+        ['Creatium', '/admin/settings/creatium'],
       ],
     ],
     [
@@ -72,20 +83,49 @@ describe('the Settings address', () => {
       ],
     ],
   ])('lists the pages of its %s tab, and reads only those', async (tab, rows) => {
-    await openAs('admin', { tab });
+    await openAs(admin, { tab });
     expect(headings()).toEqual(['Settings']);
     expect(links()).toEqual(rows);
     const keys = vi.mocked(rowStatesOf).mock.lastCall?.[0];
-    expect(keys).toHaveLength(rows.length);
+    // The desktop link shares General's permission and needs no separate row state.
+    const states = rows.filter(([, path]) => path !== '/admin/settings/general/desktop');
+    expect(keys).toHaveLength(states.length);
+  });
+});
+
+describe('the jobs row', () => {
+  it('hides jobs on a clear refusal', async () => {
+    vi.mocked(loadMailSettings).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+    await openAs(admin);
+    expect(screen.queryByRole(link, { name: jobs })).toBeNull();
+    expect(screen.getByRole(link, { name: email })).toBeTruthy();
   });
 
+  it('keeps jobs when the mail check throws', async () => {
+    vi.mocked(loadMailSettings).mockRejectedValueOnce(new Error('timeout'));
+    await openAs(admin);
+    expect(screen.getByRole(link, { name: jobs })).toBeTruthy();
+  });
+
+  it.each([
+    { kind: 'unavailable', reason: 'network' },
+    { kind: 'error', requestId: null },
+  ] as const)('keeps jobs and email on a mail check failure ($kind)', async (failure) => {
+    vi.mocked(loadMailSettings).mockResolvedValueOnce({ ok: false, ...failure });
+    await openAs('it_admin');
+    expect(screen.getByRole(link, { name: jobs })).toBeTruthy();
+    expect(screen.getByRole(link, { name: email })).toBeTruthy();
+  });
+});
+
+describe('Settings navigation', () => {
   it.each([{}, { tab: 'no-such-tab' }])('opens on Company for %j', async (query) => {
     await openAs('it_admin', query as Record<string, string>);
     expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Company');
   });
 
   it('sends the Sign-in tab to the page that is that tab', async () => {
-    answer(signedInAs('admin'));
+    answer(signedInAs(admin));
     await expect(visit({ tab: 'sign-in' })).rejects.toThrow(/^NEXT_REDIRECT/);
     expect(navigation.redirect).toHaveBeenCalledWith('/admin/settings/sign-in');
   });
@@ -99,7 +139,9 @@ describe('the Settings address', () => {
     await expect(visit()).rejects.toThrow(/^NEXT_REDIRECT/);
     expect(navigation.redirect).toHaveBeenCalledWith(path);
   });
+});
 
+describe('Settings without admin access', () => {
   it('shows a learner the no-access state, and leads nowhere', async () => {
     answer(signedInAs());
     renderInTheme(await visit());

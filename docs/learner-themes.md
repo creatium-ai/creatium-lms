@@ -175,8 +175,8 @@ see it from the next page they open. Every change is in the audit log.
 | ------------- | ----------------------------------- | ----------------------------------- |
 | Learner theme | Not shown                           | All of them                         |
 | Color         | The menu, headings and buttons      | Paper, Atlas: buttons. Room: glass  |
-| Logo          | In the menu                         | In the menu, in place of `LMS_LOGO` |
-| Tab icon      | In the browser tab                  | In the browser tab                  |
+| Logo          | In the menu, if about square        | In the menu, in place of `LMS_LOGO` |
+| Tab icon      | In the tab, and for a wide logo     | In the browser tab                  |
 | Learner home  | Not shown                           | The picture behind every screen     |
 | Admin home    | Behind the greeting on Home         | Not shown                           |
 | Sign-in page  | On sign-in at the company’s address | On sign-in at the company’s address |

@@ -1,4 +1,4 @@
-/* global window, document, URL, fetch */
+/* global document, URL, fetch */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { once } from 'node:events';
@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
-import { executablePath, port } from '../../__tests__/runtime.mjs';
+import { executablePath, port, openFixture, siteWindow } from '../../__tests__/runtime.mjs';
 
 const zip = Buffer.concat([Buffer.from([80, 75, 5, 6]), Buffer.alloc(18)]);
 const calendar = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
@@ -62,7 +62,7 @@ try {
     args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
     timeout: 30000,
   });
-  const launcher = await app.firstWindow();
+  await app.firstWindow();
   await app.evaluate(({ dialog, shell }, folder) => {
     const state = Object.assign(dialog, {
       names: [],
@@ -87,21 +87,19 @@ try {
     };
     Object.assign(shell, { openPath: opened, openExternal: opened });
   }, profile);
-  const opened = app.waitForEvent('window', { timeout: 20000 });
   const origin = 'http://127.0.0.1:' + port(lms);
-  assert.equal(await launcher.evaluate((url) => window.desktop.connect(url), origin), null);
-  const page = await opened;
-  const win = await app.browserWindow(page);
+  const page = await openFixture(app, origin);
+  const win = await siteWindow(app, page);
   await win.evaluate(async (w) => {
     w.results = [];
-    w.webContents.session.on('will-download', (event, item) => {
+    w.contentView.children[0].webContents.session.on('will-download', (event, item) => {
       if (event.defaultPrevented) {
         w.results.push('stopped');
       } else {
         item.once('done', (_event, state) => w.results.push(state));
       }
     });
-    await w.webContents.executeJavaScript("save('example.csv')", false);
+    await w.contentView.children[0].webContents.executeJavaScript("save('example.csv')", false);
   });
   const results = () => win.evaluate((w) => w.results);
   await expect.poll(results).toEqual(['stopped']);

@@ -16,7 +16,12 @@ import {
   seedModule,
   storedModules,
 } from '../../../__tests__/module-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import {
+  asWritten,
+  openTestDb,
+  seedOrganisation,
+  type OpenTestDb,
+} from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
 import { updateCourse } from '../../authoring.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
@@ -81,7 +86,8 @@ const recorded = (courseId: string) =>
     .from(auditEvents)
     .where(
       and(eq(auditEvents.targetId, courseId), eq(auditEvents.action, 'course.modules_changed')),
-    );
+    )
+    .orderBy(asWritten);
 
 describe('saving the modules of a course', () => {
   it('makes an empty course one of modules, in the order they were sent', async () => {
@@ -183,8 +189,11 @@ describe('an item people have started', () => {
 
     expect(await titlesOf(courseId)).toEqual([['Basics', []]]);
     const left = await storedModules.itemsOf(t.db, courseId);
-    expect(left).toMatchObject([{ id: a, moduleId: null, removedAt: expect.any(Date) }]);
-    expect(left.map(({ id }) => id)).not.toContain(b);
+    const hidden = { moduleId: null, removedAt: expect.any(Date) };
+    expect(left).toHaveLength(3);
+    expect(left).toEqual(
+      expect.arrayContaining([a, b].map((id) => expect.objectContaining({ id, ...hidden }))),
+    );
     expect(await t.db.select().from(attempts).where(eq(attempts.itemId, a))).toHaveLength(1);
     expect(await save(courseId, 1, [{ title: 'Again', items: [page('A', a)] }])).toEqual({
       status: 'unknown',
@@ -195,7 +204,8 @@ describe('an item people have started', () => {
     const { courseId, a } = await twoModules();
     await start(courseId, a);
     expect(await save(courseId, 0, [])).toMatchObject({ status: 'saved' });
-    expect(await storedModules.itemsOf(t.db, courseId)).toMatchObject([{ id: a, moduleId: null }]);
+    const items = await storedModules.itemsOf(t.db, courseId);
+    expect(items.find(({ id }) => id === a)).toMatchObject({ moduleId: null });
   });
 
   it('keeps its kind, but may get another address', async () => {

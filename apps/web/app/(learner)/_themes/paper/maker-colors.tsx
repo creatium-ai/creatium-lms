@@ -5,7 +5,8 @@ import { createMakerTheme, makerAdditiveTokens as extra, type MakerSkin } from '
 import type { JSX, ReactNode } from 'react';
 import { SMALL_TYPE } from '../../../_ui/small-type';
 
-// A dialog is drawn outside the frame, where these variables are not set: hence the second values.
+// A dialog is drawn outside the frame, where only a company's own colors are set (`LookOutside`):
+// hence the second values.
 const TEAL = 'var(--teal, #10454b)';
 const TEAL_MID = 'var(--teal-mid, #1c6469)';
 const ON_TEAL = 'var(--on-teal, #fff)';

@@ -74,7 +74,7 @@ steps. A draft stays hidden until you publish.
 
 - **Reuse:** keep an item in the [library](https://lms.creatium.com/docs/library) and add it to many courses.
 - **Big packages:** a SCORM package with several lessons becomes several lessons, each with its own
-  progress.
+  progress. [SCORM 1.2 lesson rules](docs/scorm-packages.md) can require finishing one lesson before another opens.
 - **Safe changes:** edit a published course whenever you like. What learners have done is kept.
 - **New versions:** people in the middle of a package finish the one they started.
 
@@ -88,6 +88,7 @@ Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
 - **Teams** show who reports where. A team can contain other teams. **Groups** are flat lists, for a
   cohort or a project.
 - **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.
+- **For many people at once,** [assign courses from a spreadsheet](docs/assign-from-a-spreadsheet.md).
 - **Due dates** can be a fixed day, or a number of days after each person gets the course.
 - **When someone leaves,** turn the account off. Their history is kept.
 

@@ -128,6 +128,21 @@ describe('local certificate PDF', () => {
     const pdf = await certificatePdf(record, now, { logo, primary: tokens.surface.action });
     expect(pdf?.toString('latin1')).toContain('/Image');
   });
+  it('is the same file whenever it is made', async () => {
+    const later = new Date(now.getTime() + 60_000);
+    const files = [await certificatePdf(record, now), await certificatePdf(record, later)];
+    expect(files[0]?.equals(files[1] ?? Buffer.alloc(0))).toBe(true);
+  });
+  it('prints a title with an @ that is not an email address', async () => {
+    const pdf = await certificatePdf({ ...record, course: 'Safety@Work' }, now);
+    expect(pdf).toBeInstanceOf(Buffer);
+  });
+  it('prints for a day that has already begun ahead of UTC', async () => {
+    const award = { ...record.award, completedAt: '2026-12-02T00:00:00Z', expiresOn: null };
+    const at = (time: string) => certificatePdf({ ...record, award }, new Date(time));
+    await expect(at('2026-12-01T09:59:00Z')).resolves.toBeNull();
+    await expect(at('2026-12-01T10:00:00Z')).resolves.toBeInstanceOf(Buffer);
+  });
   it.each([
     { ...record, withdrawn: true },
     { ...record, company: 'person＠example.test' },

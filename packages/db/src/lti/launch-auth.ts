@@ -7,6 +7,7 @@ import { LIVE_LINE_ITEMS } from './line-items.js';
 
 /** What the tool's sign-in request is checked against, before anything is spent. */
 export interface PendingLaunch {
+  choice?: boolean;
   launchId: string;
   clientId: string;
   redirectUris: string[];
@@ -91,7 +92,11 @@ export async function spendLtiAuth(
           l.tool_id::text as "toolId", l.user_id::text as "userId",
           l.attempt_id::text as "attemptId",
           t.client_id::text as "clientId", t.deployment_id::text as "deploymentId",
-          s.subject::text as "subject", l.target_link_uri as "targetLinkUri", t.custom as "custom",
+          s.subject::text as "subject", l.target_link_uri as "targetLinkUri",
+          t.custom || coalesce(case
+            when li.lti_params::jsonb->>'toolId' = t.id::text
+              and li.lti_params::jsonb->>'url' = l.target_link_uri
+            then li.lti_params::jsonb->'custom' end, '{}'::jsonb) as "custom",
           t.allowed_fields as "allowedFields", c.id::text as "courseId",
           c.title as "courseTitle", li.item_id::text as "itemId", li.label as "resourceTitle",
           li.id::text as "lineItemId",

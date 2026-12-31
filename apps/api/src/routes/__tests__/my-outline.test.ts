@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   AttemptProgress,
+  CourseProgress,
   ErrorBody,
   ItemLaunchResponse,
   MyCourse,
@@ -134,11 +135,13 @@ describe('GET /me/courses/:courseId/outline', () => {
 describe('POST /me/courses/:courseId/items/:itemId/launch', () => {
   it('opens an item, whose attempt takes the reports; the last one finishes the course', async () => {
     const l = await learning([{ title: 'First' }, { title: 'Second' }]);
+    const manager = await w.actor(['manager']);
     const [first, second] = l.course.items;
+    const { courseId } = l.course;
 
-    for (const [itemId, title, done] of [
-      [first, 'First', false],
-      [second, 'Second', true],
+    for (const [itemId, title, completed, state] of [
+      [first, 'First', 1, 'in_progress'],
+      [second, 'Second', 2, 'completed'],
     ] as const) {
       const res = await launch(l, itemId);
       expect(res.status).toBe(200);
@@ -151,16 +154,28 @@ describe('POST /me/courses/:courseId/items/:itemId/launch', () => {
       const { attemptId } = opened.attempt;
       const confirmed = await l.learner.call('post', `/me/attempts/${attemptId}/complete`);
       expect(AttemptProgress.parse(confirmed.body)).toMatchObject({ attemptId, progress: 1 });
-      expect((await finishedAt(w.db, l.enrolmentId)) !== null).toBe(done);
-    }
+      const finished = await finishedAt(w.db, l.enrolmentId);
+      expect(finished !== null).toBe(state === 'completed');
+      const completedAt = finished?.toISOString() ?? null;
 
-    const course = await l.learner.call('get', `/me/courses/${l.course.courseId}`);
-    expect(MyCourse.parse(course.body)).toMatchObject({
-      state: 'completed',
-      course: { kind: null },
-      itemCounts: { total: 2, completed: 2 },
-      attempt: { progress: 1 },
-    });
+      const course = await l.learner.call('get', `/me/courses/${courseId}`);
+      expect(course.status).toBe(200);
+      expect(MyCourse.parse(course.body)).toMatchObject({
+        enrolmentId: l.enrolmentId,
+        state,
+        completedAt,
+        course: { kind: null },
+        itemCounts: { total: 2, completed },
+        attempt: { progress: completed / 2 },
+      });
+
+      const report = await manager.call('get', `/progress/courses/${courseId}/learners`);
+      expect(report.status).toBe(200);
+      const record = CourseProgress.parse(report.body).items.find(
+        ({ enrolmentId }) => enrolmentId === l.enrolmentId,
+      );
+      expect(record).toMatchObject({ userId: l.learner.id, completedAt });
+    }
   });
 
   it("answers 404 for another organisation's course, and starts nothing", async () => {

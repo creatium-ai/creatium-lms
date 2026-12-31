@@ -15,13 +15,15 @@ import { isWeb } from './word-mark';
 
 export interface PageBodyProps {
   doc: PageDoc;
+  pictureLoading?: 'eager' | 'lazy';
   /** The address of a picture here: a learner's is not that of its author. */
   pictureAt: (pictureId: string) => string;
   /** The package of the lesson, for its place in the page. Without it nothing is drawn there. */
   packaged?: ReactNode;
 }
 
-type PartProps = Pick<PageBodyProps, 'pictureAt' | 'packaged'> & { block: PageBlock };
+type PictureProps = Pick<PageBodyProps, 'pictureAt' | 'pictureLoading'>;
+type PartProps = PictureProps & Pick<PageBodyProps, 'packaged'> & { block: PageBlock };
 
 /** A link only to a web page, as for the links among the words. */
 const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
@@ -33,7 +35,7 @@ const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
     <>{label}</>
   );
 
-function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
+function PictureHere({ attrs, pictureAt, pictureLoading = 'lazy' }: PagePicture & PictureProps) {
   const { pictureId, alt, decorative, size, side, caption } = attrs;
   return (
     <S.Figure data-side={side} data-size={size}>
@@ -41,14 +43,14 @@ function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pi
         src={pictureAt(pictureId)}
         alt={decorative ? '' : alt}
         data-size={size}
-        loading="lazy"
+        loading={pictureLoading}
       />
       {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
   );
 }
 
-function Media({ block, pictureAt, packaged }: PartProps): JSX.Element | null {
+function Media({ block, packaged, ...pictures }: PartProps): JSX.Element | null {
   switch (block.type) {
     case 'horizontalRule':
       return <hr />;
@@ -65,7 +67,7 @@ function Media({ block, pictureAt, packaged }: PartProps): JSX.Element | null {
         </S.Figure>
       );
     case 'image':
-      return <PictureHere {...block} pictureAt={pictureAt} />;
+      return <PictureHere {...block} {...pictures} />;
     case 'button':
       return (
         <S.Figure>

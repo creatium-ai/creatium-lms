@@ -20,8 +20,8 @@ export interface TreeStore {
   /** The state right after the last change, before React has drawn it. */
   now: () => TreeState;
   dispatch: (action: TreeAction) => void;
-  /** Loads the first page of a group, or the page after the ones it holds. */
-  load: (group: string) => Promise<void>;
+  /** Loads the next page, or rereads a group's first page after a possibly saved change. */
+  load: (group: string, mode?: 'refresh') => Promise<void>;
   /** Opens a unit, loading what is under it the first time. */
   open: (id: string) => void;
   /** Opens every unit above this one, so it is on screen even when its page is far down. */
@@ -72,17 +72,37 @@ function loadedAction(group: string, answer: Answer<UnitPage>, more: boolean): T
 
 function useLoad({ now, dispatch }: Changes): TreeStore['load'] {
   const running = useRef(new Map<string, Promise<void>>());
+  const queued = useRef(new Map<string, Promise<void>>());
+  const retryRefresh = useRef(new Set<string>());
   return useCallback(
-    (group) => {
+    function load(group: string, mode?: 'refresh'): Promise<void> {
+      const waiting = queued.current.get(group);
+      if (waiting) {
+        return waiting;
+      }
       const already = running.current.get(group);
       if (already) {
-        return already;
+        if (mode !== 'refresh') {
+          return already;
+        }
+        // The earlier page may have been read before the save. Queue one fresh read behind it.
+        const next = already.then(() => {
+          queued.current.delete(group);
+          return load(group, mode);
+        });
+        queued.current.set(group, next);
+        return next;
       }
-      const cursor = groupOf(now(), group).next;
+      // The tree's normal retry row must reread the first page when that refresh failed.
+      const refresh = mode === 'refresh' || retryRefresh.current.has(group);
+      const cursor = refresh ? null : groupOf(now(), group).next;
       const ask = async (): Promise<void> => {
         const answer = await readPage(now, group, cursor);
         running.current.delete(group);
-        dispatch(loadedAction(group, answer, cursor !== null));
+        const result = loadedAction(group, answer, cursor !== null);
+        const keepRefresh = refresh && result.type === 'failed';
+        retryRefresh.current[keepRefresh ? 'add' : 'delete'](group);
+        dispatch(result);
       };
       dispatch({ type: 'loading', group });
       const loading = ask();

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { LinkedKind } from './copy';
+import type { FormKind } from './copy';
 import { useLibraryPage, type LibraryPageOptions } from './useLibraryPage';
 
 export interface AddingOptions extends LibraryPageOptions {
@@ -11,7 +11,7 @@ export interface AddingOptions extends LibraryPageOptions {
 
 /** Adding to the library: first what, then the form for it or the page to write. */
 export function useAdding({ shown, onStart, onAdded, onChanged }: AddingOptions) {
-  const [asked, setAsked] = useState<LinkedKind | 'choose' | null>(null);
+  const [asked, setAsked] = useState<FormKind | 'choose' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => setAsked(null);
   const added = (title: string) => {

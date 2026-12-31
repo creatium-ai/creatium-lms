@@ -14,6 +14,7 @@ vi.mock(
 describe.each(THEMES)('$name', ({ id, Analytics }) => {
   afterEach(() => {
     cleanup();
+    window.history.replaceState(null, '', '/');
     vi.useRealTimers();
   });
 
@@ -110,6 +111,18 @@ describe.each(THEMES)('$name', ({ id, Analytics }) => {
   });
 
   describe('one skill of the profile', () => {
+    it('keeps the picked skill in the current address until All courses is chosen', () => {
+      window.history.replaceState(null, '', '/analytics?from=home&skill=gone#progress');
+      const entries = window.history.length;
+      showNoCourses([skill({ level: 2 })], 'gone');
+      fireEvent.click(screen.getByRole('button', { name: 'Negotiation' }));
+      expect(window.location.search).toBe('?from=home&skill=negotiation');
+      fireEvent.click(screen.getByRole('button', { name: 'All courses' }));
+      expect(window.location.search).toBe('?from=home');
+      expect(window.location.hash).toBe('#progress');
+      expect(window.history.length).toBe(entries);
+    });
+
     it.each([
       [{ level: 2, target: 4 }, ['2/5', '4/5', '2']],
       [{ level: 4, target: 3 }, ['4/5', '3/5', '0']],

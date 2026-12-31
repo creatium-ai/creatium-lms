@@ -10,6 +10,10 @@ export interface Refused {
   limit?: number;
   refused?: number;
   problems: string[];
+  /** The line of the file that a problem is on, when it is known. */
+  line?: number;
+  /** The column of it, in the same way. */
+  column?: number;
 }
 export type SendEnd<T> = { ok: true; answer: T } | Refused;
 export type Send<T> = (bytes: Blob, signal: AbortSignal) => Promise<SendEnd<T>>;
@@ -50,11 +54,12 @@ export const sender =
     if (!said.success) {
       return refusal('unexpected');
     }
-    const { code, paths, limit, refused } = said.data.error;
-    return { ...refusal(code, paths), limit, refused };
+    const { code, paths, line, column, limit, refused } = said.data.error;
+    return { ...refusal(code, paths), line, column, limit, refused };
   };
 
 const UPDATE = 'updateExisting=true';
+type Keys = Pick<ImportCheckResponse, 'changesKey' | 'columnsKey'>;
 /** Asks what the file would do. With `update`, also to people who are here already. */
 export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
   sender(`/admin-api/people/import/check${update ? `?${UPDATE}` : ''}`, ImportCheckResponse)(
@@ -62,8 +67,11 @@ export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
     signal,
   );
 /** Sends the file again. With the key of the changes the check showed, those are made too. */
-export const sendImport = (bytes: Blob, signal: AbortSignal, changesKey?: string) =>
-  sender(
-    `/admin-api/people/import${changesKey ? `?${UPDATE}&changes=${changesKey}` : ''}`,
-    ImportResponse,
-  )(bytes, signal);
+export const sendImport = (bytes: Blob, signal: AbortSignal, { changesKey, columnsKey }: Keys) => {
+  const asked = [
+    ...(changesKey ? [UPDATE, `changes=${changesKey}`] : []),
+    ...(columnsKey ? [`columns=${columnsKey}`] : []),
+  ];
+  const query = asked.length > 0 ? `?${asked.join('&')}` : '';
+  return sender(`/admin-api/people/import${query}`, ImportResponse)(bytes, signal);
+};

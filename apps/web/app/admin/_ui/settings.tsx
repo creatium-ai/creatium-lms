@@ -3,7 +3,6 @@
 import { ChevronLeftIcon, ChevronRightIcon, PageHeader, SegmentedTabs } from '@open-lms/maker-ui';
 import { Suspense, use, type JSX, type ReactNode } from 'react';
 import { SETTINGS_TABS, tabsWith, type SettingsTabKey } from '../_menu/settings-tabs';
-import { AdminIcon } from './AdminIcon';
 import { Fact, ShellLink } from './parts';
 import * as S from './settings-styles';
 import { useShellMenu } from './shell-menu';
@@ -77,19 +76,42 @@ const Value = ({ state }: { state: Promise<string | null> }): JSX.Element | null
   return value === null ? null : <S.RowValue>{value}</S.RowValue>;
 };
 
-/** The pages of one tab, each a row that says how it stands and opens it. */
-export function SettingsRows({ tab, states }: { tab: SettingsTabKey; states: RowStates }) {
+function useTabPages(tab: SettingsTabKey, desktopApp?: boolean) {
   const pages = useSettingsPages().filter((page) => page.tab === tab);
+  if (desktopApp) {
+    pages.push({
+      key: 'desktop',
+      label: 'Desktop app',
+      path: '/admin/settings/general/desktop',
+      icon: 'openOut',
+      summary: 'Download for Windows or Mac.',
+    });
+  }
+  return pages;
+}
+
+/** The email server and background jobs share the same installation check. */
+function ServerRow({ access, children }: { access: Promise<boolean>; children: ReactNode }) {
+  return use(access) ? children : null;
+}
+
+interface SettingsRowsProps {
+  tab: SettingsTabKey;
+  states: RowStates;
+  desktopApp?: boolean;
+  serverAccess?: Promise<boolean>;
+}
+
+/** The pages of one tab, each a row that says how it stands and opens it. */
+export function SettingsRows({ tab, states, desktopApp, serverAccess }: SettingsRowsProps) {
+  const pages = useTabPages(tab, desktopApp);
   return (
     <S.Rows component="ul">
-      {pages.map(({ key, label, rowLabel, path, icon }) => {
+      {pages.map(({ key, label, rowLabel, path }) => {
         const state = states[key];
-        return (
+        const row = (
           <li key={key}>
             <S.RowLink href={path}>
-              <S.RowTile>
-                <AdminIcon name={icon} size={22} />
-              </S.RowTile>
               <S.RowWords>
                 <S.RowName>{rowLabel ?? label}</S.RowName>
                 {state ? (
@@ -103,6 +125,13 @@ export function SettingsRows({ tab, states }: { tab: SettingsTabKey; states: Row
               </S.RowArrow>
             </S.RowLink>
           </li>
+        );
+        return key === 'jobs' && serverAccess ? (
+          <Suspense key={key} fallback={null}>
+            <ServerRow access={serverAccess}>{row}</ServerRow>
+          </Suspense>
+        ) : (
+          row
         );
       })}
     </S.Rows>

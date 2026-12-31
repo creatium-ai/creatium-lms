@@ -1,6 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { allAiKeys } from '../ai-provider.js';
+import { allCreatiumKeys } from '../creatium.js';
+import { CompanyClosedError } from '../company-access.js';
+import { companyShown, showDesktopApp } from '../desktop-app.js';
 import { claimDueConnection, removeEndedConnections, saveSync } from '../connectors/index.js';
 import { setPublished } from '../courses/authoring.js';
 import { findCmi5File, findCmi5Session } from '../courses/cmi5/session.js';
@@ -13,7 +16,7 @@ import {
   findPendingLtiLaunch,
   spendLtiAuth,
 } from '../lti/index.js';
-import { aiProviderKeys, connectorConnections, organisations } from '../schema.js';
+import { aiProviderKeys, connectorConnections, creatiumKeys, organisations } from '../schema.js';
 import { grantPlayback, mediaFor } from '../videos/playback.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { seedEnrolment, unnamed } from './course-seeds.js';
@@ -30,6 +33,14 @@ afterAll(() => t.close());
 
 const close = (id: string) =>
   t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, id));
+
+it('keeps desktop visibility fixed after closure', async () => {
+  const id = await seedOrganisation(t.db);
+  await showDesktopApp(t.db, unnamed(id), true);
+  await close(id);
+  await expect(showDesktopApp(t.db, unnamed(id), false)).rejects.toThrow(CompanyClosedError);
+  expect((await companyShown(t.db, id)).desktopApp).toBe(true);
+});
 
 async function liveContent(org: string) {
   const { db } = t;
@@ -122,6 +133,7 @@ it('skips connector work and key rotation, including the result of a sync alread
     await db
       .insert(aiProviderKeys)
       .values({ ...row, provider: 'google', lastFour: 'test', inUse: false, model: 'test' });
+    await db.insert(creatiumKeys).values({ ...row, lastFour: 'test' });
   }
   const running = await claimDueConnection(db);
   expect(running?.organisationId).toBe(first);
@@ -132,6 +144,7 @@ it('skips connector work and key rotation, including the result of a sync alread
   expect(await saveSync(db, running!, [])).toBe(false);
   expect((await removeEndedConnections(db)).map((r) => r.organisationId)).toEqual([second]);
   expect((await allAiKeys(db)).map((r) => r.organisationId)).toEqual([second]);
+  expect((await allCreatiumKeys(db)).map((r) => r.organisationId)).toEqual([second]);
   expect((await claimDueConnection(db))?.organisationId).toBe(second);
   expect(await claimDueConnection(db)).toBeUndefined();
 });

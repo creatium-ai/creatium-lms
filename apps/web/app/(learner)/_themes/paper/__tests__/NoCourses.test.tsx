@@ -25,7 +25,7 @@ const PAGES = {
   '/courses': () => <Courses first={{ items: [], nextCursor: null }} />,
 };
 
-const title = () => screen.getByRole('heading', { level: 2, name: /^Welcome/ }).textContent;
+const title = () => screen.getByText(/^Welcome/).textContent;
 const talk = () => screen.queryByRole('button', { name: 'Talk to your coach' });
 const toAdmin = () => screen.queryByRole('link', { name: 'Open the admin area' });
 
@@ -56,7 +56,10 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
   it('says welcome and what will show here, and offers nothing that is not there', () => {
     show();
     expect(title()).toBe('Welcome, Li');
-    expect(screen.getByText("You don't have any courses yet.")).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
+    expect(
+      screen.getByText('Your courses show up here once they are assigned to you.'),
+    ).toBeTruthy();
     expect([talk(), toAdmin()]).toEqual([null, null]);
   });
 
@@ -65,10 +68,10 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
     expect(title()).toBe('Welcome');
   });
 
-  it('explains the empty list without placeholder cards', () => {
+  it('says it once, with no second card and no list below', () => {
     show();
-    expect(screen.getByRole('heading', { name: 'No courses yet' })).toBeTruthy();
-    expect(screen.getByText('They show up here as soon as you get one.')).toBeTruthy();
+    expect(screen.getAllByText(/no courses/i)).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Your courses' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Your courses' })).toBeNull();
   });
 

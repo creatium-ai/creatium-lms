@@ -1,3 +1,4 @@
+import { pageOf } from './chrome/page.mjs';
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
 import { URL } from 'node:url';
@@ -98,7 +99,7 @@ function download(event, item, page) {
 }
 
 export function handleDownloads(win, address, dialog) {
-  const page = win.webContents;
+  const page = pageOf(win);
   const { session } = page;
   if (!secured.has(session)) {
     session.on('will-download', download);
@@ -116,5 +117,5 @@ function register(win, dialog, origin) {
       void dialog.showMessageBox(win, { type: 'info', message });
     }
   };
-  windows.set(win.webContents, { win, origin, notice, save: saveFile(win, dialog, notice) });
+  windows.set(pageOf(win), { win, origin, notice, save: saveFile(win, dialog, notice) });
 }

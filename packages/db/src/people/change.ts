@@ -65,6 +65,15 @@ export async function openScene(
   return me ? { tx, actor, policy, me } : undefined;
 }
 
+/**
+ * The admin's roles once more, for a change that has held the company since. Removing a group's
+ * roles holds only the company, so what openScene read before that may be gone.
+ */
+export async function stillAllowed({ tx, actor, policy, me }: Scene): Promise<boolean> {
+  const roles = await rolesOf(tx, actor.organisationId, [me.row.id]);
+  return policy.mayAct(roleNames({ ...me, roles: roles.get(me.row.id) ?? [] }));
+}
+
 // Editing a profile or changing status needs no role-granting authority or person row
 // for the caller. A SCIM token can run only these steps, never the role steps.
 export type AccountScene = Pick<Scene, 'tx' | 'policy'> & { actor: PeopleActor | ScimActor };

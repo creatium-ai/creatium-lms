@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,16 @@ import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
 import { AddDialog } from '../AddDialog';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
+import {
+  ADD_COPY as C,
+  ADD_LABEL,
+  ADDRESS_ERRORS,
+  ROW,
+  SETTINGS_TEXT,
+  TILE,
+  TITLE,
+} from '../add-copy';
+import { EMPTY_ITEM } from '../../item-form';
 import type { LinkedKind, Tiled } from '../choices';
 
 const item = vi.hoisted(() => ({ addItemAction: vi.fn() }));
@@ -27,7 +36,7 @@ const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const FILE = 'https://files.example.org/talk.mp4';
 const CALL = 'https://coach.example.org/call';
 const CODE = `<iframe\nsrc="${CALL}?a=1&amp;b=2"\nonload="x()"></iframe>`;
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 let latest: Draft = [];
 
 function Held({ start }: { start: Draft }) {
@@ -75,14 +84,15 @@ describe('the first step', () => {
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       TILE.link.name,
+      TILE.assessment.name,
       TILE.simulation.name,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
+      TILE.file.name + TILE.file.format,
       TILE.package.name + TILE.package.format,
       ROW.tool + 'Connected service',
       TILE.coach.name + TILE.coach.format,
       TILE.roleplay.name + TILE.roleplay.format,
-      TILE.assessment.name + TILE.assessment.format,
       ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
@@ -99,6 +109,7 @@ describe('the first step', () => {
         module={draftOf(stored)[1]!}
         packages={packages}
         onSave={nothing}
+        onRename={vi.fn()}
         onInto={nothing}
         onUploaded={nothing}
         onWrite={nothing}
@@ -140,6 +151,43 @@ describe('the first step', () => {
     expect(item.addItemAction).not.toHaveBeenCalled();
     expect(lessons()[0]?.content).toMatchObject({ kind: 'link', activity: 'coach' });
   });
+
+  it.each(['tile', 'paste'] as const)(
+    'adds once when six %s add clicks arrive before React renders',
+    async (flow) => {
+      const field = flow === 'tile' ? C.link : 'Paste a link or embed code';
+      const name = flow === 'tile' ? ADD_LABEL.link : 'Add lesson';
+      if (flow === 'tile') {
+        await openAt('link');
+      } else {
+        await open();
+      }
+      type(field, 'https://example.org/guide');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      const submit = button(name);
+      act(() => {
+        for (let n = 0; n < 6; n += 1) {
+          submit.click();
+        }
+      });
+      expect(lessons()).toHaveLength(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+      if (flow === 'tile') {
+        expect(focused()).toBe(box(C.link));
+      }
+      type(field, 'https://example.org/another');
+      if (flow === 'paste') {
+        await press('Add');
+      }
+      await press(flow === 'tile' ? EDITOR_COPY.added : name);
+      expect(lessons()).toMatchObject([
+        { content: { url: 'https://example.org/guide' } },
+        { content: { url: 'https://example.org/another' } },
+      ]);
+    },
+  );
 
   it('only saves a requested copy and keeps both forms intact if the library refuses', async () => {
     item.addItemAction
@@ -276,7 +324,7 @@ describe('a lesson by its link or embed code', () => {
 
   it.each<[LinkedKind, string, string]>([
     ['coach', '', ADDRESS_ERRORS.link],
-    ['link', 'learn.example.org', ADDRESS_ERRORS.scheme],
+    ['link', 'guide', ADDRESS_ERRORS.scheme],
     ['roleplay', '<iframe title="A roleplay"></iframe>', ADDRESS_ERRORS.code],
   ])('is not added as a %s at "%s", which says what to do', async (kind, address, words) => {
     await openAt(kind);
@@ -291,6 +339,36 @@ describe('a lesson by its link or embed code', () => {
     expect(screen.queryByText(words)).toBeNull();
   });
 });
+
+it('says what was wrong with an address until another one is typed', async () => {
+  await openAt('coach');
+  await press(ADD_LABEL.coach);
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.name, 'First call');
+  expect(screen.getByText(ADDRESS_ERRORS.link)).toBeTruthy();
+  type(C.link, CALL);
+  expect(screen.queryByText(ADDRESS_ERRORS.link)).toBeNull();
+});
+
+it('takes an address without its https://, and plays a video in the course all the same', async () => {
+  await openAt('video');
+  type(C.link, WATCH.replace('https://', ''));
+  await press(ADD_LABEL.video);
+  expect(lessons()[0]?.content).toMatchObject({ url: WATCH, openIn: 'frame' });
+});
+
+it.each(['', 'https://'])(
+  'has the settings of a video file at an address with "%s"',
+  async (scheme) => {
+    await openAt('video');
+    type(C.link, `${scheme}files.example.org/talk.mp4`);
+    expect(told()).toContain(SETTINGS_TEXT.file(EMPTY_ITEM.percent));
+    expect(box(C.link)).toHaveProperty('value', `${scheme}files.example.org/talk.mp4`);
+    await press(ADD_LABEL.video);
+    const content = { kind: 'video', url: 'https://files.example.org/talk.mp4' };
+    expect(lessons()[0]?.content).toMatchObject(content);
+  },
+);
 
 describe('"Change"', () => {
   it('sets where it opens, when it is done and what is said about it', async () => {

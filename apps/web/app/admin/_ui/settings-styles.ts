@@ -73,9 +73,9 @@ export const rowStates = ({ maker }: Theme): CSSObject => {
 export const ROW = {
   pad: 8,
   side: 22,
-  height: 84,
+  height: 76,
   corner: 14,
-  phone: { side: 12, height: 66, corner: 12 },
+  phone: { side: 14, height: 64, corner: 12 },
 } as const;
 
 /** One card of rows, a line between them that stops short of its edges. */
@@ -95,7 +95,7 @@ export const rowCard = (theme: Theme): CSSObject => ({
   [theme.breakpoints.down('sm')]: { '--row-side': `${ROW.phone.side}px` },
 });
 
-/** One row: its icon, its name, its value and an arrow. */
+/** One row: its name, its value and an arrow. */
 export const rowLine = (theme: Theme): CSSObject => ({
   display: 'flex',
   alignItems: 'center',
@@ -123,18 +123,6 @@ export const RowLink = styled(ShellLink)(({ theme }) => ({
   ...rowLine(theme),
   ...rowStates(theme),
   textDecoration: 'none',
-}));
-
-export const RowTile = styled('span')(({ theme }) => ({
-  display: 'grid',
-  flex: 'none',
-  placeItems: 'center',
-  width: 48,
-  height: 48,
-  borderRadius: 14,
-  background: theme.maker.scale.gold['100'],
-  color: theme.maker.scale.teal['700'],
-  [theme.breakpoints.down('sm')]: { width: 42, height: 42, borderRadius: 12 },
 }));
 
 /** The name and its value: on one line, or one under the other on the narrowest phones. */

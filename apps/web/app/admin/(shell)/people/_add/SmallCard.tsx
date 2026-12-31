@@ -6,6 +6,8 @@ import { Card } from '../../../_ui/parts';
 import { BackTo } from '../_person/BackTo';
 
 const WIDTH = 520;
+/** For what is read line by line, such as the lines of a file. */
+const WIDE = 880;
 const PHONE = '@container small (max-width: 559.95px)';
 
 const Page = styled('div')(({ theme }) => ({
@@ -25,6 +27,7 @@ const Middle = styled(Card)(({ theme }) => ({
   margin: '0 auto',
   padding: '34px 36px 32px',
   borderRadius: 28,
+  '&[data-wide]': { maxWidth: WIDE },
   [PHONE]: { padding: 0, border: 0, borderRadius: 0, background: 'none' },
 }));
 
@@ -55,15 +58,17 @@ export interface SmallCardProps {
   title: string;
   lead?: string;
   back: { href: string; label: string };
+  /** Shows a list that needs more room than a form. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** A page with one small thing to fill in, drawn as the pop-ups are. */
-export function SmallCard({ title, lead, back, children }: SmallCardProps): JSX.Element {
+export function SmallCard({ title, lead, back, wide, children }: SmallCardProps): JSX.Element {
   return (
     <Page>
       <BackTo {...back} />
-      <Middle>
+      <Middle data-wide={wide || undefined}>
         <header>
           <Heading>{title}</Heading>
           {lead ? <Lead>{lead}</Lead> : null}

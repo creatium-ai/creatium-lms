@@ -1,15 +1,12 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
-import { CheckIcon, SectionCard } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { COPY, THEME_LINES } from './copy';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { NotLiveYet } from './LiveState';
 import { Preview } from './Preview';
 import * as S from './theme-styles';
-
-const CHECK = 16;
 
 export interface ThemeChoice {
   id: LearnerThemeId;
@@ -42,7 +39,9 @@ export function ThemeField({ themes, look, value, live, onChange }: ThemeFieldPr
   const group = useId();
   const title = <ThemeTitle live={value === live} />;
   return (
-    <SectionCard title={title} description={COPY.themeHint}>
+    <S.Group aria-label={COPY.theme}>
+      <h2>{title}</h2>
+      <VisuallyHidden>{COPY.themeHint}</VisuallyHidden>
       <S.Tiles role="radiogroup" aria-label={COPY.theme}>
         {themes.map(({ id, name }) => (
           <S.Tile key={id}>
@@ -62,15 +61,12 @@ export function ThemeField({ themes, look, value, live, onChange }: ThemeFieldPr
                 {id === live && value !== live ? (
                   <VisuallyHidden>{COPY.live}</VisuallyHidden>
                 ) : null}
-                <S.Check aria-hidden="true">
-                  <CheckIcon size={CHECK} />
-                </S.Check>
               </S.Name>
               <VisuallyHidden id={`${group}-${id}-line`}>{THEME_LINES[id]}</VisuallyHidden>
             </S.About>
           </S.Tile>
         ))}
       </S.Tiles>
-    </SectionCard>
+    </S.Group>
   );
 }

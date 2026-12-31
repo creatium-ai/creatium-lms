@@ -1,5 +1,6 @@
 import type { LozengeTone } from '@open-lms/maker-ui';
 import type { ShownKind } from '../../../../_api/course-shape';
+import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
@@ -11,6 +12,7 @@ export const PROGRESS_TITLE = 'How learning is going';
 export const COURSES_INTRO = 'Every course is made of lessons, grouped in modules.';
 export const PROGRESS_INTRO = 'Choose a course to see who is enrolled and how far they are.';
 export const NEW_COURSE = 'New course';
+export const SEE_AS_LEARNER = 'See it as a learner';
 export const REPORT_TITLE = 'Progress report';
 /** Names a course in a question when the API did not give its title. */
 export const THIS_COURSE = 'this course';
@@ -26,9 +28,15 @@ const OTHER_LABEL = 'Another type';
 export const kindLabel = (kind: ShownKind | null): string =>
   kind === null ? NO_CONTENT_LABEL : (KIND_LABEL[kind] ?? OTHER_LABEL);
 
-/** What a lesson is. A link that is more than a page says what it is. */
-export const itemLabel = ({ kind, activity }: { kind: ShownKind } & LinkShown): string =>
-  activity ? ACTIVITY_LABEL[activity] : kindLabel(kind);
+type ItemShown = { kind: ShownKind } & LinkShown & FileShown;
+
+/** What a lesson is. A link that is more than a page says what it is, and a file its type. */
+export function itemLabel({ kind, activity, fileType }: ItemShown): string {
+  if (activity) {
+    return ACTIVITY_LABEL[activity];
+  }
+  return fileType ? FILE_LABEL[fileType] : kindLabel(kind);
+}
 
 const modulesText = (count: number): string => (count === 1 ? '1 module' : `${count} modules`);
 
@@ -211,6 +219,7 @@ export const LIVE_COPY = {
 } as const;
 
 export const MARK_COPY = {
+  addedLive: 'Changes saved. Learners can see them now.',
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',

@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { addedText } from '../../_courses/course-row';
 import type { CourseCard } from '../../_home/model';
-import styles from './board-courses.module.css';
+import styles from './state.module.css';
 
 export type Tone = 'late' | CourseCard['state'];
 

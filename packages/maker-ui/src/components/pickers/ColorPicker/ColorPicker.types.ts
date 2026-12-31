@@ -18,6 +18,8 @@ export interface ColorPickerProps {
   onChange?: (hex: string) => void;
   /** Called when Enter is pressed on a valid hex, such as to close the popover holding the picker. */
   onConfirm?: (hex: string) => void;
+  /** Optional action beside the code, such as a dialog confirmation. */
+  hexAction?: ReactNode;
   /** Preset swatches, shown under the hex field; hidden when empty. */
   palette: readonly (string | ColorSwatch)[];
   /** Recently used colours; the app keeps the list (see `pushRecent`). */

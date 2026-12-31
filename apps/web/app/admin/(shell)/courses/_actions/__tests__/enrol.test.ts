@@ -72,6 +72,33 @@ describe('enrolling a round of people', () => {
   });
 
   it.each([
+    [{ ok: false, kind: 'unavailable', reason: 'network' }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'unreadable', requestId: null }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'error', requestId: null }, 'due_unconfirmed'],
+    [{ ok: false, kind: 'unavailable', reason: 'auth' }, 'unreachable'],
+    [{ ok: false, kind: 'forbidden' }, 'forbidden'],
+  ] as const)(
+    'distinguishes ambiguous results from clear refusals (%j)',
+    async (failure, outcome) => {
+      vi.mocked(enrolPerson).mockResolvedValue(failure);
+      const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+      expect(await enrolRound(COURSE_ID, [LEARNER_ID], due)).toEqual([
+        { userId: LEARNER_ID, outcome },
+      ]);
+      expect(await enrolRound(COURSE_ID, [LEARNER_ID])).toEqual([
+        {
+          userId: LEARNER_ID,
+          outcome: outcome === 'due_unconfirmed' ? 'enrolment_unconfirmed' : outcome,
+        },
+      ]);
+      expect(vi.mocked(enrolPerson).mock.calls).toEqual([
+        [COURSE_ID, LEARNER_ID, due],
+        [COURSE_ID, LEARNER_ID, undefined],
+      ]);
+    },
+  );
+
+  it.each([
     ['not_found', 'gone'],
     ['forbidden', 'forbidden'],
     ['signed_out', 'signed_out'],
@@ -89,15 +116,17 @@ describe('enrolling a round of people', () => {
 });
 
 describe('removing a learner', () => {
+  const review = 'a'.repeat(64);
   it('removes them, or says why not', async () => {
     vi.mocked(removeEnrolment).mockResolvedValueOnce({
       ok: true,
       data: anEnrolment({ removedAt: '2026-11-05T09:00:00.000Z' }),
     });
-    expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'done' });
+    expect(await removeLearner(COURSE_ID, LEARNER_ID, review)).toEqual({ kind: 'done' });
+    expect(removeEnrolment).toHaveBeenCalledWith(COURSE_ID, LEARNER_ID, undefined, review);
     vi.mocked(removeEnrolment).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
-    expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'gone' });
-    expect(await removeLearner(COURSE_ID, null)).toMatchObject({ kind: 'failed' });
+    expect(await removeLearner(COURSE_ID, LEARNER_ID, review)).toEqual({ kind: 'gone' });
+    expect(await removeLearner(COURSE_ID, null, review)).toMatchObject({ kind: 'failed' });
   });
 
   it('does not call someone removed whom an enrolment rule keeps enrolled', async () => {
@@ -105,9 +134,15 @@ describe('removing a learner', () => {
       ok: true,
       data: anEnrolment({ byHand: false }),
     });
-    expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'kept' });
+    expect(await removeLearner(COURSE_ID, LEARNER_ID, review)).toEqual({ kind: 'kept' });
     vi.mocked(removeEnrolment).mockResolvedValueOnce({ ok: false, kind: 'conflict' });
-    expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'conflict' });
+    expect(await removeLearner(COURSE_ID, LEARNER_ID, review)).toEqual({ kind: 'conflict' });
+    vi.mocked(removeEnrolment).mockResolvedValueOnce({
+      ok: false,
+      kind: 'conflict',
+      paths: ['query.review'],
+    });
+    expect(await removeLearner(COURSE_ID, LEARNER_ID, review)).toEqual({ kind: 'review_changed' });
   });
 });
 

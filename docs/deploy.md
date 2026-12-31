@@ -148,11 +148,12 @@ They stay off until you set `SCORM_CONTENT_ORIGIN`.
 **Importing many people** sends a CSV file of up to 5 MB to `web`. For 20,000 people the answer can
 take a minute, and longer on a slow server. Let the proxy take the file and wait 5 minutes:
 
-| Proxy                                                                  | Settings                                                                                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                           |
-| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'` |
-| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                            |
+| Proxy                                                                  | Settings                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| nginx                                                                  | `client_max_body_size 6m; proxy_read_timeout 300s;`                                                                                      |
+| nginx's ingress controller, as `ingress.annotations` of the Helm chart | `nginx.ingress.kubernetes.io/proxy-body-size: 6m` and `nginx.ingress.kubernetes.io/proxy-read-timeout: '300'`                            |
+| The proxy of `COMPOSE_PROFILES=https`                                  | None. It sets no limit of its own.                                                                                                       |
+| Any proxy, when authors upload files as lessons                        | More: see [videos](#uploaded-videos), [PDFs, Word files and slides](#pdfs-word-files-and-slides) and [packages](#scorm-and-cmi5-courses) |
 
 Keep a larger body size if you already set one. Unless you change it, nginx and its ingress controller
 refuse files over 1 MB and stop waiting after 60 seconds. When only the waiting ends, the import still
@@ -964,7 +965,8 @@ positive whole number, or the API names the setting and stops before migrating.
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
 The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
-does it sooner.
+does it sooner. Those of a lesson that was taken out of its course count for 30 days, and for as long
+as the course is there when someone had started it.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -1154,6 +1156,9 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
+A client address is one IPv4 address, or one IPv6 network: everything that shares the first 64 bits
+counts together.
 
 The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
 at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
@@ -1391,11 +1396,57 @@ either has to let these requests through:
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+### PDFs, Word files and slides
+
+Authors can also upload a PDF, Word file or slide deck as a lesson. These files are in the same bucket,
+under `lesson-files/`.
+
+| Setting              | Default | Effect                                                                     |
+| -------------------- | ------- | -------------------------------------------------------------------------- |
+| `LESSON_FILE_MAX_MB` | 100     | Largest file an author can upload, in units of 1,048,576 bytes, up to 1024 |
+
+The file arrives as one request, through the web app and then the API. So the proxy in front of either
+has to take a body that large. For nginx: `client_max_body_size 100m; proxy_request_buffering off;`. An
+upload that sends nothing for a minute is ended.
+Let nginx keep its connections open too, as [for videos](#uploaded-videos).
+
+The API reads the type from the file and never from its name, and keeps nothing it refuses. A file that
+no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
+then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
+
+### Captions
+
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
 in the database, not in the bucket, and count toward the storage of a company. They belong to the
 uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
+
+## Phone alerts
+
+Phone alerts are off by default. Enable the Firebase Cloud Messaging HTTP v1 API for the
+mobile app's project. Give a service account permission to send messages. For iPhones,
+set up the Apple Push Notification service (APNs) key in Firebase too.
+
+Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
+`private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
+the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
+Leave the setting unset to disable sending and all `/me/devices` routes.
+
+From the signed-in page, ask for permission only if `GET /learner-api/me/devices` succeeds
+(404 means alerts are off). Use PUT there to register the phone and DELETE to remove it.
+
+For each install, generate 32 random bytes with a secure random number generator. Encode
+them as 43 base64url characters without padding. Store this key securely on the phone.
+Send it as `key` with `token`, `platform` and `timeZone` on every `PUT /me/devices`.
+Keep the same key when switching accounts. The server stores only its SHA-256 hash.
+When the answer is 409, ask Firebase for a new token and register that one.
+
+An alert only says how many new notifications there are, never what they say. Several unread
+notifications produce one alert. The API skips phones from 11 PM
+until 9 AM local time and waits 20 minutes between alerts for a person. It only considers
+unopened notifications from the last 24 hours. A failed alert is not retried. The inbox
+still holds the notification. Phones must register again after a move to another server.
 
 ## Due dates in a calendar
 
@@ -1476,9 +1527,12 @@ sends them without others, so a learner can still finish.
 Packages are stored unpacked in the S3 bucket under `scorm/` and `cmi5/`. An upload is written to the API's
 temporary folder first, so that needs 512 MB of room for each upload at one time. The bucket needs room
 too: see [free disk space](#free-disk-space) for Compose, and [Render](#render) for its disk. A launch's
-address holds a secret that works for 12 hours. The API leaves it out of its logs and traces; a
-proxy's own access log should leave out paths that start with `/s/` or `/cmi5/` on the content
-host, with their query.
+address holds a secret that works for 12 hours, and that of a package in the preview of a course one
+for 2 hours. The API leaves them out of its logs and traces; a proxy's own access log should leave
+out paths that start with `/s/`, `/p/` or `/cmi5/` on the content host, with their query.
+
+Packages play in the preview of a course only while the API has
+[`CONNECTOR_SECRETS_KEY`](#encryption-keys). Without it learners still play them.
 
 The content host also answers cmi5 content at `/xapi/`. The proxy must pass on the `Authorization`,
 `X-Experience-API-Version`, `If-Match` and `If-None-Match` headers, and leave `OPTIONS` requests to
@@ -1542,7 +1596,8 @@ stop once the old one is gone.
 
 ## AI assistants (MCP)
 
-Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
+Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, unless you
+also let it [create drafts](#let-assistants-create-draft-courses), and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
 People who make courses can also have it read the courses of your company, drafts too. People
 who can view others, such as admins, managers and auditors, can have it find people, groups and
@@ -1602,6 +1657,23 @@ address or the steps, so pass them on yourself.
 
 If the settings don't fit, the API still starts with `/mcp` off and logs which one is wrong.
 
+### Let assistants create draft courses
+
+People who manage courses can then ask Claude or ChatGPT to start a course. It arrives as an
+unpublished draft, and a person checks and publishes it.
+
+1. Run the registration command in step 3 above again for each assistant. It adds the permission to
+   create drafts. **Do this first:** without it nobody can connect.
+2. Set `MCP_WRITE_ENABLED=true` on the API and restart it.
+3. An admin turns on **Create drafts** in **Settings → Connections → MCP**.
+4. Anyone already connected disconnects and connects again, and agrees to it.
+
+From step 2 on, everyone who connects is asked to agree to "Create draft courses for me": learners
+too, and people of companies that left **Create drafts** off. It gives them nothing, because their
+role or their company still says no. On a server with many companies, tell people before you turn it on.
+
+[Who has to agree, and why](architecture/mcp-server.md#letting-assistants-write).
+
 ## Email (invites)
 
 You can skip email. Until you set it up, each invite gives you a link to copy and pass on.
@@ -1634,8 +1706,13 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
-With email set up, an admin can also [email learners about new courses](course-emails.md) and
-[remind them of due dates](due-reminders.md).
+Once email is set up, the LMS automatically sends [sign-in notices](mail-queue.md#sign-in-changes).
+These emails have no links. With mail settings saved in the LMS, the API can send them even
+without `LMS_WEB_URL`.
+
+An admin can also [email learners about new courses](course-emails.md),
+[remind them of due dates](due-reminders.md), and
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
@@ -1886,6 +1963,7 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Has set up a one-time code, and the install requires it  | Enters a code first. The reset never removes or replaces it |
 | Is an admin without one, and the install requires it     | [Refused](#admins-without-a-one-time-code)                  |
 | Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
+| Signs in with an emailed code and made no password       | Refused. They sign in with a code                           |
 | Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
 
@@ -1975,6 +2053,32 @@ response (HTTP 200). It also exercises web sign-in and renewal over HTTP.
 The [smoke override](../deploy/compose/smoke.yml) keeps the API's second-factor check off.
 The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests both the default and
 an install that requires it, including HTTP 403 after enrolment and 200 with a fresh code.
+
+## When a server stops
+
+An upgrade, a changed setting or a restart stops the API and the web app. From then on they take
+nothing new, and they end what they have begun: a page, an upload, a list of invites. A server with
+nothing to do stops within a second or two.
+
+| Install       | How long they may take                                                          | Set by                                       |
+| ------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| Compose       | 60 seconds                                                                      | `stop_grace_period` of `api` and `web`       |
+| Helm          | 65 seconds. For the first 5 a pod still answers, until no new requests reach it | `terminationGracePeriodSeconds`              |
+| One container | 55 seconds, or what your host gives if that is less. Docker gives 10            | Your host, or `docker run --stop-timeout 60` |
+
+The host cuts off any work still in progress when time runs out.
+
+- **A list of invites** can take longer than the shutdown period if the database is slow. Some
+  invites may remain unsent.
+- **An upload** may take one hour. The person sees an error and sends the file again.
+- **An answer from an AI provider** may take two minutes. The person asks again.
+
+So upgrade when few people upload. To let every upload end, set the time to 3700 seconds. An upgrade
+then waits for up to an hour whenever somebody is uploading.
+
+In one container the file store and sign-in stop last, but after 7 seconds at the latest, so that they
+can close properly when the host gives only 10. An upload that is still running then fails,
+and so do sign-in accounts that a list of invites has yet to make.
 
 ## Two-step sign-in for admins
 

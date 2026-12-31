@@ -1,4 +1,4 @@
-import { schema, type Database } from '@open-lms/db';
+import { schema } from '@open-lms/db';
 import { seedCourse } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
 import {
@@ -32,7 +32,12 @@ export interface Started {
   launchId: string;
 }
 
-async function courseOf(db: Database, organisationId: string, ltiToolId: string, userId: string) {
+async function courseOf(
+  db: World['db'],
+  organisationId: string,
+  ltiToolId: string,
+  userId: string,
+) {
   const courseId = await seedCourse(db, organisationId, {
     kind: 'lti',
     ltiToolId,

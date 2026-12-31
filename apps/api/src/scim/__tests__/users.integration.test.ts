@@ -496,6 +496,115 @@ describe('SCIM people', () => {
   });
 });
 
+// Nobody is there to see a refusal: the person would stay out of the sync.
+describe('a name from the directory that nobody can see', () => {
+  const UNSEEN = '\u200b';
+  const email = () => `${crypto.randomUUID()}@example.test`;
+
+  it('counts as one that was not sent, and the person comes in', async () => {
+    const names = { givenName: UNSEEN, familyName: 'Lovelace' };
+    const made = await create(email(), { displayName: UNSEEN, name: names }).expect(201);
+    expect(made.body).toMatchObject({ displayName: 'Lovelace', name: { familyName: 'Lovelace' } });
+    expect(made.body.name).not.toHaveProperty('givenName');
+    const bare = await create(email(), { displayName: UNSEEN }).expect(201);
+    expect(bare.body).not.toHaveProperty('displayName');
+  });
+
+  it('leaves the parts of a name that are there, and is no new name', async () => {
+    const { body } = await create(email(), { name: { givenName: 'Ada' } }).expect(201);
+    const value = { givenName: UNSEEN, familyName: 'Lovelace' };
+    const changed = await patch(body.id, { op: 'replace', path: 'name', value }).expect(200);
+    expect(changed.body.name).toEqual({ givenName: 'Ada', familyName: 'Lovelace' });
+    const name = { op: 'replace', path: 'displayName', value: UNSEEN };
+    expect((await patch(body.id, name).expect(400)).body.scimType).toBe('invalidValue');
+  });
+
+  it('keeps a legacy name when disabling the account and refuses invisible name-only edits', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    await t.db.execute(sql`update users set display_name = ${UNSEEN} where id = ${body.id}`);
+    const change = (displayName: string) => ({
+      op: 'replace',
+      value: { active: false, displayName },
+    });
+
+    const refused = await patch(body.id, {
+      op: 'replace',
+      path: 'displayName',
+      value: '\u200d',
+    }).expect(400);
+    expect(refused.body.scimType).toBe('invalidValue');
+    expect((await client.call('get', user(body.id)).expect(200)).body.active).toBe(true);
+    const off = await patch(body.id, change('\u200d')).expect(200);
+    expect(off.body).toMatchObject({ active: false, displayName: UNSEEN });
+    expect(await personRow(t, body.id)).toMatchObject({
+      status: 'deactivated',
+      displayName: UNSEEN,
+    });
+    await patch(body.id, change(UNSEEN)).expect(200);
+  });
+
+  it('keeps the stored name when a later operation disables the account', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    const off = await patch(
+      body.id,
+      { op: 'replace', path: 'displayName', value: UNSEEN },
+      { op: 'replace', path: 'active', value: 'False' },
+    ).expect(200);
+    expect(off.body).toMatchObject({ active: false, displayName: 'Ada' });
+    expect(await personRow(t, body.id)).toMatchObject({
+      status: 'deactivated',
+      displayName: 'Ada',
+    });
+  });
+
+  it.each(['givenName', 'familyName', 'formatted'])(
+    'keeps name.%s alongside reactivation and a work email change',
+    async (part) => {
+      const name = { givenName: 'Ada', familyName: 'Lovelace', formatted: 'Ada Lovelace' };
+      const { body } = await create(email(), { name }).expect(201);
+      const hidden = { op: 'replace', path: `name.${part}`, value: UNSEEN };
+      const active = { op: 'replace', path: 'active', value: true };
+      await patch(body.id, { ...active, value: false }).expect(200);
+      const on = await patch(body.id, active, hidden).expect(200);
+      expect(on.body).toMatchObject({ active: true, name });
+      const address = email();
+      const emails = [{ type: 'work', value: address, primary: true }];
+      await patch(body.id, hidden, { op: 'replace', path: 'emails', value: emails }).expect(200);
+      expect(await personRow(t, body.id)).toMatchObject({ email: address, status: 'invited' });
+      await patch(body.id, hidden).expect(400);
+    },
+  );
+
+  it('keeps the stored display name when a directory reactivates the account', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    await patch(body.id, { op: 'replace', value: { active: false } }).expect(200);
+    const on = await patch(body.id, {
+      op: 'replace',
+      value: { active: true, displayName: UNSEEN },
+    }).expect(200);
+    expect(on.body).toMatchObject({ active: true, displayName: 'Ada' });
+    expect(await personRow(t, body.id)).toMatchObject({ status: 'invited', displayName: 'Ada' });
+  });
+
+  it('keeps the stored display name when a directory changes the work email', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    const work = email();
+    const changed = await patch(body.id, {
+      op: 'replace',
+      value: { displayName: UNSEEN, emails: [{ type: 'work', value: work }] },
+    }).expect(200);
+    expect(changed.body).toMatchObject({ displayName: 'Ada', emails: [{ value: work }] });
+    expect(await personRow(t, body.id)).toMatchObject({ email: work, displayName: 'Ada' });
+  });
+
+  it('does not stand in the way of another change when it is from before', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    await t.db.execute(sql`update users set display_name = ${UNSEEN} where id = ${body.id}`);
+    const off = await patch(body.id, { op: 'replace', path: 'active', value: false }).expect(200);
+    expect(off.body).toMatchObject({ active: false, displayName: UNSEEN });
+  });
+});
+
 describe('SCIM HTTP boundary', () => {
   it('uses the configured public address for links behind a TLS proxy', async () => {
     const scimBaseUrl = 'https://public.example.test/lms/scim/v2';

@@ -1,5 +1,5 @@
 export { type LessonGroup, type LessonsRefusal } from './lessons.js';
-export { type NotOffered, type SentCopy, type SentItem, type SentModule } from './library.js';
+export { type ItemAt, type SentCopy, type SentItem, type SentModule } from './library.js';
 export { type PackageTarget, type PlaceRefusal } from './packages.js';
 export {
   isPackageReplaced,
@@ -15,9 +15,19 @@ export {
   type ModuleTotals,
   type ReadItem,
   type ReadModule,
+  type ItemFiles,
   type ReadModules,
   type ShownItem,
 } from './read.js';
+export {
+  cleanOldItems,
+  deleteOldItems,
+  listRemovedItems,
+  type OldItem,
+  REMOVED_ITEM_DAYS,
+  type RemovedItemRow,
+} from './removed.js';
+export { restoreItem, type RestoreItemRefusal, type RestoreItemResult } from './restore.js';
 export {
   saveCourseModules,
   type SavedModules,
@@ -27,6 +37,7 @@ export {
 export {
   type CourseItemRow,
   type ItemContentValues,
+  type KeptFile,
   type NamedItem,
   OPENED_ITEM_KINDS,
 } from './values.js';

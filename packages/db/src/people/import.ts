@@ -3,6 +3,7 @@ import { recordAudit, type AuditEvent, type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
+import { type OwnValueRow } from '../own-fields/value.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import { orgUnitMembers, orgUnits, roleAssignments } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -12,9 +13,12 @@ import {
   endInvites,
   leaveTeams,
   renamePeople,
+  updated,
   type ImportedChange,
+  type OwnFieldsWritten,
 } from './import-changes.js';
 import { takenEmails } from './import-here.js';
+import { giveOwnValues, refusalOfValues } from './import-own-values.js';
 import { recordPendingImportCodes } from './pending-import-codes.js';
 import { type PeopleActor } from './types.js';
 
@@ -37,6 +41,8 @@ export interface ImportedPerson {
   /** A role across the organisation. */
   role?: string;
   unitId?: string;
+  /** What they have in the company's own fields, each field once. */
+  ownFields?: readonly OwnValueRow[];
 }
 
 export interface AddedPerson extends ImportedPerson {
@@ -44,9 +50,10 @@ export interface AddedPerson extends ImportedPerson {
 }
 
 /**
- * `gone`: a team was deleted since it was looked up. `busy`: another request is changing the same
- * people. `changed_since`: someone to change is no longer as they were when that was worked out.
- * After any of them nothing was written.
+ * `gone`: a team, an own field or a choice was deleted since it was looked up. `busy`: another
+ * request is changing the same people. `changed_since`: someone to change is no longer as they were
+ * when that was worked out, or a text that nobody else can have is taken by now. After any of them
+ * nothing was written.
  */
 export type ImportRefusal =
   'not_allowed' | 'above_actor' | 'role_above_actor' | 'changed_since' | 'gone' | 'busy';
@@ -97,11 +104,16 @@ async function placePeople(tx: Transaction, organisationId: string, placed: read
 }
 
 // The records adding each person by hand leaves.
-const recordsOf = ({ id, role, unitId }: AddedPerson): AuditEvent[] => [
-  { action: 'person.created', targetId: id, details: {} },
-  ...(role ? [{ action: 'role.given', targetId: id, details: { role } } as const] : []),
-  ...(unitId ? [{ action: 'unit.member_added', targetId: id, details: { unitId } } as const] : []),
-];
+const recordsOf =
+  (own: OwnFieldsWritten) =>
+  ({ id, role, unitId }: AddedPerson): AuditEvent[] => [
+    { action: 'person.created', targetId: id, details: {} },
+    ...updated(id, [], own.get(id)),
+    ...(role ? [{ action: 'role.given', targetId: id, details: { role } } as const] : []),
+    ...(unitId
+      ? [{ action: 'unit.member_added', targetId: id, details: { unitId } } as const]
+      : []),
+  ];
 
 // Keep the file order when only some people fit. An address taken since the preview
 // or since the first check of this request must not use up a place or count as refused.
@@ -157,6 +169,8 @@ async function write(tx: Transaction, actor: PeopleActor, { added, changes, exis
   await placePeople(tx, actor.organisationId, [...added, ...here]);
   await leaveTeams(tx, actor.organisationId, changes);
   const ended = await endInvites(tx, changes);
+  const owners = changes.map(({ before, ownFields }) => ({ id: before.id, ownFields }));
+  const own = await giveOwnValues(tx, actor.organisationId, [...added, ...owners]);
   const details = {
     added: String(added.length),
     ...(changes.length > 0 && { updated: String(changes.length) }),
@@ -164,8 +178,8 @@ async function write(tx: Transaction, actor: PeopleActor, { added, changes, exis
   };
   await recordAudit(tx, actor, [
     { action: 'person.imported', targetId: actor.organisationId, details },
-    ...added.flatMap(recordsOf),
-    ...changes.flatMap(changeRecords(ended)),
+    ...added.flatMap(recordsOf(own)),
+    ...changes.flatMap(changeRecords(ended, own)),
   ]);
 }
 
@@ -207,6 +221,10 @@ export async function importPeople(
   } catch (err) {
     if (isBusy(err)) {
       return { ok: false, refused: 'busy' };
+    }
+    const refused = refusalOfValues(err);
+    if (refused) {
+      return { ok: false, refused };
     }
     if (faultOf(err).code === FOREIGN_KEY_VIOLATION) {
       return { ok: false, refused: 'gone' };

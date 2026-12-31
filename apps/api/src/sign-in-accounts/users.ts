@@ -114,15 +114,15 @@ function usernameFor(email: string): string {
 
 /**
  * A new account with no credential. A clash means someone made it a moment ago. Without a name
- * the person gives it at the first sign-in. Asked for here, because the server's own check for a missing
+ * the person gives it at the first sign-in, or checks the one filled in. Asked for here, because the server's own check for a missing
  * name opens the same page with both fields already marked as wrong.
  */
 export async function createAccount(
   call: AdminCall,
   email: string,
-  name?: InvitedPerson['name'],
+  { name, knownAs }: Pick<InvitedPerson, 'name' | 'knownAs'> = {},
 ): Promise<{ outcome: 'created' | 'exists'; location?: string }> {
-  const profile = name ?? { requiredActions: [NAME_ASKED] };
+  const profile = name ?? { ...knownAs, requiredActions: [NAME_ASKED] };
   const username = usernameFor(email);
   const body = { username, email, emailVerified: true, enabled: true, ...profile };
   const { status, location } = await call({ method: 'POST', path: '/users', body });

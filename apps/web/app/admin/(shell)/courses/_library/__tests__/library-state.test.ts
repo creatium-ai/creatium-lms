@@ -48,9 +48,16 @@ describe('the address of the library', () => {
 
   it('drops what the API would refuse', () => {
     const long = 'x'.repeat(101);
-    expect(parseLibraryState({ q: long, type: 'scorm' })).toEqual(FIRST);
+    expect(parseLibraryState({ q: long, type: 'new_kind' })).toEqual(FIRST);
     expect(librarySearchRefused({ q: long })).toBe(true);
     expect(librarySearchRefused({ q: 'price' })).toBe(false);
+  });
+
+  it.each(['scorm', 'cmi5'] as const)('round-trips a saved %s filter and its page', (type) => {
+    const state = { ...FIRST, type, after: 'abc', all: true, archived: true };
+    const url = new URL(libraryHref(state), 'https://lms.example.test');
+    expect(parseLibraryState(Object.fromEntries(url.searchParams))).toEqual(state);
+    expect(libraryApiQuery(state)).toBe(`kind=${type}&archived=true&cursor=abc&limit=24`);
   });
 
   it('starts again with the first few after a new search or type', () => {

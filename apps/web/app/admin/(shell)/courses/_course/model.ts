@@ -129,8 +129,14 @@ export const publishPath = (id: string): string => `${coursePath(id)}/publish`;
 /** The page that changes what is in a course. */
 export const contentPath = (id: string): string => `${coursePath(id)}/content`;
 
+/** The course as its learners see it, also before it is published. Nothing is saved there. */
+export const asLearnerPath = (id: string): string => `/courses/${encodeURIComponent(id)}/preview`;
+
 /** The page that sets what a coach or roleplay may read about a learner. */
 export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
+
+/** The page that sets what a course asks once it is finished, and shows the answers. */
+export const feedbackPath = (id: string): string => `${coursePath(id)}/feedback`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
 /** The course as a file. No page: the browser saves it. */

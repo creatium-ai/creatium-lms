@@ -6,25 +6,24 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { REMINDER_ROUTES } from '../../mock-api/reminders.ts';
 
-const OFF = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const OFF = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const ON = { ...OFF, enabled: true };
 
-function install() {
-  const state = { mail: 'sent' };
+function install(state = { mail: 'sent' }) {
   const call = (method, body) =>
     REMINDER_ROUTES.find((one) => one.method === method).run({ state, body });
   return {
     save: (to, was) => call('PUT', { ...to, was }),
     read: () => {
-      const { enabled, daysBefore, daysAfter } = call('GET').body;
-      return { enabled, daysBefore, daysAfter };
+      const { enabled, managers, daysBefore, daysAfter } = call('GET').body;
+      return { enabled, managers, daysBefore, daysAfter };
     },
   };
 }
 
 test('the days are kept in the order in which they come', () => {
   const reminders = install();
-  const ticked = { enabled: true, daysBefore: [7, 1, 14], daysAfter: [7, 1] };
+  const ticked = { ...ON, daysBefore: [7, 1, 14], daysAfter: [7, 1] };
   assert.equal(reminders.save(ticked, OFF).status, 200);
   assert.deepEqual(reminders.read(), { ...ON, daysBefore: [14, 7, 1] });
 });
@@ -47,5 +46,26 @@ test('a page opened earlier is refused, unless it wants what is there already', 
   );
   assert.deepEqual(reminders.read(), ON);
   assert.equal(reminders.save(ON, OFF).status, 200);
+  assert.deepEqual(reminders.read(), ON);
+});
+
+test('a stale page cannot turn weekly emails back on after a manager setting changes', () => {
+  const reminders = install();
+  const weekly = { ...ON, managers: true };
+  assert.deepEqual(reminders.read(), OFF);
+  assert.equal(reminders.save(weekly, OFF).status, 200);
+  assert.deepEqual(reminders.read(), weekly);
+  assert.equal(reminders.save(ON, weekly).status, 200);
+  assert.equal(reminders.save({ ...weekly, daysAfter: [1] }, weekly).status, 409);
+  assert.deepEqual(reminders.read(), ON);
+});
+
+test('weekly email can be stopped while mail is unavailable', () => {
+  const weekly = { ...ON, managers: true };
+  const reminders = install({ mail: 'not_configured', reminders: weekly });
+  assert.equal(reminders.save({ ...ON, daysAfter: [1] }, weekly).status, 409);
+  assert.equal(reminders.save(ON, weekly).status, 200);
+  assert.equal(reminders.save(ON, weekly).status, 200);
+  assert.equal(reminders.save(weekly, ON).status, 409);
   assert.deepEqual(reminders.read(), ON);
 });

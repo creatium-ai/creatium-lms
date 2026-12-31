@@ -3,11 +3,18 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
-import { doneCopy, FAILED, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
+import {
+  doneCopy,
+  FAILED,
+  REASON_COPY,
+  SIGNED_OUT,
+  UNPLACED_COPY,
+  UNREACHABLE,
+} from '../_copy/reasons';
 import { isLeftToDo } from '../_copy/sign-in-code';
 import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import type { PersonAction, Reason } from './rules';
-import type { Outcome, PersonChanges } from './usePersonChanges';
+import type { Outcome, PersonChanges, SentResult } from './usePersonChanges';
 
 /** Where on the page a change was made, so its answer is shown next to it. */
 export type Place = 'details' | 'account' | `role:${string}`;
@@ -22,7 +29,14 @@ export function placeOf(action: PersonAction): Place {
 }
 
 // These are shown in the form itself.
-const ON_THE_FIELD: readonly Reason[] = ['email_taken', 'email_fixed', 'email_moved'];
+const ON_THE_FIELD: readonly Reason[] = [
+  'email_taken',
+  'email_fixed',
+  'email_moved',
+  'own_moved',
+  'own_taken',
+  'own_choice_gone',
+];
 
 const alert = (text: ReactNode, action?: ReactNode): JSX.Element => (
   <Notice tone="warning" role="alert" action={action}>
@@ -35,10 +49,10 @@ const status = (text: string): JSX.Element => (
   </Notice>
 );
 
-function Reload({ onReload }: { onReload: () => void }): JSX.Element {
+export function Reload({ onReload }: { onReload?: () => void }): JSX.Element {
   const router = useRouter();
   const reload = (): void => {
-    onReload();
+    onReload?.();
     router.refresh();
   };
   return (
@@ -50,6 +64,13 @@ function Reload({ onReload }: { onReload: () => void }): JSX.Element {
 
 const failed = (id: string | null) => alert(id ? `${FAILED} Reference: ${id}` : FAILED);
 
+function refusedMessage({ reason, keys }: Extract<SentResult, { kind: 'refused' }>) {
+  if (keys?.length === 0) {
+    return alert(UNPLACED_COPY[reason] ?? REASON_COPY[reason]);
+  }
+  return ON_THE_FIELD.includes(reason) ? null : alert(REASON_COPY[reason]);
+}
+
 function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element | null {
   switch (result.kind) {
     case 'done': {
@@ -59,7 +80,9 @@ function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element 
     case 'company_limit':
       return alert(result.message);
     case 'refused':
-      return ON_THE_FIELD.includes(result.reason) ? null : alert(REASON_COPY[result.reason]);
+      return result.reason === 'admin_review_needed'
+        ? alert(REASON_COPY.admin_review_needed, <Reload onReload={clear} />)
+        : refusedMessage(result);
     case 'unreachable':
       return alert(UNREACHABLE, <Reload onReload={clear} />);
     case 'failed':

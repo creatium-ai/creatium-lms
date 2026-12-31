@@ -70,7 +70,7 @@ export interface AiProviderInput {
 }
 
 /** Whether the key was added, changed or removed since the sender saw it. */
-export const aiKeyMoved = (row: Row | undefined, seen: Date | null | undefined): boolean =>
+export const aiKeyMoved = (row?: Pick<Row, 'changedAt'>, seen?: Date | null): boolean =>
   seen !== undefined && row?.changedAt.getTime() !== seen?.getTime();
 
 type Changed = AuditDetails['ai_provider.saved']['changed'];

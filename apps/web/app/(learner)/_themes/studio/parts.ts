@@ -14,6 +14,7 @@ import * as more from '../_shared/MoreCourses';
 import * as lms from '../_shared/MyLms';
 import * as notice from '../_shared/Notice';
 import * as noticeLoading from '../_shared/NoticeLoading';
+import * as notificationsLoading from '../_shared/NotificationsLoading';
 import * as pieces from '../_shared/pieces';
 import { LOOK } from './look';
 
@@ -34,6 +35,7 @@ export const MoreCourses = withLook(LOOK, more.MoreCourses);
 export const MyLms = withLook(LOOK, lms.MyLms);
 export const Notice = withLook(LOOK, notice.Notice);
 export const NoticeLoading = withLook(LOOK, noticeLoading.NoticeLoading);
+export const NotificationsLoading = withLook(LOOK, notificationsLoading.NotificationsLoading);
 export const ItemRow = withLook(LOOK, pieces.ItemRow);
 export const Line = withLook(LOOK, pieces.Line);
 export const LoadingPage = withLook(LOOK, pieces.LoadingPage);

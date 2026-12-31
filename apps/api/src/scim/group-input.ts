@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NewGroupBody } from '@open-lms/contracts';
+import { NewGroupBody, wholeCharacters } from '@open-lms/contracts';
 import { type ScimGroupChanges } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
 import {
@@ -22,9 +22,10 @@ const CoreGroup = z.literal(GROUP_SCHEMA);
 const EntraGroup = z.literal(
   'http://schemas.microsoft.com/2006/11/ResourceManagement/ADSCIM/2.0/Group',
 );
+const GroupName = NewGroupBody.shape.name.refine(wholeCharacters);
 const GroupInput = attributes({
   schemas: z.union([z.tuple([CoreGroup]), z.tuple([CoreGroup, EntraGroup])]).optional(),
-  displayName: NewGroupBody.shape.name,
+  displayName: GroupName,
   externalId: ExternalId.nullish(),
   members: Members.nullish(),
 });
@@ -79,7 +80,7 @@ function applyValue(
 ) {
   switch (attributePath(path, GROUP_SCHEMA)) {
     case 'displayname':
-      changes.name = attributeValue('displayName', NewGroupBody.shape.name, value);
+      changes.name = attributeValue('displayName', GroupName, value);
       return;
     case 'externalid':
       changes.sourceId = attributeValue('externalId', ExternalId, value);
