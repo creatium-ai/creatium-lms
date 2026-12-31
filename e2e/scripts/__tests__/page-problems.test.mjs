@@ -146,3 +146,16 @@ test('leaving a page may drop the count of the bell, but nothing else of it', ()
   );
   assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
 });
+
+test("leaving a company's sign-in page may drop its look, but not a picture or a refusal", () => {
+  const path = '/learner-api/companies/north-1/look';
+  const get = (address, options) => request(address, { method: 'GET', ...options });
+  assert.deepEqual(problemsAfter(['requestfailed', get(path)]), []);
+  assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
+  assert.equal(
+    problemsAfter(['requestfailed', get(path, { errorText: 'net::ERR_FAILED' })]).length,
+    1,
+  );
+  const photo = '/learner-api/companies/north-1/sign-in?v=1';
+  assert.deepEqual(problemsAfter(['requestfailed', get(photo)]), left(photo));
+});

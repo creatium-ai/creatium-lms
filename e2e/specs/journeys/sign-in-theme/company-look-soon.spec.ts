@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
+import { expectAbort } from '../../../fixtures/page-problems';
 import { expect, test } from '../../../fixtures/test';
 import { keycloakPage, readTheme } from '../../../helpers/keycloak-page';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -40,6 +41,15 @@ test.beforeAll(async () => {
   authUrl = `http://localhost:${(auth.address() as AddressInfo).port}`;
 });
 
+// The test goes on without the slow script.
+test.beforeEach(({ page }) => {
+  page.on('request', (request) => {
+    if (request.url().endsWith('/slow.js')) {
+      expectAbort(request);
+    }
+  });
+});
+
 test.afterAll(() => {
   auth.closeAllConnections();
   auth.close();
@@ -50,14 +60,16 @@ async function countLooks(page: Page): Promise<() => number> {
   const devtools = await page.context().newCDPSession(page);
   const kept = new Set<string>();
   const asked = new Set<string>();
+  const whole = new Set<string>();
   devtools.on('Network.requestServedFromCache', ({ requestId }) => kept.add(requestId));
   devtools.on('Network.responseReceived', ({ requestId, response }) => {
     if (response.url.endsWith(LOOK) && !response.fromDiskCache) {
       asked.add(requestId);
     }
   });
+  devtools.on('Network.loadingFinished', ({ requestId }) => whole.add(requestId));
   await devtools.send('Network.enable');
-  return () => [...asked].filter((id) => !kept.has(id)).length;
+  return () => [...asked].filter((id) => whole.has(id) && !kept.has(id)).length;
 }
 
 async function expectCompany(page: Page) {

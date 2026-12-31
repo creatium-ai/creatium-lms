@@ -40,8 +40,10 @@ const photoOf = ({ photo }: EntryBrand): CSSProperties =>
 function useLookReady(address: string | undefined): void {
   useEffect(() => {
     if (address) {
-      // Without it those pages only take longer.
-      void fetch(address, { credentials: 'omit', cache: 'reload' }).catch(() => undefined);
+      // Read to its end, or it may not be kept. Without it those pages only take longer.
+      void fetch(address, { credentials: 'omit', cache: 'reload' })
+        .then((answer) => answer.text())
+        .catch(() => undefined);
     }
   }, [address]);
 }
