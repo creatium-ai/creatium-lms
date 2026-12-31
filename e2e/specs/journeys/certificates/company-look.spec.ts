@@ -45,7 +45,10 @@ test('the button stands level with the words beside it after a lesson', async ({
 }) => {
   const learner = new LearnerPage(page);
   await signInAs('modules-learner');
-  await learner.open(`${COURSE}/items/${itemId('grown', 1)}`);
+  // The last lesson that is left.
+  await learner.open(`${COURSE}/items/${itemId('grown', 3)}`);
+  await learner.button('I have finished').click();
+  await expect(learner.link('Back to My courses')).toBeVisible();
   const button = learner.main.getByRole('button', { name: 'Certificate' });
   await expect(button).toBeVisible();
   const room = await button.evaluate((element) => {
@@ -56,6 +59,7 @@ test('the button stands level with the words beside it after a lesson', async ({
       .filter((each) => each.height > 0 && each.top < middle && each.bottom > middle);
     return words.map((each) => Math.abs(each.top + each.height / 2 - middle));
   });
-  expect(room.length).toBeGreaterThan(0);
+  // Itself and at least one neighbor.
+  expect(room.length).toBeGreaterThan(1);
   expect(Math.max(...room)).toBeLessThanOrEqual(1);
 });
