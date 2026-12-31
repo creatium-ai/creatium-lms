@@ -10,7 +10,7 @@ The command uses `DATABASE_URL` or reads the database address from the checkout'
 
 The `lesson-files` job runs at startup and every 15 minutes when file storage is available. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
 
-The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
+The `notifications` job checks at startup and every 30 seconds. Each run processes up to ten due notifications per company, for up to 100 companies. It delivers to active members through their LMS inbox. A deleted audience receives nothing. Inbox delivery needs no mail server or extra settings. The job result covers inbox delivery. Optional phone alert failures appear separately in the API logs.
 
 The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
 
