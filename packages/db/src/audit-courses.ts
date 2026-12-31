@@ -68,7 +68,7 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // A certificate policy is on its own row, outside the editable course columns.
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates'] as const;
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates', 'grades'] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
 export type SurveyField = (typeof SURVEY_FIELDS)[number];

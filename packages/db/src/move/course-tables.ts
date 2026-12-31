@@ -44,7 +44,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params video_id
-       thumbnail_url cover_photo cover_version has_modules in_order modules_revision deleted_at
+       thumbnail_url cover_photo cover_version has_modules in_order grades_enabled modules_revision deleted_at
        deleted_by created_at updated_at`,
     ),
   },
@@ -110,7 +110,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
-       activity open_in may_record page_id file_id video_id library_item_id removed_at created_at
+       activity open_in may_record page_id file_id video_id library_item_id grade_weight removed_at created_at
        updated_at`,
     ),
   },

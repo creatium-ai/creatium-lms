@@ -69,6 +69,7 @@ export interface CourseScreenProps {
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
   certificates?: DetailsPanelProps['certificates'];
+  grades?: DetailsPanelProps['grades'];
   /** What it asks once it is finished, and what came of it. */
   feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
@@ -168,6 +169,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       certificates={abilities.manageCourses ? props.certificates : null}
+      grades={abilities.manageCourses ? props.grades : null}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

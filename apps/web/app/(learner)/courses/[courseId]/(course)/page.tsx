@@ -6,6 +6,7 @@ import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
+import { loadMyGrades } from '../../../_grades/load';
 import { usesSample } from '../../../_home/uses-sample';
 import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
@@ -69,15 +70,25 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
+  // Asked for beside the lessons, and never fails.
+  const grades = loadMyGrades(course.course.id);
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   if ((course.available || course.ended) && (course.itemCounts?.total ?? 0) > 0) {
-    return modulesOf(course, openFailed);
+    return (
+      <>
+        {await modulesOf(course, openFailed)}
+        {await grades}
+      </>
+    );
   }
   const { Panel } = await currentTheme();
   return (
-    <Panel>
-      <CourseView course={course} paths={PATHS} openFailed={openFailed} />
-    </Panel>
+    <>
+      <Panel>
+        <CourseView course={course} paths={PATHS} openFailed={openFailed} />
+      </Panel>
+      {await grades}
+    </>
   );
 });

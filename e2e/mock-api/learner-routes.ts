@@ -45,6 +45,7 @@ import {
   turnOffOwnTwoStep,
 } from './own-sign-in.ts';
 import { answerCertificateFile, award, isAwarded } from './certificates.ts';
+import { myGrades } from './grades.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -171,6 +172,12 @@ const ROUTES: readonly Route[] = [
     name: 'certificate',
     run: ({ id, session }) =>
       isAwarded(id) ? { ok: true, body: award(session.displayName) } : NOT_FOUND,
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/courses/${ANY}/grades$`),
+    name: 'grades',
+    run: ({ id }) => ({ ok: true, body: myGrades(id) }),
   },
   {
     method: 'GET',

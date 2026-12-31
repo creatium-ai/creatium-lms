@@ -125,6 +125,13 @@ export const LISTS: readonly List[] = [
     filters: ['search=asha', 'single=true&published=true'],
   },
   {
+    route: '/progress/courses/:courseId/gradebook',
+    who: 'admin',
+    of: course,
+    key: 'enrolmentId',
+    filters: ['search=someone'],
+  },
+  {
     route: '/progress/courses/:courseId/learners',
     who: 'admin',
     of: course,

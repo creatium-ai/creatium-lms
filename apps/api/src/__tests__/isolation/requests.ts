@@ -452,6 +452,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/certificate-settings`,
     () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
   ),
+  'GET /courses/:courseId/grade-settings': at((a) => `/courses/${a.course}/grade-settings`),
+  'PUT /courses/:courseId/grade-settings': at(
+    (a) => `/courses/${a.course}/grade-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: false } }),
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -696,6 +701,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/grades': at((a) => `/me/courses/${a.course}/grades`),
   'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
   'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
   'GET /me/certificates/:certificateId/download': at(
@@ -790,6 +796,13 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/gradebook': [
+    at((a) => `/progress/courses/${a.dividedCourse}/gradebook`),
+    at((a) => `/progress/courses/${a.course}/gradebook?search=a`),
+  ],
+  'GET /progress/courses/:courseId/gradebook/export': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
+  ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),

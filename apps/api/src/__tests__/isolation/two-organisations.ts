@@ -57,6 +57,7 @@ export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
 const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
+  'GET /progress/courses/:courseId/gradebook/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',

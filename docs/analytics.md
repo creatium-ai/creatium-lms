@@ -115,6 +115,8 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
 | `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
 | `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the

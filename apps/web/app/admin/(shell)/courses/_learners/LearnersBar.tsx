@@ -3,6 +3,8 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { FilterMenu } from '../../../_list/FilterMenu';
+import { ActionLink } from '../../../_ui/parts';
+import { gradebookPath } from '../_gradebook/address';
 import { AmongFilter } from './AmongFilter';
 import { ExportFields } from './ExportFields';
 import { LEARNER_STATUSES } from './learner-filter';
@@ -12,6 +14,7 @@ import * as S from './styles';
 import type { useLearnerList } from './useLearnerList';
 
 export interface LearnersBarProps {
+  courseId: string;
   list: ReturnType<typeof useLearnerList>;
   view: Listed;
   /** False for a manager of some teams, who is given only their people. */
@@ -53,7 +56,7 @@ function ExportButton({ list, view }: Pick<LearnersBarProps, 'list' | 'view'>): 
 
 /** Whom the list shows, and a file with all of them, not only those on this page. */
 export function LearnersBar(props: LearnersBarProps): JSX.Element {
-  const { list, view, everyone = true, groups, children } = props;
+  const { courseId, list, view, everyone = true, groups, children } = props;
   const lead = leadOf(view, everyone);
   const items = LEARNER_STATUSES.map((one) => ({
     id: one,
@@ -70,6 +73,7 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
         </S.Filter>
         {lead === null ? null : <S.Lead data-names={view.among ? '' : undefined}>{lead}</S.Lead>}
         <S.Ends>
+          <ActionLink href={gradebookPath(courseId)}>{LEARNERS_COPY.gradebook}</ActionLink>
           <ExportButton list={list} view={view} />
           {children}
         </S.Ends>
