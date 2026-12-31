@@ -97,6 +97,28 @@ it('refuses an old group name and asks again with the new one', async () => {
   expect(screen.getByText('Send to Day shift?')).toBeTruthy();
 });
 
+it('takes no other group while the names are read again', async () => {
+  const other = { id: crypto.randomUUID(), name: 'Night shift' };
+  const load = Promise.withResolvers<(typeof group)[]>();
+  vi.mocked(groupsAction).mockResolvedValueOnce([group, other]).mockReturnValueOnce(load.promise);
+  vi.mocked(sendAction).mockResolvedValueOnce({ kind: 'not_found', paths: ['body.audience.name'] });
+  writeDraft();
+  await selectOption(/Send to/, savedGroup);
+  await selectOption(/Group/, group.name);
+  await userEvent.click(send());
+  await userEvent.click(screen.getAllByRole(role, { name: 'Send' }).at(-1)!);
+  await screen.findByRole('alert');
+  const field = screen.getByRole<HTMLButtonElement>('combobox', { name: /Group/ });
+  expect(field.disabled || field.getAttribute('aria-disabled') === 'true').toBe(true);
+  await userEvent.click(field);
+  expect(screen.queryByRole('option', { name: other.name })).toBeNull();
+  load.resolve([{ ...group, name: 'Day shift' }, other]);
+  await screen.findByText('Day shift');
+  await selectOption(/Group/, other.name);
+  await userEvent.click(send());
+  expect(screen.getByText('Send to Night shift?')).toBeTruthy();
+});
+
 it('blocks Send until a retry checks the group and confirms its current name', async () => {
   const load = await reopen();
   expect(disabled()).toBe(true);
