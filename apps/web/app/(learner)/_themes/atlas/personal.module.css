@@ -1,0 +1,135 @@
+@media (width < 700px) {
+  /* Leave only the light from phone.module.css, even with a custom backdrop. */
+  .plain[data-menu]::before,
+  .plain[data-menu] > main::after {
+    content: none;
+  }
+
+  .plain > main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    --ink-soft: color-mix(in srgb, var(--ink) 82%, var(--white));
+    --bar-ink: color-mix(in srgb, var(--teal) 78%, black);
+  }
+
+  .plain main :is(a, button, input) {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .plain main :is(button, a)::after {
+    inset: 0;
+  }
+
+  .plain main :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--white);
+  }
+
+  .progress[data-menu] {
+    padding-top: calc(26px + env(safe-area-inset-top));
+  }
+
+  .progress > header {
+    min-height: 0;
+  }
+
+  .progress > header > :not(:has(nav)),
+  .progress > header > div > a {
+    display: none;
+  }
+
+  .progress > header nav a[aria-current] {
+    background: color-mix(in srgb, var(--white) 14%, var(--teal));
+  }
+
+  .progress > main {
+    container-type: inline-size;
+    padding-top: 0;
+  }
+
+  .progress main > div:has(> div > h1) {
+    gap: 18px;
+    margin: 0;
+  }
+
+  .progress main h1 {
+    padding-inline: 4px;
+    margin-bottom: 4px;
+    font-size: 1.75rem;
+    line-height: 1.22;
+    color: var(--bar-ink);
+  }
+
+  .progress main [role='group'] {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 4px;
+    mask-image: none;
+  }
+
+  .progress main button[aria-pressed] {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--bar-ink);
+    border-color: var(--line);
+    background: none;
+  }
+
+  .progress main button[aria-pressed='true'] {
+    border-color: currentcolor;
+    background: var(--glass);
+  }
+
+  .progress main [data-kind='line'] {
+    min-width: 32rem;
+  }
+
+  .progress main section:has(> [data-kind='line']) {
+    overflow-x: auto;
+  }
+
+  /* The chart places each month along one axis. At large sizes give it two rows. */
+  @container (width < 19rem) {
+    .progress main [data-kind='bars'] {
+      height: calc(192px + 3rem);
+    }
+
+    .progress main [data-kind='bars'] ol {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 100%;
+      row-gap: 3rem;
+    }
+
+    .progress main [data-kind='bars'] li {
+      position: relative;
+      left: auto !important;
+      width: 100%;
+      margin: 0;
+      border-bottom: 1px solid var(--track);
+    }
+  }
+
+  .progress main dl :is(dt, dd) {
+    line-height: 1.3;
+  }
+
+  .plain main [data-maker-skeleton] {
+    max-width: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .plain *,
+    .plain *::before,
+    .plain *::after {
+      animation: none;
+      transition: none;
+      scroll-behavior: auto;
+    }
+  }
+}

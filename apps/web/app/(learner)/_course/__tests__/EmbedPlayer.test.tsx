@@ -1,5 +1,6 @@
 import type { CourseContent, LinkActivity } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -7,6 +8,7 @@ import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
+import { THEMES } from '../../_themes';
 import { ItemView } from '../ItemView';
 import { UnderFrame } from '../look';
 
@@ -30,21 +32,21 @@ const PATHS = { signInPath: null, signOutPath: null };
 const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
 type Link = Extract<CourseContent, { kind: 'link' }>;
 
-function show(
-  activity?: LinkActivity,
-  rule: Link['completionRule'] = 'on_confirm',
-  over = {},
-  under?: HTMLElement,
-) {
+function lesson(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
   const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
   const source = changed(outline(), (item) =>
     item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
   );
-  return renderInTheme(
-    <UnderFrame value={under}>
-      <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />
-    </UnderFrame>,
-  );
+  return <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />;
+}
+
+function show(
+  activity?: LinkActivity,
+  rule?: Link['completionRule'],
+  over = {},
+  under?: HTMLElement,
+) {
+  return renderInTheme(<UnderFrame value={under}>{lesson(activity, rule, over)}</UnderFrame>);
 }
 const answers = (over: Partial<Link> = {}, attempt = attemptProgress()) => {
   const link = { kind: 'link', url: URL_OF_IT, completionRule: 'on_confirm', openIn: 'frame' };
@@ -89,6 +91,26 @@ describe('a lesson shown inside the page, before it is started', () => {
   it('is named by its label in the list', () => {
     show('assessment');
     expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
+  });
+});
+
+describe.each(THEMES)('starting a lesson by keyboard in $name', ({ Panel }) => {
+  async function start() {
+    renderInTheme(<Panel>{lesson('video')}</Panel>);
+    screen.getByRole('button', { name: 'Start the video' }).focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  it('moves focus to the frame when the lesson opens here', async () => {
+    await start();
+    expect(document.activeElement).toBe(screen.getByTitle('Our pricing page'));
+  });
+
+  it('moves focus to the new tab link when there is no frame', async () => {
+    answers({ openIn: 'tab' });
+    await start();
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: NEW_TAB }));
   });
 });
 

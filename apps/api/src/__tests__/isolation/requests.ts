@@ -70,9 +70,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/devices': at(() => devices),
   'PUT /me/devices': at(
     () => devices,
-    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'UTC' }),
+    () => ({ ...phone, key: 'A'.repeat(43), platform: 'android', timeZone: 'Europe/Berlin' }),
   ),
   'DELETE /me/devices': at(
     () => devices,

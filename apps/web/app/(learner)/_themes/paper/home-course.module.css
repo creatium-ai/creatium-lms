@@ -166,6 +166,14 @@
   }
 }
 
+/* On a tall screen the picture is a narrow slice, so it shows the middle, where people are. */
+@media (width >= 1080px) and (height >= 860px) {
+  [data-modules='on'] > .course > img,
+  [data-modules='on'] > .course > .picture {
+    object-position: 44% 34%;
+  }
+}
+
 /* A phone: the picture on top fades into the words, and the one button is as wide as the thumb likes. */
 @media (width < 700px) {
   .course {

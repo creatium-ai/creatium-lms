@@ -70,6 +70,29 @@ export const EmptyPlaces = (): JSX.Element => (
   </section>
 );
 
+/** For someone who never had a course: one card, which says so once. */
+function NoneAssigned({ coach }: Pick<NoCoursesProps, 'coach'>): JSX.Element {
+  const welcome = useWelcome();
+  const canAdd = useAdminAction()?.add;
+  return (
+    <div className={styles.page} data-shows-picture data-empty>
+      <section className={styles.top}>
+        <div className={styles.picture} />
+        <div className={styles.words}>
+          <span>{welcome}</span>
+          <h2>No courses yet</h2>
+          <p>
+            {canAdd
+              ? 'Assign yourself a course to see it here.'
+              : 'Your courses show up here once they are assigned to you.'}
+          </p>
+          <Actions coach={coach} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** A page with no course to show: a welcome beside the company's own picture, or the standard one. */
 export function NoCourses({
   coach,
@@ -77,22 +100,19 @@ export function NoCourses({
   hasHistory = hasFinishedAll,
 }: NoCoursesProps): JSX.Element {
   const welcome = useWelcome();
-  const self = useSelf();
-  const empty =
-    self?.hasAdminAccess && self.canAssignCourses
-      ? "You don't have any courses yet. Assign yourself a course to see it here."
-      : "You don't have any courses yet.";
+  if (!hasHistory) {
+    return <NoneAssigned coach={coach} />;
+  }
   return (
     <div className={styles.page} data-shows-picture>
       <section className={styles.top}>
         <div className={styles.picture} />
         <div className={styles.words}>
           <h2>{hasFinishedAll ? 'You have finished all your courses.' : welcome}</h2>
-          {hasFinishedAll ? null : <p>{hasHistory ? 'No courses are open right now.' : empty}</p>}
+          {hasFinishedAll ? null : <p>No courses are open right now.</p>}
           <Actions coach={coach} hasHistory={hasHistory} />
         </div>
       </section>
-      {hasHistory ? null : <EmptyPlaces />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import { ArrowRightIcon, Button, RefreshIcon, SrOnly, type ButtonProps } from '@open-lms/maker-ui';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent, type JSX } from 'react';
@@ -16,17 +17,21 @@ export interface AuthPaths {
   signOutPath: string | null;
 }
 
-function retryStatus(pending: boolean, tried: boolean): string {
-  if (pending) {
-    return 'Checking again.';
-  }
-  return tried ? 'That did not work. You can try again.' : '';
-}
+const RetryStatus = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  textAlign: 'center',
+  // Keep other actions beside the button and put the outcome on its own line.
+  flexBasis: '100%',
+  order: 1,
+  '&[data-visible="false"]': { position: 'absolute' },
+}));
 
 export function RetryButton({ onRetry }: { onRetry?: () => void }): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [tried, setTried] = useState(false);
+  const failed = tried && !pending;
   const retry = (): void => {
     setTried(true);
     startTransition(() => (onRetry ? onRetry() : router.refresh()));
@@ -36,7 +41,10 @@ export function RetryButton({ onRetry }: { onRetry?: () => void }): JSX.Element 
       <Button loading={pending} startIcon={<RefreshIcon />} onClick={retry}>
         Try again
       </Button>
-      <SrOnly role="status">{retryStatus(pending, tried)}</SrOnly>
+      <RetryStatus role="status" data-visible={failed}>
+        {pending ? <SrOnly>Checking again.</SrOnly> : null}
+        {failed ? 'That did not work. You can try again.' : null}
+      </RetryStatus>
     </>
   );
 }
