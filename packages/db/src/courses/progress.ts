@@ -167,7 +167,8 @@ async function change(
   }
   return db.transaction(async (tx) => {
     await holdAttempt(tx, sql`${owner.attemptId}::uuid`);
-    return attemptAt(tx, content);
+    // A renewal can have set the lesson aside while this waited. It is looked up as it is now.
+    return attemptAt(tx, (await contentOf(tx, owner)) ?? content);
   });
 }
 

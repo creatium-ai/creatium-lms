@@ -128,6 +128,18 @@ describe.skipIf(!url)('a renewal and something of the same moment', { timeout: 1
     }
   });
 
+  it('tells an old lesson that waited for the renewal that the course was begun again', async () => {
+    const who = await certified();
+    const [lesson] = (await stored.attemptsOf(db, who.id)).filter(({ itemId }) => itemId !== null);
+    let finished: Promise<{ status: string }> | undefined;
+    await db.transaction(async (tx) => {
+      expect(await renew(tx as unknown as TestDb, who)).toMatchObject({ status: 'started' });
+      finished = finish(who, lesson.id);
+      await untilWaiting(1);
+    });
+    expect(await finished).toEqual({ status: 'superseded' });
+  });
+
   it('lets a lesson that opens at that moment be of one round or the other, whole', async () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const who = await certified();
