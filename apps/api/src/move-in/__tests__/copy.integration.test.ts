@@ -28,7 +28,7 @@ const HOLDER_FILE = {
 const holderPrefix = (kind: 'scorm' | 'cmi5', organisationId: string) =>
   `${kind}/${organisationId}/move-library-probe/`;
 
-async function seedLibraryHolders(db: OpenTestDb['db'], organisationId: string): Promise<void> {
+async function seedLibraryHolders({ db }: OpenTestDb, organisationId: string): Promise<void> {
   const actor = { organisationId, id: null, requestId: null };
   const title = 'Library holder';
   const files = [HOLDER_FILE];

@@ -27,6 +27,8 @@ export const stateOf = (
 
 /** A lesson of a course as the order sees it. */
 export interface LessonInOrder {
+  /** Nothing waits for it because of the course order. */
+  optional: boolean;
   id: string;
   title: string;
   state: LearnerState;
@@ -35,6 +37,8 @@ export interface LessonInOrder {
 export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
   condition?: string;
   alternatives?: string[];
+  /** Only in a preview: sets of lessons, one of which is enough. */
+  enough?: string[][];
 };
 
 /**
@@ -44,11 +48,11 @@ export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
 export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, LessonBefore> {
   const waiting = new Map<string, LessonBefore>();
   let toDo: LessonBefore | undefined;
-  for (const { id, title, state } of lessons) {
+  for (const { id, title, state, optional } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
-    if (state !== 'completed') {
+    if (!optional && state !== 'completed') {
       toDo = { id, title };
     }
   }
@@ -61,7 +65,13 @@ async function lessonsOf(
   { courseId, userId, organisationId }: LaunchRequest,
 ): Promise<OrderedLesson[]> {
   const rows = await tx
-    .select({ id: courseItems.id, title: courseItems.title, attempt: attempts, ...orderColumns })
+    .select({
+      id: courseItems.id,
+      title: courseItems.title,
+      optional: courseItems.optional,
+      attempt: attempts,
+      ...orderColumns,
+    })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(
@@ -117,6 +127,32 @@ function bothOf(before: LessonBefore, rule: LessonBefore): LessonBefore {
   };
 }
 
+/**
+ * Only unfinished required lessons and their unmet package prerequisites can move the course on. A
+ * failed test counts as done, but one of those lessons can still wait for it to be passed.
+ */
+function canContinue(
+  lessons: OrderedLesson[],
+  course: Map<string, LessonBefore>,
+  waiting: Map<string, LessonBefore>,
+): boolean {
+  const required = lessons.filter(({ state, optional }) => state !== 'completed' && !optional);
+  const needed = new Set(required.map(({ id }) => id));
+  // Follow chains of prerequisites once, even when two lessons wait for each other.
+  for (const id of needed) {
+    for (const before of waiting.get(id)?.alternatives ?? []) {
+      needed.add(before);
+    }
+  }
+  return lessons.some(
+    ({ id, state, status }) =>
+      needed.has(id) &&
+      (state !== 'completed' || status === 'failed') &&
+      !course.has(id) &&
+      !waiting.has(id),
+  );
+}
+
 export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   const waiting = applyOrders(lessons, new Map());
   if (!inOrder) {
@@ -125,10 +161,7 @@ export function waitingIn(lessons: OrderedLesson[], inOrder: boolean) {
   // A lesson that is closed for good can never be done, so the ones after it do not wait for it.
   const course = opensAfterIn(lessons.filter(({ id }) => !isClosed(waiting.get(id))));
   // A reverse prerequisite must not leave the learner with no way to start.
-  const canContinue = lessons.some(
-    ({ id, state }) => state !== 'completed' && !course.has(id) && !waiting.has(id),
-  );
-  if (!canContinue) {
+  if (!canContinue(lessons, course, waiting)) {
     return waiting;
   }
   for (const [id, before] of course) {

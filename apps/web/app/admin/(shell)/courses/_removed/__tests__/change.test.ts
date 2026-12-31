@@ -55,6 +55,7 @@ describe('a lesson that is restored', () => {
     ['moduleId', 'module_full', /last module already has 100 lessons/],
     ['courseId', 'course_full', /already has 200 lessons/],
     ['durationSeconds', 'no_length', /length of this video/],
+    ['modules', 'only_optional', /at least one required lesson/],
     [LESSON, 'not_openable', /could not open this lesson/],
   ])('does not come back for the reason %s', async (path, why, text) => {
     refusing({ kind: 'conflict', paths: [path] });

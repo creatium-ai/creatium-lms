@@ -11,7 +11,7 @@ import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
 import { lessonsWithoutTool, overHttps, type MayOpenAt } from './tools.js';
-import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+import { canLaunchItem, closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
@@ -36,6 +36,7 @@ export type RestoreItemRefusal =
   | 'removed_again'
   | 'module_full'
   | 'course_full'
+  | 'required_lesson'
   | 'not_launchable';
 
 export type RestoreItemResult =
@@ -88,7 +89,7 @@ async function notForLearners(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  if (!canBePublished(modules)) {
+  if (!canLaunchItem(item)) {
     return { status: 'not_launchable' };
   }
   const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
@@ -108,6 +109,10 @@ async function putBack(
   item: CourseItemRow,
 ): Promise<RestoreItemResult> {
   const { id: courseId, published } = course;
+  const required = and(itemsWhere(courseId), eq(courseItems.optional, false));
+  if (item.optional && (await tx.$count(courseItems, required)) === 0) {
+    return { status: 'required_lesson' };
+  }
   if ((await tx.$count(courseItems, itemsWhere(courseId))) >= MAX_COURSE_ITEMS) {
     return { status: 'course_full' };
   }
@@ -122,7 +127,6 @@ async function putBack(
     .set({ moduleId, position, removedAt: null })
     .where(eq(courseItems.id, item.id));
   if (published) {
-    // Nobody is finished by it: there is one more to do.
     await settleCourse(tx, courseId);
   }
   const details = { itemId: item.id };

@@ -38,6 +38,8 @@ export const olderFailed = (failure: Failure): string => listFailed(failure, 'ol
 const IN_THE_WAY: Readonly<Record<InTheWay, string>> = {
   module_full: `The last module already has ${MAX_MODULE_ITEMS} lessons, the most it can hold. Add a module after it, then restore this lesson.`,
   course_full: `This course already has ${MAX_COURSE_ITEMS} lessons, the most it can hold. Remove one first.`,
+  only_optional:
+    'It is optional, and a course needs at least one required lesson. Add or restore a required one first.',
   no_length:
     'This course is published, and the length of this video is not known. Unpublish the course, restore the lesson, then give its length.',
   not_openable:

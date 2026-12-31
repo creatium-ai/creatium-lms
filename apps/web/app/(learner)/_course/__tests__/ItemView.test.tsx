@@ -82,6 +82,17 @@ it('draws the picture of an uploaded video from the file of that lesson', () => 
 });
 
 describe('the list of a course', () => {
+  it('shows completion with optional lessons left and numbers only required lessons', () => {
+    const data = changed(outline({ state: 'completed', completedAt: DONE }), (item) => ({
+      ...item,
+      optional: item.id !== ITEMS.welcome,
+    }));
+    show(ITEMS.welcome, data);
+    expect(list().getByText('1 of 1 done')).toBeTruthy();
+    expect(list().getByRole('link', { name: /Price objections .*Optional/ })).toBeTruthy();
+    expect(screen.getByText('Course completed')).toBeTruthy();
+  });
+
   it('names an untitled module by its place in the curriculum', () => {
     const source = outline();
     source.modules[1]!.title = 'Untitled';
@@ -333,19 +344,21 @@ describe('finishing an item', () => {
 });
 
 describe('a course that changed', () => {
-  it('stays completed for someone who had finished it before an item was added', () => {
+  it('keeps completion without guessing why a required lesson is unfinished', () => {
     const grown = changed(finished(), (item) =>
       item.id === ITEMS.game ? { ...item, state: 'not_started', attempt: null } : item,
     );
     show(ITEMS.game, grown);
-    expect(screen.getByText(/was added later, and your course stays completed/)).toBeTruthy();
+    expect(
+      screen.getByText('Even if you skip this lesson, your course stays completed.'),
+    ).toBeTruthy();
     expect(screen.queryByText('Course completed')).toBeNull();
   });
 
   it('says nothing of it to somebody whose course was marked, as the item was there before', () => {
     const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
     show(ITEMS.objections, { ...outline(), ...marked });
-    expect(screen.queryByText(/was added later/)).toBeNull();
+    expect(screen.queryByText(/your course stays completed/)).toBeNull();
   });
 
   it('says an item is gone, and leads back to the course', async () => {

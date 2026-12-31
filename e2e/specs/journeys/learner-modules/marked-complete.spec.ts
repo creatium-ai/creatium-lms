@@ -8,6 +8,7 @@ import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 
 const COURSE = 'Sales onboarding';
 const ENDED = 'Your access ended on Jan 14, 2026';
+const LESSONS_LEFT = /new lesson|added since|required lessons? left/i;
 
 // There, the time kept for the mark is on December 10.
 test.use({ timezoneId: 'America/New_York' });
@@ -26,13 +27,13 @@ for (const theme of LEARNER_THEMES) {
     await learner.open();
     await learner.showFinished();
     await expect(learner.row(COURSE)).toBeVisible();
-    await expect(learner.row(COURSE)).not.toContainText(/new lesson/);
+    await expect(learner.row(COURSE)).not.toContainText(LESSONS_LEFT);
     await expect(learner.row(COURSE)).toContainText(/Dec 11/);
     await expectNoA11yViolations(page);
 
     await learner.openCourse(MODULE_COURSES.onboarding);
     await expect(learner.heading(COURSE)).toBeVisible();
-    await expect(learner.main).not.toContainText(/new lesson|added since/);
+    await expect(learner.main).not.toContainText(LESSONS_LEFT);
     await expectNoA11yViolations(page);
   });
 
@@ -60,7 +61,8 @@ for (const theme of LEARNER_THEMES) {
     await learner.openCourse(courseId);
     await expect(learner.main).toContainText(/Completed.*Dec 11/);
     await expect(learner.main).toContainText(ENDED);
-    await expect(learner.main).not.toContainText(/Opens after|added since|Overdue|Not started/);
+    await expect(learner.main).not.toContainText(LESSONS_LEFT);
+    await expect(learner.main).not.toContainText(/Opens after|Overdue|Not started/);
     await expect(learner.main.locator(`a[href*="${courseId}/items/"]`)).toHaveCount(0);
     await expect(learner.main.getByRole('link', { name: /^(Start|Continue)/ })).toHaveCount(0);
     await expectNoA11yViolations(page);

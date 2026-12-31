@@ -11,7 +11,8 @@ import { COURSES_PATH } from '../_list/list-state';
 import { readRemoved, type PageResult } from './load';
 
 /** What keeps a lesson out: no room, or something that learners of a published course would meet. */
-export type InTheWay = 'module_full' | 'course_full' | 'no_length' | 'not_openable';
+export type InTheWay =
+  'module_full' | 'course_full' | 'only_optional' | 'no_length' | 'not_openable';
 
 export type RestoreLessonResult =
   /** `module`: the name of the one it is in now. */
@@ -24,6 +25,7 @@ export type RestoreLessonResult =
 const BY_PATH: Readonly<Record<string, InTheWay>> = {
   moduleId: 'module_full',
   courseId: 'course_full',
+  modules: 'only_optional',
   durationSeconds: 'no_length',
 };
 

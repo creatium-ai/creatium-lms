@@ -103,7 +103,10 @@ export function counted(token: string, course: Course): Course {
     return course;
   }
   const { modules } = divided;
-  const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
+  const moduleCounts = {
+    modules: modules.length,
+    items: itemsOf(modules).filter((item) => !item.optional).length,
+  };
   return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
@@ -213,6 +216,10 @@ function contentRefusal(
     : toolRefusal(token, sent);
 }
 
+const markOf = (saved: SavedItem, known?: CourseItem) => ({
+  optional: saved.optional ?? known?.optional,
+});
+
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
   token: string,
@@ -223,7 +230,13 @@ function storedItem(
   const known = before.find((item) => item.id === id);
   const content = stored(sentContent(token, saved), known?.content) ?? known?.content;
   return content && (id === undefined || known)
-    ? { id: id ?? randomUUID(), ...wordsOf(saved), content, started: known?.started ?? false }
+    ? {
+        id: id ?? randomUUID(),
+        ...wordsOf(saved),
+        ...markOf(saved, known),
+        content,
+        started: known?.started ?? false,
+      }
     : null;
 }
 
@@ -283,6 +296,10 @@ export function saveModules(
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
     return bad;
+  }
+  const lessons = itemsOf(next);
+  if (lessons.length && lessons.every((lesson) => lesson.optional)) {
+    return failure('conflict', [{ path: 'modules', message: 'Keep one required lesson.' }]);
   }
   return isRefused(course, now, next)
     ? failure('conflict')

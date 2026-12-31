@@ -1,27 +1,22 @@
 import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
-import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
-import type { MyOutline } from '../../../_api/my-outline';
+import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import type { MyItem, MyOutline } from '../../../_api/my-outline';
 import { itemsOf } from '../../_course/outline-model';
 import { PreviewProgress } from '../progress';
 
 const DONE = '2026-12-05T10:00:00.000Z';
 const { welcome, objections, pricing, game } = ITEMS;
 
-/** The course as the API gives it for a preview: nothing is begun, and all but the first waits. */
-const fresh = (source: MyOutline = inOrder()): MyOutline => ({
+/** The course as the API gives it for a preview: nothing is begun. */
+const fresh = (source: MyOutline = outline()): MyOutline => ({
   ...changed(source, (item) => ({ ...item, state: 'not_started', attempt: null })),
   state: 'not_started',
   attempt: null,
   itemCounts: { total: 4, completed: 0 },
 });
-const ordered = () =>
-  fresh(
-    changed(inOrder(), (item) =>
-      item.id === objections ? { ...item, opensAfter: { id: welcome, title: 'Welcome' } } : item,
-    ),
-  );
+const ordered = (source?: MyOutline): MyOutline => ({ ...fresh(source), inOrder: true });
 const answer = (id: string, over: Partial<ItemLaunchResponse> = {}) =>
   itemAnswer({ item: { id, title: 'A lesson' }, ...over });
 const link = (completedAt: string | null = null): Partial<ItemLaunchResponse> => ({
@@ -38,10 +33,42 @@ const waiting = (seen: MyOutline) =>
   itemsOf(seen).flatMap(({ id, opensAfter }) => (opensAfter ? [id] : []));
 
 describe('how far an author is in a preview', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the last required completion date after opening an optional lesson', () => {
+    vi.useFakeTimers().setSystemTime(DONE);
+    const progress = new PreviewProgress();
+    const data = changed(fresh(), (item) => ({ ...item, optional: item.id === game }));
+    for (const id of [pricing, welcome, objections]) {
+      vi.advanceTimersByTime(1000);
+      progress.opened(answer(id));
+      progress.finish(id);
+    }
+    const completedAt = new Date().toISOString();
+    const lastActivityAt = '2026-12-06T10:00:00.000Z';
+    progress.opened(answer(game, { attempt: attemptProgress({ lastActivityAt }) }));
+    expect(progress.over(data)).toMatchObject({ completedAt, attempt: { lastActivityAt } });
+  });
+
+  it('finishes when only optional lessons remain', () => {
+    const progress = new PreviewProgress();
+    const data = changed(fresh(), (item) => ({ ...item, optional: item.id !== welcome }));
+    progress.opened(answer(welcome, link()));
+    progress.finish(welcome);
+    expect(progress.over(data)).toMatchObject({
+      state: 'completed',
+      itemCounts: { total: 1, completed: 1 },
+      attempt: { progress: 1 },
+    });
+  });
+
   it('starts at nothing, with the lessons that wait as the server says', () => {
     const seen = new PreviewProgress().over(ordered());
-    expect(seen).toEqual(ordered());
+    expect(seen).toMatchObject({ state: 'not_started', attempt: null, itemCounts: { total: 4 } });
     expect(waiting(seen)).toEqual([objections, pricing, game]);
+    expect(waiting(new PreviewProgress().over(fresh()))).toEqual([]);
   });
 
   it('opens the next lesson once the one before it is done', () => {
@@ -59,10 +86,71 @@ describe('how far an author is in a preview', () => {
     });
   });
 
+  it('keeps the words of the order when a page that shows them opens a lesson anyway', () => {
+    const progress = new PreviewProgress();
+    const shown = progress.over(ordered());
+    progress.openAnyway(objections);
+    progress.opened(answer(objections, link()));
+    const now = progress.again(shown);
+    expect(waiting(now)).toEqual([pricing, game]);
+    expect(itemsOf(now).at(-1)?.opensAfter).toEqual({ id: pricing, title: 'Our pricing page' });
+  });
+
   it('opens a lesson before its turn, and only that one', () => {
     const progress = new PreviewProgress();
     progress.openAnyway(game);
     expect(waiting(progress.over(ordered()))).toEqual([objections, pricing]);
+  });
+
+  describe('in an order, with a required lesson that waits for a later optional one', () => {
+    const rule = {
+      id: pricing,
+      title: 'Our pricing page',
+      condition: 'you pass or complete "Our pricing page"',
+      alternatives: [pricing],
+    };
+    const course = (withStart: boolean) =>
+      ordered(
+        changed(outline(), (item) => {
+          if (item.id === welcome && !withStart) {
+            return null;
+          }
+          const isWaiting = item.id === objections;
+          return {
+            ...item,
+            optional: item.id === pricing,
+            ...(isWaiting && { opensAfter: rule }),
+          } as MyItem;
+        }),
+      );
+    const finish = (progress: PreviewProgress, id: string) => {
+      progress.opened(answer(id, link()));
+      progress.finish(id);
+    };
+
+    it('lets the order give way once nothing else is open, and brings it back', () => {
+      const progress = new PreviewProgress();
+      const both = 'you finish "Welcome" and you pass or complete "Our pricing page"';
+      const first = progress.over(course(true));
+      expect(waiting(first)).toEqual([objections, pricing, game]);
+      expect(itemsOf(first)[1]?.opensAfter?.condition).toBe(both);
+      finish(progress, welcome);
+      expect(waiting(progress.over(course(true)))).toEqual([objections]);
+      finish(progress, pricing);
+      expect(waiting(progress.over(course(true)))).toEqual([game]);
+    });
+
+    it('closes a lesson again that was open at the start', () => {
+      const progress = new PreviewProgress();
+      expect(waiting(progress.over(course(false)))).toEqual([objections]);
+      finish(progress, pricing);
+      const seen = progress.over(course(false));
+      expect(waiting(seen)).toEqual([game]);
+      expect(itemsOf(seen).at(-1)?.opensAfter).toEqual({
+        id: objections,
+        title: 'Price objections',
+      });
+    });
   });
 
   describe('with the rule of a package', () => {
@@ -88,6 +176,43 @@ describe('how far an author is in a preview', () => {
       expect(left()).toEqual(rule);
       finish(objections);
       expect(left()).toBeUndefined();
+    });
+
+    it('opens with one of two lessons when either is enough', () => {
+      const progress = new PreviewProgress();
+      const either = {
+        ...{ id: objections, title: 'Price objections', condition: 'you pass one of them' },
+        ...{ alternatives: [objections, pricing], enough: [[objections], [pricing]] },
+      };
+      const data = fresh(
+        changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: either } : item)),
+      );
+      expect(waiting(progress.over(data))).toEqual([game]);
+      progress.opened(answer(objections, link()));
+      progress.finish(objections);
+      expect(waiting(progress.over(data))).toEqual([]);
+    });
+
+    it('opens the last lesson when a choice is met and only that one is still asked for', () => {
+      const progress = new PreviewProgress();
+      const both = {
+        ...{ id: game, title: 'Practice', condition: 'you pass "Practice" and one of them' },
+        ...{ alternatives: [welcome, objections, game] },
+        enough: [
+          [welcome, game],
+          [objections, game],
+        ],
+      };
+      const data = ordered(
+        changed(outline(), (item) => ({
+          ...item,
+          ...(item.id === objections && { optional: true }),
+          ...(item.id === pricing && { opensAfter: both }),
+        })),
+      );
+      progress.opened(answer(welcome, link()));
+      progress.finish(welcome);
+      expect(waiting(progress.over(data))).toEqual([pricing]);
     });
 
     it('opens one before its turn, also one that is closed for good', () => {
