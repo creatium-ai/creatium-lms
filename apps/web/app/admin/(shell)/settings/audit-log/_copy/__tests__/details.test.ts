@@ -213,6 +213,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
   'creatium.course_asked': ['organisation', {}],
+  'background_job.retry_requested': ['organisation', { job: 'mail' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',

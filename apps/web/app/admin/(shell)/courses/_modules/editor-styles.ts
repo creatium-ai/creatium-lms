@@ -165,6 +165,8 @@ export const Soft = styled('span')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
+export const Description = styled('span')({ display: 'none', [M]: { display: 'inline' } });
+
 export const Empty = styled('div')(({ theme }) => ({
   display: 'grid',
   justifyItems: 'center',

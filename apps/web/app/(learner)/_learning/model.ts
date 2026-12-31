@@ -1,7 +1,9 @@
 import type { Access } from '../_courses/access';
+import { openFirst } from './open-first';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
+  optional?: boolean;
   id: string;
   title: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
@@ -17,6 +19,8 @@ export interface CourseItem {
   href: string;
   /** Set while it is locked: the title of the lesson to finish first. */
   opensAfter?: string;
+  /** The ids of the lessons that can open it, set with `opensAfter`. */
+  waitsFor?: readonly string[];
   condition?: string;
 }
 
@@ -183,13 +187,16 @@ export function progressOf({
   modules,
   percent: counted,
 }: Pick<Course, 'modules' | 'percent'>): CourseProgress {
-  const items = modules.flatMap((module) => module.items);
+  const items = modules.flatMap((module) => module.items).filter((item) => !item.optional);
   const done = items.filter((item) => item.done).length;
   const share = items.length === 0 ? 0 : Math.round((done / items.length) * 100);
   return { done, total: items.length, percent: counted ?? share };
 }
 
-/** The item to carry on with, else the first one still to do, in a module that is open. */
+/**
+ * The item to carry on with, else the first one still to do, in a module that is open. An optional
+ * one only when a required one waits for it.
+ */
 export function nextItemOf({
   modules,
   access,
@@ -197,12 +204,20 @@ export function nextItemOf({
   if (access?.ended) {
     return undefined;
   }
-  const toDo = modules
+  const items = modules
     .filter((module) => module.opensAfter === null)
-    .flatMap((module) => module.items)
-    .filter((item) => !item.done && item.opensAfter === undefined);
-  return toDo.find((item) => item.started) ?? toDo[0];
+    .flatMap((module) => module.items);
+  const steps = items.map((item) => {
+    const { id, optional, started, done, opensAfter } = item;
+    const waitsFor = opensAfter === undefined ? undefined : (item.waitsFor ?? []);
+    return { id, optional, started, done, waitsFor, item };
+  });
+  return openFirst(steps)?.item;
 }
+
+/** Any lesson was opened, also an optional one, which does not count for how far the course is. */
+export const isBegun = ({ modules }: Pick<Course, 'modules'>): boolean =>
+  modules.some(({ items }) => items.some(({ started, done }) => started || done));
 
 const longDate = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',

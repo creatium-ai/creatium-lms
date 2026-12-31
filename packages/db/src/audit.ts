@@ -20,6 +20,7 @@ import * as organisation from './audit-organisation.js';
 import * as own from './audit-own.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
+import { JOB_NAMES, type JobName } from './background-jobs/runs.js';
 import * as schema from './schema.js';
 import { type Database } from './sign-in.js';
 
@@ -32,6 +33,7 @@ export type { UnitField } from './audit-units.js';
 export type { PersonField } from './audit-people.js';
 
 const { MAPPING, oneOf, role, roleName, unitRole } = roles;
+const RETRY = 'background_job.retry_requested';
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
@@ -56,6 +58,7 @@ export interface AuditDetails
     UnitAuditDetails,
     VideoDetails {
   'context_policy.updated': ContextPolicyChange;
+  [RETRY]: { job: JobName };
   'mail_settings.saved': MailDetails;
   'mail_settings.removed': MailDetails;
   'mcp.settings_updated': McpSettingsChange;
@@ -87,6 +90,7 @@ const none = (): Record<string, never> => ({});
 // Details are rebuilt from the fields named here, so nothing else a caller passes is stored.
 const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A] } = {
   'context_policy.updated': contextPolicyChange,
+  [RETRY]: ({ job }) => ({ job: oneOf(JOB_NAMES, job, 'a job') }),
   'mail_settings.saved': mailDetails,
   'mail_settings.removed': mailDetails,
   'mcp.settings_updated': mcpSettingsChange,
@@ -126,6 +130,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
+  [RETRY]: 'organisation',
   'mail_settings.saved': 'organisation',
   'mail_settings.removed': 'organisation',
   'mcp.settings_updated': 'organisation',
