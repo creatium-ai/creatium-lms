@@ -4,11 +4,17 @@
 
 Open **Settings > Company > Background jobs** beside **Email**. Like the email server settings, this page requires `platform.manage` on an installation with one company and company sign-up off. On a shared installation, use the command below.
 
-Failed and stopped jobs appear first. A stopped job shows when it started. A run that partly worked shows as failed with the failure count. Only a fully failed or stopped run offers **Try again**. A blocked company import says **Resume the company move** instead. A request says **Will run again shortly** until the worker picks it up or the run recovers. Reload to check the latest result.
+Failed and stopped jobs appear first. A stopped job shows when it started. A run that partly worked shows as failed with the failure count. **Try again** appears only for a fully failed or stopped job with a worker running on this server. **Turned off** follows the last result when the worker has not started. A request says **Will run again shortly** until the worker picks it up or the run recovers. Reload to check the latest result.
+
+## Company imports
+
+With no move in progress, there is nothing to retry. A move that can continue on its own follows the usual retry rules. A move waiting for an admin needs a separate step.
+
+On the new server, use an admin account with `platform.manage`. Check `GET /admin/move-in` and fix any problem shown in `trouble`. Send `POST /admin/move-in/start` with no body to start or resume the move. A 204 response means the worker can continue. Check progress with the same GET request. See [move setup](deploy.md#an-lms-that-moves-to-its-own-server) for server requirements.
 
 ## API
 
-`GET /admin/jobs` returns `items` for all known jobs, including ones that never ran. Each item has a `job` key, plain `name`, `outcome` (worked, failed, running, stopped or never), `runId`, `startedAt`, `finishedAt`, `lastSuccess`, `failures`, `canRetry` and `retryRequested`. A blocked company import also has `importBlocked: true`. Both retry flags are false. Missing times and run IDs are null. The only error category is `work_failed`. No error text is returned.
+`GET /admin/jobs` returns `items` for all known jobs, including ones that never ran. Each item has a `job` key, plain `name`, `outcome` (worked, failed, running, stopped or never), `runId`, `startedAt`, `finishedAt`, `lastSuccess`, `failures`, `canRetry` and `retryRequested`. A job without a worker has `turnedOff: true`. A blocked company import has `importBlocked: true`. Both retry flags are false in either case and when there is no move to import. Missing times and run IDs are null. The only error category is `work_failed`. No error text is returned.
 
 Send `POST /admin/jobs/:job/retry` with `{"runId":"<seen run ID>"}`. A successful response has `result` set to `requested` or `already_requested`. Only a new request adds `background_job.retry_requested` to the audit log. A 409 with `job_changed` means the run changed or cannot be retried. Read the list again before trying another run. An unknown job returns 404. Both routes enforce the same access rules as the page. The list and the check are read together.
 
@@ -20,7 +26,7 @@ On the install host, from the repository root, run:
 pnpm --filter @open-lms/db db:jobs list
 ```
 
-The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs that have started on this server. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
+The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs recorded in this database. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
 
 The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
 
@@ -32,7 +38,7 @@ To ask for one more round of a failed or stopped job, use its current name and r
 pnpm --filter @open-lms/db db:jobs retry <job> <run-id>
 ```
 
-The retry uses the existing worker, its usual claim rules, and its feature settings. It is picked up on a scheduled or retry poll. A newer run makes the old run ID ineligible. If the original run recovers before its pending retry is picked up, the request is cleared. Mail with an uncertain delivery result stays in that state.
+The command writes directly to the database. Check that a worker is running and has work to claim before requesting a retry. The worker checks on its usual schedule or on a retry poll. A newer run makes the old run ID ineligible. If the original run recovers before its pending retry is picked up, the request is cleared. Mail with an uncertain delivery result stays in that state.
 
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
 

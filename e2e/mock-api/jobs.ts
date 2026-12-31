@@ -7,7 +7,9 @@ const access = 'platform.manage';
 
 function initial(job: BackgroundJob['job']): BackgroundJob {
   const blocked = job === 'company-import';
-  const failed = blocked || job === 'mail';
+  const turnedOff = job === 'ready-made-courses';
+  const canRetry = job === 'mail';
+  const failed = blocked || turnedOff || canRetry;
   const startedAt = new Date(Date.now() - 300_000).toISOString();
   return {
     job,
@@ -19,7 +21,8 @@ function initial(job: BackgroundJob['job']): BackgroundJob {
     lastSuccess: failed ? null : startedAt,
     failures: failed ? 2 : 0,
     errorCode: failed ? 'work_failed' : null,
-    canRetry: failed && !blocked,
+    canRetry,
+    ...(turnedOff && { turnedOff: true }),
     ...(blocked && { importBlocked: true }),
     retryRequested: false,
   };

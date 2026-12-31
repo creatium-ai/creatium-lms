@@ -1,5 +1,11 @@
 import { BackgroundJobs, JobParams, JobRetryBody, JobRetryResult } from '@open-lms/contracts';
-import { JOB_NAMES, readJobsAsAdmin, retryAsAdmin, type Database } from '@open-lms/db';
+import {
+  JOB_NAMES,
+  readJobsAsAdmin,
+  retryAsAdmin,
+  type Database,
+  type JobName,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import { describeJobs } from '../jobs/list.js';
@@ -14,15 +20,27 @@ const policy = peoplePolicy(access);
 const changed = 'job_changed';
 const missing = 'not_found';
 
-async function listJobs(db: Database) {
+function knownJob(key: string) {
+  const job = JOB_NAMES.find((name) => name === key);
+  if (!job) {
+    throw new ApiError(missing, 'No such background job.');
+  }
+  return job;
+}
+
+async function listJobs(db: Database, workers: ReadonlySet<JobName>) {
   const result = await readJobsAsAdmin(db, mayUseOwnMail);
   if (result === 'not_allowed') {
     throw refusalOf(result);
   }
-  return { items: describeJobs(result.runs, result.importBlocked) };
+  return { items: describeJobs(result.runs, workers, result.importState) };
 }
 
-export function registerJobRoutes(api: Api, db: () => Database): void {
+export function registerJobRoutes(
+  api: Api,
+  db: () => Database,
+  workers: ReadonlySet<JobName> = new Set(),
+): void {
   const beforeBody = () => checkInstall(db);
   api.route({
     method: 'get',
@@ -30,7 +48,7 @@ export function registerJobRoutes(api: Api, db: () => Database): void {
     access,
     beforeBody,
     response: BackgroundJobs,
-    handler: () => listJobs(db()),
+    handler: () => listJobs(db(), workers),
   });
   api.route({
     method: 'post',
@@ -42,12 +60,11 @@ export function registerJobRoutes(api: Api, db: () => Database): void {
     response: JobRetryResult,
     errors: [missing, changed],
     handler: async ({ principal, requestId, params, body }) => {
-      const job = JOB_NAMES.find((name) => name === params.job);
-      if (!job) {
-        throw new ApiError(missing, 'No such background job.');
-      }
+      const job = knownJob(params.job);
       const actor = actorOf(principal, requestId);
-      const result = await retryAsAdmin(db(), actor, policy, job, body.runId);
+      const result = workers.has(job)
+        ? await retryAsAdmin(db(), actor, policy, job, body.runId)
+        : 'refused';
       if (result === 'not_allowed') {
         throw refusalOf(result);
       }

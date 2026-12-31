@@ -9,7 +9,6 @@ import { loadMe } from '../../../../../_api/me';
 import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
 import { menuFor } from '../../../../_menu/access';
 import { entriesOf } from '../../../../_menu/menu';
-import { ShellMenuProvider } from '../../../../_ui/shell-menu';
 import { askAgain } from '../actions';
 import Page from '../page';
 import { when } from '../when';
@@ -98,20 +97,16 @@ it('puts failures and stops first and only offers eligible retries', async () =>
 });
 
 const blocked = { ...job('company-import', failed), importBlocked: true as const, canRetry: false };
-const resume = 'Resume the company move';
 
-it('uses the move link from the available settings', async () => {
-  const path = '/admin/settings/test-move';
-  const move = { key: 'move-in', label: 'Move', path, icon: 'clock', summary: '' } as const;
-  const groups = [{ ...move, entries: [{ ...move, key: 'settings', pages: [move] }] }];
-  send.mockResolvedValueOnce(Response.json({ items: [blocked] }));
-  renderInTheme(<ShellMenuProvider groups={groups}>{await Page()}</ShellMenuProvider>);
-  expect(screen.getByRole('link', { name: resume }).getAttribute('href')).toBe(path);
+it('shows that a worker is off after the last result', async () => {
+  await open({ ...failedMail, canRetry: false, turnedOff: true });
+  expect(rowText()).toEqual(['Course emailsFailed 5 minutes ago (2 failures)Turned off']);
+  expect(button()).toBeNull();
 });
 
 it('says where to resume a blocked import without offering a retry', async () => {
   await open(blocked);
-  expect(screen.getByText(resume)).toBeTruthy();
+  expect(screen.getByText('Resume the company move through the admin API.')).toBeTruthy();
   expect(screen.queryByRole(buttonRole)).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
 });

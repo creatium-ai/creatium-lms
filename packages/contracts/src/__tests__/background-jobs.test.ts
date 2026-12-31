@@ -16,6 +16,12 @@ const job = {
   errorCode: 'work_failed',
 };
 
+it('keeps the last result when a worker is off', () => {
+  const off = { ...job, turnedOff: true, canRetry: false };
+  expect(BackgroundJob.parse(off)).toEqual(off);
+  expect(BackgroundJob.safeParse({ ...off, turnedOff: 'yes' }).success).toBe(false);
+});
+
 it('accepts only a flag for a blocked import', () => {
   const blocked = {
     ...job,

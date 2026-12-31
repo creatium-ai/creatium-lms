@@ -1,5 +1,5 @@
 import { JOB_LABELS, type BackgroundJob } from '@open-lms/contracts';
-import { JOB_NAMES, type readJobs } from '@open-lms/db';
+import { JOB_NAMES, type ImportState, type JobName, type readJobs } from '@open-lms/db';
 
 type Runs = Awaited<ReturnType<typeof readJobs>>;
 type Run = Runs[number];
@@ -40,12 +40,24 @@ function lastRun(run: Run) {
   };
 }
 
-export function describeJobs(runs: Runs, importBlocked = false): BackgroundJob[] {
+export function describeJobs(
+  runs: Runs,
+  workers: ReadonlySet<JobName>,
+  importState: ImportState = 'none',
+): BackgroundJob[] {
   return JOB_NAMES.map((job) => {
     const run = runs.find((row) => row.name === job);
     const item = { job, name: JOB_LABELS[job], ...(run ? lastRun(run) : never) };
-    if (job === 'company-import' && importBlocked) {
-      return { ...item, importBlocked: true, canRetry: false, retryRequested: false };
+    const importing = job === 'company-import';
+    const turnedOff = !workers.has(job);
+    if (turnedOff || (importing && importState !== 'ready')) {
+      return {
+        ...item,
+        ...(turnedOff && { turnedOff: true }),
+        ...(importing && importState === 'blocked' && { importBlocked: true }),
+        canRetry: false,
+        retryRequested: false,
+      };
     }
     return item;
   });

@@ -40,13 +40,18 @@ const canContinue = and(
   or(isNull(arrivals.trouble), goesOnByItself),
 );
 
-export async function importBlocked(db: Database, lock = false): Promise<boolean> {
+export type ImportState = 'none' | 'blocked' | 'ready';
+
+export async function importState(db: Database, lock = false): Promise<ImportState> {
   const query = db
     .select({ blocked: sql<boolean>`not (${canContinue})` })
     .from(arrivals)
     .limit(1);
   const [arrival] = await (lock ? query.for('share') : query);
-  return arrival?.blocked ?? false;
+  if (!arrival) {
+    return 'none';
+  }
+  return arrival.blocked ? 'blocked' : 'ready';
 }
 
 /**

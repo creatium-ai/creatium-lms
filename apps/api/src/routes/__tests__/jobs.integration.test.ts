@@ -22,8 +22,9 @@ const imports = 'company-import';
 const signUp = 'COMPANY_SIGN_UP';
 let t: OpenTestDb;
 let admin: Principal;
+const workers = new Set([mail, imports] as const);
 const api = (as = admin) =>
-  request(testApp((routes) => registerJobRoutes(routes, () => t.db), signedInAs(as)).app);
+  request(testApp((routes) => registerJobRoutes(routes, () => t.db, workers), signedInAs(as)).app);
 const retry = (body: object = { runId }, job = mail) =>
   api()
     .post(path + '/' + job + '/retry')

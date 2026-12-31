@@ -4,9 +4,7 @@ import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useState } from 'react';
-import { ActionLink } from '../../../_ui/parts';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
-import { useShellMenu } from '../../../_ui/shell-menu';
 import { askAgain } from './actions';
 import { when } from './when';
 
@@ -75,13 +73,6 @@ function Retry({ item }: { item: BackgroundJob }) {
   );
 }
 
-function ResumeMove() {
-  const settings = useShellMenu().find(({ key }) => key === 'settings');
-  const move = settings?.pages?.find(({ key }) => key === 'move-in');
-  const words = 'Resume the company move';
-  return move ? <ActionLink href={move.path}>{words}</ActionLink> : <Status>{words}</Status>;
-}
-
 function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
   const { failures, outcome } = item;
   const stopped = outcome === 'stopped';
@@ -130,7 +121,10 @@ export function Jobs({ items }: { items: BackgroundJob[] }) {
               <RowName>{item.name}</RowName>
               <Result item={item} now={now} />
             </Words>
-            {item.importBlocked ? <ResumeMove /> : null}
+            {item.turnedOff ? <Status>Turned off</Status> : null}
+            {item.importBlocked && !item.turnedOff ? (
+              <Status>Resume the company move through the admin API.</Status>
+            ) : null}
             {item.canRetry || item.retryRequested ? <Retry key={item.runId} item={item} /> : null}
           </Row>
         ))}

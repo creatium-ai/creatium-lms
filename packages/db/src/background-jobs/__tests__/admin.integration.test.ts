@@ -51,7 +51,9 @@ it.each([
   ['canceling', broken, false],
 ] as const)('matches the worker at %s with trouble %s', async (step, trouble, blocked) => {
   await t.db.update(companyArrivals).set({ step, trouble, worker: null, workerUntil: null });
-  expect(await readJobsAsAdmin(t.db, singleOrganisation)).toMatchObject({ importBlocked: blocked });
+  expect(await readJobsAsAdmin(t.db, singleOrganisation)).toMatchObject({
+    importState: blocked ? 'blocked' : 'ready',
+  });
   const claimed = await claimArrival(t.db, crypto.randomUUID());
   expect(!claimed).toBe(blocked);
 });
@@ -68,10 +70,10 @@ it.skipIf(!url)('the list and the check are read together', async () => {
       await startJob(pg.db, 'company-import');
       return allowed;
     });
-    expect(result).toEqual({ runs: [], importBlocked: true });
+    expect(result).toEqual({ runs: [], importState: 'blocked' });
     expect(await readJobsAsAdmin(pg.db, singleOrganisation)).toMatchObject({
       runs: [{ name: 'company-import' }],
-      importBlocked: false,
+      importState: 'ready',
     });
   } finally {
     await pg.close();

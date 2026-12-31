@@ -1,10 +1,12 @@
 import { recordAudit } from '../audit.js';
 import { mayChangeInstall } from '../mail-settings.js';
-import { importBlocked } from '../move/claim.js';
+import { importState } from '../move/claim.js';
 import type { PeopleActor, PeoplePolicy } from '../people/types.js';
 import type { Database } from '../sign-in.js';
 import { requestRetry } from './retry.js';
 import { readJobs, type JobName } from './runs.js';
+
+export type { ImportState } from '../move/claim.js';
 
 export function readJobsAsAdmin(db: Database, allowed: (db: Database) => Promise<boolean>) {
   return db.transaction(
@@ -12,7 +14,7 @@ export function readJobsAsAdmin(db: Database, allowed: (db: Database) => Promise
       if (!(await allowed(tx))) {
         return 'not_allowed' as const;
       }
-      return { runs: await readJobs(tx), importBlocked: await importBlocked(tx) };
+      return { runs: await readJobs(tx), importState: await importState(tx) };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
@@ -29,7 +31,7 @@ export function retryAsAdmin(
     if (!(await mayChangeInstall(tx, actor, policy))) {
       return 'not_allowed' as const;
     }
-    if (job === 'company-import' && (await importBlocked(tx, true))) {
+    if (job === 'company-import' && (await importState(tx, true)) !== 'ready') {
       return 'refused' as const;
     }
     const result = await requestRetry(tx, job, runId);

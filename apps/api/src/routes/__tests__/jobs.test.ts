@@ -6,6 +6,9 @@ import { testApp } from '../../__tests__/test-app.js';
 import { describeJobs } from '../../jobs/list.js';
 import { registerJobRoutes } from '../jobs.js';
 
+const running = 'running';
+const failed = 'failed';
+const workers = new Set(JOB_NAMES);
 const runId = crypto.randomUUID();
 const startedAt = new Date();
 const row = {
@@ -22,7 +25,7 @@ const row = {
 };
 
 it('lists exactly the known jobs, even on a new install', () => {
-  const list = describeJobs([]);
+  const list = describeJobs([], workers);
   expect(list.map(({ job }) => job)).toEqual(JOB_NAMES);
   expect(JobKey.options).toEqual(JOB_NAMES);
   expect(list.every((item) => item.outcome === 'never' && !item.canRetry)).toBe(true);
@@ -30,12 +33,12 @@ it('lists exactly the known jobs, even on a new install', () => {
 
 it.each([
   ['worked', false, 'worked', false],
-  ['running', false, 'running', false],
-  ['running', true, 'stopped', true],
-  ['failed', false, 'failed', true],
-  ['partly', false, 'failed', false],
+  [running, false, running, false],
+  [running, true, 'stopped', true],
+  [failed, false, failed, true],
+  ['partly', false, failed, false],
 ] as const)('describes %s with stopped=%s', (outcome, stopped, shown, canRetry) => {
-  const items = describeJobs([{ ...row, outcome, stopped }]);
+  const items = describeJobs([{ ...row, outcome, stopped }], workers);
   expect(items.find(({ job }) => job === row.name)).toMatchObject({
     outcome: shown,
     canRetry,

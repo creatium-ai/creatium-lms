@@ -33,6 +33,7 @@ export const BackgroundJob = z.strictObject({
   failures: z.int().nonnegative(),
   errorCode: z.literal('work_failed').nullable(),
   canRetry: z.boolean(),
+  turnedOff: z.literal(true).optional(),
   importBlocked: z.literal(true).optional(),
   retryRequested: z.boolean(),
 });
