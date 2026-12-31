@@ -73,8 +73,10 @@ export const Card = styled('section')(({ theme }) => ({
   minWidth: 0,
   containerType: 'inline-size',
   [PHONE]: { padding: '4px 20px' },
-  '& > button:not(:first-of-type), & > div:first-of-type': { borderTop: '1px solid #F3EDE1' },
-  '& > div:last-child': { paddingBottom: theme.maker.space.md },
+  '& > button:not(:first-of-type), & > div:first-of-type, & > [data-plain]': {
+    borderTop: '1px solid #F3EDE1',
+  },
+  '& > div:last-child:not([data-plain])': { paddingBottom: theme.maker.space.md },
 }));
 export const Row = styled('button')(({ theme }) => ({
   display: 'flex',

@@ -7,7 +7,7 @@ import { Row } from './styles';
 /** A row that only says what it is: nothing opens from it. */
 export function PlainRow({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
-    <Row as="div">
+    <Row as="div" data-plain>
       <span>{title}</span>
       {children}
     </Row>

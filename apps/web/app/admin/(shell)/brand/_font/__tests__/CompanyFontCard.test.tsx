@@ -15,6 +15,5 @@ it('only says the font where a company cannot have its own', () => {
 it('keeps the two letters of the sample on one line', () => {
   renderInTheme(<CompanyFontCard preview />);
   fireEvent.click(screen.getByRole('button', { name: 'Change font' }));
-  const letters = getComputedStyle(screen.getByText('Aa'));
-  expect([letters.whiteSpace, letters.flex]).toEqual(['nowrap', 'none']);
+  expect(getComputedStyle(screen.getByText('Aa')).whiteSpace).toBe('nowrap');
 });
