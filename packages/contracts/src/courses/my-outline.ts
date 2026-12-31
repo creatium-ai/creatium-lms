@@ -46,6 +46,11 @@ export const MyItem = z.object({
       title: z.string(),
       condition: z.string().optional(),
       alternatives: z.array(z.guid()).optional(),
+      /**
+       * Only in the preview of a course: sets of lessons, one of which is enough. Left out when all
+       * of `alternatives` are needed.
+       */
+      enough: z.array(z.array(z.guid())).optional(),
     })
     .optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */

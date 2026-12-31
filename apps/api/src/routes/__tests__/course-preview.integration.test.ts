@@ -140,6 +140,28 @@ describe('the outline of a course in the preview', () => {
     });
   });
 
+  it('says which lessons are enough when a package accepts either of two', async () => {
+    const packed = KINDS.scorm.item;
+    const { courseId, items } = await draftOf([await packed(), await packed(), await packed()]);
+    const first = await seedScormPackage(w.db, w.org, courseId, {
+      target: { itemId: items[0] },
+      lessonOrder: { identifier: 'A' },
+    });
+    const together = { storagePrefix: first.storagePrefix };
+    await seedScormPackage(w.db, w.org, courseId, {
+      ...{ ...together, target: { itemId: items[1] }, lessonOrder: { identifier: 'B' } },
+    });
+    const rule = { minimum: 1, of: [{ id: 'A' }, { id: 'B' }] };
+    await seedScormPackage(w.db, w.org, courseId, {
+      ...{ ...together, target: { itemId: items[2] }, lessonOrder: { identifier: 'C', rule } },
+    });
+    const seen = MyOutline.parse((await outline(courseId)).body).modules[0].items;
+    expect(seen[2].opensAfter).toMatchObject({
+      alternatives: [items[0], items[1]],
+      enough: [[items[0]], [items[1]]],
+    });
+  });
+
   it('shows the same optional lesson and required count in preview and the learner outline', async () => {
     const { courseId } = await draftOf([LINK, { ...LINK, optional: true }], { published: true });
     await enrol(author, courseId);

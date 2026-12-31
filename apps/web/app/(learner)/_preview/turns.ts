@@ -4,18 +4,20 @@ import { opensAfterIn } from '../_course/outline-model';
 type Before = NonNullable<MyItem['opensAfter']>;
 type Turns = Map<string, Before>;
 
+function isMet({ id, alternatives = [id], enough = [alternatives] }: Before, done: Set<string>) {
+  return enough.some((all) => all.length > 0 && all.every((lesson) => done.has(lesson)));
+}
+
 /**
  * The rules of packages that are still to be met. A rule asks for a result, which nobody keeps in
- * a preview, so it is met once every lesson it waits for is done. With none to wait for, the lesson
+ * a preview, so it is met once the lessons it waits for are done. With none to wait for, the lesson
  * is closed for good.
  */
 function rulesLeft(items: readonly MyItem[]): Turns {
   const done = new Set(items.filter(({ state }) => state === 'completed').map(({ id }) => id));
   const left: Turns = new Map();
   for (const { id, state, opensAfter } of items) {
-    const lessons = opensAfter ? (opensAfter.alternatives ?? [opensAfter.id]) : [];
-    const isMet = lessons.length > 0 && lessons.every((lesson) => done.has(lesson));
-    if (opensAfter && state === 'not_started' && !isMet) {
+    if (opensAfter && state === 'not_started' && !isMet(opensAfter, done)) {
       left.set(id, opensAfter);
     }
   }
@@ -40,6 +42,7 @@ function bothOf(before: Before, rule: Before): Before {
   if (rule.id === before.id && asksToFinish.includes(rule.condition ?? '')) {
     return rule;
   }
+  // What is enough for the rule alone is not enough for both, so it stays out.
   return {
     ...before,
     condition: `you finish ${title} and ${rule.condition}`,

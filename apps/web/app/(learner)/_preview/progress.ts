@@ -97,6 +97,8 @@ function courseState(items: readonly MyItem[], started: boolean): MyOutline['sta
 export class PreviewProgress {
   private readonly kept = new Map<string, Kept>();
   private readonly openedAnyway = new Set<string>();
+  /** Each course as the server gave it, with the rules as they are there. */
+  private readonly sources = new Map<string, MyOutline>();
 
   /** The server's answer to opening a lesson, with what this tab knows of it. */
   opened(answer: ItemLaunchResponse): ItemLaunchResponse {
@@ -157,6 +159,7 @@ export class PreviewProgress {
 
   /** The course as the server has it, for someone who has done in it what was done in this tab. */
   over(outline: MyOutline): MyOutline {
+    this.sources.set(outline.courseId, outline);
     const items = itemsOf(outline).map((item) => this.withAttempt(item));
     const turns = turnsIn(items, outline.inOrder === true);
     const seen = new Map(items.map((item) => [item.id, this.withTurn(item, turns)]));
@@ -177,6 +180,11 @@ export class PreviewProgress {
         items: module.items.map((item) => seen.get(item.id) ?? item),
       })),
     };
+  }
+
+  /** The same for a page that shows one of these answers already. */
+  again(shown: MyOutline): MyOutline {
+    return this.over(this.sources.get(shown.courseId) ?? shown);
   }
 
   private keep(itemId: string, attempt: AttemptProgress): AttemptProgress {

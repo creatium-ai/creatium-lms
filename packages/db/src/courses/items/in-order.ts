@@ -37,6 +37,8 @@ export interface LessonInOrder {
 export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
   condition?: string;
   alternatives?: string[];
+  /** Only in a preview: sets of lessons, one of which is enough. */
+  enough?: string[][];
 };
 
 /**

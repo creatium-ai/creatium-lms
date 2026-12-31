@@ -16,7 +16,13 @@ import {
   type MyCourseResult,
 } from '../my-course.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
-import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
+import {
+  applyOrders,
+  currentPackage,
+  ownRun,
+  orderColumns,
+  type OrderedLesson,
+} from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
 
 const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
@@ -139,8 +145,10 @@ export async function modulesOf(
       lessons.push({ ...lesson, optional: item.optional, order, upload, status });
     }
   }
-  const isInOrder = !of.rulesOnly && !!rows[0]?.isInOrder;
-  return inOrder([...modules.values()], waitingIn(lessons, isInOrder));
+  const waiting = of.rulesOnly
+    ? applyOrders(lessons, new Map(), true)
+    : waitingIn(lessons, !!rows[0]?.isInOrder);
+  return inOrder([...modules.values()], waiting);
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.

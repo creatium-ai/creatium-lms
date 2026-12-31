@@ -86,6 +86,16 @@ describe('how far an author is in a preview', () => {
     });
   });
 
+  it('keeps the words of the order when a page that shows them opens a lesson anyway', () => {
+    const progress = new PreviewProgress();
+    const shown = progress.over(ordered());
+    progress.openAnyway(objections);
+    progress.opened(answer(objections, link()));
+    const now = progress.again(shown);
+    expect(waiting(now)).toEqual([pricing, game]);
+    expect(itemsOf(now).at(-1)?.opensAfter).toEqual({ id: pricing, title: 'Our pricing page' });
+  });
+
   it('opens a lesson before its turn, and only that one', () => {
     const progress = new PreviewProgress();
     progress.openAnyway(game);
@@ -166,6 +176,21 @@ describe('how far an author is in a preview', () => {
       expect(left()).toEqual(rule);
       finish(objections);
       expect(left()).toBeUndefined();
+    });
+
+    it('opens with one of two lessons when either is enough', () => {
+      const progress = new PreviewProgress();
+      const either = {
+        ...{ id: objections, title: 'Price objections', condition: 'you pass one of them' },
+        ...{ alternatives: [objections, pricing], enough: [[objections], [pricing]] },
+      };
+      const data = fresh(
+        changed(outline(), (item) => (item.id === game ? { ...item, opensAfter: either } : item)),
+      );
+      expect(waiting(progress.over(data))).toEqual([game]);
+      progress.opened(answer(objections, link()));
+      progress.finish(objections);
+      expect(waiting(progress.over(data))).toEqual([]);
     });
 
     it('opens one before its turn, also one that is closed for good', () => {
