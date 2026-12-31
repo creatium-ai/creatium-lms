@@ -99,8 +99,6 @@ const DID: Readonly<Record<string, string>> = {
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
   'reminders.changed': 'changed the due date reminders of',
-  'notification.created': 'created the notification',
-  'notification.deleted': 'deleted the notification',
   ...AI_DID,
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
@@ -126,6 +124,7 @@ const ENDS = new Set([
   'own_field.deleted',
   'job_role.deleted',
   'notification.deleted',
+  'notification_group.deleted',
   'lti_tool.removed',
   ...UPLOAD_ENDS,
 ]);

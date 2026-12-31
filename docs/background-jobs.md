@@ -28,9 +28,9 @@ pnpm --filter @open-lms/db db:jobs list
 
 The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs recorded in this database. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
 
-The `lesson-files` job runs at startup and every 15 minutes when file storage is available. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
+The `lesson-files` job runs at startup and every 15 minutes when file storage is available. Other replicas skip their scheduled round while the current worker has a healthy heartbeat. A stale heartbeat allows takeover. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
 
-The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
+The `notifications` job checks at startup and every 30 seconds. Each run processes up to ten due notifications per company, for up to 100 companies. It delivers to active members through their LMS inbox. Deleted teams and courses receive nothing. For chosen people and saved groups, the job uses the people selected when the message was created. Even if you delete a saved group, scheduled messages still go to those people if they are active at delivery. Inbox delivery needs no mail server or extra settings. The job result covers inbox delivery. Optional phone alert failures appear separately in the API logs.
 
 The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
 

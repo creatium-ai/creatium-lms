@@ -152,6 +152,10 @@ export const AUDIT_ACTIONS = [
   'reminders.changed',
   'notification.created',
   'notification.deleted',
+  'notification.reminded',
+  'notification_group.saved',
+  'notification_group.renamed',
+  'notification_group.deleted',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

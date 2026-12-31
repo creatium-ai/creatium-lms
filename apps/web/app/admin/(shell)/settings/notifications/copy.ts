@@ -9,7 +9,11 @@ export const errors: Partial<Record<string, string>> = {
     'Your company has reached its daily limit of 20 notifications. Try again after midnight UTC.',
   past: future,
   invalid: 'Check the title, message, audience, and time.',
-  not_found: 'That team or course is no longer available. Choose another.',
+  not_found: 'Check the audience and any linked course. One may have changed.',
   forbidden: 'You no longer have permission to send notifications.',
   signed_out: 'Sign in again to send this notification.',
 };
+export const choose = 'Choose people';
+export const how = 'How it went';
+export const save = 'Save as a group';
+export const countPeople = (count: number) => (count === 1 ? '1 person' : `${count} people`);

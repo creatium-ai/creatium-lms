@@ -11,6 +11,9 @@ const HEADERS = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
 };
+// The company's sign-in page fetches it anew each time, and Keycloak's pages come right after. A
+// minute is enough for that, and a sign-in opened by itself is no longer behind than this.
+const KEPT = { ...HEADERS, 'cache-control': 'private, max-age=60' };
 
 /** A company's look, for the steps of its sign-in that Keycloak draws (see company-look.js there). */
 export async function GET(
@@ -34,6 +37,6 @@ export async function GET(
       photo,
       colors: look ? { main: action, accent, page } : null,
     },
-    { headers: HEADERS },
+    { headers: KEPT },
   );
 }

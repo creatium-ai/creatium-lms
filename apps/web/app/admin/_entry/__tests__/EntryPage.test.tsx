@@ -1,7 +1,7 @@
 import { useTheme } from '@mui/material/styles';
 import { Button } from '@open-lms/maker-ui';
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import type { EntryBrand } from '../BrandName';
 import { EntryPage } from '../EntryPage';
@@ -21,7 +21,20 @@ function mainColor(brand: EntryBrand): string | null {
   return color;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('has the browser keep the look of a company for the next step, and asks for no other', () => {
+  const send = vi.fn(() => Promise.reject(new TypeError('offline')));
+  vi.stubGlobal('fetch', send);
+  mainColor(BRAND);
+  expect(send).not.toHaveBeenCalled();
+  const lookAt = '/learner-api/companies/north-1/look';
+  mainColor({ ...BRAND, lookAt });
+  expect(send).toHaveBeenCalledExactlyOnceWith(lookAt, { credentials: 'omit', cache: 'reload' });
+});
 
 it('adjusts the shared sign-in photograph only for a custom look', () => {
   const look = { mainColor: '#7A1F5C', accentColor: '#F2B134' };

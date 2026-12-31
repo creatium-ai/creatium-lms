@@ -205,7 +205,12 @@ describe('the group routes, signed in with a real token', () => {
 describe('the app', () => {
   const routes = (server: Express) => server.locals.routes as RouteInfo[];
   const groupRoutes = (server: Express) =>
-    routes(server).filter((r) => r.path.startsWith('/groups') || r.path.endsWith('/groups'));
+    routes(server).filter(
+      ({ path }) =>
+        (path.startsWith('/groups') || path.endsWith('/groups')) &&
+        // Groups of people to notify are their own thing.
+        !path.startsWith('/admin/notifications'),
+    );
 
   it('declares the nine group routes whether or not it has a database, none of them public', () => {
     const declared = groupRoutes(createApp());

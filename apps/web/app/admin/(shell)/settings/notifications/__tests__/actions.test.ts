@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { afterEach, expect, it, vi } from 'vitest';
 import { callApi } from '../../../../../_api/call';
 import { cancelAction, listAction, sendAction } from '../actions';
+import { remindAction } from '../audience-actions';
 import { blank, prepare, schedule, course } from '../draft';
 import { path } from '../copy';
 
@@ -26,7 +27,7 @@ it('uses the local wall clock and separates course recipients from the linked co
   const sendAt = new Date(2026, 11, 31, 14, 30).toISOString();
   const values = { ...blank, title, message, later: true, local, course: selected };
   expect(prepare({ ...values, kind: course })).toEqual({
-    question: 'Send to people on Fire safety?',
+    question: 'Schedule for people on Fire safety?',
     body: { title, message, audience: { kind: course, id }, sendAt },
   });
   expect(prepare({ ...values, later: false })).toMatchObject({ body: draft });
@@ -47,6 +48,14 @@ it('rejects missing choices, a past schedule and bad input before the API', asyn
   expect(api).not.toHaveBeenCalled();
 });
 
+it('passes on the positions of people the server refused', async () => {
+  const paths = ['body.audience.ids.0'];
+  const code = 'not_found';
+  api.mockResolvedValue({ ok: false, failure: { code, status: 404, requestId: null, paths } });
+  const audience = { kind: 'people', ids: [id] };
+  expect(await sendAction({ ...draft, audience })).toEqual({ kind: code, paths });
+});
+
 it('reads the newest notifications without reloading the page, even after an outage', async () => {
   const page = { items: [], nextCursor: null };
   api
@@ -59,6 +68,15 @@ it('reads the newest notifications without reloading the page, even after an out
   expect(await listAction()).toEqual(page);
   expect(api.mock.calls[1]?.[0]).toMatchObject({ method: 'GET', path: admin });
   expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+it('refreshes the list if the API loses the reminder response', async () => {
+  api.mockResolvedValue({
+    ok: false,
+    failure: { code: 'unreachable', status: 0, requestId: null },
+  });
+  expect(await remindAction(id)).toContain('Check the notification list');
+  expect(revalidatePath).toHaveBeenCalledWith(path);
 });
 
 it('passes the current page cursor to the notification list', async () => {

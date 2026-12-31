@@ -1,4 +1,4 @@
-import { useRef, useState, type JSX, type ReactNode } from 'react';
+import { useRef, type JSX, type ReactNode } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import {
   filterGroups,
@@ -7,7 +7,7 @@ import {
   type Shown,
 } from '../../_courses/filter-rows';
 import type { Grouped } from '../../_courses/path-groups';
-import { useFoundLessons, type LessonsFound } from '../../_courses/use-found-lessons';
+import type { LessonsFound } from '../../_courses/use-found-lessons';
 import type { CourseListProps, ListParts } from './list-parts';
 import { FoundLessons } from './parts';
 import { PathList } from './PathList';
@@ -65,9 +65,16 @@ function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
 
 interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows'> {
   parts: ListParts;
+  searchState: LessonSearchState;
   moreToLoad: boolean;
   /** What to say above the courses. */
   note?: ReactNode;
+}
+
+export interface LessonSearchState {
+  filter: CourseFilter;
+  onChange: (filter: CourseFilter) => void;
+  found: LessonsFound;
 }
 
 /** The active course stands first; its learning path, if it has one, comes with it. */
@@ -77,9 +84,8 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts, note } = props;
-  const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const { filter, onChange, found } = props.searchState;
   const search = useRef<HTMLInputElement>(null);
-  const found = useFoundLessons(filter);
   const activity = { active, onMakeActive, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
   const paths = firstWhere(filterGroups(groups, filter), ({ steps }) =>
@@ -92,7 +98,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const leads = rows.some(isActive);
   return (
     <>
-      <parts.Filters search={search} filter={filter} onChange={setFilter} />
+      <parts.Filters search={search} filter={filter} onChange={onChange} />
       {note}
       {leads ? others : null}
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />

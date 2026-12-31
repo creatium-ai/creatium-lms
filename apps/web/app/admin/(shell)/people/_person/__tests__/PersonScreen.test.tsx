@@ -586,7 +586,11 @@ describe('roles', () => {
     answer(done(aPerson()));
     show(aPerson({ roles: [held('author')] }));
     await take('Creator');
-    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'remove_role',
+      role: 'author',
+      mode: 'reviewed',
+    });
     expect(await screen.findByText('Farid Haddad no longer has the Creator role.')).toBeTruthy();
   });
 
@@ -689,8 +693,12 @@ describe('every refusal has its own words, next to the action', () => {
     ['a role above your own', 'role_above_you'],
     ['the last active admin', 'last_it_admin'],
   ])('%s, on removing a role', async (_name, reason) => {
-    answer(refused(reason, aPerson({ roles: [held('admin')] })));
-    show(aPerson({ roles: [held('admin')] }));
+    const person = aPerson({
+      roles: [held('admin')],
+      adminGrantReview: { admin: PERSON_ID, itAdmin: null },
+    });
+    answer(refused(reason, person));
+    show(person);
     await take('Admin');
     expect(openRoles().getByRole('alert').textContent).toBe(REASON_COPY[reason]);
   });

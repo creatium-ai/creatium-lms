@@ -3,6 +3,7 @@
 import { BookIcon, EmptyState, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, type JSX, type ReactNode, type RefObject } from 'react';
+import { OwnPills } from '../_library/OwnPills';
 import { NumberedPager } from '../../../_list/NumberedPager';
 import { firstPage } from '../../../_list/page-numbers';
 import { usePaging, type Paging } from '../../../_list/paging';
@@ -12,7 +13,6 @@ import { Renaming } from '../_category/Renaming';
 import { useRenaming } from '../_category/useRenaming';
 import { countText, LIST_COPY } from '../_copy/courses';
 import { deletedHref } from '../_deleted/deleted-state';
-import { OwnPills } from '../_library/OwnPills';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
 import { CourseSections } from './CourseSections';
@@ -106,6 +106,7 @@ interface CourseListProps {
   area: Area;
   refusedSearch: boolean;
   deleted: boolean;
+  lead: ReactNode;
 }
 
 /**
@@ -120,7 +121,7 @@ function useUsedAddress({ recovered, state }: CoursesView, wrong: boolean, base:
   }, [recovered, wrong, state, base]);
 }
 
-function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
+function CourseList({ view, area, refusedSearch, deleted, lead }: CourseListProps): JSX.Element {
   const { base } = area;
   const router = useRouter();
   const { pending, go } = useListNavigation(view.state, base);
@@ -140,7 +141,7 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
             ? () => router.push(deletedHref({ q: view.state.q, after: null }))
             : undefined
         }
-        lead={base === OWN_PATH ? <OwnPills q={view.state.q} /> : null}
+        lead={lead}
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
       <Renaming renaming={renaming} />
@@ -171,6 +172,8 @@ export interface CoursesScreenProps {
   actions?: ReactNode;
   /** What was just done here. */
   said?: ReactNode;
+  /** On Own, the library has reusable packages to filter by. */
+  hasPackageItems?: boolean;
 }
 
 /** The courses page: its heading and the way to add one, then the list or why there is none. */
@@ -182,8 +185,11 @@ export function CoursesScreen({
   mayAssign = false,
   actions,
   said,
+  hasPackageItems,
 }: CoursesScreenProps): JSX.Element {
   const area = AREAS[name];
+  const lead =
+    area.base === OWN_PATH ? <OwnPills q={view.state.q} hasPackageItems={hasPackageItems} /> : null;
   return (
     <PageStack>
       <PageHeader
@@ -195,7 +201,7 @@ export function CoursesScreen({
       {view.kind === 'problem' ? (
         <CoursesProblem problem={view.problem} base={area.base} />
       ) : (
-        <CourseList {...{ view, area, refusedSearch, deleted }} />
+        <CourseList {...{ view, area, refusedSearch, deleted, lead }} />
       )}
     </PageStack>
   );

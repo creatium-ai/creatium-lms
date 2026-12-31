@@ -50,6 +50,10 @@ export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
   { value: 'roleplay', label: 'Roleplays' },
   { value: 'link', label: 'Web pages' },
 ];
+export const PACKAGE_FILTERS = [
+  { value: 'scorm', label: 'SCORM packages' },
+  { value: 'cmi5', label: 'cmi5 packages' },
+] as const;
 
 /** What is offered, or what was put away. */
 export const PLACES = [
@@ -75,7 +79,9 @@ export const LIBRARY_COPY = {
   own: 'On their own',
   search: 'Search the library',
   type: 'Type',
+  ownType: 'Library type',
   anyType: 'All',
+  allTypes: 'All types',
   show: 'Show',
   list: 'Library',
   region: 'Library items',
@@ -96,6 +102,7 @@ export const LIBRARY_COPY = {
   firstPage: 'Go to the first page',
   clear: 'Clear search and filters',
   recovered: 'That page link no longer works, so this is the first page.',
+  refusedType: 'That package type is unavailable, so the type filter was cleared.',
   refusedSearch:
     'That search could not be run, so everything is shown. A search can be up to 100 characters.',
   loading: 'Loading the library.',

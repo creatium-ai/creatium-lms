@@ -1,18 +1,21 @@
 'use client';
 
-import { useEffect, useRef, type JSX, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
+import type { CourseFilter } from '../../_courses/filter-rows';
 import { hasNoCourses } from '../../_courses/no-courses';
 import { dueOfRow, groupCourses, type PathDue } from '../../_courses/path-groups';
 import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
+import { useFoundLessons } from '../../_courses/use-found-lessons';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
+import { StaleLearnerState } from '../../_ui/StaleLearnerState';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
-import { AssignedCourses } from './AssignedCourses';
+import { AssignedCourses, type LessonSearchState } from './AssignedCourses';
 import { CourseFilters } from './CourseFilters';
 import { CourseList } from './CourseList';
 import styles from './courses.module.css';
@@ -34,8 +37,10 @@ function useFocusPicked(root: Root, picked: string | null): void {
 }
 
 /** The active course first, then the rest. */
-function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
-  const { first, due, paths, next, asked = null, askedCourse, parts } = props;
+function Listed(
+  props: CoursesProps & { parts: ListParts; searchState: LessonSearchState },
+): JSX.Element {
+  const { first, due, paths, next, asked = null, askedCourse, parts, searchState } = props;
   const { pages, more } = useCoursePages(first);
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
@@ -64,6 +69,7 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
         onMakeActive={active.pick}
         moreToLoad={pages.cursor !== null}
         parts={parts}
+        searchState={searchState}
         note={<ChoiceDoubt isUnsure={active.isUnsure} className={styles.doubt} />}
       />
       <MoreCourses pages={pages} more={showMore} />
@@ -79,28 +85,38 @@ interface CourseScreenProps extends CoursesProps {
   parts: ListParts;
 }
 
-/** All the person's courses, or the welcome while there are none. */
-export function CourseScreen({
+/** Search belongs to the course list and ends when the list goes away. */
+function NonEmptyCourses({
   title,
   className,
-  Empty = NoCourses,
   ...props
-}: CourseScreenProps): JSX.Element {
+}: Omit<CourseScreenProps, 'Empty'>): JSX.Element {
+  const [filter, onChange] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const found = useFoundLessons(filter);
+  if (found.status === 'deactivated') {
+    return <StaleLearnerState kind="deactivated" signInPath={null} signOutPath={null} />;
+  }
+
+  return (
+    <div className={`${ui.pane} ${className}`}>
+      <h1 className={ui.title}>{title}</h1>
+      <Listed {...props} searchState={{ filter, onChange, found }} />
+    </div>
+  );
+}
+
+/** All the person's courses, or the welcome while there are none. */
+export function CourseScreen({ Empty = NoCourses, ...props }: CourseScreenProps): JSX.Element {
   const coach = useCoach();
   if (hasNoCourses(props.first)) {
     return (
       <>
-        <VisuallyHidden as="h1">{title}</VisuallyHidden>
+        <VisuallyHidden as="h1">{props.title}</VisuallyHidden>
         <Empty coach={coach} />
       </>
     );
   }
-  return (
-    <div className={`${ui.pane} ${className}`}>
-      <h1 className={ui.title}>{title}</h1>
-      <Listed {...props} />
-    </div>
-  );
+  return <NonEmptyCourses {...props} />;
 }
 
 const PARTS: ListParts = {
