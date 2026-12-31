@@ -8,7 +8,6 @@ import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
-import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
@@ -46,17 +45,14 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
 
 function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
   const type = itemLabel(item);
-  const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
-      <Sign>
-        <KindIcon kind={item.activity ?? item.kind} />
-      </Sign>
       <S.ItemText>
         <ItemName item={item} />
-        {item.description ? <S.Soft>{item.description}</S.Soft> : null}
+        {item.description ? <S.Description>{item.description}</S.Description> : null}
         <S.Soft>
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
+          {item.optional && <span>Optional{' \u00b7 '}</span>}
           {item.about}
         </S.Soft>
         {item.preview && item.href ? (
@@ -103,7 +99,9 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
           {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
-        <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>
+        <S.ModuleCount>
+          {lessonsText(module.items.filter((item) => !item.optional).length)}
+        </S.ModuleCount>
         <ChevronDownIcon />
       </Toggle>
     </S.ModuleName>

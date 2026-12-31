@@ -34,6 +34,7 @@ function itemAgain({ base, stored }: Sides, item: DraftItem): DraftItem {
   return {
     ...item,
     title: newerOf(item.title, was.title, theirs.title),
+    optional: newerOf(Boolean(item.optional), Boolean(was.optional), theirs.optional),
     description: newerOf(item.description, was.description, theirs.description),
     content: sameContent(item.content, was.content) ? theirs.content : item.content,
   };
@@ -131,6 +132,7 @@ const placedAt = (draft: Draft, key: string): Placed | undefined =>
 const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
   (one, other) => one.moduleKey === other.moduleKey,
+  (one, other) => Boolean(one.optional) === Boolean(other.optional),
   (one, other) => one.description === other.description,
   (one, other) => sameContent(one.content, other.content),
 ];

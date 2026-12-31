@@ -9,10 +9,11 @@ const shareOf = ({ done, progress = 0 }: CourseItem): number => (done ? 1 : prog
 
 /** The average of its items, as the server counts a whole course. */
 const percentIn = (items: readonly CourseItem[]): number =>
-  percentOf(items.reduce((sum, item) => sum + shareOf(item), 0) / items.length);
+  percentOf(items.reduce((sum, item) => sum + shareOf(item), 0) / (items.length || 1));
 
 function stateOf({ items }: Part, next: CourseItem | undefined): HomeModule['state'] {
-  if (items.every(({ done }) => done)) {
+  const required = items.filter((item) => !item.optional);
+  if (required.length && required.every(({ done }) => done)) {
     return 'done';
   }
   if (next !== undefined && items.includes(next)) {
@@ -56,7 +57,7 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
       id: part.id,
       title: part.title,
       state: stateOf(part, next),
-      percent: percentIn(part.items),
+      percent: percentIn(part.items.filter((item) => !item.optional)),
       href: hrefOf(course.id, part),
     })),
   };

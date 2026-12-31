@@ -5,7 +5,15 @@ import {
 } from '../../../../../../packages/db/src/__tests__/lesson-order-cases';
 import { attemptProgress } from '../../../../test/learning';
 import { changed, ITEMS, only, outline } from '../../../../test/outline';
-import { doneIn, isSingle, itemsOf, opensAfterIn, placeOf, withAttemptAt } from '../outline-model';
+import {
+  doneIn,
+  isSingle,
+  itemsOf,
+  openNext,
+  opensAfterIn,
+  placeOf,
+  withAttemptAt,
+} from '../outline-model';
 import type { MyOutline } from '../../../_api/my-outline';
 
 const DONE = '2026-12-06T10:00:00.000Z';
@@ -15,6 +23,15 @@ const titles = (itemId: string) => {
 };
 
 describe('where an item is in its course', () => {
+  it('skips optional lessons when finding the next required lesson', () => {
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(openNext(data)?.id).toBe(ITEMS.pricing);
+    expect(opensAfterIn(itemsOf(data)).has(ITEMS.pricing)).toBe(false);
+  });
+
   it('goes on from one module to the next, and ends at both ends', () => {
     expect(titles(ITEMS.welcome)).toEqual([undefined, 'The basics', 1, 'Price objections']);
     expect(titles(ITEMS.objections)).toEqual(['Welcome', 'The basics', 2, 'Our pricing page']);

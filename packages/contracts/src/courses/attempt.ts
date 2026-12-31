@@ -98,7 +98,7 @@ export const LearnerCompletion = z.discriminatedUnion('rule', [
 ]);
 export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 
-/** How many items a course made of modules has now, and how many of them the person completed. */
+/** Required lessons in the course now and how many the learner has completed. */
 export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
 export type ItemCounts = z.infer<typeof ItemCounts>;
 

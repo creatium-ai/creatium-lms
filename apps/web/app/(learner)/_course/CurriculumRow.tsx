@@ -15,10 +15,12 @@ const CHECK = 18;
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
   Pick<LinkShown, 'activity'> &
-  Pick<MyItem, 'opensAfter'>;
+  Pick<MyItem, 'opensAfter' | 'optional'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
-  [itemLabel(lesson), durationText(lesson.durationSeconds)].filter(Boolean).join(between);
+  [lesson.optional && 'Optional', itemLabel(lesson), durationText(lesson.durationSeconds)]
+    .filter(Boolean)
+    .join(between);
 
 /** All of it for a screen reader, which sees no mark and no color. */
 function factsOf(lesson: Lesson): string {
@@ -63,7 +65,10 @@ function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX
         </KindBox>
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
-          <Facts>{waitingFor(lesson.opensAfter)}</Facts>
+          <Facts>
+            {lesson.optional && 'Optional. '}
+            {waitingFor(lesson.opensAfter)}
+          </Facts>
         </Words>
       </Waiting>
     </li>

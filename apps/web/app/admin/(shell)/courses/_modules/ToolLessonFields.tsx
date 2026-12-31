@@ -32,6 +32,14 @@ function whyFixed(isOff: boolean, isStarted = false): string | undefined {
   return isStarted ? C.kindFixed : undefined;
 }
 
+const Optional = ({ values, set }: ToolLesson) => (
+  <Switch
+    label="Optional"
+    checked={values.optional ?? false}
+    onChange={(optional) => set({ optional })}
+  />
+);
+
 const NameField = ({ values, set, errors }: ToolLesson): JSX.Element => (
   <TextField
     id={fieldId('title')}
@@ -95,6 +103,7 @@ export function ToolLessonFields({ lesson, isStarted, into }: ToolLessonFieldsPr
         {into}
       </S.Two>
       <LinkField {...{ values, set, errors, isOff }} />
+      <Optional {...lesson} />
       <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>

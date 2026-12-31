@@ -2,6 +2,7 @@ import type { Access } from '../_courses/access';
 
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
+  optional?: boolean;
   id: string;
   title: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
@@ -183,7 +184,7 @@ export function progressOf({
   modules,
   percent: counted,
 }: Pick<Course, 'modules' | 'percent'>): CourseProgress {
-  const items = modules.flatMap((module) => module.items);
+  const items = modules.flatMap((module) => module.items).filter((item) => !item.optional);
   const done = items.filter((item) => item.done).length;
   const share = items.length === 0 ? 0 : Math.round((done / items.length) * 100);
   return { done, total: items.length, percent: counted ?? share };
@@ -201,7 +202,8 @@ export function nextItemOf({
     .filter((module) => module.opensAfter === null)
     .flatMap((module) => module.items)
     .filter((item) => !item.done && item.opensAfter === undefined);
-  return toDo.find((item) => item.started) ?? toDo[0];
+  const required = toDo.filter((item) => !item.optional);
+  return required.find((item) => item.started) ?? required[0];
 }
 
 const longDate = new Intl.DateTimeFormat('en-US', {

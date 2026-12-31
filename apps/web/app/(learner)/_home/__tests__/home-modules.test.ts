@@ -14,6 +14,15 @@ const cardsOf = (from: MyOutline) =>
   ]);
 
 describe('the modules beside the course', () => {
+  it('gives full credit when only an optional video is left in a module', () => {
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(cardsOf(data)[0]?.slice(1, 3)).toEqual(['done', 100]);
+    expect(cardsOf(data)[1]?.[1]).toBe('current');
+  });
+
   it('has one current module, and each leads to its next lesson', () => {
     expect(cardsOf(outline())).toEqual([
       ['The basics', 'current', 50, ITEMS.objections],

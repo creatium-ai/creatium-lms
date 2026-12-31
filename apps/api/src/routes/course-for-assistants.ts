@@ -32,6 +32,7 @@ function toLesson(item: CourseItem, revisions: ReadonlyMap<string, number>): Les
     id,
     title,
     kind: content.kind,
+    ...(item.optional && { optional: true }),
     ...(item.package?.prerequisiteNote && { prerequisiteNote: item.package.prerequisiteNote }),
     description,
     ...('url' in content && { url: content.url }),
@@ -116,7 +117,10 @@ export function registerCourseForAssistants(
         courseId,
         revision: answer.revision,
         modules: answer.modules.length,
-        lessons: answer.modules.reduce((count, { lessons }) => count + lessons.length, 0),
+        lessons: answer.modules.reduce(
+          (count, { lessons }) => count + lessons.filter((lesson) => !lesson.optional).length,
+          0,
+        ),
         whole: answer.leftOut === null,
       });
       return answer;

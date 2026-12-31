@@ -18,6 +18,7 @@ import { uploadedFile } from './uploaded-file.ts';
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
 export interface MockCourse {
+  optional?: boolean;
   id: string;
   title: string;
   description: string | null;

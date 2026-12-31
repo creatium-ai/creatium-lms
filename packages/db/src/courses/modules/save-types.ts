@@ -31,6 +31,7 @@ export type SaveRefusal =
   | 'unknown'
   | 'kind_in_use'
   | 'not_launchable'
+  | 'required_lesson'
   | 'no_such_skill'
   | 'no_such_page'
   | 'no_package';

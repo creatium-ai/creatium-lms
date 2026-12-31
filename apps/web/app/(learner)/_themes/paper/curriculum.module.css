@@ -120,11 +120,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
   color: var(--teal);
-  background: var(--gold-tint);
-  border-radius: 14px;
 }
 
 .kind svg {
@@ -251,7 +247,7 @@
   }
 
   /* What a locked lesson waits for is said on a phone too: the picture alone does not tell. */
-  .name small:not(.waits) {
+  .name small:not(.waits, [data-optional]) {
     position: absolute;
     width: 1px;
     height: 1px;

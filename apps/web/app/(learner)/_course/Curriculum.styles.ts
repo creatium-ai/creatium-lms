@@ -12,12 +12,10 @@ import {
 import { GLASS_EDGE, ON_TEAL, TEAL } from './tones';
 
 const ROUND = 32;
-const BOX = 44;
 const PHONE_RING = 24;
 const CENTER = 'center';
 // Where the sheet is narrow: beside a player on a small screen, and on a phone.
 const COMPACT = '@media (width < 1200px)';
-const COMPACT_BOX = 36;
 const NAME = { fontWeight: 500, letterSpacing: '-0.015em' };
 const SMALL = {
   fontSize: 14,
@@ -168,12 +166,7 @@ export const KindBox = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: CENTER,
-  width: BOX,
-  height: BOX,
   color: TEAL,
-  background: 'var(--gold-tint)',
-  borderRadius: 14,
-  [COMPACT]: { width: COMPACT_BOX, height: COMPACT_BOX, borderRadius: 12 },
 });
 
 export const Words = styled('span')({ flex: 1, minWidth: 0 });

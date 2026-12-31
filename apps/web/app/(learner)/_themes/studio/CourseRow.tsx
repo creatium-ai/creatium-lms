@@ -74,6 +74,7 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>
           {item.title}
+          {item.optional && <small className={styles.note}> Optional</small>}
           {item.opensAfter && !item.done ? (
             <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
           ) : null}

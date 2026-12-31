@@ -44,7 +44,7 @@ export const currentAttempt = and(
     where n.enrolment_id = ${enrolments.id} and n.item_id is null)`,
 );
 
-/** How many items a course made of modules has now, and how many of them the person completed. */
+/** Required lessons in the course now and how many the learner has completed. */
 export interface ItemCounts {
   total: number;
   completed: number;
@@ -55,7 +55,7 @@ export const itemCounts = sql<ItemCounts | null>`case when ${courses.hasModules}
   select jsonb_build_object('total', count(*), 'completed', count(a.completed_at))
   from course_items i
   left join attempts a on a.item_id = i.id and a.enrolment_id = ${enrolments.id}
-  where i.course_id = ${courses.id} and i.removed_at is null) end`;
+  where i.course_id = ${courses.id} and i.removed_at is null and not i.optional) end`;
 
 export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | null {
   if (!attempt) {

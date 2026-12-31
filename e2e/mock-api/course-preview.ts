@@ -36,6 +36,7 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
     id,
     title,
     description,
+    optional: item.optional,
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -52,7 +53,12 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
 function outlineOf(course: Course, held: CourseModules): MyOutline {
   const lessons = lessonsOf(held);
   const beforeOf = (item: CourseItem) =>
-    course.inOrder ? lessons[lessons.indexOf(item) - 1] : undefined;
+    course.inOrder
+      ? lessons
+          .slice(0, lessons.indexOf(item))
+          .filter((one) => !one.optional)
+          .at(-1)
+      : undefined;
   return {
     courseId: course.id,
     title: course.title,
@@ -63,7 +69,7 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     completedAt: null,
     dueAt: null,
     available: true,
-    itemCounts: { total: lessons.length, completed: 0 },
+    itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     modules: held.modules.map(({ id, title, items }) => ({
       id,

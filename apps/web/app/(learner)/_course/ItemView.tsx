@@ -18,7 +18,7 @@ import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isSingle,
-  itemsOf,
+  requiredItems,
   placeOf,
   playableOf,
   type Place,
@@ -56,8 +56,11 @@ function useBack(outline: MyOutline): { title: string; href: string } {
 /** Under the title: where it is in the course. Alone, what it is. */
 function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
   const { item } = place;
-  const all = itemsOf(outline);
-  if (all.length === 1) {
+  if (item.optional) {
+    return <p>Optional</p>;
+  }
+  const all = requiredItems(outline);
+  if (isSingle(outline)) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return (
       <p>
@@ -77,7 +80,7 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
   const isFinished = outline.state === 'completed' && !outline.completedByHand;
-  return isFinished && place.item.state !== 'completed' ? (
+  return isFinished && !place.item.optional && place.item.state !== 'completed' ? (
     <Notice tone="info">
       You have completed this course. This item was added later, and your course stays completed.
     </Notice>

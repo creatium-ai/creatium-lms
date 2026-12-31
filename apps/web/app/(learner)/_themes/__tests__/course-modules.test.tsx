@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changed, coached, only, outline, ITEMS } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
+import { progressOf } from '../../_learning/model';
 import { toCourse } from '../../_learning/from-outline';
 import { THEMES } from '../index';
 
@@ -18,6 +19,18 @@ const isOpen = (title: string) => module(title).getAttribute('aria-expanded') ==
 const lessons = () => screen.queryAllByRole('listitem').filter((row) => row.closest('ul[id]'));
 
 afterEach(cleanup);
+
+it.each(THEMES)('shows optional lessons outside the required count in $name', ({ Course, id }) => {
+  const data = changed(outline(), (item) => ({ ...item, optional: item.id === ITEMS.welcome }));
+  const course = toCourse(data, null);
+  expect(progressOf(course)).toMatchObject({ done: 0, total: 3 });
+  renderInTheme(<Course course={course} />);
+  if (id !== 'studio') {
+    fireEvent.click(module(MODULES[0]!));
+  }
+  expect(screen.getByText('Optional')).toBeTruthy();
+  expect(screen.getByText('Welcome')).toBeTruthy();
+});
 
 const FOLDS = THEMES.filter(({ id }) => id !== 'studio');
 const ROOM = THEMES.filter(({ id }) => id === 'studio');

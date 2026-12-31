@@ -38,6 +38,18 @@ const waiting = (seen: MyOutline) =>
   itemsOf(seen).flatMap(({ id, opensAfter }) => (opensAfter ? [id] : []));
 
 describe('how far an author is in a preview', () => {
+  it('finishes when only optional lessons remain', () => {
+    const progress = new PreviewProgress();
+    const data = changed(fresh(), (item) => ({ ...item, optional: item.id !== welcome }));
+    progress.opened(answer(welcome, link()));
+    progress.finish(welcome);
+    expect(progress.over(data)).toMatchObject({
+      state: 'completed',
+      itemCounts: { total: 1, completed: 1 },
+      attempt: { progress: 1 },
+    });
+  });
+
   it('starts at nothing, with the lessons that wait as the server says', () => {
     const seen = new PreviewProgress().over(ordered());
     expect(seen).toEqual(ordered());

@@ -45,7 +45,10 @@ export function factsOf({
   status,
 }: Pick<DetailsCardProps, 'modules' | 'counts' | 'status'>): (readonly [string, string])[] {
   const divided = counts !== undefined || modules.some(({ title }) => title !== null);
-  const items = modules.reduce((sum, module) => sum + module.items.length, 0);
+  const items = modules.reduce(
+    (sum, module) => sum + module.items.filter((item) => !item.optional).length,
+    0,
+  );
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
     ['Lessons', String(counts?.items ?? items)],

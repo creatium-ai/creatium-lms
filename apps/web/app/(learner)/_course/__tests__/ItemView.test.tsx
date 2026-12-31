@@ -82,6 +82,17 @@ it('draws the picture of an uploaded video from the file of that lesson', () => 
 });
 
 describe('the list of a course', () => {
+  it('shows completion with optional lessons left and numbers only required lessons', () => {
+    const data = changed(outline({ state: 'completed', completedAt: DONE }), (item) => ({
+      ...item,
+      optional: item.id !== ITEMS.welcome,
+    }));
+    show(ITEMS.welcome, data);
+    expect(list().getByText('1 of 1 done')).toBeTruthy();
+    expect(list().getByRole('link', { name: /Price objections Optional/ })).toBeTruthy();
+    expect(screen.getByText('Course completed')).toBeTruthy();
+  });
+
   it('names an untitled module by its place in the curriculum', () => {
     const source = outline();
     source.modules[1]!.title = 'Untitled';

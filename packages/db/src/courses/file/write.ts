@@ -74,7 +74,9 @@ async function addModules(
 const countsOf = ({ modules, content }: CourseFromFile) => ({
   modules: String(modules?.length ?? 0),
   lessons: String(
-    modules ? modules.reduce((sum, { items }) => sum + items.length, 0) : Number(content !== null),
+    modules
+      ? modules.reduce((sum, { items }) => sum + items.filter((item) => !item.optional).length, 0)
+      : Number(content !== null),
   ),
 });
 

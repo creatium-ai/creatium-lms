@@ -9,7 +9,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { doneIn, isMarkedSingle, itemsOf, type Place } from './outline-model';
+import { doneIn, isMarkedSingle, requiredItems, type Place } from './outline-model';
 import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
@@ -19,8 +19,8 @@ interface AfterItemProps {
 }
 
 const allDone = (outline: MyOutline): boolean => {
-  const items = itemsOf(outline);
-  return outline.state === 'completed' && doneIn(items) === items.length;
+  const items = requiredItems(outline);
+  return items.length > 0 && outline.state === 'completed' && doneIn(items) === items.length;
 };
 
 /** Announced when it appears, without moving focus: the learner may still be watching. */
@@ -98,7 +98,7 @@ function whereTo(left: number): string {
 /** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   const { coursePath, home } = useCalls();
-  const items = itemsOf(outline);
+  const items = requiredItems(outline);
   return allDone(outline) ? (
     <ActionLink href={home.href}>
       Back to {home.title}

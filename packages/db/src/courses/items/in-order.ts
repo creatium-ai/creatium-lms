@@ -27,6 +27,7 @@ export const stateOf = (
 
 /** A lesson of a course as the order sees it. */
 export interface LessonInOrder {
+  optional?: boolean;
   id: string;
   title: string;
   state: LearnerState;
@@ -44,11 +45,11 @@ export type LessonBefore = Pick<LessonInOrder, 'id' | 'title'> & {
 export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, LessonBefore> {
   const waiting = new Map<string, LessonBefore>();
   let toDo: LessonBefore | undefined;
-  for (const { id, title, state } of lessons) {
+  for (const { id, title, state, optional } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
-    if (state !== 'completed') {
+    if (!optional && state !== 'completed') {
       toDo = { id, title };
     }
   }
@@ -61,7 +62,13 @@ async function lessonsOf(
   { courseId, userId, organisationId }: LaunchRequest,
 ): Promise<OrderedLesson[]> {
   const rows = await tx
-    .select({ id: courseItems.id, title: courseItems.title, attempt: attempts, ...orderColumns })
+    .select({
+      id: courseItems.id,
+      title: courseItems.title,
+      optional: courseItems.optional,
+      attempt: attempts,
+      ...orderColumns,
+    })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
     .leftJoin(

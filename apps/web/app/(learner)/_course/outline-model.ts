@@ -66,7 +66,7 @@ function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
-type Ordered = Pick<MyItem, 'id' | 'title' | 'state'>;
+type Ordered = Pick<MyItem, 'id' | 'title' | 'state' | 'optional'>;
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
@@ -77,11 +77,11 @@ export function opensAfterIn(
 ): Map<string, Pick<MyItem, 'id' | 'title'>> {
   const waiting = new Map<string, Pick<MyItem, 'id' | 'title'>>();
   let toDo: Pick<MyItem, 'id' | 'title'> | undefined;
-  for (const { id, title, state } of lessons) {
+  for (const { id, title, state, optional } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
-    if (state !== 'completed') {
+    if (!optional && state !== 'completed') {
       toDo = { id, title };
     }
   }
@@ -127,7 +127,10 @@ export function withAttemptAt(
 
 /** Where to send someone who came to a locked lesson: the first still to do that opens. */
 export const openNext = (outline: MyOutline): MyItem | undefined =>
-  itemsOf(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
+  requiredItems(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
+
+export const requiredItems = (outline: MyOutline): MyItem[] =>
+  itemsOf(outline).filter((item) => !item.optional);
 
 export const doneIn = (items: readonly Pick<MyItem, 'state'>[]): number =>
   items.filter(({ state }) => state === 'completed').length;

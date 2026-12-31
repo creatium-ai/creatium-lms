@@ -141,7 +141,11 @@ async function writtenIn(tx: Transaction, course: CourseRow, items: readonly Cou
 
 const countsOf = ({ course, modules, items }: CourseContents) => ({
   modules: String(modules.length),
-  lessons: String(course.hasModules ? items.length : Number(course.kind !== null)),
+  lessons: String(
+    course.hasModules
+      ? items.filter((item) => !item.optional).length
+      : Number(course.kind !== null),
+  ),
 });
 
 /**

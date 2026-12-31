@@ -76,11 +76,11 @@ const isEnough = (seconds: number, lengthSeconds: number, percent: number): bool
 const shareOf = ({ state, attempt }: MyItem): number =>
   state === 'completed' ? 1 : (attempt?.progress ?? 0);
 
-function courseState(items: readonly MyItem[]): MyOutline['state'] {
+function courseState(items: readonly MyItem[], started: boolean): MyOutline['state'] {
   if (items.length > 0 && doneIn(items) === items.length) {
     return 'completed';
   }
-  return items.some(({ attempt }) => attempt !== null) ? 'in_progress' : 'not_started';
+  return started ? 'in_progress' : 'not_started';
 }
 
 /**
@@ -154,14 +154,16 @@ export class PreviewProgress {
     const waiting = opensAfterIn(items);
     const seen = new Map(items.map((item) => [item.id, this.withTurn(item, waiting)]));
     const attempts = items.flatMap(({ attempt }) => attempt ?? []);
-    const state = courseState(items);
+    const required = items.filter((item) => !item.optional);
+    const state = courseState(required, attempts.length > 0);
     const [latest] = attempts.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-    const progress = items.reduce((sum, item) => sum + shareOf(item), 0) / (items.length || 1);
+    const progress =
+      required.reduce((sum, item) => sum + shareOf(item), 0) / (required.length || 1);
     return {
       ...outline,
       state,
       completedAt: state === 'completed' ? (latest?.lastActivityAt ?? null) : null,
-      itemCounts: { total: items.length, completed: doneIn(items) },
+      itemCounts: { total: required.length, completed: doneIn(required) },
       attempt: latest ? { ...latest, progress, completedAt: null } : null,
       modules: outline.modules.map((module) => ({
         ...module,

@@ -29,6 +29,7 @@ function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
       <span>
         {item.title}
         <small>{item.kind.replace(' · ', ', ').replace('Interactive lesson', 'Interactive')}</small>
+        {item.optional && <small>Optional</small>}
         {item.done && <VisuallyHidden>Done</VisuallyHidden>}
         {waits && <small>Locked. {waits}</small>}
       </span>
@@ -61,7 +62,9 @@ function Module({ module, next, closed }: ModuleProps): JSX.Element {
   const id = useId();
   const [open, setOpen] = useState(false);
   const { title, items, opensAfter } = module;
-  const done = items.filter((item) => item.done).length;
+  const required = items.filter((item) => !item.optional);
+  const done = required.filter((item) => item.done).length;
+  const count = required.length ? `${done} of ${required.length}` : 'Optional';
   return (
     <section className={styles.module}>
       <h3>
@@ -72,7 +75,7 @@ function Module({ module, next, closed }: ModuleProps): JSX.Element {
           onClick={() => setOpen(!open)}
         >
           <span>{title}</span>
-          <small>{opensAfter ? `Opens after ${opensAfter}` : `${done} of ${items.length}`}</small>
+          <small>{opensAfter ? `Opens after ${opensAfter}` : count}</small>
           <ChevronDownIcon size={18} />
         </button>
       </h3>

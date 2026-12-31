@@ -1,0 +1,42 @@
+# Lesson counts and course completion
+
+Only required lessons count toward progress. Optional attempts still record completion, time and activity. File names below omit extensions.
+
+## Database
+
+Under `packages/db/src/courses`
+
+- `items/total` calculates progress and records first completion. `modules/{save,publish,lessons,packages}` call `settleCourse` after edits, including deletions. Existing completions keep their date.
+- `items/launch`, `launch`, `launch-result`, `attempt-state`, `progress`, `content-result`, `scorm/session` and `../lti/{scores,tool-results}` handle attempts. `completion-mark` and `mark-read` handle manual marks.
+- `items/outline` and `my-course` count required lessons. `items/in-order` skips optional steps. `scorm/order` enforces package prerequisites.
+- `modules/{refusals,values}` check saves and publication. `modules/read`, `deleted-list` and `file/{read,write}` supply admin and course file counts.
+- `lists`, `active-course`, `my-summary`, `counted-as`, `due`, `due-courses`, `progress-counts`, `learner-status`, `enrolment-page`, `enrolments`, `learner-rows`, `learners-file`, `learners-of-all` and `survey/mine` use course status. `lesson-report`, `lesson-history` and `scores` retain individual results.
+
+Other readers under `packages/db/src`
+
+- `overview/{daily,learning,units}`, `people/summary`, `learning-paths/{mine,standing,report}`, `enrolment-rules/{after-course,dry-run}` and `person-data/learning-tables`.
+- `course-emails/letter` and `due-reminders/{letter,look,weekly,manager-letter}`.
+
+In `packages/db/migrations`, 0074 uses `course_emails_added` and `course_emails_restored` on enrollment insert and restore. In 0082, `enrolment_rule_matches` and `enrolment_rules_enrol` use stored completion. No SQL trigger counts lessons or issues certificates.
+
+## API and exports
+
+Under `apps/api/src`
+
+- `routes/{course-answers,course-shapes,course-for-assistants,course-preview,my-outline,learning}` and `course-file/{describe,check-course,import,new-course}`.
+- `routes/{progress-report,progress-summary,progress-tools,lesson-report,lesson-history,my-paths,path-shapes,path-reports}`, `progress/{learners-page,learners-csv,learners-file}` and `person-data/sections`.
+- The learner views `AfterItem` and `CourseView` check completion before showing a certificate. `certificates/pdf` checks the award date and withdrawal status.
+
+## Screens
+
+Under `apps/web/app/(learner)`
+
+- `_course/{outline-model,Curriculum,CurriculumRow,ItemView,AfterItem,CourseView,use-course,use-item}`, `_courses/{course-row,path-groups}`, `_home/{active-course,course-cards,home-modules}`, `_learning/{model,from-outline}` and `_preview/progress`.
+- `_themes/atlas/{BoardCard,Course,CourseCard,LessonBar,Modules}`, `_themes/paper/{CourseAbout,Curriculum,course-status}` and `_themes/studio/{Course,CourseRow,course-status}`.
+
+Under `apps/web/app/admin/(shell)`
+
+- `courses/_outline/{Curriculum,DetailsCard,course-modules}`, `courses/_course/{model,CoursePanel,SavedOutline,LiveScreen}`, `courses/_deleted/DeletedRows`, `courses/_file/Made` and `courses/_learners/{LearnerDialog,LessonHistory,model}`.
+- `analytics/export/rows`, `analytics/[id]/export/export-learners` and `analytics/learners/export/export-all-learners`.
+
+The browser fixtures use `e2e/mock-api/{admin-modules,course-preview,learning,lesson-order,my-summary,outline,learner-routes}`. Storage limits, search, upload sizes and row positions still include every lesson.

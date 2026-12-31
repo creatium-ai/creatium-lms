@@ -23,6 +23,7 @@ const { attempts, courseItems, courseModules, courses, scormPackages, scormAttem
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
+  optional?: boolean;
   id: string;
   title: string;
   description: string | null;
@@ -62,6 +63,7 @@ type AttemptRecord = typeof attempts.$inferSelect;
 
 const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   id: item.id,
+  ...(item.optional && { optional: true }),
   title: item.title,
   description: item.description,
   kind: item.kind,
@@ -166,7 +168,7 @@ export async function findMyOutline(
     ? await modulesOf(db, { courseId: course.course.id, enrolmentId })
     : asOneItem(course);
   // Counted from the items shown, so the two agree when the course changes between the reads.
-  const items = modules.flatMap((module) => module.items);
+  const items = modules.flatMap((module) => module.items).filter((item) => !item.optional);
   const completed = items.filter(({ state }) => state === 'completed').length;
   const itemCounts = { total: items.length, completed };
   return { status: 'found', outline: { course, itemCounts, modules } };

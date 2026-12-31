@@ -36,13 +36,14 @@ function Bar({ lesson, outline, href, title }: LessonBarProps): JSX.Element {
   const label = kind === 'coach' ? 'Coach' : 'Roleplay';
   const items = outline ? itemsOf(outline) : [lesson];
   const place = useContext(Place);
-  const at = items.findIndex(({ id }) => id === lesson.id);
+  const required = items.filter((item) => !('optional' in item && item.optional));
+  const at = required.findIndex(({ id }) => id === lesson.id);
   // Someone can have finished a course before it had a lesson.
-  const count = kind === null ? null : `${at + 1} of ${items.length}`;
+  const count = at < 0 ? 'Optional' : `${at + 1} of ${required.length}`;
   return (
     <div className={styles.bar} data-single={items.length === 1} data-practice={practice}>
       <Back {...{ href, title }} />
-      <p>{practice ? label : count}</p>
+      <p>{kind !== null && (practice ? label : count)}</p>
       <div ref={practice && items.length === 1 ? null : place} />
     </div>
   );

@@ -49,6 +49,7 @@ function Lesson(props: LessonProps): JSX.Element {
       <span className={styles.name}>
         <LessonName {...props} />
         <small>{item.kind}</small>
+        {item.optional && <small data-optional>Optional</small>}
         {item.opensAfter ? (
           <small className={styles.waits}>
             <VisuallyHidden>Locked. </VisuallyHidden>
@@ -67,7 +68,11 @@ function Lesson(props: LessonProps): JSX.Element {
 }
 
 /** How far a module is, or what comes before it. */
-function standingOf({ items, opensAfter }: CourseModule): string {
+function standingOf({ items: all, opensAfter }: CourseModule): string {
+  const items = all.filter((item) => !item.optional);
+  if (!items.length) {
+    return 'Optional';
+  }
   const done = items.filter((item) => item.done).length;
   if (done === items.length) {
     return 'Done';
@@ -91,7 +96,7 @@ interface ModuleProps {
 function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(alone);
-  const isDone = module.items.every((item) => item.done);
+  const isDone = standingOf(module) === 'Done';
   return (
     <section className={styles.module}>
       <h3>

@@ -28,6 +28,17 @@ const iconIn = (row: HTMLElement) => row.querySelector('[data-icon="newTab"]');
 
 afterEach(cleanup);
 
+it('marks an optional lesson while counting only the required lesson', () => {
+  const data = theModules();
+  data.modules[0]!.items[1]!.optional = true;
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  const basics = screen.getByRole('button', { name: /The basics/ });
+  expect(basics.textContent).toContain('1 lesson');
+  fireEvent.click(basics);
+  expect(screen.getByText(/Optional/)).toBeTruthy();
+});
+
 describe('one item of the curriculum', () => {
   it.each([
     ['web page', aCourse(), 'learn.example.org/price', 'https://learn.example.org/price'],

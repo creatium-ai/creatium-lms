@@ -43,7 +43,10 @@ const toOutline = ({ course, modules }: PreviewOutline): MyOutline => ({
   completedAt: null,
   dueAt: null,
   available: true,
-  itemCounts: { total: modules.flatMap(({ items }) => items).length, completed: 0 },
+  itemCounts: {
+    total: modules.flatMap(({ items }) => items).filter((item) => !item.optional).length,
+    completed: 0,
+  },
   attempt: null,
   modules: modules.map((module) => ({
     ...module,

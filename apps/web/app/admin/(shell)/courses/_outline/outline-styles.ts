@@ -108,12 +108,12 @@ export const Items = styled('ul')(({ theme }) => ({
 
 export const Item = styled('li')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   alignItems: 'center',
   gap: 14,
   padding: '12px 0',
   color: theme.maker.text.secondary,
-  [WIDE]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
+  [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) auto' },
 }));
 
 /** The sign for what a lesson is. Only a course has a picture. */
@@ -154,6 +154,10 @@ export const Soft = styled('span')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
-/** What kind of item it is: first in the line under the name, or in a column where that has room. */
+export const Description = styled(Soft)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
+/** Show the lesson type inline or in its own column when there is room. */
 export const TypeInLine = styled('span')({ [WIDE]: { display: 'none' } });
 export const TypeColumn = styled(Soft)({ display: 'none', [WIDE]: { display: 'block' } });

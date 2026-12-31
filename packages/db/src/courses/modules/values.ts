@@ -107,6 +107,7 @@ export function closedItem(
 
 /** What an author sets on an item. */
 export interface ItemValues extends Selection {
+  optional?: boolean;
   kind: CourseItemKindName;
   title: string;
   description: string | null;
@@ -162,14 +163,14 @@ export interface IncomingModule {
 }
 
 interface Holding {
-  items: readonly { kind: CourseKindName; durationSeconds: number | null }[];
+  items: readonly { optional?: boolean; kind: CourseKindName; durationSeconds: number | null }[];
 }
 
 /** Whether learners could be given these modules: something to open, and every video's length. */
 export function canBePublished(modules: readonly Holding[]): boolean {
   const items = modules.flatMap((module) => module.items);
   return (
-    items.length > 0 &&
+    items.some((item) => !item.optional) &&
     items.every((item) => item.kind !== 'video' || item.durationSeconds !== null)
   );
 }

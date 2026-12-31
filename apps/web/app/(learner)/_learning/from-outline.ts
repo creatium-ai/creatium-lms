@@ -34,6 +34,7 @@ const toItem = (
 ): CourseItem => ({
   id: item.id,
   title: item.title,
+  ...(item.optional && { optional: true }),
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',

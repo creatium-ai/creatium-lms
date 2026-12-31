@@ -140,6 +140,17 @@ describe('the outline of a course in the preview', () => {
     });
   });
 
+  it('shows the same optional lesson and required count in preview and the learner outline', async () => {
+    const { courseId } = await draftOf([LINK, { ...LINK, optional: true }], { published: true });
+    await enrol(author, courseId);
+    const mine = await author.call('get', '/me/courses/' + courseId + '/outline');
+    for (const response of [await outline(courseId), mine]) {
+      const read = MyOutline.parse(response.body);
+      expect(read.itemCounts).toEqual({ total: 1, completed: 0 });
+      expect(read.modules[0].items[1].optional).toBe(true);
+    }
+  });
+
   it('says which package Creatium made, to the author and not to a learner', async () => {
     const packed = await KINDS.scorm.item();
     const { courseId, items } = await draftOf([packed, packed, packed], { published: true });

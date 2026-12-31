@@ -37,6 +37,7 @@ export type ItemParams = z.infer<typeof ItemParams>;
 
 /** One thing to do in a module. Its id stays the same for as long as it is kept, wherever it moves. */
 export const CourseItem = z.object({
+  optional: z.boolean().optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -81,6 +82,7 @@ export type CourseModules = z.infer<typeof CourseModules>;
  */
 export const SavedItem = z
   .strictObject({
+    optional: z.boolean().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
