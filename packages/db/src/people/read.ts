@@ -25,20 +25,49 @@ export function toRecord(row: PersonRow, roles: RoleHeld[]): PersonRecord {
   };
 }
 
+interface HeldGrant {
+  userId: string;
+  role: string;
+  source: string;
+  assignmentId: string | null;
+}
+
+function groupRoles(
+  rows: HeldGrant[],
+  hideManualGrantFor: readonly string[],
+): Map<string, RoleHeld[]> {
+  const held = new Map<string, RoleHeld[]>();
+  for (const { userId, role, source, assignmentId } of rows) {
+    const roles = held.get(userId) ?? [];
+    const last = roles.at(-1);
+    const current = last?.role === role ? last : { role, sources: [] };
+    current.sources.push(source);
+    if (assignmentId !== null && source === 'manual' && !hideManualGrantFor.includes(role)) {
+      current.manualGrant = assignmentId;
+    }
+    if (current !== last) {
+      roles.push(current);
+    }
+    held.set(userId, roles);
+  }
+  return held;
+}
+
 export async function rolesOf(
   db: Database,
   organisationId: string,
   ids: string[],
+  hideManualGrantFor?: readonly string[],
 ): Promise<Map<string, RoleHeld[]>> {
-  const held = new Map<string, RoleHeld[]>();
   if (ids.length === 0) {
-    return held;
+    return new Map();
   }
   const rows = await db
     .select({
       userId: roleAssignments.userId,
       role: roleAssignments.role,
       source: roleAssignments.source,
+      assignmentId: hideManualGrantFor ? roleAssignments.id : sql<null>`null`,
     })
     .from(roleAssignments)
     .where(
@@ -49,17 +78,7 @@ export async function rolesOf(
       ),
     )
     .orderBy(asc(roleAssignments.role), asc(roleAssignments.source));
-  for (const { userId, role, source } of rows) {
-    const roles = held.get(userId) ?? [];
-    const last = roles.at(-1);
-    if (last?.role === role) {
-      last.sources.push(source);
-    } else {
-      roles.push({ role, sources: [source] });
-    }
-    held.set(userId, roles);
-  }
-  return held;
+  return groupRoles(rows, hideManualGrantFor ?? []);
 }
 
 // Everyone, or only people placed in a unit the scope covers. A person in no unit is in nobody's.
@@ -81,6 +100,7 @@ export async function findPerson(
   db: Database,
   scope: UnitScope,
   id: string,
+  hideManualGrantFor?: readonly string[],
 ): Promise<PersonRecord | undefined> {
   const [row] = await db
     .select()
@@ -95,7 +115,7 @@ export async function findPerson(
   if (!row) {
     return undefined;
   }
-  const roles = await rolesOf(db, scope.organisationId, [id]);
+  const roles = await rolesOf(db, scope.organisationId, [id], hideManualGrantFor);
   return toRecord(row, roles.get(id) ?? []);
 }
 

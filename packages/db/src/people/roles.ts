@@ -77,7 +77,28 @@ export async function roleLossRefusal(
   return undefined;
 }
 
-function removeStep(role: string): Step {
+async function deleteManualRole(
+  tx: Transaction,
+  userId: string,
+  role: string,
+  grant?: string,
+): Promise<boolean> {
+  const [removed] = await tx
+    .delete(roleAssignments)
+    .where(
+      and(
+        eq(roleAssignments.userId, userId),
+        eq(roleAssignments.role, role),
+        eq(roleAssignments.source, BY_HAND),
+        isNull(roleAssignments.orgUnitId),
+        grant === undefined ? undefined : eq(roleAssignments.id, grant),
+      ),
+    )
+    .returning({ id: roleAssignments.id });
+  return removed !== undefined;
+}
+
+function removeStep(role: string, grant?: string): Step {
   return async (scene, person) => {
     if (!scene.policy.mayAssign(roleNames(scene.me), role)) {
       return 'role_above_actor';
@@ -94,16 +115,10 @@ function removeStep(role: string): Step {
     if (refusal) {
       return refusal;
     }
-    await scene.tx
-      .delete(roleAssignments)
-      .where(
-        and(
-          eq(roleAssignments.userId, target.row.id),
-          eq(roleAssignments.role, role),
-          eq(roleAssignments.source, BY_HAND),
-          isNull(roleAssignments.orgUnitId),
-        ),
-      );
+    const removed = await deleteManualRole(scene.tx, target.row.id, role, grant);
+    if (!removed && grant !== undefined) {
+      return 'role_changed';
+    }
     return { action: 'role.removed', targetId: target.row.id, details: { role } };
   };
 }
@@ -113,7 +128,8 @@ export function removeRole(
   actor: PeopleActor,
   policy: PeoplePolicy,
   id: string,
-  role: string,
+  asked: string | { role: string; grant: string },
 ): Promise<Outcome> {
-  return changePerson(db, actor, policy, id, removeStep(role));
+  const { role, grant } = typeof asked === 'string' ? { role: asked, grant: undefined } : asked;
+  return changePerson(db, actor, policy, id, removeStep(role, grant));
 }

@@ -18,6 +18,7 @@ import {
 } from '../../../../_api/people';
 import { PEOPLE_PATH } from '../_list/list-state';
 import { isEmailMoved, plainReason, type Refusal } from './email-moved';
+import { removePersonRole, roleNeedsReview } from './role-removal';
 import type { EditKey, Field } from './fields';
 import { whyOwnRefused, type OwnRefusal } from './own-refusals';
 import {
@@ -74,8 +75,10 @@ function send(id: string, action: PersonAction): Promise<ApiResult<Person | Pers
       return setPersonActive(id, false);
     case 'reactivate':
       return setPersonActive(id, true);
-    default:
-      return setPersonRole(id, action.role, action.kind === 'give_role');
+    case 'give_role':
+      return setPersonRole(id, action.role, true);
+    case 'remove_role':
+      return removePersonRole(id, action);
   }
 }
 
@@ -84,13 +87,14 @@ const ownRefusalOf = (action: PersonAction, why: Refusal): OwnRefusal | null =>
     ? whyOwnRefused(action.changes, why.paths ?? [])
     : null;
 
-async function refusal(id: string, action: PersonAction, why: Refusal): Promise<ChangeResult> {
-  const [me, fresh] = await Promise.all([loadMe(), fetchPerson(id)]);
-  if (NO_SESSION.has(me.kind)) {
-    return SIGNED_OUT;
-  }
-  if (!fresh.ok && fresh.kind === 'not_found') {
-    return { kind: 'gone' };
+function refusalWithCurrent(
+  action: PersonAction,
+  why: Refusal,
+  me: Awaited<ReturnType<typeof loadMe>>,
+  fresh: Awaited<ReturnType<typeof fetchPerson>>,
+): ChangeResult {
+  if (roleNeedsReview(why)) {
+    return { kind: 'refused', reason: 'role_changed', person: fresh.ok ? fresh.data : null };
   }
   const own = ownRefusalOf(action, why);
   if (!fresh.ok) {
@@ -106,6 +110,18 @@ async function refusal(id: string, action: PersonAction, why: Refusal): Promise<
   }
   const reason = me.kind === 'ok' ? whyForbidden(action, me.me, person) : 'not_allowed';
   return { kind: 'refused', reason, person };
+}
+
+async function refusal(id: string, action: PersonAction, why: Refusal): Promise<ChangeResult> {
+  const current = roleNeedsReview(why) ? fetchPerson(id, undefined, true) : fetchPerson(id);
+  const [me, fresh] = await Promise.all([loadMe(), current]);
+  if (NO_SESSION.has(me.kind)) {
+    return SIGNED_OUT;
+  }
+  if (!fresh.ok && fresh.kind === 'not_found') {
+    return { kind: 'gone' };
+  }
+  return refusalWithCurrent(action, why, me, fresh);
 }
 
 /** What every answer but "done", "no" and "no such person" becomes, for a change or an add. */

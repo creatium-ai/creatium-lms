@@ -87,7 +87,7 @@ function useAnswers(
       onSuperseded(stopped);
     } else {
       refused.current = true;
-      live.fail(stopped);
+      live.fail({ ...stopped, refreshOnLeave: true });
     }
   });
   const took = useEffectEvent(live.took);
@@ -111,7 +111,7 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   const { total, denied } = useVideoReturn(live.read, session, latest, flag);
   useInViewOnTurn(video);
   // Once the last stretch is saved, My courses and the pages kept for Back are fetched anew.
-  // Not after a refusal: its message says the progress is kept, and a fresh page would replace it.
+  // A refusal clears the saved pages on leaving the course so its notice stays visible.
   const pagesAreStale = useEffectEvent(() =>
     refused.current ? undefined : refreshAfterChange(router),
   );

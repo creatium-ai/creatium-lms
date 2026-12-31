@@ -97,9 +97,17 @@ describe('the people API, for pages that show one admin role', () => {
     expect(calls(send)).toEqual(['DELETE it_admin']);
   });
 
+  it('keeps the reviewed individual grant when showing one Admin role', () => {
+    const manualGrant = '11111111-1111-4111-8111-111111111111';
+    const author = { ...held('author'), manualGrant };
+    const person = aPerson({ roles: [held('it_admin'), author] });
+    expect(withOneAdmin(person).roles).toEqual([held('admin'), author]);
+  });
+
   it('takes any other role away with one call', async () => {
     const send = answering(200);
-    await setPersonRole(PERSON.id, 'author', false, session(send));
-    expect(calls(send)).toEqual(['DELETE author']);
+    const grant = '11111111-1111-4111-8111-111111111111';
+    await setPersonRole(PERSON.id, 'author', false, session(send), grant);
+    expect(calls(send)).toEqual(['DELETE author?grant=' + grant]);
   });
 });

@@ -81,8 +81,10 @@ export type Refusal =
   | 'last_holder'
   | 'email_taken'
   | 'email_fixed';
-export type Outcome = { ok: true; person: Person } | { ok: false; refused: Refusal };
-const refused = (reason: Refusal): Outcome => ({ ok: false, refused: reason });
+export type Outcome<Extra extends string = never> =
+  { ok: true; person: Person } | { ok: false; refused: Refusal | Extra };
+const refused = <Reason extends string>(reason: Reason) =>
+  ({ ok: false, refused: reason }) as const;
 
 export interface Position {
   sortName: string;
@@ -172,14 +174,22 @@ export interface Scene {
   now: string;
 }
 
-type Step = (scene: Scene, me: Person, target: Person) => Refusal | undefined;
+type Step<Extra extends string> = (
+  scene: Scene,
+  me: Person,
+  target: Person,
+) => Refusal | Extra | undefined;
 
 const mayAct = (me: Person | undefined, permission: Permission): me is Person =>
   me !== undefined &&
   me.status !== 'deactivated' &&
   permissionsOf(roleNames(me)).includes(permission);
 
-export function change(scene: Scene, targetId: string, step: Step): Outcome {
+export function change<Extra extends string = never>(
+  scene: Scene,
+  targetId: string,
+  step: Step<NoInfer<Extra>>,
+): Outcome<Extra> {
   const me = scene.people.find((person) => person.id === scene.actorId);
   if (!mayAct(me, scene.permission)) {
     return refused('not_allowed');
@@ -341,8 +351,13 @@ function losingIt(scene: Scene, me: Person, target: Person, role: Role): Refusal
   return losesThemAll && isLastActiveAdmin(scene.people, target) ? 'last_holder' : undefined;
 }
 
-export function removeRole(scene: Scene, id: string, role: Role): Outcome {
-  return change(scene, id, (inner, me, target) => {
+export function removeRole(
+  scene: Scene,
+  id: string,
+  role: Role,
+  grant?: string,
+): Outcome<'role_changed'> {
+  return change<'role_changed'>(scene, id, (inner, me, target) => {
     if (!mayAssign(me, role)) {
       return 'role_above_actor';
     }
@@ -354,6 +369,10 @@ export function removeRole(scene: Scene, id: string, role: Role): Outcome {
     if (refusal) {
       return refusal;
     }
+    if (grant !== undefined && held.manualGrant !== grant) {
+      return 'role_changed';
+    }
+    delete held.manualGrant;
     held.sources = held.sources.filter((source) => source !== BY_HAND);
     target.roles = target.roles.filter((entry) => entry.sources.length > 0);
     return undefined;
