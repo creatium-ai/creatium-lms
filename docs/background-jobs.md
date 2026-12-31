@@ -14,6 +14,8 @@ The `notifications` job checks at startup and every 30 seconds. Each run deliver
 
 The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
 
+The `video-files` job uses the same healthy-run guard. One round claims up to 50 video rows and still checks for stray multipart uploads and expired playback grants. Other replicas skip their round while the current worker is healthy, so adding replicas does not increase the video row limit for that round.
+
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, resume it from the company move screen.
 
 To ask for one more round of a failed or stopped job, use its current name and run ID from the list:

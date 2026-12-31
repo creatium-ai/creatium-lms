@@ -37,7 +37,7 @@ export const retryEligible = sql`(${jobs.outcome} = 'failed' or (${stopped}))`;
 const requested = eq(jobs.retryRunId, jobs.runId);
 const noRetryRunning = sql`(${jobs.retryRunId} is null or ${requested}
   or ${jobs.outcome} <> 'running' or (${stopped}))`;
-const canStartPackageSweep = sql`(${jobs.outcome} <> 'running' or (${stopped}))`;
+const canStartFileSweep = sql`(${jobs.outcome} <> 'running' or (${stopped}))`;
 
 export const readJobs = (db: Database) =>
   db
@@ -75,7 +75,9 @@ export async function startJob(db: Database, name: JobName, retryOnly = false) {
         retryRunId: sql`case when ${requested} and ${retryEligible} then ${jobs.runId} end`,
       },
       setWhere:
-        name === 'package-files' ? and(noRetryRunning, canStartPackageSweep) : noRetryRunning,
+        name === 'package-files' || name === 'video-files'
+          ? and(noRetryRunning, canStartFileSweep)
+          : noRetryRunning,
     })
     .returning({ runId: jobs.runId });
   return record?.runId ?? null;

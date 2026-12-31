@@ -63,13 +63,12 @@ it.skipIf(!url)('a scheduled start and a retry poll launch only one pending retr
   );
 });
 
-it.skipIf(!url)(
-  'keeps a healthy package sweep and allows a stale sweep to be taken over',
-  async () => {
-    const name = 'package-files';
+it.skipIf(!url).each(['package-files', 'video-files'] as const)(
+  'keeps a healthy %s sweep and allows a stale sweep to be taken over',
+  async (name) => {
     const original = await startJob(pg.db, name);
     if (!original) {
-      throw new Error('Expected an original package sweep');
+      throw new Error('Expected an original sweep');
     }
     const age = () =>
       pg.db
