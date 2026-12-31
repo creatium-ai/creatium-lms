@@ -60,7 +60,27 @@ describe('catalog setting', () => {
     expect(api).toHaveBeenCalledOnce();
   });
 });
+/** Where the focus is at the moment the outcome is on the page, before anything later moves it. */
+const focusOnceSaved = () =>
+  new Promise<Element | null>((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole(statusRole)) {
+        observer.disconnect();
+        resolve(document.activeElement);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
 describe('focus after editing', () => {
+  it('has the focus on the switch as soon as the change is saved', async () => {
+    await show(false);
+    fireEvent.click(toggle());
+    saveButton().focus();
+    api.mockResolvedValueOnce({ ok: true, data: { enabled: true } });
+    const focused = focusOnceSaved();
+    save();
+    expect(await focused).toBe(toggle());
+  });
   it.each([cancel, 'Save changes'])('returns focus to the switch after %s', async (name) => {
     await show(false);
     fireEvent.click(toggle());
