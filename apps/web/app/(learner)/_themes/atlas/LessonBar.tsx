@@ -3,6 +3,7 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { ChevronLeftIcon } from '@open-lms/maker-ui';
 import { createContext, useContext, useState, type JSX, type ReactNode, type Ref } from 'react';
+import { ACTIVITY_LABEL } from '../../../_api/link-activity';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { LessonPartsProvider, type LessonBarProps } from '../../_course/look';
 import { itemsOf } from '../../_course/outline-model';
@@ -30,10 +31,14 @@ export function Back({
   );
 }
 
+function practiceLabel(kind: 'coach' | 'roleplay', optional: boolean): string {
+  const label = ACTIVITY_LABEL[kind];
+  return optional ? `${label} · Optional` : label;
+}
+
 function Bar({ lesson, outline, href, title }: LessonBarProps): JSX.Element {
   const kind = lesson.activity ?? lesson.kind;
   const practice = kind === 'coach' || kind === 'roleplay';
-  const label = kind === 'coach' ? 'Coach' : 'Roleplay';
   const items = outline ? itemsOf(outline) : [lesson];
   const place = useContext(Place);
   const required = items.filter((item) => !('optional' in item && item.optional));
@@ -43,7 +48,7 @@ function Bar({ lesson, outline, href, title }: LessonBarProps): JSX.Element {
   return (
     <div className={styles.bar} data-single={items.length === 1} data-practice={practice}>
       <Back {...{ href, title }} />
-      <p>{kind !== null && (practice ? label : count)}</p>
+      <p>{kind !== null && (practice ? practiceLabel(kind, at < 0) : count)}</p>
       <div ref={practice && items.length === 1 ? null : place} />
     </div>
   );

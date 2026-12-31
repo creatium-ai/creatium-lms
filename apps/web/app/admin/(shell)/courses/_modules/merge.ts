@@ -34,7 +34,7 @@ function itemAgain({ base, stored }: Sides, item: DraftItem): DraftItem {
   return {
     ...item,
     title: newerOf(item.title, was.title, theirs.title),
-    optional: newerOf(Boolean(item.optional), Boolean(was.optional), theirs.optional),
+    optional: newerOf(Boolean(item.optional), Boolean(was.optional), Boolean(theirs.optional)),
     description: newerOf(item.description, was.description, theirs.description),
     content: sameContent(item.content, was.content) ? theirs.content : item.content,
   };

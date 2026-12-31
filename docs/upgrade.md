@@ -166,6 +166,9 @@ lost, review the refreshed course before adding the package again. This change r
 older API does not know that people have values in them. It deletes a field together with what everybody has
 in it, and does not say so. A choice that somebody has stays, but the answer is an error.
 
+**Don't mark a lesson as optional until no older API is running.** An older API still counts it, so a
+course can stay unfinished for somebody who has done every required lesson.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.
