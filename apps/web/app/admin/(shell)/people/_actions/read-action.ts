@@ -1,4 +1,9 @@
-import { PersonChangesBody, RemovePersonRoleQuery, Role } from '@open-lms/contracts';
+import {
+  AdminGrantReview,
+  PersonChangesBody,
+  RemovePersonRoleQuery,
+  Role,
+} from '@open-lms/contracts';
 import { z } from 'zod';
 import type { PersonAction } from '../_person/rules';
 import type { ChangeResult } from './change';
@@ -19,6 +24,7 @@ export const Action = z.discriminatedUnion('kind', [
     role: Role,
     mode: z.enum(['current', 'reviewed']).default('current'),
     ...RemovePersonRoleQuery.shape,
+    adminGrantReview: AdminGrantReview.optional(),
   }),
 ]);
 

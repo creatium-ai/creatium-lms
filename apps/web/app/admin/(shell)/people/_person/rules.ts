@@ -34,7 +34,13 @@ export type PersonAction =
   | { kind: 'reactivate' }
   | { kind: 'give_role'; role: Role }
   /** The Roles directory removes the current role. A reviewed Person dialog needs its grant. */
-  | { kind: 'remove_role'; role: Role; mode: 'current' | 'reviewed'; grant?: string };
+  | {
+      kind: 'remove_role';
+      role: Role;
+      mode: 'current' | 'reviewed';
+      grant?: string;
+      adminGrantReview?: Person['adminGrantReview'];
+    };
 
 export type Reason =
   | 'permission_lost'
@@ -42,6 +48,7 @@ export type Reason =
   | 'yourself'
   | 'role_above_you'
   | 'role_changed'
+  | 'admin_review_needed'
   | 'own_admin_role'
   | 'not_allowed'
   | 'last_it_admin'
