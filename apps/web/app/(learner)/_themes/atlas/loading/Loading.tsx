@@ -1,6 +1,9 @@
 'use client';
 
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { ComponentType, JSX } from 'react';
+import { PHONE } from '../CourseSearch';
+import { AccountLoading, ProgressLoading } from './PersonalLoading';
 import { isKnownEmpty } from '../../known-empty';
 import { Loading as PaperLoading } from '../../paper/loading/Loading';
 import { LoadingPage } from '../../paper/parts';
@@ -19,6 +22,13 @@ const OWN: Readonly<Partial<Record<LoadingScreen, ComponentType>>> = {
 /** Home and Courses share the welcome, including its loading layout. */
 export function Loading(props: LoadingProps): JSX.Element {
   const empty = isKnownEmpty(props.screen);
+  const phone = useMediaQuery(PHONE);
+  if (phone && props.screen === 'settings') {
+    return <AccountLoading empty={empty} />;
+  }
+  if (phone && props.screen === 'analytics') {
+    return <ProgressLoading />;
+  }
   if (empty && (props.screen === 'home' || props.screen === 'courses')) {
     return (
       <LoadingPage>

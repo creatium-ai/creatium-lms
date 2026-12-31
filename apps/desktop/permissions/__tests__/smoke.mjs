@@ -136,7 +136,7 @@ try {
   await expect(settings.getByText('Camera (Blocked)')).toHaveCount(2);
   await expect(lesson.getByText('Camera (Blocked)')).toBeVisible();
   if (process.platform === 'win32') {
-    await expect(settings.getByText('Open when the computer starts')).toBeHidden();
+    await expect(settings.getByText('Open when the computer starts', { exact: true })).toBeHidden();
     assert.equal(
       await within(
         'startup settings',

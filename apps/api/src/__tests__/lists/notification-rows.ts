@@ -5,6 +5,15 @@ import { type ListedCompany } from './company.js';
 /** Sent to everyone, and the learner opened every second one. */
 export async function seedNotifications(db: ListedCompany['world']['db'], company: ListedCompany) {
   const { organisationId, learner } = company;
+  // The directory fixture invites half its people. Keep two full pages active here.
+  await db.insert(s.users).values(
+    each((i) => ({
+      organisationId,
+      email: `picker${i}@example.test`,
+      status: 'active' as const,
+      displayName: 'Picker ' + i,
+    })),
+  );
   const rows = each((i) => ({
     id: idOf(i),
     organisationId,

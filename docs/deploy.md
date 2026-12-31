@@ -1431,7 +1431,10 @@ set up the Apple Push Notification service (APNs) key in Firebase too.
 Set `PUSH_FCM_KEY` on the API to the full service account JSON, including `client_email`,
 `private_key` and `project_id`. Keep it in a secret store. Preserve the escaped newlines in
 the private key. In a `.env` file, write the JSON on one line between single quotes. Restart the API after changing it. A malformed key stops startup.
-Leave the setting unset to disable sending and both `/me/devices` routes.
+Leave the setting unset to disable sending and all `/me/devices` routes.
+
+From the signed-in page, ask for permission only if `GET /learner-api/me/devices` succeeds
+(404 means alerts are off). Use PUT there to register the phone and DELETE to remove it.
 
 For each install, generate 32 random bytes with a secure random number generator. Encode
 them as 43 base64url characters without padding. Store this key securely on the phone.
@@ -1703,7 +1706,11 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
-With email set up, an admin can also [email learners about new courses](course-emails.md),
+Once email is set up, the LMS automatically sends [sign-in notices](mail-queue.md#sign-in-changes).
+These emails have no links. With mail settings saved in the LMS, the API can send them even
+without `LMS_WEB_URL`.
+
+An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
 [email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
 
@@ -1956,6 +1963,7 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Has set up a one-time code, and the install requires it  | Enters a code first. The reset never removes or replaces it |
 | Is an admin without one, and the install requires it     | [Refused](#admins-without-a-one-time-code)                  |
 | Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
+| Signs in with an emailed code and made no password       | Refused. They sign in with a code                           |
 | Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
 

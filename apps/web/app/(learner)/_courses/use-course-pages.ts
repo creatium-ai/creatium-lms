@@ -18,8 +18,8 @@ export interface CoursePages {
   focusAfterEmptyLast: boolean;
 }
 
-// The sign-in ended, or the cursor went stale: the server draws the page again from the start.
-const START_AGAIN = new Set(['unauthenticated', 'validation_failed']);
+// The account or cursor is no longer valid for this list, so the server draws the page again.
+const START_AGAIN = new Set(['unauthenticated', 'deactivated', 'validation_failed']);
 
 const start = (source: MyCourseList): CoursePages => ({
   source,

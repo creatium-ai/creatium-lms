@@ -131,6 +131,16 @@ describe('choosing a file', () => {
     ).toBeTruthy();
   });
 
+  it('says which column could fill two fields, and what to do', async () => {
+    const refused = { ...refusal('validation_failed', ['file.columns']), column: 5 };
+    vi.mocked(sendCheck).mockResolvedValue(refused);
+    choose(show());
+    expect(
+      await screen.findByText(/^Column 5 could fill more than one .* Rename one of those fields/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/has to be email/)).toBeNull();
+  });
+
   it('checks the same file again after a lost connection, without choosing it', async () => {
     vi.mocked(sendCheck).mockResolvedValueOnce(refusal('unreachable'));
     choose(show());
@@ -187,6 +197,20 @@ describe('what the check found', () => {
     await checked(aCheck({ encoding: 'windows-1252', ignoredColumns: ['phone', 'city'] }));
     expect(screen.getByText('These columns are not used: phone, city.')).toBeTruthy();
     expect(screen.getByText(C.GUESSED_LETTERS)).toBeTruthy();
+  });
+
+  it('names the own fields that have a column, apart from the columns that are not used', async () => {
+    await checked({ ...aCheck({ ignoredColumns: ['phone'] }), ownColumns: ['Site', 'Hours'] });
+    expect(screen.getByText('These columns fill your own fields: Site, Hours.')).toBeTruthy();
+    expect(screen.getByText('This column is not used: phone.')).toBeTruthy();
+  });
+
+  it('says it of one own field, and nothing of own fields for a file without any', async () => {
+    await checked({ ...aCheck(), ownColumns: ['Site'] });
+    expect(screen.getByText('This column fills one of your own fields: Site.')).toBeTruthy();
+    cleanup();
+    await checked(aCheck());
+    expect(screen.queryByText(/own field/)).toBeNull();
   });
 
   it('offers no import when nobody is new', async () => {

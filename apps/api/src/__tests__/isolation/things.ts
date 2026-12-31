@@ -22,6 +22,7 @@ type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  noticeGroup: string;
   notification: string;
   scheduled: string;
   iconVersion: string;
@@ -47,6 +48,7 @@ export interface Things {
   rule: string;
   path: string;
   assignment: string;
+  certificate: string;
   libraryItem: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
@@ -112,6 +114,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
@@ -142,6 +145,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
+    certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
@@ -157,6 +161,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.courseCatalogSettings)
+    .set({ enabled: true })
+    .where(eq(schema.courseCatalogSettings.courseId, things.course));
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })

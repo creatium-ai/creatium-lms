@@ -61,7 +61,7 @@ describe.skipIf(!url).each(runners)(
         ]);
         expect(await readyIndex(test.pool)).toBe(true);
         await run(db);
-        expect(await historySize(test.pool, history)).toBe(previous + 1);
+        expect(await historySize(test.pool, history)).toBe(previous + stepsAfter(PREVIOUS));
       } finally {
         await test.close();
       }
@@ -151,12 +151,20 @@ describe.skipIf(!url)('online index recovery', () => {
 
 type Pool = Awaited<ReturnType<typeof openRealPostgres>>['pool'];
 
-function addFollowupMigration(): { folder: string; marked: { tag: string; when: number } } {
-  const current = JSON.parse(
-    readFileSync(join(migrationsFolder, 'meta/_journal.json'), 'utf8'),
-  ) as {
+function readJournal() {
+  return JSON.parse(readFileSync(join(migrationsFolder, 'meta/_journal.json'), 'utf8')) as {
     entries: { idx: number; when: number; tag: string }[];
   };
+}
+
+/** The online index, and every migration that came later. */
+function stepsAfter(tag: string): number {
+  const { entries } = readJournal();
+  return entries.length - 1 - entries.findIndex((entry) => entry.tag === tag);
+}
+
+function addFollowupMigration(): { folder: string; marked: { tag: string; when: number } } {
+  const current = readJournal();
   const previous = current.entries.at(-1);
   const marked = current.entries.find(({ tag }) => tag.endsWith('_removed_lessons'));
   if (!previous || !marked) {

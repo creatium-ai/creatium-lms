@@ -78,10 +78,10 @@ function checksOf({ ownFields }: State, personId: string, seen: readonly Given[]
 }
 
 function store(state: State, personId: string, given: readonly Given[]): void {
-  const { fields = [], values = {} } = state.ownFields ?? {};
+  const { values = {}, ...own } = state.ownFields ?? { fields: [] };
   const kept = (values[personId] ?? []).filter(({ id }) => !given.some((one) => one.id === id));
   const filled = given.filter((one): one is OwnValue => one.value !== null);
-  state.ownFields = { fields, values: { ...values, [personId]: [...kept, ...filled] } };
+  state.ownFields = { ...own, values: { ...values, [personId]: [...kept, ...filled] } };
 }
 
 /** Saves the values of a request, or says why not. Null: there is nothing to refuse. */

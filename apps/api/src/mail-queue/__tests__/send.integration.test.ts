@@ -263,6 +263,7 @@ describe('looking at the queue', () => {
     const broken = vi
       .spyOn(t.db, 'execute')
       .mockImplementationOnce(execute) // Inspect restored mail.
+      .mockImplementationOnce(execute) // Take off marks of a missing web address.
       .mockImplementationOnce(execute) // Hold back currently unsendable mail.
       .mockImplementationOnce(execute) // Establish expiration times.
       .mockImplementationOnce(execute) // Finish stopped deliveries.

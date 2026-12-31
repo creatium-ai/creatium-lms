@@ -28,12 +28,26 @@ const FORBIDDEN = 403;
 const TOO_LARGE = 413;
 const TOO_MANY_REQUESTS = 429;
 
+interface Wanted {
+  href: string;
+  name: () => string;
+  /** With it, any other kind of answer is no file. */
+  type?: string;
+}
+
+const isKind = (answer: Response, type?: string): boolean =>
+  type === undefined ||
+  (!answer.redirected && answer.headers.get('content-type')?.split(';')[0] === type);
+
 /** The status of an answer that is no file; 0 when there was none. */
-async function download(href: string, name: () => string): Promise<number | null> {
+async function download({ href, name, type }: Wanted): Promise<number | null> {
   try {
     const answer = await fetch(href);
     if (!answer.ok) {
       return answer.status;
+    }
+    if (!isKind(answer, type)) {
+      return 0;
     }
     saveFile(await answer.blob(), name());
     return null;
@@ -67,7 +81,10 @@ function messageOf(status: number | null): string {
 }
 
 /** One person's data as a file. Fetched, not linked to, so a refusal can be said on the page. */
-export function useDataDownload(href: string): Download {
+export function useDataDownload(
+  href: string,
+  { name = () => datedName('personal-data', 'zip'), type }: Partial<Omit<Wanted, 'href'>> = {},
+): Download {
   const router = useRouter();
   const running = useRef(false);
   const [state, setState] = useState({ busy: false, failed: false, message: '' });
@@ -78,7 +95,7 @@ export function useDataDownload(href: string): Download {
     }
     running.current = true;
     setState({ busy: true, failed: false, message: 'Preparing…' });
-    const status = await download(href, () => datedName('personal-data', 'zip'));
+    const status = await download({ href, name, type });
     running.current = false;
     setState({ busy: false, failed: status !== null, message: messageOf(status) });
     if (status === SIGNED_OUT) {

@@ -9,12 +9,13 @@ import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
+import { FramedCertificate, Survey } from './AfterCourse';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
-import { Under, useLessonFrame } from './look';
+import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isSingle,
@@ -113,6 +114,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       <AddedLater outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       {noteOn ? <Under>{noteOn(place)}</Under> : null}
+      {Frame ? <FramedCertificate outline={outline} /> : null}
       <LessonStage live={live} place={place} paths={paths} />
     </>
   );
@@ -129,6 +131,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
+      after={<Survey outline={outline} place={place} />}
     >
       {player}
     </Frame>
@@ -136,6 +139,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
 }
 
 function OpenItem(props: OpenItemProps): JSX.Element {
+  const parts = useLessonParts();
   const { live, place, about } = props;
   const outline = live.now;
   const { item } = place;
@@ -146,15 +150,16 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const isRead = item.kind === 'page' || item.hasPage === true || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
-    <Column>
-      <BackLink {...back} />
+    <Column className={parts.column}>
+      <BackLink {...back} lesson={item} outline={outline} />
       {isRead ? title : null}
       <Opened {...props} />
-      <TitleRow>
+      <TitleRow className={parts.titleRow}>
         {isRead ? <span /> : title}
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
+      <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>

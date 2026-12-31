@@ -173,6 +173,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'skill.created': ['skill', {}],
   'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
+  'notification_group.saved': ['notification_group', { name: 'West' }],
+  'notification_group.renamed': ['notification_group', { name: 'North' }],
+  'notification_group.deleted': ['notification_group', { name: 'North' }],
+  'notification.reminded': ['notification', { title: 'News' }],
   'notification.created': ['notification', { title: 'Welcome' }],
   'notification.deleted': ['notification', { title: 'Welcome' }],
   'job_role.created': ['job_role', {}],
@@ -207,6 +211,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
   'creatium.course_asked': ['organisation', {}],
+  'background_job.retry_requested': ['organisation', { job: 'mail' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',

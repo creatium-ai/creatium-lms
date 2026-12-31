@@ -102,6 +102,33 @@ The install administrator registers each client once. Every learner grants acces
 6. An admin opens **Settings → Connections → Claude and ChatGPT** in the LMS. **Assistants**, **ChatGPT** and
    **Claude** start on. Switch off what the organisation does not allow.
 
+## Change the connector address
+
+Keep the public HTTPS MCP URL stable when changing the load balancer or API behind it. The
+configured `MCP_RESOURCE_URL` is both the address entered in the connector and the token
+audience. The API uses this configured value even when a request arrives through a proxy.
+
+If the public address must change:
+
+1. Route `/mcp` and `/.well-known/oauth-protected-resource/mcp` on the new host to the API.
+   Preserve the request path and the `Authorization` and `WWW-Authenticate` headers.
+2. Update `MCP_RESOURCE_URL` on the API and the `mcp:read` audience mapper in Keycloak to the same
+   full HTTPS URL ending in `/mcp`. The registration script reports differences in existing
+   settings for an administrator to review. The provider's callback is a separate URL where
+   Keycloak returns the learner after consent. If the provider displays a different callback
+   for the updated connection, register that exact value in Keycloak.
+3. Check that `GET /me/mcp-connection` shows the new URL to a signed-in learner. On the new
+   host, send an unauthenticated `POST /mcp` and confirm the expected `401` and
+   `WWW-Authenticate` discovery link. Fetch that link and compare its `resource` and
+   `authorization_servers` with the new MCP URL and configured issuer.
+4. Update the address in the provider's workspace connection and have learners authorise it
+   again. A token issued for the old audience will be refused. With a fresh grant, verify
+   tool discovery and compare a test learner's course progress with Open LMS.
+
+A `401` on an authenticated request means the API refused the sign-in before running the tool.
+The status alone cannot tell you whether the audience, token expiry or another sign-in check
+caused the refusal.
+
 ## Tools
 
 `apps/api/src/mcp/catalog.ts` is the list for people: each tool's group, a short label and whether it

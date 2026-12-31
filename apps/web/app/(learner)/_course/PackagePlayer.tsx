@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import { LessonMark } from './LessonMark';
-import { useLessonFrame } from './look';
+import { useLessonFrame, useLessonParts } from './look';
 import { MAYBE_LOST } from './midway';
 import {
   CONTINUE_HERE,
@@ -41,7 +41,7 @@ function CoverNoteText({ note, unsaved }: { note: CoverNote; unsaved: boolean })
 }
 
 interface CoverProps {
-  course: Playable;
+  live: LivePlayable;
   play: PackageCourse;
   begin: () => void;
 }
@@ -63,10 +63,16 @@ function Counts({ course }: { course: Playable }): JSX.Element | null {
   );
 }
 
-function PlainCover({ course, label, play, begin }: CoverProps & { label: string }): JSX.Element {
+function PlainCover({ live, label, play, begin }: CoverProps & { label: string }): JSX.Element {
+  const { course, picture } = live;
+  const { Picture, poster } = useLessonParts();
   return (
-    <CoverBox>
-      <LessonMark course={course} />
+    <CoverBox className={poster}>
+      {Picture ? (
+        <Picture picture={picture} title={course.course.title} />
+      ) : (
+        <LessonMark course={course} />
+      )}
       <Button size="lg" startIcon={<PlayIcon />} loading={play.state.starting} onClick={begin}>
         {label}
       </Button>
@@ -92,7 +98,7 @@ function Cover({ live, play, begin, inPage }: CoverHere): JSX.Element {
           <Counts course={course} />
         </>
       ) : (
-        <PlainCover course={course} label={label} play={play} begin={begin} />
+        <PlainCover live={live} label={label} play={play} begin={begin} />
       )}
       <div role="status">
         {problem === null ? null : <Notice tone="warning">{say(LAUNCH_PROBLEM[problem])}</Notice>}

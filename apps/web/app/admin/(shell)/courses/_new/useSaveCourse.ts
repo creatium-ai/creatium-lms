@@ -142,7 +142,7 @@ function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<ty
     isLive,
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
-        return { ok: true, courseId, saved: null };
+        return { ok: true, courseId, saved: null, revision: edit.revision };
       }
       const ended = await run('package');
       if (!ended.ok) {

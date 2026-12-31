@@ -21,6 +21,12 @@ export const ItemDescription = z
 
 const Revision = z.int().min(0);
 
+/** The module revision reviewed before appending a ZIP. Older clients may omit it. */
+export const AppendModulePackageQuery = z.object({
+  revision: z.string().regex(/^\d+$/).transform(Number).pipe(Revision).optional(),
+});
+export type AppendModulePackageQuery = z.infer<typeof AppendModulePackageQuery>;
+
 export const ModuleParams = CourseParams.extend({ moduleId: z.guid() });
 export type ModuleParams = z.infer<typeof ModuleParams>;
 

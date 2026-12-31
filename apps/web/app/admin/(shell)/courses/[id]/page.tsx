@@ -1,13 +1,16 @@
 import type { Course } from '../../../../_api/course-shape';
 import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
+import { loadCatalogCard } from '../_catalog/load';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
+import { loadCertificateCard } from '../_certificates/load';
 import { loadAssistants } from '../_course/assistants';
 import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadFeedback } from '../_feedback/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
@@ -46,6 +49,7 @@ function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
   const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
+    abilities.remove ? loadCatalogCard(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
@@ -64,22 +68,18 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
-/** What the page shows beside the course and its people, all read at the same time. */
-async function loadRest(
-  course: Course,
-  abilities: Abilities,
-  permissions: Parameters<typeof loadMayRead>[1],
-) {
-  const [content, removed, numbers, mayRead, address, tools, assistants] = await Promise.all([
-    loadModules(course),
-    loadRemoved(course),
-    loadNumbers(course, abilities),
-    loadMayRead(course, permissions),
-    openAddress(),
-    loadOtherTools(course),
-    loadAssistants(course),
-  ]);
-  return { content, removed, ...numbers, mayRead, address, tools, assistants };
+/** What the page shows besides the course itself and its lessons. */
+async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
+  const [[assigned, catalog, learners], address, tools, assistants, feedback, certificates] =
+    await Promise.all([
+      loadPeople(course.id, abilities, query),
+      openAddress(),
+      loadOtherTools(course),
+      loadAssistants(course),
+      loadFeedback(course.id),
+      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    ]);
+  return { assigned, catalog, learners, address, tools, assistants, feedback, certificates };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
@@ -91,9 +91,12 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], rest, coming] = await Promise.all([
-    loadPeople(course.id, abilities, query ?? {}),
-    loadRest(course, abilities, me.permissions),
+  const [parts, content, removed, numbers, mayRead, coming] = await Promise.all([
+    loadParts(course, abilities, query ?? {}, me.organisationId),
+    loadModules(course),
+    loadRemoved(course),
+    loadNumbers(course, abilities),
+    loadMayRead(course, me.permissions),
     isPictureComing(course),
   ]);
   return (
@@ -101,11 +104,13 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       <CourseScreen
         {...shared}
         // Deleted between the reads: the course itself was asked for first.
-        view={assigned?.kind === 'missing' ? assigned : view}
-        assigned={assigned}
-        learners={learners}
-        {...rest}
+        view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
+        {...parts}
+        content={content}
+        removed={removed}
+        {...numbers}
         atLearners={asksLearners(query ?? {})}
+        mayRead={mayRead}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
     </>

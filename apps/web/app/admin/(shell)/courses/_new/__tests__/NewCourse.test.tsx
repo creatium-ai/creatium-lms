@@ -102,6 +102,12 @@ const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`
 const fill = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+/** A dialog that closes after a save is gone a moment before the page behind it can be found. */
+const backOnThePage = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(title()).toBeTruthy();
+  });
 
 const go = { push: window.history.pushState, replace: window.history.replaceState };
 
@@ -279,7 +285,11 @@ describe('the three steps of a new course', () => {
         vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
       }
       const place = { kind: 'module', id: moduleId(101) };
-      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({ courseId: ID, place });
+      expect(vi.mocked(sendPackage).mock.calls[0]?.[0]).toMatchObject({
+        courseId: ID,
+        place,
+        revision: 1,
+      });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
       await press(NEW_COPY.toPreview);
@@ -297,7 +307,7 @@ describe('the three steps of a new course', () => {
     vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
     await toContent();
     await choosePackage();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await backOnThePage();
     await openDialog(/^SCORM or cmi5/);
     expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
   });
@@ -306,7 +316,7 @@ describe('the three steps of a new course', () => {
     vi.mocked(addCourseAction).mockResolvedValue({ kind: 'forbidden' });
     await toContent();
     await choosePackage();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await backOnThePage();
     expect((await screen.findByRole('alert')).textContent).toMatch(/no longer add courses/);
     expect(sendPackage).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
@@ -391,7 +401,7 @@ describe('a new course with nothing in it', () => {
     const again = within(await screen.findByRole('dialog', writer));
     expect(await again.findByText('Saved')).toBeTruthy();
     await press(WRITE_COPY.done);
-    await waitFor(() => expect(dialog()).toBeNull());
+    await backOnThePage();
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     const item = { title: 'Before the call', content: { kind: 'page', pageId: PAGE_ID } };

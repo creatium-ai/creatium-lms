@@ -18,7 +18,7 @@ export interface PackageStepProps {
 
 /** A zip to choose, which is sent at once, and then how far that is. */
 export function PackageStep({ upload, into, note, isFull }: PackageStepProps): JSX.Element {
-  const isAsking = upload.stage.kind === 'choosing';
+  const isAsking = upload.stage.kind === 'choosing' && !upload.refused?.requiresReview;
   return (
     <S.Steps>
       {isAsking && isFull ? null : <PackagePart upload={upload} hint={P.moduleHint} />}

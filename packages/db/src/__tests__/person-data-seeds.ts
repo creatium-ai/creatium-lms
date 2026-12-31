@@ -126,6 +126,16 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.surveyAsked)
     .values({ organisationId, enrolmentId: enrolment.id, outcome: 'sent' });
+  await db.insert(schema.courseCertificates).values({
+    organisationId,
+    enrolmentId: enrolment.id,
+    completedAt: new Date('2026-12-08T09:00:00Z'),
+    completedOn: '2026-12-08',
+    company: 'Northwind',
+    course: 'Listening and feedback',
+    recipient: person.name,
+    issuedAt: new Date(),
+  });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,

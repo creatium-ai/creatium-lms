@@ -186,3 +186,26 @@ describe.each(Object.entries(UNANSWERED))('the focus, when no answer came to %s'
     await waitFor(() => expect(document.activeElement).toBe(row()));
   });
 });
+
+it('refreshes after refusing removal of a renewed enrollment and uses the reviewed row', async () => {
+  const review = 'a'.repeat(64);
+  first = aLearner({ removalReview: review });
+  vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'review_changed' });
+  renderInTheme(<Page />);
+  await press('Grace Mbeki');
+  await press('Remove from course');
+  act(() => show([aLearner({ removalReview: 'b'.repeat(64) })]));
+  await press('Remove');
+
+  expect(removeLearnerAction).toHaveBeenCalledWith('c1', first.userId, review);
+  expect(await screen.findByText(/Review the learner again/)).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('refreshes an older roster without sending an unreviewed removal', async () => {
+  first = aLearner({ removalReview: undefined });
+  await remove();
+  expect(removeLearnerAction).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Review the learner again/)).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});

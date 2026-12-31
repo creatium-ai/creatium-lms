@@ -11,6 +11,8 @@ export interface EntryBrand {
   look?: BrandLook | null;
   /** Its own picture for this page. */
   photo?: string | null;
+  /** Where Keycloak's pages, the next step, read all this. */
+  lookAt?: string;
 }
 
 export interface BrandNameProps extends EntryBrand {

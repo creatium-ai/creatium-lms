@@ -49,5 +49,5 @@ test('a course that closed unfinished is not in progress: not in a figure, nor i
   await expect(learner.link('Sales onboarding')).toHaveCount(0);
 
   await learner.open('/analytics');
-  await expect(figure('In progress')).toHaveText('2');
+  await expect(figure(isMobile ? 'Started' : 'In progress')).toHaveText('2');
 });

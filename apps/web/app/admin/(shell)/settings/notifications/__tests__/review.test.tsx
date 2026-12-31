@@ -149,7 +149,7 @@ it('keeps the current page when a cancellation and the first reload fail', async
   renderInTheme(<Notifications view={view} />);
   await userEvent.click(screen.getByText(scheduled.title));
   await confirm(cancel);
-  await userEvent.click(button(retry));
+  await userEvent.click(await screen.findByRole(role, { name: retry }));
   expect(await screen.findByText(scheduled.title)).toBeTruthy();
   expect(vi.mocked(listAction).mock.calls).toEqual([[after], [after]]);
   expect(screen.getByLabelText('Notification pages')).toBeTruthy();

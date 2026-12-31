@@ -37,11 +37,15 @@ const isToCome = (day: string) =>
 // to come. Shortly after midnight far east that is the date before in UTC, so the day is kept too.
 const atDay = (day: string) => sql`least((${day}::date + time '10:00') at time zone 'UTC', now())`;
 
-const toColumns = ({ day, reason }: Mark) => ({
-  completedAt: atDay(day),
+const toColumns = (before: EnrolmentRow, { day, reason }: Mark) => ({
+  completedAt: momentOf(before, day),
   completedReason: reason,
   completedDay: day,
 });
+
+/** The same day keeps its moment, so a new reason is not a new completion. */
+const momentOf = (before: EnrolmentRow, day: string) =>
+  before.completedDay === day ? sql`${enrolments.completedAt}` : atDay(day);
 
 const markOn = ({ completedDay: day, completedReason: reason }: EnrolmentRow): Mark | null =>
   day === null || reason === null ? null : { day, reason };
@@ -108,7 +112,7 @@ export const markComplete = (
     }
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ ...toColumns({ day, reason }), completedBy: actor.id })
+      .set({ ...toColumns(before, { day, reason }), completedBy: actor.id })
       .where(eq(enrolments.id, before.id))
       .returning();
     const details = { courseId, day, reason };

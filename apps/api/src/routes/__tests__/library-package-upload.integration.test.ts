@@ -20,6 +20,7 @@ import { registerLibraryPackageUploadRoute } from '../library-package-upload.js'
 import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
 import { manifest12, manifest2004, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
 import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
+import { interruptedZipPost } from './interrupted-zip-post.js';
 
 const PATH = '/library-items/packages';
 const { libraryItems, scormPackages, cmi5Packages, packageLeftovers } = schema;
@@ -72,6 +73,88 @@ async function nothingStored() {
   expect(await inLibrary()).toEqual([]);
   expect(store.objects.size).toBe(0);
 }
+
+const uploadKinds = ['scorm', 'cmi5'] as const;
+type UploadKind = (typeof uploadKinds)[number];
+
+const zipFor = (kind: UploadKind) => (kind === 'scorm' ? multiScorm() : cmi5Zip());
+
+async function savedUpload(kind: UploadKind) {
+  const table = kind === 'scorm' ? scormPackages : cmi5Packages;
+  const packages = await world.db
+    .select()
+    .from(table)
+    .where(eq(table.organisationId, org))
+    .orderBy(asc(table.id));
+  const charge = await world.db
+    .select({ used: companyStorageBytes })
+    .from(schema.organisations)
+    .where(eq(schema.organisations.id, org));
+  return { items: await inLibrary(), packages, charge, objects: [...store.objects.keys()].sort() };
+}
+
+describe('library upload disconnects', () => {
+  it.each(uploadKinds)(
+    'does not store a partial %s ZIP and accepts the same key later',
+    async (kind) => {
+      const key = crypto.randomUUID();
+      const zip = zipFor(kind);
+      const { client, received, answered, lost } = await interruptedZipPost(
+        withRoute(),
+        `${PATH}/${kind}?key=${key}`,
+        zip.length,
+      );
+      const first = zip.subarray(0, Math.floor(zip.length / 2));
+      client.write(first);
+      const endedEarly = () => 0;
+      expect(
+        await Promise.race([received, lost.then(endedEarly), answered.then(endedEarly)]),
+      ).toBeGreaterThan(0);
+      client.destroy();
+      expect(await lost).toBe(true);
+      expect(await answered).toBe(400);
+      expect(await savedUpload(kind)).toEqual({
+        items: [],
+        packages: [],
+        charge: [{ used: 0 }],
+        objects: [],
+      });
+
+      const retry = await upload(kind, zip, { key });
+      expect(retry.status).toBe(201);
+      const saved = await savedUpload(kind);
+      expect(saved.items).toMatchObject([{ id: expect.any(String), kind }]);
+      expect(retry.body).toMatchObject({ id: saved.items[0].id });
+      expect(saved.packages).toHaveLength(kind === 'scorm' ? 2 : 1);
+      expect(new Set(saved.packages.map(({ storagePrefix }) => storagePrefix)).size).toBe(1);
+      expect(saved.charge[0].used).toBeGreaterThan(0);
+      expect(saved.objects.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(uploadKinds)('replays a committed %s upload after its response is lost', async (kind) => {
+    const key = crypto.randomUUID();
+    const zip = zipFor(kind);
+    const { client, answered, lost } = await interruptedZipPost(
+      withRoute(),
+      `${PATH}/${kind}?key=${key}`,
+      zip.length,
+    );
+    client.end(zip);
+    expect(await answered).toBe(201);
+    expect(await lost).toBe(true);
+    const saved = await savedUpload(kind);
+    expect(saved.items).toMatchObject([{ id: expect.any(String), kind }]);
+    expect(saved.packages).toHaveLength(kind === 'scorm' ? 2 : 1);
+    expect(saved.charge[0].used).toBeGreaterThan(0);
+    expect(saved.objects.length).toBeGreaterThan(0);
+
+    const retry = await upload(kind, zip, { key });
+    expect(retry.status).toBe(201);
+    expect(retry.body).toMatchObject({ id: saved.items[0].id, kind });
+    expect(await savedUpload(kind)).toEqual(saved);
+  });
+});
 
 describe('library package uploads', () => {
   it('does not expose the dormant route in the production app', async () => {

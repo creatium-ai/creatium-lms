@@ -135,6 +135,7 @@ export const LISTED: Record<LearnerStatus, (row: Truth) => boolean> = {
   finished: (row) => isHeld(row) && row.done !== undefined,
   late: (row) => row.late === true,
   not_finished: (row) => isHeld(row) && row.done === undefined,
+  not_started: (row) => isHeld(row) && row.done === undefined && !row.opened,
 };
 export const STATUSES = Object.keys(LISTED) as LearnerStatus[];
 

@@ -1,4 +1,5 @@
 import { and, eq, or, sql } from 'drizzle-orm';
+import { timeText } from '../courses/raw.js';
 import { videos } from '../schema.js';
 
 // On their own, for whoever ends uploads: a change of a course does, and an upload looks at courses.
@@ -15,3 +16,22 @@ const COMPLETING_LAPSED = and(
 );
 /** Nobody is at work on it: it waits for parts, or whoever was completing it stopped. */
 export const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
+
+export interface VideoCompletionClaim {
+  id: string;
+  /** The database timestamp at full precision, which changes when a worker claims this upload. */
+  completionDeadline: string;
+}
+
+export const completionDeadline = timeText(sql`${videos.expiresAt}`);
+
+export const completionId = (claim: VideoCompletionClaim | string): string =>
+  typeof claim === 'string' ? claim : claim.id;
+
+export const ownsCompletion = (claim: VideoCompletionClaim | string) =>
+  and(
+    eq(videos.state, 'completing'),
+    typeof claim === 'string'
+      ? undefined
+      : sql`${videos.expiresAt} = ${claim.completionDeadline}::timestamptz`,
+  );

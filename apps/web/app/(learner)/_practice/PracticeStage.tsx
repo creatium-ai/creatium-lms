@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { FRAME_NEEDS, FRAME_LIMITS } from '../../_ui/frame-policy';
 import { useCloseWarning } from '../../_ui/useCloseWarning';
 import type { LivePlayable } from '../_course/use-course';
+import { useLessonParts } from '../_course/look';
 import { readMessage, startMessage, type PracticeKind } from './messages';
 import { Bar, Frame, Outcome, Stage } from './Practice.styles';
 import { PracticeTrouble } from './PracticeTrouble';
@@ -92,7 +93,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (
-    <Stage>
+    <Stage className={useLessonParts().stage}>
       <Frame
         ref={frame}
         src={launch.launchUrl}

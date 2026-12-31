@@ -32,13 +32,16 @@ export function PeopleLimit({
   ) : null;
 }
 
-/** What to look at before going on, when there is something. */
+/** What to look at before going on, when there is something. An older API names no own fields. */
 function Warnings({ check }: { check: ImportCheckResponse }): JSX.Element {
-  const { encoding, ignoredColumns } = check;
+  const { encoding, ownColumns = [], ignoredColumns } = check;
   return (
     <>
       <PeopleLimit {...check} />
       {encoding === 'windows-1252' ? <Notice tone="warning">{C.GUESSED_LETTERS}</Notice> : null}
+      {ownColumns.length > 0 ? (
+        <Notice tone="neutral">{C.ownColumnsCopy(ownColumns)}</Notice>
+      ) : null}
       {ignoredColumns.length > 0 ? (
         <Notice tone="neutral">{C.ignoredCopy(ignoredColumns)}</Notice>
       ) : null}

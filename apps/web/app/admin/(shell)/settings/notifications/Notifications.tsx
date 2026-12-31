@@ -1,9 +1,9 @@
 'use client';
 
 import type { AdminNotification } from '@open-lms/contracts';
-import { Button, ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
+import { Button, ChevronLeftIcon, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ProblemCard } from '../../../_list/ProblemCard';
@@ -11,19 +11,19 @@ import { searchHref, type SearchState } from '../../../_list/search-state';
 import { SearchPager } from '../../../_list/SearchPager';
 import { ListStack } from '../../../_list/styles';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { RetryButton } from '../../../_ui/StateActions';
 import { Back } from '../../../_ui/settings-styles';
 import { SETTINGS_PATH } from '../../../_menu/settings-tabs';
 import { cancelAction } from './actions';
 import { heading, path, write } from './copy';
 import { Composer, type SendOutcome } from './Composer';
+import { Current, type Outcome } from './Current';
+import { Result } from './Result';
 import { Rows } from './Rows';
 import { Stack } from './styles';
 import { useReview, type View } from './useReview';
 
 const hrefOf = (state: SearchState) => searchHref(path, state);
 const plural = 'notifications';
-const status = 'status';
 const back = (
   <Back href={SETTINGS_PATH}>
     <ChevronLeftIcon size={18} />
@@ -60,12 +60,11 @@ function Results({ view, ask }: { view: View; ask: (row: AdminNotification) => v
           {...{ state, next, hrefOf, pending, paging, countText }}
         />
       )}
-      <VisuallyHidden role={status}>{pending ? 'Loading notifications' : countText}</VisuallyHidden>
+      <VisuallyHidden role="status">{pending ? 'Loading notifications' : countText}</VisuallyHidden>
     </ListStack>
   );
 }
 
-type Outcome = { text: string; error?: boolean };
 const cancelFailed =
   'Could not cancel this notification for sure. Check below if it is still scheduled.';
 function useCancel(say: (value: Outcome) => void, reload: () => void) {
@@ -106,6 +105,29 @@ function useCancel(say: (value: Outcome) => void, reload: () => void) {
   return { ask, dialog };
 }
 
+export function Notifications({ view }: { view: View }) {
+  const [result, show] = useState<AdminNotification | null>(null);
+  function close() {
+    const id = result?.id;
+    show(null);
+    requestAnimationFrame(() => {
+      document.getElementById('notice-' + id)?.setAttribute('open', '');
+      const target =
+        document.getElementById('result-' + id) ?? document.getElementById('new-notice');
+      target?.focus();
+    });
+  }
+  // The list stays behind a result, so a message being written is kept.
+  return (
+    <>
+      {result && <Result row={result} close={close} />}
+      <div hidden={!!result}>
+        <List view={view} show={show} />
+      </div>
+    </>
+  );
+}
+
 function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof useReview>) {
   const router = useRouter();
   const [editor, setEditor] = useState<{ review: boolean } | null>(null);
@@ -142,38 +164,15 @@ function useComposer({ view, failed, refreshing, reload }: ReturnType<typeof use
   return { writing: editor !== null, compose, said, say, opener, composer };
 }
 
-interface CurrentProps {
-  said: Outcome | null;
-  latest: ReturnType<typeof useReview>;
-  children: ReactNode;
-}
-// An old list could hide that a message was sent, and it would be sent twice.
-function Current({ said, latest, children }: CurrentProps) {
-  const failed = (
-    <Notice tone="warning" action={<RetryButton onRetry={latest.reload} />}>
-      Could not load notifications.
-    </Notice>
-  );
-  return (
-    <>
-      {said && (
-        <Notice role={said.error ? 'alert' : status} tone={said.error ? 'warning' : 'info'}>
-          {said.text}
-        </Notice>
-      )}
-      {latest.refreshing && <p role={status}>Loading notifications</p>}
-      {!latest.refreshing && (latest.failed ? failed : children)}
-    </>
-  );
-}
+type ListProps = { view: View; show: (row: AdminNotification) => void };
 
-export function Notifications({ view }: { view: View }) {
+function List({ view, show }: ListProps) {
   const latest = useReview(view);
   const { writing, compose, said, say, opener, composer } = useComposer(latest);
   const { ask, dialog } = useCancel(say, latest.reload);
   const list = (
     <>
-      <Results view={latest.view} ask={ask} />
+      <Results view={latest.view} ask={(row) => (row.state === 'sent' ? show(row) : ask(row))} />
       {dialog}
     </>
   );
@@ -182,7 +181,7 @@ export function Notifications({ view }: { view: View }) {
     return <Composer {...composer}>{composer.review && shown}</Composer>;
   }
   const button = (
-    <Button ref={opener} onClick={compose}>
+    <Button id="new-notice" ref={opener} onClick={compose}>
       {write}
     </Button>
   );

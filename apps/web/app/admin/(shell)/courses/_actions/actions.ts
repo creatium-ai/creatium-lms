@@ -171,8 +171,12 @@ export async function changeRuleDueAction(
   return setRuleDue(courseId, ruleId, due, was);
 }
 
-export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {
-  return removeLearner(courseId, userId);
+export async function removeLearnerAction(
+  courseId: string,
+  userId: string,
+  review: string,
+): Promise<RemoveResult> {
+  return removeLearner(courseId, userId, review);
 }
 
 export async function findAudiencesAction(text: unknown, from: unknown): Promise<AudiencesFound> {

@@ -59,6 +59,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['removed_at', 'Removed'],
     ],
   },
+  certificates: {
+    title: 'Certificates',
+    columns: [
+      COURSE,
+      ['recipient', 'Name on it'],
+      ['completed_on', 'Completed'],
+      ['expires_on', 'Valid until'],
+      ['withdrawn_at', 'Withdrawn'],
+    ],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
@@ -133,6 +143,8 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
+  notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
+  notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   devices: {
     title: 'Phones for alerts',
     columns: [

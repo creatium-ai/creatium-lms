@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem, LIBRARY_ITEM_ID, UPLOAD_COURSE_ID } from '../../../../../../test/library';
 import { fetchLibrary } from '../../../../../_api/library';
 import { kindAndUse } from '../copy';
-import { loadLibrary } from '../load';
+import { libraryHasPackageItems, loadLibrary } from '../load';
 
 vi.mock('../../../../../_api/library', () => ({ fetchLibrary: vi.fn() }));
 
@@ -15,7 +15,71 @@ const page = {
 
 beforeEach(() => void vi.mocked(fetchLibrary).mockReset());
 
+describe('loading library package presence from Own', () => {
+  it('reads company-wide presence without listing uploaded courses', async () => {
+    vi.mocked(fetchLibrary).mockResolvedValue({
+      ok: true,
+      data: { items: [], nextCursor: null, total: 0, hasPackageItems: true },
+    });
+    expect(await libraryHasPackageItems()).toBe(true);
+    expect(fetchLibrary).toHaveBeenCalledExactlyOnceWith('kind=page&limit=1');
+  });
+
+  it('keeps the old controls when the API omits presence', async () => {
+    vi.mocked(fetchLibrary).mockResolvedValue(page);
+    expect(await libraryHasPackageItems()).toBe(false);
+  });
+});
+
 describe('loading the library', () => {
+  it('keeps package presence when a filtered archive page has no package rows', async () => {
+    vi.mocked(fetchLibrary).mockResolvedValue({
+      ok: true,
+      data: { items: [], nextCursor: null, total: 0, hasPackageItems: true },
+    });
+    const state = { ...FIRST, type: 'scorm' as const, archived: true, q: 'safety' };
+    expect(await loadLibrary(state)).toMatchObject({ state, rows: [], hasPackageItems: true });
+    expect(fetchLibrary).toHaveBeenCalledExactlyOnceWith(
+      'search=safety&kind=scorm&archived=true&limit=6',
+    );
+  });
+
+  it('clears only an older API’s refused package type and its cursor', async () => {
+    vi.mocked(fetchLibrary)
+      .mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.kind'] })
+      .mockResolvedValueOnce(page);
+    const state = {
+      ...FIRST,
+      type: 'cmi5' as const,
+      archived: true,
+      q: 'safety',
+      after: 'old',
+      all: true,
+    };
+    expect(await loadLibrary(state)).toMatchObject({
+      kind: 'rows',
+      state: { ...FIRST, archived: true, q: 'safety' },
+      refusedType: true,
+    });
+    expect(fetchLibrary).toHaveBeenLastCalledWith('search=safety&archived=true&limit=6');
+  });
+
+  it('clears a saved package type when the library no longer has packages', async () => {
+    vi.mocked(fetchLibrary)
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { items: [], nextCursor: null, total: 0, hasPackageItems: false },
+      })
+      .mockResolvedValueOnce(page);
+    const state = { ...FIRST, type: 'scorm' as const, q: 'safety' };
+    expect(await loadLibrary(state)).toMatchObject({
+      kind: 'rows',
+      state: { ...FIRST, q: 'safety' },
+      refusedType: true,
+    });
+    expect(fetchLibrary).toHaveBeenLastCalledWith('search=safety&limit=6');
+  });
+
   it('hands on only what a card shows, with the total', async () => {
     vi.mocked(fetchLibrary).mockResolvedValue(page);
     expect(await loadLibrary(FIRST)).toEqual({

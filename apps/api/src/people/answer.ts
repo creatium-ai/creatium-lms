@@ -1,4 +1,9 @@
-import { OWN_VALUE_PROBLEMS as WHY, type Person } from '@open-lms/contracts';
+import {
+  ADMIN_GRANTS_CHANGED,
+  OWN_VALUE_PROBLEMS as WHY,
+  PERSON_ROLE_CHANGED,
+  type Person,
+} from '@open-lms/contracts';
 import { type Outcome, type PeopleActor, type PersonRecord, type Refusal } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -35,6 +40,14 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   not_allowed: forbidden('You are not allowed to do this'),
   above_actor: forbidden('You cannot change a person who may do more than you'),
   role_above_actor: forbidden('You cannot give or remove a role that allows more than you may do'),
+  role_changed: conflictOf(
+    PERSON_ROLE_CHANGED,
+    'This role was given again. Review it before removing it.',
+  ),
+  kept_roles_changed: conflictOf(
+    ADMIN_GRANTS_CHANGED,
+    'Review the Admin roles again before removing them.',
+  ),
   deactivated: conflict(PERSON_DEACTIVATED),
   self: forbidden('You cannot deactivate yourself'),
   own_admin_role: forbidden('You cannot remove your own last role that manages roles'),

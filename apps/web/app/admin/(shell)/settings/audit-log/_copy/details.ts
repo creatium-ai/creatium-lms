@@ -1,4 +1,4 @@
-import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import { JOB_LABELS, JobKey, type AuditEvent, type AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
@@ -36,7 +36,8 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   thumbnailUrl: 'picture',
   content: 'content',
   inOrder: 'lesson order',
-  catalog: 'catalog visibility',
+  certificates: 'certificate settings',
+  catalog: 'whether people can enroll themselves',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
   questions: 'feedback questions',
@@ -132,6 +133,10 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   previousOrgUnitId: (unit, units) => `Covered before: ${unitText(unit, units)}`,
   previousGroupPath: ([path]) => `Group before: ${path}`,
   status: ([status]) => (status === 'invited' ? 'Has not signed in yet' : 'Can sign in again'),
+  job: ([key]) => {
+    const job = JobKey.safeParse(key);
+    return job.success ? JOB_LABELS[job.data] : 'Background job';
+  },
   host: ([host]) => `Mail server: ${host}`,
   sender: ([sender]) => `Sender: ${sender}`,
   provider: ([provider = '']) => providerDetail(provider),

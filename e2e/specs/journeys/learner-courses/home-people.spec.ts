@@ -57,7 +57,7 @@ test.describe('the home, for each kind of learner', () => {
     await signInAs('new-learner');
     await learner.open('/learner');
     await atEverySize(page, () =>
-      expect(learner.main).toContainText(/You don['’]t have any courses yet\./),
+      expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible(),
     );
     await expect(active(page)).toHaveCount(0);
   });

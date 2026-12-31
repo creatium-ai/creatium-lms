@@ -68,6 +68,8 @@ const PROBLEMS: Readonly<Record<string, string>> = {
 
 const LOST_AFTER =
   'No clear answer came back, so the package may be in the course already. Look at the course before you try again.';
+const MODULE_LOST =
+  'The package may already be in the course. Review the course before uploading again.';
 
 const ANSWERS: Readonly<Record<string, string>> = {
   payload_too_large: TOO_BIG,
@@ -123,6 +125,7 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
   course: {},
   module: {
     not_found: 'This module is no longer there. Someone may have removed it, or the course.',
+    modules_changed: 'The course changed. Review the course before uploading again.',
     module_full: `There is no room for it: a module holds up to ${MAX_MODULE_ITEMS} lessons. Add it to another module, or split it into smaller packages.`,
     course_full: `There is no room for it: a course holds up to ${MAX_COURSE_ITEMS} lessons. Add it to another course.`,
   },
@@ -149,8 +152,8 @@ function answerText({ code, limit, changesType, allSent, into }: Refusal): strin
   if (code === 'conflict') {
     return changesType ? CONFLICT[into] : BUSY;
   }
-  if (allSent && (code === 'unreachable' || code === 'unexpected')) {
-    return LOST_AFTER;
+  if ((allSent || into === 'module') && (code === 'unreachable' || code === 'unexpected')) {
+    return into === 'module' ? MODULE_LOST : LOST_AFTER;
   }
   return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
@@ -161,4 +164,23 @@ export function refusalTexts(refusal: Refusal): string[] {
     refusal.into === 'item' ? { ...PROBLEMS, multi_sco_unsupported: ONE_ITEM } : PROBLEMS;
   const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);
   return named.length > 0 ? [...new Set(named)] : [answerText(refusal)];
+}
+
+/** Library uploads share ZIP diagnostics but have no course or lesson to replace. */
+const LIBRARY_ANSWERS: Readonly<Record<string, string>> = {
+  forbidden: 'You can no longer add to this library.',
+  not_found: 'This LMS does not accept packages in the library yet.',
+  conflict: 'The upload no longer matches what is in this library. Choose the file again.',
+};
+
+export function libraryRefusalTexts(
+  code: string,
+  problems: readonly string[],
+  limit?: number,
+): string[] {
+  const named = problems.flatMap((problem) => known(PROBLEMS, problem) ?? []);
+  if (named.length > 0) {
+    return [...new Set(named)];
+  }
+  return [known(LIBRARY_ANSWERS, code) ?? answerOf(code, limit)];
 }

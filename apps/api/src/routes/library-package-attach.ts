@@ -20,6 +20,10 @@ function refused(status: Exclude<AttachStatus, 'attached'>): ApiError {
   if (status === 'published_meanwhile') {
     return REFUSALS.published_meanwhile();
   }
+  if (status === 'ordered_package_already_in_course') {
+    const message = 'This course already has a copy of this ordered SCORM package.';
+    return new ApiError('package_refused', message, [{ path: status, message }]);
+  }
   return refusedPlace(status);
 }
 
