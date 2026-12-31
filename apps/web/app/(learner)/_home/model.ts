@@ -109,6 +109,8 @@ export interface LearnerHome extends HomeCourses {
   totals?: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
+  /** They never had a course, and the company has some they can join. */
+  hasOffers?: boolean;
   /** The skills of their profile. Empty for most people. */
   skills: readonly Skill[];
 }

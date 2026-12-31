@@ -47,8 +47,7 @@ export function Empty({ tab, active, moreToLoad }: EmptyProps): JSX.Element {
     finished: 'Courses you finish show here.',
     not_enrolled: 'You are enrolled in all of them.',
   };
-  const isUnsure = moreToLoad && tab !== 'not_enrolled';
   return (
-    <p className={ui.empty}>{isUnsure ? 'None among the courses shown so far.' : nothing[tab]}</p>
+    <p className={ui.empty}>{moreToLoad ? 'None among the courses shown so far.' : nothing[tab]}</p>
   );
 }
