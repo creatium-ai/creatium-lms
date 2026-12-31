@@ -8,7 +8,7 @@ pnpm --filter @open-lms/db db:jobs list
 
 The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs that have started on this server. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
 
-The `lesson-files` job runs at startup and every 15 minutes when file storage is available. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
+The `lesson-files` job runs at startup and every 15 minutes when file storage is available. Other replicas skip their scheduled round while the current worker has a healthy heartbeat. A stale heartbeat allows takeover. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
 
 The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
 
