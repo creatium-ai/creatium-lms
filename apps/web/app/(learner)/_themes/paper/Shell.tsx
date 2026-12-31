@@ -6,6 +6,7 @@ import type { CSSProperties, JSX } from 'react';
 import { CoverLight } from '../../../_brand/CoverLight';
 import { hasCompanyLook } from '../../../_brand/palette';
 import { learnerStyle } from '../../../_brand/learner-colors';
+import { LookOutside } from '../../../_brand/LookOutside';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
 import { useKeptCourse } from '../../_courses/use-kept-course';
@@ -120,6 +121,7 @@ export function Shell(props: PaperShellProps): JSX.Element {
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
       <CoverLight look={look} />
+      <LookOutside look={look} />
       <NotificationStatus signedIn={person !== null}>
         <CoachTalk coach={coach}>
           <SkipLink className={styles.skip} />
