@@ -19,6 +19,7 @@ import {
   openNotification,
   type Database,
 } from '@open-lms/db';
+import { registerNotificationAudience, unavailablePeople } from './notification-audience.js';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
@@ -109,7 +110,11 @@ function registerOpened(api: Api, db: UseDb) {
   });
 }
 
-function refused(reason: 'not_allowed' | 'not_found' | 'limit') {
+function refused(reason: 'not_allowed' | 'not_found' | 'limit' | 'empty_group') {
+  if (reason === 'empty_group') {
+    const message = 'Nobody in this group is active anymore.';
+    return new ApiError(missing, message, [{ path: 'body.audience.members', message }]);
+  }
   if (reason === 'not_allowed') {
     return refusalOf(reason);
   }
@@ -119,13 +124,19 @@ function refused(reason: 'not_allowed' | 'not_found' | 'limit') {
       `Your company can create up to ${DAILY_NOTIFICATIONS} notifications per UTC day`,
     );
   }
-  return new ApiError(missing, 'The team, course, or scheduled notification was not found');
+  return new ApiError(missing, 'The audience, course, or notification was not found');
 }
 
 export function registerNotificationRoutes(api: Api, db: UseDb, pushEnabled?: boolean) {
   registerDeviceRoutes(api, db, pushEnabled);
+  registerNotificationAudience(api, db, refused);
   registerLists(api, db);
   registerOpened(api, db);
+  registerSend(api, db);
+  registerDelete(api, db);
+}
+
+function registerSend(api: Api, db: UseDb) {
   api.route({
     method: 'post',
     path: admin,
@@ -139,9 +150,15 @@ export function registerNotificationRoutes(api: Api, db: UseDb, pushEnabled?: bo
       if (typeof result === 'string') {
         throw refused(result);
       }
+      if ('unavailable' in result) {
+        throw unavailablePeople(result.unavailable, 'body.audience.ids.');
+      }
       return result;
     },
   });
+}
+
+function registerDelete(api: Api, db: UseDb) {
   api.route({
     method: 'delete',
     path: admin + '/:id',

@@ -46,6 +46,8 @@ function displayLabel(
 
 interface Paging {
   query: string;
+  /** False for a moment after typing: the list still shows what was searched before. */
+  isCurrent: boolean;
   page: number;
   setPage: (page: number) => void;
 }
@@ -60,7 +62,8 @@ function usePaging(typed: string, debounceMs: number, opening: number): Paging {
     setPaged({ query, opening, page: 1 });
   }
   const page = current ? paged.page : 1;
-  return { query, page, setPage: (next) => setPaged({ query, opening, page: next }) };
+  const isCurrent = query === typed;
+  return { query, isCurrent, page, setPage: (next) => setPaged({ query, opening, page: next }) };
 }
 
 function useChoice(
@@ -107,7 +110,7 @@ export function useRemoteSelect(props: RemoteSearchSelectProps): RemoteSelectSta
       options: list,
       active,
       setActive: core.setActive,
-      choose,
+      choose: paging.isCurrent ? choose : () => undefined,
       close: core.hide,
     });
   };
