@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   CourseModules,
@@ -14,6 +15,7 @@ import {
   openRealPostgres,
   seedLibraryItem,
   seedModule,
+  stored,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { POSTGRES_URL } from '../../__tests__/at-once.js';
@@ -87,7 +89,11 @@ async function beginEnrolled(
   if (kind === 'cmi5') {
     const au = await start(world, { courseId, learner, itemId });
     expect((await au.post(au.says('initialized'))).status).toBe(200);
-    return { learner, finish: () => au.post(au.says('completed', COMPLETED)) };
+    return {
+      learner,
+      file: () => request(world.content).get(au.opened.url.pathname),
+      finish: () => au.post(au.says('completed', COMPLETED)),
+    };
   }
   const response = await learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
   expect(response.status).toBe(200);
@@ -97,6 +103,7 @@ async function beginEnrolled(
   expect((await sessionOf(world, playing)).status).toBe(200);
   return {
     learner,
+    file: () => request(world.content).get(`${path}f/index.html`),
     finish: () => commit(world, playing, 0, { 'cmi.core.lesson_status': 'completed' }),
   };
 }
@@ -205,6 +212,61 @@ async function playing(
   };
   return { ...session, result };
 }
+
+it.each(['scorm', 'cmi5'] as const)(
+  'revokes only the withdrawn %s course when its archived package shares bytes',
+  async (kind) => {
+    const libraryItemId = await uploadShared(kind);
+    const withdrawn = await copyForCourse(libraryItemId);
+    const retained = await copyForCourse(libraryItemId);
+    const learner = await world.actor();
+    const left = await playing(kind, withdrawn, learner);
+    const right = await playing(kind, retained, learner);
+    const archived = await world.author.call('post', `/library-items/${libraryItemId}/archive`);
+    expect(archived.status).toBe(200);
+    expect(LibraryItem.parse(archived.body)).toMatchObject({
+      archivedAt: expect.any(String),
+      usedInCourses: 2,
+    });
+
+    const bytes = await right.file();
+    expect(bytes.status).toBe(200);
+    expect(bytes.text).toContain(kind === 'scorm' ? '<body>Lesson</body>' : '<body>Ladders</body>');
+    const shared = await left.file();
+    expect(shared.status).toBe(200);
+    expect(shared.text).toBe(bytes.text);
+    const kept = await right.result(0);
+    const previous = await left.result(0);
+    expect(kept.enrolmentId).not.toBe(previous.enrolmentId);
+
+    const admin = await world.actor(['admin']);
+    const revoked = await admin.call(
+      'delete',
+      `/courses/${withdrawn.courseId}/enrolments/${learner.id}`,
+    );
+    expect(revoked.status).toBe(200);
+    expect((await left.file()).status).toBe(404);
+    expect((await left.finish()).status).toBe(403);
+    expect(await stored.attempt(world.db, previous.id)).toMatchObject(previous);
+
+    const same = await right.file();
+    expect(same.status).toBe(200);
+    expect(same.text).toBe(bytes.text);
+    expect(await right.result(0)).toEqual(kept);
+    expect((await right.finish()).status).toBe(200);
+    const done = await right.result(1);
+    expect(done).toMatchObject({
+      id: kept.id,
+      enrolmentId: kept.enrolmentId,
+      completedAt: expect.any(Date),
+    });
+    const report = await admin.call('get', `/progress/courses/${retained.courseId}/learners`);
+    expect(report.status).toBe(200);
+    expect(report.body.items).toMatchObject([
+      { userId: learner.id, completedAt: expect.any(String) },
+    ]);
+  },
+);
 
 it.each(['scorm', 'cmi5'] as const)(
   'keeps separate %s results through trash, restore and purge of a shared copy',
