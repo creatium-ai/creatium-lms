@@ -4,20 +4,13 @@ import { styled } from '@mui/material/styles';
 import type { CourseCertificateSettings } from '@open-lms/contracts';
 import { Button, Select, Switch } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
-import { PanelCard } from '../_course/panel-styles';
+import { CardTitle, PanelCard } from '../_course/panel-styles';
 import { AwardPreview, type PreviewDetails } from './AwardPreview';
 import { choicesFor, different, draftOf, policyOf, type Draft, type SavePolicy } from './policy';
 
 const Body = styled(PanelCard)(({ theme }) => ({
-  '&&': {
-    borderRadius: theme.maker.corner.container,
-    boxShadow: 'none',
-    padding: theme.maker.space.lg,
-    display: 'grid',
-    gap: theme.maker.space.md,
-    [theme.breakpoints.down('sm')]: { padding: theme.maker.space.md },
-  },
-  '& h2': { ...theme.typography.cardTitle, color: theme.maker.text.primary, margin: 0 },
+  display: 'grid',
+  gap: theme.maker.space.md,
   '& p': { ...theme.typography.bodySm, color: theme.maker.text.secondary, margin: 0 },
   '& [role="alert"]': { color: theme.maker.status.error.fg },
 }));
@@ -136,7 +129,7 @@ export function CertificateSettings(props: Props): JSX.Element {
   return (
     <Body role="group" aria-labelledby={title}>
       <Line>
-        <h2 id={title}>Certificate</h2>
+        <CardTitle id={title}>Certificate</CardTitle>
         <Switch
           aria-label="Issue certificates"
           disabled={saving}

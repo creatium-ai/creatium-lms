@@ -157,7 +157,9 @@ describe('private course certificate', () => {
       return (body as Buffer).includes('/Subtype /Image');
     };
     expect(await hasPicture()).toBe(false);
-    await t.db.insert(schema.brandLooks).values({ organisationId, mainColor: '#7B2CBF' });
+    await t.db
+      .insert(schema.brandLooks)
+      .values({ organisationId, mainColor: '#7B2CBF', accentColor: '#F3D28B' });
     await t.db
       .insert(schema.brandLogos)
       .values({ organisationId, contentType: 'image/webp', bytes: await logo() });
@@ -196,6 +198,17 @@ describe('private course certificate', () => {
     );
     await as().get(url).expect(404);
     await as().get(lookup()).expect(404);
+  });
+
+  it('gives an award its name later when the two were saved in the same moment', async () => {
+    const id = await earn();
+    // What is left when neither transaction saw the other.
+    await t.db.execute(
+      sql`update course_certificates set recipient = null, issued_at = null where id = ${id}`,
+    );
+    const reply = await as().get(lookup()).expect(200);
+    expect(reply.body).toMatchObject({ certificateId: id, recipient: 'Amelia Rose' });
+    await as().get(download(id)).expect(200);
   });
 
   it('keeps the original day but refuses an expired or undone manual award', async () => {

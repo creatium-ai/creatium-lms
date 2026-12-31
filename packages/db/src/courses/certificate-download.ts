@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { courses, enrolments, organisations, users } from '../schema.js';
 import { courseCertificates as awards } from '../schema/course-certificates.js';
 import type { Database } from '../sign-in.js';
@@ -7,12 +7,7 @@ import { notDeleted } from './not-deleted.js';
 
 type Request = Learner & ({ courseId: string } | { certificateId: string });
 
-/**
- * Find the owner's current award from a course, or recheck the same access at download time.
- * Match the recorded completion even if withdrawing a previous manual award failed. An
- * admin turning off future awards does not invalidate one that has already been earned.
- */
-export async function ownCompletedCertificate(db: Database, who: Request) {
+async function issued(db: Database, who: Request) {
   const [row] = await db
     .select({
       certificateId: awards.id,
@@ -45,4 +40,43 @@ export async function ownCompletedCertificate(db: Database, who: Request) {
       ),
     );
   return row?.recipient ? { ...row, recipient: row.recipient } : null;
+}
+
+const usableName = sql<string>`public.course_certificate_name(${users.displayName})`;
+
+/**
+ * A name saved in the same moment as the completion can miss the award it belongs to: neither
+ * transaction sees the other. The award then waits here until its owner asks for it.
+ */
+async function releaseWaiting(db: Database, who: Learner): Promise<boolean> {
+  const released = await db
+    .update(awards)
+    .set({ recipient: usableName, issuedAt: sql`now()` })
+    .from(enrolments)
+    .innerJoin(users, eq(users.id, enrolments.userId))
+    .where(
+      and(
+        eq(enrolments.id, awards.enrolmentId),
+        eq(awards.organisationId, who.organisationId),
+        eq(users.organisationId, who.organisationId),
+        eq(users.id, who.userId),
+        eq(users.status, 'active'),
+        isNull(enrolments.removedAt),
+        isNull(awards.issuedAt),
+        isNull(awards.withdrawnAt),
+        isNotNull(usableName),
+      ),
+    )
+    .returning({ id: awards.id });
+  return released.length > 0;
+}
+
+/**
+ * Find the owner's current award from a course, or recheck the same access at download time.
+ * Match the recorded completion even if withdrawing a previous manual award failed. An
+ * admin turning off future awards does not invalidate one that has already been earned.
+ */
+export async function ownCompletedCertificate(db: Database, who: Request) {
+  const found = await issued(db, who);
+  return found ?? ((await releaseWaiting(db, who)) ? issued(db, who) : null);
 }

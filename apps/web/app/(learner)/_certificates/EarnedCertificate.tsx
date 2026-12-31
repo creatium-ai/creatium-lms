@@ -1,11 +1,15 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import { CourseParams } from '@open-lms/contracts';
 import { useEffect, useState } from 'react';
 import { EarnedAward } from '../../_certificates/earned-award';
 import { forLms } from '../../_lms/page-param';
 import { pageLms } from '../../_lms/page-lms';
 import { CertificateButton, type CertificateView } from './Certificate';
+
+/** Stands apart from the line above it, which says when the course was completed. */
+const Below = styled('div')({ marginTop: 12 });
 
 async function lookup(courseId: string, signal: AbortSignal): Promise<CertificateView | null> {
   const course = CourseParams.safeParse({ courseId });
@@ -44,5 +48,9 @@ export function EarnedCertificate({ courseId }: { courseId: string }) {
       });
     return () => controller.abort();
   }, [courseId]);
-  return issued?.courseId === courseId ? <CertificateButton {...issued.view} /> : null;
+  return issued?.courseId === courseId ? (
+    <Below>
+      <CertificateButton {...issued.view} />
+    </Below>
+  ) : null;
 }
