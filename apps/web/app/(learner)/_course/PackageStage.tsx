@@ -72,10 +72,14 @@ function StageNote({
 }): JSX.Element {
   const say = useWords();
   const warns = fullscreenFailed || (note !== null && WARNINGS.has(note));
-  const message = [note, fullscreenFailed ? STAGE_NOTE.fullscreen : null].filter(Boolean).join(' ');
+  // Each on its own: a preview has other words for some of them, found by the whole sentence.
+  const message = [note, fullscreenFailed ? STAGE_NOTE.fullscreen : null]
+    .filter((text) => text !== null)
+    .map(say)
+    .join(' ');
   return (
     <div role="status">
-      {message && <Notice tone={warns ? 'warning' : 'info'}>{say(message)}</Notice>}
+      {message && <Notice tone={warns ? 'warning' : 'info'}>{message}</Notice>}
     </div>
   );
 }
