@@ -46,7 +46,11 @@ export function learnerPage<P = object>(render: Render<P>) {
       render({ me: decision.me, name: nameOf(decision.me) }, props),
       currentTheme(),
     ]);
-    return <SameTheme id={theme.id}>{page}</SameTheme>;
+    return (
+      <SameTheme id={theme.id} hasCatalog={decision.me.hasCatalog}>
+        {page}
+      </SameTheme>
+    );
   };
 }
 

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { revalidatePath } from 'next/cache';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../test/courses';
-import { signedInAs } from '../../../../../test/me';
+import { personWith, signedInAs } from '../../../../../test/me';
 import { resetRequest } from '../../../../../test/next-headers';
 import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
@@ -45,7 +45,8 @@ const listed = (available: boolean, courses: (typeof offer)[] = []) =>
 beforeEach(() => {
   resetRequest();
   resetNavigation(CATALOG_PATH);
-  vi.mocked(loadMe).mockResolvedValue(signedInAs());
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith(), hasCatalog: true } });
+  vi.mocked(fetchCatalog).mockReset();
   vi.mocked(enrollInCourse).mockReset();
 });
 afterEach(() => {
@@ -55,10 +56,13 @@ afterEach(() => {
 
 it.each(THEMES)('links the $id menu only when the company offers courses', async ({ id }) => {
   vi.stubEnv('LEARNER_THEME', id);
+  vi.mocked(loadMe).mockResolvedValue(signedInAs());
   listed(false);
   await open();
   expect(catalog()).toBeNull();
+  expect(fetchCatalog).toHaveBeenCalledOnce();
   cleanup();
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith(), hasCatalog: true } });
   listed(true);
   await open();
   expect(catalog()?.getAttribute('aria-current')).toBe('page');
@@ -126,13 +130,13 @@ it('reads the page anew after an email address was confirmed', async () => {
   vi.unstubAllGlobals();
 });
 
-it('leaves the rest of the menu available when the catalog fails', async () => {
+it('keeps the menu link when the course list fails', async () => {
   vi.mocked(fetchCatalog).mockResolvedValue({
     ok: false,
     failure: { code: 'unreachable', status: 0, requestId: null },
   });
   await open();
-  expect(catalog()).toBeNull();
+  expect(catalog()).toBeTruthy();
   expect(menu().getByRole(linkRole, { name: 'Courses' })).toBeTruthy();
   expect(screen.getByText('We could not reach the server')).toBeTruthy();
 });

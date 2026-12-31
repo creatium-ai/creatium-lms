@@ -55,6 +55,16 @@ beforeEach(async () => {
 });
 
 describe('catalog settings', () => {
+  it('includes the menu flag in /me only while a course is listed', async () => {
+    const me = async () => (await as(learner).get('/me').expect(200)).body;
+    const flag = 'hasCatalog';
+    expect(await me()).not.toHaveProperty(flag);
+    await save(on).expect(200);
+    expect(await me()).toHaveProperty(flag, true);
+    await save(off).expect(200);
+    expect(await me()).not.toHaveProperty(flag);
+  });
+
   it('starts hidden and refuses people without enrollment permission', async () => {
     expect((await manager().get(path())).body).toEqual({ enabled: false });
     await as(learner).put(path()).send(on).expect(403);

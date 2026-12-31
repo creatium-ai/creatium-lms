@@ -1,5 +1,4 @@
 import 'server-only';
-import { cache } from 'react';
 import {
   CatalogJoined,
   CourseCatalog,
@@ -19,9 +18,9 @@ export function saveCatalogSetting(courseId: string, body: CatalogEdit) {
 
 const catalog = '/me/catalog';
 
-export const fetchCatalog = cache(() =>
-  callApi({ method: 'GET', path: catalog, shape: CourseCatalog }),
-);
+export function fetchCatalog() {
+  return callApi({ method: 'GET', path: catalog, shape: CourseCatalog });
+}
 
 export function enrollInCourse(id: string) {
   return callApi({

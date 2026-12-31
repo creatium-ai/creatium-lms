@@ -56,18 +56,28 @@ interface CardProps {
   join: (id: string) => Promise<void>;
 }
 
-function Action({ course, state, join }: CardProps): JSX.Element {
+function useResultFocus(state: CardProps['state']) {
   const link = useRef<HTMLAnchorElement>(null);
+  const message = useRef<HTMLParagraphElement>(null);
   const previous = useRef(state);
   useEffect(() => {
-    // Filtering can mount an enrolled card again while the learner is typing.
+    // Filtering can mount the card again while the learner is typing.
     if (previous.current !== state && document.activeElement === document.body) {
-      link.current?.focus();
+      (link.current ?? message.current)?.focus();
     }
     previous.current = state;
   }, [state]);
+  return { link, message };
+}
+
+function Action({ course, state, join }: CardProps): JSX.Element {
+  const { link, message } = useResultFocus(state);
   if (state === 'unavailable') {
-    return <p role={STATUS}>This course is no longer available.</p>;
+    return (
+      <p role={STATUS} ref={message} tabIndex={-1}>
+        This course is no longer available.
+      </p>
+    );
   }
   if (state === 'joined' || state === 'already_enrolled') {
     return (

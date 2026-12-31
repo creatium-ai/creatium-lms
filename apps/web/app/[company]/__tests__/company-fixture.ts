@@ -20,9 +20,6 @@ vi.mock('../../_auth/kept-sign-in-ways', () => ({
   }),
 }));
 vi.mock('../../(learner)/_guard/account', () => ({ loadAccount: async () => null }));
-vi.mock('../../_api/course-catalog', () => ({
-  fetchCatalog: async () => ({ ok: true, data: { available: false, courses: [] } }),
-}));
 vi.mock('../../(learner)/_home/coach', () => ({ loadCoach: async () => null }));
 vi.mock('../../_api/brand', () => ({
   loadBrand: async () => ({

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourseCatalog } from '../CourseCatalog';
 
@@ -12,8 +12,8 @@ const course = {
 
 const button = 'button';
 const linkRole = 'link';
-const search = (value: string) =>
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+const searchBox = () => screen.getByRole('searchbox');
+const search = (value: string) => fireEvent.change(searchBox(), { target: { value } });
 const click = () => fireEvent.click(screen.getByRole(button));
 afterEach(cleanup);
 
@@ -45,8 +45,8 @@ describe('the learner catalog', () => {
       expect(enroll).toHaveBeenCalledOnce();
       expect(enroll).toHaveBeenCalledWith(course.id);
       const link = await screen.findByRole(linkRole, { name: 'Open course' });
-      expect(document.activeElement).toBe(link);
-      const input = screen.getByRole('searchbox');
+      await waitFor(() => expect(document.activeElement).toBe(link));
+      const input = searchBox();
       input.focus();
       search('other');
       search('');
@@ -67,11 +67,19 @@ describe('enrollment failures', () => {
     expect(enroll).toHaveBeenCalledTimes(2);
   });
 
-  it('does not offer to open a course that is no longer available', async () => {
+  it('moves focus to the unavailable message when it replaces the button', async () => {
     const enroll = vi.fn(async () => 'unavailable' as const);
     render(<CourseCatalog courses={[course]} enroll={enroll} />);
+    screen.getByRole(button).focus();
     click();
-    expect((await screen.findByRole('status')).textContent).toMatch(/no longer available/);
+    const message = await screen.findByRole('status');
+    expect(message.textContent).toMatch(/no longer available/);
+    await waitFor(() => expect(document.activeElement).toBe(message));
     expect(screen.queryByRole(linkRole)).toBeNull();
+    const input = searchBox();
+    input.focus();
+    search('other');
+    search('');
+    expect(document.activeElement).toBe(input);
   });
 });

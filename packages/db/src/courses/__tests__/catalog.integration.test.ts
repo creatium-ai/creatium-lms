@@ -14,7 +14,7 @@ import {
   enrolments,
   organisations,
 } from '../../schema.js';
-import { joinListedCourse, myCatalog } from '../catalog-settings.js';
+import { hasCatalog, joinListedCourse, myCatalog } from '../catalog-settings.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 
 let t: OpenTestDb;
@@ -42,6 +42,20 @@ beforeEach(async () => {
 });
 
 describe('a company catalog for self-enrollment', () => {
+  it('keeps the menu after the last enrollment and hides it when the company closes', async () => {
+    const visible = () => hasCatalog(t.db, person);
+    expect(await visible()).toBe(false);
+    await t.db
+      .insert(courseCatalogSettings)
+      .values({ courseId: course, organisationId: org, enabled: true });
+    expect(await visible()).toBe(true);
+    expect(await joinListedCourse(t.db, person, course)).toBe('joined');
+    expect(await myCatalog(t.db, person)).toEqual({ available: true, courses: [] });
+    expect(await visible()).toBe(true);
+    await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
+    expect(await visible()).toBe(false);
+  });
+
   it('requires an enabled setting from the same company, even after a stale read', async () => {
     const key = { courseId: course, organisationId: org };
     const list = () => myCatalog(t.db, person);

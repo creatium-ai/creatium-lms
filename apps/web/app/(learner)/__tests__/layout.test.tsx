@@ -10,9 +10,6 @@ import { studio } from '../_themes/studio';
 import LearnerLayout from '../layout';
 
 vi.mock('../_guard/who', () => ({ loadLearner: vi.fn() }));
-vi.mock('../learner/catalog/load', () => ({
-  loadCatalog: async () => ({ ok: false, failure: { code: 'unreachable' } }),
-}));
 vi.mock('../_home/coach', () => ({ loadCoach: vi.fn() }));
 vi.mock('../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 vi.mock('../_guard/account', () => ({ loadAccount: vi.fn() }));

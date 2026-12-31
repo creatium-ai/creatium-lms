@@ -81,6 +81,18 @@ function join(session: Session, course?: Course): Answer {
   return ok({ status: 'joined' });
 }
 
+function offersFor(token: string) {
+  const listings = companies.get(keyOf(token));
+  return [...(listings ?? [])].flatMap(([key, admin]) => {
+    const course = courseNow(admin, key);
+    return course?.published ? [course] : [];
+  });
+}
+
+export function catalogMenu(token: string) {
+  return offersFor(token).length ? { hasCatalog: true as const } : {};
+}
+
 function learner(token: string, id?: string): Answer {
   const stopped = stoppedSession(token);
   if (stopped) {
@@ -90,10 +102,7 @@ function learner(token: string, id?: string): Answer {
   if (!session) {
     return missing();
   }
-  const offers = [...catalogOf(token)].flatMap(([key, admin]) => {
-    const course = courseNow(admin, key);
-    return course?.published ? [course] : [];
-  });
+  const offers = offersFor(token);
   return id
     ? join(
         session,

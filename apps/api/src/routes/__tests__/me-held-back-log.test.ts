@@ -14,7 +14,7 @@ const OTHER_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a09';
 const HOUR_MS = 3_600_000;
 
 /** `/me` for one signed-in person at a time, with every domain line it writes. */
-function meApp(clock: { now: number } = { now: 0 }) {
+function meApp(clock: { now: number } = { now: 0 }, db?: () => never) {
   const logged: LogEntry[] = [];
   let principal = PERSON;
   const app = express();
@@ -25,13 +25,23 @@ function meApp(clock: { now: number } = { now: 0 }) {
     (entry) => logged.push(entry),
   );
   const told = shortCache<void>({ keepMs: HOUR_MS, maxEntries: 10, now: () => clock.now });
-  registerMeRoutes(api, () => false, told);
+  registerMeRoutes(api, db, () => false, told);
   const me = (as: Principal) => {
     principal = as;
     return request(app).get('/me');
   };
   return { me, logged };
 }
+
+it('warns and still answers when the catalog check fails', async () => {
+  const { me, logged } = meApp(undefined, () => {
+    throw new Error('Catalog offline');
+  });
+  const res = await me(PERSON);
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual(PERSON);
+  expect(logged).toMatchObject([{ level: 'warn', msg: expect.stringMatching(/catalog/i) }]);
+});
 
 describe('GET /me when an admin role is held back for want of a one-time code', () => {
   it('answers as before: the line changes nothing in the answer', async () => {
