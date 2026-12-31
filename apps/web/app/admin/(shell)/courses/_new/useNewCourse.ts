@@ -52,6 +52,8 @@ function useStep(isNamed: boolean, needsRequired: boolean): Step {
 export interface NewCourseState extends KeptCourseState {
   step: Step;
   needsRequired: boolean;
+  /** New each time the next step was asked for without a required lesson. */
+  blocked: object | null;
   values: FormValues;
   errors: FieldErrors;
   /** Its modules, as they are here and as they were last saved. */
@@ -101,6 +103,7 @@ export function useNewCourse(owner: string): NewCourseState {
   );
   const lessons = edit.draft.flatMap(({ items }) => items);
   const needsRequired = lessons.length > 0 && lessons.every((item) => item.optional);
+  const [blocked, setBlocked] = useState<object | null>(null);
   const step = useStep(checkDetails(values).ok, needsRequired);
   const touched = values !== EMPTY_FORM || edit !== NEW_EDIT || hasOwnPicture;
   useLeaveWarning(touched);
@@ -123,7 +126,9 @@ export function useNewCourse(owner: string): NewCourseState {
       return;
     }
     setErrors({});
-    show(availableStep(next, needsRequired));
+    const available = availableStep(next, needsRequired);
+    setBlocked(available === next ? null : {});
+    show(available);
   };
-  return { step, needsRequired, touched, ...typed, ...own, go, refuseDetails, ...kept };
+  return { step, needsRequired, blocked, touched, ...typed, ...own, go, refuseDetails, ...kept };
 }

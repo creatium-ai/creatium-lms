@@ -185,7 +185,12 @@ describe('the three steps of a new course', () => {
   it('keeps the author on Content until a lesson is required', async () => {
     onlyOptional();
     await press(NEW_COPY.toPreview);
-    expect(screen.getByText('Mark at least one lesson as required.')).toBeTruthy();
+    const focused = document.activeElement;
+    expect(focused?.getAttribute('role')).toBe('alert');
+    expect(focused?.textContent).toBe('Mark at least one lesson as required.');
+    button(NEW_COPY.toPreview).focus();
+    await press(NEW_COPY.toPreview);
+    expect(document.activeElement).toBe(focused);
     noButton(NEW_COPY.publish);
     noButton(/^Save as draft/);
     expect(addCourseAction).not.toHaveBeenCalled();

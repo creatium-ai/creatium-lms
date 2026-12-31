@@ -84,7 +84,9 @@ function standingOf({ items: all, opensAfter }: CourseModule): string {
   if (opensAfter !== null) {
     return `Opens after ${opensAfter}`;
   }
-  const lessons = items.length === 1 ? '1 lesson' : `${items.length} lessons`;
+  // The list below has the optional ones too.
+  const kind = items.length < all.length ? 'required lesson' : 'lesson';
+  const lessons = items.length === 1 ? `1 ${kind}` : `${items.length} ${kind}s`;
   return done === 0 ? lessons : `${done} of ${lessons}`;
 }
 
