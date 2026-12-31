@@ -13,9 +13,12 @@ import { useCreatiumForm, type CreatiumForm } from './useCreatiumForm';
 const wentWell = (answer: CreatiumAnswer): boolean =>
   answer.kind === 'saved' || (answer.kind === 'checked' && answer.result === 'ok');
 
-function textOf(answer: CreatiumAnswer): string {
+function textOf(answer: CreatiumAnswer, keyVisible: boolean): string {
   if (answer.kind === 'saved') {
     return answer.settings.key ? 'Saved.' : 'Removed.';
+  }
+  if (answer.kind === 'invalid' && !keyVisible) {
+    return C.SAVED_KEY_CHECK_FAILED;
   }
   return answer.kind === 'checked' ? C.CHECKED[answer.result] : C.FAILURES[answer.kind];
 }
@@ -102,8 +105,9 @@ function KeyCard({ form }: { form: CreatiumForm }): JSX.Element {
   const [removing, setRemoving] = useState(false);
   const { answer, doing, keyOpen, run, settings } = form;
   const ready = settings.status === 'ready';
+  const keyVisible = ready && keyOpen;
   const well = answer !== null && wentWell(answer);
-  const said = well ? textOf(answer) : '';
+  const said = well ? textOf(answer, keyVisible) : '';
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     void run('save');
@@ -112,10 +116,10 @@ function KeyCard({ form }: { form: CreatiumForm }): JSX.Element {
     <SectionCard title={C.CARD_TITLE} description={C.BY_CHAT}>
       <Form onSubmit={submit} noValidate>
         <SavedKeyRow form={form} onRemove={() => setRemoving(true)} />
-        {ready && keyOpen ? <KeyField form={form} /> : null}
+        {keyVisible ? <KeyField form={form} /> : null}
         {answer && !well ? (
           <Notice tone="warning" role="alert">
-            {textOf(answer)}
+            {textOf(answer, keyVisible)}
           </Notice>
         ) : null}
         <Actions>

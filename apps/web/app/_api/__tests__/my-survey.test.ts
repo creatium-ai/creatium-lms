@@ -26,6 +26,16 @@ describe('the survey of a learner', () => {
     expect(send.mock.calls[1]?.[1]?.body).toBe(JSON.stringify(SENT));
   });
 
+  it('keeps the review token when reading and answering a survey', async () => {
+    const { send, context } = api();
+    const review = 'c'.repeat(64);
+    const survey = { withNames: false, questions: [STARS], review };
+    send.mockResolvedValueOnce(Response.json({ survey }));
+    expect(await readMySurvey(COURSE_ID, context)).toEqual({ ok: true, data: { survey } });
+    await answerMySurvey(COURSE_ID, { ...SENT, review }, context);
+    expect(JSON.parse(String(send.mock.calls[1]?.[1]?.body))).toEqual({ ...SENT, review });
+  });
+
   it('never sends what is no id, or no answer', async () => {
     const { send, context } = api();
     const missing = { ok: false, failure: { code: 'not_found' } };

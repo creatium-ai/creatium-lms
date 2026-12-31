@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aGroup, GROUP_ID, MEMBER_ID } from '../../../../../../../test/groups';
@@ -404,6 +404,20 @@ describe('a change overtaken by someone else', () => {
 });
 
 describe('deleting', () => {
+  it('does not say another group was deleted while the first delete is pending', async () => {
+    const reply = Promise.withResolvers<{ kind: 'deleted' }>();
+    actions.deleteGroupAction.mockReturnValueOnce(reply.promise);
+    const { rerender } = show();
+    await click('Delete group');
+    await confirm('Delete group');
+    expect(actions.deleteGroupAction).toHaveBeenCalledTimes(1);
+    rerender(screenOf({ view: view({ id: '22222222-2222-4222-8222-222222222299' }) }));
+    rerender(screenOf({ view: NOBODY }));
+    expect(screen.getByRole('heading', { name: 'This group no longer exists' })).toBeTruthy();
+    await act(async () => reply.resolve({ kind: 'deleted' }));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('says how many people are in it, then goes to the list', async () => {
     actions.deleteGroupAction.mockResolvedValue({ kind: 'deleted' });
     show();

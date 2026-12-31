@@ -19,6 +19,7 @@ import {
   type CourseRow,
   type Database,
   type ProbedVideo,
+  type VideoCompletionClaim,
   type VideoRow,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
@@ -140,12 +141,12 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
 }
 
 /** Ends or reopens an upload that was not completed, unless a change of its course ended it meanwhile. */
-async function letGo({ db, actor }: UploadContext, uploadId: string, err: unknown) {
+async function letGo({ db, actor }: UploadContext, claim: VideoCompletionClaim, err: unknown) {
   if (!(err instanceof Refused || err instanceof PlaceGone)) {
-    await reopenUpload(db, uploadId);
+    await reopenUpload(db, claim);
     return err;
   }
-  const wasOpen = await endVideoUpload(db, actor, uploadId, { refused: err.reason });
+  const wasOpen = await endVideoUpload(db, actor, claim, { refused: err.reason });
   if (!wasOpen) {
     return noSuchUpload();
   }
@@ -189,13 +190,13 @@ export async function completeUpload(
     }
     const video = openVideo(claimed);
     const probed = await checkedFile(store, video);
-    const result = await attachVideo(db, actor, uploadId, probed, seen);
+    const result = await attachVideo(db, actor, claimed, probed, seen);
     if (result.status !== 'attached') {
       throw notAttached(result.status, video);
     }
     return await toAnswer(db, result);
   } catch (err) {
-    const answer = await letGo(context, uploadId, err);
+    const answer = await letGo(context, claimed, err);
     await removeIfForgotten(context, claimed);
     throw answer;
   }

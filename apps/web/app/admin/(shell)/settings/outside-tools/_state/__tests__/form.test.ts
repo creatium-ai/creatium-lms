@@ -80,8 +80,17 @@ describe('a tool that is there', () => {
 
   it.each<[Partial<ToolValues>, object]>([
     [{ name: ' Sales coach ' }, { name: 'Sales coach' }],
-    [{ loginUrl: 'https://b.example.org/in' }, { loginUrl: 'https://b.example.org/in' }],
-    [{ targetLinkUri: 'https://b.example.org/x' }, { targetLinkUri: 'https://b.example.org/x' }],
+    [
+      { loginUrl: 'https://b.example.org/in' },
+      { loginUrl: 'https://b.example.org/in', was: { loginUrl: 'https://tool.example.org/login' } },
+    ],
+    [
+      { targetLinkUri: 'https://b.example.org/x' },
+      {
+        targetLinkUri: 'https://b.example.org/x',
+        was: { targetLinkUri: 'https://tool.example.org/launch' },
+      },
+    ],
     [
       { redirectUris: 'https://b.example.org/y' },
       {
@@ -171,11 +180,19 @@ it('reads the fields from the paths the API names', () => {
 it('opts in to picking content and can turn it off again', () => {
   const deepLinkUrl = 'https://tool.example.org/list';
   expect(bodyOf({ ...TYPED, deepLinkUrl })).toMatchObject({ deepLinkUrl });
-  const tool = { ...aTool(), deepLinkUrl };
-  expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '' }, tool)).toEqual({ deepLinkUrl: null });
+  const empty = aTool();
+  expect(bodyOf({ ...valuesOf(empty), deepLinkUrl }, empty)).toEqual({
+    deepLinkUrl,
+    was: { deepLinkUrl: null },
+  });
+  const tool = { ...empty, deepLinkUrl };
+  expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '' }, tool)).toEqual({
+    deepLinkUrl: null,
+    was: { deepLinkUrl },
+  });
   expect(bodyOf({ ...valuesOf(tool), deepLinkUrl: '', custom: 'level=two' }, tool)).toEqual({
     deepLinkUrl: null,
     custom: { level: 'two' },
-    was: { custom: {} },
+    was: { custom: {}, deepLinkUrl },
   });
 });

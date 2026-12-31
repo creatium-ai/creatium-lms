@@ -1,5 +1,11 @@
 /** What an audit record says was done to the company, its job titles, its skills or its own fields. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
+  'notification_group.saved': 'saved the notification group',
+  'notification_group.renamed': 'renamed the notification group',
+  'notification_group.deleted': 'deleted the notification group',
+  'notification.reminded': 'sent a reminder for',
+  'notification.created': 'created the notification',
+  'notification.deleted': 'deleted the notification',
   'skill.created': 'added',
   'skill.renamed': 'renamed',
   'job_role.created': 'created',

@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedCourse, stored } from '@open-lms/db/testing';
@@ -12,9 +11,7 @@ import {
   formOf,
   type TestTool,
 } from '../../__tests__/lti-tool.js';
-import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
-import { registerCourseCertificateRoutes } from '../../routes/course-certificates.js';
 
 let world: World;
 let tool: TestTool;
@@ -116,21 +113,7 @@ it('a score that completes a course writes one line, however often the tool says
   expect(lines()).toEqual(['attempt started', 'course completed']);
 });
 
-const certificateAs = (actor: Actor, id: string) =>
-  request(
-    testApp(
-      (api) => registerCourseCertificateRoutes(api, () => world.db),
-      signedInAs({
-        ...PERSON,
-        id: actor.id,
-        organisationId: actor.organisationId,
-        roles: [],
-        permissions: [],
-      }),
-    ).app,
-  ).get(`/me/certificates/${id}`);
-
-it('awards one private certificate for repeated LTI completion scores', async () => {
+it('lets the learner download one private certificate after repeated LTI completion scores', async () => {
   const launched = await launchedLearner();
   await world.db
     .update(schema.users)
@@ -144,7 +127,9 @@ it('awards one private certificate for repeated LTI completion scores', async ()
     world.db.execute<{ id: string; shared: boolean }>(sql`
     select id, shared from course_certificates where enrolment_id = ${launched.enrolmentId}
   `);
+  const lookup = `/me/courses/${launched.courseId}/certificate`;
   expect((await awards()).rows).toEqual([]);
+  expect((await launched.learner.call('get', lookup)).status).toBe(404);
 
   const token = await tokenFor(launched.clientId);
   const submitted = score(launched.subject);
@@ -162,13 +147,39 @@ it('awards one private certificate for repeated LTI completion scores', async ()
   expect(rows).toEqual([{ id: expect.any(String), shared: false }]);
   const award = rows[0]!;
 
+  const details = `/me/certificates/${award.id}`;
+  const result = await launched.learner.call('get', lookup);
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({
+    certificateId: award.id,
+    recipient: 'G33 Learner',
+    status: 'valid',
+  });
+  expect(result.headers['cache-control']).toBe('private, no-store');
+
   await post().expect(204);
   expect((await awards()).rows).toEqual(rows);
+  expect((await launched.learner.call('get', lookup)).body).toEqual(result.body);
 
-  const result = await certificateAs(launched.learner, award.id).expect(200);
-  expect(result.body).toMatchObject({ recipient: 'G33 Learner', status: 'valid' });
-  await certificateAs(await world.actor(), award.id).expect(404);
-  await certificateAs(await world.actor([], world.otherOrg), award.id).expect(404);
+  const byId = await launched.learner.call('get', details);
+  expect(byId.status).toBe(200);
+  expect(byId.body).toMatchObject({ recipient: 'G33 Learner', status: 'valid' });
+
+  const download = `${details}/download`;
+  const pdf = await launched.learner.call('get', download);
+  expect(pdf.status).toBe(200);
+  expect(pdf.headers).toMatchObject({
+    'content-type': 'application/pdf',
+    'content-disposition': 'attachment; filename=certificate.pdf',
+    'cache-control': 'private, no-store',
+  });
+  expect((pdf.body as Buffer).toString('ascii', 0, 5)).toBe('%PDF-');
+
+  for (const peer of [await world.actor(), await world.actor([], world.otherOrg)]) {
+    for (const path of [lookup, details, download]) {
+      expect((await peer.call('get', path)).status).toBe(404);
+    }
+  }
 });
 
 describe('the token endpoint', () => {

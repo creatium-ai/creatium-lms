@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
@@ -9,9 +9,19 @@ import { type Database } from '../sign-in.js';
 import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
 import { contentHeld } from './held.js';
 import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
-import { AT_REST, OPEN_STATES, UPLOAD_IDLE } from './states.js';
+import {
+  AT_REST,
+  completionDeadline,
+  completionId,
+  OPEN_STATES,
+  ownsCompletion,
+  UPLOAD_IDLE,
+  type VideoCompletionClaim,
+} from './states.js';
 
 const { videos } = schema;
+
+export type { VideoCompletionClaim } from './states.js';
 
 export type VideoRow = typeof videos.$inferSelect;
 
@@ -162,21 +172,24 @@ export async function claimCompletion(
   db: Database,
   organisationId: string,
   id: string,
-): Promise<VideoRow | undefined> {
+): Promise<(VideoRow & VideoCompletionClaim) | undefined> {
   const [video] = await db
     .update(videos)
     .set({ state: 'completing', expiresAt: sql`now() + ${UPLOAD_IDLE}` })
     .where(and(awaited(organisationId, id), AT_REST))
-    .returning();
+    .returning({ ...getTableColumns(videos), completionDeadline });
   return video;
 }
 
 /** After completing failed for a reason that may pass: the caller can try again. */
-export async function reopenUpload(db: Database, id: string): Promise<void> {
+export async function reopenUpload(
+  db: Database,
+  claim: VideoCompletionClaim | string,
+): Promise<void> {
   await db
     .update(videos)
     .set({ state: 'uploading', expiresAt: sql`now() + ${UPLOAD_IDLE}` })
-    .where(and(eq(videos.id, id), eq(videos.state, 'completing')));
+    .where(and(eq(videos.id, completionId(claim)), ownsCompletion(claim)));
 }
 
 /**
@@ -186,9 +199,10 @@ export async function reopenUpload(db: Database, id: string): Promise<void> {
 export function endVideoUpload(
   db: Database,
   actor: AuditActor,
-  id: string,
+  claim: VideoCompletionClaim | string,
   why: { cancelled: true } | { refused: VideoRefusal },
 ): Promise<boolean> {
+  const id = completionId(claim);
   return db.transaction(async (tx) => {
     const ended = await tx
       .update(videos)
@@ -197,7 +211,7 @@ export function endVideoUpload(
         and(
           eq(videos.id, id),
           eq(videos.organisationId, actor.organisationId),
-          'refused' in why ? eq(videos.state, 'completing') : AT_REST,
+          'refused' in why ? ownsCompletion(claim) : AT_REST,
         ),
       )
       .returning({ id: videos.id });

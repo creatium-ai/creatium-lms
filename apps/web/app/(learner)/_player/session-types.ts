@@ -36,5 +36,5 @@ export interface VideoSession {
   /** Another tab is taking the course over: pause and save. */
   release(): Promise<void>;
   /** The page is going: save, then stop listening. Settles once the last report is answered. */
-  dispose(): Promise<void>;
+  dispose(save?: boolean): Promise<void>;
 }

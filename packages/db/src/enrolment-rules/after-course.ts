@@ -207,8 +207,13 @@ export async function recordRulesGone(
   afterCourseId: string,
   rules: readonly { id: string; given: string }[],
 ): Promise<void> {
-  for (const { id: ruleId, given } of rules) {
-    const details = { ruleId, kind: 'course' as const, afterCourseId };
-    await recordAudit(tx, actor, { action: 'enrolment_rule.deleted', targetId: given, details });
-  }
+  await recordAudit(
+    tx,
+    actor,
+    rules.map(({ id: ruleId, given }) => ({
+      action: 'enrolment_rule.deleted',
+      targetId: given,
+      details: { ruleId, kind: 'course', afterCourseId },
+    })),
+  );
 }

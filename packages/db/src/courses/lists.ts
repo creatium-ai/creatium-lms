@@ -95,6 +95,7 @@ export interface CourseLearnersRequest extends Among {
   /** Everyone without it. */
   status?: LearnerStatus;
   after?: EnrolmentKey;
+  includeRemovalReview?: boolean;
   limit: number;
 }
 
@@ -133,7 +134,10 @@ export async function listCourseLearners(
     return undefined;
   }
   const chosen = { where: ofCourse(request), first: oldestFirst, limit: request.limit + 1 };
-  const rows = await learnerRows(db, chosen, oldestFirst);
+  const reviewFor = request.includeRemovalReview
+    ? { organisationId: request.scope.organisationId, courseId: request.courseId }
+    : undefined;
+  const rows = await learnerRows(db, chosen, oldestFirst, reviewFor);
   const page = toPage(rows, request.limit, (row) => ({ at: row.at, id: row.enrolment.id }));
   return { items: page.items.map(toLearner), next: page.next };
 }

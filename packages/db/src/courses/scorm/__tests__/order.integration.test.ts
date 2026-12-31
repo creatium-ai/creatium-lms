@@ -80,6 +80,26 @@ async function waits(who: InModules, itemId: string) {
   }
   return result.outline.modules.flatMap((m) => m.items).find((i) => i.id === itemId)?.opensAfter;
 }
+
+it('keeps both repeated SCORM dependents behind their prerequisite in outline and launch', async () => {
+  const who = await start();
+  const [a, first, second] = await add(who, { id: 'A' }, ['A', 'B', 'B']);
+  const [unrelatedA, unrelatedB] = await add(who);
+  const answers = [];
+  for (const itemId of [first, second]) {
+    answers.push([await waits(who, itemId), await launch(who, itemId)]);
+  }
+  const blocked = [expect.objectContaining({ id: a, alternatives: [a] }), 'opens_after'];
+  expect(answers).toEqual([blocked, blocked]);
+  await finish(who, a);
+  for (const itemId of [first, second]) {
+    expect(await waits(who, itemId)).toBeUndefined();
+    expect(await launch(who, itemId)).toBe('launched');
+  }
+  expect(await waits(who, unrelatedB)).toMatchObject({ id: unrelatedA });
+  expect(await launch(who, unrelatedB)).toBe('opens_after');
+});
+
 it('uses the status, even after a fail completed the attempt, and isolates uploads', async () => {
   const who = await start();
   const [a, b] = await add(who, { id: 'A', status: 'passed' });

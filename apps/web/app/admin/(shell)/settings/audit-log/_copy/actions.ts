@@ -37,7 +37,7 @@ export const ACTION_GROUPS = {
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.', 'skill.', 'own_field.').filter(other),
-  notifications: startingWith('notification.'),
+  notifications: startingWith('notification.', 'notification_group.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),

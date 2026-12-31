@@ -32,7 +32,9 @@ export async function sendAction(input: unknown) {
   }
   const answer = await createNotification(draft.data);
   if (!answer.ok) {
-    return { kind: answer.kind };
+    return answer.kind === 'not_found'
+      ? { kind: answer.kind, paths: answer.paths }
+      : { kind: answer.kind };
   }
   revalidatePath(path);
   return { kind: answer.data.state };

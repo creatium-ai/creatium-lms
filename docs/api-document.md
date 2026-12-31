@@ -64,6 +64,16 @@ No viewer is shipped with the install. A viewer would be one more dependency ser
 customer, and the install loads nothing from the internet. Open `openapi.json` in any OpenAPI
 viewer or editor plugin on your own machine; the file is all it needs.
 
+### Removing both Admin grants
+
+With `roles.manage`, read `GET /people/{id}?roleReview=true` before confirming removal. Copy its
+`adminGrantReview` object into the body of `POST /people/{id}/roles/remove-admin`. Each of its two
+fields, `admin` and `itAdmin`, is the manual grant ID or `null` when that grant was absent.
+
+If either grant changed after the read, the API returns `409 conflict` with detail path
+`body.adminGrantReview` and leaves both grants alone. Read the person again before confirming
+another request. A successful removal leaves any Admin access supplied by setup or directory sync.
+
 ## How a route gets into it
 
 Adding the route with `api.route({ ... })` is the whole step. From that one declaration the

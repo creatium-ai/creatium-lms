@@ -5,6 +5,7 @@ import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { EnrolmentRemovalReview } from './enrolment.js';
 import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
@@ -308,6 +309,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** Opaque version of the individual enrollment reviewed in this roster. */
+  removalReview: EnrolmentRemovalReview.optional(),
   /** When their access ends, null for no end or for a removed person. */
   endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),

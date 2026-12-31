@@ -61,6 +61,7 @@ function registerList(api: Api, db: () => Database): void {
         ...filter,
         shownAs: kind,
         kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : LIBRARY_READ_KINDS,
+        withPackagePresence: !forCourse,
         organisationId: principal.organisationId,
         after: decodeCursor(EnrolmentListKey, cursor),
       });
@@ -68,6 +69,7 @@ function registerList(api: Api, db: () => Database): void {
         items: page.items.map(toEntry),
         nextCursor: encodeCursor(page.next),
         total: page.total,
+        hasPackageItems: page.hasPackageItems,
       };
     },
   });
