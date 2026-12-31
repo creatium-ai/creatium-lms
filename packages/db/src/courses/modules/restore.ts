@@ -3,6 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
+import { isRequired, THE_ITEM } from '../items/shown.js';
 import { settleCourse } from '../items/total.js';
 import { timeText } from '../raw.js';
 import { itemsWhere } from './room.js';
@@ -109,8 +110,8 @@ async function putBack(
   item: CourseItemRow,
 ): Promise<RestoreItemResult> {
   const { id: courseId, published } = course;
-  const required = and(itemsWhere(courseId), eq(courseItems.optional, false));
-  if (item.optional && (await tx.$count(courseItems, required)) === 0) {
+  const required = and(itemsWhere(courseId), isRequired(THE_ITEM));
+  if (item.optional && !item.hidden && (await tx.$count(courseItems, required)) === 0) {
     return { status: 'required_lesson' };
   }
   if ((await tx.$count(courseItems, itemsWhere(courseId))) >= MAX_COURSE_ITEMS) {

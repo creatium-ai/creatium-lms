@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Choice } from './_add/choices';
-import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
+import { isModuleFull, itemAt, placeOf, type Change, type Home, type Place } from './changes';
 import {
   calledIn,
   emptyModule,
@@ -125,6 +125,17 @@ function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   };
 }
 
+/** Out of sight for learners, or back in it. */
+function hideActions({ draft, act }: Desk) {
+  const hide = (of: 'module' | 'item', hidden: boolean, { key, title }: Home) =>
+    act({ do: 'hide', of, key, hidden }, (hidden ? SAID.hidden : SAID.shown)(title), menuOf(key));
+  return {
+    hideModule: (module: DraftModule, hidden: boolean) =>
+      hide('module', hidden, { key: module.key, title: calledIn(draft, module) }),
+    hideItem: (item: DraftItem, hidden: boolean) => hide('item', hidden, item),
+  };
+}
+
 /** A lesson that is written here is in the draft from its first words on. */
 function writeActions({ draft, apply, tell, ask, close }: Desk) {
   return {
@@ -197,7 +208,12 @@ export function useEditor(draft: Draft, apply: (change: Change) => void) {
     tell(message, focus);
   };
   const desk: Desk = { draft, apply, act, tell, ask, close: () => setAsking(null) };
-  const actions = { ...moduleActions(desk), ...itemActions(desk), ...writeActions(desk) };
+  const actions = {
+    ...moduleActions(desk),
+    ...itemActions(desk),
+    ...hideActions(desk),
+    ...writeActions(desk),
+  };
   const drop = (drag: Drag) => {
     // Let go where it was: nothing changes, so there is nothing to say either.
     const refused = markOf(draft, drag) ? land(draft, drag, actions) : null;

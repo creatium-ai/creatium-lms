@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
@@ -24,6 +24,7 @@ import {
   type OrderedLesson,
 } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { isShown, THE_ITEM } from './shown.js';
 
 const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
 
@@ -93,7 +94,7 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
-/** Each lesson of a course, with how far an enrolment is in it. Without one nothing is started. */
+/** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
 function rowsOf(
   db: Database,
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
@@ -115,13 +116,13 @@ function rowsOf(
       and(
         eq(courseItems.moduleId, courseModules.id),
         eq(courseItems.courseId, courseModules.courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
     .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
     .leftJoin(scormPackages, currentPackage)
     .leftJoin(scormAttempts, ownRun)
-    .where(eq(courseModules.courseId, courseId))
+    .where(and(eq(courseModules.courseId, courseId), eq(courseModules.hidden, false)))
     .orderBy(asc(courseModules.position), asc(courseItems.position));
 }
 

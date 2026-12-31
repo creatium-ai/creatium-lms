@@ -1,4 +1,10 @@
-import { type AuditActor, checkCompanyStorage, type CourseRow, type Database } from '@open-lms/db';
+import {
+  type AuditActor,
+  checkCompanyStorage,
+  type CourseRow,
+  type Database,
+  shownIn,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
@@ -61,7 +67,9 @@ async function fromFile(
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
   }
-  const lessons = checked.course.modules?.flatMap((module) => module.lessons) ?? [];
+  const lessons = shownIn(
+    checked.course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
+  );
   const kept = lessons.filter(
     ({ content }) => !isTool(content) || (content.choice && checked.tools?.has(content.choice)),
   );

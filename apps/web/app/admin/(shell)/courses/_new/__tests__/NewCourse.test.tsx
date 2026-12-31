@@ -210,6 +210,26 @@ describe('the three steps of a new course', () => {
     expect(button(NEW_COPY.publish)).toBeTruthy();
   });
 
+  it('shows in the preview what learners will see, without what is hidden', async () => {
+    const [shown, hidden] = [anItem(1, 'Guide'), anItem(2, 'Not yet', { hidden: true })];
+    const home = NEW_EDIT.draft[0]!;
+    const edit = [shown, hidden].reduce(
+      (now, item, at) =>
+        withChange(now, {
+          do: 'add_item',
+          home,
+          item: { ...item, id: null, key: `new-${at + 2}` },
+        }),
+      NEW_EDIT,
+    );
+    keepCourse(ADMIN, { step: 'content', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText('Not yet')).toBeTruthy();
+    await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Guide')).toBeTruthy();
+    expect(screen.queryByText('Not yet')).toBeNull();
+  });
+
   it('says that an upload needs a required lesson first', async () => {
     onlyOptional();
     await openDialog(/^SCORM or cmi5/);

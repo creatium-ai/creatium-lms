@@ -10,6 +10,8 @@ const Id = Text.nullable();
 // A tab can hold what an earlier version kept, with the stored word for no name as the name.
 const Name = Text.transform(ownName);
 
+const Hidden = z.boolean().optional();
+
 const Item = z.object({
   key: Text,
   id: Id,
@@ -18,10 +20,11 @@ const Item = z.object({
   content: Content,
   started: z.boolean(),
   optional: z.boolean().optional(),
+  hidden: Hidden,
   libraryItemId: Text.optional(),
   package: ItemPackage.nullable().optional(),
 });
-const Module = z.object({ key: Text, id: Id, title: Name, items: z.array(Item) });
+const Module = z.object({ key: Text, id: Id, title: Name, hidden: Hidden, items: z.array(Item) });
 const Home = z.object({ key: Text, title: Name });
 const Index = z.int().min(0);
 
@@ -29,6 +32,12 @@ const Change = z.discriminatedUnion('do', [
   z.object({ do: z.literal('add_module'), module: Module }),
   z.object({ do: z.literal('rename_module'), key: Text, title: Name }),
   z.object({ do: z.literal('move_module'), key: Text, index: Index }),
+  z.object({
+    do: z.literal('hide'),
+    of: z.enum(['module', 'item']),
+    key: Text,
+    hidden: z.boolean(),
+  }),
   z.object({ do: z.literal('remove_module'), key: Text, holding: z.array(Item) }),
   z.object({ do: z.literal('add_item'), home: Home, item: Item }),
   z.object({ do: z.literal('change_item'), home: Home, item: Item }),

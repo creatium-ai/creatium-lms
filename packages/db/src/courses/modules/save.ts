@@ -39,7 +39,7 @@ function prepare(
   sent: readonly CopiedModule[],
   held: HeldItems,
 ): Ready | 'unknown' | 'kind_in_use' {
-  const modules = allFilledIn(sent, held);
+  const modules = allFilledIn(sent, held, current);
   // The one part of a course that was never divided gets its name now, which is a change.
   const stored = current.map((module) => ({ ...module, title: module.title ?? '' }));
   const plan = modules && planModules(stored, modules);

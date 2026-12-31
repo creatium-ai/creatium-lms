@@ -26,6 +26,8 @@ export type Change =
   | { do: 'add_module'; module: DraftModule }
   | { do: 'rename_module'; key: string; title: string }
   | { do: 'move_module'; key: string; index: number }
+  /** Out of sight for learners, or back in it. */
+  | { do: 'hide'; of: 'module' | 'item'; key: string; hidden: boolean }
   /** `holding`: the items it had, which go with it. */
   | { do: 'remove_module'; key: string; holding: readonly DraftItem[] }
   | { do: 'add_item'; home: Home; item: DraftItem }
@@ -136,6 +138,17 @@ function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
   }));
 }
 
+/** A module and its lesson can have one key: the id of a course that was divided. */
+function hide(draft: Draft, { of, key, hidden }: Extract<Change, { do: 'hide' }>): Draft {
+  if (of === 'module') {
+    return changeModule(draft, key, (module) => ({ ...module, hidden }));
+  }
+  return draft.map((module) => ({
+    ...module,
+    items: module.items.map((item) => (item.key === key ? { ...item, hidden } : item)),
+  }));
+}
+
 /** A full module takes no more. */
 function moveItem(draft: Draft, key: string, { moduleKey, index }: Place): Draft {
   const item = itemAt(draft, key);
@@ -157,6 +170,8 @@ export function applyChange(draft: Draft, change: Change): Draft {
       return changeModule(draft, change.key, (module) => ({ ...module, title: change.title }));
     case 'move_module':
       return moveModule(draft, change.key, change.index);
+    case 'hide':
+      return hide(draft, change);
     case 'remove_module':
       return removeModule(draft, change.key, change.holding);
     case 'add_item':
