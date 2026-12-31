@@ -41,12 +41,18 @@ for (const theme of ['atlas', 'paper'] as const) {
 
 test('the button stands level with the words beside it after a lesson', async ({
   page,
+  context,
   signInAs,
 }) => {
   const learner = new LearnerPage(page);
   await signInAs('modules-learner');
   // The last lesson that is left.
   await learner.open(`${COURSE}/items/${itemId('grown', 3)}`);
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    learner.button(/^Open the page/).click(),
+  ]);
+  await tab.close();
   await learner.button('I have finished').click();
   await expect(learner.link('Back to My courses')).toBeVisible();
   const button = learner.main.getByRole('button', { name: 'Certificate' });
