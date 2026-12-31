@@ -17,6 +17,13 @@ test('choose people, save a group and see only totals', async ({ page, signInAs 
   await page.getByRole('option', { name: 'Choose people' }).click();
   const search = page.getByLabel('Search people');
   await expect(search).toBeFocused();
+  await search.fill('Class member');
+  await button('Choose all 26').click();
+  await expect(button('Use 26 people')).toBeEnabled();
+  await button('Next').click();
+  await expect(page.getByRole('checkbox', { name: /Class member 26/ })).toBeChecked();
+  await button('Clear these').click();
+  await expect(button('Use 0 people')).toBeDisabled();
   await search.fill('Rin');
   const name = 'Rin Vale';
   await page.getByRole('checkbox', { name }).press('Space');

@@ -110,7 +110,11 @@ function registerOpened(api: Api, db: UseDb) {
   });
 }
 
-function refused(reason: 'not_allowed' | 'not_found' | 'limit') {
+function refused(reason: 'not_allowed' | 'not_found' | 'limit' | 'empty_group') {
+  if (reason === 'empty_group') {
+    const message = 'Nobody in this group is active anymore.';
+    return new ApiError(missing, message, [{ path: 'body.audience.members', message }]);
+  }
   if (reason === 'not_allowed') {
     return refusalOf(reason);
   }

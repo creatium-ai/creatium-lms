@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import {
+  openTestDb,
+  seedCourse,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { localRequest } from '../../__tests__/local-request.js';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { registerNotificationRoutes } from '../notifications.js';
@@ -12,6 +18,7 @@ const groups = root + '/groups';
 const post = 'POST';
 const get = 'GET';
 const active = 'active';
+const gone = { status: 'deactivated' as const, deactivatedAt: new Date() };
 const draft = { title: 'Welcome', message: 'Read this.' };
 let t: OpenTestDb;
 const email = 'rin@example.test';
@@ -50,6 +57,7 @@ it('limits every route to platform management', async () => {
   const denied = makeCaller(PERSON.organisationId, false);
   for (const [method, path] of [
     [get, people],
+    [get, people + '?matches=all'],
     [get, groups],
     [post, groups],
     ['PUT', groups + slash + id],
@@ -61,18 +69,90 @@ it('limits every route to platform management', async () => {
   }
 });
 it('searches only active local people and requires a course for progress', async () => {
-  expect((await call(get, people + '?search=rin')).body).toEqual({
+  expect((await call(get, people + '?matches=count&search=rin')).body).toEqual({
     items: [{ id, name: displayName, email, team: null }],
+    total: 1,
     nextCursor: null,
   });
   expect((await call(get, people + '?progress=started')).status).toBe(400);
 });
-it('identifies unavailable positions on send and save without disclosing accounts', async () => {
-  const left = await seedPerson(t.db, org, {
-    status: 'deactivated',
-    deactivatedAt: new Date(),
-    displayName,
+it('distinguishes an empty saved group from a missing one', async () => {
+  const organisationId = org;
+  const userId = await seedPerson(t.db, org, gone);
+  const [group] = await t.db
+    .insert(schema.notificationGroups)
+    .values({ organisationId, name: 'Late' })
+    .returning();
+  await t.db
+    .insert(schema.notificationGroupMembers)
+    .values({ organisationId, userId, groupId: group.id });
+  const send = (id: string) => call(post, root, { ...draft, audience: { kind: 'group', id } });
+  const answer = await send(group.id);
+  expect(answer.status).toBe(404);
+  expect(answer.body).toMatchObject({ error: { details: [{ path: 'body.audience.members' }] } });
+  expect((await send(crypto.randomUUID())).body).not.toHaveProperty('error.details');
+});
+
+it('returns the same active local matches for a course stage and search', async () => {
+  const courseId = await seedCourse(t.db, org);
+  const join = (userId: string, completedAt?: Date) => ({
+    organisationId: org,
+    courseId,
+    userId,
+    completedAt,
   });
+  const left = await seedPerson(t.db, org, { displayName, ...gone });
+  const newId = await seedPerson(t.db, org, { displayName, status: active });
+  await t.db
+    .insert(schema.enrolments)
+    .values([join(id, new Date()), join(left, new Date()), join(newId)]);
+  const url = people + '?matches=all&search=rin&courseId=' + courseId + '&progress=finished';
+  expect((await call(get, url)).body).toEqual({
+    items: [{ id, name: displayName, email, team: null }],
+    total: 1,
+    nextCursor: null,
+  });
+});
+
+it('counts all matches across pages and returns at most 500 in one request', async () => {
+  const pick = 'pick';
+  const rows = Array.from({ length: 501 }, (_, i) => ({
+    organisationId: org,
+    email: `${pick}${i}@example.test`,
+    displayName:
+      [i < 25 && 'few', i < 26 && 'more', i < 500 && 'max'].filter(Boolean).join(' ') || 'extra',
+    status: active,
+  }));
+  await t.db.insert(schema.users).values(rows);
+  await seedPerson(t.db, await seedOrganisation(t.db), { displayName: pick, status: active });
+  await seedPerson(t.db, org, {
+    displayName: pick,
+    ...gone,
+  });
+  for (const [search, total] of [
+    ['none', 0],
+    ['few', 25],
+    ['more', 26],
+    ['max', 500],
+    [pick, 501],
+  ] as const) {
+    const url = people + '?search=' + search;
+    const page = (await call(get, url + '&matches=count')).body as {
+      items: unknown[];
+      total: number;
+      nextCursor: string;
+    };
+    expect(page.total).toBe(total);
+    expect(page.items).toHaveLength(Math.min(total, 25));
+    const all = (await call(get, url + '&matches=all')).body as typeof page;
+    expect(all.total).toBe(total);
+    expect(all.items).toHaveLength(Math.min(total, 500));
+    expect(all.items.slice(0, 25)).toEqual(page.items);
+    expect(!!all.nextCursor).toBe(total > 500);
+  }
+});
+it('identifies unavailable positions on send and save without disclosing accounts', async () => {
+  const left = await seedPerson(t.db, org, { displayName, ...gone });
   const ids = [left, id, other, crypto.randomUUID()];
   const audience = { kind: 'people', ids };
   const check = (answer: { status: number; body: unknown }, path: string) => {

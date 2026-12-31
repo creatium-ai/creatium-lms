@@ -83,6 +83,7 @@ function Reminder(props: ReportProps) {
           </>
         )}
       </S.Reminder>
+      {sent && <span>Reminder opens count only in the Reminder row.</span>}
       {error && (
         <Notice tone="warning" role="alert">
           {error}

@@ -4,25 +4,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { navigation } from '../../../../../../test/next-navigation';
 import { Notifications } from '../Notifications';
-import {
-  peopleAction,
-  groupAction,
-  groupsAction,
-  resultAction,
-  remindAction,
-} from '../audience-actions';
+import * as audience from '../audience-actions';
 import { listAction, sendAction } from '../actions';
 import { choose, how, save, write } from '../copy';
 vi.mock('next/navigation', async (original) => ({
   ...(await original<object>()),
   ...(await import('../../../../../../test/next-navigation')).navigationMock,
 }));
-vi.mock('../../../courses/_actions/actions', () => ({
-  findAudiencesAction: vi.fn(),
-  findCoursesAction: vi.fn(),
-}));
+vi.mock('../../../courses/_actions/actions', () => ({}));
 vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn(), listAction: vi.fn() }));
 vi.mock('../audience-actions');
+const { peopleAction, groupAction, groupsAction, resultAction, remindAction } = audience;
 const id = crypto.randomUUID();
 const person = { id, name: 'Rin Vale', email: 'rin@example.test', team: 'West' };
 const row = {
@@ -34,18 +26,9 @@ const row = {
   recipients: 24,
   opened: 17,
 } as const;
-const show = () =>
-  renderInTheme(
-    <Notifications
-      view={{
-        kind: 'rows',
-        state: { q: null, after: null },
-        rows: [row],
-        next: null,
-        recovered: false,
-      }}
-    />,
-  );
+const state = { q: null, after: null };
+const view = { kind: 'rows' as const, state, rows: [row], next: null, recovered: false };
+const show = () => renderInTheme(<Notifications view={view} />);
 const button = (name: string) => screen.getByRole('button', { name });
 const focus = async (el: HTMLElement) => waitFor(() => expect(document.activeElement).toBe(el));
 const press = async (el: HTMLElement) => {
@@ -54,6 +37,7 @@ const press = async (el: HTMLElement) => {
 };
 const use = 'Use 1 person';
 const remind = 'Remind them';
+const ready = 'ready';
 const enter = '{Enter}';
 afterEach(() => {
   cleanup();
@@ -72,13 +56,13 @@ async function pick() {
   const item = await screen.findByRole('checkbox', { name: /Rin Vale/ });
   await focus(screen.getByLabelText('Search people'));
   expect(screen.getByRole('combobox', { name: 'Progress' }).hasAttribute('disabled')).toBe(true);
-  await userEvent.keyboard('{Tab}{Tab}{Tab}');
+  await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}');
   await focus(item);
   await userEvent.keyboard(' ');
 }
 
 it('keeps keyboard choices across pages and returns focus to the draft', async () => {
-  const page = { items: [person], nextCursor: 'more' };
+  const page = { items: [person], nextCursor: 'more', total: 2 };
   vi.mocked(peopleAction)
     .mockResolvedValue(page)
     .mockResolvedValueOnce(page)
@@ -100,14 +84,14 @@ it('keeps keyboard choices across pages and returns focus to the draft', async (
   await userEvent.keyboard(enter);
   await screen.findByText(person.name);
   await focus(screen.getByRole('region', { name: 'People' }));
-  await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}');
+  await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}{Tab}');
   await focus(button(use));
   await userEvent.keyboard(enter);
   await focus(button('1 person'));
 });
 
 it('saves a named group and restores focus after the dialog', async () => {
-  vi.mocked(peopleAction).mockResolvedValue({ items: [person], nextCursor: null });
+  vi.mocked(peopleAction).mockResolvedValue({ items: [person], nextCursor: null, total: 1 });
   const name = 'Monday crew';
   vi.mocked(groupAction).mockResolvedValue({ ok: true, data: { id, name } });
   await pick();
@@ -140,7 +124,7 @@ async function openResult() {
 }
 
 it('refreshes the list if the reminder action loses its response', async () => {
-  vi.mocked(resultAction).mockResolvedValue({ ...row, waiting: 7, teams: [], reminder: 'ready' });
+  vi.mocked(resultAction).mockResolvedValue({ ...row, waiting: 7, teams: [], reminder: ready });
   vi.mocked(remindAction).mockRejectedValue(new Error());
   await openResult();
   await screen.findByText(remind);
@@ -152,13 +136,16 @@ it('refreshes the list if the reminder action loses its response', async () => {
 it('shows that another admin sent the reminder first', async () => {
   const answer = { ...row, waiting: 7, teams: [] };
   vi.mocked(resultAction)
-    .mockResolvedValueOnce({ ...answer, reminder: 'ready' })
+    .mockResolvedValueOnce({ ...answer, reminder: ready })
     .mockResolvedValueOnce({ ...answer, reminder: 'sent' });
   vi.mocked(remindAction).mockResolvedValue('Already changed.');
   await openResult();
   await screen.findByText(remind);
+  const note = 'Reminder opens count only in the Reminder row.';
+  expect(screen.queryByText(note)).toBeNull();
   await press(button(remind));
   await screen.findByText('Reminder sent.');
+  expect(screen.getByText(note)).toBeTruthy();
   expect(screen.queryByText(remind)).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
 });
@@ -173,7 +160,7 @@ it('reads only totals, sends one reminder and returns to the same row by keyboar
       { name: 'Sales', path: 'North', percent: 79 },
       { name: 'Sales', path: 'South', percent: 25 },
     ],
-    reminder: 'ready',
+    reminder: ready,
   });
   vi.mocked(remindAction).mockResolvedValue(null);
   await openResult();

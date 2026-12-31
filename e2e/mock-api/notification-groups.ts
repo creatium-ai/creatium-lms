@@ -11,14 +11,14 @@ import { readJson } from './people.ts';
 import { PEOPLE } from './personas.ts';
 
 const sales = 'Sales';
-export const directory = ['Rin Vale', 'Sol Day', 'Nia Wren', 'Uma Reed', 'Joss Park'].map(
-  (name, i) => ({
-    id: i === 0 ? PEOPLE.learner.id : randomUUID(),
-    name,
-    email: `learner${i + 1}@example.test`,
-    team: i < 3 ? sales : 'Support',
-  }),
-);
+const names = ['Rin Vale', 'Sol Day', 'Nia Wren', 'Uma Reed', 'Joss Park'];
+const classList = Array.from({ length: 26 }, (_, i) => 'Class member ' + (i + 1));
+export const directory = [...names, ...classList].map((name, i) => ({
+  id: i === 0 ? PEOPLE.learner.id : randomUUID(),
+  name,
+  email: `learner${i + 1}@example.test`,
+  team: i < 3 ? sales : 'Support',
+}));
 type Group = { name: string; ids: string[]; id: string };
 const saved = new Map<string, Group[]>();
 export function groupsOf(token: string) {
@@ -79,19 +79,24 @@ export function peopleReply(url: URL): Answer {
   if (!parsed.success) {
     return failure(invalid);
   }
-  const { search = '', cursor, limit, progress, teamId } = parsed.data;
+  const { search = '', cursor, matches, progress, teamId } = parsed.data;
+  const limit = matches === 'all' ? 500 : parsed.data.limit;
   const start = Number(cursor ?? 0);
   const stages = ['not_started', 'started', 'finished'];
   const rows = directory.filter(
     (p, i) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) &&
+      (p.name + ' ' + p.email).toLowerCase().includes(search.toLowerCase()) &&
       (!teamId || p.team === sales) &&
       (!progress || progress === stages[i % 3]),
   );
   const items = rows.slice(start, start + limit);
   return {
     status: 200,
-    body: { items, nextCursor: start + limit < rows.length ? String(start + limit) : null },
+    body: {
+      items,
+      total: matches ? rows.length : undefined,
+      nextCursor: start + limit < rows.length ? String(start + limit) : null,
+    },
   };
 }
 

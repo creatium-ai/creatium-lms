@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CreateNotificationBody as body, NotificationPeople } from '../notifications.js';
+import {
+  CreateNotificationBody as body,
+  NotificationPeople,
+  NotificationPeopleQuery,
+} from '../notifications.js';
 
 const valid = {
   title: ' News ',
@@ -9,10 +13,16 @@ const valid = {
 const id = '81434586-7b07-411d-abc1-f4a3c3770000';
 it('keeps the email for each person in the admin picker', () => {
   const person = { id, name: 'Rin Vale', email: 'rin@example.test', team: null };
-  const page = { items: [person], nextCursor: null };
+  const page = { items: [person], nextCursor: null, total: 1 };
   expect(NotificationPeople.parse(page)).toEqual(page);
   const missing = { ...page, items: [{ ...person, email: undefined }] };
   expect(NotificationPeople.safeParse(missing).success).toBe(false);
+});
+
+it('requests every match from the beginning only', () => {
+  const all = { matches: 'all' };
+  expect(NotificationPeopleQuery.parse(all)).toMatchObject(all);
+  expect(NotificationPeopleQuery.safeParse({ ...all, cursor: 'more' }).success).toBe(false);
 });
 
 describe('writing a notification', () => {

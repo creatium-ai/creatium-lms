@@ -1,8 +1,9 @@
-import type { NotificationPeople } from '@open-lms/contracts';
 import { Button, ChevronLeftIcon, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Back } from '../../../_ui/settings-styles';
-import { peopleAction } from './audience-actions';
+import { Chosen } from './Chosen';
+import { useMatches } from './useMatches';
+import { max, narrow, useSelection, type Selection } from './useSelection';
 import { choose, countPeople, path, save, write } from './copy';
 import type { Person } from './draft';
 import { personLabel } from './SelectionWarning';
@@ -13,85 +14,80 @@ import { Buttons } from './styles';
 
 interface Props {
   initial: Person[];
-  close: (people?: Person[]) => void;
+  close: (people: Person[]) => void;
 }
 const status = 'status';
-const max = 500;
-const first: string[] = [];
+const secondary = 'secondary';
 
-function useMatches() {
-  const [filter, set] = useState<Filter>({});
-  const [trail, move] = useState(first);
-  const [page, show] = useState<NotificationPeople | null>();
-  const cursor = trail.at(-1);
-  const results = useRef<HTMLDivElement>(null);
-  const paging = useRef(false);
-  useEffect(() => {
-    if (paging.current && page !== undefined) {
-      paging.current = false;
-      results.current?.focus();
-    }
-  }, [page]);
-  useEffect(() => {
-    let live = true;
-    void peopleAction({ ...filter, limit: 25, cursor })
-      .catch(() => null)
-      .then((result) => {
-        if (live) {
-          show(result);
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [filter, cursor]);
-  function go(next: string[], focus = true) {
-    paging.current = focus;
-    show(undefined);
-    move(next);
-  }
-  function change(value: Filter) {
-    set((current) => ({ ...current, ...value }));
-    go(first, false);
-  }
-  return { filter, change, trail, go, page, results };
+type Bulk = { selection: Selection; filter: Filter; total: number };
+function ChooseAll({ selection, filter, total }: Bulk) {
+  const { busy, clear, choose, error } = selection;
+  const hint = total > max ? narrow : error;
+  return (
+    <Buttons>
+      <Button
+        variant="tertiary"
+        edge="start"
+        aria-disabled={busy}
+        aria-describedby="choice-status"
+        onClick={() => void choose(filter, total)}
+      >
+        {clear ? 'Clear these' : 'Choose all ' + total}
+      </Button>
+      <span id="choice-status" role={status}>
+        {busy ? 'Choosing people' : hint}
+      </span>
+    </Buttons>
+  );
 }
-
-type Selection = { ids: Set<string>; toggle: (person: Person) => void };
-function Matches({ ids, toggle }: Selection) {
+function Matches(selection: Selection) {
+  const { ids, toggle, reset } = selection;
+  function apply(value: Filter) {
+    reset();
+    change(value);
+  }
   const { filter, change, page, go, trail, results } = useMatches();
   const next = page?.nextCursor;
   return (
     <>
-      <Filters value={filter} change={change} />
+      <Filters value={filter} change={apply} />
+      {!!page?.total && <ChooseAll {...{ selection, filter, total: page.total }} />}
       <div ref={results} role="region" aria-label="People" tabIndex={-1}>
-        {!page && (
-          <span role={status}>
-            {page === null ? 'Could not load people. Try another search.' : 'Loading people'}
-          </span>
+        {page === undefined && <span role={status}>Loading people</span>}
+        {page === null && (
+          <Buttons>
+            <span role={status}>Could not load people.</span>
+            <Button variant={secondary} onClick={() => go([...trail])}>
+              Try again
+            </Button>
+          </Buttons>
         )}
         {page?.items.length === 0 && <span role={status}>No people found.</span>}
         {!!page?.items.length && <Checks {...{ ids, toggle, items: page.items }} />}
       </div>
-      {(!!next || trail.length > 0) && (
-        <Buttons>
-          <Button
-            variant="secondary"
-            disabled={!trail.length}
-            onClick={() => go(trail.slice(0, -1))}
-          >
-            Previous
-          </Button>
-          <Button variant="secondary" disabled={!next} onClick={() => next && go([...trail, next])}>
-            Next
-          </Button>
-        </Buttons>
-      )}
+      <Pages {...{ next, trail, go }} />
     </>
   );
 }
 
-function Checks({ ids, toggle, items }: Selection & Pick<NotificationPeople, 'items'>) {
+type Paging = Pick<ReturnType<typeof useMatches>, 'trail' | 'go'> & { next?: string | null };
+function Pages({ next, trail, go }: Paging) {
+  if (!next && !trail.length) {
+    return null;
+  }
+  return (
+    <Buttons>
+      <Button variant={secondary} disabled={!trail.length} onClick={() => go(trail.slice(0, -1))}>
+        Previous
+      </Button>
+      <Button variant={secondary} disabled={!next} onClick={() => next && go([...trail, next])}>
+        Next
+      </Button>
+    </Buttons>
+  );
+}
+
+function Checks({ ids, toggle, items }: Pick<Selection, 'ids' | 'toggle'> & { items: Person[] }) {
   return (
     <PeopleList>
       {items.map((person) => {
@@ -117,7 +113,7 @@ function Checks({ ids, toggle, items }: Selection & Pick<NotificationPeople, 'it
     </PeopleList>
   );
 }
-function GoBack({ close }: Pick<Props, 'close'>) {
+function GoBack({ close }: { close: () => void }) {
   return (
     <Back
       href={path}
@@ -147,13 +143,11 @@ function useSearchFocus() {
   return { area, focus };
 }
 export function People({ initial, close }: Props) {
-  const [people, set] = useState(initial);
-  const ids = new Set(people.map((p) => p.id));
+  const { area, focus } = useSearchFocus();
+  const selection = useSelection(initial, focus);
+  const { people, ids, set } = selection;
   const [saving, ask] = useState(false);
   const [saved, say] = useState('');
-  const { area, focus } = useSearchFocus();
-  const toggle = (person: Person) =>
-    set(ids.has(person.id) ? people.filter((p) => p.id !== person.id) : [...people, person]);
   function change(remaining: Person[]) {
     set(remaining);
     ask(remaining.length > 0);
@@ -167,9 +161,10 @@ export function People({ initial, close }: Props) {
   }
   return (
     <Screen>
-      <PageHeader title={choose} breadcrumbs={<GoBack close={close} />} />
+      <PageHeader title={choose} breadcrumbs={<GoBack close={() => close(people)} />} />
       <div ref={area}>
-        <Matches ids={ids} toggle={toggle} />
+        <Matches {...selection} />
+        <Chosen {...selection} />
         {ids.size === max && <p role={status}>You can choose up to 500 people.</p>}
         <Saved text={saved} />
         <Buttons style={{ marginTop: 24 }}>

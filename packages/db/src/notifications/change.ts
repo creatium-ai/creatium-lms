@@ -63,7 +63,7 @@ async function selectAudience(
   tx: Transaction,
   org: string,
   audience: Draft['audience'],
-): Promise<Selection | UnavailablePeople | undefined> {
+): Promise<Selection | UnavailablePeople | 'empty_group' | undefined> {
   if (audience.kind === 'group') {
     return savedGroup(tx, org, audience.id);
   }
@@ -128,12 +128,19 @@ async function save(tx: Transaction, actor: PeopleActor, draft: Draft, selected:
   return (await listNotifications(tx, organisationId, { limit: 1 }, row.id))[0];
 }
 
+type Outcome =
+  | AdminNotificationRow
+  | UnavailablePeople
+  | typeof forbidden
+  | 'limit'
+  | typeof missing
+  | 'empty_group';
 export function createNotification(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   draft: Draft,
-): Promise<AdminNotificationRow | UnavailablePeople | typeof forbidden | 'limit' | typeof missing> {
+): Promise<Outcome> {
   return db.transaction(async (tx) => {
     await lockAudience(tx, actor, draft.audience);
     if (!(await openScene(tx, actor, policy))) {
@@ -141,16 +148,15 @@ export function createNotification(
     }
     const { organisationId } = actor;
     // Cover uploads lock the course before the company.
-
     const linkMissing = draft.courseId && !(await courseName(tx, organisationId, draft.courseId));
-    const simple = draft.audience.kind === teamKind || draft.audience.kind === courseKind;
+    const simple = [teamKind, courseKind].includes(draft.audience.kind);
     const before = simple ? await selectAudience(tx, organisationId, draft.audience) : undefined;
     const limited = await atLimit(tx, organisationId);
     const selected = simple ? before : await selectAudience(tx, organisationId, draft.audience);
     if (!selected) {
       return missing;
     }
-    if ('unavailable' in selected) {
+    if (typeof selected === 'string' || 'unavailable' in selected) {
       return selected;
     }
     if (linkMissing) {

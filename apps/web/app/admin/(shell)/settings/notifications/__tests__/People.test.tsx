@@ -57,16 +57,8 @@ it('shows and labels each namesake on the same team with their email', async () 
 });
 
 it('shows both paths for teams with the same name', async () => {
-  const teams = ['North', 'South'].map(
-    (path) =>
-      ({
-        kind: 'unit',
-        unitKind: 'team',
-        name: 'Sales',
-        path,
-        id: crypto.randomUUID(),
-      }) as const,
-  );
+  const team = { kind: 'unit', unitKind: 'team', name: 'Sales' } as const;
+  const teams = ['North', 'South'].map((path) => ({ ...team, path, id: crypto.randomUUID() }));
   const groups = { items: [], next: null };
   vi.mocked(findAudiencesAction).mockResolvedValue({
     kind: found,
@@ -118,7 +110,7 @@ async function confirm() {
 
 const title = 'Practice';
 const message = 'Meet at noon.';
-function writeDraft() {
+async function compose() {
   vi.mocked(peopleAction).mockResolvedValue({ items, nextCursor: null });
   renderInTheme(
     <Composer backLink={{ current: null }} blocked={false} review={false} finish={vi.fn()}>
@@ -127,15 +119,8 @@ function writeDraft() {
   );
   fill(/Title/, title);
   fill(/Message/, message);
-}
-async function selectOption(label: RegExp, option: string) {
-  await userEvent.click(screen.getByRole('combobox', { name: label }));
-  await userEvent.click(await screen.findByRole('option', { name: option }));
-}
-
-async function compose() {
-  writeDraft();
-  await selectOption(/Send to/, choose);
+  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
+  await userEvent.click(await screen.findByRole('option', { name: choose }));
   await selectAll();
   await click('Use 3 people');
   await confirm();
@@ -162,7 +147,7 @@ it('removes only rejected people and keeps the message for review before sending
   expect(alert.textContent).toContain(third!.email);
   expect(alert.textContent).not.toContain(second!.email);
   await click(remove);
-  expect(button('1 person')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(button('1 person')));
   expect(sendAction).toHaveBeenCalledOnce();
   await confirm();
   expect(sendAction).toHaveBeenLastCalledWith({
@@ -172,6 +157,7 @@ it('removes only rejected people and keeps the message for review before sending
   });
 });
 
+const confirmSave = 'Save';
 it('lets the admin retry a group save without losing the name or active people', async () => {
   show();
   const group = 'Morning';
@@ -181,10 +167,10 @@ it('lets the admin retry a group save without losing the name or active people',
   await selectAll();
   await click(save);
   fill(/Group name/, group);
-  await click('Save');
+  await click(confirmSave);
   expect((await screen.findByRole(alertRole)).textContent).toContain(second!.email);
   await click(remove);
-  await click('Save');
+  await click(confirmSave);
   await screen.findByText('Saved Morning.');
   expect(groupAction).toHaveBeenLastCalledWith(
     { ids: [first!.id, third!.id], name: group },
@@ -203,7 +189,7 @@ it('moves the focus to the search when nobody chosen can be saved', async () => 
   await selectAll();
   await click(save);
   fill(/Group name/, 'Morning');
-  await click('Save');
+  await click(confirmSave);
   await screen.findByRole(alertRole);
   await click(remove);
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Search people')));

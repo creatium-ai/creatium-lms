@@ -166,6 +166,10 @@ lost, review the refreshed course before adding the package again. This change r
 older API does not know that people have values in them. It deletes a field together with what everybody has
 in it, and does not say so. A choice that somebody has stays, but the answer is an error.
 
+**Don't schedule a notification for chosen people or a saved group until no older API is running.**
+An older API marks it as sent, but nobody gets it. It also cannot show the notification list
+while that notification exists.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.

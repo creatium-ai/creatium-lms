@@ -45,15 +45,17 @@ type Db = () => Database;
 type Refused = (reason: 'not_allowed' | typeof missing | 'limit') => ApiError;
 
 async function people(db: Database, org: string, query: NotificationPeopleQuery) {
-  const rows = await listNotificationPeople(db, org, query, decodeCursor(cursor, query.cursor));
+  const limit = query.matches === 'all' ? 500 : query.limit;
+  const after = decodeCursor(cursor, query.cursor);
+  const rows = await listNotificationPeople(db, org, { ...query, limit }, after);
   if (!rows) {
     throw new ApiError(missing, 'Team or course not found');
   }
-  const items = rows.slice(0, query.limit);
+  const items = rows.slice(0, limit);
   const last = items.at(-1);
   const nextCursor =
     last && rows.length > items.length ? encodeCursor({ sort: last.sort, id: last.id }) : null;
-  return { items, nextCursor };
+  return { items, nextCursor, total: query.matches ? (items[0]?.total ?? 0) : undefined };
 }
 
 export function unavailablePeople(indexes: number[], path: string) {

@@ -98,6 +98,7 @@ export const NotificationGroup = z.object({ id, name });
 export type NotificationGroup = z.infer<typeof NotificationGroup>;
 export const NotificationGroups = z.object({ items: z.array(NotificationGroup) });
 export const NotificationPeopleQuery = NotificationsQuery.extend({
+  matches: z.enum(['count', 'all']).optional(),
   cursor: z.string().min(1).max(4096).optional(),
   search: z
     .string()
@@ -108,9 +109,12 @@ export const NotificationPeopleQuery = NotificationsQuery.extend({
   teamId: id.optional(),
   courseId: id.optional(),
   progress: z.enum(['not_started', 'started', 'finished']).optional(),
-}).refine((q) => !q.progress || !!q.courseId);
+})
+  .refine((q) => !q.progress || !!q.courseId)
+  .refine((q) => q.matches !== 'all' || !q.cursor);
 export type NotificationPeopleQuery = z.infer<typeof NotificationPeopleQuery>;
 export const NotificationPeople = z.object({
+  total: count.optional(),
   items: z.array(
     z.object({ id, name: z.string(), email: z.string(), team: z.string().nullable() }),
   ),

@@ -11,7 +11,8 @@ const url = process.env.TEST_POSTGRES_URL;
 const access = policy('roles');
 const role = 'it_admin';
 const draft = { title: 'News', message: 'Welcome' };
-const kinds = ['people', 'group'] as const;
+const groupKind = 'group';
+const kinds = ['people', groupKind] as const;
 const blocked = sql`select pid from pg_locks
   where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
 let real: RealPostgres;
@@ -27,10 +28,32 @@ async function setup() {
     throw new Error('Could not save group');
   }
   const send = (kind: (typeof kinds)[number]) => {
-    const audience = kind === 'group' ? { kind, id: group.id } : { kind, ids };
+    const audience = kind === groupKind ? { kind, id: group.id } : { kind, ids };
     return createNotification(db, actor, access, { ...draft, audience });
   };
-  return { send, learner };
+  return { send, learner, org };
+}
+
+async function duringRestore() {
+  const { send, learner, org } = await setup();
+  const left = new Date();
+  await db
+    .update(users)
+    .set({ status: 'deactivated', deactivatedAt: left, scimDeletedAt: left })
+    .where(eq(users.id, learner));
+  let sent: ReturnType<typeof send> | undefined;
+  await db.transaction(async (tx) => {
+    // SCIM holds the company lock before it restores the person.
+    await tx.execute(sql`select id from organisations where id=${org} for no key update`);
+    sent = send(groupKind);
+    await expect.poll(() => rowsOf(tx, blocked)).toHaveLength(1);
+    await tx.execute(sql`select id from users where id=${learner} for no key update nowait`);
+    await tx
+      .update(users)
+      .set({ status: 'active', deactivatedAt: null, scimDeletedAt: null })
+      .where(eq(users.id, learner));
+  });
+  expect(await sent).toMatchObject({ recipients: 2 });
 }
 
 async function lockOrder() {
@@ -57,6 +80,7 @@ describe.skipIf(!url)('immediate notifications', () => {
   afterAll(() => real?.close());
 
   it('locks a lower user ID before the sender and company', lockOrder);
+  it('lets SCIM restore a group member while the send waits for the company', duringRestore);
   it.each(kinds)('makes deactivation wait for %s', async (kind) => {
     const { send, learner } = await setup();
     let sent: ReturnType<typeof send> | undefined;

@@ -23,11 +23,12 @@ interface ComposerProps {
 }
 
 function useDraft(blocked: boolean) {
+  const noError = '';
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
-  const [error, say] = useState<Problem>('');
+  const [error, say] = useState<Problem>(noError);
   function set(patch: Partial<Draft>) {
-    say('');
+    say(noError);
     change((current) => ({ ...current, ...patch }));
   }
   function submit(event: FormEvent) {
@@ -40,10 +41,16 @@ function useDraft(blocked: boolean) {
       say(result);
       return;
     }
-    say('');
+    say(noError);
     ask(result);
   }
   return { draft, set, ready, ask, error, say, submit };
+}
+
+function failureMessage(result: { kind: string; paths?: string[] }) {
+  return result.kind === 'not_found' && result.paths?.includes('body.audience.members')
+    ? 'Nobody in this group is active anymore.'
+    : errors[result.kind];
 }
 
 function useSend({ finish, review, blocked }: ComposerProps) {
@@ -74,7 +81,7 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     if (result === null) {
       return;
     }
-    const message = errors[result.kind];
+    const message = failureMessage(result);
     if (!message) {
       finish('uncertain');
     }
@@ -89,28 +96,27 @@ export function Composer(props: ComposerProps) {
   const send = useSend(props);
   const { draft, set } = send.fields;
   const [picking, pick] = useState(false);
-  if (picking) {
-    return (
-      <People
-        initial={draft.people}
-        close={(people) => {
-          if (people) {
-            set({ people });
-          }
-          pick(false);
-          requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
-        }}
-      />
-    );
+  function changePeople(people: Draft['people']) {
+    set({ people });
+    pick(false);
+    requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
   }
-  return <Editor {...props} {...send} pick={() => pick(true)} />;
+  if (picking) {
+    return <People initial={draft.people} close={changePeople} />;
+  }
+  return <Editor {...props} {...send} pick={() => pick(true)} changePeople={changePeople} />;
 }
 
-type EditorProps = ComposerProps & ReturnType<typeof useSend> & { pick: () => void };
+type EditorProps = ComposerProps &
+  ReturnType<typeof useSend> & {
+    pick: () => void;
+    changePeople: (people: Draft['people']) => void;
+  };
 
 function Editor(props: EditorProps) {
   const { fields, error, ready, submit, confirm, dismiss, pick } = props;
   const back = <WayBack {...props} disabled={fields.disabled} />;
+  const action = ready?.body.sendAt ? 'Schedule' : 'Send';
   return (
     <S.Stack data-writing>
       <PageHeader title={write} breadcrumbs={back} />
@@ -118,7 +124,7 @@ function Editor(props: EditorProps) {
         <S.FormCard>
           <form onSubmit={submit}>
             <Words {...fields} />
-            <SelectionWarning error={error} change={(people) => fields.set({ people })} />
+            <SelectionWarning error={error} change={props.changePeople} />
             <Choices {...fields} pick={pick} disabled={fields.disabled || props.blocked} />
           </form>
         </S.FormCard>
@@ -128,9 +134,9 @@ function Editor(props: EditorProps) {
       <ConfirmDialog
         key={ready?.retry ? 'retry' : 'send'}
         open={!!ready}
-        title={ready?.retry ? 'Check the list first. Send again?' : ready?.question}
+        title={ready?.retry ? `Check the list first. ${action} again?` : ready?.question}
         message={ready?.body.title}
-        confirmLabel={ready?.body.sendAt ? 'Schedule' : 'Send'}
+        confirmLabel={action}
         loading={fields.disabled}
         onConfirm={confirm}
         onClose={dismiss}

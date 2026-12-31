@@ -18,6 +18,7 @@ interface Position {
   id: string;
 }
 interface Person extends Position {
+  total: number;
   name: string;
   email: string;
   team: string | null;
@@ -78,14 +79,16 @@ export async function listNotificationPeople(
     ? sql`and (${hasText(sql`u.display_name`, search)} or ${hasText(sql`u.email`, search)})`
     : empty;
   const team = teamId ? sql`and t.id=${teamId}` : empty;
-  const more = after ? sql`and (${order},u.id)>(${after.sort},${after.id}::uuid)` : empty;
+  const more = after ? sql`where (u.sort,u.id)>(${after.sort},${after.id}::uuid)` : empty;
   return rowsOf<Person>(
     db,
     sql`
- select u.id,u.email,coalesce(u.display_name,u.email) as name,${order} as sort,
- (select min(t.name) ${teams} ${team}) as team from users u
- where u.organisation_id=${org} and ${active} ${matching} ${more} ${enrolled(filter)}
- ${teamId ? sql`and exists(select 1 ${teams} ${team})` : empty}
- order by ${order},u.id limit ${limit + 1}`,
+ select u.id,u.email,u.name,u.sort,u.total,(select min(t.name) ${teams} ${team}) as team
+ from (
+   select u.id,u.organisation_id,u.email,coalesce(u.display_name,u.email) as name,
+     ${order} as sort,count(*) over ()::int as total
+   from users u where u.organisation_id=${org} and ${active} ${matching} ${enrolled(filter)}
+   ${teamId ? sql`and exists(select 1 ${teams} ${team})` : empty}
+ ) u ${more} order by u.sort,u.id limit ${limit + 1}`,
   );
 }

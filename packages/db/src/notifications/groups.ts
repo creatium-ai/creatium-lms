@@ -51,8 +51,8 @@ export async function lockAudience(
   } else {
     return;
   }
-  await tx.execute(sql`select id from users where organisation_id=${org}
-    and id in ${ids} order by id for no key update`);
+  await tx.execute(sql`select u.id from users u where u.organisation_id=${org}
+    and u.id in ${ids} and ${active} order by u.id for no key update`);
 }
 
 export async function checkPeople(tx: Transaction, org: string, ids: string[]) {
@@ -83,7 +83,7 @@ export async function savedGroup(tx: Transaction, org: string, id: string) {
  on u.id=m.user_id and u.organisation_id=m.organisation_id
  where m.organisation_id=${org} and m.group_id=${id} and ${active} for key share of u`,
   );
-  return rows.length ? { name: group.name, ids: rows.map((r) => r.id) } : undefined;
+  return rows.length ? { name: group.name, ids: rows.map((r) => r.id) } : ('empty_group' as const);
 }
 
 type Change = { name: string; ids: string[] } | { id: string; name: string } | { id: string };

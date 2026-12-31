@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { groupsAction } from '../audience-actions';
+import { sendAction } from '../actions';
 import { Composer } from '../Composer';
 
 vi.mock('../../../courses/_actions/actions', () => ({}));
@@ -10,7 +11,9 @@ vi.mock('../actions', () => ({ sendAction: vi.fn() }));
 vi.mock('../audience-actions');
 
 const group = { id: crypto.randomUUID(), name: 'Early shift' };
-const button = (name: string) => screen.getByRole('button', { name });
+const role = 'button';
+const dialog = 'alertdialog';
+const button = (name: string) => screen.getByRole(role, { name });
 const send = () => button('Send');
 const disabled = () => send().hasAttribute('disabled');
 const fill = (label: RegExp, value: string) =>
@@ -21,9 +24,9 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function writeDraft() {
+function writeDraft(review = false) {
   renderInTheme(
-    <Composer backLink={{ current: null }} blocked={false} review={false} finish={vi.fn()}>
+    <Composer backLink={{ current: null }} blocked={false} review={review} finish={vi.fn()}>
       {null}
     </Composer>,
   );
@@ -36,23 +39,53 @@ async function selectOption(label: RegExp, option: string) {
 }
 
 async function reopen() {
-  const saved = 'A saved group';
   const target = /Send to/;
   const load = Promise.withResolvers<Awaited<ReturnType<typeof groupsAction>>>();
   vi.mocked(groupsAction).mockResolvedValueOnce([group]).mockReturnValueOnce(load.promise);
   writeDraft();
-  await selectOption(target, saved);
+  await selectOption(target, savedGroup);
   await selectOption(/Group/, group.name);
   await selectOption(target, 'Everyone');
-  await selectOption(target, saved);
+  await selectOption(target, savedGroup);
   return load;
 }
+
+const savedGroup = 'A saved group';
+async function chooseGroup(review = false) {
+  vi.mocked(groupsAction).mockResolvedValue([group]);
+  writeDraft(review);
+  await selectOption(/Send to/, savedGroup);
+  await selectOption(/Group/, group.name);
+}
+
+it('asks whether to schedule again when retrying a timed group message', async () => {
+  await chooseGroup(true);
+  const schedule = 'Schedule';
+  await selectOption(/When/, schedule);
+  const later = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  fill(/Date and time/, later + 'T12:00');
+  await userEvent.click(button(schedule));
+  await userEvent.click(within(screen.getByRole(dialog)).getByRole(role, { name: schedule }));
+  const name = 'Check the list first. Schedule again?';
+  const retry = await screen.findByRole(dialog, { name });
+  expect(within(retry).getByRole(role, { name: schedule })).toBeTruthy();
+});
+
+it('explains when the group has no active members', async () => {
+  vi.mocked(sendAction).mockResolvedValue({ kind: 'not_found', paths: ['body.audience.members'] });
+  await chooseGroup();
+  await userEvent.click(send());
+  await userEvent.click(screen.getAllByRole(role, { name: 'Send' }).at(-1)!);
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Nobody in this group is active anymore.',
+  );
+});
 
 it('blocks Send until a retry checks the group and confirms its current name', async () => {
   const load = await reopen();
   expect(disabled()).toBe(true);
   fireEvent.submit(send().closest('form')!);
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.queryByRole(dialog)).toBeNull();
   load.resolve(null);
   await screen.findByText('Could not load groups.');
   expect(disabled()).toBe(true);

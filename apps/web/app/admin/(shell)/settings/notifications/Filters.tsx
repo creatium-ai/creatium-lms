@@ -10,7 +10,7 @@ import { useAudiencePages } from '../../courses/_assigned/useAudiencePages';
 import { useCoursePages } from '../../courses/_assigned/useCoursePages';
 import { Toolbar } from './screen-styles';
 
-export type Filter = Omit<NotificationPeopleQuery, 'limit' | 'cursor'>;
+export type Filter = Omit<NotificationPeopleQuery, 'limit' | 'cursor' | 'matches'>;
 type Props = { value: Filter; change: (value: Filter) => void };
 const search = 'Search people';
 const progress = 'Progress';
@@ -68,7 +68,6 @@ export function Filters({ value, change }: Props) {
         placeholder={search}
         size="md"
         maxLength={200}
-        debounceMs={200}
         onChange={(search) => change({ search })}
       />
       <Pickers value={value} change={change} />

@@ -50,6 +50,12 @@ export const PeopleList = styled(Panel)(({ theme: { maker } }) => ({
   '& small': { display: block, fontSize: 15, fontWeight: 400, color: maker.text.secondary },
   '& label > small': { maxWidth: '42%' },
 }));
+export const ChosenList = box({
+  fontSize: 15,
+  '& ul': { margin: 0, padding: 0 },
+  '& li': { display: flex, alignItems: center, justifyContent: 'space-between', gap: 8 },
+  '& button': { flexShrink: 0 },
+});
 export const Metrics = box({
   display: grid,
   gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))',
