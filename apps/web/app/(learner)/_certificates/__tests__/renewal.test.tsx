@@ -2,6 +2,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { leaveFor } from '../../../_lms/leave';
+import { CallsFrom, LEARNER_CALLS } from '../../_course/calls';
+import type { Course } from '../../_learning/model';
+import { CourseAward } from '../CourseAward';
 import { EarnedCertificate } from '../EarnedCertificate';
 import { isRenewable, whyNot } from '../renewal';
 
@@ -96,6 +99,26 @@ describe('renewing', () => {
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith(`/courses/${courseId}`));
     expect(post).toHaveBeenCalledTimes(1);
     expect(leaveFor).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the course again when a look has drawn this part anew meanwhile', async () => {
+    let answer = (_: Response): void => undefined;
+    post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    fireEvent.click((await ask()).yes);
+    cleanup();
+    answer(Response.json(begun));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledTimes(1));
+  });
+
+  it('is not there for an author who looks at the course', async () => {
+    const course = { id: courseId, finishedOn: '2027-02-01', renewing: null } as unknown as Course;
+    const award = <CourseAward course={course} />;
+    const own = renderInTheme(award);
+    expect(await screen.findByRole('button', { name: 'Renew' })).toBeTruthy();
+    own.unmount();
+    renderInTheme(<CallsFrom value={{ ...LEARNER_CALLS, earns: undefined }}>{award}</CallsFrom>);
+    await Promise.resolve();
+    expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
   it('is no error when another tab began it', async () => {

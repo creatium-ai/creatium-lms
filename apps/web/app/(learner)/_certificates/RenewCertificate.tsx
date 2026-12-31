@@ -28,11 +28,13 @@ function useRenewal(courseId: string) {
     sent.current = true;
     setBusy(true);
     setProblem(null);
+    const { pathname } = window.location;
     const answer = await renewCertificate(courseId);
-    if (hasLeft.current) {
+    const why = answer.ok ? null : whyNot(answer.failure);
+    // This part may be gone while the page is still there: a look can draw it anew at another size.
+    if (hasLeft.current && (why !== null || window.location.pathname !== pathname)) {
       return;
     }
-    const why = answer.ok ? null : whyNot(answer.failure);
     if (why === null) {
       // The page is read whole: a player on it still has the attempt that was set aside.
       leaveFor(coursePath(courseId));
