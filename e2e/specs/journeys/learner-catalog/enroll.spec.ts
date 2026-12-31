@@ -34,6 +34,10 @@ test('an admin offers a course and a learner enrolls on the Courses page', async
   await offerCourse(page);
 
   await signInAs('new-learner');
+  await page.goto('/learner');
+  await expect(page.getByText('There are courses you can join.')).toBeVisible();
+  await page.getByRole('link', { name: 'See courses' }).click();
+  await expect(notEnrolled).toBeVisible();
   // The address the courses to join had before.
   await page.goto('/learner/catalog');
   await expect(page).toHaveURL('/courses');
