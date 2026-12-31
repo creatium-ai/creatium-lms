@@ -1,5 +1,5 @@
-import { JOB_LABELS, type BackgroundJob } from '@open-lms/contracts';
-import { act, cleanup, screen } from '@testing-library/react';
+import { JOB_LABELS, MOVE_FINISHING_MESSAGE, type BackgroundJob } from '@open-lms/contracts';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
@@ -110,6 +110,53 @@ it('asks for the newest results every minute', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('stops when nobody uses the page, and reads at once when they are back', async () => {
+  vi.useFakeTimers();
+  const pass = (minutes: number) => act(() => void vi.advanceTimersByTime(minutes * 60_000));
+  const seen = vi.spyOn(document, 'visibilityState', 'get');
+  try {
+    renderInTheme(<Jobs items={[failedMail]} />);
+    navigation.refresh.mockClear();
+    pass(30);
+    expect(navigation.refresh).toHaveBeenCalledTimes(4);
+    fireEvent.pointerMove(document.body);
+    fireEvent.keyDown(document.body);
+    expect(navigation.refresh).toHaveBeenCalledTimes(5);
+    pass(1);
+    expect(navigation.refresh).toHaveBeenCalledTimes(6);
+    seen.mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    pass(3);
+    expect(navigation.refresh).toHaveBeenCalledTimes(6);
+    seen.mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(navigation.refresh).toHaveBeenCalledTimes(7);
+  } finally {
+    seen.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it('keeps the last results and the focus when a read fails', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  await userEvent.tab();
+  rerender(<Jobs items={null} />);
+  expect(screen.getByRole('alert').textContent).toMatch(/These are the last ones/);
+  expect(document.activeElement).toBe(button());
+  rerender(<Jobs items={[job(mail, 'worked')]} />);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText(healthy)).toBeTruthy();
+});
+
+it('says that a retry has to wait for a company move, and keeps the button', async () => {
+  await open(failedMail);
+  const error = { code: 'move_finishing', message: MOVE_FINISHING_MESSAGE };
+  send.mockResolvedValueOnce(Response.json({ error }, { status: 409 }));
+  await userEvent.click(button()!);
+  expect(await screen.findByText(MOVE_FINISHING_MESSAGE)).toBeTruthy();
+  expect(button()).toBeTruthy();
 });
 
 it('keeps asking after a read that failed', async () => {

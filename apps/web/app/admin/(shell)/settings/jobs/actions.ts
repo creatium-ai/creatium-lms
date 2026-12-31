@@ -6,6 +6,20 @@ import { loadMe } from '../../../../_api/me';
 import { canOpen } from '../../../_menu/access';
 import { entryByKey } from '../../../_menu/menu';
 
+function said(answer: Awaited<ReturnType<typeof retryJob>>) {
+  if (answer.ok) {
+    return 'requested';
+  }
+  if (answer.kind === 'conflict' && answer.companyLimit) {
+    // A company move holds everything for now.
+    return { later: answer.companyLimit.message };
+  }
+  if (answer.kind === 'forbidden') {
+    return 'refused';
+  }
+  return answer.kind === 'changed' ? 'changed' : 'unavailable';
+}
+
 export async function askAgain(key: string, runId: string) {
   const user = await loadMe();
   // These may pass, and say nothing about what the admin may do.
@@ -22,12 +36,5 @@ export async function askAgain(key: string, runId: string) {
   ) {
     return 'refused';
   }
-  const answer = await retryJob(job.data, body.data.runId);
-  if (answer.ok) {
-    return 'requested';
-  }
-  if (answer.kind === 'forbidden') {
-    return 'refused';
-  }
-  return answer.kind === 'changed' ? 'changed' : 'unavailable';
+  return said(await retryJob(job.data, body.data.runId));
 }

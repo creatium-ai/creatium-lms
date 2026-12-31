@@ -100,6 +100,19 @@ it.skipIf(!url)('a retry waits for an import that is canceled at the same time',
   await expect(retry).resolves.toBe('requested');
 });
 
+it.skipIf(!url)('a retry is refused behind an import that stops at the same time', async () => {
+  await pg.db.delete(organisations);
+  const { organisationId, id, run } = await failedImport();
+  const actor = { organisationId, id, requestId: 'retry-stopped' };
+  const stopped = eq(companyArrivals.organisationId, organisationId);
+  const { retry } = await retryDuring(
+    (tx) => tx.update(companyArrivals).set({ trouble: 'later' }).where(stopped),
+    () => retryAsAdmin(pg.db, actor, anyone, 'company-import', run),
+    async () => undefined,
+  );
+  await expect(retry).resolves.toBe('refused');
+});
+
 describe.skipIf(!url)('a retry behind a change that ends it', () => {
   const retryRequests = async () =>
     (await readJobs(pg.db)).filter((run) => run.name === 'mail' && run.retryRunId);

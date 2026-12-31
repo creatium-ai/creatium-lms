@@ -3,10 +3,10 @@
 import { styled } from '@mui/material/styles';
 import type { BackgroundJob } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
 import { askAgain } from './actions';
+import { useNewest } from './useNewest';
 import { when } from './when';
 
 const Row = styled('li')(
@@ -41,8 +41,11 @@ const messages = {
   idle: '',
 };
 
+type Answer = keyof typeof messages | { later: string };
+const textOf = (answer: Answer) => (typeof answer === 'string' ? messages[answer] : answer.later);
+
 function Retry({ item }: { item: BackgroundJob }) {
-  const [answer, setAnswer] = useState<keyof typeof messages>('idle');
+  const [answer, setAnswer] = useState<Answer>('idle');
   const [busy, setBusy] = useState(false);
   const { runId, job, name } = item;
   // Fresh results say more than the last answer: a retried run may have failed again.
@@ -64,9 +67,11 @@ function Retry({ item }: { item: BackgroundJob }) {
       setBusy(false);
     }
   }
+  // Nothing was asked when it has to wait, so the button stays.
+  const open = answer === 'idle' || typeof answer === 'object';
   return (
     <>
-      {item.canRetry && !item.retryRequested && runId && answer === 'idle' ? (
+      {item.canRetry && !item.retryRequested && runId && open ? (
         <Button
           variant="secondary"
           loading={busy}
@@ -77,7 +82,7 @@ function Retry({ item }: { item: BackgroundJob }) {
         </Button>
       ) : null}
       <Status ref={said} role="status" tabIndex={-1} aria-label={name}>
-        {item.retryRequested ? messages.requested : messages[answer]}
+        {item.retryRequested ? messages.requested : textOf(answer)}
       </Status>
     </>
   );
@@ -134,42 +139,38 @@ function JobRow({ item, now }: Omit<ResultProps, 'at'>) {
 const problem = ({ outcome, importBlocked }: BackgroundJob) =>
   importBlocked || outcome === 'failed' || outcome === 'stopped';
 
-/** Asks for the newest results every minute, also after a try that failed. */
-function useNewest() {
-  const router = useRouter();
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const timer = setInterval(() => {
-      setNow(new Date());
-      router.refresh();
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [router]);
-  return now;
-}
-
-export function JobsUnavailable() {
-  useNewest();
+function ReadFailed({ last }: { last: BackgroundJob[] | null }) {
   return (
     <Notice tone="warning" role="alert">
-      Could not load background jobs. Reload the page.
+      {last
+        ? 'Could not load the newest results. These are the last ones.'
+        : 'Could not load background jobs. Reload the page.'}
     </Notice>
   );
 }
 
-export function Jobs({ items }: { items: BackgroundJob[] }) {
+/** Null when the last read failed: the results before it stay, with a word about it. */
+export function Jobs({ items: read }: { items: BackgroundJob[] | null }) {
   const now = useNewest();
+  const [last, setLast] = useState(read);
+  if (read && read !== last) {
+    setLast(read);
+  }
+  const items = read ?? last ?? [];
   const sorted = items.toSorted((a, b) => Number(problem(b)) - Number(problem(a)));
-  const healthy = !items.some(problem) && items.some((job) => job.lastSuccess && !job.turnedOff);
+  const healthy =
+    !!read && !items.some(problem) && items.some((job) => job.lastSuccess && !job.turnedOff);
   return (
     <>
+      {read ? null : <ReadFailed last={last} />}
       {healthy ? <Status>Everything is working.</Status> : null}
-      <Rows component="ul">
-        {sorted.map((item) => (
-          <JobRow key={item.job} item={item} now={now} />
-        ))}
-      </Rows>
+      {items.length > 0 ? (
+        <Rows component="ul">
+          {sorted.map((item) => (
+            <JobRow key={item.job} item={item} now={now} />
+          ))}
+        </Rows>
+      ) : null}
     </>
   );
 }

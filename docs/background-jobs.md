@@ -4,7 +4,7 @@
 
 Open **Settings > Company > Background jobs** beside **Email**. Like the email server settings, this page requires `platform.manage` on an installation with one company and company sign-up off. On a shared installation, use the command below.
 
-Failed and stopped jobs appear first. A stopped job shows when it started. A run that partly worked shows as failed with the failure count. **Try again** appears only for a fully failed or stopped job with a worker running on this server. **Turned off** follows the last result when the worker has not started. A request says **Will run again shortly** until the worker picks it up or the run recovers. The page asks for the newest results every minute.
+Failed and stopped jobs appear first. A stopped job shows when it started. A run that partly worked shows as failed with the failure count. **Try again** appears only for a fully failed or stopped job with a worker running on this server. **Turned off** follows the last result when the worker has not started on the server that answers: another server may run it. A request says **Will run again shortly** until the worker picks it up or the run recovers. The page asks for the newest results every minute while somebody uses it. After five minutes without a key press or pointer move it stops, so an open page does not keep anybody signed in, and it reads again when the person is back.
 
 ## Company imports
 
