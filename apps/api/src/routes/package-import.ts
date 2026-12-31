@@ -109,15 +109,6 @@ export const listedFiles = (files: readonly StoredFile[]): StoredPackage['files'
     contentType,
   }));
 
-const storedAs = (
-  ids: Omit<StoredPackage, 'totalBytes' | 'files'>,
-  { files, totalBytes }: ImportedPackage<Launchable>,
-): StoredPackage => ({
-  ...ids,
-  totalBytes,
-  files: listedFiles(files),
-});
-
 /** Where companies sign themselves up, no single one may take every place there is. */
 export const uploadRules = (owner: string): UploadRules => ({
   maxBytes: DEFAULT_LIMITS.maxUploadBytes,
@@ -175,7 +166,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   into: Target,
   body: RawBody,
 ): Promise<Taken<R>> {
-  const { actor, courseId, deletionSeen, packageSeen, store, target } = into;
+  const { actor, courseId, deletionSeen, packageSeen, revisionSeen, store, target } = into;
   const id = randomUUID();
   const { organisationId } = actor;
   const prefix = packagePrefix(upload.kind, organisationId, courseId, id);
@@ -187,8 +178,17 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
     body,
   );
   return keepPackage(db, { store, organisationId, prefix, onLeftover }, async (tx) => {
-    const ids = { id, courseId, deletionSeen, packageSeen, target, storagePrefix: prefix };
-    const stored = storedAs(ids, imported);
+    const stored: StoredPackage = {
+      id,
+      courseId,
+      deletionSeen,
+      packageSeen,
+      revisionSeen,
+      target,
+      storagePrefix: prefix,
+      totalBytes: imported.totalBytes,
+      files: listedFiles(imported.files),
+    };
     const result = await upload.add(tx, actor, stored, imported.launch);
     if (result.status !== 'added') {
       throw refusedPlace(result.status);
