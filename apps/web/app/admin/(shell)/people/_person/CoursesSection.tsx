@@ -137,7 +137,7 @@ const noList = (view: PersonCoursesView): JSX.Element =>
     <Note>
       <L.BlockHead>
         <Small role="status">{PROBLEM}</Small>
-        <RetryButton />
+        <RetryButton statusAlign="start" />
       </L.BlockHead>
     </Note>
   ) : (

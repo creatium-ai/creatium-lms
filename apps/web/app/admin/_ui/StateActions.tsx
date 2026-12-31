@@ -20,14 +20,18 @@ export interface AuthPaths {
 const RetryStatus = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
-  textAlign: 'center',
   // Keep other actions beside the button and put the outcome on its own line.
   flexBasis: '100%',
   order: 1,
   '&[data-visible="false"]': { position: 'absolute' },
 }));
 
-export function RetryButton({ onRetry }: { onRetry?: () => void }): JSX.Element {
+interface RetryButtonProps {
+  onRetry?: () => void;
+  statusAlign?: 'start' | 'center';
+}
+
+export function RetryButton({ onRetry, statusAlign = 'center' }: RetryButtonProps): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [tried, setTried] = useState(false);
@@ -41,7 +45,7 @@ export function RetryButton({ onRetry }: { onRetry?: () => void }): JSX.Element 
       <Button loading={pending} startIcon={<RefreshIcon />} onClick={retry}>
         Try again
       </Button>
-      <RetryStatus role="status" data-visible={failed}>
+      <RetryStatus role="status" data-visible={failed} sx={{ textAlign: statusAlign }}>
         {pending ? <SrOnly>Checking again.</SrOnly> : null}
         {failed ? 'That did not work. You can try again.' : null}
       </RetryStatus>
