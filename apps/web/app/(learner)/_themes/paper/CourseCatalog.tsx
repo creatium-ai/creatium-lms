@@ -151,7 +151,7 @@ export function CourseCatalog({ courses, enroll }: CatalogProps): JSX.Element | 
   if (problem) {
     return (
       <div role="alert" tabIndex={-1} ref={focusOn}>
-        <LearnerMessage {...problem} />
+        <LearnerMessage {...problem} onRetry={() => window.location.reload()} />
       </div>
     );
   }

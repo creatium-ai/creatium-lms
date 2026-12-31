@@ -41,18 +41,23 @@ describe('catalog setting', () => {
     ).toBe(false);
     expect(api).toHaveBeenCalledOnce();
   });
-  it('follows a change by someone else, and keeps an edit that is not saved', async () => {
+  it('follows a change by someone else, also under an edit that is not saved', async () => {
     const card = (initial: boolean) => (
       <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
     );
     const { rerender } = renderInTheme(card(false));
     rerender(card(true));
     expect(toggle().getAttribute(checked)).toBe('true');
-    fireEvent.click(toggle());
     rerender(card(false));
+    fireEvent.click(toggle());
+    // Another admin turns it on too: nothing is left to save or to take back.
     rerender(card(true));
-    expect(toggle().getAttribute(checked)).toBe('false');
+    expect(toggle().getAttribute(checked)).toBe('true');
+    expect(screen.queryByRole(button)).toBeNull();
+    fireEvent.click(toggle());
     expect(screen.getByRole(button, { name: 'Save changes' })).toBeTruthy();
+    fireEvent.click(screen.getByRole(button, { name: cancel }));
+    expect(toggle().getAttribute(checked)).toBe('true');
   });
   it('publishes only after confirmation and leaves cancellation local', async () => {
     await show(false);

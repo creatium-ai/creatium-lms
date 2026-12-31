@@ -82,7 +82,6 @@ it.each([
   ['unauthenticated', 401, 'Sign in'],
   ['company_changed', 409, 'Reload this page'],
   ['deactivated', 403, 'Sign out'],
-  ['company_closed', 403, 'Sign out'],
 ] as const)('offers the next step after %s during enrollment', async (code, status, name) => {
   listed(true, [offer]);
   vi.mocked(enrollInCourse).mockResolvedValue({
@@ -91,10 +90,40 @@ it.each([
   });
   await open();
   fireEvent.click(screen.getByRole(button, { name: enrollLabel }));
-  expect(await screen.findByRole(button, { name })).toBeTruthy();
+  const message = within(await screen.findByRole('alert'));
+  expect(message.getByRole(button, { name })).toBeTruthy();
   expect(screen.queryByRole(button, { name: enrollLabel })).toBeNull();
-  expect(screen.queryByText(/try again/i)).toBeNull();
+  expect(message.queryByText(/try again/i)).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole('alert'));
+});
+
+it('says that the company closed, with nothing to press', async () => {
+  listed(true, [offer]);
+  vi.mocked(enrollInCourse).mockResolvedValue({
+    ok: false,
+    failure: { code: 'company_closed', status: 403, requestId: null },
+  });
+  await open();
+  fireEvent.click(screen.getByRole(button, { name: enrollLabel }));
+  const message = within(await screen.findByRole('alert'));
+  expect(message.getByText('This LMS is closed.')).toBeTruthy();
+  expect(message.queryByRole(button)).toBeNull();
+});
+
+it('reads the page anew after an email address was confirmed', async () => {
+  const reload = vi.fn();
+  vi.stubGlobal('location', { ...window.location, reload });
+  listed(true, [offer]);
+  vi.mocked(enrollInCourse).mockResolvedValue({
+    ok: false,
+    failure: { code: 'email_not_verified', status: 403, requestId: null },
+  });
+  await open();
+  fireEvent.click(screen.getByRole(button, { name: enrollLabel }));
+  const message = within(await screen.findByRole('alert'));
+  fireEvent.click(message.getByRole(button, { name: /try again/i }));
+  expect(reload).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
 });
 
 it('leaves the rest of the menu available when the catalog fails', async () => {
