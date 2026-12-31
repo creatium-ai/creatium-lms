@@ -1,3 +1,5 @@
+import { schema } from '@open-lms/db';
+import { eq, sql } from 'drizzle-orm';
 import { Course, ErrorBody } from '@open-lms/contracts';
 import { seedCourse, stored } from '@open-lms/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,3 +88,72 @@ describe('completing a video', () => {
     },
   );
 });
+
+function gateSizeRead(result: 'success' | 'temporary_failure' | 'invalid_bytes' = 'success') {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = store.sizeOf;
+  return {
+    entered: entered.promise,
+    release: () => release.resolve(),
+    read: async (key: string) => {
+      entered.resolve();
+      await release.promise;
+      if (result === 'temporary_failure') {
+        throw new Error('Synthetic storage outage');
+      }
+      const length = await read(key);
+      return result === 'invalid_bytes' && length !== undefined ? length + 1 : length;
+    },
+  };
+}
+
+it.each(['success', 'temporary_failure', 'invalid_bytes'] as const)(
+  'lets the new owner finish after the original completion resumes with %s',
+  async (result) => {
+    const first = gateSizeRead(result);
+    const next = gateSizeRead();
+    vi.spyOn(store, 'sizeOf').mockImplementationOnce(first.read).mockImplementationOnce(next.read);
+    const removed = vi.spyOn(store, 'deletePrefix');
+    const videos = schema.videos;
+    const condition = eq(videos.id, uploadId);
+    const row = async () => (await w.db.select().from(videos).where(condition))[0];
+    const old = Promise.resolve(complete());
+    let replacement: typeof old | undefined;
+    try {
+      expect(
+        await Promise.race([old.then(() => 'answered'), first.entered.then(() => 'entered')]),
+      ).toBe('entered');
+      await w.db
+        .update(videos)
+        .set({ expiresAt: sql`now() + interval '23 hours 49 minutes'` })
+        .where(condition);
+      replacement = Promise.resolve(complete());
+      expect(
+        await Promise.race([
+          replacement.then(() => 'answered'),
+          next.entered.then(() => 'entered'),
+        ]),
+      ).toBe('entered');
+      const current = await row();
+
+      first.release();
+      const stale = await old;
+      expect(await row()).toMatchObject({ state: 'completing', expiresAt: current.expiresAt });
+      expect(await videoNow()).toBeNull();
+      expect(stale.status).toBe(result === 'temporary_failure' ? 503 : 404);
+      expect(removed).not.toHaveBeenCalled();
+
+      next.release();
+      expect((await replacement).status).toBe(200);
+      expect(await videoNow()).toBe(uploadId);
+      expect(await row()).toMatchObject({ state: 'ready' });
+      expect((await complete()).status).toBe(200);
+      expect(removed).not.toHaveBeenCalled();
+    } finally {
+      first.release();
+      next.release();
+      await Promise.allSettled([old, replacement]);
+    }
+  },
+);

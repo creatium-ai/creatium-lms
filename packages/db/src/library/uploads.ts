@@ -7,7 +7,12 @@ import { timeText } from '../courses/raw.js';
 import { courses, videos } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type VideoRow } from '../videos/uploads.js';
-import { libraryRows, type LibraryFilter, type LibraryListKey } from './read.js';
+import {
+  libraryRows,
+  type LibraryFilter,
+  type LibraryListKey,
+  type LibraryListSummary,
+} from './read.js';
 import { type LibraryItemRecord } from './types.js';
 
 /** An uploaded video. It is the whole of the course it was uploaded to, and is changed there. */
@@ -68,26 +73,25 @@ const placeOf = ({ at, id }: LibraryListKey): string => `${at} ${id}`;
 const newestFirst = (one: Placed, other: Placed): number =>
   placeOf(one) < placeOf(other) ? 1 : -1;
 
-export interface LibraryPageWithUploads extends Page<Placed['entry'], LibraryListKey> {
-  /** How many fit the filter, over all pages. */
-  total: number;
-}
+export interface LibraryPageWithUploads
+  extends Page<Placed['entry'], LibraryListKey>, LibraryListSummary {}
 
 /** The library with the uploaded videos among its items, newest first. */
 export async function listLibraryWithUploads(
   db: Database,
   filter: LibraryFilter,
 ): Promise<LibraryPageWithUploads> {
-  const items = await libraryRows(db, filter);
+  const { rows: items, ...summary } = await libraryRows(db, filter);
   const uploads = await uploadRows(db, filter);
   const rows: Placed[] = [
-    ...items.rows.map(({ item, at }) => ({ at, id: item.id, entry: item })),
+    ...items.map(({ item, at }) => ({ at, id: item.id, entry: item })),
     ...uploads.rows.map(({ at, ...entry }) => ({ at, id: entry.course.id, entry })),
   ];
   const page = toPage(rows.sort(newestFirst), filter.limit, ({ at, id }) => ({ at, id }));
   return {
     items: page.items.map(({ entry }) => entry),
     next: page.next,
-    total: items.total + uploads.total,
+    ...summary,
+    total: summary.total + uploads.total,
   };
 }

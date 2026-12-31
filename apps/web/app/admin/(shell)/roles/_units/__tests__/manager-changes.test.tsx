@@ -32,11 +32,11 @@ const view = (unit: OrgUnit, managers: UnitRoleHolder[], more = false): UnitView
   managers,
   more,
 });
-const panel = (data: UnitView) => (
+const panel = (data: UnitView, viewer = personWith('admin')) => (
   <UnitManagers
     state={{ role: 'manager', after: null, unit: data.kind === 'unit' ? data.unit.id : team.id }}
     view={data}
-    viewer={personWith('admin')}
+    viewer={viewer}
   />
 );
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -122,6 +122,75 @@ it('replaces stale manager controls with a retry when the list cannot be read', 
   expect(screen.queryByText('No one manages this unit yet.')).toBeNull();
   await userEvent.click(button('Try again'));
   expect(navigation.refresh).toHaveBeenCalledTimes(1);
+});
+
+const grantQuestion = 'Make Sam Lee a manager of Support?';
+const candidateManager = aHolder({ id: candidate.id, displayName: candidate.displayName });
+
+async function expectGrantClosed() {
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog', { name: grantQuestion })).toBeNull(),
+  );
+}
+
+it('requires a new pick when a manager row appears and disappears during confirmation', async () => {
+  const empty = view(team, []);
+  const { rerender } = renderInTheme(panel(empty));
+  await pick(candidate);
+  expect(screen.getByRole('alertdialog', { name: grantQuestion })).toBeTruthy();
+
+  rerender(panel(view(team, [candidateManager])));
+  await expectGrantClosed();
+  rerender(panel(empty));
+  expect(screen.queryByRole('alertdialog', { name: grantQuestion })).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+
+  await pick(candidate);
+  expect(screen.getByRole('alertdialog', { name: grantQuestion })).toBeTruthy();
+});
+
+it('requires a new pick when the viewer loses and regains permission during confirmation', async () => {
+  const empty = view(team, []);
+  const viewer = personWith('admin');
+  const restricted = {
+    ...viewer,
+    permissions: viewer.permissions.filter((p) => p !== 'roles.manage'),
+  };
+  const { rerender } = renderInTheme(panel(empty, viewer));
+  await pick(candidate);
+  expect(screen.getByRole('alertdialog', { name: grantQuestion })).toBeTruthy();
+
+  rerender(panel(empty, restricted));
+  await expectGrantClosed();
+  rerender(panel(empty, viewer));
+  expect(screen.queryByRole('alertdialog', { name: grantQuestion })).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('explains an explicitly picked existing manager without confirming once the row disappears', async () => {
+  const { rerender } = renderInTheme(panel(view(team, [candidateManager])));
+  await pick(candidate);
+  expect(screen.getByRole('alert').textContent).toContain('This person already has this role.');
+  expect(screen.queryByRole('alertdialog', { name: grantQuestion })).toBeNull();
+
+  rerender(panel(view(team, [])));
+  expect(screen.queryByRole('alertdialog', { name: grantQuestion })).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('reports a submitted grant even when a refresh invalidates the selection', async () => {
+  const answer = Promise.withResolvers<UnitRoleResult>();
+  change.mockReturnValue(answer.promise);
+  const { rerender } = renderInTheme(panel(view(team, [])));
+  await pick(candidate);
+  await userEvent.click(button('Make manager'));
+  expect(change).toHaveBeenCalledExactlyOnceWith(team.id, candidate.id, 'give');
+
+  rerender(panel(view(team, [candidateManager])));
+  await act(async () => answer.resolve({ kind: 'given' }));
+  expect(await screen.findByText('Sam Lee is now a manager of this unit.')).toBeTruthy();
+  await expectGrantClosed();
 });
 
 it('warns that a full page of managers is incomplete only while more exist', () => {

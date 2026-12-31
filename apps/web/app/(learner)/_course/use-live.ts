@@ -93,6 +93,7 @@ function useShow<T>({ latest, setState, stateOf }: Shown<T>): (next: Change<T>) 
 /** Puts a message in place of the page, once it can no longer be shown. */
 function useFail<T>({ setState, stateOf }: Shown<T>): (failure: Refusal) => void {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   return useCallback(
     (failure) => {
       if (isForTheGuard(failure)) {
@@ -100,9 +101,12 @@ function useFail<T>({ setState, stateOf }: Shown<T>): (failure: Refusal) => void
         router.refresh();
         return;
       }
+      if (failure.refreshOnLeave) {
+        leaveStale();
+      }
       setState((held) => withMidway(held, midwayOf(failure), stateOf));
     },
-    [router, setState, stateOf],
+    [router, setState, stateOf, leaveStale],
   );
 }
 
