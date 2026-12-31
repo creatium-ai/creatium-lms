@@ -10,7 +10,11 @@ export interface Midway {
   unsaved?: boolean;
 }
 
-export type Refusal = Pick<ClientFailure, 'code' | 'requestId'> & Pick<Midway, 'unsaved'>;
+export type Refusal = Pick<ClientFailure, 'code' | 'requestId'> &
+  Pick<Midway, 'unsaved'> & {
+    /** A lost write may have changed the pages kept for Back. */
+    refreshOnLeave?: true;
+  };
 
 /** The read after a lost confirmation can still tell why the learner cannot continue. */
 export function afterLostConfirmation(read: ClientResult<Playable>): Refusal | null {

@@ -4,6 +4,7 @@ import type { Person, Role } from '@open-lms/contracts';
 import { ArrowRightIcon, Button, Dialog, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { nameOf } from '../_copy/people';
+import { SHOWN_ADMIN } from '../../../../_api/one-admin';
 import { ROLE_BLOCK_COPY } from '../_copy/reasons';
 import { describeRole, roleLabel, rolesShown, sourcesNote } from '../_copy/roles';
 import { ActionLink } from '../../../_ui/parts';
@@ -53,7 +54,17 @@ function RoleRow({ person, viewer, role, changes, onAsk }: RoleRowProps): JSX.El
   const toggle = (on: boolean): void => {
     // Still focusable while another change is on its way, so the keyboard does not lose its place.
     if (changes.pending === null) {
-      onAsk({ kind: on ? 'give_role' : 'remove_role', role });
+      const grant = person.roles.find((held) => held.role === role)?.manualGrant;
+      onAsk(
+        on
+          ? { kind: 'give_role', role }
+          : {
+              kind: 'remove_role',
+              role,
+              mode: role === SHOWN_ADMIN ? 'current' : 'reviewed',
+              ...(grant === undefined ? {} : { grant }),
+            },
+      );
     }
   };
   return (

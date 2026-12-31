@@ -8,7 +8,13 @@ pnpm --filter @open-lms/db db:jobs list
 
 The command uses `DATABASE_URL` or reads the database address from the checkout's `.env` file. It lists jobs that have started on this server. A job can be running, worked, partly worked, or failed. If a running job has not reported a heartbeat for two minutes, its `stopped` field is true. A stopped status can also mean its heartbeat is delayed.
 
+The `lesson-files` job runs at startup and every 15 minutes when file storage is available. If an object cannot be removed, its record stays available for a later sweep. An operator retry uses the same retention and company checks.
+
 The `notifications` job checks at startup and every 30 seconds. Each run delivers up to ten due notifications to active members through their LMS inbox. A deleted audience receives nothing. This job needs no mail server or extra settings.
+
+The `package-files` job runs at startup and every 15 minutes, with up to 50 storage prefixes per round. Other replicas skip their scheduled round while the current sweep is healthy. A stale heartbeat still allows takeover. Ordinary rounds continue if job tracking is unavailable, so an older worker may still finish an in-flight deletion during takeover or a tracking outage.
+
+The `video-files` job uses the same healthy-run guard. One round claims up to 50 video rows and still checks for stray multipart uploads and expired playback grants. Other replicas skip their round while the current worker is healthy, so adding replicas does not increase the video row limit for that round.
 
 Company import checks for work every five seconds. An idle check leaves the last recorded result and any pending retry in place. A claimed import is tracked as soon as it starts. A retry request uses the normal claim rules. If a company move is blocked, resume it from the company move screen.
 
@@ -19,6 +25,8 @@ pnpm --filter @open-lms/db db:jobs retry <job> <run-id>
 ```
 
 The retry uses the existing worker, its usual claim rules, and its feature settings. It is picked up on a scheduled or retry poll. A newer run makes the old run ID ineligible. If the original run recovers before its pending retry is picked up, the request is cleared. Mail with an uncertain delivery result stays in that state.
+
+Only one worker claims a retry for `package-files`. Ordinary sweeps on different API replicas can still overlap, so the same storage prefix can be checked or deleted more than once. Deleting a prefix that is already gone is safe.
 
 The list contains server-level counts, timestamps and short error codes. Use existing worker logs to investigate individual failures.
 

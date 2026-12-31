@@ -41,7 +41,7 @@ export function HolderRow({ person, role, viewer, onDone }: HolderRowProps): JSX
   const block = removeBlocked(viewer, person, role);
   const note = noteFor(person, role, block);
   const remove = async (): Promise<void> => {
-    const action = { kind: 'remove_role', role } as const;
+    const action = { kind: 'remove_role', role, mode: 'current' } as const;
     const result = await changes.run(action);
     if (result?.kind === 'done') {
       onDone(doneCopy(action, result.person));

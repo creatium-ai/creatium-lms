@@ -1,7 +1,8 @@
 'use server';
 
-import type { SaveSurveyBody } from '@open-lms/contracts';
+import type { CourseSurvey, SaveSurveyBody } from '@open-lms/contracts';
 import {
+  readFeedback,
   readMoreTexts,
   saveFeedback,
   type MoreTextsResult,
@@ -15,6 +16,10 @@ export async function saveFeedbackAction(
   body: SaveSurveyBody,
 ): Promise<SaveFeedbackResult> {
   return saveFeedback(courseId, body);
+}
+
+export async function readFeedbackAction(courseId: string): Promise<CourseSurvey | null> {
+  return readFeedback(courseId);
 }
 
 export async function moreTextsAction(input: {

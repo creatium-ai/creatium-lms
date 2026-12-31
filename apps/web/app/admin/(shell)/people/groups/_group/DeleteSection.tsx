@@ -3,7 +3,7 @@
 import type { Group } from '@open-lms/contracts';
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useState, type JSX } from 'react';
+import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import * as S from '../../_person/styles';
 import { deleteGroupAction } from '../_actions/actions';
 import { memberCount, MEMBERS_MOVED } from '../_copy/groups';
@@ -23,40 +23,60 @@ const inIt = (count: number): string =>
     ? 'Nobody is in it.'
     : `${memberCount(count)} ${count === 1 ? 'is' : 'are'} in it. They stay in your organization.`;
 
+/** A reply belongs to the group that was on screen when the delete was sent. */
+function useGroupScope(groupId: string) {
+  const scope = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const current = new AbortController();
+    scope.current = current;
+    return () => current.abort();
+  }, [groupId]);
+  return scope;
+}
+
 function useDelete({ group, changes, onLeaving }: DeleteSectionProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  /** The group as the last answer gave it, when other people were in it than the question said. */
-  const [moved, setMoved] = useState<Group | null>(null);
-  const asked = moved ?? group;
+  const scope = useGroupScope(group.id);
+  const [question, setQuestion] = useState<{ group: Group; moved: boolean } | null>(null);
+  const open = question?.group.id === group.id;
+  const asked = question?.group ?? group;
+  if (question && !open) {
+    setQuestion(null);
+  }
   const ask = (isOpen: boolean): void => {
-    setMoved(null);
-    setOpen(isOpen);
+    setQuestion(isOpen ? { group, moved: false } : null);
   };
   const confirm = async (): Promise<void> => {
-    onLeaving(true);
+    const active = scope.current;
+    if (!open || active === null) {
+      return;
+    }
     const seen = { seenMembersHash: asked.membersHash };
-    const result = await changes.run('delete', () => deleteGroupAction(group.id, seen));
-    if (result?.kind === 'deleted') {
+    const result = await changes.run('delete', () => {
+      onLeaving(true);
+      return deleteGroupAction(asked.id, seen);
+    });
+    if (result === null || active.signal.aborted) {
+      return;
+    }
+    if (result.kind === 'deleted') {
       router.push(`${GROUPS_PATH}?deleted=1`);
       return;
     }
     onLeaving(false);
-    if (result?.kind === 'moved') {
-      setMoved(result.group);
+    if (result.kind === 'moved') {
+      setQuestion({ group: result.group, moved: true });
       return;
     }
     ask(false);
-    if (result?.kind === 'refused') {
-      changes.say(problemMessage('delete', result));
-    }
+    changes.say(problemMessage('delete', result));
   };
-  return { open, ask, asked, isMoved: moved !== null, confirm };
+  return { open, ask, asked, isMoved: question?.moved === true, confirm };
 }
 
 /** Deletes the group for good, after asking. */
 export function DeleteSection(props: DeleteSectionProps): JSX.Element {
-  const { group, changes } = props;
+  const { changes } = props;
   const { open, ask, asked, isMoved, confirm } = useDelete(props);
   return (
     <section>
@@ -71,7 +91,7 @@ export function DeleteSection(props: DeleteSectionProps): JSX.Element {
       <ConfirmDialog
         open={open}
         tone="danger"
-        title={`Delete ${group.name}?`}
+        title={`Delete ${asked.name}?`}
         message={`${inIt(asked.memberCount)} The group cannot be brought back.`}
         confirmLabel="Delete group"
         loading={changes.pending === 'delete'}

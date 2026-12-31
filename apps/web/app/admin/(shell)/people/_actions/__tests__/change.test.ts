@@ -31,7 +31,9 @@ const FORBIDDEN = { ok: false, kind: 'forbidden' } as const;
 const CONFLICT = { ok: false, kind: 'conflict' } as const;
 const DEACTIVATE = { kind: 'deactivate' } as const;
 const give = (role: Role) => ({ kind: 'give_role', role }) as const;
-const remove = (role: Role) => ({ kind: 'remove_role', role }) as const;
+const remove = (role: Role) => ({ kind: 'remove_role', role, mode: 'current' }) as const;
+const GRANT = '11111111-1111-4111-8111-111111111111';
+const review = { ...remove('author'), mode: 'reviewed', grant: GRANT } as const;
 
 /** The viewer and the person as a fresh read finds them after a refusal. */
 function fresh(viewerRoles: Role[], person = PERSON): void {
@@ -63,9 +65,28 @@ describe('changing a person: what is sent', () => {
     expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', true);
   });
 
-  it('removes a role', async () => {
+  it('removes only the reviewed individual role', async () => {
+    await changePerson(PERSON_ID, review);
+    expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', false, undefined, GRANT);
+  });
+
+  it('keeps the existing combined Admin switch', async () => {
+    await changePerson(PERSON_ID, remove('admin'));
+    expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'admin', false);
+  });
+
+  it('keeps the standalone Roles directory removal', async () => {
     await changePerson(PERSON_ID, remove('author'));
     expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', false);
+  });
+
+  it('asks for review without sending removal when the grant was not present', async () => {
+    expect(await changePerson(PERSON_ID, { ...remove('author'), mode: 'reviewed' })).toMatchObject({
+      kind: 'refused',
+      reason: 'role_changed',
+    });
+    expect(setPersonRole).not.toHaveBeenCalled();
+    expect(fetchPerson).toHaveBeenCalledWith(PERSON_ID, undefined, true);
   });
 
   it('sends an edit trimmed, with the email in lower case', async () => {

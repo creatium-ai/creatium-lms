@@ -23,7 +23,7 @@ const someone = (...roles: Role[]) =>
   aPerson({ id: OTHER_ID, roles: roles.map((role) => held(role)) });
 const DEACTIVATE: PersonAction = { kind: 'deactivate' };
 const give = (role: Role): PersonAction => ({ kind: 'give_role', role });
-const remove = (role: Role): PersonAction => ({ kind: 'remove_role', role });
+const remove = (role: Role): PersonAction => ({ kind: 'remove_role', role, mode: 'current' });
 const edit = (changes: { displayName?: string; email?: string }): PersonAction => ({
   kind: 'edit',
   changes,
