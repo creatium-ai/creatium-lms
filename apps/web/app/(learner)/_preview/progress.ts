@@ -76,6 +76,12 @@ const isEnough = (seconds: number, lengthSeconds: number, percent: number): bool
 const shareOf = ({ state, attempt }: MyItem): number =>
   state === 'completed' ? 1 : (attempt?.progress ?? 0);
 
+const lastCompletion = (items: readonly MyItem[]): string | null =>
+  items
+    .flatMap(({ attempt }) => attempt?.completedAt ?? [])
+    .sort()
+    .at(-1) ?? null;
+
 function courseState(items: readonly MyItem[], started: boolean): MyOutline['state'] {
   if (items.length > 0 && doneIn(items) === items.length) {
     return 'completed';
@@ -162,7 +168,7 @@ export class PreviewProgress {
     return {
       ...outline,
       state,
-      completedAt: state === 'completed' ? (latest?.lastActivityAt ?? null) : null,
+      completedAt: state === 'completed' ? lastCompletion(required) : null,
       itemCounts: { total: required.length, completed: doneIn(required) },
       attempt: latest ? { ...latest, progress, completedAt: null } : null,
       modules: outline.modules.map((module) => ({

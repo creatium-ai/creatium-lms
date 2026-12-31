@@ -85,7 +85,7 @@ it('knows a course of one item, whatever modules it has', () => {
   expect(isSingle(changed(outline(), (item) => (item.id === ITEMS.game ? item : null)))).toBe(true);
 });
 
-// The server's own table (packages/db), so that the two rules cannot drift apart.
+// The browser uses course order alone. The server checks package prerequisites.
 const lessonsOf = ({ modules, optional = [] }: OrderCase) =>
   modules
     .flat()
@@ -100,7 +100,10 @@ const lessonsOf = ({ modules, optional = [] }: OrderCase) =>
 const STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;
 
 describe('what a lesson of a course in order waits for', () => {
-  it.each(ORDER_CASES.filter(({ inOrder }) => inOrder !== false))('$name', (row) => {
+  const cases = ORDER_CASES.filter(
+    ({ inOrder, prerequisite }) => inOrder !== false && !prerequisite,
+  );
+  it.each(cases)('$name', (row) => {
     const locked = [...opensAfterIn(lessonsOf(row)).keys()].map(Number);
     expect(locked).toEqual(row.locked);
   });

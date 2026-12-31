@@ -14,6 +14,14 @@ const cardsOf = (from: MyOutline) =>
   ]);
 
 describe('the modules beside the course', () => {
+  it('keeps a module current when its optional lesson unlocks the next module', () => {
+    const data = changed(inOrder(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(cardsOf(data)[0]?.slice(1)).toEqual(['current', 100, ITEMS.objections]);
+  });
+
   it('gives full credit when only an optional video is left in a module', () => {
     const data = changed(outline(), (item) => ({
       ...item,

@@ -26,12 +26,13 @@ Under `apps/api/src`
 
 - `routes/{course-answers,course-shapes,course-for-assistants,course-preview,my-outline,learning}` and `course-file/{describe,check-course,import,new-course}`.
 - `routes/{progress-report,progress-summary,progress-tools,lesson-report,lesson-history,my-paths,path-shapes,path-reports}`, `progress/{learners-page,learners-csv,learners-file}` and `person-data/sections`.
-- The learner views `AfterItem` and `CourseView` check completion before showing a certificate. `certificates/pdf` checks the award date and withdrawal status.
+- `certificates/pdf` checks the award date and withdrawal status.
 
 ## Screens
 
 Under `apps/web/app/(learner)`
 
+- `_course/{AfterItem,AfterCourse,CourseView}` check completion before showing a certificate or feedback questions. Both remain available on optional lessons once all required lessons are done.
 - `_course/{outline-model,Curriculum,CurriculumRow,ItemView,AfterItem,CourseView,use-course,use-item}`, `_courses/{course-row,path-groups}`, `_home/{active-course,course-cards,home-modules}`, `_learning/{model,from-outline,open-first}` and `_preview/progress`.
 - `_themes/atlas/{BoardCard,Course,CourseCard,LessonBar,Modules}`, `_themes/paper/{CourseAbout,Curriculum,course-status}` and `_themes/studio/{Course,CourseRow,course-status}`.
 

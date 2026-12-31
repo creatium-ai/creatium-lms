@@ -18,11 +18,11 @@ function countedIn(items: readonly CourseItem[]): readonly CourseItem[] {
 }
 
 function stateOf({ items }: Part, next: CourseItem | undefined): HomeModule['state'] {
-  if (items.length > 0 && countedIn(items).every(({ done }) => done)) {
-    return 'done';
-  }
   if (next !== undefined && items.includes(next)) {
     return 'current';
+  }
+  if (items.length > 0 && countedIn(items).every(({ done }) => done)) {
+    return 'done';
   }
   return items.some(({ done, started }) => done || started) ? 'started' : 'not_started';
 }

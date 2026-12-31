@@ -1,5 +1,5 @@
 import type { ItemLaunchResponse, Stretch } from '@open-lms/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
 import { changed, inOrder, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import type { MyOutline } from '../../../_api/my-outline';
@@ -38,6 +38,25 @@ const waiting = (seen: MyOutline) =>
   itemsOf(seen).flatMap(({ id, opensAfter }) => (opensAfter ? [id] : []));
 
 describe('how far an author is in a preview', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the last required completion date after opening an optional lesson', () => {
+    vi.useFakeTimers().setSystemTime(DONE);
+    const progress = new PreviewProgress();
+    const data = changed(fresh(), (item) => ({ ...item, optional: item.id === game }));
+    for (const id of [pricing, welcome, objections]) {
+      vi.advanceTimersByTime(1000);
+      progress.opened(answer(id));
+      progress.finish(id);
+    }
+    const completedAt = new Date().toISOString();
+    const lastActivityAt = '2026-12-06T10:00:00.000Z';
+    progress.opened(answer(game, { attempt: attemptProgress({ lastActivityAt }) }));
+    expect(progress.over(data)).toMatchObject({ completedAt, attempt: { lastActivityAt } });
+  });
+
   it('finishes when only optional lessons remain', () => {
     const progress = new PreviewProgress();
     const data = changed(fresh(), (item) => ({ ...item, optional: item.id !== welcome }));

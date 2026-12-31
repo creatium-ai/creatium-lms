@@ -56,24 +56,26 @@ function Progress({ course }: { course: Course }): JSX.Element | null {
   );
 }
 
-/** Completed is completed: what was added since then is there to open, not to catch up on. */
+export function RequiredLessonsLeft({ count }: { count: number }): JSX.Element | null {
+  return count > 0 ? (
+    <p>
+      {count === 1 ? '1 required lesson' : `${count} required lessons`} left. The course stays
+      completed.
+    </p>
+  ) : null;
+}
+
 function Finished({ course }: { course: Course }): JSX.Element | null {
   if (course.finishedOn === null) {
     return null;
   }
   const { done, total } = progressOf(course);
-  const added = course.marked ? 0 : total - done;
   return (
     <div className={styles.finished}>
       <p>
         Completed <LocalDate iso={course.finishedOn} />
       </p>
-      {added === 0 ? null : (
-        <p>
-          {added === 1 ? '1 lesson was' : `${added} lessons were`} added since then. The course
-          stays completed.
-        </p>
-      )}
+      {!course.marked && <RequiredLessonsLeft count={total - done} />}
       <EarnedCertificate courseId={course.id} />
     </div>
   );
