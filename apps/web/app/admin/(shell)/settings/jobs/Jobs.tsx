@@ -146,7 +146,7 @@ export function Jobs({ items }: { items: BackgroundJob[] }) {
             {item.importBlocked && !item.turnedOff ? (
               <Status>Start or resume the company move through the admin API.</Status>
             ) : null}
-            {item.canRetry || item.retryRequested ? <Retry key={item.runId} item={item} /> : null}
+            {item.canRetry || item.retryRequested ? <Retry item={item} /> : null}
           </Row>
         ))}
       </Rows>

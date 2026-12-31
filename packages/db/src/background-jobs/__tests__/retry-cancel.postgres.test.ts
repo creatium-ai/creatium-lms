@@ -4,6 +4,7 @@ import { anyone } from '../../__tests__/every-table-seeds.js';
 import { policy } from '../../__tests__/people.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import type { Transaction } from '../../audit.js';
+import { saveLearnerTheme } from '../../brand.js';
 import { CompanyClosedError } from '../../company-access.js';
 import { cancelArrival } from '../../move/arrival.js';
 import { companyArrivals, organisations, roleAssignments, users } from '../../schema.js';
@@ -52,16 +53,22 @@ async function failedImport() {
   return { organisationId, id, run: run! };
 }
 
-/** Holds the company, waits until the retry stands behind it, and only then makes the change. */
+const held = (tx: Transaction, id: string) =>
+  tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(eq(organisations.id, id))
+    .$dynamic();
+
+/** Makes the first change, waits until the retry stands behind it, and only then goes on. */
 async function retryDuring<T>(
-  organisationId: string,
+  first: (tx: Transaction) => Promise<unknown>,
   start: () => ReturnType<typeof retryAsAdmin>,
-  change: (tx: Transaction) => Promise<T>,
+  then: (tx: Transaction) => Promise<T>,
 ) {
   let retry: ReturnType<typeof retryAsAdmin> | undefined;
   const changed = await pg.db.transaction(async (tx) => {
-    const own = eq(organisations.id, organisationId);
-    await tx.select({ id: organisations.id }).from(organisations).where(own).for('no key update');
+    await first(tx);
     const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
     retry = start();
     void retry.catch(() => undefined);
@@ -75,7 +82,7 @@ async function retryDuring<T>(
       },
       { timeout: 10_000 },
     );
-    return change(tx);
+    return then(tx);
   });
   return { changed, retry: retry! };
 }
@@ -84,7 +91,7 @@ it.skipIf(!url)('a retry waits for an import that is canceled at the same time',
   const { organisationId, id, run } = await failedImport();
   const actor = { organisationId, id, requestId: 'retry-cancel' };
   const { changed, retry } = await retryDuring(
-    organisationId,
+    (tx) => held(tx, organisationId).for('update'),
     () => retryAsAdmin(pg.db, actor, anyone, 'company-import', run),
     (tx) => cancelArrival(tx as unknown as Database, organisationId),
   );
@@ -115,8 +122,11 @@ describe.skipIf(!url)('a retry behind a change that ends it', () => {
 
   it('is refused once the last role of the admin is gone', async () => {
     const { organisationId, id, start } = await failedMail();
-    const { retry } = await retryDuring(organisationId, start, (tx) =>
-      tx.delete(roleAssignments).where(eq(roleAssignments.userId, id)),
+    const { retry } = await retryDuring(
+      (tx) => tx.delete(roleAssignments).where(eq(roleAssignments.userId, id)),
+      start,
+      // What removes the roles of a group holds the company as well.
+      (tx) => held(tx, organisationId).for('no key update'),
     );
     await expect(retry).resolves.toBe('not_allowed');
     expect(await retryRequests()).toEqual([]);
@@ -124,13 +134,36 @@ describe.skipIf(!url)('a retry behind a change that ends it', () => {
 
   it('is refused once the company is closed', async () => {
     const { organisationId, start } = await failedMail();
-    const { retry } = await retryDuring(organisationId, start, (tx) =>
-      tx
-        .update(organisations)
-        .set({ closedAt: new Date() })
-        .where(eq(organisations.id, organisationId)),
+    const change = (values: Partial<typeof organisations.$inferInsert>) => (tx: Transaction) =>
+      tx.update(organisations).set(values).where(eq(organisations.id, organisationId));
+    const { retry } = await retryDuring(
+      change({ closedAt: new Date() }),
+      start,
+      change({ name: 'Closed' }),
     );
     await expect(retry).rejects.toThrow(CompanyClosedError);
     expect(await retryRequests()).toEqual([]);
+  });
+
+  it('does not wait for a company that is held for a change, which goes on afterwards', async () => {
+    const { organisationId, start } = await failedMail();
+    await pg.db.transaction(async (tx) => {
+      await held(tx, organisationId).for('no key update');
+      await expect(start()).resolves.toBe('requested');
+      await tx
+        .update(organisations)
+        .set({ name: 'Renamed' })
+        .where(eq(organisations.id, organisationId));
+    });
+    expect(await retryRequests()).toHaveLength(1);
+  });
+
+  it('and a new look at the same time both go through', async () => {
+    const { organisationId, id, start } = await failedMail();
+    const actor = { organisationId, id, requestId: 'look' };
+    for (let round = 0; round < 20; round += 1) {
+      await Promise.all([start(), saveLearnerTheme(pg.db, actor, round % 2 ? 'atlas' : 'paper')]);
+    }
+    expect(await retryRequests()).toHaveLength(1);
   });
 });

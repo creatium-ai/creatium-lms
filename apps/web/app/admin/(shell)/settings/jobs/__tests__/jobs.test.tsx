@@ -140,9 +140,25 @@ it('offers another try when the run that was asked again has failed again', asyn
   // The same results drawn again change nothing.
   rerender(<Jobs items={[failedMail]} />);
   expect(button()).toBeNull();
-  rerender(<Jobs items={[{ ...failedMail }]} />);
+  rerender(<Jobs items={[{ ...failedMail, runId: crypto.randomUUID() }]} />);
   expect(button()).toBeTruthy();
   expect(screen.queryByText(pending)).toBeNull();
+});
+
+it('keeps focus on the button when a newer run has failed, and asks for that one', async () => {
+  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+  const user = userEvent.setup();
+  await user.tab();
+  const newer = crypto.randomUUID();
+  rerender(<Jobs items={[{ ...failedMail, runId: newer }]} />);
+  expect(document.activeElement).toBe(button());
+  send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText(pending)).toBeTruthy();
+  expect(send).toHaveBeenLastCalledWith(
+    api + '/mail/retry',
+    expect.objectContaining({ body: JSON.stringify({ runId: newer }) }),
+  );
 });
 
 it('says where to resume a blocked import without offering a retry', async () => {
