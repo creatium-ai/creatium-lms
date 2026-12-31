@@ -1,5 +1,6 @@
 import type { CourseContent, LinkActivity } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -7,6 +8,7 @@ import { changed, done, itemAnswer, ITEMS, outline } from '../../../../test/outl
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
+import { THEMES } from '../../_themes';
 import { ItemView } from '../ItemView';
 import { UnderFrame } from '../look';
 
@@ -38,17 +40,18 @@ function framed(activity?: LinkActivity, rule: Link['completionRule'] = 'on_conf
   );
 }
 
+function lesson(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+  const source = framed(activity, rule, over);
+  return <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />;
+}
+
 function show(
   activity?: LinkActivity,
-  rule: Link['completionRule'] = 'on_confirm',
+  rule?: Link['completionRule'],
   over = {},
   under?: HTMLElement,
 ) {
-  return renderInTheme(
-    <UnderFrame value={under}>
-      <ItemView outline={framed(activity, rule, over)} itemId={ITEMS.pricing} paths={PATHS} />
-    </UnderFrame>,
-  );
+  return renderInTheme(<UnderFrame value={under}>{lesson(activity, rule, over)}</UnderFrame>);
 }
 const answers = (over: Partial<Link> = {}, attempt = attemptProgress()) => {
   const link = { kind: 'link', url: URL_OF_IT, completionRule: 'on_confirm', openIn: 'frame' };
@@ -93,6 +96,26 @@ describe('a lesson shown inside the page, before it is started', () => {
   it('is named by its label in the list', () => {
     show('assessment');
     expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
+  });
+});
+
+describe.each(THEMES)('starting a lesson by keyboard in $name', ({ Panel }) => {
+  async function start() {
+    renderInTheme(<Panel>{lesson('video')}</Panel>);
+    screen.getByRole('button', { name: 'Start the video' }).focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  it('moves focus to the frame when the lesson opens here', async () => {
+    await start();
+    expect(document.activeElement).toBe(screen.getByTitle('Our pricing page'));
+  });
+
+  it('moves focus to the new tab link when there is no frame', async () => {
+    answers({ openIn: 'tab' });
+    await start();
+    expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: NEW_TAB }));
   });
 });
 
@@ -236,6 +259,49 @@ describe('a lesson that cannot be shown inside the page', () => {
     expect(launchItem).not.toHaveBeenCalled();
     expect(screen.queryByText('Lesson completed')).toBeNull();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  });
+
+  it.each([
+    ['not_started', 'Start the video', 'Open the page'],
+    ['in_progress', 'Continue', 'Open the page again'],
+  ] as const)(
+    'moves focus to the new-tab action for a %s same-site lesson',
+    async (state, start, open) => {
+      show('video', 'on_confirm', {
+        linkHost: window.location.hostname,
+        state,
+        attempt: state === 'in_progress' ? attemptProgress() : null,
+      });
+      screen.getByRole('button', { name: start }).focus();
+      await press(start);
+
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: `${open} (opens in a new tab)` }),
+      );
+      expect(screen.queryByRole('button', { name: FINISHED }) !== null).toBe(
+        state === 'in_progress',
+      );
+      expect(launchItem).not.toHaveBeenCalled();
+      expect(confirmFinished).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps focus on another control when the same-site action appears', async () => {
+    show('video', 'on_confirm', { linkHost: window.location.hostname });
+    const start = screen.getByRole('button', { name: 'Start the video' });
+    const other = document.createElement('button');
+    document.body.append(other);
+    try {
+      await act(async () => {
+        start.focus();
+        fireEvent.click(start);
+        other.focus();
+      });
+      expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      other.remove();
+    }
   });
 
   it('is started only as a frame, and drawn anew when its author chose a new tab', async () => {

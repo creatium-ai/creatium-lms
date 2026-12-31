@@ -1,5 +1,11 @@
 import { INVITE_LIMITS, type MailOutcome } from '@open-lms/contracts';
-import { findOpenInvite, recordInviteMail, requireOpenCompany, type Database } from '@open-lms/db';
+import {
+  beginInviteMail,
+  findOpenInvite,
+  recordInviteMail,
+  requireOpenCompany,
+  type Database,
+} from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
@@ -7,6 +13,7 @@ import { type CompanyLook } from './company-look.js';
 import { companiesSignUp } from '../my-lms/settings.js';
 import { ensureAccounts, ensureForMail, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
+import { mayStartMail } from './mail-deadline.js';
 import { type ReadySetup } from './setup.js';
 
 export interface InviteDeps {
@@ -25,6 +32,7 @@ export interface Sender {
 }
 
 export interface ToSend {
+  sentAt: Date;
   inviteId: string;
   personId: string;
   email: string;
@@ -64,7 +72,7 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       inviterName: from.inviterName,
       recipientEmail: email,
       inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
-      logoUrl: from.company?.logoUrl,
+      logo: from.company?.logo,
       primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
       joining: { roles, secondStep, choosesPassword, hasAccount },
@@ -87,6 +95,15 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
 const GONE: MailResult = { outcome: 'failed', reason: 'NO_INVITE' };
 const LATE: MailResult = { outcome: 'failed', reason: 'DEADLINE', unsure: true };
 
+/** Whether the link still opens something. If so, its mail counts as begun. */
+async function begins({ db }: InviteDeps, { inviteId, secret }: ToSend): Promise<boolean> {
+  const { hash: tokenHash } = secret;
+  return (
+    (await findOpenInvite(db, tokenHash, new Date())) !== undefined &&
+    (await beginInviteMail(db, { inviteId, tokenHash }))
+  );
+}
+
 /**
  * One mail, answered within `ms` whatever the mail server does. A mail that is still on its way
  * then is answered as one that may arrive. How it really went is written down when it is known: the
@@ -101,9 +118,16 @@ async function mailWithin(
   // A company closed while provisioning accounts must receive neither a mail nor a fallback link.
   await requireOpenCompany(deps.db, from.organisationId);
   const { personId, inviteId } = item;
-  if (!(await findOpenInvite(deps.db, item.secret.hash, new Date()))) {
+  if (!mayStartMail(item.sentAt, Date.now())) {
+    return skip(deps, item);
+  }
+  if (!(await begins(deps, item))) {
     deps.log({ level: 'info', msg: 'invite mail left out', personId, inviteId });
     return GONE;
+  }
+  // Waiting for the database to record the start can itself take us past the deadline.
+  if (!mayStartMail(item.sentAt, Date.now())) {
+    return skip(deps, item);
   }
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<MailResult>((resolve) => {

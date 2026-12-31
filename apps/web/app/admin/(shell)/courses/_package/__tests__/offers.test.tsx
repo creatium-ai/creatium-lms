@@ -38,7 +38,7 @@ const showing = (status: Status, page: ReactNode) =>
       <PackagesStatus takesPackages={status === 'on'}>{page}</PackagesStatus>
     ),
   );
-const host = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const host = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 const editor = (draft: Draft) => (
   <ModulesEditor draft={draft} apply={vi.fn()} packages={host} busy={false} />
 );
@@ -57,7 +57,7 @@ const OFFERED: [Status, boolean][] = [
 describe.each(OFFERED)('with packages %s', (status, isOffered) => {
   it(`adding a lesson ${isOffered ? 'offers' : 'leaves out'} a package`, async () => {
     showing(status, editor(FIRST_DRAFT));
-    await press(C.addItemTo('Untitled'));
+    await press(C.addItemTo('Module 1'));
     expect(screen.getByRole('button', { name: /^Video/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^SCORM or cmi5/ }) !== null).toBe(isOffered);
   });

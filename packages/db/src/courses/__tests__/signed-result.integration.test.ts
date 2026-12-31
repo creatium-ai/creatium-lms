@@ -127,6 +127,25 @@ describe('a signed result and the learner’s own page', () => {
     expect(kept).toEqual([{ score: 1 }]);
   });
 
+  it('leaves the skill levels alone, as does what the browser said', async () => {
+    const { e, at: launched } = await open(COACH_CONTENT);
+    const { learnerSkillLevels: levels, skills } = schema;
+    const person = { organisationId: org, userId: e.userId };
+    const [skill] = await t.db
+      .insert(skills)
+      .values({ organisationId: org, name: 'Discovery' })
+      .returning();
+    await t.db
+      .insert(levels)
+      .values({ ...person, skillId: skill.id, level: 4, source: 'assessment' });
+    const kept = () => t.db.select().from(levels).where(eq(levels.userId, e.userId));
+    const before = await kept();
+    await recordLaunchResult(t.db, { ...person, launchId: launched.launchId, score: 0.1 });
+    await sign(launched, 0.2);
+    expect(before).toHaveLength(1);
+    expect(await kept()).toEqual(before);
+  });
+
   it('is not shown any more once the course opens something else', async () => {
     const { e, at } = await open();
     await sign(at, 0.7);

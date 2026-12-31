@@ -65,14 +65,18 @@ describe('the token of a route that passes a file on', () => {
 describe('what the proxy runs before', () => {
   const runs = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
-  it.each(['/', '/admin', '/learner-api/me/courses', '/admin-api/video-uploads/u1/complete'])(
-    'runs before %s',
-    (path) => expect(runs(path)).toBe(true),
-  );
+  it.each([
+    '/',
+    '/admin',
+    '/learner-api/me/courses',
+    '/admin-api/video-uploads/u1/complete',
+    '/admin-api/courses/c1/file',
+  ])('runs before %s', (path) => expect(runs(path)).toBe(true));
 
   it.each([
     '/admin-api/video-uploads/u1/parts/7',
     '/admin-api/courses/c1/package/scorm',
+    '/admin-api/courses/from-file',
     '/auth/callback',
     '/health',
   ])('leaves out %s', (path) => expect(runs(path)).toBe(false));

@@ -31,12 +31,7 @@ function Module({ module, number, course }: ModuleProps): JSX.Element {
         </ShellLink>
       </h3>
       <div className={cards.low}>
-        <p
-          data-figure={state in WORDS ? undefined : true}
-          data-quiet={state === 'not_started' || undefined}
-        >
-          {WORDS[state] ?? `${percent}%`}
-        </p>
+        <p data-figure={state in WORDS ? undefined : true}>{WORDS[state] ?? `${percent}%`}</p>
         {isCurrent ? (
           <ShellLink
             className={cards.upskill}

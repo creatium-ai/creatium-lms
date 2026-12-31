@@ -12,7 +12,7 @@ import { jsonBody } from './json-body';
 
 const SAME_ORIGIN = 'same-origin';
 const READ_ONLY = new Set(['GET', 'HEAD']);
-const ANSWER_HEADERS = {
+export const ANSWER_HEADERS = {
   'cache-control': 'no-store',
   'cross-origin-resource-policy': SAME_ORIGIN,
   'x-content-type-options': 'nosniff',
@@ -50,12 +50,12 @@ export function isSameOrigin(request: Request): boolean {
 const answer = (status: number, body: unknown): Response =>
   Response.json(body, { status, headers: ANSWER_HEADERS });
 
-const refuse = (
+export const refuse = (
   status: number,
   code: string,
   requestId: string | null = null,
-  paths?: readonly string[],
-): Response => answer(status, { error: { code, requestId, ...(paths ? { paths } : {}) } });
+  named: Pick<ApiFailure, 'paths' | 'line' | 'column'> = {},
+): Response => answer(status, { error: { code, requestId, ...named } });
 
 /**
  * A failure of the server's own is always a 500 here, never a 502, 503 or 504: a host may put its
@@ -75,7 +75,7 @@ export interface LearnerRouteInput<P> {
 type Run<T, P> = (input: LearnerRouteInput<P>, request: Request) => Promise<ApiResult<T>>;
 
 /** The kind of error only: its words may hold what a learner sent. */
-function logCrash(error: unknown): void {
+export function logCrash(error: unknown): void {
   console.error('A learner route failed:', error instanceof Error ? error.name : 'unknown');
 }
 
@@ -104,11 +104,16 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths, limit, refused } = result.failure;
+      const { code, requestId, paths, line, column, limit, refused } = result.failure;
       if (limit !== undefined) {
         return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
       }
-      return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
+      return refuse(
+        statusOf(result.failure),
+        code,
+        requestId,
+        options.paths ? { paths, line, column } : {},
+      );
     } catch (error) {
       logCrash(error);
       return refuse(SERVER_ERROR, 'unexpected');
@@ -214,7 +219,7 @@ export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
 
 const SEE_OTHER = 303;
 
-const sendOn = (location: string): Response =>
+export const sendOn = (location: string): Response =>
   new Response(null, {
     status: SEE_OTHER,
     headers: { ...ANSWER_HEADERS, location, 'referrer-policy': 'no-referrer' },

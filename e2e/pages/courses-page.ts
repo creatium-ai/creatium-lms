@@ -12,7 +12,8 @@ export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 export type LessonKind =
   | 'Page'
   | 'Video'
-  | 'Web page or PDF'
+  | 'File'
+  | 'Web page'
   | 'SCORM or cmi5'
   | 'Coach'
   | 'Roleplay'
@@ -50,6 +51,43 @@ export class CoursesPage {
     }).toPass();
   }
 
+  get more(): Locator {
+    return this.button(/^More: /);
+  }
+
+  get messages(): Locator {
+    return this.main.locator('[data-course-messages]');
+  }
+
+  get editDetails(): Locator {
+    return this.details.getByRole('link', { name: 'Edit details', exact: true });
+  }
+
+  async editCourseDetails(): Promise<void> {
+    await expect(this.editDetails).toHaveText('Edit');
+    await this.editDetails.click();
+  }
+
+  courseAction(name: string): Locator {
+    return this.page
+      .getByRole('menu', { name: /^More: / })
+      .getByRole('menuitem', { name, exact: true });
+  }
+
+  async openMore(): Promise<void> {
+    await expect(async () => {
+      if ((await this.more.getAttribute('aria-expanded')) === 'false') {
+        await this.more.click();
+      }
+      await expect(this.page.getByRole('menu', { name: /^More: / })).toBeVisible({ timeout: 500 });
+    }).toPass();
+  }
+
+  async chooseCourseAction(name: string): Promise<void> {
+    await this.openMore();
+    await this.courseAction(name).click();
+  }
+
   /** Drops the unfinished course this tab keeps, so the next one starts from an empty form. */
   private async forgetKeptCourse(): Promise<void> {
     await this.page.evaluate((key) => {
@@ -69,6 +107,12 @@ export class CoursesPage {
     await this.button('Next: add content').click();
   }
 
+  /** Goes back on to the content, and presses its heading so `toPreview` is no double tap. */
+  async toContent(name: string): Promise<void> {
+    await this.button('Next: add content').click();
+    await this.heading(name).click();
+  }
+
   /**
    * Goes to the last step and touches the page there. A press on that step's buttons within a
    * moment of the last one counts as a double tap and does nothing, unless one elsewhere is between.
@@ -79,7 +123,7 @@ export class CoursesPage {
   }
 
   /** Asks for a lesson of a module. A new course with nothing in it has only the library's button. */
-  addItemTo(module = 'Untitled'): Locator {
+  addItemTo(module = 'Module 1'): Locator {
     return this.button(`Add lesson to ${module}`).or(this.button('Pick from library'));
   }
 
@@ -97,7 +141,7 @@ export class CoursesPage {
   }
 
   /** Opens the dialog for a new lesson of a module, where it asks what is added. */
-  async askForItem(module = 'Untitled'): Promise<void> {
+  async askForItem(module = 'Module 1'): Promise<void> {
     await this.addItemTo(module).click();
     await expect(this.dialog).toBeVisible();
     // The library's button of an empty course is one step further.
@@ -107,7 +151,7 @@ export class CoursesPage {
   }
 
   /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
-  async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
+  async startItem(module = 'Module 1', kind: LessonKind = 'Web page'): Promise<void> {
     await this.askForItem(module);
     await this.tile(kind).click();
   }
@@ -124,7 +168,7 @@ export class CoursesPage {
   }
 
   /** Adds a page to a module, the first of a new course unless told otherwise. */
-  async addPage(address: string, module = 'Untitled', title = ''): Promise<void> {
+  async addPage(address: string, module = 'Module 1', title = ''): Promise<void> {
     await this.startItem(module);
     await this.dialogField('Link').fill(address);
     await this.dialogField('Name').fill(title);
@@ -276,6 +320,11 @@ export class CoursesPage {
     return this.main
       .getByRole('table', { name: 'Learners of this course' })
       .or(this.main.getByRole('list', { name: 'Learners of this course' }));
+  }
+
+  /** Where they are listed, also when nobody is left. It has the focus once a row has gone. */
+  get learnerList(): Locator {
+    return this.main.getByRole('group', { name: 'Learners of this course' });
   }
 
   /** Everyone in that list. Each opens what else there is to say of them. */

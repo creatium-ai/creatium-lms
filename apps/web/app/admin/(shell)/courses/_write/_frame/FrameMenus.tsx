@@ -6,12 +6,14 @@ import { useState, type JSX } from 'react';
 import type { useDesk } from '../Desk';
 import { WRITE_COPY as C, countText } from '../write-copy';
 import { wordsBetween } from '../word-count';
+import { VERSION_COPY } from '../../_copy/course-page';
 import type { FrameView } from './EditorFrame';
 import * as S from './styles';
 
 interface Props {
   desk: ReturnType<typeof useDesk>;
   view: FrameView;
+  onHistory: (() => void) | null;
 }
 
 const item = (label: string, onSelect: () => void, disabled = false): MenuEntry => ({
@@ -38,6 +40,9 @@ function useEdit({ desk: { editor, setPanel } }: Props): MenuEntry[] {
 
 function viewItems(view: FrameView): MenuEntry[] {
   return [
+    item('Zoom in', () => view.setZoom(view.zoom + 10), view.zoom >= 120),
+    item('Zoom out', () => view.setZoom(view.zoom - 10), view.zoom <= 80),
+    item('Reset zoom', () => view.setZoom(100), view.zoom === 100),
     item(view.outline ? 'Hide outline' : 'Show outline', () => view.setOutline(!view.outline)),
     item(view.ruler ? 'Hide ruler' : 'Show ruler', () => view.setRuler(!view.ruler)),
   ];
@@ -55,6 +60,10 @@ function format({ desk: { editor, setPanel } }: Props): MenuEntry[] {
     item(C.code, () => text().toggleMark('code').run()),
     item(C.color, () => setPanel('color')),
     item(C.highlight, () => setPanel('highlight')),
+    item('Default font', () => text().unsetMark('font').run()),
+    item('Sans', () => text().setMark('font', { name: 'sans' }).run()),
+    item('Serif', () => text().setMark('font', { name: 'serif' }).run()),
+    item('Mono', () => text().setMark('font', { name: 'mono' }).run()),
   ];
 }
 
@@ -71,7 +80,11 @@ function useGroups(props: Props, count: string): Record<string, MenuEntry[]> {
     view.title.current?.select();
   };
   return {
-    File: [item('Rename lesson', rename)],
+    File: [
+      item('Rename lesson', rename),
+      item(VERSION_COPY.history, () => props.onHistory?.(), !props.onHistory),
+      item('Print or save as PDF', view.printPage),
+    ],
     Edit: useEdit(props),
     View: viewItems(view),
     Insert: [

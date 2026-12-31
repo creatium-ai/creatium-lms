@@ -24,6 +24,7 @@ export const PLAIN: BrandView = {
   logo: null,
   background: null,
   signIn: null,
+  icon: null,
   adminHome: null,
 };
 
@@ -48,6 +49,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       initial={FRESH}
       product={{ name: 'Your LMS', picture: null }}
       brand={PLAIN}
+      canReadWebsite
       fallback="paper"
       standard={null}
       person="Ria Shah"
@@ -55,6 +57,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       address="https://learn.example.org/north-school"
       mailReady
       mail={null}
+      canEnrol
       {...props}
     />,
   );

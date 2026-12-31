@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
+  calledIn,
   emptyModule,
-  isPackage,
+  needsUpload,
   nextKey,
   type Draft,
   type DraftItem,
@@ -15,6 +16,7 @@ import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
 import { pageItem } from './page-item';
+import { REASON, useFocusAfter } from './useFocusAfter';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
@@ -27,37 +29,6 @@ export type Asking =
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
-
-/** Puts focus where the last change was made, as what had it may be gone or somewhere else. */
-function useFocusAfter(draft: Draft, asking: Asking | null) {
-  const list = useRef<HTMLOListElement>(null);
-  const wanted = useRef<string | null>(null);
-  const isDue = useRef(false);
-  const find = () =>
-    wanted.current ? (list.current?.querySelector<HTMLElement>(wanted.current) ?? null) : null;
-  useEffect(() => {
-    if (!isDue.current || !wanted.current || asking) {
-      return;
-    }
-    isDue.current = false;
-    // Without a list, what asks for the first lesson stands in for its module.
-    (find() ?? document.querySelector<HTMLElement>(wanted.current))?.focus();
-  }, [draft, asking]);
-  // A dialog asks for it as it closes. Null: the button that opened it.
-  const back = useMemo(
-    () => ({
-      get current() {
-        return find();
-      },
-    }),
-    [],
-  );
-  const focusOn = (selector: string | null) => {
-    wanted.current = selector;
-    isDue.current = selector !== null;
-  };
-  return { list, back, focusOn };
-}
 
 /** Who has the focus once a row is gone: the one after it, else the one before it, else the head. */
 function neighbour(rows: readonly { key: string }[], key: string, otherwise: string): string {
@@ -77,10 +48,12 @@ interface Desk {
 }
 
 function moduleActions({ draft, apply, act, ask, close }: Desk) {
-  const removeModule = ({ key, title, items }: DraftModule) => {
+  const removeModule = (module: DraftModule) => {
+    const { key, items } = module;
+    const said = SAID.moduleRemoved(calledIn(draft, module));
     const next = nextKey(draft);
     const focus = menuOf(neighbour(draft, key, next));
-    act({ do: 'remove_module', key, holding: items }, SAID.moduleRemoved(title), focus);
+    act({ do: 'remove_module', key, holding: items }, said, focus);
     if (draft.length === 1) {
       // There is always a module to add to.
       apply({ do: 'add_module', module: emptyModule(next) });
@@ -94,8 +67,9 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
       act({ do: 'add_module', module }, message, fieldOf(module.key));
     },
     renameModule: (key: string, title: string) => apply({ do: 'rename_module', key, title }),
-    moveModule: ({ key, title }: DraftModule, index: number) => {
-      const message = SAID.moduleMoved(title, index + 1, draft.length);
+    moveModule: (module: DraftModule, index: number) => {
+      const { key } = module;
+      const message = SAID.moduleMoved(calledIn(draft, module), index + 1, draft.length);
       act({ do: 'move_module', key, index }, message, menuOf(key));
     },
     removeModule,
@@ -107,7 +81,7 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
   };
 }
 
-function itemActions({ draft, act, tell, ask, close }: Desk) {
+function itemActions({ draft, apply, act, tell, ask, close }: Desk) {
   const removeItem = (item: DraftItem) => {
     const home = draft.find(({ key }) => key === placeOf(draft, item.key)?.moduleKey);
     const focus = menuOf(neighbour(home?.items ?? [], item.key, home?.key ?? ''));
@@ -116,14 +90,18 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
   };
   return {
     addItem: (item: DraftItem, { key, title }: DraftModule) => {
-      const change = { do: 'add_item', home: { key, title }, item } as const;
-      act(change, SAID.added(item.title, title), menuOf(item.key));
+      const home = { key, title };
+      const change = { do: 'add_item', home, item } as const;
+      act(change, SAID.added(item.title, calledIn(draft, home)), menuOf(item.key));
     },
+    /** Without a word about it: whoever types the name sees it. */
+    renameItem: (item: DraftItem, { key, title }: DraftModule) =>
+      apply({ do: 'change_item', home: { key, title }, item }),
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
-    /** Its package went in with the upload, so it is in the draft already. */
-    uploaded: (item: DraftItem, { title }: DraftModule, count: number) =>
-      tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, title), menuOf(item.key)),
+    /** Its file went in with the upload, so it is in the draft already. */
+    uploaded: (item: DraftItem, into: string, count: number) =>
+      tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, into), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
     changeItem: (item: DraftItem, { key, title }: DraftModule) => {
       const change = { do: 'change_item', home: { key, title }, item } as const;
@@ -133,14 +111,15 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
     moveItem: (item: DraftItem, place: Place) => {
       const to = draft.find(({ key }) => key === place.moduleKey);
       const others = (to?.items ?? []).filter(({ key }) => key !== item.key).length;
-      const message = SAID.moved(item.title, place.index + 1, others + 1, to?.title ?? '');
+      const into = to ? calledIn(draft, to) : '';
+      const message = SAID.moved(item.title, place.index + 1, others + 1, into);
       act({ do: 'move_item', key: item.key, place }, message, menuOf(item.key));
       close();
     },
     removeItem,
-    /** Asks first for a package, as its file goes with it, and for what people have opened. */
+    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) || item.started
+      needsUpload(item) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };
@@ -159,9 +138,15 @@ function writeActions({ draft, apply, tell, ask, close }: Desk) {
       // One that is not there yet is added by this too.
       apply({ do: 'change_item', home: { key: moduleKey, title }, item });
     },
-    stopWriting: (key: string, moduleKey: string) => {
-      const item = itemAt(draft, key);
-      tell(item ? SAID.changed(item.title) : '', menuOf(item ? key : moduleKey));
+    /** `title`: of the lesson, if there is one by now. */
+    stopWriting: (key: string, moduleKey: string, title?: string) => {
+      const isThere = title !== undefined;
+      tell(isThere ? SAID.changed(title) : '', menuOf(isThere ? key : moduleKey));
+      close();
+    },
+    /** The course could not be saved with it. */
+    stopUnsaved: () => {
+      tell('', REASON);
       close();
     },
   };

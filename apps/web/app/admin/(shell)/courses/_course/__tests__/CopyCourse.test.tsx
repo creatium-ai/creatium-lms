@@ -1,5 +1,6 @@
+import { chooseCourseAction, more } from './course-menu';
 import { companyLimitMessage } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -43,10 +44,7 @@ const show = (mark: Mark = null, course = COURSE) => {
   fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
   return (now: typeof COURSE) => rerender(screenOf(mark, now));
 };
-const copyButton = () =>
-  within(screen.getByRole('group', { name: 'Course details' })).getByRole('button', {
-    name: /Copy course/,
-  });
+const copy = () => chooseCourseAction('Copy course');
 
 beforeEach(() => {
   vi.mocked(copyCourseAction).mockReset().mockResolvedValue({ kind: 'copied', id: COPY_ID });
@@ -64,13 +62,17 @@ describe('copying a course from its page', () => {
     let answer: (result: CopyResult) => void = () => undefined;
     vi.mocked(copyCourseAction).mockReturnValue(new Promise((done) => (answer = done)));
     show();
-    fireEvent.click(copyButton());
-    fireEvent.click(copyButton());
+    copy();
+    expect(more().getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(more());
+    expect(screen.queryByRole('menu')).toBeNull();
     answer({ kind: 'copied', id: COPY_ID });
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(`/admin/courses/${COPY_ID}?copied=1`),
     );
-    fireEvent.click(copyButton());
+    fireEvent.click(more());
+    expect(more().getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(copyCourseAction).toHaveBeenCalledTimes(1);
     const photo = defaultPhotoOf(COURSE.title)?.name;
     expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, photo, expect.any(String));
@@ -85,9 +87,9 @@ describe('copying a course from its page', () => {
       action.mockResolvedValueOnce(first);
     }
     show();
-    fireEvent.click(copyButton());
+    copy();
     await screen.findByText(words);
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   }
 
@@ -103,10 +105,10 @@ describe('copying a course from its page', () => {
   ) {
     vi.mocked(copyCourseAction).mockRejectedValueOnce(new Error('lost'));
     const again = show(null, course);
-    fireEvent.click(copyButton());
+    copy();
     await screen.findByText(/could not be reached/);
     await change(again);
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   }
 
@@ -128,7 +130,7 @@ describe('copying a course from its page', () => {
     'asks with the same key when the form for the tool was opened and left with %s, unchanged',
     async (way) => {
       await pressAround(OF_TOOL, async () => {
-        press('Change tool');
+        chooseCourseAction('Change tool');
         press(way);
         await isClosed();
       });
@@ -141,7 +143,7 @@ describe('copying a course from its page', () => {
   it('asks with the same key after an unpublish without an answer', async () => {
     vi.mocked(publishCourseAction).mockRejectedValue(new Error('lost'));
     await pressAround({ ...COURSE, published: true }, async () => {
-      press('Unpublish');
+      chooseCourseAction('Unpublish');
       const question = await screen.findByRole('alertdialog');
       fireEvent.click(within(question).getByRole('button', { name: 'Unpublish' }));
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -153,7 +155,7 @@ describe('copying a course from its page', () => {
   it('asks for a new copy after a change of the tool, though that had no answer either', async () => {
     vi.mocked(changeToolAction).mockRejectedValue(new Error('lost'));
     await pressAround(OF_TOOL, async () => {
-      press('Change tool');
+      chooseCourseAction('Change tool');
       fireEvent.change(screen.getByRole('textbox', { name: 'Link for this course' }), {
         target: { value: 'https://quiz.example.org/part-2' },
       });
@@ -173,7 +175,7 @@ describe('copying a course from its page', () => {
     const { getRandomValues } = crypto;
     vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
     show();
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(keys()[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -181,10 +183,10 @@ describe('copying a course from its page', () => {
   it('can be pressed again when the press itself fails', async () => {
     vi.stubGlobal('crypto', {});
     show();
-    fireEvent.click(copyButton());
+    copy();
     expect(await screen.findByText(/could not be reached/)).toBeTruthy();
     vi.unstubAllGlobals();
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
@@ -195,12 +197,30 @@ describe('copying a course from its page', () => {
 
   it('asks for another copy with a new key, when the page is opened again', async () => {
     show();
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     cleanup();
     show();
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(copyCourseAction).toHaveBeenCalledTimes(2));
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  // By then the course, or the copy that the first press made, can be another than it was.
+  it.each<[string, (answer: (result: CopyResult | Promise<never>) => void) => void]>([
+    ['had no answer', (answer) => answer(Promise.reject(new Error('lost')))],
+    ['had its answer after the person left', (answer) => answer({ kind: 'copied', id: COPY_ID })],
+  ])('asks for a new copy of a course changed since a press that %s', async (_how, comes) => {
+    let answer: (result: CopyResult | Promise<never>) => void = () => undefined;
+    vi.mocked(copyCourseAction).mockReturnValueOnce(new Promise((done) => (answer = done)));
+    show();
+    copy();
+    cleanup();
+    await act(async () => comes(answer));
+    expect(router.push).not.toHaveBeenCalled();
+    show(null, { ...COURSE, title: 'Joining the team, second edition' });
+    copy();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(keys()[1]).not.toBe(keys()[0]);
   });
 
@@ -210,10 +230,10 @@ describe('copying a course from its page', () => {
   ])('says why there is no copy, and can be tried again: %o', async (result, words) => {
     vi.mocked(copyCourseAction).mockResolvedValueOnce(result);
     show();
-    fireEvent.click(copyButton());
+    copy();
     expect((await screen.findByText(words)).closest('[role="alert"]')).not.toBeNull();
     expect(router.push).not.toHaveBeenCalled();
-    fireEvent.click(copyButton());
+    copy();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
@@ -221,7 +241,7 @@ describe('copying a course from its page', () => {
     const why = companyLimitMessage('storage', 500);
     vi.mocked(copyCourseAction).mockResolvedValueOnce({ kind: 'no_room', why });
     show();
-    fireEvent.click(copyButton());
+    copy();
     expect(await screen.findByRole('link', { name: 'See deleted courses' })).toBeTruthy();
   });
 

@@ -1,5 +1,6 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -21,14 +22,12 @@ export interface DraftItem {
 export interface DraftModule {
   key: string;
   id: string | null;
+  /** Empty while it has no name. */
   title: string;
   items: readonly DraftItem[];
 }
 
 export type Draft = readonly DraftModule[];
-
-/** What a module is called until it gets a name. */
-export const UNTITLED = 'Untitled';
 
 const NEW = /^new-(\d+)$/;
 
@@ -45,7 +44,7 @@ export function nextKey(draft: Draft): string {
 export const emptyModule = (key: string): DraftModule => ({
   key,
   id: null,
-  title: UNTITLED,
+  title: '',
   items: [],
 });
 
@@ -54,13 +53,30 @@ export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
 
 /** Nothing was added, named or put in yet: only the empty module that is always there. */
 export const isUntouched = (draft: Draft): boolean =>
-  draft.length === 1 && draft.every(({ title, items }) => title === UNTITLED && items.length === 0);
+  draft.length === 1 && draft.every(({ title, items }) => title === '' && items.length === 0);
 
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
+
+/** Whether it plays a file of this LMS, which has no address. */
+export const isUploadedVideo = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: 'video' }> =>
+  content.kind === 'video' && content.url === null;
+
+/** Whether only another upload can put it back once it is gone. A pick from the library can be made again. */
+export const needsUpload = ({ content, libraryItemId }: DraftItem): boolean =>
+  libraryItemId === undefined && (isPackage(content) || isUploadedVideo(content));
 
 /** The page of a lesson that is written here, with a package in it or without. */
 export const pageOf = (content: ShownContent): string | null =>
   'pageId' in content ? (content.pageId ?? null) : null;
+
+/** Whether the course that is stored has this page, under this name. */
+export const hasPage = (stored: DraftItem | undefined, item: DraftItem | undefined): boolean =>
+  stored !== undefined &&
+  item !== undefined &&
+  stored.title === item.title &&
+  pageOf(stored.content) === pageOf(item.content);
 
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */
 export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
@@ -70,21 +86,29 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   return modules.map(({ id, title, items }) => ({
     key: id,
     id,
-    title: title ?? UNTITLED,
+    title: ownName(title),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
 
+/** An uploaded file never changes: another one has another id. */
+const partsOf = (content: ShownContent): object =>
+  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
+
 const textOf = (content: ShownContent): string =>
-  JSON.stringify(Object.entries(content).sort(([a], [b]) => a.localeCompare(b)));
+  JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
 
 export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
   textOf(one) === textOf(other);
 
 /** Whether this is what is stored of what was sent. A tool without a link got its own start page. */
 export const isStoredAs = (sent: ShownContent, stored: ShownContent): boolean =>
-  sent.kind === 'lti' && sent.url === ''
-    ? stored.kind === 'lti' && stored.toolId === sent.toolId
+  sent.kind === 'lti' && (sent.url === '' || sent.choiceId !== undefined)
+    ? stored.kind === 'lti' &&
+      sameContent(
+        { ...sent, url: sent.url || stored.url, choiceId: undefined },
+        { ...stored, choiceId: undefined },
+      )
     : sameContent(sent, stored);
 
 /** Text as it is stored: a paste can bring line breaks and tabs, which are refused. */
@@ -94,8 +118,16 @@ export const oneLine = (text: string): string =>
     .replace(/\p{Cc}+/gu, ' ')
     .trim();
 
-/** A module's name as it is sent. One left empty is still untitled. */
-export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || UNTITLED;
+/** A module's name as it is sent: every module needs one. */
+export const nameOf = ({ title }: Pick<DraftModule, 'title'>): string => oneLine(title) || NO_NAME;
+
+/** The place of a module, from 1. By its key, as a save makes every module anew. */
+export const placeOf = (draft: Draft, { key }: Pick<DraftModule, 'key'>): number =>
+  draft.findIndex((module) => module.key === key) + 1;
+
+/** What a module of the draft is called where it is spoken of. */
+export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'>): string =>
+  moduleName(module.title, placeOf(draft, module));
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
@@ -130,7 +162,8 @@ export const isWhatWasSent = (stored: Draft, sent: Draft): boolean =>
   sent.every((module, index) => {
     const other = stored[index];
     return (
-      other?.title === nameOf(module) &&
+      other !== undefined &&
+      nameOf(other) === nameOf(module) &&
       other.items.length === module.items.length &&
       module.items.every((item, at) => arrivedAs(item, other.items[at]))
     );
@@ -157,6 +190,9 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
   }
+  if (content.kind === 'file') {
+    return { kind: 'file', fileId: content.file.fileId };
+  }
   if (content.kind === 'scorm' && content.pageId) {
     return { kind: content.kind, pageId: content.pageId };
   }
@@ -164,16 +200,20 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     const { url, ...tool } = content;
     return url === '' ? tool : content;
   }
-  if (content.kind !== 'video' || content.url === null) {
+  if (content.kind !== 'video') {
     return undefined;
   }
   const { file: _file, url, ...video } = content;
-  return { ...video, url };
+  // Without an address the file stays, and its length was read from it.
+  return url === null
+    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
+    : { ...video, url };
 }
 
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
-  const content = sentContent(item.content);
+  const isNewFile = item.id === null && isUploadedVideo(item.content);
+  const content = isNewFile ? undefined : sentContent(item.content);
   const saved = {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,

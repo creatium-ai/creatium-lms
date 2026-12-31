@@ -2,6 +2,7 @@ import {
   CreateCourseBody,
   DEFAULT_WATCHED_PERCENT,
   type LinkCompletionRule,
+  Title,
 } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { FIELD_ERRORS, objectiveError, type Field } from './form-copy';
@@ -170,9 +171,12 @@ export const isTooLongAddress = ({ code, path }: Issue): boolean =>
 const nameNeeded = (title: string): FieldErrors =>
   title.trim() === '' ? { title: FIELD_ERRORS.titleNeeded } : {};
 
+// The API's own shape, but for a name nobody can see: only the API knows whether it was there before.
+const Body = CreateCourseBody.safeExtend({ title: Title });
+
 function checkBody(values: FormValues, content: unknown): FormCheck {
   const description = values.description.trim();
-  const parsed = CreateCourseBody.safeParse({
+  const parsed = Body.safeParse({
     title: values.title,
     description: description === '' ? null : description,
     objectives: linesOf(values.objectives),

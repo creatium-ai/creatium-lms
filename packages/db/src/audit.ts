@@ -3,12 +3,13 @@ import { AI_COACH_DETAILS, AI_COACH_TARGETS, type AiCoachAudit } from './audit-a
 import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js';
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
 import * as ai from './audit-ai-provider.js';
+import * as creatium from './audit-creatium.js';
 import { type ContextPolicyChange, contextPolicyChange } from './audit-context.js';
 import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
-import { count, type ImportCounts, importCounts } from './audit-people.js';
+import * as people from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
 import { mcpSettingsChange, type McpSettingsChange } from './audit-mcp.js';
 import * as roles from './audit-roles.js';
@@ -28,10 +29,9 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
+export type { PersonField } from './audit-people.js';
 
-const { mapping, mappingUpdate, oneOf, role, roleName, unitRole } = roles;
-const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
-export type PersonField = (typeof PERSON_FIELDS)[number];
+const { MAPPING, oneOf, role, roleName, unitRole } = roles;
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
@@ -45,9 +45,11 @@ export interface AuditDetails
     ai.AiProviderDetails,
     CourseAudit,
     emails.CourseEmailsAudit,
+    creatium.CreatiumAudit,
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
+    roles.MappingAudit,
     organisation.OrganisationAudit,
     own.OwnAudit,
     PathAuditDetails,
@@ -59,14 +61,11 @@ export interface AuditDetails
   'mcp.settings_updated': McpSettingsChange;
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
-  'group_role_mapping.created': roles.MappingDetails;
-  'group_role_mapping.updated': roles.MappingUpdate;
-  'group_role_mapping.deleted': roles.MappingDetails;
   'person.removed': Record<string, never>;
   'person.restored': Record<string, never>;
   'person.created': Record<string, never>;
-  'person.imported': ImportCounts;
-  'person.updated': { changed: PersonField[] };
+  'person.imported': people.ImportCounts;
+  'person.updated': people.PersonChange;
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
   'person.data_exported': Record<string, never>;
@@ -93,18 +92,16 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'mcp.settings_updated': mcpSettingsChange,
   'scim_token.created': none,
   'scim_token.revoked': none,
-  'group_role_mapping.created': mapping,
-  'group_role_mapping.updated': mappingUpdate,
-  'group_role_mapping.deleted': mapping,
+  ...roles.MAPPING_DETAILS,
   'person.removed': none,
   'person.restored': none,
   'person.created': none,
-  'person.imported': importCounts,
-  'person.updated': roles.fieldsOf(PERSON_FIELDS),
+  'person.imported': people.importCounts,
+  'person.updated': people.personChange,
   'person.deactivated': none,
   'person.reactivated': (given) => ({ status: oneOf(REACTIVATED_AS, given.status, 'a status') }),
   'person.data_exported': none,
-  'role.exported': ({ lines }) => ({ lines: count(lines) }),
+  'role.exported': ({ lines }) => ({ lines: people.count(lines) }),
   'role.given': role,
   'role.removed': role,
   ...AI_COACH_DETAILS,
@@ -123,9 +120,9 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...UNIT_DETAILS,
   ...CONNECTOR_DETAILS,
   ...ai.AI_PROVIDER_DETAILS,
+  ...creatium.CREATIUM_DETAILS,
 };
 
-const MAPPING = 'group_role_mapping';
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
@@ -134,9 +131,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'mcp.settings_updated': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',
-  'group_role_mapping.created': MAPPING,
-  'group_role_mapping.updated': MAPPING,
-  'group_role_mapping.deleted': MAPPING,
+  ...roles.MAPPING_TARGETS,
   'person.removed': 'person',
   'person.restored': 'person',
   'person.created': 'person',
@@ -164,6 +159,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...UNIT_TARGETS,
   ...CONNECTOR_TARGETS,
   ...ai.AI_PROVIDER_TARGETS,
+  ...creatium.CREATIUM_TARGETS,
 };
 
 /** Every action the writer records, and every kind of target, for readers and their tests. */
@@ -199,6 +195,7 @@ function auditRow(actor: AuditActor, event: AuditEvent) {
     actorType: actor.type ?? 'person',
     actorId: actor.id,
     requestId: actor.requestId,
+    via: actor.via ?? null,
     action: event.action,
     targetType: TARGET_TYPE[event.action],
     targetId: event.targetId,

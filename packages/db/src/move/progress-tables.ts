@@ -73,10 +73,21 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.notifications,
+    moves: columns(
+      `id organisation_id title message audience audience_name team_id audience_course_id
+       course_id send_at sent_at`,
+    ),
+  },
+  {
+    table: schema.notificationReceipts,
+    moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
+  },
+  {
     table: schema.auditEvents,
     moves: columns(
       `id organisation_id actor_id actor_type action target_type target_id details request_id
-       created_at`,
+       via created_at`,
     ),
   },
 ];

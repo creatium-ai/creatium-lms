@@ -32,7 +32,7 @@ class Session implements VideoSession {
     const { attempt, reportEverySeconds } = launch;
     this.reporter = createReporter({ attempt, everySeconds: reportEverySeconds }, this.world());
     this.loader = new VideoLoader(video, launch, {
-      flag: (flags) => this.hooks.flag(flags),
+      ...hooks,
       leaving: () => this.meter.rest(this.sample()),
       replaced: (by) => {
         this.meter.anotherVideo();
@@ -74,7 +74,7 @@ class Session implements VideoSession {
   }
 
   private world(): ReporterWorld {
-    const send = reportSender(this.launch);
+    const send = reportSender(this.launch, this.hooks.calls);
     return {
       send: (report) => {
         const sending = send(report);
@@ -93,10 +93,9 @@ class Session implements VideoSession {
     // Counted up to this instant, so the report and the position belong together.
     this.count();
     return {
-      positionSeconds: this.loader.positionSeconds(),
+      ...this.loader.reading(),
       watchedSeconds: this.meter.total(),
       seen: this.meter.seen(),
-      playing: this.loader.playing(),
       visible: document.visibilityState === 'visible',
     };
   }

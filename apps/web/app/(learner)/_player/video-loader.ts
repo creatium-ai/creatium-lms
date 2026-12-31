@@ -1,7 +1,7 @@
 import type { LaunchResponse, Playback } from '@open-lms/contracts';
-import { mediaAddress, renewPlayback } from '../_client/learner-api';
+import type { PlayerReading } from './report-figures';
 import { resumeAt } from './resume-at';
-import type { SessionFlags } from './session-types';
+import type { SessionFlags, VideoCalls } from './session-types';
 import { keepUploadedVideo, type UploadedVideo } from './uploaded-video';
 
 /**
@@ -20,6 +20,7 @@ export const later = (run: () => void, ms: number): (() => void) => {
 };
 
 export interface LoaderHooks {
+  calls: VideoCalls;
   flag(flags: Partial<SessionFlags>): void;
   /** The player is about to load something else: count the play time up to now. */
   leaving(): void;
@@ -32,6 +33,8 @@ export interface LoaderHooks {
 export class VideoLoader {
   /** Null while the address is the author's own, which stays the same. */
   readonly uploaded: UploadedVideo | null;
+  /** The uploaded file that is in the player. A report is about this one, also once it was replaced. */
+  videoId: string | undefined;
   private cancelSlow: () => void = () => undefined;
   private everLoaded = false;
   private loading = true;
@@ -48,6 +51,7 @@ export class VideoLoader {
     private readonly hooks: LoaderHooks,
   ) {
     this.uploaded = this.keepUploaded();
+    this.videoId = launch.playback?.videoId;
     this.watchLoading();
   }
 
@@ -58,6 +62,15 @@ export class VideoLoader {
 
   playing(): boolean {
     return !this.video.paused && !this.video.ended;
+  }
+
+  /** What a report says of the file in the player. */
+  reading(): Pick<PlayerReading, 'positionSeconds' | 'videoId' | 'playing'> {
+    return {
+      positionSeconds: this.positionSeconds(),
+      videoId: this.videoId,
+      playing: this.playing(),
+    };
   }
 
   /** The browser knows the video now: go to the place, and play if it was playing. */
@@ -133,11 +146,12 @@ export class VideoLoader {
 
   private keepUploaded(): UploadedVideo | null {
     const { playback, attempt, launchId } = this.launch;
+    const { calls } = this.hooks;
     if (playback === null) {
       return null;
     }
     return keepUploadedVideo(playback, {
-      ask: () => this.hooks.saved().then(() => renewPlayback(attempt.attemptId, launchId)),
+      ask: () => this.hooks.saved().then(() => calls.renewPlayback(attempt.attemptId, launchId)),
       later,
       now: Date.now,
       playing: () => this.playing(),
@@ -164,10 +178,11 @@ export class VideoLoader {
     this.holdPlace();
     if (another) {
       this.hooks.replaced(next);
+      this.videoId = next.videoId;
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });
-    this.video.src = mediaAddress(next);
+    this.video.src = this.hooks.calls.mediaAddress(next);
     this.watchLoading();
   }
 

@@ -69,6 +69,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('draws the picture of an uploaded video from the file of that lesson', () => {
+  const source = changed(outline(), (item) =>
+    item.id === ITEMS.objections
+      ? { ...item, video: { uploaded: true, resumeAtSeconds: 0 } }
+      : item,
+  );
+  show(ITEMS.objections, source);
+  expect(document.querySelector('video')?.getAttribute('src')).toBe(
+    `/learner-api/media${COURSE}/items/${ITEMS.objections}/preview#t=10`,
+  );
+});
+
 describe('the list of a course', () => {
   it('names an untitled module by its place in the curriculum', () => {
     const source = outline();
@@ -128,7 +140,9 @@ describe('one item', () => {
   it('gives the whole name of its course on the way back, where a long one is cut', () => {
     const title = 'How to handle every objection a customer has ever had about a price';
     show(ITEMS.pricing, { ...outline(), title });
-    expect(within(link(title)).getByText(title).getAttribute('title')).toBe(title);
+    const back = link(title);
+    expect(back.getAttribute('href')).toBe(COURSE);
+    expect(back.getAttribute('title')).toBe(title);
   });
 
   it('is headed by its own name, says where it is, and leads back to its course', () => {
@@ -304,6 +318,12 @@ describe('a course that changed', () => {
     show(ITEMS.game, grown);
     expect(screen.getByText(/was added later, and your course stays completed/)).toBeTruthy();
     expect(screen.queryByText('Course completed')).toBeNull();
+  });
+
+  it('says nothing of it to somebody whose course was marked, as the item was there before', () => {
+    const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
+    show(ITEMS.objections, { ...outline(), ...marked });
+    expect(screen.queryByText(/was added later/)).toBeNull();
   });
 
   it('says an item is gone, and leads back to the course', async () => {

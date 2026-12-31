@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { schema } from '@open-lms/db';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emailFailed, readJobs, requestRetry, schema, takeEmail } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
+import { trackJob } from '../../jobs/track.js';
 import { fakeMailer, noMailer, type Mailer, type MailResult } from '../../mail/mailer.js';
 import { EMAILS_PER_ROUND, sendWaiting, type WriteEmail } from '../send.js';
 import { lookAtMailQueue, startMailQueue } from '../start.js';
@@ -23,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 beforeEach(async () => {
-  for (const table of [mailQueue, mailQueueLook, mailQueueTurn]) {
+  for (const table of [mailQueue, mailQueueLook, mailQueueTurn, schema.backgroundJobs]) {
     await t.db.delete(table);
   }
   logged = [];
@@ -60,12 +61,30 @@ const failed = (reason: string, unsure?: true): MailResult => ({
 });
 
 describe('a round of sending', () => {
+  it('a job retry leaves an uncertain email alone and sends later eligible mail', async () => {
+    const [first, second] = await queue(2);
+    const broken = queueOf(fakeMailer(() => failed('DEADLINE', true)));
+    const track = trackJob(t.db, 'mail', broken.log);
+    await track(() => sendWaiting(broken, go));
+    const [job] = await readJobs(t.db);
+    expect(job.outcome).toBe('failed');
+    expect(await requestRetry(t.db, 'mail', job.runId)).toBe('requested');
+    await itIsTime();
+    const back = fakeMailer();
+    await track(() => sendWaiting(queueOf(back), go), true);
+    expect(back.sent).toHaveLength(1);
+    const [{ subject }] = back.sent;
+    const uncertain = subject === first ? second : first;
+    expect(await rowOf(uncertain)).toMatchObject({ state: 'unsure' });
+    expect(await rowOf(subject)).toMatchObject({ state: 'sent' });
+  });
+
   it('sends what waits once, and logs no address and no text', async () => {
     const [person] = await queue();
     const mailer = fakeMailer();
     await sendWaiting(queueOf(mailer), go);
     await sendWaiting(queueOf(mailer), go);
-    expect(mailer.sent).toMatchObject([{ to: ADDRESS, subject: person }]);
+    expect(mailer.sent).toMatchObject([{ to: ADDRESS, subject: person, automatic: true }]);
     expect(await rowOf(person)).toMatchObject({ state: 'sent' });
     expect(logged).toEqual([{ level: 'info', msg: 'email sent', kind: 'news', personId: person }]);
   });
@@ -156,12 +175,13 @@ describe('a round of sending', () => {
 describe('looking at the queue', () => {
   it('without a mail server waits only so long for one', async () => {
     const [person] = await queue();
-    await lookAtMailQueue(queueOf(noMailer), go);
+    expect(await lookAtMailQueue(queueOf(noMailer), go)).toEqual({ succeeded: 0, failed: 0 });
     expect(await rowOf(person)).toMatchObject({ state: 'waiting', tries: 0 });
     await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
     await t.db.update(mailQueueTurn).set({ pausedSince: new Date(0) });
+    expect(await lookAtMailQueue(queueOf(noMailer), go)).toEqual({ succeeded: 0, failed: 1 });
     const mailer = fakeMailer();
-    await lookAtMailQueue(queueOf(mailer), go);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
     expect(mailer.sent).toEqual([]);
     const about = { kind: 'news', personId: person, reason: 'NO_MAIL_SERVER' };
     expect(logged).toEqual([{ level: 'error', msg: 'email given up', ...about }]);
@@ -172,9 +192,131 @@ describe('looking at the queue', () => {
     await t.db
       .update(mailQueue)
       .set({ state: 'sending', claim: crypto.randomUUID(), sendAt: new Date(0) });
-    await lookAtMailQueue(queueOf(fakeMailer()), go);
+    const [next] = await queue();
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 1, failed: 1 });
+    expect(mailer.sent.map((email) => email.subject)).toEqual([next]);
     const about = { kind: 'news', personId: person, reason: 'STOPPED' };
-    expect(logged).toEqual([{ level: 'warn', msg: 'email may not have arrived', ...about }]);
+    expect(logged).toEqual([
+      { level: 'warn', msg: 'email may not have arrived', ...about },
+      { level: 'info', msg: 'email sent', kind: 'news', personId: next },
+    ]);
+  });
+
+  it('counts an expired grouped retry once after releasing its claim', async () => {
+    const [person] = await queue();
+    await t.db.insert(mailQueue).values({
+      organisationId: org,
+      userId: person,
+      kind: 'news',
+      key: 'second item',
+    });
+    await t.db.update(mailQueue).set({ tries: 3 });
+    const taken = await takeEmail(t.db, { kinds: ['news'] });
+    if (!taken) {
+      throw new Error('Expected a grouped delivery');
+    }
+    await emailFailed(t.db, taken, { is: 'later', failure: 'BUSY' });
+    const waiting = await t.db.select().from(mailQueue);
+    expect(waiting).toHaveLength(2);
+    for (const row of waiting) {
+      expect(row).toMatchObject({ state: 'waiting', tries: 4, claim: null });
+    }
+    await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 1 });
+    expect(await statesOf()).toEqual(['failed', 'failed']);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('counts a stopped delivery once for all rows with that claim', async () => {
+    const [person] = await queue();
+    await t.db.insert(mailQueue).values({
+      organisationId: org,
+      userId: person,
+      kind: 'news',
+      key: 'second item',
+    });
+    const claim = await takeEmail(t.db, { kinds: ['news'] });
+    expect(claim?.claim).toEqual(expect.any(String));
+    const rows = await t.db.select().from(mailQueue);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.claim)).toEqual([claim?.claim, claim?.claim]);
+    await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+    const mailer = fakeMailer();
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 1 });
+    expect(await statesOf()).toEqual(['unsure', 'unsure']);
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('counts finished overdue batches if a later update fails', async () => {
+    await queue(2);
+    const first = await takeEmail(t.db, { kinds: ['news'] });
+    const second = await takeEmail(t.db, { kinds: ['news'] });
+    expect(first?.claim).toEqual(expect.any(String));
+    expect(second?.claim).toEqual(expect.any(String));
+    expect(second?.claim).not.toBe(first?.claim);
+    await t.db.update(mailQueue).set({ sendAt: new Date(0) });
+    const execute = t.db.execute.bind(t.db);
+    const broken = vi
+      .spyOn(t.db, 'execute')
+      .mockImplementationOnce(execute) // Inspect restored mail.
+      .mockImplementationOnce(execute) // Hold back currently unsendable mail.
+      .mockImplementationOnce(execute) // Establish expiration times.
+      .mockImplementationOnce(execute) // Finish stopped deliveries.
+      .mockRejectedValueOnce(new Error('later overdue update failed'));
+    const mailer = fakeMailer();
+    try {
+      const result = await lookAtMailQueue(queueOf(mailer), go);
+      expect(await statesOf()).toEqual(['unsure', 'unsure']);
+      expect(result).toEqual({ succeeded: 0, failed: 3 });
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('keeps restored mail counts when the overdue sweep fails', async () => {
+    await lookAtMailQueue(queueOf(noMailer), go);
+    const people = await queue(2);
+    await t.db.update(mailQueueLook).set({ lookedAt: new Date(0) });
+    const execute = t.db.execute.bind(t.db);
+    const broken = vi
+      .spyOn(t.db, 'execute')
+      .mockImplementationOnce(execute)
+      .mockRejectedValueOnce(new Error('overdue sweep failed'));
+    const mailer = fakeMailer();
+    try {
+      const result = await lookAtMailQueue(queueOf(mailer), go);
+      expect(await statesOf()).toEqual(['unsure', 'unsure']);
+      expect(mailer.sent).toEqual([]);
+      expect(result).toEqual({ succeeded: 0, failed: 3 });
+      for (const personId of people) {
+        expect(logged).toContainEqual({
+          level: 'warn',
+          msg: 'email may not have arrived',
+          personId,
+          kind: 'news',
+          reason: 'RESTORED',
+        });
+      }
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await lookAtMailQueue(queueOf(mailer), go)).toEqual({ succeeded: 0, failed: 0 });
+  });
+
+  it('keeps terminal counts if filling the queue then fails', async () => {
+    await queue(2);
+    await lookAtMailQueue(queueOf(noMailer), go);
+    await t.db.update(mailQueue).set({ giveUpAt: new Date(0) });
+    await t.db.update(mailQueueTurn).set({ pausedSince: new Date(0) });
+    const broken = { ...queueOf(fakeMailer()), fill: () => Promise.reject(new Error('offline')) };
+    expect(await lookAtMailQueue(broken, go)).toEqual({ succeeded: 0, failed: 3 });
+    expect(await lookAtMailQueue(queueOf(fakeMailer()), go)).toEqual({ succeeded: 0, failed: 0 });
   });
 
   it('logs a failure and lives on', async () => {
@@ -202,5 +344,13 @@ describe('looking at the queue', () => {
     answer({ outcome: 'sent' });
     await stopped;
     expect(await statesOf()).toEqual(['sent', 'waiting']);
+  });
+
+  it('counts reminder failures alongside mail sent in the round', async () => {
+    const [person] = await queue();
+    const mailer = fakeMailer();
+    const withReminderFailure = { ...queueOf(mailer), fill: async () => 2 };
+    expect(await lookAtMailQueue(withReminderFailure, go)).toEqual({ succeeded: 1, failed: 2 });
+    expect(mailer.sent).toMatchObject([{ subject: person }]);
   });
 });

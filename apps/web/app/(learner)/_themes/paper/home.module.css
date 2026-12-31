@@ -149,7 +149,7 @@
 
   .skills {
     width: min(100%, 1200px);
-    margin-top: 44px;
+    margin-top: 40px;
   }
 
   .skills h2 {
@@ -161,9 +161,10 @@
 /* The course on the left with the coach below it, the cards beside both. */
 @media (width >= 1080px) {
   .home {
-    --tall: clamp(440px, calc(100dvh - 200px), 570px);
+    /* The cards fill the screen: the room below them is the room above them. */
+    --tall: clamp(440px, calc(100dvh - 200px), 900px);
 
-    margin-top: 18px;
+    margin-top: 12px;
   }
 
   .home[data-modules='on'] {

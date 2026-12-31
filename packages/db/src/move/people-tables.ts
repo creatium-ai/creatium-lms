@@ -14,7 +14,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id name slug ready_courses learner_theme created_at'),
     // The old LMS is closed during a move. The new one must not start closed because of it.
     // Who made it is the id of an account on the old sign-in server.
-    leaves: columns('closed_at created_by_subject'),
+    // A new host may offer a different desktop app. Its admin must opt in again.
+    leaves: columns('closed_at created_by_subject desktop_app'),
     whose: (organisationId) => sql`organisations.id = ${organisationId}`,
   },
   {
@@ -23,7 +24,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.mcpSettings,
-    moves: columns('organisation_id enabled chatgpt claude groups_off version'),
+    moves: columns('organisation_id enabled chatgpt claude write groups_off version'),
   },
   {
     table: schema.aiCoaches,
@@ -36,6 +37,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('organisation_id main_color accent_color updated_at'),
   },
   { table: schema.brandLogos, moves: PICTURE },
+  { table: schema.brandIcons, moves: PICTURE },
   { table: schema.learnerBackgrounds, moves: PICTURE },
   { table: schema.signInPictures, moves: PICTURE },
   { table: schema.adminHomePictures, moves: PICTURE },
@@ -91,6 +93,24 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id name source source_id created_at updated_at'),
   },
   {
+    table: schema.ownFields,
+    moves: columns(
+      `id organisation_id about name kind position is_unique managers_see revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.ownFieldOptions,
+    moves: columns('id organisation_id field_id field_kind name position created_at'),
+  },
+  {
+    table: schema.personFieldValues,
+    moves: columns(
+      `field_id user_id organisation_id about kind is_unique text_value number_value date_value
+       option_id updated_at`,
+    ),
+  },
+  {
     table: schema.roleSkillTargets,
     moves: columns('organisation_id job_role_id skill_id target_level created_at updated_at'),
   },
@@ -100,7 +120,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.learnerSkillLevels,
-    moves: columns('organisation_id user_id skill_id level source updated_at'),
+    moves: columns('organisation_id user_id skill_id level source scored_at updated_at'),
   },
   {
     table: schema.consents,

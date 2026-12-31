@@ -1,0 +1,48 @@
+// @vitest-environment node
+import { expect, it, vi } from 'vitest';
+import { removePicture, savePicture } from '../brand';
+
+const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
+const picture = { contentType: 'image/png', data: 'AA==' } as const;
+const baseUrl = 'https://api.test';
+const brand = {
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+  look: null,
+  theme: null,
+};
+
+it('keeps the original session argument and reads answers from before tab icons', async () => {
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(brand));
+  const session = { token: 'test', baseUrl, fetch: send };
+  const expected = { ok: true, data: { ...brand, name: null, icon: null } };
+  expect(await savePicture('logo', picture, session)).toEqual(expected);
+  expect(await removePicture('logo', session)).toEqual(expected);
+  expect(send.mock.calls.map(([url, options]) => [url, options?.method])).toEqual([
+    [baseUrl + '/admin/brand/logo', 'PUT'],
+    [baseUrl + '/admin/brand/logo', 'DELETE'],
+  ]);
+});
+
+it('sends only the displayed version and passes on a conflict without retrying', async () => {
+  const send = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () =>
+      Response.json({ error: { code: 'conflict' } }, { status: 409 }),
+    );
+  const session = { token: 'test', baseUrl, fetch: send };
+  const conflict = { ok: false, kind: 'conflict' };
+  expect(await savePicture('icon', picture, session)).toEqual(conflict);
+  expect(await savePicture('icon', picture, session, 'none')).toEqual(conflict);
+  expect(await savePicture('icon', picture, session, version)).toEqual(conflict);
+  expect(await removePicture('icon', session, version)).toEqual(conflict);
+  const path = baseUrl + '/admin/brand/v2/icon';
+  expect(send.mock.calls.map(([url, options]) => [url, options?.method])).toEqual([
+    [path, 'PUT'],
+    [path + '?version=none', 'PUT'],
+    [path + '?version=' + version, 'PUT'],
+    [path + '?version=' + version, 'DELETE'],
+  ]);
+});

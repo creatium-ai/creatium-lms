@@ -6,14 +6,18 @@ import { changeRemindersAction, readRemindersAction } from './actions';
 import type { RemindersResult } from './change';
 import { CHANGED, UNKNOWN } from './copy';
 
-const settingsOf = ({ enabled, daysBefore, daysAfter }: Reminders): ReminderSettings => ({
-  ...{ enabled, daysBefore, daysAfter },
+const settingsOf = (now: Reminders): ReminderSettings => ({
+  enabled: now.enabled,
+  managers: now.managers,
+  daysBefore: now.daysBefore,
+  daysAfter: now.daysAfter,
 });
 // The API keeps the days in order, and a day ticked here comes last.
 const hasSameDays = (some: readonly number[], others: readonly number[]): boolean =>
   some.length === others.length && some.every((day) => others.includes(day));
 const isSame = (one: ReminderSettings, other: ReminderSettings): boolean =>
   one.enabled === other.enabled &&
+  one.managers === other.managers &&
   hasSameDays(one.daysBefore, other.daysBefore) &&
   hasSameDays(one.daysAfter, other.daysAfter);
 

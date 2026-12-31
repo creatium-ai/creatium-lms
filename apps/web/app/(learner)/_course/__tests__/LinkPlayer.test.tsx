@@ -128,7 +128,7 @@ describe('a page that could not be opened', () => {
       endsAt: '2020-01-14T23:59:59.000Z',
     });
     renderInTheme(<CourseView course={closed} paths={PATHS} openFailed />);
-    expect(screen.getByText('Your access ended on 14 Jan 2020.')).toBeTruthy();
+    expect(screen.getByText('Your access ended on Jan 14, 2020.')).toBeTruthy();
     expect(screen.queryByText(/could not be opened/)).toBeNull();
   });
 

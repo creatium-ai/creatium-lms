@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { controlCourses } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -38,14 +39,23 @@ test('an admin reads the figures for a period and opens the learners of a course
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.open(REPORT_PATH);
-  await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
-  await expect(figure(page, 'Completion rate')).toContainText(/\d+ of \d+ enrollments/);
+  await expect(figure(page, 'Enrolled').locator('small')).toHaveText('76 more');
+  await expect(figure(page, 'Enrolled').getByRole('definition')).toMatchAriaSnapshot(
+    '- definition: 423 76 more than in the 30 days before',
+  );
+  await expect(figure(page, 'Completed').locator('small')).toHaveText('18 more');
+  await expect(figure(page, 'Completion rate').locator('small')).toHaveText(/^\d+ of \d+$/);
+  await expect(figure(page, 'Active learners').getByRole('definition')).toHaveText('118');
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
 
   await test.step('what is counted is said when it is asked for, on a phone too', async () => {
     const whatCounts = courses.main.getByText(/^Enrolled and Completed also count/);
     const fold = courses.main.getByText('What is counted', { exact: true });
     await expect(whatCounts).toBeHidden();
+    await expect(whatCounts).toHaveText(/Days end at \d\d:\d\d UTC\.$/);
+    await expect(courses.main.getByRole('region', { name: 'Learning activity' })).not.toContainText(
+      'Days end at',
+    );
     if (isMobile) {
       await expectTouchTarget(fold, 'What is counted');
     }
@@ -74,23 +84,57 @@ test('an admin reads the figures for a period and opens the learners of a course
     atEverySize(page, async () => {
       await expect(figure(page, 'Active learners')).toBeVisible();
       // Two and two, or four in a row: no card ever has a line of its own.
-      const tops = await courses.main
-        .locator('dl > div')
-        .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+      const layout = await courses.main.locator('dl > div').evaluateAll((cards) =>
+        cards.map((card) => {
+          const { top, height } = card.getBoundingClientRect();
+          const label = card.querySelector('dt')!.getBoundingClientRect();
+          const reading = card.querySelector('dd')!;
+          const value = reading.querySelector('span')!.getBoundingClientRect();
+          const note = card.querySelector('small')?.getBoundingClientRect();
+          const gap = parseFloat(getComputedStyle(reading).columnGap);
+          const room = reading.getBoundingClientRect().width - value.width - gap;
+          return {
+            top: Math.round(top),
+            height: Math.round(height),
+            labelFirst: label.bottom <= value.top,
+            fits: card.scrollWidth <= card.clientWidth && card.scrollHeight <= card.clientHeight,
+            noteFits:
+              !note ||
+              (note.width <= room
+                ? note.left >= value.right && note.top < value.bottom
+                : note.top >= value.bottom),
+          };
+        }),
+      );
+      expect(layout).toHaveLength(4);
+      expect(new Set(layout.map((card) => card.height)).size).toBe(1);
+      expect(layout.every((card) => card.labelFirst && card.fits)).toBe(true);
+      expect(layout.every((card) => card.noteFits)).toBe(true);
+      const tops = layout.map((card) => card.top);
       expect(new Set(tops).size, tops.join(' ')).toBe(tops[0] === tops[2] ? 1 : 2);
       expect(tops[0]).toBe(tops[1]);
       expect(tops[2]).toBe(tops[3]);
     }));
 
   await test.step('another period changes the figures and the address', async () => {
+    await courses.main.getByRole('tab', { name: '7 days' }).click();
+    await expect(page).toHaveURL(/\?days=7$/);
+    await expect(figure(page, 'Active learners').getByRole('definition')).toHaveText('46');
+    await expect(figure(page, 'Completed').locator('small')).toHaveText('1 fewer');
+    await expect(figure(page, 'Completed').getByRole('definition')).toMatchAriaSnapshot(
+      '- definition: 85 1 fewer than in the 7 days before',
+    );
     const quarter = courses.main.getByRole('tab', { name: '90 days' });
     if (isMobile) {
       await expectTouchTarget(quarter, 'a period');
     }
     await quarter.click();
     await expect(page).toHaveURL(/\?days=90$/);
-    await expect(figure(page, 'Enrolled')).toContainText('on the 90 days before');
-    await expect(figure(page, 'Active learners')).toContainText('In the last 30 days');
+    await expect(figure(page, 'Enrolled').locator('small')).toHaveText('457 more');
+    await expect(figure(page, 'Enrolled').getByRole('definition')).toMatchAriaSnapshot(
+      '- definition: 1,095 457 more than in the 90 days before',
+    );
+    await expect(figure(page, 'Active learners').locator('small')).toHaveText('in 30 days');
   });
 
   await test.step('See all opens every course, for the same period', async () => {
@@ -215,6 +259,36 @@ test('a manager of one team sees the progress of that team, and of nobody else',
   });
 });
 
+test('the page does not get wider than a phone while the chart still has its old width', async ({
+  page,
+  signInAs,
+}) => {
+  // Holds back every new measure of a size once `data-hold` is set, as a busy browser does.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(tell: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (!('hold' in document.documentElement.dataset)) {
+            tell(entries, observer);
+          }
+        });
+      }
+    };
+  });
+  await page.setViewportSize({ width: 412, height: 839 });
+  const courses = new CoursesPage(page);
+  await signInAs('unit-manager');
+  await courses.open(REPORT_PATH);
+  const chart = courses.main.locator('.recharts-wrapper');
+  await expect(chart).toBeVisible();
+  const before = (await chart.boundingBox())!.width;
+  await page.evaluate(() => (document.documentElement.dataset.hold = ''));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(412);
+  expect((await chart.boundingBox())!.width).toBeCloseTo(before, 0);
+  await expectNoHorizontalOverflow(page);
+});
+
 test('a manager of one team takes only their own numbers along, and opens no other team', async ({
   page,
   signInAs,
@@ -223,7 +297,7 @@ test('a manager of one team takes only their own numbers along, and opens no oth
   await signInAs('unit-manager');
   await courses.open(REPORT_PATH);
   await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
-  await expect(figure(page, 'Completion rate')).toContainText('enrollments');
+  await expect(figure(page, 'Completion rate').locator('small')).toHaveText('9 of 12');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
 
   const saved = page.waitForEvent('download');

@@ -3,6 +3,7 @@ export interface Timing {
   /** As WebVTT writes it: `00:01:02.500`. */
   start: string;
   end: string;
+  startMs: number;
   /** Where the cue stands, led by a space. Empty for the usual place. */
   settings: string;
 }
@@ -50,5 +51,5 @@ export function timingOf(line: string): Timing | NoTiming {
   }
   // SubRip has `X1:40` here, and WebVTT can name a region: neither means anything to a player.
   const settings = rest.filter((word) => PLACE.test(word)).map((word) => ` ${word}`);
-  return { start: start.text, end: end.text, settings: settings.join('') };
+  return { start: start.text, end: end.text, startMs: start.ms, settings: settings.join('') };
 }

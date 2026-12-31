@@ -1,8 +1,9 @@
 import 'server-only';
 import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
+import { fileShownOf, type FileShown } from '../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
-import type { LinkedContent } from './copy';
+import type { FormContent } from './copy';
 import {
   ANY_ARCHIVED_QUERY,
   isFiltered,
@@ -20,10 +21,13 @@ export interface LibraryCard {
   kind: ShownLibraryKind;
   /** What is written in it, for a page: the card opens it to go on writing. */
   pageId?: string;
-  /** What it opens. Missing for a page, an outside tool, and a type newer than this build. */
-  content?: LinkedContent;
+  /** What the generic form can edit. Packages have their own upload flow. */
+  content?: FormContent;
+  assessment?: Extract<LibraryItem['content'], { kind: 'lti' }>;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** What a file is. */
+  fileType?: FileShown['fileType'];
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
@@ -47,8 +51,15 @@ const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
   courseId ? { courseId, coverPhoto, coverVersion } : {};
 
 const contentOf = ({ content }: LibraryItem) => {
-  // There is no form for an outside tool here.
-  if (content.kind === 'other' || content.kind === 'lti') {
+  if (content.kind === 'lti' && content.activity === 'assessment') {
+    return { assessment: content, activity: content.activity };
+  }
+  if (
+    content.kind === 'other' ||
+    content.kind === 'lti' ||
+    content.kind === 'scorm' ||
+    content.kind === 'cmi5'
+  ) {
     return {};
   }
   return content.kind === 'page' ? { pageId: content.pageId } : { content };
@@ -63,6 +74,7 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   ...(item.content.kind === 'link' && item.content.activity
     ? { activity: item.content.activity }
     : {}),
+  ...fileShownOf(item.content),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
   updatedAt: item.updatedAt,

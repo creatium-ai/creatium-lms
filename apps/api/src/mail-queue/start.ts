@@ -1,12 +1,11 @@
-import { endOverdueEmails, endRestoredEmails, noteNoMailServer } from '@open-lms/db';
+import { endOverdueEmails, endRestoredEmails, noteNoMailServer, type EndedRow } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
+import { jobSchedule } from '../jobs/track.js';
 import { sendWaiting, type MailQueue } from './send.js';
 
 const EVERY_MS = 60_000;
 
-async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
-  const kinds = Object.keys(writers);
-  const ended = [...(await endRestoredEmails(db)), ...(await endOverdueEmails(db, kinds))];
+function logEnded(log: MailQueue['log'], ended: readonly EndedRow[]): void {
   for (const { state, failure, kind, userId } of ended) {
     const about = { kind, personId: userId, reason: failure };
     log(
@@ -18,19 +17,36 @@ async function endOverdue({ db, log, writers }: MailQueue): Promise<void> {
 }
 
 /** One round: says what nobody will send any more, and sends what it is time for. */
-export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): Promise<void> {
+export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal) {
   const { configured } = queue.mailer;
+  let failed = 0;
+  const endedClaims = new Set<string>();
   try {
     if (!configured) {
       await noteNoMailServer(queue.db);
     }
-    await endOverdue(queue);
-    if (configured) {
-      await queue.fill?.(queue, stopping);
-      await sendWaiting(queue, stopping);
+    const restored = await endRestoredEmails(queue.db);
+    failed += restored.length;
+    logEnded(queue.log, restored);
+    await endOverdueEmails(queue.db, Object.keys(queue.writers), (batch) => {
+      for (const { claim } of batch) {
+        if (claim === null) {
+          failed += 1;
+        } else {
+          endedClaims.add(claim);
+        }
+      }
+      logEnded(queue.log, batch);
+    });
+    if (!configured) {
+      return { succeeded: 0, failed: failed + endedClaims.size };
     }
+    failed += (await queue.fill?.(queue, stopping)) ?? 0;
+    const sent = await sendWaiting(queue, stopping);
+    return { succeeded: sent.succeeded, failed: sent.failed + failed + endedClaims.size };
   } catch (err) {
     queue.log({ level: 'error', msg: 'mail queue not looked at', error: reasonOf(err) });
+    return { succeeded: 0, failed: failed + endedClaims.size + 1 };
   }
 }
 
@@ -40,18 +56,15 @@ export async function lookAtMailQueue(queue: MailQueue, stopping: AbortSignal): 
  */
 export function startMailQueue(queue: MailQueue): () => Promise<void> {
   const stopping = new AbortController();
-  let round: Promise<void> | undefined;
-  const look = (): void => {
-    round ??= lookAtMailQueue(queue, stopping.signal).finally(() => {
-      round = undefined;
-    });
-  };
-  look();
-  const timer = setInterval(look, EVERY_MS);
-  timer.unref();
+  const stop = jobSchedule({
+    db: queue.db,
+    name: 'mail',
+    log: queue.log,
+    work: () => lookAtMailQueue(queue, stopping.signal),
+    everyMs: EVERY_MS,
+  });
   return async () => {
-    clearInterval(timer);
     stopping.abort();
-    await round;
+    await stop();
   };
 }

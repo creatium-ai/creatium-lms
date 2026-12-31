@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc }
       - name: Check Helm, Render and Compose session defaults against the realm
         shell: bash
@@ -164,8 +164,8 @@ jobs:
           register lms-claude "$claude"
           register lms-chatgpt "$chatgpt"
           # Nobody is signed in, so a request Keycloak accepts comes back as login_required.
-          [[ "$(asks lms-claude "$claude" 'openid mcp:read offline_access')" == "$claude"\?*error=login_required* ]]
-          [[ "$(asks lms-chatgpt "$chatgpt" 'openid email profile mcp:read')" == "$chatgpt"\?*error=login_required* ]]
+          [[ "$(asks lms-claude "$claude" 'openid mcp:read mcp:write offline_access')" == "$claude"\?*error=login_required* ]]
+          [[ "$(asks lms-chatgpt "$chatgpt" 'openid email profile mcp:read mcp:write')" == "$chatgpt"\?*error=login_required* ]]
           [[ "$(asks lms-claude "$claude" 'openid mcp:read address')" == *error=invalid_scope* ]]
 
           # Keep the manual path covered independently of automatic startup.
@@ -202,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Build the API and production Keycloak
         run: |
@@ -409,7 +409,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Build the trial image
         run: docker build -t lms -f deploy/one-container/Dockerfile .
@@ -467,8 +467,13 @@ jobs:
             const response = await fetch("http://127.0.0.1:4000/ready");
             if (!(await response.json()).ready) process.exit(1);
           '
-          docker stop -t 15 lms
-          test "$(docker inspect -f '{{.State.ExitCode}}' lms)" = 0
+          # Match the documented one-container host grace period.
+          if ! docker stop -t 60 lms ||
+            ! exit_code=$(docker inspect -f '{{.State.ExitCode}}' lms) ||
+            [[ "$exit_code" != 0 ]]; then
+            docker inspect -f 'LMS shutdown: ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' lms >&2 || true
+            exit 1
+          fi
       - name: Check a database that allows only the public schema, as on DigitalOcean
         shell: bash
         env:

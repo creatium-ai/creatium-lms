@@ -117,7 +117,7 @@ function expressRoutes(server: Express): string[] {
 }
 
 describe('the routes', () => {
-  const server = app();
+  const server = createApp({ pushEnabled: true });
   const declared = server.locals.routes as RouteInfo[];
 
   it('are all declared through the route helper, so each one states who may call it', () => {
@@ -127,7 +127,10 @@ describe('the routes', () => {
 
   // A router or static folder mounted with `app.use` would serve paths with no access rule.
   it('are the only thing mounted besides the known middleware', () => {
-    const logging = createApp({ logger: createLogger({ service: 'api', level: 'silent' }) });
+    const logging = createApp({
+      pushEnabled: true,
+      logger: createLogger({ service: 'api', level: 'silent' }),
+    });
     const others = layersOf(logging).filter((layer) => !layer.route);
     expect(others.map((layer) => layer.name)).toEqual([
       'assignRequestId',
@@ -175,7 +178,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads as MCP tools', () => {
+  it('offer only these tools through MCP', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -189,6 +192,7 @@ describe('the routes', () => {
       'list_teams get /org-units',
       'list_team_members get /org-units/:id/members',
       'list_courses_i_manage get /courses',
+      'create_draft_course post /courses/drafts',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
@@ -199,6 +203,11 @@ describe('the routes', () => {
       'get_person_progress get /progress/people/:id/courses',
       'get_progress_summary get /progress/summary',
       'list_team_progress get /progress/units',
+      'get_creatium_options get /creatium/options',
+      'list_creatium_courses get /creatium/courses',
+      'estimate_creatium_course get /creatium/cost',
+      'create_creatium_course post /creatium/courses',
+      'remix_creatium_course post /creatium/courses/remix',
     ]);
   });
 
@@ -257,14 +266,20 @@ describe('the routes', () => {
       'get /me/brand': 'signed-in',
       'get /me/brand/background': 'signed-in',
       'get /me/brand/logo': 'signed-in',
+      'get /me/brand/icon': 'signed-in',
       'get /me/brand/sign-in': 'signed-in',
       'get /me/brand/admin-home': 'signed-in',
       'put /admin/brand/look': 'org.manage',
+      'put /admin/desktop-app': 'platform.manage',
       'put /admin/brand/theme': 'org.manage',
       'post /admin/brand/website': 'org.manage',
       'post /admin/brand/website/pictures': 'org.manage',
       'put /admin/brand/logo': 'org.manage',
+      'put /admin/brand/icon': 'org.manage',
       'delete /admin/brand/logo': 'org.manage',
+      'delete /admin/brand/icon': 'org.manage',
+      'put /admin/brand/v2/icon': 'org.manage',
+      'delete /admin/brand/v2/icon': 'org.manage',
       'put /admin/brand/background': 'org.manage',
       'delete /admin/brand/background': 'org.manage',
       'put /admin/brand/sign-in': 'org.manage',
@@ -316,6 +331,15 @@ describe('the routes', () => {
       'get /admin/mcp': 'platform.manage',
       'get /admin/course-emails': 'platform.manage',
       'put /admin/course-emails': 'platform.manage',
+      'get /admin/notifications': 'platform.manage',
+      'post /admin/notifications': 'platform.manage',
+      'delete /admin/notifications/:id': 'platform.manage',
+      'put /me/devices': 'signed-in',
+      'delete /me/devices': 'signed-in',
+      'get /me/notifications': 'signed-in',
+      'get /me/notifications/unopened': 'signed-in',
+      'put /me/notifications/:id/opened': 'signed-in',
+      'put /me/notifications/opened': 'signed-in',
       'get /admin/reminders': 'platform.manage',
       'put /admin/reminders': 'platform.manage',
       'get /admin/mail': 'platform.manage',
@@ -329,6 +353,15 @@ describe('the routes', () => {
       'delete /admin/ai-provider/:provider': 'platform.manage',
       'post /admin/ai-provider/:provider/use': 'platform.manage',
       'post /admin/ai-provider/:provider/check': 'platform.manage',
+      'get /admin/creatium': 'platform.manage',
+      'put /admin/creatium': 'platform.manage',
+      'delete /admin/creatium': 'platform.manage',
+      'post /admin/creatium/check': 'platform.manage',
+      'get /creatium/options': 'courses.manage',
+      'get /creatium/courses': 'courses.manage',
+      'get /creatium/cost': 'courses.manage',
+      'post /creatium/courses': 'courses.manage',
+      'post /creatium/courses/remix': 'courses.manage',
       'patch /admin/mcp': 'platform.manage',
       'get /admin/scim/tokens': 'platform.manage',
       'post /admin/scim/tokens': 'platform.manage',
@@ -340,13 +373,27 @@ describe('the routes', () => {
       'delete /admin/group-role-mappings/:id': 'roles.manage',
       'get /org-units': { permission: 'people.read', over: 'unit' },
       'get /org-units/:id': { permission: 'people.read', over: 'unit' },
+      'get /assessment-skills': 'courses.manage',
       'get /skills': 'org.manage',
       'post /skills': 'org.manage',
       'patch /skills/:id': 'org.manage',
       'post /org-units': 'org.manage',
       'get /job-roles': 'org.manage',
+      'get /job-roles/:id': 'org.manage',
+      'put /job-roles/:id/targets': 'org.manage',
+      'get /people/:id/job-title': { anyOf: ['org.manage', 'progress.read'] },
+      'put /people/:id/job-title': 'org.manage',
       'post /job-roles': 'org.manage',
       'patch /job-roles/:id': 'org.manage',
+      'delete /job-roles/:id': 'org.manage',
+      'get /own-fields': {
+        anyOf: ['org.manage', 'people.manage', { permission: 'people.read', over: 'unit' }],
+      },
+      'get /own-fields/:id/use': 'org.manage',
+      'post /own-fields': 'org.manage',
+      'put /own-fields/order': 'org.manage',
+      'patch /own-fields/:id': 'org.manage',
+      'delete /own-fields/:id': 'org.manage',
       'patch /org-units/:id': 'org.manage',
       'delete /org-units/:id': 'org.manage',
       'get /org-units/:id/members': { permission: 'people.read', over: 'unit' },
@@ -358,6 +405,7 @@ describe('the routes', () => {
       'post /courses': 'courses.manage',
       'post /courses/spreadsheet/check': 'courses.manage',
       'post /courses/spreadsheet': 'courses.manage',
+      'post /courses/drafts': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
       'patch /course-categories': 'courses.manage',
@@ -382,13 +430,23 @@ describe('the routes', () => {
       'put /courses/:courseId/picture': 'courses.manage',
       'delete /courses/:courseId/picture': 'courses.manage',
       'post /courses/:courseId/video-uploads': 'courses.manage',
+      'post /courses/:courseId/modules/:moduleId/video-uploads': 'courses.manage',
+      'post /courses/:courseId/items/:itemId/video-uploads': 'courses.manage',
       'post /courses/sample': 'courses.manage',
       'get /courses/:courseId/video-uploads': 'courses.manage',
       'get /video-uploads/:uploadId': 'courses.manage',
       'put /video-uploads/:uploadId/parts/:partNumber': 'courses.manage',
       'post /video-uploads/:uploadId/complete': 'courses.manage',
       'delete /video-uploads/:uploadId': 'courses.manage',
+      'post /lesson-files': 'courses.manage',
+      'get /lesson-files/:fileId/file': 'courses.manage',
+      'get /me/courses/:courseId/items/:itemId/file': 'signed-in',
       'get /courses/:courseId/modules': 'courses.manage',
+      'get /courses/:courseId/preview/outline': 'courses.manage',
+      'post /courses/:courseId/preview/items/:itemId/open': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/page': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/video': 'courses.manage',
+      'get /courses/:courseId/preview/items/:itemId/captions/:language': 'courses.manage',
       'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
       'get /courses/:courseId/survey': 'courses.manage',
@@ -403,6 +461,8 @@ describe('the routes', () => {
       'put /courses/:courseId/items/:itemId/scorm-package': 'courses.manage',
       'post /courses/:courseId/modules/:moduleId/cmi5-package': 'courses.manage',
       'put /courses/:courseId/items/:itemId/cmi5-package': 'courses.manage',
+      'post /enrolments/spreadsheet/check': 'enrolments.manage',
+      'post /enrolments/spreadsheet': 'enrolments.manage',
       'put /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'patch /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',
@@ -421,6 +481,7 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/complete': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
+      'get /me/courses/:courseId/items/:itemId/video-preview': 'signed-in',
       'get /me/videos/:videoId/captions/:language': 'signed-in',
       'get /videos/:videoId/captions': 'courses.manage',
       'put /videos/:videoId/captions/:language': 'courses.manage',
@@ -428,6 +489,8 @@ describe('the routes', () => {
       'get /media/videos/:token': 'public',
       'get /calendar/:key': 'public',
       'get /me/calendar-link': 'signed-in',
+      'get /me/desktop-link': 'signed-in',
+      'post /me/desktop-link': 'signed-in',
       'post /me/calendar-link': 'signed-in',
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
@@ -448,6 +511,8 @@ describe('the routes', () => {
       'post /admin/lti/tools': 'platform.manage',
       'get /admin/lti/tools': 'platform.manage',
       'get /lti-tools': 'courses.manage',
+      'post /lti-tools/:toolId/choices': 'courses.manage',
+      'get /lti-choices/:choiceId': 'courses.manage',
       'get /admin/lti/tools/:toolId': 'platform.manage',
       'patch /admin/lti/tools/:toolId': 'platform.manage',
       'delete /admin/lti/tools/:toolId': 'platform.manage',
@@ -489,6 +554,9 @@ describe('the routes', () => {
       'get /lesson-pages/:pageId': 'courses.manage',
       'get /lesson-pages/:pageId/markdown': 'courses.manage',
       'put /lesson-pages/:pageId': 'courses.manage',
+      'get /lesson-pages/:pageId/versions': 'courses.manage',
+      'get /lesson-pages/:pageId/versions/:versionId': 'courses.manage',
+      'post /lesson-pages/:pageId/versions/:versionId/restore': 'courses.manage',
       'post /lesson-pictures': 'courses.manage',
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',

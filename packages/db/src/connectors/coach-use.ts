@@ -1,7 +1,7 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { recordConsent, type ConsentAnswer, type ConsentEvent } from '../consents.js';
-import { openScene } from '../people/change.js';
+import { lockPeople, openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorConnections, consentEvents, consents } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -49,6 +49,31 @@ async function isStillUsed(tx: Transaction, person: Person, providers: readonly 
   return used !== undefined;
 }
 
+/** What a person said yes to, and when. */
+export interface CoachYes {
+  to: readonly CoachSource[];
+  at: Date;
+}
+
+/** Whether a yes still stands. A no to any of its sources that was given after it ends it. */
+export async function stillStands(tx: Transaction, person: Person, yes: CoachYes) {
+  const sources = yes.to.map(({ source }) => source);
+  const [no] = await tx
+    .select({ id: consentEvents.id })
+    .from(consentEvents)
+    .where(
+      and(
+        eq(consentEvents.organisationId, person.organisationId),
+        eq(consentEvents.userId, person.userId),
+        inArray(consentEvents.source, sources),
+        gt(consentEvents.recordedAt, yes.at),
+        eq(consentEvents.granted, false),
+      ),
+    )
+    .limit(1);
+  return no === undefined;
+}
+
 /**
  * Keeps the person's consent for each source in step with their connections: a yes to one of them
  * is a yes to its sources, and a source without any such connection left becomes a no. A yes to a
@@ -79,6 +104,8 @@ export function answerSource(
   providers: readonly string[],
 ): Promise<ConsentEvent> {
   return db.transaction(async (tx) => {
+    // Held as for one account, so a yes at the same moment is seen. Nobody is refused a no here.
+    await lockPeople(tx, answer.organisationId, [answer.userId]);
     if (!answer.granted && providers.length > 0) {
       await tx
         .update(connectorConnections)

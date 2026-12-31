@@ -173,7 +173,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'skill_levels',
     why: 'their skills',
-    gives: columns('level source updated_at'),
+    gives: columns('level source scored_at updated_at'),
     leaves: [...PLACE, 'skill_id'],
     reads: { skill: sql`(select s.name from skills s where s.id = skill_id)` },
     whose: own,

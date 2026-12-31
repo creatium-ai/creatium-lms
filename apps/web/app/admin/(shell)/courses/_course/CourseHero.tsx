@@ -1,44 +1,41 @@
 'use client';
 
-import { CopyButton } from '@open-lms/maker-ui';
+import { CopyButton, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import type { Course } from '../../../../_api/course-shape';
-import { LIVE_COPY } from '../_copy/courses';
+import { LIVE_COPY, SEE_AS_LEARNER } from '../_copy/courses';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import { Said } from '../_assigned/Said';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
+import { CourseActions, type CourseActionsProps } from './CourseActions';
 import * as S from './hero-styles';
-import type { CourseState } from './model';
+import { asLearnerPath } from './model';
 import { PublishControl } from './PublishControl';
 import type { CopyLink } from './useCopyLink';
-import type { Publishing } from './usePublish';
 import { nextWay } from './ways';
 
-export interface CourseHeroProps {
-  course: Course;
-  state: CourseState;
-  /** Offers enrolling people, for someone who may, once there is something for them to open. */
-  enrol: boolean;
+export interface CourseHeroProps extends CourseActionsProps {
   /** Opens the enroll dialog with the page. */
   enrolNow: boolean;
-  publishing: Publishing;
   copying: CopyLink;
+  refused: string | null;
 }
 
 /** A published course goes to people; a draft leads to what it still needs, or to its last step. */
 function HeroActions(props: CourseHeroProps & { onSaid: (text: string) => void }): JSX.Element {
-  const { course, state, enrol, enrolNow, publishing, copying } = props;
+  const { course, state, abilities, enrolNow, copying } = props;
   const next = nextWay(course, state);
   if (state !== 'published') {
     return next ? (
       <S.WayLink href={next.href}>{next.label}</S.WayLink>
     ) : (
-      <PublishControl id={course.id} state={state} publishing={publishing} />
+      <PublishControl id={course.id} state={state} />
     );
   }
   return (
     <>
-      {enrol ? <EnrolPeople course={course} startOpen={enrolNow} onSaid={props.onSaid} /> : null}
+      {abilities.enrol ? (
+        <EnrolPeople course={course} startOpen={enrolNow} onSaid={props.onSaid} />
+      ) : null}
       <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
     </>
   );
@@ -65,10 +62,18 @@ export function CourseHero(props: CourseHeroProps): JSX.Element {
       <S.Words>
         <S.Name data-size={sizeOf(title)}>{title}</S.Name>
         {about ? <S.About>{about}</S.About> : null}
-        <S.Actions>
+        <CourseActions {...props}>
           <HeroActions {...props} onSaid={setSaid} />
-        </S.Actions>
+          {props.abilities.manageCourses && props.state !== 'no_content' ? (
+            <S.LookLink href={asLearnerPath(props.course.id)}>{SEE_AS_LEARNER}</S.LookLink>
+          ) : null}
+        </CourseActions>
         <S.Outcome>
+          {props.state === 'published' && props.refused ? (
+            <div role="alert">
+              <Notice tone="warning">{props.refused}</Notice>
+            </div>
+          ) : null}
           <Said text={said} />
         </S.Outcome>
       </S.Words>

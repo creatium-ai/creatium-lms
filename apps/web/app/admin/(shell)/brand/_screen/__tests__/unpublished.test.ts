@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { unpublishedWords, type PartOf } from '../unpublished';
 
-const EVERY: PartOf[] = ['theme', 'look', 'logo', 'background', 'signIn', 'adminHome'];
+const EVERY: PartOf[] = ['theme', 'look', 'icon', 'logo', 'background', 'signIn', 'adminHome'];
 
 it.each([
   [['theme'], '1 change is not live yet', 'Learner theme'],
@@ -13,6 +13,6 @@ it.each([
 
 it('names the parts in the order they have on the page, however they are sent', () => {
   expect(unpublishedWords(EVERY.toReversed()).names).toBe(
-    'Learner theme, Logo, Color, Sign-in page, Learner home, Admin home',
+    'Learner theme, Logo, Tab icon, Color, Sign-in page, Background, Admin home',
   );
 });

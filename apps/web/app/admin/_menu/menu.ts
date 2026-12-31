@@ -6,6 +6,7 @@ import { SETTINGS_PATH, type SettingsTabKey } from './settings-tabs';
 
 /** A design-system glyph, or one of the few the admin area draws itself (see `_ui/AdminIcon`). */
 export type AdminOwnIconName =
+  | 'bell'
   | 'orgTree'
   | 'cog'
   | 'bars'
@@ -128,7 +129,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     icon: 'orgTree',
     permission: 'people.read',
     over: 'unit',
-    summary: 'The tree of divisions and teams, who is in each and who manages it.',
+    summary: 'See how teams fit inside other teams, who belongs to each team and who manages it.',
   },
   {
     key: 'analytics',

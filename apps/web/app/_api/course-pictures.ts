@@ -1,5 +1,5 @@
 import 'server-only';
-import { BrandPicture, type PictureBody } from '@open-lms/contracts';
+import { BrandPicture, type CoursePictureBody } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 import { Course } from './course-shape';
@@ -20,9 +20,14 @@ export const readMyCoursePicture = (
 ): Promise<ApiResult<BrandPicture>> =>
   callApi({ method: 'GET', path: `/me${pathOf(courseId)}`, shape: BrandPicture }, context);
 
-export const saveCoursePicture = (
+/** Refused (409, at `wasPublished`) when it was seen as a draft and is published by now. */
+export function saveCoursePicture(
   courseId: string,
-  body: PictureBody,
+  body: CoursePictureBody,
+  wasPublished?: boolean,
   session?: ApiSession,
-): Promise<AdminResult<Course>> =>
-  callAdminApi({ method: 'PUT', path: pathOf(courseId), body, shape: Course }, session);
+): Promise<AdminResult<Course>> {
+  const seen = wasPublished === undefined ? '' : `?wasPublished=${wasPublished}`;
+  const path = `${pathOf(courseId)}${seen}`;
+  return callAdminApi({ method: 'PUT', path, body, shape: Course }, session);
+}

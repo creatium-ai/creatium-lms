@@ -17,11 +17,12 @@ import { ClosedNotice } from './ClosedNotice';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
-import { useLessonFrame, type LessonFrameProps } from './look';
+import { useLessonFrame, useLessonParts, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
+import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
   course: MyCourse;
@@ -41,6 +42,7 @@ const facts = ({ course }: Playable): string =>
 /** Announced when it appears, without moving focus: the learner may still be watching. */
 function Completed({ course }: { course: Playable }): JSX.Element {
   const done = course.state === 'completed';
+  const day = completedOn(course);
   return (
     <Outcome>
       <div role="status">
@@ -48,9 +50,9 @@ function Completed({ course }: { course: Playable }): JSX.Element {
           <DoneBanner>
             <CheckCircleIcon size={20} />
             <b>Course completed</b>
-            {course.completedAt === null ? null : (
+            {day === null ? null : (
               <span>
-                on <LocalDate iso={course.completedAt} />
+                on <LocalDate iso={day} />
               </span>
             )}
           </DoneBanner>
@@ -84,12 +86,13 @@ interface PageProps {
 
 /** The player with its title and what it came to, and how far it is beside them. */
 function Page({ course, due, objectives, children }: PageProps): JSX.Element {
+  const parts = useLessonParts();
   return (
     <Split>
-      <Column>
-        <BackLink />
+      <Column className={parts.column}>
+        <BackLink lesson={course.course} />
         {children}
-        <TitleRow>
+        <TitleRow className={parts.titleRow}>
           <Title>
             <h1>{course.course.title}</h1>
             <p>

@@ -2,6 +2,9 @@
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { moduleName, placeName } from '../../../../_api/module-name';
+import { usePageLms } from '../../../../_lms/use-page-lms';
+import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
@@ -25,9 +28,11 @@ const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${co
 type Look = 'cards' | 'rows';
 
 function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
+  const lms = usePageLms();
   return item.href ? (
     <S.ItemLink
-      href={item.href}
+      // An uploaded file is on this site, so its address names the LMS.
+      href={item.href.startsWith('/') ? forLms(item.href, lms) : item.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${item.name}${COPY.newTab}`}
@@ -81,19 +86,21 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
   const rows = look === 'rows';
   const Toggle = rows ? R.Toggle : S.ModuleToggle;
   const line = rows ? moduleLine(module) : null;
+  const name = moduleName(module.title, place);
+  const isPlace = name === placeName(place);
   return (
     <S.ModuleName>
       <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
         {rows ? (
           <>
             <R.Number aria-hidden>{place}</R.Number>
-            <VisuallyHidden>{`Module ${place}. `}</VisuallyHidden>
+            {isPlace ? null : <VisuallyHidden>{`${placeName(place)}. `}</VisuallyHidden>}
           </>
         ) : (
-          <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
+          <S.ModulePlace>{placeName(place)}</S.ModulePlace>
         )}
         <span>
-          {module.title}
+          {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
         <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>

@@ -3,6 +3,7 @@
 import { Button } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { refreshAfterChange } from '../../../../_update/old-page';
 import * as S from '../../people/_import/styles';
 import * as C from '../_copy/spreadsheet';
 import { COURSES_PATH } from '../_list/list-state';
@@ -17,7 +18,7 @@ export function Done(props: { courses: number; onAnother: () => void }): JSX.Ele
   useEffect(() => {
     title.current?.focus();
     // The list kept for Back was made before these courses were.
-    router.refresh();
+    refreshAfterChange(router);
   }, [router]);
   return (
     <S.Panel>

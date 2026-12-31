@@ -50,7 +50,7 @@ function Fields({
         maxLength={MAX_TITLE_LENGTH}
         value={row.title}
         onChange={(event) => edit(index, { title: event.target.value })}
-        error={row.issue ? 'Link ' + (row.line ?? index + 1) + ': ' + row.issue : undefined}
+        error={row.issue ? 'Link ' + (index + 1) + ': ' + row.issue : undefined}
       />
     </S.Entry>
   );
@@ -68,7 +68,7 @@ function pasteError({ overflow, rows }: DirectState): string | undefined {
     return 'Paste up to ' + MAX_MODULE_ITEMS + ' links at once.';
   }
   const [row] = rows;
-  return rows.length === 1 && row?.issue ? 'Link ' + (row.line ?? 1) + ': ' + row.issue : undefined;
+  return rows.length === 1 && row?.issue ? 'Link 1: ' + row.issue : undefined;
 }
 
 function Paste({ state }: { state: DirectState }): JSX.Element {

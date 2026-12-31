@@ -40,7 +40,9 @@ const lineWith = (displayName: string): ImportRow => ({
 /** Every way the web app writes a name into a file. */
 const FILES: Record<string, (name: string) => string> = {
   'the numbers of Analytics': (name) => toCsv([['Counted', name, 3, null]]),
-  'the lines an import left out': (name) => csvText(leftOutRows([lineWith(name)])),
+  'the lines an import left out': (name) => csvText(leftOutRows({ rows: [lineWith(name)] })),
+  'the own fields of a line left out': (cell) =>
+    csvText(leftOutRows({ rows: [{ ...lineWith(''), ownFields: [cell] }], ownColumns: [cell] })),
   'a list of names': (name) => csvText([['name'], [name]]),
 };
 
@@ -73,6 +75,6 @@ describe.each(Object.entries(FILES))('%s', (_, fileWith) => {
 
 describe('the page of an import', () => {
   it.each(Object.entries(FORMULAS))('says that a line has marks, with a formula %s', (_, name) => {
-    expect(hasMarks([lineWith(name)])).toBe(true);
+    expect(hasMarks({ rows: [lineWith(name)] })).toBe(true);
   });
 });

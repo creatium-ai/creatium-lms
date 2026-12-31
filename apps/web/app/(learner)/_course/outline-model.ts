@@ -1,6 +1,6 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
-import { UNTITLED } from '../../admin/(shell)/courses/_modules/draft';
+import { moduleName } from '../../_api/module-name';
 import { movedOn } from './moved-on';
 import type { Playable } from './use-course';
 
@@ -17,16 +17,20 @@ export interface Place {
 export const itemsOf = ({ modules }: MyOutline): MyItem[] =>
   modules.flatMap((module) => module.items);
 
-/** The editor saves a blank name as "Untitled". Number only the modules a learner sees. */
+/** One without a name is called by its place among the modules a learner sees. */
 export const visibleModules = (modules: MyModule[]): MyModule[] =>
   modules
     .filter(({ items }) => items.length > 0)
     .map((module, index) =>
-      module.title === UNTITLED ? { ...module, title: `Module ${index + 1}` } : module,
+      module.title === null ? module : { ...module, title: moduleName(module.title, index + 1) },
     );
 
 /** A course of one item is drawn as a course that was never divided: without a list of one line. */
 export const isSingle = (outline: MyOutline): boolean => itemsOf(outline).length === 1;
+
+/** The course can be finished even while its only lesson is still open. */
+export const isMarkedSingle = (outline: MyOutline): boolean =>
+  outline.state === 'completed' && outline.completedByHand === true && isSingle(outline);
 
 /** Null once the item is not in the course any more. */
 export function placeOf(outline: MyOutline, itemId: string): Place | null {
@@ -84,12 +88,18 @@ export function opensAfterIn(
   return waiting;
 }
 
-// Only those that waited for the finished one move: to another still to do before them, or to
-// none. A course that is not in order has none of them.
+// The client cannot see package statuses or tell when the course order must give way.
+export function needsOrderCheck(outline: MyOutline) {
+  return itemsOf(outline).some((item) => item.hasPrerequisites || item.opensAfter?.condition);
+}
+
 function unlockedBy(outline: MyOutline, finishedId: string): MyOutline {
+  if (needsOrderCheck(outline)) {
+    return outline;
+  }
   const waiting = opensAfterIn(itemsOf(outline));
   return mapItems(outline, (item) => {
-    if (item.opensAfter?.id !== finishedId) {
+    if (item.opensAfter?.alternatives || item.opensAfter?.id !== finishedId) {
       return item;
     }
     const { opensAfter: _gone, ...open } = item;

@@ -75,10 +75,11 @@ async function launched(
       servers.lti();
     }
     await scorm.open(tx, started);
-    await cmi5.open(tx, started);
+    const opened = await cmi5.open(tx, started);
     if (isScoredLink(started, servers.scoring)) {
       await keepSignedLaunch(tx, started);
     }
+    return opened;
   });
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();

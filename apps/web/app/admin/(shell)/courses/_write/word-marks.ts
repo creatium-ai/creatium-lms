@@ -1,4 +1,4 @@
-import { PageColor, WORD_SIZES, type WordSize } from '@open-lms/contracts';
+import { PageColor, WORD_FONTS, WORD_SIZES, type WordSize } from '@open-lms/contracts';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import { colored } from '../../../../_page/word-colors';
 
@@ -30,7 +30,8 @@ export function attributesOf(kind: Colored | 'cell', value: unknown): Record<str
 
 /**
  * The color says its name in an attribute of its own, and only that is read again: a color that is
- * pasted from another program is left out, so a page keeps to the look of the company.
+ * pasted from another program is left out, so a page keeps to the look of the company. What was
+ * highlighted there gets a color of the page before it comes here (see `paste-colors.ts`).
  */
 const colorMark = (name: Colored, tag: 'span' | 'mark') =>
   Mark.create({
@@ -45,6 +46,21 @@ const colorMark = (name: Colored, tag: 'span' | 'mark') =>
     parseHTML: () => [{ tag: `${tag}[data-${name}][data-page-color]` }],
     renderHTML: ({ HTMLAttributes }) => [tag, mergeAttributes(HTMLAttributes), 0],
   });
+
+export const fontOf = (value: unknown) => WORD_FONTS.find((font) => font === value);
+
+const FontMark = Mark.create({
+  name: 'font',
+  addAttributes: () => ({
+    name: {
+      default: null,
+      parseHTML: (element: HTMLElement) => fontOf(element.dataset['wordFont']),
+      renderHTML: ({ name }: Record<string, unknown>) => ({ 'data-word-font': fontOf(name) }),
+    },
+  }),
+  parseHTML: () => WORD_FONTS.map((font) => ({ tag: `span[data-word-font="${font}"]` })),
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+});
 
 const SizeMark = Mark.create({
   name: 'size',
@@ -76,6 +92,7 @@ export const WORD_MARKS = [
   colorMark('color', 'span'),
   colorMark('highlight', 'mark'),
   SizeMark,
+  FontMark,
   offLine('subscript', 'superscript', 'sub', 'sub', 'Mod-,'),
   offLine('superscript', 'subscript', 'sup', 'super', 'Mod-.'),
 ];

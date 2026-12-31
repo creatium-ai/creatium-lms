@@ -1,0 +1,84 @@
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { CourseProgress, MyCourse } from '@open-lms/contracts';
+import { type Actor } from '../../__tests__/world.js';
+import { launchedLearner, openToolWorld, type ToolWorld } from './launched-learner.js';
+
+let w: ToolWorld;
+let manager: Actor;
+
+beforeAll(async () => {
+  w = await openToolWorld();
+  manager = await w.actor(['manager']);
+});
+afterAll(() => w.close());
+
+async function gradebook() {
+  const { learner, courseId, clientId, lineItem, subject } = await launchedLearner(w);
+  const granted = await w.tool.askToken(await w.tool.assertion(clientId));
+  expect(granted.status).toBe(200);
+  const token = (granted.body as { access_token: string }).access_token;
+  const start = Date.now() - 60_000;
+  const send = (second: number, changes: object) =>
+    w.tool.postScore(token, lineItem, {
+      userId: subject,
+      timestamp: new Date(start + second * 1000).toISOString(),
+      activityProgress: 'Completed',
+      gradingProgress: 'FullyGraded',
+      ...changes,
+    });
+  const report = async () => {
+    const res = await manager.call('get', `/progress/courses/${courseId}/learners`);
+    return CourseProgress.parse(res.body).items[0].scores;
+  };
+  const course = async () => {
+    const res = await learner.call('get', `/me/courses/${courseId}`);
+    return MyCourse.parse(res.body);
+  };
+  return { send, report, course };
+}
+
+const points = { scoreGiven: 7, scoreMaximum: 10 };
+
+it('shows a correction to zero as a final grade', async () => {
+  const { send, report } = await gradebook();
+  expect((await send(1, points)).status).toBe(204);
+  expect((await send(2, { ...points, scoreGiven: 0 })).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 0, scaled: 0, final: true }]);
+});
+
+it('keeps a withdrawn grade hidden until a newer correction without moving completion', async () => {
+  const { send, report, course } = await gradebook();
+  expect((await send(1, points)).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 7, final: true }]);
+  const { completedAt } = await course();
+  expect(completedAt).not.toBeNull();
+  expect((await send(3, { gradingProgress: 'PendingManual' })).status).toBe(204);
+  expect(await report()).toEqual([]);
+  expect((await course()).completedAt).toBe(completedAt);
+
+  for (const second of [2, 3]) {
+    expect((await send(second, points)).status).toBe(204);
+    expect(await report()).toEqual([]);
+  }
+
+  expect((await send(4, { ...points, scoreGiven: 9 })).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 9, scaled: 0.9, final: true }]);
+  expect((await course()).completedAt).toBe(completedAt);
+});
+
+it('shows a final grade for a submission while the learner can still resubmit', async () => {
+  const { send, report, course } = await gradebook();
+  expect((await send(1, { ...points, activityProgress: 'Submitted' })).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 7, scaled: 0.7, final: true }]);
+  expect((await course()).state).toBe('in_progress');
+});
+
+it('tells the tool which field is missing and accepts the corrected grade at the same time', async () => {
+  const { send, report, course } = await gradebook();
+  const refused = await send(1, { scoreGiven: 7 });
+  expect(refused.status).toBe(400);
+  expect(refused.body).toMatchObject({ error: expect.stringContaining('scoreMaximum') });
+  expect((await course()).completedAt).toBeNull();
+  expect((await send(1, points)).status).toBe(204);
+  expect(await report()).toMatchObject([{ raw: 7, scaled: 0.7, final: true }]);
+});

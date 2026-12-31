@@ -1,3 +1,5 @@
+export * from './v12/prerequisites.js';
+export * from './v12/evaluate.js';
 export { DEFAULT_MAX_LENGTH as DEFAULT_MAX_MANIFEST_LENGTH } from './shared/package.js';
 export { launchableItems, readScorm12Manifest } from './v12/manifest/read.js';
 export type {

@@ -72,9 +72,12 @@ describe('an auditor', () => {
       '/org-units',
       '/org-units/:id',
       '/org-units/:id/members',
+      // Only the fields an admin opened.
+      '/own-fields',
       '/people',
       '/people/:id',
       '/people/:id/groups',
+      '/people/:id/job-title',
       '/progress/courses',
       '/progress/courses/:courseId/learners',
       '/progress/courses/:courseId/learners/:userId/lessons',

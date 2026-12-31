@@ -26,7 +26,7 @@ export const Courses = (props: CoursesProps): JSX.Element => (
   <CourseScreen
     {...props}
     title="Courses"
-    className={screen.screen}
+    className={`${screen.screen} ${screen.courses}`}
     parts={PARTS}
     Empty={Welcome}
   />

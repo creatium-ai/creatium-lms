@@ -3,6 +3,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { aChild, aHolder, aUnit } from '../../../../../../test/org-units';
+import { MAYBE_YOURS } from '../../../../../_ui/lost-answer';
 import { changeUnitAction } from '../../_actions/actions';
 import type { UnitChangeResult } from '../../_actions/change';
 import { names, row, show } from '../../../../../../test/org-screen';
@@ -329,6 +330,63 @@ describe('deleting a unit', () => {
 });
 
 describe('adding a unit', () => {
+  it('shows a saved team after retrying a try without an answer', async () => {
+    vi.mocked(changeUnitAction).mockRejectedValueOnce(new Error('lost'));
+    const { user, api } = show([...UNITS]);
+    await user.click(button('Add team'));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'Quay');
+    await user.click(button('Add'));
+    await screen.findByText(/may or may not have been saved/);
+    api.units.splice(1, 0, aUnit({ name: 'Quay' }));
+    refuse('name_taken');
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain(MAYBE_YOURS);
+    await user.type(field, 's');
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+    await user.click(button('Cancel'));
+    await waitFor(() => expect(names()).toEqual(['North', 'Quay', 'South']));
+  });
+
+  it('retries a failed reread of the parent and keeps the new team reachable on its next page', async () => {
+    const parent = { ...SOUTH, childCount: 25 };
+    const children = Array.from({ length: 25 }, (_, index) =>
+      aChild(parent, { name: `Team ${index + 1}` }),
+    );
+    const { user, api } = show([NORTH, parent, HARBOUR, MILL, DOCK, ...children]);
+    row('North').focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(row('Harbour')).toBeTruthy());
+    await user.click(row('South'));
+    await choose(user, 'Add a team inside');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
+    vi.mocked(changeUnitAction).mockRejectedValueOnce(new Error('lost'));
+    await user.click(button('Add'));
+    await screen.findByText(/may or may not have been saved/);
+
+    api.units.push(aChild(parent, { name: 'West' }));
+    api.down = true;
+    refuse('name_taken');
+    await user.click(button('Add'));
+    await screen.findByText(MAYBE_YOURS);
+    await user.click(button('Cancel'));
+    const retry = row('These teams could not be loaded');
+    api.down = false;
+    await user.click(retry);
+    await waitFor(() => expect(row('Show more teams')).toBeTruthy());
+    await user.click(row('Show more teams'));
+
+    await waitFor(() => expect(row('West').getAttribute('aria-setsize')).toBe('26'));
+    expect(row('North').getAttribute('aria-expanded')).toBe('true');
+    expect(row('South').getAttribute('aria-selected')).toBe('true');
+    expect(row('Harbour')).toBeTruthy();
+    const cursors = api.asked
+      .filter((query) => query.get('view') === 'units' && query.get('parent') === parent.id)
+      .map((query) => query.get('cursor'));
+    expect(cursors).toEqual([null, null, '25']);
+  });
+
   it('adds it under the chosen unit and opens its card', async () => {
     const added = aChild(SOUTH, { name: 'Quay' });
     answer({ kind: 'done', unit: added });
@@ -375,42 +433,42 @@ describe('adding a unit', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
   });
 
-  it('adds a division for whoever opens the kinds and chooses it', async () => {
-    answer({ kind: 'refused', refusal: { reason: 'name_taken' } });
+  it('adds a team at the top with just its name and keeps it fixed while saving', async () => {
+    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
     const { user } = show(UNITS);
     await user.click(button('Add team'));
-    expect(screen.queryByRole('radio')).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
-    await user.click(screen.getByRole('button', { name: /^Kind/ }));
-    await user.click(screen.getByRole('radio', { name: 'Division' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const words = dialog.getAllByRole('button').map((one) => one.textContent);
+    expect(words.filter(Boolean)).toEqual(['Cancel', 'Add']);
+    expect(dialog.queryByRole('radio')).toBeNull();
+    expect(dialog.queryByRole('button', { name: /^Kind/ })).toBeNull();
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'West');
     await user.click(button('Add'));
+    expect(field).toHaveProperty('readOnly', true);
+    expect(changeUnitAction).toHaveBeenCalledTimes(1);
     expect(changeUnitAction).toHaveBeenCalledWith({
       kind: 'create',
       name: 'West',
-      unitKind: 'division',
+      unitKind: 'team',
       parentId: null,
     });
   });
 
-  it('closes the choice of kind while the team is being saved, as it was sent', async () => {
-    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
-    const { user } = show(UNITS);
-    await user.click(button('Add team'));
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
-    await user.click(screen.getByRole('button', { name: /^Kind/ }));
-    await user.click(button('Add'));
-    const division = screen.getByRole('radio', { name: 'Division' });
-    await user.click(division);
-    expect(isOff(division)).toBe(true);
-    expect(division.getAttribute('aria-checked')).toBe('false');
-  });
-
   it('offers no kinds under a team, which can hold only teams', async () => {
+    refuse('name_taken');
     const team = aUnit({ name: 'Quay team', kind: 'team' });
     const { user } = show([team], { unit: team });
     await choose(user, 'Add a team inside');
-    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Kind/ })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Dock');
+    await user.click(button('Add'));
+    expect(changeUnitAction).toHaveBeenCalledWith({
+      kind: 'create',
+      name: 'Dock',
+      unitKind: 'team',
+      parentId: team.id,
+    });
   });
 });
 

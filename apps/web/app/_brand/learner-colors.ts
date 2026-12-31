@@ -8,11 +8,26 @@ import { ALMOST_WHITE, COMPANY_VEIL, drawnLook, hasCompanyLook, paletteOf } from
 const SHAPE_ON_TEAL = 3;
 /** A progress bar is seen on paper from here on. The design's own gold has as much. */
 const SHAPE_ON_PAPER = 1.55;
+/** Below this a color is a gray. Made light enough for the main color, it would look switched off. */
+const GRAY = 0.3;
 /** How light a tint of the main color is on the main color itself. */
 const PALE = 0.87;
 
 /** What is under the pointer: paler than a tint, and still seen on an almost white card. */
 const UNDER_POINTER = 0.945;
+
+/** On a card in the main color, on a phone: a white button in place of a gray, and a white ring. */
+function goOn(goldOnTeal: string): Record<string, string> {
+  const { s, l } = toHsl(goldOnTeal);
+  if (s >= GRAY) {
+    return {};
+  }
+  const ring = { '--done-on-teal': '#FFFFFF' };
+  // A black button still looks like a button; a gray one looks switched off.
+  return l > 0.4
+    ? { ...ring, '--go-on-teal': '#FFFFFF', '--on-go-on-teal': wordsOn('#FFFFFF') }
+    : ring;
+}
 
 /** Large cards, and the glass of the smaller ones. Buttons, progress and circles have the tint. */
 function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> {
@@ -62,6 +77,7 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--gold-on-teal': goldOnTeal,
     '--on-gold-on-teal': wordsOn(goldOnTeal),
     '--ring-on-teal': goldOnTeal,
+    ...goOn(goldOnTeal),
     '--number': readable(accent, cream),
     '--paper': page,
     '--cream': cream,

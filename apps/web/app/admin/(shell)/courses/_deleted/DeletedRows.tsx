@@ -19,11 +19,11 @@ function Times({ deletedAt, deletedBy, keptUntil }: RestorableCourse): JSX.Eleme
   return (
     <S.Facts>
       <S.Fact>
-        {C.deletedOn} <LocalDate iso={deletedAt} brief />
+        {C.deletedOn} <LocalDate iso={deletedAt} short dayFirst />
         {deletedBy ? ` by ${deletedBy}` : null}
       </S.Fact>{' '}
       <S.Fact>
-        {C.keptUntil} <LocalDate iso={keptUntil} brief />
+        {C.keptUntil} <LocalDate iso={keptUntil} short dayFirst />
       </S.Fact>
     </S.Facts>
   );

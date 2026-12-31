@@ -23,13 +23,14 @@ function DisconnectButton({ onClick }: { onClick: () => void }): JSX.Element {
 }
 
 /** Shows that Google opens this account, and ends that. Only there while it does. */
-export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | null {
+export function GoogleSignIn({ since }: { since?: string }): JSX.Element | null {
   const { myLms: styles, connectors, settings, ui } = useLook();
-  const link = useGoogleLink();
+  const link = useGoogleLink(since);
   // Keep the confirmation and keyboard focus after the settings data refreshes.
-  if (!linked && link.connected) {
+  if (!since && link.connected) {
     return null;
   }
+  const words = link.connected ? C.connected : C.notConnected;
   return (
     <section className={styles.panel} aria-label={TITLE}>
       <div className={styles.head}>
@@ -43,14 +44,14 @@ export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | nul
           <span className={ui.text}>
             <b>{C.name}</b>
             <span ref={link.status} role="status" tabIndex={-1}>
-              {link.connected ? C.connected : C.notConnected}
+              {link.unanswered ? null : words}
             </span>
           </span>
           {link.connected ? <DisconnectButton onClick={link.ask} /> : null}
         </li>
       </ul>
       <p role="alert" className={settings.note}>
-        {link.failed ? C.failed : null}
+        {link.message}
       </p>
       <DisconnectGoogle link={link} />
     </section>

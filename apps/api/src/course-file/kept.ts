@@ -3,8 +3,6 @@ import { type ApiError } from '../errors.js';
 import { jsonBytes } from '../http/json-bytes.js';
 import { MAX_KEPT_BYTES } from './limits.js';
 
-type StoredPackage = ScormPackageRow | Cmi5PackageRow;
-
 /** What the LMS itself says of a package. Every other column comes from its manifest. */
 const OURS = [
   'id',
@@ -12,18 +10,27 @@ const OURS = [
   'organisationId',
   'courseId',
   'itemId',
+  'libraryItemId',
+  'libraryKind',
   'version',
   'fileCount',
   'totalBytes',
   'storagePrefix',
   'uploadedBy',
+  'mayRecord',
   'createdAt',
-] as const satisfies readonly (keyof StoredPackage | 'kind')[];
+] as const satisfies readonly (keyof ScormPackageRow | keyof Cmi5PackageRow | 'kind')[];
 const isOurs = (name: string): boolean => (OURS as readonly string[]).includes(name);
 
 /** What one lesson keeps of the manifest of its package, as JSON: on the way in and out the same. */
 export const keptBytes = (row: object): number =>
-  jsonBytes(Object.fromEntries(Object.entries(row).filter(([name]) => !isOurs(name))));
+  jsonBytes(
+    Object.fromEntries(
+      Object.entries(row).filter(
+        ([name, value]) => !isOurs(name) && (name !== 'lessonOrder' || value !== null),
+      ),
+    ),
+  );
 
 /** The room for what the lessons of all packages keep. Each lesson is stored with all of its own. */
 export class Room {

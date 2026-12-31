@@ -1,5 +1,7 @@
 import type { ImportCheckResponse, ImportRow } from '@open-lms/contracts';
+import { makerTokens } from '@open-lms/maker-ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import * as C from '../../_copy/import';
@@ -120,6 +122,25 @@ describe('choosing a file', () => {
     expect(await screen.findByText(words)).toBeTruthy();
   });
 
+  it('says on which line a quote is never closed', async () => {
+    const refused = { ...refusal('validation_failed', ['file.quotes']), line: 1204 };
+    vi.mocked(sendCheck).mockResolvedValue(refused);
+    choose(show());
+    expect(
+      await screen.findByText(/A quote that opens on line 1,204 is never closed/),
+    ).toBeTruthy();
+  });
+
+  it('says which column could fill two fields, and what to do', async () => {
+    const refused = { ...refusal('validation_failed', ['file.columns']), column: 5 };
+    vi.mocked(sendCheck).mockResolvedValue(refused);
+    choose(show());
+    expect(
+      await screen.findByText(/^Column 5 could fill more than one .* Rename one of those fields/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/has to be email/)).toBeNull();
+  });
+
   it('checks the same file again after a lost connection, without choosing it', async () => {
     vi.mocked(sendCheck).mockResolvedValueOnce(refusal('unreachable'));
     choose(show());
@@ -162,7 +183,7 @@ describe('what the check found', () => {
     expect(screen.queryByText(C.MARKED)).toBeNull();
   });
 
-  it('says what to take out of the download when a cell in it could run as a formula', async () => {
+  it('says what the marks in the download are when a cell in it could run as a formula', async () => {
     await checked(aCheck({ rows: [{ ...BAD, email: '@anna' }, row(2)] }));
     expect(screen.getByText(C.MARKED)).toBeTruthy();
   });
@@ -190,6 +211,33 @@ describe('what the check found', () => {
     await checked(aCheck({ rows: [row(2, { team: 'Support' }), HERE] }));
     expect(list(C.NEW_TITLE).getByText('Learner · Support')).toBeTruthy();
     expect(list(C.EXISTING_TITLE).queryByText(/Learner/)).toBeNull();
+  });
+
+  it('shows keyboard focus on the first refused line in each new batch', async () => {
+    const user = userEvent.setup();
+    const rows = Array.from({ length: 120 }, (_, at) => ({ ...BAD, line: at + 2 }));
+    await checked(aCheck({ rows }));
+    // The page moves the focus to its title first. A key pressed before that would land there.
+    const title = await heading('team.csv');
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    const refused = screen.getByRole('list', { name: C.REFUSED_TITLE });
+    const { borderWidth, border, ring } = makerTokens;
+
+    function expectFocus(index: number) {
+      const line = refused.children.item(index);
+      expect(document.activeElement).toBe(line);
+      const style = getComputedStyle(line!);
+      expect(style.outline).toBe(`${borderWidth.focused}px solid ${border.focused}`);
+      expect(style.boxShadow).toBe(ring.focused);
+    }
+
+    button('Show 100 more').focus();
+    await user.keyboard('{Enter}');
+    expectFocus(10);
+    await user.tab();
+    expect(document.activeElement).toBe(button('Show 10 more'));
+    await user.keyboard('{Enter}');
+    expectFocus(110);
   });
 
   it('shows ten lines, then more with focus on the first of them, and counts the rest', async () => {
