@@ -33,7 +33,7 @@ it('gives the name, line, pictures and colors of the sign-in page of a company',
   );
   const answer = await look();
   expect(answer.headers.get('access-control-allow-origin')).toBe('*');
-  expect(answer.headers.get('cache-control')).toBe('no-store');
+  expect(answer.headers.get('cache-control')).toBe('private, max-age=300');
   const { colors, ...rest } = await answer.json();
   expect(rest).toEqual({
     name: 'North School',

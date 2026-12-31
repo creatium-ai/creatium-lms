@@ -62,6 +62,8 @@ afterEach(() => {
 it('shows the company on the first page and on every step after it', async () => {
   for (const address of [`${FIRST}?lms_company=north-1`, NEXT, NEXT]) {
     expect(await open(address)).toBe(true);
+    // The later steps have it from the first.
+    expect(send).toHaveBeenCalledTimes(1);
     expect(String(send.mock.lastCall?.[0])).toBe(`${WEB}/learner-api/companies/north-1/look`);
     const logo = find('#kc-header-wrapper b > img');
     expect(logo?.getAttribute('src')).toBe(WEB + LOOK.logo);
@@ -74,6 +76,21 @@ it('shows the company on the first page and on every step after it', async () =>
     expect(root.style.getPropertyValue('--lms-teal')).toBe('#C8102E');
     expect(root.style.getPropertyValue('--lms-photo')).toBe(`url("${WEB}${LOOK.photo}")`);
   }
+});
+
+it('has the colors before the rest of the page on a later step', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  root.removeAttribute('style');
+  window.history.replaceState(null, '', NEXT);
+  new Function(SCRIPT)();
+  expect(root.style.getPropertyValue('--lms-teal')).toBe('#C8102E');
+});
+
+it('asks again for a new sign-in in the same tab', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  send.mockResolvedValue(Response.json({ ...LOOK, name: 'North College' }));
+  await open(`${FIRST}?lms_company=north-1`);
+  expect(find('#kc-header-wrapper b > span')?.textContent).toBe('North College');
 });
 
 it('writes the name alone for a company without a logo, colors or photo', async () => {
