@@ -27,7 +27,13 @@ it('leaves a place for others when one company sends two files at once', async (
     };
     const actor = { organisationId, id: null, requestId: null };
     const stores = { packages: w.media, videos: w.media };
-    const context = { db: w.db, stores, actor, log: () => {}, here: { maxVideoBytes: 1 } };
+    const context = {
+      db: w.db,
+      stores,
+      actor,
+      log: () => {},
+      here: { maxVideoBytes: 1, maxLessonFileBytes: 1 },
+    };
     return importCourse(context, { length: 1, open });
   };
   const running = [send(w.org), send(w.org)];

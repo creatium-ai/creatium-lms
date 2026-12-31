@@ -157,7 +157,16 @@ describe('a SCORM course in its frame', () => {
     expect(frame()?.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     // Courses that save only as they unload lose that work without it.
     expect(frame()?.getAttribute('allow')).toContain('unload *');
+    expect(frame()?.getAttribute('allow')).not.toContain('microphone');
     expect(document.activeElement).toBe(frame());
+  });
+
+  it('may use the microphone when Creatium made it, and still not the camera', async () => {
+    launches(scormAnswer(true));
+    show();
+    await start();
+    expect(frame()?.getAttribute('allow')).toContain('microphone');
+    expect(frame()?.getAttribute('allow')).not.toContain('camera');
   });
 
   it('shows the server’s progress once the content saved, and the completion when it finished', async () => {

@@ -94,6 +94,7 @@ test.describe('changing pages', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('new-learner');
     await change(request, token, { action: 'no-connectors' });
+    await change(request, token, { action: 'no-coach-memory' });
     await change(request, token, SLOW);
     await learner.open('/learner');
     await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
@@ -112,6 +113,25 @@ test.describe('changing pages', () => {
       expect(second).toBeGreaterThan(SHAPES_OF_A_CARD);
       expect(second).toBeLessThan(first);
     });
+  });
+
+  test('Settings keeps its full shapes when coaches remember', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    const token = await signInAs('new-learner');
+    await change(request, token, { action: 'no-connectors' });
+    await change(request, token, SLOW);
+    await learner.open('/learner');
+    await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
+    const first = await shapesOnTheWayTo(page, 'Settings');
+    await expect(
+      page.getByRole('heading', { name: 'What coaches and roleplays remember' }),
+    ).toBeVisible();
+    await shapesOnTheWayTo(page, 'Home');
+    expect(await shapesOnTheWayTo(page, 'Settings')).toBe(first);
   });
 
   test('a page with courses loads in its full shape', async ({ page, request, signInAs }) => {

@@ -1,8 +1,10 @@
 import {
   IMPORT_LIMITS,
+  OWN_VALUE_LIMITS,
   type ImportCheckResponse,
   type ImportReason,
   type ImportResponse,
+  type ImportRow,
 } from '@open-lms/contracts';
 
 export const IMPORT_CSV = 'Import CSV';
@@ -25,7 +27,7 @@ export const TOO_BIG = 'This file is over 5 MB. Split it into smaller files.';
 
 export const COLUMNS_TITLE = 'What the file needs';
 export const COLUMNS_ABOUT =
-  'The first line names the columns, in any order. Only email has to be there.';
+  'The first line names the columns, in any order. Only email has to be there. A column with the name of one of your own fields fills that field.';
 export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'One person on each line.' },
   { name: 'name', about: 'As it should show in the LMS.' },
@@ -71,7 +73,7 @@ export const REFUSED_FOR_LIMIT =
   'For people over the limit, try those lines again when there is room. Fix any other errors in the file first.';
 /** Only a file with such a cell needs this said. */
 export const MARKED =
-  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. Take the ' out before you import that line again.";
+  "In the download, a ' stands before a =, +, - or @ that a spreadsheet could run as a formula. You can leave it there: it is taken off when you use the file again.";
 export const NEW_TITLE = 'People to add';
 export const EXISTING_TITLE = 'Already here';
 export const EXISTING_ABOUT = 'Nothing about them is changed.';
@@ -81,6 +83,8 @@ export const getLeftOut = (count: number): string =>
 export const lineLabel = (line: number): string => `Line ${number(line)}`;
 export const showMore = (count: number): string => `Show ${number(count)} more`;
 export const notShown = (count: number): string => `${number(count)} more in the file, not shown.`;
+/** For a list none of whose lines came. */
+export const noneShown = (count: number): string => `${lines(count)}, not shown here.`;
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {
@@ -100,7 +104,17 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
   several_teams: 'This person is in several teams. Change that on the Teams page.',
   above_you: 'This person may do more than you, so you cannot change them.',
   admin_role: 'A file cannot make someone who is here an admin. Do that on their page.',
+  own_invalid: 'This field cannot hold what the file has.',
+  own_not_number: `This number cannot be used. Write it with digits and a point, such as 1234.5. It can have ${OWN_VALUE_LIMITS.digits.before} digits before the point and ${OWN_VALUE_LIMITS.digits.after} after it.`,
+  own_not_day: 'This is not a day, or not one we can read. Write it as 2026-12-28.',
+  own_unclear_date: 'This day can be read in two ways. Write it as 2026-12-28.',
+  own_unknown_choice: 'The list has no such choice.',
+  own_taken: 'Somebody else has this already, and no two people can have the same.',
+  own_twice: 'Another line has the same, and no two people can have it.',
 };
+/** Why a line cannot be used, with the own field it is about in front. */
+export const reasonText = ({ reason, reasonField }: ImportRow): string =>
+  [reasonField, reason && REASONS[reason]].filter(Boolean).join(': ');
 
 export const CHOOSE_ANOTHER = 'Choose another file';
 function mainLabel({ new: added, changed }: ImportCheckResponse['counts']): string {

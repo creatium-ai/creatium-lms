@@ -19,7 +19,11 @@ const Other = z
   .object({ kind: z.string().refine((kind) => !isKnown(kind)) })
   .transform((): { kind: 'other' } => ({ kind: 'other' }));
 
-export const LibraryItem = ApiLibraryItem.extend({ content: z.union([LibraryContent, Other]) });
+const Scorm = z.object({ kind: z.literal('scorm') });
+const Cmi5 = z.object({ kind: z.literal('cmi5') });
+export const LibraryItem = ApiLibraryItem.extend({
+  content: z.union([LibraryContent, Scorm, Cmi5, Other]),
+});
 export type LibraryItem = z.infer<typeof LibraryItem>;
 
 export const LibraryPage = LibraryList.extend({ items: z.array(LibraryItem) });

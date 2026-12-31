@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Checkbox, SectionCard } from '@open-lms/maker-ui';
+import { Button, Checkbox } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX } from 'react';
 import type { Installed } from '../../../../_brand/font-files';
+import { FieldRow } from '../_screen/FieldRow';
 import { ACCEPT } from './font-file';
 import { STYLES, usePreviewFonts, type Fonts, type Style } from './use-preview-fonts';
 import * as S from './styles';
@@ -132,22 +133,21 @@ function CustomFont({ back }: { back: () => void }): JSX.Element {
 export function FontPreview(): JSX.Element {
   const [custom, setCustom] = useState(false);
   return (
-    <SectionCard title="Font">
-      <S.Stack>
-        {custom ? (
-          <>
-            <S.Help>Preview only. Files stay on this device.</S.Help>
-            <CustomFont back={() => setCustom(false)} />
-          </>
-        ) : (
-          <S.Row>
-            <S.Family>Inter</S.Family>
-            <Button variant="secondary" aria-label="Change font" onClick={() => setCustom(true)}>
-              Change
-            </Button>
-          </S.Row>
-        )}
-      </S.Stack>
-    </SectionCard>
+    <>
+      <FieldRow
+        title="Font"
+        aria-label={custom ? 'Done editing font' : 'Change font'}
+        aria-expanded={custom}
+        onClick={() => setCustom(!custom)}
+      >
+        {custom ? 'Company font' : 'Inter'}
+      </FieldRow>
+      {custom && (
+        <S.Stack>
+          <S.Help>Preview only. Files stay on this device.</S.Help>
+          <CustomFont back={() => setCustom(false)} />
+        </S.Stack>
+      )}
+    </>
   );
 }

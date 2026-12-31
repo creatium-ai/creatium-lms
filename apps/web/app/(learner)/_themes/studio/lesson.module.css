@@ -152,6 +152,11 @@
   border: 1px solid rgb(255 255 255 / 20%);
 }
 
+/* Keep a dark edge beyond the light focus outline against either color of the lesson frame. */
+.window[data-talks] .leave:focus-visible {
+  box-shadow: 0 0 0 7px var(--night);
+}
+
 .under {
   display: grid;
   grid-row: 3;
@@ -172,6 +177,7 @@
   gap: 12px;
   align-items: center;
   justify-content: center;
+  justify-self: stretch;
 }
 
 .finish > div {
@@ -233,6 +239,37 @@
 
     grid-template-rows: 0 minmax(0, var(--tall)) 1fr;
     padding-top: 12px;
+  }
+
+  .player {
+    padding-bottom: 12px;
+  }
+
+  /* A box of words and buttons is as tall as what is in it, so that all of it shows. */
+  .player div:has([data-variant], a) {
+    aspect-ratio: auto;
+  }
+
+  .player:has([data-package]) {
+    padding-block: 12px;
+  }
+}
+
+/* The cross is beside the player here, and not above it. */
+@media (height < 500px) and (width >= 700px) {
+  .player {
+    padding-top: 12px;
+  }
+}
+
+/* A label that is too long for its button goes on in a second line. */
+@media (width < 360px) {
+  .player [data-variant]:not([data-package] *) {
+    height: auto;
+    min-height: 48px;
+    padding-block: 4px;
+    line-height: 1.25;
+    white-space: normal;
   }
 }
 

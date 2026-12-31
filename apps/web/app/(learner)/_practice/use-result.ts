@@ -3,8 +3,8 @@
 import type { ContextLaunchResponse, LaunchResultBody } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useCalls } from '../_course/calls';
 import type { LivePlayable } from '../_course/use-course';
-import { sendLaunchResult } from '../_client/learner-api';
 import { useRefusal, type Saving } from './refused-result';
 
 export interface PracticeResult {
@@ -46,8 +46,28 @@ function mergeReport(previous: LaunchResultBody, report: LaunchResultBody): Laun
   return { score: previous.score ?? report.score, skills };
 }
 
+const isSame = (one: LaunchResultBody, other: LaunchResultBody): boolean =>
+  one.score === other.score && one.skills === other.skills;
+
+/** Skills that come after a saved result are extra: losing them loses no completion or score. */
+function useReport({ launchId }: ContextLaunchResponse) {
+  const { sendLaunchResult } = useCalls();
+  const kept = useRef<LaunchResultBody | null>(null);
+  return useCallback(
+    async (body: LaunchResultBody) => {
+      const result = await sendLaunchResult(launchId, body);
+      if (result.ok) {
+        kept.current = body;
+      }
+      const isKept = kept.current !== null && kept.current.score === body.score;
+      return { result, isKept };
+    },
+    [sendLaunchResult, launchId],
+  );
+}
+
 /** Saves what one launch reports. Safe to repeat: the server keeps the first score it gets. */
-export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayable): PracticeResult {
+export function useResult(launch: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
   const known = useRef<LaunchResultBody>({});
@@ -55,9 +75,10 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
   const savingAfter = useRefusal();
   const { took, fail } = live;
   const leaveStale = useFreshAfterLeaving();
+  const report = useReport(launch);
   const save = useCallback(async () => {
     setSaving('saving');
-    const result = await sendLaunchResult(launchId, known.current);
+    const { result, isKept } = await report(known.current);
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
@@ -69,14 +90,13 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
     if (after === null) {
       return fail(result.failure);
     }
-    setSaving(after);
-  }, [launchId, took, fail, leaveStale, savingAfter]);
+    setSaving(isKept ? 'saved' : after);
+  }, [report, took, fail, leaveStale, savingAfter]);
   const send = useOneAtATime(save);
   const finish = useCallback(
-    (report: LaunchResultBody) => {
-      const previous = known.current;
-      const now = mergeReport(previous, report);
-      if (sent.current && now.score === previous.score && now.skills === previous.skills) {
+    (told: LaunchResultBody) => {
+      const now = mergeReport(known.current, told);
+      if (sent.current && isSame(now, known.current)) {
         return;
       }
       known.current = now;

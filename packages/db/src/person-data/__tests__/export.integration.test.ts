@@ -47,7 +47,8 @@ const records = () =>
   t.db
     .select()
     .from(schema.auditEvents)
-    .where(eq(schema.auditEvents.action, 'person.data_exported'));
+    .where(eq(schema.auditEvents.action, 'person.data_exported'))
+    .orderBy(schema.auditEvents.createdAt);
 
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {
@@ -79,6 +80,16 @@ describe("one person's data", () => {
       },
     ]);
     expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
+  });
+
+  it('has every field of the company with its value as text, also those hidden from managers', async () => {
+    const { data } = await readAs({ ...admin, id: seeded.person.id });
+    const own = data.own_fields.map(({ field, value }) => [field, value]);
+    const names = ['choice', 'date', 'number', 'text'].map((kind) =>
+      expect.stringMatching(new RegExp(`^Own ${kind} \\d+$`)),
+    );
+    const values = ['Rye bread', '2026-12-28', '12.5', '4711'];
+    expect(own.sort()).toEqual(names.map((name, at) => [name, values[at]]));
   });
 
   it('names nobody else, and has no secret', async () => {
@@ -271,4 +282,23 @@ it('includes a personal connection even after it is gone, and no company changes
   expect(data.log.find(({ action }) => action === 'connector.own_disconnected')?.details).toEqual(
     details,
   );
+});
+
+it('says that own fields were changed, without the ids of the fields', async () => {
+  const id = await seedPerson(t.db, org, { status: 'active' });
+  const lists = [[randomUUID()], [randomUUID(), randomUUID()]];
+  await t.db.transaction((tx) =>
+    recordAudit(
+      tx,
+      admin,
+      lists.map((ownFields) => ({
+        action: 'person.updated' as const,
+        targetId: id,
+        details: { changed: ['ownFields' as const], ownFields },
+      })),
+    ),
+  );
+  const { data } = await readAs({ ...admin, id });
+  const details = { changed: ['ownFields'] };
+  expect(data.log.map((record) => record.details)).toEqual([details, details]);
 });

@@ -18,6 +18,7 @@ for (const look of ['paper', 'atlas'] as const) {
     await pickTheme(request, await signInAs('it-admin'), look);
     const token = await signInAs('learner');
     await change(request, token, { action: 'no-connectors' });
+    await change(request, token, { action: 'no-coach-memory' });
     await page.goto('/settings');
     const main = page.getByRole('main');
     const card = page.getByRole('region', { name: 'Your profile' });

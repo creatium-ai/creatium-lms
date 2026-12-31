@@ -42,6 +42,8 @@ import {
   refused,
 } from './my-connector-parts.js';
 
+const tooLate = () => refused('This sign-in is no longer valid. Connect again');
+
 async function tokenOf({ provider: { name }, token }: Finished): Promise<string> {
   try {
     return await token();
@@ -98,16 +100,19 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const person = personOf(principal);
       const finished = await resumeSignIn(db(), connectors, person, body);
       if (!finished) {
-        throw refused('This sign-in is no longer valid. Connect again');
+        throw tooLate();
       }
       const { id, name } = finished.provider;
       const token = await tokenOf(finished);
       const sealed = connectors.box.seal(token, { ...person, provider: id });
       const actor = actorOf(principal, requestId);
-      const { readyMadeClientId, coachesMayUse, beganAt: at } = finished;
+      const { readyMadeClientId, ownClientId, coachesMayUse, beganAt: at } = finished;
       const agreed = coachesMayUse ? { to: coachSourcesOf(connectors, id), at } : undefined;
-      const connection = { provider: id, ...sealed, agreed, readyMadeClientId };
+      const connection = { provider: id, ...sealed, agreed, readyMadeClientId, ownClientId };
       const result = await saveOwnConnection(db(), actor, OWN, connection);
+      if (result === 'other_app') {
+        throw tooLate();
+      }
       if (result !== 'saved') {
         throw result === 'no_app' ? notOffered() : forbidden();
       }

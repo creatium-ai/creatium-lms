@@ -21,7 +21,7 @@ import { restoreCourse } from '../restore.js';
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
 const LIMITS = { maxBytes: 100, partSize: 100, openPerCourse: 3, openPerOrganisation: 9 };
-const HOLDS_THE_COURSE = /from "courses".* for (update|share)/s;
+const HOLDS_THE_COURSE = /from "courses".* for (no key update|update|share)/s;
 const TURNS_THE_COURSE = /update "courses" set "published"/;
 const ENROLS = /insert into enrolments/;
 

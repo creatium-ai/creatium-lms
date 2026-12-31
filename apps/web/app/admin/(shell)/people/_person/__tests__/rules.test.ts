@@ -3,10 +3,10 @@ import type { Role } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
+import { changedBehindYou } from '../behind-you';
 import {
   abilitiesFor,
   canChangeInvite,
-  changedBehindYou,
   isWaiting,
   roleBlocked,
   whyConflict,

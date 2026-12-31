@@ -53,7 +53,9 @@ describe('the Settings address', () => {
       [
         ['Name', '/admin/settings/general'],
         ['Email', '/admin/settings/email'],
+        ['Notifications', '/admin/settings/notifications'],
         ['Audit log', '/admin/settings/audit-log'],
+        ['Desktop app', '/admin/settings/general/desktop'],
       ],
     ],
     [
@@ -61,6 +63,7 @@ describe('the Settings address', () => {
       [
         ['AI provider', '/admin/settings/ai'],
         ['AI coach', '/admin/settings/ai-coach'],
+        ['Creatium', '/admin/settings/creatium'],
       ],
     ],
     [
@@ -76,7 +79,9 @@ describe('the Settings address', () => {
     expect(headings()).toEqual(['Settings']);
     expect(links()).toEqual(rows);
     const keys = vi.mocked(rowStatesOf).mock.lastCall?.[0];
-    expect(keys).toHaveLength(rows.length);
+    // The desktop link shares General's permission and needs no separate row state.
+    const states = rows.filter(([, path]) => path !== '/admin/settings/general/desktop');
+    expect(keys).toHaveLength(states.length);
   });
 
   it.each([{}, { tab: 'no-such-tab' }])('opens on Company for %j', async (query) => {

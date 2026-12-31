@@ -1,5 +1,6 @@
 import { type Database } from '@open-lms/db';
 import { type SignUp } from '../company-sign-up/service.js';
+import { networkOf } from '../http/network-of.js';
 import { type Log } from '../http/request-context.js';
 import { attemptCap, MOST_STRANGERS } from '../invites/attempts.js';
 import { signInServerDown } from '../invites/refusals.js';
@@ -59,6 +60,11 @@ function limiter(most: number): Limit {
   };
 }
 
+export function limitPerNetwork(most: number): Limit {
+  const limit = limiter(most);
+  return (address) => limit(networkOf(address));
+}
+
 /** Undefined while it is off. Half-made settings turn it off with one line that names them. */
 export function googleSignIn(env: Env, parts: GoogleParts, log: Log): GoogleSignIn | undefined {
   const off = (problem: string): undefined => {
@@ -81,7 +87,7 @@ export function googleSignIn(env: Env, parts: GoogleParts, log: Log): GoogleSign
     proven: accounts.proven,
     ...(signUp ? { signUp } : {}),
     join,
-    limitAddress: limiter(TRIES_PER_ADDRESS),
+    limitAddress: limitPerNetwork(TRIES_PER_ADDRESS),
     limitAccount: limiter(TRIES_PER_ACCOUNT),
   };
 }

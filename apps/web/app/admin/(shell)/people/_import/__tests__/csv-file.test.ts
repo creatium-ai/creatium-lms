@@ -1,4 +1,4 @@
-import type { ImportRow } from '@open-lms/contracts';
+import { isReservedOwnFieldName, type ImportRow } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { REASONS } from '../../_copy/import';
 import { csvText, hasMarks, leftOutRows } from '../csv-file';
@@ -29,14 +29,36 @@ describe('a CSV file to save', () => {
   });
 
   it('gives each left-out line with its number and reason, and what it said', () => {
-    expect(leftOutRows([ROW])).toEqual([
-      ['line', 'reason', 'name', 'email', 'team', 'role'],
+    const added: ImportRow = { ...ROW, outcome: 'new', reason: undefined };
+    expect(leftOutRows({ rows: [ROW, added] })).toEqual([
+      ['left out line', 'left out reason', 'name', 'email', 'team', 'role'],
       ['7', REASONS.invalid_email, 'Kowalski, Anna', 'anna at example', 'Sales', 'Learner'],
     ]);
   });
 
-  it('knows whether a line gets a mark a person has to take out again', () => {
-    expect(hasMarks([ROW])).toBe(false);
-    expect(hasMarks([ROW, { ...ROW, displayName: '-Anna' }])).toBe(true);
+  it('keeps what a line says in own fields, and names the field it was left out for', () => {
+    const row: ImportRow = {
+      ...{ ...ROW, reason: 'own_unknown_choice', reasonField: 'Site' },
+      ownFields: ['Nowhere', '-5'],
+    };
+    const [headings, line] = leftOutRows({ rows: [row], ownColumns: ['Site', 'Reason'] });
+    expect(headings?.slice(6)).toEqual(['Site', 'Reason']);
+    expect(line?.slice(6)).toEqual(['Nowhere', '-5']);
+    expect(line?.[1]).toBe(`Site: ${REASONS.own_unknown_choice}`);
+  });
+
+  it('marks the name of an own field that could run as a formula, like any other cell', () => {
+    const file = csvText(leftOutRows({ rows: [], ownColumns: ['+Allowance', '＠Desk'] }));
+    expect(file).toContain(",role,'+Allowance,'＠Desk\r\n");
+  });
+
+  it('gives its first columns names that no field of a company can have', () => {
+    const [headings] = leftOutRows({ rows: [] });
+    expect(headings?.every((name) => isReservedOwnFieldName('person', name))).toBe(true);
+  });
+
+  it('knows whether a line gets a mark', () => {
+    expect(hasMarks({ rows: [ROW] })).toBe(false);
+    expect(hasMarks({ rows: [ROW, { ...ROW, displayName: '-Anna' }] })).toBe(true);
   });
 });

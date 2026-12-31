@@ -39,6 +39,38 @@ afterEach(() => {
 });
 
 describe('a locked lesson opened by its address', () => {
+  it('offers no next step for an exclusion', () => {
+    const opensAfter = {
+      id: ITEMS.pricing,
+      title: 'Pricing',
+      condition: 'You already completed "Pricing"',
+      alternatives: [],
+    };
+    show(
+      ITEMS.game,
+      changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, opensAfter } : item)),
+    );
+    expect(screen.getByText('You already completed "Pricing".')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Go to/ })).toBeNull();
+  });
+  it('names alternatives and links to a relevant open lesson even if another comes first', () => {
+    const title = 'you pass Our pricing page or complete Welcome';
+    const opensAfter = {
+      id: ITEMS.pricing,
+      title: 'Our pricing page',
+      condition: title,
+      alternatives: [ITEMS.pricing],
+    };
+    show(
+      ITEMS.game,
+      changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, opensAfter } : item)),
+    );
+    expect(screen.getByText('Opens when ' + title + '.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Our pricing page' }).getAttribute('href')).toBe(
+      ITEM + '/' + ITEMS.pricing,
+    );
+    expect(launchItem).not.toHaveBeenCalled();
+  });
   it('says what it opens after, leads to the right lesson and starts nothing', () => {
     show(ITEMS.pricing, inOrder());
     expect(screen.getByText('This lesson is not open yet')).toBeTruthy();
@@ -47,6 +79,36 @@ describe('a locked lesson opened by its address', () => {
     expect(go.getAttribute('href')).toBe(`${ITEM}/${ITEMS.objections}`);
     expect(screen.queryByRole('button', { name: /finished/i })).toBeNull();
     expect(launchItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('a file lesson that is locked', () => {
+  const asFile = (source: MyOutline) =>
+    changed(source, (item) =>
+      item.id === ITEMS.pricing
+        ? ({ ...item, kind: 'file', completion: { rule: 'on_confirm' } } as typeof item)
+        : item,
+    );
+  const expectNoWayIn = () => {
+    expect(screen.getByText('This lesson is not open yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /open|download|finished/i })).toBeNull();
+    expect(document.querySelector('iframe, a[href*="/file"]')).toBeNull();
+  };
+
+  it('says what it opens after, and gives no way to the file', () => {
+    show(ITEMS.pricing, asFile(inOrder()));
+    expectNoWayIn();
+    expect(launchItem).not.toHaveBeenCalled();
+  });
+
+  it('turns into the message when the order was set just before it was opened', async () => {
+    vi.mocked(launchItem).mockResolvedValue({
+      ok: false,
+      failure: { code: 'opens_after', status: 409, requestId: null },
+    });
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: asFile(inOrder()) });
+    await act(async () => void show(ITEMS.pricing, asFile(outline())));
+    expectNoWayIn();
   });
 });
 

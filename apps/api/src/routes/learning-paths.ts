@@ -38,13 +38,15 @@ function registerCreateAndList(api: Api, db: () => Database): void {
     body: CreatePathBody,
     response: LearningPath,
     status: 201,
-    handler: async ({ principal, requestId, body }) =>
-      toPath(
-        await createPath(db(), actorOf(principal, requestId), {
-          ...body,
-          description: body.description || null,
-        }),
-      ),
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body }) => {
+      const description = body.description || null;
+      const path = await createPath(db(), actorOf(principal, requestId), { ...body, description });
+      if (path === 'deleted') {
+        throw new ApiError('conflict', 'The path that was made with this key has been deleted');
+      }
+      return toPath(path);
+    },
   });
 
   /** Every path of the organisation, by title. */
@@ -91,7 +93,8 @@ function registerOne(api: Api, db: () => Database): void {
     response: LearningPath,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params, body }) => {
-      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, body);
+      const edit = body.description === '' ? { ...body, description: null } : body;
+      const path = await updateSeenPath(db(), actorOf(principal, requestId), params.pathId, edit);
       if (!path) {
         throw noSuchPath();
       }

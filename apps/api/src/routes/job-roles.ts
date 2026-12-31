@@ -6,7 +6,8 @@ import {
   OrgUnitParams,
   RenameJobRoleBody,
 } from '@open-lms/contracts';
-import { listJobRoles, saveJobRole } from '@open-lms/db';
+import { deleteJobRole, listJobRoles, saveJobRole, type JobDeleted } from '@open-lms/db';
+import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor, UnitCursor } from '../http/cursor.js';
 import type { Api } from '../http/route.js';
@@ -36,7 +37,38 @@ function saved(result: Awaited<ReturnType<typeof saveJobRole>>): JobRole {
   }
 }
 
+function gone(result: JobDeleted): undefined {
+  if (!('refused' in result)) {
+    return undefined;
+  }
+  switch (result.refused) {
+    case 'not_found':
+      throw new ApiError('not_found', 'There is no such job title');
+    case 'synced':
+      throw new ApiError('conflict', 'A sync manages this job title');
+    case 'in_use':
+      throw new ApiError('conflict', 'People still have this job title', [
+        { path: 'people', message: `People who have it: ${result.people}` },
+      ]);
+  }
+}
+
+/** Refused while anyone has the title. */
+function registerDelete(api: Api, db: UseDb): void {
+  api.route({
+    method: 'delete',
+    path: `${path}/:id`,
+    access,
+    params: OrgUnitParams,
+    response: z.undefined(),
+    status: 204,
+    handler: async ({ principal, requestId, params }) =>
+      gone(await deleteJobRole(db(), actorOf(principal, requestId), params.id)),
+  });
+}
+
 export function registerJobRoleRoutes(api: Api, db: UseDb): void {
+  registerDelete(api, db);
   api.route({
     method: 'get',
     path,

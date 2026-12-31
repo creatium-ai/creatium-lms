@@ -220,6 +220,49 @@ describe('a lesson that cannot be shown inside the page', () => {
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 
+  it.each([
+    ['not_started', 'Start the video', 'Open the page'],
+    ['in_progress', 'Continue', 'Open the page again'],
+  ] as const)(
+    'moves focus to the new-tab action for a %s same-site lesson',
+    async (state, start, open) => {
+      show('video', 'on_confirm', {
+        linkHost: window.location.hostname,
+        state,
+        attempt: state === 'in_progress' ? attemptProgress() : null,
+      });
+      screen.getByRole('button', { name: start }).focus();
+      await press(start);
+
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: `${open} (opens in a new tab)` }),
+      );
+      expect(screen.queryByRole('button', { name: FINISHED }) !== null).toBe(
+        state === 'in_progress',
+      );
+      expect(launchItem).not.toHaveBeenCalled();
+      expect(confirmFinished).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps focus on another control when the same-site action appears', async () => {
+    show('video', 'on_confirm', { linkHost: window.location.hostname });
+    const start = screen.getByRole('button', { name: 'Start the video' });
+    const other = document.createElement('button');
+    document.body.append(other);
+    try {
+      await act(async () => {
+        start.focus();
+        fireEvent.click(start);
+        other.focus();
+      });
+      expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      other.remove();
+    }
+  });
+
   it('is started only as a frame, and drawn anew when its author chose a new tab', async () => {
     refuses('conflict', 409);
     vi.mocked(readOutline).mockResolvedValue({ ok: true, data: outline() });

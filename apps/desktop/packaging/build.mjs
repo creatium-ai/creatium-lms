@@ -1,3 +1,4 @@
+import { name as product, icon } from '../brand.mjs';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -5,13 +6,15 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { build } from 'electron-builder';
+import { setupAddress } from '../../../packages/contracts/desktop.mjs';
+import { asar } from './asar.mjs';
 import { checkArchive, stage } from './files.mjs';
 
 const metadata = JSON.parse(await readFile('package.json', 'utf8'));
 const output = resolve('dist', new Date().toISOString().replaceAll(':', '-'));
 const source = join(output, 'source');
 const id = 'org.openlms.yourlms.test';
-const name = 'Your LMS Test';
+const name = product + ' Test';
 
 /** @type {import('electron-builder').Configuration} */
 const config = {
@@ -22,7 +25,7 @@ const config = {
   npmRebuild: false,
   asar: true,
   afterPack({ packager, appOutDir }) {
-    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'));
+    checkArchive(join(packager.getResourcesDir(appOutDir), 'app.asar'), asar);
   },
   publish: null,
   compression: 'normal',
@@ -39,17 +42,18 @@ const config = {
   },
   win: {
     target: ['nsis', 'portable'],
-    icon: 'icon.png',
+    icon: resolve(icon),
     requestedExecutionLevel: 'asInvoker',
     signExecutable: false,
   },
   nsis: {
     artifactName: 'Your-LMS-Test-Setup-${version}-${arch}.${ext}',
-    oneClick: false,
+    // No choices and no last page: it installs for this person and opens the app.
+    oneClick: true,
     perMachine: false,
     allowElevation: false,
     packElevateHelper: false,
-    runAfterFinish: false,
+    runAfterFinish: true,
     include: 'packaging/uninstall.nsh',
   },
   portable: { artifactName: 'Your-LMS-Test-Portable-${version}-${arch}.${ext}' },
@@ -62,7 +66,7 @@ const config = {
     identity: null,
     notarize: false,
     hardenedRuntime: false,
-    icon: 'icon.png',
+    icon: resolve(icon),
     category: 'public.app-category.education',
     artifactName: 'Your-LMS-Test-Mac-${version}-${arch}.${ext}',
   },
@@ -87,7 +91,17 @@ if (
   throw new Error('Use a clean environment without signing settings.');
 }
 process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+const home = setupAddress(process.env.DESKTOP_LMS_URL, true);
+if (process.env.DESKTOP_LMS_URL && !home) {
+  throw new Error('Invalid DESKTOP_LMS_URL');
+}
 await stage(source, metadata, name);
+if (home) {
+  await writeFile(
+    join(source, 'apps/desktop/build-home.mjs'),
+    'export const buildHome = ' + JSON.stringify(home) + ';\n',
+  );
+}
 const artifacts = await build({ config, publish: 'never' });
 const files = artifacts.filter((file) => /\.(exe|dmg)$/.test(file));
 if (files.length !== (process.platform === 'darwin' ? 1 : 2)) {

@@ -1,19 +1,13 @@
-import { eq, inArray, sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
-import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, skillNameOf, uniqueNameOf } from './alike.js';
+import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
+import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
+import { seedNotifications } from './notification-rows.js';
+import { keepListSession } from './session.js';
 
 const s = schema;
 type Db = World['db'];
-interface Row {
-  id: string;
-}
-
-const each = <T>(make: (index: number) => T): T[] =>
-  Array.from({ length: ROWS }, (_, i) => make(i));
-const at = (index: number) => sql`${momentOf(index)}::timestamptz`;
-const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id);
 
 /** The ids of the rows as they were made, each at its number. */
 export interface SeededRows {
@@ -42,6 +36,7 @@ export interface ListedCompany {
   path: string;
   group: string;
   unit: string;
+  job: string;
   rows: SeededRows;
 }
 
@@ -80,96 +75,25 @@ async function seedGroups(db: Db, organisationId: string, everyone: string[], le
   return groups;
 }
 
-async function seedJobTitlesAndSkills(db: Db, organisationId: string) {
+async function seedJobTitlesAndSkills(db: Db, organisationId: string, people: string[]) {
   const rowsNamed = (name: (index: number) => string) =>
     each((i) => ({ organisationId, name: name(i), createdAt: at(i) }));
-  await db.insert(s.jobRoles).values(rowsNamed(uniqueNameOf));
-  await db.insert(s.skills).values(rowsNamed(skillNameOf));
-}
-
-async function seedCourses(db: Db, organisationId: string) {
-  const row = (i: number) => ({
-    ...LINK_CONTENT,
-    organisationId,
-    title: nameOf(i),
-    description: 'Practice for every day',
-    published: true,
-    createdAt: at(i),
-  });
-  const made = async (rows: ReturnType<typeof row>[]) =>
-    idsOf(await db.insert(s.courses).values(rows).returning({ id: s.courses.id }));
-  return {
-    courses: await made(each((i) => ({ id: idOf(i), ...row(i) }))),
-    deleted: await made(each((i) => ({ ...row(i), published: false, deletedAt: at(i) }))),
-  };
-}
-
-async function enrol(db: Db, organisationId: string, courses: string[], people: string[]) {
-  const everyones = courses[KEPT];
-  const learner = people[0];
-  const dueOf = (i: number) => (i % 3 === 0 ? sql`now() - interval '1 day'` : null);
-  const mine = courses.map((courseId, i) => ({ courseId, userId: learner, dueAt: dueOf(i) }));
-  const others = people.slice(1).map((userId, i) => ({
-    courseId: everyones,
-    userId,
-    dueAt: dueOf(i),
-    completedAt: i % 4 === 0 ? sql`now()` : null,
-  }));
-  const rows = [...mine, ...others].map((row, i) => ({ ...row, organisationId, createdAt: at(i) }));
-  const made = await db.insert(s.enrolments).values(rows).returning({ id: s.enrolments.id });
-  return [...idsOf(made).slice(mine.length), made[KEPT].id];
-}
-
-async function seedPaths(db: Db, organisationId: string, courseId: string) {
-  const rows = each((i) => ({
-    id: idOf(i),
-    organisationId,
-    title: nameOf(i),
-    createdAt: at(i),
-  }));
-  const paths = await db.insert(s.learningPaths).values(rows).returning({ id: s.learningPaths.id });
-  const lessons = paths.map(({ id }) => ({ organisationId, pathId: id, courseId, position: 0 }));
-  await db.insert(s.learningPathCourses).values(lessons);
-  return idsOf(paths);
-}
-
-async function givePaths(db: Db, company: ListedCompany, paths: string[], groups: string[]) {
-  const { organisationId, learner, path } = company;
-  const kind = 'person' as const;
-  const mine = paths.map((pathId, i) => ({
-    pathId,
-    kind,
-    userId: learner.id,
-    dueDays: i % 3 || null,
-  }));
-  const others = groups.map((groupId, i) => ({
-    pathId: path,
-    kind: 'group' as const,
-    groupId,
-    createdAt: at(i),
-  }));
-  const rows = [...mine, ...others].map((row) => ({ ...row, organisationId }));
-  await db.insert(s.learningPathAssignments).values(rows);
-  // An assignment ignores a deadline that already passed. Set the dates after it takes effect.
-  const learners = s.learningPathLearners;
-  const earlier = inArray(learners.userId, company.rows.people.slice(0, ROWS / 2));
+  const jobs = await db
+    .insert(s.jobRoles)
+    .values(rowsNamed(uniqueNameOf))
+    .returning({ id: s.jobRoles.id });
+  const skills = await db
+    .insert(s.skills)
+    .values(rowsNamed(skillNameOf))
+    .returning({ id: s.skills.id });
+  const jobRoleId = jobs[KEPT].id;
+  const assigned = { organisationId, jobRoleId };
+  await db.insert(s.learnerProfiles).values(people.map((userId) => ({ ...assigned, userId })));
+  // Imported titles can have more targets than the editor can save at once.
   await db
-    .update(learners)
-    .set({
-      dueAt: sql`case when ${earlier} then now() - interval '1 day' else now() + interval '3 days' end`,
-    })
-    .where(eq(learners.pathId, path));
-}
-
-async function giveCourse(db: Db, { organisationId, course }: ListedCompany, groups: string[]) {
-  const rows = groups.map((groupId, i) => ({
-    organisationId,
-    courseId: course,
-    kind: 'group' as const,
-    groupId,
-    createdAt: at(i),
-  }));
-  await db.insert(s.enrolmentRules).values(rows);
+    .insert(s.roleSkillTargets)
+    .values(skills.map(({ id: skillId }) => ({ ...assigned, skillId, targetLevel: 3 })));
+  return jobRoleId;
 }
 
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
@@ -206,7 +130,7 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
   }));
   const events = each((i) => ({
     organisationId,
-    actorType: 'person',
+    actorType: 'person' as const,
     actorId: crypto.randomUUID(),
     action: ALIKE.actions[i % 2],
     targetType: 'person',
@@ -231,20 +155,22 @@ async function seedLibraryAndLog(db: Db, organisationId: string) {
 export async function openListedCompany(): Promise<ListedCompany> {
   const world = await openWorld({ tokenLasts: '30m' });
   const { db, org: organisationId } = world;
-  const [admin, learner] = [await world.actor(['admin']), await world.actor()];
+  const admin = keepListSession(await world.actor(['admin']));
+  const learner = keepListSession(await world.actor());
   const people = await seedPeople(db, organisationId);
   const groups = await seedGroups(db, organisationId, people, learner.id);
   const { courses, deleted } = await seedCourses(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
-  await seedJobTitlesAndSkills(db, organisationId);
+  const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
   const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
   const question = crypto.randomUUID();
   const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
-  const company = { world, organisationId, admin, learner, rows, ...about };
+  const company = { world, organisationId, admin, learner, job, rows, ...about };
   await seedSurvey(db, company, people);
+  await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);
   await giveCourse(db, company, groups);

@@ -1,7 +1,9 @@
 'use client';
 
 import { NewGroupRoleMappingBody, type Role } from '@open-lms/contracts';
+import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useLostTries } from '../../../../../_ui/useLostTries';
 import { addMappingAction, changeMappingRoleAction } from '../_actions/actions';
 import type { AddResult, ChangeResult, MappingField } from '../_actions/mappings';
 import { DONE, FIELDS } from '../_copy/mappings';
@@ -71,6 +73,25 @@ function useFocusOnError(errors: Errors, ids: MappingForm['ids']): void {
   }, [errors, ids]);
 }
 
+/** Adds a mapping. One that is there already may be from an earlier try of this form. */
+function useAdd({ run }: Changes) {
+  const router = useRouter();
+  const { hear, mayBeMine } = useLostTries();
+  return async (groupPath: string, role: Role): Promise<AddResult | null> => {
+    const result = await run<AddResult>(() => addMappingAction({ groupPath, role }));
+    if (result?.kind !== 'refused') {
+      return result;
+    }
+    const mapping = `${groupPath} ${role}`;
+    hear(mapping, result.reason);
+    const isMine = result.reason === 'duplicate' && mayBeMine(mapping);
+    if (isMine) {
+      router.refresh();
+    }
+    return isMine ? { ...result, reason: 'maybe_yours' } : result;
+  };
+}
+
 /** The form that adds a mapping, or changes the role of one. */
 export function useMappingForm({ row, changes, onDone }: MappingFormOptions): MappingForm {
   const base = useId();
@@ -79,6 +100,7 @@ export function useMappingForm({ row, changes, onDone }: MappingFormOptions): Ma
   const [role, setRole] = useState<Role | null>(row?.role ?? null);
   const [state, setState] = useState<FormState>(CLEAN);
   useFocusOnError(state.errors, ids);
+  const add = useAdd(changes);
   const show = (result: AddResult | ChangeResult | null): void => {
     if (result === null) {
       return;
@@ -103,10 +125,10 @@ export function useMappingForm({ row, changes, onDone }: MappingFormOptions): Ma
       return;
     }
     setState(CLEAN);
-    const send = row
-      ? () => changeMappingRoleAction(row.id, role, row.savedRole)
-      : () => addMappingAction({ groupPath, role });
-    void changes.run<AddResult | ChangeResult>(send).then(show);
+    const sent = row
+      ? changes.run<ChangeResult>(() => changeMappingRoleAction(row.id, role, row.savedRole))
+      : add(groupPath, role);
+    void sent.then(show);
   };
   return { groupPath, role, ids, ...state, setGroupPath, setRole, submit };
 }

@@ -5,13 +5,16 @@ import { styled } from '@mui/material/styles';
 /** One small menu ends each row. */
 export { ShortRows as ToolRows } from '../../sign-in/_screen/styles';
 
+const fieldset = { display: 'grid', minWidth: 0, margin: 0, padding: 0, border: 0 };
+
+export const Controls = styled('fieldset')(({ theme }) => ({
+  ...fieldset,
+  gap: theme.maker.space.md,
+}));
+
 export const Privacy = styled('fieldset')(({ theme }) => ({
-  display: 'grid',
+  ...fieldset,
   gap: theme.maker.space.sm,
-  minWidth: 0,
-  margin: 0,
-  padding: 0,
-  border: 0,
 }));
 
 export const Legend = styled('legend')(({ theme }) => ({

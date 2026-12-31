@@ -53,7 +53,13 @@ async function changeNow(
   }
   const { isOn, remembers, name, url } = now.data;
   const was = { isOn, remembers, name, url };
-  return saveAiCoach({ ...was, ...change, was });
+  const answer = await saveAiCoach({ ...was, ...change, was });
+  if (answer.ok || answer.kind !== 'invalid' || change.remembers !== undefined) {
+    return answer;
+  }
+  // During an update, an older API refuses a field that it does not know.
+  const known = { isOn, name, url };
+  return saveAiCoach({ ...known, ...change, was: known });
 }
 
 // The inputs are read as untrusted, like any server action's.

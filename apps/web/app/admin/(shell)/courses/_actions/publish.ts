@@ -2,7 +2,7 @@ import 'server-only';
 import { CourseParams, PublishCourseBody } from '@open-lms/contracts';
 import { setCoursePublished } from '../../../../_api/courses';
 import { stateOf, type CourseState } from '../_course/model';
-import { BROKEN, done } from './change';
+import { BROKEN, done } from './form-input';
 import { failureOf, type Failure } from './outcome';
 
 export type PublishResult =

@@ -18,8 +18,8 @@ export interface DetailsCardProps {
   category: string | null;
   /** The picture chosen for it. Nothing in it: one of the default pictures, by its name. */
   cover: Omit<Pictured, 'title'>;
-  /** Where the course stands: "Draft", "Published". */
-  status: string;
+  /** Where the course stands: "Draft", "Published", or null when already shown above the card. */
+  status: string | null;
   modules: readonly CurriculumModule[];
   /** How many it has, where that is all that is known of them. */
   counts?: { modules: number; items: number };
@@ -50,7 +50,7 @@ export function factsOf({
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
     ['Lessons', String(counts?.items ?? items)],
     ['Includes', includes(labelsIn(modules))],
-    ['Status', status],
+    ['Status', status ?? ''],
   ] as const;
   return all.filter(([, value]) => value !== '');
 }

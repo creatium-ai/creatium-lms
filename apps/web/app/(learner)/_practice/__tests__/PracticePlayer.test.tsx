@@ -151,6 +151,26 @@ describe('a coach that is open', () => {
     });
   });
 
+  it('does not call a saved score unsaved when only later skills are lost', async () => {
+    await says(REPORT);
+    vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
+    const objectives = [{ objective: 'Listening', lo_confidence_score: 9 }];
+    await says({
+      ...REPORT,
+      data: { analytics: { status: 'ready', skill_report: { objectives } } },
+    });
+    expect(sendLaunchResult).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+  });
+
+  it('still says so when a score that came after the end is lost', async () => {
+    await says(ENDED);
+    vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
+    await says(REPORT);
+    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+  });
+
   it('sends the same news once', async () => {
     await says(REPORT);
     await says(REPORT);

@@ -1,3 +1,4 @@
+import { type OwnValueRefusal } from '../own-fields/values-write.js';
 import { type users } from '../schema.js';
 
 export type PersonStatus = (typeof users.$inferSelect)['status'];
@@ -49,6 +50,8 @@ export interface PeopleActor {
   id: string;
   organisationId: string;
   requestId: string;
+  /** The assistant the person is acting through, for the record of the change. */
+  via?: 'claude' | 'chatgpt';
 }
 
 // Passed in, so this package keeps no role list. Asked only about roles read inside the change.
@@ -78,6 +81,14 @@ export type Refusal =
   /** It is another one than the sender saw. */
   | 'email_moved'
   /** The next directory sync would undo it. */
-  | 'name_from_directory';
+  | 'name_from_directory'
+  | OwnValueRefusal;
 
-export type Outcome = { ok: true; person: PersonRecord } | { ok: false; refused: Refusal };
+export type Outcome =
+  | { ok: true; person: PersonRecord }
+  | {
+      ok: false;
+      refused: Refusal;
+      /** Which of the company's own fields it is about, by id, as far as that is known. */
+      ownFields?: readonly string[];
+    };

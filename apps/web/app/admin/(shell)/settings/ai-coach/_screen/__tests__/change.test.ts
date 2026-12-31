@@ -50,6 +50,21 @@ describe('changing the coach', () => {
     expect(saveAiCoach).toHaveBeenCalledWith({ ...was, name: 'Bea', was });
   });
 
+  it('saves on an older API that does not know the memory switch', async () => {
+    vi.mocked(saveAiCoach)
+      .mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: [] })
+      .mockResolvedValueOnce({ ok: true, data: { ...COACH, name: 'Bea', picture: null } });
+    expect(await changeCoach({ name: 'Bea' })).toMatchObject({ kind: 'done' });
+    const was = { isOn: true, name: 'Ada', url: COACH.url };
+    expect(saveAiCoach).toHaveBeenLastCalledWith({ ...was, name: 'Bea', was });
+  });
+
+  it('does not say the memory switch is saved when the API refused it', async () => {
+    vi.mocked(saveAiCoach).mockResolvedValue({ ok: false, kind: 'invalid', paths: [] });
+    expect(await changeCoach({ remembers: false })).toEqual({ kind: 'invalid' });
+    expect(saveAiCoach).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [{ kind: 'unavailable', reason: 'network' }, 'failed'],
     [{ kind: 'signed_out' }, 'signed_out'],

@@ -11,8 +11,10 @@ import {
 
 export type ConnectorChange =
   | { kind: 'done' }
-  /** What was typed is empty or holds a space. */
+  /** What was typed does not meet the credential format. */
   | { kind: 'invalid' }
+  | { kind: 'client_id_too_long' }
+  | { kind: 'client_secret_too_long' }
   /** The provider does not know this client ID with this secret. */
   | { kind: 'unknown_app' }
   /** The same, for the ready-made app of the server. */
@@ -64,6 +66,18 @@ function outcomeOf(result: ApiResult<null>): ConnectorChange {
   return { kind: 'done' };
 }
 
+function credentialProblem(error: z.ZodError): ConnectorChange {
+  const field = error.issues.find(({ code }) => code === 'too_big')?.path[0];
+  switch (field) {
+    case 'clientId':
+      return { kind: 'client_id_too_long' };
+    case 'clientSecret':
+      return { kind: 'client_secret_too_long' };
+    default:
+      return { kind: 'invalid' };
+  }
+}
+
 /** Lets people connect at a provider, or replaces the app they connect through. */
 export async function turnOn(
   provider: unknown,
@@ -78,7 +92,7 @@ export async function turnOn(
   const body = ConnectorAppBody.safeParse(app);
   return body.success
     ? outcomeOf(await saveConnectorApp(id.data, seen.data, body.data))
-    : { kind: 'invalid' };
+    : credentialProblem(body.error);
 }
 
 /** Lets people connect through the server's ready-made app. */
