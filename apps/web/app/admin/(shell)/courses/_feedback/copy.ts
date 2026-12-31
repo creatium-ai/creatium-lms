@@ -36,6 +36,16 @@ export const FEEDBACK_COPY = {
   first: 'How useful was this course?',
 } as const;
 
+export const REVIEW_COPY = {
+  changed:
+    'The saved settings are not the ones you started from. Review them before replacing them.',
+  unread: 'The saved settings could not be read. Your edits are still here.',
+  check: 'Check saved settings',
+  review: 'Review saved settings',
+  replace: 'Replace saved settings',
+  matched: 'Saved settings match your edits.',
+} as const;
+
 export const KIND_COPY: Readonly<Record<SurveyQuestionKind, string>> = {
   stars: 'Stars, 1 to 5',
   choice: 'One choice',

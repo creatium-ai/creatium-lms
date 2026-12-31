@@ -61,12 +61,29 @@ export const SavedSurveyQuestion = z
   });
 export type SavedSurveyQuestion = z.infer<typeof SavedSurveyQuestion>;
 
+const SurveySeen = z.strictObject({
+  enabled: z.boolean(),
+  withNames: z.boolean(),
+  questions: z
+    .array(
+      SurveyQuestion.extend({
+        text: z.string().max(MAX_SURVEY_QUESTION_LENGTH),
+        options: z
+          .array(SurveyOption.extend({ text: z.string().max(MAX_SURVEY_OPTION_LENGTH) }))
+          .max(MAX_SURVEY_OPTIONS),
+      }),
+    )
+    .max(MAX_SURVEY_QUESTIONS),
+});
+
 export const SaveSurveyBody = z
   .strictObject({
     enabled: z.boolean(),
     /** Whether answers from now on are kept with the learner's name. The learner is told. */
     withNames: z.boolean(),
     questions: z.array(SavedSurveyQuestion).max(MAX_SURVEY_QUESTIONS),
+    /** The saved settings the editor opened. Absent for older clients. */
+    was: SurveySeen.optional(),
   })
   .refine(({ enabled, questions }) => !enabled || questions.length > 0, {
     path: ['questions'],
