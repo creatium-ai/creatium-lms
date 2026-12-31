@@ -205,6 +205,13 @@ describe('the document of the real app', () => {
     },
   );
 
+  it('documents an unknown job and a run that changed', () => {
+    const { responses } = paths['/admin/jobs/{job}/retry'].post;
+    expect(responses['400']['x-error-codes']).toContain('validation_failed');
+    expect(responses).not.toHaveProperty('404');
+    expect(responses['409']['x-error-codes']).toContain('job_changed');
+  });
+
   it('describes the mail settings and the limit on test emails', () => {
     const mail = paths['/admin/mail'];
     expect(mail.put.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);
