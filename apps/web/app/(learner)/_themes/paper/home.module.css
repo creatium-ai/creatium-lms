@@ -161,8 +161,8 @@
 /* The course on the left with the coach below it, the cards beside both. */
 @media (width >= 1080px) {
   .home {
-    /* The cards reach down on a small screen, and stay cards on a large one. */
-    --tall: clamp(440px, calc(100dvh - 184px), 480px);
+    /* The cards fill the screen: the room below them is the room above them. */
+    --tall: clamp(440px, calc(100dvh - 200px), 900px);
 
     margin-top: 12px;
   }

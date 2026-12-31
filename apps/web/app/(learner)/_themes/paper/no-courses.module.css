@@ -147,35 +147,59 @@
   color: var(--ink-soft);
 }
 
-@media (width < 700px) {
+/* Up to a small laptop the picture is above the words, so it never fades over a face. */
+@media (width < 1080px) {
+  /* The card fills the screen down to the menu, and the picture takes what the words leave. */
+  .page[data-empty] .top {
+    grid-template-rows: minmax(200px, 1fr) auto;
+    min-height: calc(100dvh - 174px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-bottom: -8px;
+  }
+
   .page[data-empty] .picture {
-    grid-row: 1;
-    height: clamp(200px, 34dvh, 300px);
+    grid-area: 1 / 1;
+    height: auto;
     margin: 0;
     border-radius: 27px 27px 0 0;
     mask-image: linear-gradient(#000 62%, transparent);
   }
 
   .page[data-empty] .words {
-    grid-row: 2;
+    grid-area: 2 / 1;
+    max-width: none;
     padding: 8px 24px 28px;
   }
+}
 
+@media (width < 700px) {
   .page[data-empty] .actions > * {
     flex: 1 1 auto;
   }
 }
 
-@media (width >= 700px) {
+@media (700px <= width < 1080px) {
   .page[data-empty] .top {
-    min-height: clamp(380px, calc(100dvh - 184px), 480px);
+    min-height: calc(100dvh - 180px);
+    margin: 12px 0 0;
+  }
+
+  .page[data-empty] .words {
+    padding: 12px 40px 44px;
+  }
+}
+
+@media (width >= 1080px) {
+  .page[data-empty] .top {
+    min-height: clamp(380px, calc(100dvh - 200px), 1100px);
     margin-top: 12px;
   }
 
   .page[data-empty] .picture {
     border-radius: 0 27px 27px 0;
   }
+}
 
+@media (width >= 700px) {
   .page[data-empty] .words span {
     margin-bottom: 10px;
     font-size: 18px;
