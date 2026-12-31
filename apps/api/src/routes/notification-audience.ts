@@ -55,7 +55,13 @@ async function people(db: Database, org: string, query: NotificationPeopleQuery)
   const last = items.at(-1);
   const nextCursor =
     last && rows.length > items.length ? encodeCursor({ sort: last.sort, id: last.id }) : null;
-  return { items, nextCursor, total: query.matches ? (items[0]?.total ?? 0) : undefined };
+  if (!query.matches) {
+    return { items, nextCursor };
+  }
+  // An empty later page says nothing about how many there are before it.
+  const first =
+    items[0] ?? (after && (await listNotificationPeople(db, org, { ...query, limit: 1 }))?.[0]);
+  return { items, nextCursor, total: first ? first.total : 0 };
 }
 
 export function unavailablePeople(indexes: number[], path: string) {

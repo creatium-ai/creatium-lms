@@ -133,6 +133,20 @@ it('refreshes the list if the reminder action loses its response', async () => {
   expect(navigation.refresh).toHaveBeenCalledOnce();
 });
 
+it('says why nothing was sent when the last person has just opened it', async () => {
+  const answer = { ...row, teams: [], reminder: ready };
+  vi.mocked(resultAction)
+    .mockResolvedValueOnce({ ...answer, waiting: 1 })
+    .mockResolvedValueOnce({ ...answer, waiting: 0 });
+  vi.mocked(remindAction).mockResolvedValue('Nobody is left to remind.');
+  await openResult();
+  await screen.findByText(remind);
+  await press(button(remind));
+  expect((await screen.findByRole('alert')).textContent).toContain('Nobody is left to remind.');
+  expect(screen.queryByText(remind)).toBeNull();
+  expect(screen.queryByText(/not opened it/)).toBeNull();
+});
+
 it('shows that another admin sent the reminder first', async () => {
   const answer = { ...row, waiting: 7, teams: [] };
   vi.mocked(resultAction)

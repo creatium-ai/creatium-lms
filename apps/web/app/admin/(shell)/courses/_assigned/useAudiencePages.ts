@@ -71,7 +71,8 @@ export function useAudiencePages({ groups = true, teamsOnly = false } = {}): {
     request.signal.throwIfAborted();
     starts.current.set(`${page + 1}:${query}`, rest);
     read.forEach((audience) => originals.current.set(audience.id, audience));
-    const all = [...originals.current.values()];
+    // Teams come by name, so the twin of the last one here is among the next.
+    const all = [...originals.current.values(), ...rest.units.waiting];
     const items = teamsOnly ? read.map((team) => named(team, all)) : read;
     items.forEach((audience) => seen.current.set(audience.id, audience));
     return { options: items.map(optionOf), hasMore };

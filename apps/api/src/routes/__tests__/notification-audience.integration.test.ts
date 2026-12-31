@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import {
@@ -150,6 +151,13 @@ it('counts all matches across pages and returns at most 500 in one request', asy
     expect(all.items.slice(0, 25)).toEqual(page.items);
     expect(!!all.nextCursor).toBe(total > 500);
   }
+  // The only person of page two leaves before it is opened.
+  const url = people + '?search=more&matches=count';
+  const { nextCursor } = (await call(get, url)).body as { nextCursor: string };
+  const last = eq(schema.users.email, `${pick}25@example.test`);
+  await t.db.update(schema.users).set(gone).where(last);
+  const later = await call(get, `${url}&cursor=${encodeURIComponent(nextCursor)}`);
+  expect(later.body).toEqual({ items: [], nextCursor: null, total: 25 });
 });
 it('identifies unavailable positions on send and save without disclosing accounts', async () => {
   const left = await seedPerson(t.db, org, { displayName, ...gone });

@@ -122,6 +122,16 @@ it('tells synced teams with the same name and place apart', async () => {
   expect(teams.found(pair[0]!.id)?.name).toBe('Sales (11111111)');
 });
 
+it('tells them apart also when the second is on the next page', async () => {
+  const pair = [team('Sales'), team('Sales')];
+  serve([], [...namesBefore('Sales', 19).map(team), ...pair]);
+  const { loadPage } = renderHook(() => useAudiencePages({ teamsOnly: true })).result.current;
+  const labels = async (page: number) =>
+    (await loadPage({ ...request(), page })).options.map(({ label }) => label);
+  expect((await labels(1)).at(-1)).toBe(`Sales (${pair[0]!.id.slice(0, 8)})`);
+  expect(await labels(2)).toEqual([`Sales (${pair[1]!.id.slice(0, 8)})`]);
+});
+
 describe('groups and teams page by page', () => {
   const names = namesBefore(targetName, 100);
 

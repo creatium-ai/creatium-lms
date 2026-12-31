@@ -31,7 +31,14 @@ export function useSelection(initial: Person[], focus: () => void) {
   const [{ people, matches, pending, error }, update] = useState<Choice>({ people: initial });
   const ids = new Set(people.map((p) => p.id));
   const clear = !!matches?.size && [...matches].every((id) => ids.has(id));
-  const set = (people: Person[]) => update((state) => ({ ...state, people, error: undefined }));
+  // Taking somebody out ends "Choose all", which would bring them back.
+  const set = (people: Person[]) =>
+    update(({ people: before, pending, ...state }) => ({
+      ...state,
+      people,
+      pending: people.length < before.length ? undefined : pending,
+      error: undefined,
+    }));
   function toggle(person: Person) {
     set(ids.has(person.id) ? people.filter((p) => p.id !== person.id) : [...people, person]);
   }

@@ -59,8 +59,14 @@ function useReminder({ id, data, reload }: ReportProps) {
 function Reminder(props: ReportProps) {
   const { data } = props;
   const { busy, sent, error, count, status, send } = useReminder(props);
+  const problem = error && (
+    <Notice tone="warning" role="alert">
+      {error}
+    </Notice>
+  );
+  // Somebody may have opened it just now, and the admin still reads why nothing was sent.
   if (!count && !sent) {
-    return null;
+    return problem || null;
   }
   return (
     <>
@@ -84,11 +90,7 @@ function Reminder(props: ReportProps) {
         )}
       </S.Reminder>
       {sent && <span>Reminder opens count only in the Reminder row.</span>}
-      {error && (
-        <Notice tone="warning" role="alert">
-          {error}
-        </Notice>
-      )}
+      {problem}
     </>
   );
 }

@@ -108,6 +108,29 @@ it('drops the pending selection as soon as the search changes', async () => {
   expect(await use(0)).toBeTruthy();
 });
 
+it('leaves somebody out who was taken out while everyone was being chosen', async () => {
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  const close = show(26, [people[0]!, outside]);
+  await find(choose(26));
+  action.mockReturnValueOnce(pending.promise);
+  await click(choose(26));
+  await userEvent.click(screen.getByRole(checked, { checked: true }));
+  await act(async () => pending.resolve(page(26, 500)));
+  await click(one);
+  expect(close).toHaveBeenCalledWith([outside]);
+});
+
+it('keeps somebody ticked while everyone was being chosen', async () => {
+  const pending = Promise.withResolvers<ReturnType<typeof page>>();
+  show(26);
+  await find(choose(26));
+  action.mockReturnValueOnce(pending.promise);
+  await click(choose(26));
+  await userEvent.click(screen.getAllByRole(checked)[0]!);
+  await act(async () => pending.resolve(page(26, 500)));
+  expect(await use(26)).toBeTruthy();
+});
+
 it('retains the selection and retries a failed bulk request', async () => {
   show(26, [outside]);
   await find(choose(26));
