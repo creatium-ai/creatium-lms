@@ -1,6 +1,12 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { Status } from '../_list/styles';
+
+/** The library type filter occupies its own full row on a phone, like Show and Search. */
+export const TypeField = styled(Status)({
+  '@media (max-width: 759.95px)': { '&&': { flexBasis: '100%', order: 0 } },
+});
 
 export const ShowAll = styled('div')({ display: 'grid', justifyItems: 'center' });
 

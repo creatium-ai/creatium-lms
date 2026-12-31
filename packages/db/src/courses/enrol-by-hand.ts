@@ -152,10 +152,11 @@ export const removeByHand = (
   db: Database,
   actor: AuditActor,
   { courseId, userId }: ByHand,
+  review?: string,
 ): Promise<RemovalResult> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
-    const result = await removeEnrolment(tx, { organisationId, courseId, userId });
+    const result = await removeEnrolment(tx, { organisationId, courseId, userId }, review);
     if ('enrolment' in result && result.changed) {
       const kept = result.status === 'kept_by_rule' ? { keptBy: result.keptBy } : {};
       const details = { courseId, ...kept };

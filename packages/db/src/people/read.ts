@@ -34,7 +34,7 @@ interface HeldGrant {
 
 function groupRoles(
   rows: HeldGrant[],
-  hideManualGrantFor: readonly string[],
+  reviewsGrant: (role: string) => boolean,
 ): Map<string, RoleHeld[]> {
   const held = new Map<string, RoleHeld[]>();
   for (const { userId, role, source, assignmentId } of rows) {
@@ -42,7 +42,7 @@ function groupRoles(
     const last = roles.at(-1);
     const current = last?.role === role ? last : { role, sources: [] };
     current.sources.push(source);
-    if (assignmentId !== null && source === 'manual' && !hideManualGrantFor.includes(role)) {
+    if (assignmentId !== null && source === 'manual' && reviewsGrant(role)) {
       current.manualGrant = assignmentId;
     }
     if (current !== last) {
@@ -57,7 +57,7 @@ export async function rolesOf(
   db: Database,
   organisationId: string,
   ids: string[],
-  hideManualGrantFor?: readonly string[],
+  reviewsGrant?: (role: string) => boolean,
 ): Promise<Map<string, RoleHeld[]>> {
   if (ids.length === 0) {
     return new Map();
@@ -67,7 +67,7 @@ export async function rolesOf(
       userId: roleAssignments.userId,
       role: roleAssignments.role,
       source: roleAssignments.source,
-      assignmentId: hideManualGrantFor ? roleAssignments.id : sql<null>`null`,
+      assignmentId: reviewsGrant ? roleAssignments.id : sql<null>`null`,
     })
     .from(roleAssignments)
     .where(
@@ -78,7 +78,7 @@ export async function rolesOf(
       ),
     )
     .orderBy(asc(roleAssignments.role), asc(roleAssignments.source));
-  return groupRoles(rows, hideManualGrantFor ?? []);
+  return groupRoles(rows, reviewsGrant ?? (() => false));
 }
 
 // Everyone, or only people placed in a unit the scope covers. A person in no unit is in nobody's.
@@ -115,7 +115,10 @@ export async function findPerson(
   if (!row) {
     return undefined;
   }
-  const roles = await rolesOf(db, scope.organisationId, [id], hideManualGrantFor);
+  const reviewsGrant = hideManualGrantFor
+    ? (role: string) => !hideManualGrantFor.includes(role)
+    : undefined;
+  const roles = await rolesOf(db, scope.organisationId, [id], reviewsGrant);
   return toRecord(row, roles.get(id) ?? []);
 }
 
@@ -174,6 +177,7 @@ export async function listPeople(
   db: Database,
   scope: UnitScope,
   filter: PeopleFilter,
+  reviewRole?: string,
 ): Promise<PeoplePage> {
   const rows = await peoplePageQuery(db, scope, filter);
   const shown = rows.slice(0, filter.limit);
@@ -181,6 +185,7 @@ export async function listPeople(
     db,
     scope.organisationId,
     shown.map((row) => row.person.id),
+    reviewRole === undefined ? undefined : (role) => role === reviewRole,
   );
   const last = shown.at(-1);
   return {

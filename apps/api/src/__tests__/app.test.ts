@@ -310,6 +310,7 @@ describe('the routes', () => {
       'post /people/:id/reactivate': 'people.manage',
       'put /people/:id/roles/:role': 'roles.manage',
       'delete /people/:id/roles/:role': 'roles.manage',
+      'post /people/:id/roles/remove-admin': 'roles.manage',
       'post /invites': 'people.manage',
       'post /people/:id/invite/resend': 'people.manage',
       'post /people/:id/invite/cancel': 'people.manage',
