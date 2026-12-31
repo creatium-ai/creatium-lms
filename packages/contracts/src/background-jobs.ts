@@ -1,0 +1,39 @@
+import { z } from 'zod';
+
+export const JOB_LABELS = {
+  'company-import': 'Company imports',
+  mail: 'Course emails',
+  'next-courses': 'Next course assignments',
+  'connector-sync': 'Updates from connected apps',
+  'overdue-moves': 'Overdue company moves',
+  'course-previews': 'Old course previews',
+  'ready-made-courses': 'Sample courses',
+  'video-files': 'Old videos',
+  'package-files': 'Old course files',
+  'old-mail': 'Old emails',
+  notifications: 'Learner notifications',
+  'lesson-pages': 'Old lesson pages',
+} as const;
+
+export const JobKey = z.enum(Object.keys(JOB_LABELS) as (keyof typeof JOB_LABELS)[]);
+export const JobParams = z.strictObject({ job: z.string() });
+export const JobRetryBody = z.strictObject({ runId: z.guid() });
+export const JobRetryResult = z.strictObject({
+  result: z.enum(['requested', 'already_requested']),
+});
+
+export const BackgroundJob = z.strictObject({
+  job: JobKey,
+  name: z.enum(Object.values(JOB_LABELS)),
+  outcome: z.enum(['worked', 'failed', 'running', 'stopped', 'never']),
+  runId: z.guid().nullable(),
+  startedAt: z.iso.datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
+  lastSuccess: z.iso.datetime().nullable(),
+  failures: z.int().nonnegative(),
+  errorCode: z.literal('work_failed').nullable(),
+  canRetry: z.boolean(),
+  retryRequested: z.boolean(),
+});
+export type BackgroundJob = z.infer<typeof BackgroundJob>;
+export const BackgroundJobs = z.strictObject({ items: z.array(BackgroundJob) });

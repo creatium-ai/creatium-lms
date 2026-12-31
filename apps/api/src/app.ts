@@ -29,6 +29,7 @@ import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerPageDraft } from './routes/page-draft.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
+import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
@@ -164,6 +165,7 @@ function registerDataRoutes(
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerPageDraft(api, db, ai);
   registerMailRoutes(api, db, options.mail, invites);
+  registerJobRoutes(api, db);
   registerNotificationRoutes(api, db, options.pushEnabled);
 }
 
@@ -192,11 +194,10 @@ function registerConnectors(api: Api, options: AppOptions): void {
 
 export function createApp(given: AppOptions = {}): Express {
   const options = withMail(given);
-  const { logger } = options;
   const app = express();
   app.use(assignRequestId);
-  if (logger) {
-    const logRequest = httpLogger(logger, requestFields);
+  if (options.logger) {
+    const logRequest = httpLogger(options.logger, requestFields);
     app.use(function writeRequestLine(req, res, next) {
       logRequest(req, res, next);
     });
@@ -204,7 +205,7 @@ export function createApp(given: AppOptions = {}): Express {
   app.use(helmet());
 
   const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
-  const log = logger ? logTo(logger) : silentLog;
+  const log = options.logger ? logTo(options.logger) : silentLog;
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);
   registerStatusRoutes(api, options.readiness, notWorking(options));

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { adminSectionPage, adminSectionTitle } from '../../_guard/admin-page';
+import { mayOpenEmail } from '../../_guard/mail';
 import { sectionPagesFor } from '../../_menu/access';
 import { tabsWith } from '../../_menu/settings-tabs';
 import { SettingsRows, SettingsStack, SettingsTop } from '../../_ui/settings';
@@ -28,6 +29,7 @@ export default adminSectionPage('settings', async (me, props: Props | undefined)
         desktopApp={tab === 'company' && keys.includes('general')}
         tab={tab}
         states={rowStatesOf(keys)}
+        serverAccess={keys.includes('jobs') ? mayOpenEmail(me) : undefined}
       />
     </SettingsStack>
   );

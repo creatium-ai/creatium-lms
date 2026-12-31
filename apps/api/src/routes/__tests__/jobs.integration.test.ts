@@ -1,0 +1,147 @@
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { BackgroundJobs } from '@open-lms/contracts';
+import { finishJob, heartbeatJob, readJobs, schema, startJob } from '@open-lms/db';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
+import { allAudit, seedPrincipal } from '../../__tests__/people.js';
+import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
+import type { Principal } from '../../auth/principal.js';
+import { registerJobRoutes } from '../jobs.js';
+
+const path = '/admin/jobs';
+const mail = 'mail';
+const failed = 'failed';
+const running = 'running';
+const jobs = schema.backgroundJobs;
+const runId = crypto.randomUUID();
+const startedAt = new Date(Date.now() - 300_000);
+const base = { name: mail, runId, startedAt, heartbeatAt: startedAt, failures: 0 };
+const changed = 'job_changed';
+const signUp = 'COMPANY_SIGN_UP';
+let t: OpenTestDb;
+let admin: Principal;
+const api = (as = admin) =>
+  request(testApp((routes) => registerJobRoutes(routes, () => t.db), signedInAs(as)).app);
+const retry = (body: object = { runId }, job = mail) =>
+  api()
+    .post(path + '/' + job + '/retry')
+    .send(body);
+const list = async () => BackgroundJobs.parse((await api().get(path).expect(200)).body).items;
+const current = async () => (await list()).find((item) => item.job === mail);
+
+beforeAll(async () => {
+  vi.stubEnv(signUp, 'false');
+  t = await openTestDb();
+});
+beforeEach(async () => {
+  await t.db.delete(jobs);
+  await t.db.delete(schema.organisations);
+  admin = await seedPrincipal(t, await seedOrganisation(t.db), 'it_admin');
+});
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await t.close();
+});
+
+it('lists all outcomes and excludes private error text, unknown rows and unrelated IDs', async () => {
+  const secret = 'private@example.test';
+  const lastSuccess = new Date(startedAt.getTime() - 1000);
+  const finishedAt = new Date();
+  const errorCode = [secret, admin.id, admin.organisationId].join(' ');
+  await t.db.insert(jobs).values([
+    { ...base, outcome: failed, errorCode, failures: 3, lastSuccess, finishedAt },
+    { ...base, name: 'old-mail', outcome: 'worked', lastSuccess },
+    { ...base, name: 'lesson-pages', outcome: running, heartbeatAt: finishedAt },
+    { ...base, name: 'video-files', outcome: running },
+    { ...base, name: secret, outcome: failed },
+  ]);
+  const response = await api().get(path).expect(200);
+  for (const privateText of [secret, admin.id, admin.organisationId]) {
+    expect(response.text).not.toContain(privateText);
+  }
+  const items = BackgroundJobs.parse(response.body).items;
+  const outcomes = Object.fromEntries(items.map((item) => [item.job, item.outcome]));
+  expect(outcomes).toMatchObject({
+    'old-mail': 'worked',
+    'lesson-pages': running,
+    'video-files': 'stopped',
+    notifications: 'never',
+  });
+  expect(await current()).toEqual({
+    job: mail,
+    name: 'Course emails',
+    outcome: failed,
+    runId,
+    failures: 3,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    lastSuccess: lastSuccess.toISOString(),
+    errorCode: 'work_failed',
+    canRetry: true,
+    retryRequested: false,
+  });
+});
+
+it('requests one retry for a failed run and audits only the first request', async () => {
+  await t.db.insert(jobs).values({ ...base, outcome: failed });
+  expect((await retry().expect(200)).body.result).toBe('requested');
+  expect((await retry().expect(200)).body.result).toBe('already_requested');
+  expect(await current()).toMatchObject({ canRetry: false, retryRequested: true });
+  expect(await allAudit(t)).toMatchObject([
+    {
+      actorId: admin.id,
+      targetId: admin.organisationId,
+      action: 'background_job.retry_requested',
+      details: { job: mail },
+    },
+  ]);
+});
+
+it('clears a stopped run request on recovery and refuses another', async () => {
+  await t.db.insert(jobs).values({ ...base, outcome: running });
+  expect(await current()).toMatchObject({ canRetry: true });
+  await retry().expect(200);
+  await heartbeatJob(t.db, mail, runId);
+  expect(await current()).toMatchObject({ canRetry: false, retryRequested: false });
+  expect((await retry().expect(409)).body.error.code).toBe(changed);
+});
+
+it('never substitutes a new failed run for the one seen', async () => {
+  await t.db.insert(jobs).values({ ...base, outcome: failed });
+  const seen = await current();
+  const next = await startJob(t.db, mail);
+  await finishJob(t.db, mail, next, { outcome: failed, failures: 1 });
+  expect((await retry({ runId: seen?.runId }).expect(409)).body.error.code).toBe(changed);
+  expect(await readJobs(t.db)).toMatchObject([{ runId: next, retryRunId: null }]);
+  expect(await allAudit(t)).toEqual([]);
+});
+
+it.each(['worked', 'partly'] as const)('does not retry a run with outcome %s', async (outcome) => {
+  await t.db.insert(jobs).values({ ...base, outcome });
+  expect(await current()).toMatchObject({ canRetry: false });
+  await retry().expect(409);
+});
+
+it('distinguishes unknown jobs, missing runs and bad input', async () => {
+  expect((await retry({ runId }, 'other').expect(404)).body.error.code).toBe('not_found');
+  await retry().expect(409);
+  await retry({}).expect(400);
+  await retry({ runId: 'wrong' }).expect(400);
+  await retry({ runId, organisationId: admin.organisationId }).expect(400);
+});
+
+it('checks permission, company sign-up and shared installs on both routes', async () => {
+  const refused = async (as: Principal) => {
+    await api(as).get(path).expect(403);
+    await api(as)
+      .post(path + '/mail/retry')
+      .send({ runId })
+      .expect(403);
+  };
+  await refused(PERSON);
+  vi.stubEnv(signUp, 'true');
+  await refused(admin);
+  vi.stubEnv(signUp, 'false');
+  await seedOrganisation(t.db);
+  await refused(admin);
+});

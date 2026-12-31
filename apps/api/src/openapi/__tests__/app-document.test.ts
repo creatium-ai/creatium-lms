@@ -198,6 +198,12 @@ describe('the document of the real app', () => {
     },
   );
 
+  it('documents a missing job and a run that changed', () => {
+    const { responses } = paths['/admin/jobs/{job}/retry'].post;
+    expect(responses['404']['x-error-codes']).toEqual(['not_found']);
+    expect(responses['409']['x-error-codes']).toContain('job_changed');
+  });
+
   it('describes the mail settings and the limit on test emails', () => {
     const mail = paths['/admin/mail'];
     expect(mail.put.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);

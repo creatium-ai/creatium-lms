@@ -1,0 +1,123 @@
+'use client';
+
+import { styled } from '@mui/material/styles';
+import type { BackgroundJob } from '@open-lms/contracts';
+import { Button, Notice } from '@open-lms/maker-ui';
+import { useEffect, useState } from 'react';
+import { RowName, Rows, RowValue, RowWords, rowLine } from '../../../_ui/settings-styles';
+import { askAgain } from './actions';
+import { when } from './when';
+
+const Row = styled('li')(
+  ({ theme }) => rowLine(theme),
+  ({ theme }) => ({
+    flexWrap: 'wrap',
+    overflowWrap: 'anywhere',
+    [theme.breakpoints.down('sm')]: { flexDirection: 'column', alignItems: 'start' },
+  }),
+);
+const Words = styled(RowWords)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'grid', flex: 'auto', width: '100%' },
+}));
+const Status = styled(RowValue)({
+  whiteSpace: 'normal',
+  overflow: 'visible',
+  '&:empty': { position: 'absolute' },
+});
+
+const outcomeText = {
+  failed: 'Failed',
+  worked: 'Worked',
+  stopped: 'Stopped',
+  running: 'Running',
+  never: 'Never ran',
+};
+const messages = {
+  requested: 'Will run again shortly',
+  changed: 'This job changed. Reload the page to see how it did.',
+  refused: 'You no longer have access to this job.',
+  unavailable: 'Could not confirm the request. Reload the page to check.',
+  idle: '',
+};
+
+function Retry({ item }: { item: BackgroundJob }) {
+  const [answer, setAnswer] = useState<keyof typeof messages>('idle');
+  const [busy, setBusy] = useState(false);
+  const { runId, job, name } = item;
+  async function send(id: string) {
+    setBusy(true);
+    try {
+      setAnswer(await askAgain(job, id));
+    } catch {
+      setAnswer('unavailable');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      {item.canRetry && !item.retryRequested && runId && answer === 'idle' ? (
+        <Button
+          variant="secondary"
+          loading={busy}
+          aria-label={`Try again for ${name}`}
+          onClick={() => void send(runId)}
+        >
+          Try again
+        </Button>
+      ) : null}
+      <Status role="status" aria-label={name}>
+        {item.retryRequested ? messages.requested : messages[answer]}
+      </Status>
+    </>
+  );
+}
+
+function Result({ item, now }: { item: BackgroundJob; now: Date | null }) {
+  const at = item.finishedAt ?? item.startedAt;
+  const { failures, outcome } = item;
+  return (
+    <Status>
+      {outcomeText[outcome]}
+      {at && now ? <time dateTime={at}> {when(at, now, outcome)}</time> : null}
+      {failures > 0 ? ` (${failures} ${failures === 1 ? 'failure' : 'failures'})` : null}
+    </Status>
+  );
+}
+
+const problem = ({ outcome }: BackgroundJob) => outcome === 'failed' || outcome === 'stopped';
+
+export function JobsUnavailable() {
+  return (
+    <Notice tone="warning" role="alert">
+      Could not load background jobs. Reload the page.
+    </Notice>
+  );
+}
+
+export function Jobs({ items }: { items: BackgroundJob[] }) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const sorted = items.toSorted((a, b) => Number(problem(b)) - Number(problem(a)));
+  const healthy = !items.some(problem) && items.some(({ outcome }) => outcome !== 'never');
+  return (
+    <>
+      {healthy ? <Status>Everything is working.</Status> : null}
+      <Rows component="ul">
+        {sorted.map((item) => (
+          <Row key={item.job}>
+            <Words>
+              <RowName>{item.name}</RowName>
+              <Result item={item} now={now} />
+            </Words>
+            {item.canRetry || item.retryRequested ? <Retry key={item.runId} item={item} /> : null}
+          </Row>
+        ))}
+      </Rows>
+    </>
+  );
+}

@@ -21,7 +21,7 @@ export async function findMailSettings(db: Database): Promise<MailSettingsRow | 
   return row;
 }
 
-async function mayChange(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
+export async function mayChangeInstall(tx: Transaction, actor: PeopleActor, policy: PeoplePolicy) {
   // Prevent a second organisation arriving between the count and the change.
   await tx.execute(sql`lock table organisations in share mode`);
   return (await singleOrganisation(tx)) && (await openScene(tx, actor, policy));
@@ -66,7 +66,7 @@ export function saveMailSettings(
   { seen, previous, isSaved }: MailEdit = {},
 ): Promise<MailSettingsRow | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
-    if (!(await mayChange(tx, actor, policy))) {
+    if (!(await mayChangeInstall(tx, actor, policy))) {
       return 'not_allowed';
     }
     const current = await lockedSettings(tx);
@@ -101,7 +101,7 @@ export function removeMailSettings(
   seen?: SeenMail,
 ): Promise<'done' | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
-    if (!(await mayChange(tx, actor, policy))) {
+    if (!(await mayChangeInstall(tx, actor, policy))) {
       return 'not_allowed';
     }
     const current = await lockedSettings(tx);

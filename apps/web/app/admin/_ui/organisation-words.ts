@@ -1,5 +1,6 @@
 /** What an audit record says was done to the company, its job titles, its skills or its own fields. */
 export const ORGANISATION_DID: Readonly<Record<string, string>> = {
+  'background_job.retry_requested': 'asked to run a background job again for',
   'skill.created': 'added',
   'skill.renamed': 'renamed',
   'job_role.created': 'created',

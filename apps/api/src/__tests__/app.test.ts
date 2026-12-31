@@ -342,6 +342,8 @@ describe('the routes', () => {
       'put /me/notifications/opened': 'signed-in',
       'get /admin/reminders': 'platform.manage',
       'put /admin/reminders': 'platform.manage',
+      'get /admin/jobs': 'platform.manage',
+      'post /admin/jobs/:job/retry': 'platform.manage',
       'get /admin/mail': 'platform.manage',
       'put /admin/mail': 'platform.manage',
       'delete /admin/mail': 'platform.manage',

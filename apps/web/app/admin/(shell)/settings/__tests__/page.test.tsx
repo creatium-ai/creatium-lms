@@ -6,6 +6,7 @@ import { resetRequest } from '../../../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { loadMe, type MeResult } from '../../../../_api/me';
+import { mayOpenEmail } from '../../../_guard/mail';
 import { shellData } from '../../../_guard/shell-data';
 import { ADMIN_TITLE } from '../../../_ui/brand';
 import { ShellMenuProvider } from '../../../_ui/shell-menu';
@@ -18,6 +19,7 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_guard/mail', () => ({ mayOpenEmail: vi.fn(async () => true) }));
 vi.mock('../_rows/states', () => ({ rowStatesOf: vi.fn(() => ({})) }));
 
 const answer = (result: MeResult) => vi.mocked(loadMe).mockResolvedValue(result);
@@ -53,6 +55,7 @@ describe('the Settings address', () => {
       [
         ['Name', '/admin/settings/general'],
         ['Email', '/admin/settings/email'],
+        ['Background jobs', '/admin/settings/jobs'],
         ['Notifications', '/admin/settings/notifications'],
         ['Audit log', '/admin/settings/audit-log'],
         ['Desktop app', '/admin/settings/general/desktop'],
@@ -82,6 +85,13 @@ describe('the Settings address', () => {
     // The desktop link shares General's permission and needs no separate row state.
     const states = rows.filter(([, path]) => path !== '/admin/settings/general/desktop');
     expect(keys).toHaveLength(states.length);
+  });
+
+  it('hides jobs if the mail server check finds another company', async () => {
+    vi.mocked(mayOpenEmail).mockResolvedValueOnce(false);
+    await openAs('admin');
+    expect(screen.queryByRole('link', { name: 'Background jobs' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Email' })).toBeTruthy();
   });
 
   it.each([{}, { tab: 'no-such-tab' }])('opens on Company for %j', async (query) => {
