@@ -11,9 +11,9 @@ export interface LatestNews {
 /** The newest announcement of a course. A course without one, or one that cannot be read, shows none. */
 export async function latestNews(courseId: string): Promise<LatestNews | null> {
   const result = await myAnnouncements({ courseId, limit: '1' }).catch(() => null);
-  if (!result?.ok || result.data.items.length === 0) {
+  const newest = result?.ok ? result.data.items[0] : undefined;
+  if (!result?.ok || newest === undefined) {
     return null;
   }
-  const { items, nextCursor } = result.data;
-  return { courseId, newest: items[0], hasOlder: nextCursor !== null };
+  return { courseId, newest, hasOlder: result.data.nextCursor !== null };
 }

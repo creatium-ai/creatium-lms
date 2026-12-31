@@ -116,7 +116,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseItems,
     moves: columns(
-      `id organisation_id course_id module_id kind title description position content_url
+      `id organisation_id course_id module_id optional kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
        activity open_in may_record page_id file_id video_id library_item_id removed_at created_at
        updated_at`,

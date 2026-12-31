@@ -53,7 +53,7 @@ function inOrder(course: MockEnrolment, itemId: string): LessonBefore | undefine
     if (lesson.id === itemId) {
       return attempt === null && completedAt === null ? toDo : undefined;
     }
-    if (completedAt === null) {
+    if (!lesson.optional && completedAt === null) {
       toDo = { id: lesson.id, title: lesson.title };
     }
   }

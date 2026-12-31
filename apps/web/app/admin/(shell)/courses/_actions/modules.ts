@@ -37,8 +37,15 @@ function itemAt(path: string, sent: SaveModulesBody | undefined): SavedItem | un
 const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null =>
   itemAt(path, sent)?.title ?? null;
 
-const missingSkill = (failure: ApiFailure) =>
-  failure.kind === 'conflict' && failure.paths?.includes('skillIds');
+function conflictOf(failure: ApiFailure): Failure | undefined {
+  if (failure.kind !== 'conflict') {
+    return undefined;
+  }
+  if (failure.paths?.includes('modules')) {
+    return { kind: 'required_lesson' };
+  }
+  return failure.paths?.includes('skillIds') ? { kind: 'no_such_skill' } : undefined;
+}
 
 /** The lesson whose tool the API refused. One from the library has its tool from there. */
 function refusedTool(
@@ -64,8 +71,9 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (file !== undefined) {
     return { kind: 'file_gone', title: titleAt(file, sent) };
   }
-  if (missingSkill(result)) {
-    return { kind: 'no_such_skill' };
+  const conflict = conflictOf(result);
+  if (conflict) {
+    return conflict;
   }
   if (expiredChoice(result)) {
     return { kind: 'choice_expired' };

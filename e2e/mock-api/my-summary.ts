@@ -32,7 +32,9 @@ function isDueSoon(enrolment: MockEnrolment, now: Date): boolean {
 /** Lessons added since a course was completed. One taken offline has nothing to do. */
 const addedTo = (enrolment: MockEnrolment): number =>
   accessOf(enrolment).available && stateOf(enrolment) === 'completed'
-    ? itemsOf(enrolment).filter(({ completedAt }) => completedAt === null).length
+    ? itemsOf(enrolment).filter(
+        ({ completedAt, course }) => !course.optional && completedAt === null,
+      ).length
     : 0;
 
 function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {

@@ -46,7 +46,7 @@ it.each(THEMES)(
     const date = container.querySelector('[role="status"] time');
     expect(date?.textContent).toBe('Dec 26, 2026');
     expect(date?.getAttribute('datetime')).toBe(MARKED.completedDay);
-    expect(container.textContent).not.toMatch(/Lesson completed|was added later/);
+    expect(container.textContent).not.toMatch(/Lesson completed|your course stays completed/);
     expect(getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   },
 );

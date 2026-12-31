@@ -1,5 +1,5 @@
 {
-  "id": "06222243-5ac8-497f-b4a5-9b2ea9c4d975",
+  "id": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "prevId": "dd8af461-a3c9-40ad-a4ea-689a072646a1",
   "version": "7",
   "dialect": "postgresql",
@@ -5218,6 +5218,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "optional": {
+          "name": "optional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "kind": {
           "name": "kind",
@@ -12718,121 +12725,6 @@
         "survey_asked_outcome_known": {
           "name": "survey_asked_outcome_known",
           "value": "\"survey_asked\".\"outcome\" in ('sent', 'skipped')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.course_announcements": {
-      "name": "course_announcements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "edited_at": {
-          "name": "edited_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "course_announcements_list": {
-          "name": "course_announcements_list",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "course_announcements_course_fk": {
-          "name": "course_announcements_course_fk",
-          "tableFrom": "course_announcements",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "course_announcements_title": {
-          "name": "course_announcements_title",
-          "value": "char_length(\"course_announcements\".\"title\") between 1 and 80"
-        },
-        "course_announcements_text": {
-          "name": "course_announcements_text",
-          "value": "char_length(\"course_announcements\".\"text\") between 1 and 2000"
         }
       },
       "isRLSEnabled": false
