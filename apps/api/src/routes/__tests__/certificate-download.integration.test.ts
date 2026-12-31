@@ -236,6 +236,16 @@ describe('private course certificate', () => {
     await as().get(lookup()).expect(404);
   });
 
+  it('stays with its owner after their access to the course ends', async () => {
+    const url = download(await earn());
+    await t.db
+      .update(schema.enrolments)
+      .set({ endsAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.enrolments.id, who.id));
+    await as().get(lookup()).expect(200);
+    await as().get(url).expect(200);
+  });
+
   it('refuses an old link after the enrolment is removed', async () => {
     const url = download(await earn());
     await t.db
