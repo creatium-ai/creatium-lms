@@ -1,4 +1,10 @@
-import { AssignmentInput, canBeSeen, Title, type HandInWay } from '@open-lms/contracts';
+import {
+  AssignmentInput,
+  canBeSeen,
+  Title,
+  withoutControl,
+  type HandInWay,
+} from '@open-lms/contracts';
 import { changedTo, oneLine, type DraftItem } from '../_modules/draft';
 import { ASSIGNMENT_ERRORS } from './assignment-copy';
 
@@ -54,7 +60,8 @@ const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErr
 export function checkAssignment({ values, was, key }: Checking): Checked {
   const title = oneLine(values.title);
   const isTitled = isRightTitle(title, was);
-  const { instructions, accepts, optional } = values;
+  const { accepts, optional } = values;
+  const instructions = withoutControl(values.instructions);
   const content = AssignmentInput.safeParse({ kind: 'assignment', instructions, accepts });
   if (isTitled && content.success) {
     const description = was?.description ?? null;

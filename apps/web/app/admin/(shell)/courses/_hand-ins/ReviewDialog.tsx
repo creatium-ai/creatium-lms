@@ -71,11 +71,17 @@ const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
   </>
 );
 
+interface ReviewDialogProps extends ReviewProps {
+  /** `isOutdated`: what the list says of this work is no longer so. */
+  onClose: (isOutdated: boolean) => void;
+}
+
 /** One learner's work for one assignment: all its versions, and the answer to the newest. */
-export function ReviewDialog(props: ReviewProps & { onClose: () => void }): JSX.Element {
-  const { row, onClose } = props;
+export function ReviewDialog(props: ReviewDialogProps): JSX.Element {
+  const { row } = props;
   const review = useReview(props);
-  const { work, problem, sending } = review;
+  const { work, problem, sending, isOutdated } = review;
+  const onClose = () => props.onClose(isOutdated);
   const canReview = work?.canReview ?? false;
   return (
     <Dialog

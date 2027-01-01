@@ -34,6 +34,7 @@ import {
   isDivided,
   publishedUnseen,
   readModules,
+  restoreItem,
   saveModules,
   stored,
 } from './admin-modules.ts';
@@ -100,6 +101,7 @@ import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
 import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
+import { listRemoved } from './removed-items.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
@@ -1063,6 +1065,26 @@ const ROUTES: readonly Route[] = [
     run: (call, [id]) =>
       withCourse(call, id, (course) =>
         saveModules(call.token, course, isStarted(call, course), call.body),
+      ),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}\\/removed-items`),
+    access: MANAGE,
+    run: (call, [id]) =>
+      withCourse(call, id, (course) => pageOf(listRemoved(call.token, course.id), call.query)),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/removed-items\\/([^/]+)\\/restore`),
+    access: MANAGE,
+    run: (call, [id, itemId]) =>
+      withCourse(call, id, (course) =>
+        restoreItem(call.token, course, {
+          id: itemId,
+          seen: call.query.get('removal'),
+          wasPublished: call.query.get('wasPublished') === 'true',
+        }),
       ),
   },
   {

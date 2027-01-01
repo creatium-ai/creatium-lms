@@ -111,6 +111,49 @@ describe('the hand-ins of a course', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it('answers the version on screen when a newer one came, and reads the list again', async () => {
+    await show();
+    await open();
+    vi.mocked(answerHandIn).mockResolvedValueOnce({ kind: 'conflict' });
+    const [second] = work.versions;
+    const third = { ...(second as (typeof work.versions)[number]), id: id(6), number: 3 };
+    vi.mocked(readHandIn).mockResolvedValue({ ...work, versions: [third, ...work.versions] });
+    await press(C.accept);
+    await press(C.accept);
+    expect(vi.mocked(answerHandIn).mock.calls.map(([asked]) => asked.handInId)).toEqual([
+      row.id,
+      third.id,
+    ]);
+  });
+
+  it('reads the list again when what it said of the work is no longer so', async () => {
+    vi.mocked(readHandIn).mockResolvedValue({
+      ...work,
+      versions: work.versions.slice(1),
+      canReview: false,
+    });
+    await show();
+    await open();
+    await act(async () => void fireEvent.click(within(dialog()).getByText(C.close)));
+    expect(readHandIns).toHaveBeenCalledWith(COURSE, { show: 'waiting' });
+  });
+
+  it('leaves the list alone when nothing changed', async () => {
+    vi.mocked(readHandIn).mockResolvedValue({ ...work, canReview: false });
+    await show();
+    await open();
+    await act(async () => void fireEvent.click(within(dialog()).getByText(C.close)));
+    expect(readHandIns).not.toHaveBeenCalled();
+  });
+
+  it('says that a draft takes no answer', async () => {
+    vi.mocked(answerHandIn).mockResolvedValue({ kind: 'not_published' });
+    await show();
+    await open();
+    await press(C.accept);
+    expect(screen.getByText(C.unpublished)).toBeTruthy();
+  });
+
   it('can only be read by someone who may not review', async () => {
     vi.mocked(readHandIn).mockResolvedValue({ ...work, canReview: false });
     await show();

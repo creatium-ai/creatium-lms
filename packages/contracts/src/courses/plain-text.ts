@@ -17,6 +17,9 @@ function hasControl(value: string, allowLineBreaks: boolean): boolean {
 export const oneLine = (value: string): boolean => !hasControl(value, false);
 /** Tabs and line breaks may stay. */
 export const manyLines = (value: string): boolean => !hasControl(value, true);
+/** A text that was pasted, without the marks nobody sees and nothing may hold. */
+export const withoutControl = (value: string): string =>
+  manyLines(value) ? value : [...value].filter(manyLines).join('');
 export const NO_CONTROL = 'Control characters are not allowed';
 
 /** What someone writes at length: a task, the work handed in for it, or a comment on that. */

@@ -100,7 +100,7 @@ export function registerHandIns(api: Api, db: () => Database): void {
     params: HandInParams,
     body: ReviewHandInBody,
     response: HandInForReview,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'course_not_published', 'conflict'],
     handler: async ({ principal, scope, params, body, requestId, log }) => {
       const asked = { scope, ...params, ...body };
       const result = await reviewHandIn(db(), actorOf(principal, requestId), asked);

@@ -168,6 +168,28 @@ describe('an assignment for a learner', () => {
     expect(screen.getByText('Waiting for review')).toBeTruthy();
   });
 
+  it('asks for a link once its author wants one, and no longer for text', async () => {
+    vi.mocked(sendHandIn).mockResolvedValue(refused('conflict', 409));
+    await show();
+    write('Late');
+    const now = itemAnswer({
+      content: { ...content, accepts: ['link'] },
+      attempt: attemptProgress({ progress: 0 }),
+    } as never);
+    vi.mocked(launchItem).mockResolvedValue({ ok: true, data: now });
+    await press(C.send);
+    expect(screen.getByText(TROUBLE.changed)).toBeTruthy();
+    expect(screen.getByLabelText(C.link)).toBeTruthy();
+    expect(screen.queryByLabelText(C.text)).toBeNull();
+  });
+
+  it('hands in pasted text without the marks nobody sees', async () => {
+    await show();
+    write('One\u0007\nTwo\u0000');
+    await press(C.send);
+    expect(sent()[0]?.work).toEqual({ format: 'text', text: 'One\nTwo' });
+  });
+
   it('can be read again when its work did not load', async () => {
     vi.mocked(readHandIns).mockResolvedValueOnce(refused('offline', 0));
     await show();

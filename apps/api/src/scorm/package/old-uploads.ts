@@ -48,14 +48,23 @@ export async function removeOldUploads(log: Log, parent = tmpdir()): Promise<voi
   }
 }
 
-/** Looks now and then every hour. */
-export function startOldUploadSweep(log: Log): () => void {
-  const sweep = () =>
-    removeOldUploads(log).catch((err: unknown) =>
-      log({ level: 'warn', msg: 'old uploads not looked for', error: reasonOf(err) }),
-    );
-  void sweep();
-  const timer = setInterval(() => void sweep(), HOUR_MS);
+/** Looks now and every idle hour. Stopping waits for the scan already in progress. */
+export function startOldUploadSweep(log: Log) {
+  let running: Promise<void> | undefined;
+  const sweep = () => {
+    running ??= removeOldUploads(log)
+      .catch((err: unknown) => {
+        log({ level: 'warn', msg: 'old uploads not looked for', error: reasonOf(err) });
+      })
+      .finally(() => {
+        running = undefined;
+      });
+  };
+  sweep();
+  const timer = setInterval(sweep, HOUR_MS);
   timer.unref();
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    return running;
+  };
 }

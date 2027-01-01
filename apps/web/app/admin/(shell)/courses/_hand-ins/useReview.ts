@@ -1,6 +1,11 @@
 'use client';
 
-import type { HandInForReview, HandInRow, ReviewHandInBody } from '@open-lms/contracts';
+import type {
+  HandInForReview,
+  HandInRow,
+  HandInState,
+  ReviewHandInBody,
+} from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { failureText } from '../_copy/reasons';
 import { answerHandIn, readHandIn, type ReviewOutcome } from './actions';
@@ -14,8 +19,22 @@ export interface ReviewProps {
   onSaved: (said: string) => void;
 }
 
-const whyNot = (outcome: Exclude<ReviewOutcome, { kind: 'saved' }>): string =>
-  outcome.kind === 'gone' ? C.gone : failureText(outcome, C.changed);
+function whyNot(outcome: Exclude<ReviewOutcome, { kind: 'saved' }>): string {
+  if (outcome.kind === 'not_published') {
+    return C.unpublished;
+  }
+  return outcome.kind === 'gone' ? C.gone : failureText(outcome, C.changed);
+}
+
+function stateOf({ versions }: HandInForReview): HandInState {
+  const decision = versions[0]?.review?.decision;
+  return decision === 'accept' ? 'accepted' : (decision ?? 'waiting');
+}
+
+/** Whether what the list says of this work is no longer so. */
+const isOutdated = (row: HandInRow, work: HandInForReview | null | undefined): boolean =>
+  work === null ||
+  (work !== undefined && (work.versions[0]?.id !== row.id || stateOf(work) !== row.state));
 
 /** The work, undefined while it loads and null when it is not there. */
 function useWork(courseId: string, handInId: string) {
@@ -57,9 +76,9 @@ export function useReview({ courseId, row, onSaved }: ReviewProps) {
     setSending(decision);
     setProblem(null);
     const unsure = { kind: 'unreachable' } as const;
-    const outcome = await answerHandIn({ courseId, handInId: row.id }, checked.body).catch(
-      () => unsure,
-    );
+    // The newest version as it is on screen: another can have come since the list was read.
+    const handInId = work?.versions[0]?.id ?? row.id;
+    const outcome = await answerHandIn({ courseId, handInId }, checked.body).catch(() => unsure);
     if (outcome.kind === 'saved') {
       const said = decision === 'accept' ? saidAccepted : saidRevise;
       onSaved(said(learnerName(row.learner)));
@@ -71,7 +90,16 @@ export function useReview({ courseId, row, onSaved }: ReviewProps) {
     }
     setSending(null);
   };
-  return { work, draft, errors, change, sending, problem, answer };
+  return {
+    work,
+    isOutdated: isOutdated(row, work),
+    draft,
+    errors,
+    change,
+    sending,
+    problem,
+    answer,
+  };
 }
 
 export type Reviewing = ReturnType<typeof useReview>;

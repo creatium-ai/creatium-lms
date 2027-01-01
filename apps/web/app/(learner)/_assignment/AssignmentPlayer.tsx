@@ -30,11 +30,12 @@ const Trouble = ({ trouble }: Pick<HandIns, 'trouble'>): JSX.Element => (
 interface MineProps extends Pick<PlayerProps, 'live'> {
   attemptId: string;
   task: AssignmentContent;
+  readTask: () => void;
 }
 
 /** What the learner handed in, and the next version where one is asked for. */
-function Mine({ live, attemptId, task }: MineProps): JSX.Element {
-  const work = useHandIns(attemptId, live, task.accepts[0] ?? 'text');
+function Mine({ live, attemptId, task: { accepts }, readTask }: MineProps): JSX.Element {
+  const work = useHandIns(attemptId, live, { accepts, readTask });
   const { mine, read, trouble } = work;
   if (mine === undefined) {
     return <S.Quiet role="status">{C.loading}</S.Quiet>;
@@ -54,7 +55,7 @@ function Mine({ live, attemptId, task }: MineProps): JSX.Element {
   return (
     <>
       <Trouble trouble={trouble} />
-      {mine.canHandIn ? <HandInForm work={work} accepts={task.accepts} /> : null}
+      {mine.canHandIn ? <HandInForm work={work} accepts={accepts} /> : null}
       <HandedIn versions={mine.items} />
     </>
   );
@@ -74,7 +75,7 @@ export function AssignmentPlayer({ live }: PlayerProps): JSX.Element {
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <S.Parts>
           <S.Written>{task.instructions}</S.Written>
-          <Mine live={live} attemptId={attemptId} task={task} />
+          <Mine live={live} attemptId={attemptId} task={task} readTask={again} />
         </S.Parts>
       </Sheet>
     </Stage>

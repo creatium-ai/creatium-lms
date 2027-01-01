@@ -6,7 +6,7 @@ import {
   type HandInsQuery,
   type ReviewHandInBody,
 } from '@open-lms/contracts';
-import { callAdminApi, type ApiResult } from './admin-call';
+import { callAdminApi, telling, type ApiResult, type Told } from './admin-call';
 
 const pathOf = (courseId: string): string => `/progress/courses/${courseId}/hand-ins`;
 
@@ -30,10 +30,14 @@ export const fetchHandIn = ({
 export const reviewHandIn = (
   { courseId, handInId }: HandInParams,
   body: ReviewHandInBody,
-): Promise<ApiResult<HandInForReview>> =>
-  callAdminApi({
-    method: 'POST',
-    path: `${pathOf(courseId)}/${handInId}/review`,
-    body,
-    shape: HandInForReview,
-  });
+): Promise<Told<HandInForReview, 'not_published'>> =>
+  telling(
+    {
+      method: 'POST',
+      path: `${pathOf(courseId)}/${handInId}/review`,
+      body,
+      shape: HandInForReview,
+    },
+    'course_not_published',
+    'not_published',
+  );

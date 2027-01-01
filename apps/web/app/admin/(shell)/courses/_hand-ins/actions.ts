@@ -11,7 +11,8 @@ import {
 import { fetchHandIn, fetchHandIns, reviewHandIn } from '../../../../_api/hand-ins';
 import { failureOf, type Failure } from '../_actions/outcome';
 
-export type ReviewOutcome = { kind: 'saved' } | Failure;
+/** `not_published`: a draft takes no answers, and learners would not see one. */
+export type ReviewOutcome = { kind: 'saved' } | { kind: 'not_published' } | Failure;
 
 /** A page of the hand-ins of a course. Null when it could not be read. */
 export async function readHandIns(
@@ -47,5 +48,8 @@ export async function answerHandIn(
     return { kind: 'failed', requestId: null };
   }
   const answer = await reviewHandIn(params.data, body.data);
-  return answer.ok ? { kind: 'saved' } : failureOf(answer);
+  if (answer.ok) {
+    return { kind: 'saved' };
+  }
+  return answer.kind === 'not_published' ? { kind: 'not_published' } : failureOf(answer);
 }

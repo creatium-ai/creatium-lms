@@ -23,6 +23,49 @@ async function agedFile(db: Database) {
 const runOf = async (db: Database) =>
   (await readJobs(db)).find(({ name }) => name === 'lesson-files');
 
+it.skipIf(!url)('keeps storage failures when the final lesson-file batch also fails', async () => {
+  const pg = await openRealPostgres(url ?? '', 'lesson_file_counts');
+  const { db, pool } = pg;
+  const store = memoryMediaStore();
+  const log = vi.fn();
+  try {
+    for (let i = 0; i < 4; i++) {
+      const { key } = await agedFile(db);
+      await store.put(key, Readable.from(['x']), { length: 1, contentType: 'application/pdf' });
+    }
+    vi.spyOn(store, 'delete')
+      .mockRejectedValueOnce(new Error('Storage unavailable'))
+      .mockRejectedValueOnce(new Error('Storage unavailable'));
+    await pool.query(`
+      create function refuse_cleanup() returns trigger language plpgsql as $$
+      begin raise exception 'Batch unavailable'; end $$;
+      create trigger refuse_cleanup before delete on lesson_files
+      for each statement execute function refuse_cleanup()
+    `);
+    // Joining the immediate round avoids racing its final tracking write.
+    await startLessonFileSweep(db, store, log)();
+    const failed = await runOf(db);
+    expect(failed).toMatchObject({ outcome: 'failed', failures: 3, lastSuccess: null });
+    expect(await db.$count(lessonFiles, eq(lessonFiles.state, 'deleting'))).toBe(4);
+    expect(store.keys()).toHaveLength(2);
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ msg: 'lesson file sweep failed' }));
+    expect(log).not.toHaveBeenCalledWith(
+      expect.objectContaining({ msg: 'unused lesson files removed' }),
+    );
+    if (!failed) {
+      throw new Error('Expected a recorded sweep failure');
+    }
+    await pool.query('drop trigger refuse_cleanup on lesson_files');
+    expect(await requestRetry(db, 'lesson-files', failed.runId)).toBe('requested');
+    await startLessonFileSweep(db, store, log)();
+    expect(await runOf(db)).toMatchObject({ outcome: 'worked', failures: 0, retryRunId: null });
+    expect(await db.$count(lessonFiles)).toBe(0);
+    expect(store.keys()).toEqual([]);
+  } finally {
+    await pg.close();
+  }
+});
+
 it.skipIf(!url)('retries one failed lesson-file sweep through the operator job', async () => {
   const pg = await openRealPostgres(url ?? '', 'lesson_file_sweep');
   const { db } = pg;

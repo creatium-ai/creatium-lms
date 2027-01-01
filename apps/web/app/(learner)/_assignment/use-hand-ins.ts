@@ -58,10 +58,21 @@ function usePressId() {
   };
 }
 
+interface Task {
+  accepts: readonly HandInWay[];
+  /** Reads what is asked for again: its author may have changed it. */
+  readTask: () => void;
+}
+
+/** What is typed, in a way that is still taken. */
+const takenAs = (draft: WorkDraft, accepts: readonly HandInWay[]): WorkDraft =>
+  accepts.includes(draft.way) ? draft : { ...draft, way: accepts[0] ?? 'text' };
+
 /** The work of a learner for one assignment: what is there, what is typed, and handing it in. */
-export function useHandIns(attemptId: string, live: LivePlayable, first: HandInWay) {
+export function useHandIns(attemptId: string, live: LivePlayable, { accepts, readTask }: Task) {
   const { mine, show, read } = useMine(attemptId, live.fail);
-  const [draft, setDraft] = useState<WorkDraft>({ way: first, text: '', link: '' });
+  const [typed, setDraft] = useState<WorkDraft>({ way: 'text', text: '', link: '' });
+  const draft = takenAs(typed, accepts);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [isSending, setSending] = useState(false);
   const busy = useRef(false);
@@ -77,6 +88,7 @@ export function useHandIns(attemptId: string, live: LivePlayable, first: HandInW
       await live.refresh();
     } else if (answer.failure.code === CONFLICT) {
       setTrouble('changed');
+      readTask();
       await read();
     } else if (!show(answer)) {
       setTrouble('failed');

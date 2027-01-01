@@ -21,6 +21,7 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules, type ModulesView } from '../_modules/load';
+import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -101,9 +102,10 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [parts, content, numbers, mayRead, coming] = await Promise.all([
+  const [parts, content, removed, numbers, mayRead, coming] = await Promise.all([
     loadParts(course, abilities, query ?? {}, me.organisationId),
     loadModules(course),
+    loadRemoved(course),
     loadNumbers(course, abilities),
     loadMayRead(course, me.permissions),
     isPictureComing(course),
@@ -117,6 +119,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
         {...parts}
         content={content}
+        removed={removed}
         {...numbers}
         handIns={handIns}
         atLearners={asksLearners(query ?? {})}

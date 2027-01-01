@@ -106,6 +106,12 @@ export function HandInsSection({ courseId, view }: HandInsSectionProps): JSX.Ele
     // How far the learner is changed too.
     router.refresh();
   };
+  const onClose = (isOutdated: boolean) => {
+    setOpen(null);
+    if (isOutdated) {
+      void list.again();
+    }
+  };
   return (
     <SectionCard title={C.title} actions={<Filter list={list} />}>
       <S.Stack aria-busy={list.busy}>
@@ -120,7 +126,7 @@ export function HandInsSection({ courseId, view }: HandInsSectionProps): JSX.Ele
           courseId={courseId}
           row={open}
           onSaved={onSaved}
-          onClose={() => setOpen(null)}
+          onClose={onClose}
         />
       ) : null}
     </SectionCard>
