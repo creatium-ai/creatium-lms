@@ -964,6 +964,10 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/learners/export?unit=${a.unit}`),
   ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
+  'GET /progress/at-risk': [
+    at(() => '/progress/at-risk'),
+    at((a) => `/progress/at-risk?unit=${a.unit}`),
+  ],
   'GET /progress/summary': [
     at(() => '/progress/summary'),
     at((a) => `/progress/summary?unit=${a.unit}`),

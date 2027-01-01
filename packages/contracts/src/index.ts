@@ -57,6 +57,7 @@ export * from './own-fields.js';
 export * from './own-values.js';
 export * from './overview.js';
 export * from './analytics.js';
+export * from './at-risk.js';
 export * from './due-date.js';
 export * from './join-code.js';
 export * from './enrolment-rules.js';

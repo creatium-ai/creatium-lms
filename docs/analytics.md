@@ -160,6 +160,29 @@ chooses this for themselves, never for others, for up to 10 reports.
 A person can have 50 reports, and a company 200 shared ones. A report goes away with the account of who
 made it. Making, changing, deleting and exporting one is in the audit log, without its name.
 
+## May not finish in time
+
+**May not finish in time**, at the top of Analytics, lists people with a course due in the next 30
+days, the soonest first. The due date is the soonest one that asks for the course: their own, that of
+a rule, or that of a learning path. Someone is in the list for one or more of these reasons, and the
+reason stands beside the name:
+
+- **No activity**: nothing done in the course for 14 days, counted from the last time they got the
+  course if that is later: by hand, by a rule or by a learning path.
+- **Little done**: seven days or fewer are left, and less than half is done.
+- **Failed a lesson**: the latest SCORM or cmi5 result of a lesson they still have to finish is failed.
+- **Late for a learning path**: the path's due date has passed and they have not finished the course.
+
+A lesson that is not open yet never counts against anyone: what is done is a share of the lessons that
+are open, and no activity counts from the day there is something open to do.
+
+These are fixed rules. No model and no AI provider is used, and nothing is stored: the list is worked
+out each time it is opened. Whoever is late for the course itself is not here but under Overdue, and
+neither is anybody who finished, lost access, or renews a certificate.
+
+It is for people with `progress.read`. A manager of some teams gets only the people in those teams.
+Readers never find themselves in it, no learner page shows it, and the LMS sends nothing because of it.
+
 ## API
 
 | Route                                                     | Gives                                                                         |
@@ -173,6 +196,7 @@ made it. Making, changing, deleting and exporting one is in the audit log, witho
 | `GET /progress/courses/<id>/gradebook?search=ada`         | Everyone who has the course now, with their scores and course grade           |
 | `GET /progress/courses/<id>/gradebook/export`             | The whole gradebook as a CSV file                                             |
 | `GET /progress/learners/export?status=late&unit=<id>`     | The people of every course as a CSV file                                      |
+| `GET /progress/at-risk?unit=<id>`                         | Who may not finish in time, each with the reasons                             |
 | `GET /saved-reports` and `/saved-reports/<id>`            | The reports the caller can open, and the choices of one                       |
 | `GET /saved-reports/<id>/rows`                            | What it says now, a page at a time                                            |
 | `GET /saved-reports/<id>/export`                          | The same lines as a CSV file                                                  |

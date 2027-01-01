@@ -22,6 +22,7 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './certificates.js';
 export * from './course-grades.js';
+export * from './at-risk.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
 export * from './certificate-download.js';

@@ -28,6 +28,7 @@ import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
 import { allLearnersFile, learnersFile } from '../progress/learners-file.js';
 import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { mustSee, mustSeeAmong } from '../progress/must-see.js';
+import { registerAtRiskRoute } from './at-risk.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
 import { registerLessonHistory } from './lesson-history.js';
@@ -172,4 +173,5 @@ export function registerProgressReportRoutes(api: Api, db: () => Database): void
   registerLearnersFile(api, db);
   registerAllLearnersFile(api, db);
   registerPersonReport(api, db);
+  registerAtRiskRoute(api, db);
 }

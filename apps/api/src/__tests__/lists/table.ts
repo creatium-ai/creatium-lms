@@ -159,6 +159,7 @@ export const LISTS: readonly List[] = [
     filters: ['status=overdue'],
   },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
+  { route: '/progress/at-risk', who: 'admin', key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
   { route: '/assessment-skills', who: 'admin' },
   {
