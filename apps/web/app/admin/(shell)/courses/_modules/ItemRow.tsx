@@ -9,7 +9,7 @@ import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { LIBRARY_COPY } from '../_library/copy';
 import { KindIcon } from '../_outline/KindIcon';
-import { KindTile } from '../_outline/outline-styles';
+import { Between, KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { UPLOAD_COPY } from '../_upload/upload-copy';
 import { isPackage, isUploadedVideo, pageOf, type DraftItem, type DraftModule } from './draft';
@@ -152,6 +152,11 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
+    {
+      id: 'text',
+      label: C.textAbove(Boolean(item.textAbove)),
+      onSelect: () => editor.askText('item', item.key),
+    },
     hideEntry(item.hidden, (hidden) => editor.hideItem(item, hidden)),
     {
       id: 'remove',
@@ -162,41 +167,52 @@ function entriesOf(
   ];
 }
 
+/** Under its name: whether learners see it, what it is, and what is said about it. */
+function About({ item }: { item: DraftItem }): JSX.Element {
+  const about = aboutItem(item);
+  return (
+    <S.Soft>
+      {item.hidden && (
+        <>
+          <span>{C.hidden}</span> &middot;{' '}
+        </>
+      )}
+      {typeOf(item)}
+      {item.optional && (
+        <>
+          {' '}
+          &middot; <span>Optional</span>
+        </>
+      )}
+      <OpeningLine opens={item.opens} before={' \u00b7 '} />
+      {about && <S.Description> &middot; {about}</S.Description>}
+    </S.Soft>
+  );
+}
+
 /** One item of a module, with everything that can be done with it in its menu. */
 export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, module, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
-  const about = aboutItem(item);
-  const type = typeOf(item);
   return (
-    <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
-      <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
-      <KindTile>
-        <KindIcon kind={signOf(item)} />
-      </KindTile>
-      <S.ItemText>
-        <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>{item.title}</S.ItemName>
-        <S.Soft>
-          {item.hidden && (
-            <>
-              <span>{C.hidden}</span> &middot;{' '}
-            </>
-          )}
-          {type}
-          {item.optional && (
-            <>
-              {' '}
-              &middot; <span>Optional</span>
-            </>
-          )}
-          <OpeningLine opens={item.opens} before={' \u00b7 '} />
-          {about && <S.Description> &middot; {about}</S.Description>}
-        </S.Soft>
-        {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
-      </S.ItemText>
-      <span data-menu={item.key}>
-        <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />
-      </span>
-    </S.Item>
+    <>
+      {item.textAbove && <Between>{item.textAbove}</Between>}
+      <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
+        <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
+        <KindTile>
+          <KindIcon kind={signOf(item)} />
+        </KindTile>
+        <S.ItemText>
+          <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>
+            {item.title}
+          </S.ItemName>
+          <About item={item} />
+          {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
+        </S.ItemText>
+        <span data-menu={item.key}>
+          <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />
+        </span>
+      </S.Item>
+    </>
   );
 }

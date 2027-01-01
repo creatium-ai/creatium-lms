@@ -75,8 +75,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseModules,
     moves: columns(
-      `id organisation_id course_id title position hidden opens_at opens_after_days created_at
-       updated_at`,
+      `id organisation_id course_id title position hidden opens_at opens_after_days text_below
+       created_at updated_at`,
     ),
   },
   {
@@ -127,7 +127,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.courseItems,
     moves: columns(
       `id organisation_id course_id module_id optional hidden opens_at opens_after_days kind title
-       description position content_url
+       description text_above position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
        activity open_in may_record page_id file_id more_file_ids video_id library_item_id grade_weight
        removed_at created_at updated_at`,

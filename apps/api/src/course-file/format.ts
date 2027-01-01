@@ -16,6 +16,7 @@ import {
   MAX_FILES_OF_LESSON,
   MAX_MODULE_ITEMS,
   NewTitle,
+  OutlineText,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -131,12 +132,14 @@ const Lesson = z.strictObject({
   opens: LessonOpening.optional(),
   title: NewTitle,
   description: ItemDescription,
+  textAbove: OutlineText.unwrap().optional(),
   content: ItemContent,
 });
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
   opens: LessonOpening.optional(),
+  textBelow: OutlineText.unwrap().optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z

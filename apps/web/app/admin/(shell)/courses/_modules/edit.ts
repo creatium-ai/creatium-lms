@@ -3,7 +3,8 @@ import { applyChange, logged, type Change } from './changes';
 import { asCopied } from './copied';
 import { draftOf, FIRST_DRAFT, isWhatWasSent, needsUpload, sameDraft, type Draft } from './draft';
 import { withGivenLinks, type Ids } from './given-links';
-import { clashesOf, idsOfArrived, NO_CLASHES, redo, type Clashes } from './merge';
+import { idsOfArrived } from './arrived';
+import { clashesOf, NO_CLASHES, redo, type Clashes } from './merge';
 
 /** A save that was never answered: it may have arrived, or still be on its way. */
 export interface Sent {

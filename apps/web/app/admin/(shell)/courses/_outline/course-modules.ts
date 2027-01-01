@@ -21,6 +21,8 @@ export interface CurriculumItem {
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
+  /** What is written before it. */
+  textAbove?: string;
   /** Its length when it has one, and when it is done. */
   about: string;
   /** Set when it can be opened from here. */
@@ -35,6 +37,8 @@ export interface CurriculumModule {
   title: string | null;
   hidden?: boolean;
   opens?: DraftOpening;
+  /** What is written after its last lesson. */
+  textBelow?: string;
   items: readonly CurriculumItem[];
 }
 
@@ -114,10 +118,12 @@ interface Module {
   title: string;
   hidden?: boolean;
   opens?: DraftOpening;
+  textBelow?: string | null;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    textAbove?: string | null;
     optional?: boolean;
     hidden?: boolean;
     opens?: DraftOpening;
@@ -127,18 +133,20 @@ interface Module {
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, hidden: isHidden, opens: first, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, opens: first, textBelow, items }) => ({
     key,
     title,
     ...(isHidden && { hidden: true }),
     ...(first && { opens: first }),
-    items: items.map(({ key: itemKey, title: name, description, content, ...marks }) => ({
-      key: itemKey,
-      ...(marks.optional && { optional: true }),
-      ...(marks.hidden && { hidden: true }),
-      ...(marks.opens && { opens: marks.opens }),
-      name,
-      ...(description ? { description } : {}),
-      ...factsOf(content),
+    ...(textBelow && { textBelow }),
+    items: items.map((item) => ({
+      key: item.key,
+      ...(item.optional && { optional: true }),
+      ...(item.hidden && { hidden: true }),
+      ...(item.opens && { opens: item.opens }),
+      name: item.title,
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.textAbove ? { textAbove: item.textAbove } : {}),
+      ...factsOf(item.content),
     })),
   }));

@@ -118,6 +118,8 @@ export interface ItemValues extends Selection, Partial<Opening> {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
+  /** Shown before it in the outline. Null when there is none. */
+  textAbove?: string | null;
   /** Null for an uploaded package, video or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
@@ -156,6 +158,8 @@ export interface StoredModule extends Partial<Opening> {
   id: string;
   title: string;
   hidden?: boolean;
+  /** Shown after its last lesson. Null when there is none. */
+  textBelow?: string | null;
   items: StoredItem[];
 }
 
@@ -170,6 +174,7 @@ export interface IncomingModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: IncomingItem[];
 }
 

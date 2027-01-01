@@ -9,15 +9,20 @@ import {
   keepsFile,
 } from './values.js';
 
+/** Nothing sent keeps the text there is, and null takes it away. */
+const textOf = (sent?: string | null, before?: string | null): string | null =>
+  (sent === undefined ? before : sent) ?? null;
+
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
-type Marked = Pick<CopiedItem, 'optional' | 'hidden' | 'opensAt' | 'opensAfterDays'>;
+type Marked = Pick<CopiedItem, 'optional' | 'hidden' | 'opensAt' | 'opensAfterDays' | 'textAbove'>;
 
 const marksOf = (sent: Marked, before: Marked = {}) => ({
   optional: sent.optional ?? before.optional ?? false,
   hidden: sent.hidden ?? before.hidden ?? false,
   ...openingOf(sent, before),
+  textAbove: textOf(sent.textAbove, before.textAbove),
 });
 
 /** What was sent for a lesson with files, from a page that does not know it can have several. */
@@ -62,8 +67,10 @@ export function allFilledIn(
     if (items.includes(undefined)) {
       return undefined;
     }
-    const { hidden, ...opening } = marksOf(module, now.get(module.id ?? ''));
-    modules.push({ ...module, hidden, ...opening, items: items as IncomingItem[] });
+    const before = now.get(module.id ?? '');
+    const { hidden, ...opening } = marksOf(module, before);
+    const textBelow = textOf(module.textBelow, before?.textBelow);
+    modules.push({ ...module, hidden, ...opening, textBelow, items: items as IncomingItem[] });
   }
   return modules;
 }

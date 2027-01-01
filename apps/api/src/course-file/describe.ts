@@ -1,9 +1,9 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, filesOfItem, type Opening, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, filesOfItem, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
-import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import { marked } from './marked.js';
 import {
   foldersOf,
   type NamedFile,
@@ -163,15 +163,6 @@ interface FoundOut {
   cover?: string;
   identifiers?: Identifiers;
 }
-
-type Marked = { title: string; optional?: boolean; hidden?: boolean };
-
-const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
-  title,
-  ...(optional && { optional }),
-  ...(hidden && { hidden }),
-  ...shownOpening(opening),
-});
 
 /** What `course.json` says. */
 export function describe(

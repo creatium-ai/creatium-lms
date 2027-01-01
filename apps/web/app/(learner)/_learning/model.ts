@@ -6,6 +6,8 @@ export interface CourseItem {
   optional?: boolean;
   id: string;
   title: string;
+  /** A text of the author that is shown before it. It is no lesson. */
+  textAbove?: string;
   /** What it is, in the learner's words: Video, Roleplay, Assessment. */
   kind: string;
   done: boolean;
@@ -38,6 +40,8 @@ export interface CourseModule {
   /** The module to finish first, or null when this one is open. */
   opensAfter: string | null;
   items: readonly CourseItem[];
+  /** A text that is shown after its last lesson. */
+  textBelow?: string;
 }
 
 export interface Course {

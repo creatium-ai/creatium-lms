@@ -9,8 +9,9 @@ export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
 const HIDDEN_VERSION = 7;
 const OPENING_VERSION = 8;
-/** The newest that is read here. It knows lessons with several files. */
-export const NEWEST_VERSION = 9;
+const SEVERAL_FILES_VERSION = 9;
+/** The newest that is read here. It knows the texts between lessons. */
+export const NEWEST_VERSION = 10;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
@@ -24,7 +25,7 @@ function versionOf(content: ItemContentInFile): number {
     return ORDER_VERSION;
   }
   if (content.kind === 'file') {
-    return content.more ? NEWEST_VERSION : FILE_LESSON_VERSION;
+    return content.more ? SEVERAL_FILES_VERSION : FILE_LESSON_VERSION;
   }
   if (content.kind === 'video-file') {
     return VIDEO_LESSON_VERSION;
@@ -33,10 +34,15 @@ function versionOf(content: ItemContentInFile): number {
 }
 
 type Lesson = NonNullable<CourseFile['modules']>[number]['lessons'][number];
-type Marks = Partial<Pick<Lesson, 'optional' | 'hidden' | 'opens'>>;
+type Marks = Partial<Pick<Lesson, 'optional' | 'hidden' | 'opens' | 'textAbove'>> & {
+  textBelow?: string;
+};
 
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number | undefined {
+  if (all.some(({ textAbove, textBelow }) => textAbove || textBelow)) {
+    return NEWEST_VERSION;
+  }
   if (all.some(({ opens }) => opens)) {
     return OPENING_VERSION;
   }

@@ -122,6 +122,17 @@ export const Item = styled('li')(({ theme }) => ({
   [WIDE]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
 }));
 
+/** What the author wrote between two lessons. */
+export const Between = styled('li')(({ theme }) => ({
+  ...theme.typography.body2,
+  padding: '12px 0',
+  color: theme.maker.text.secondary,
+  borderTop: line(theme),
+  whiteSpace: 'pre-line',
+  overflowWrap: 'anywhere',
+  '&:first-of-type': { borderTop: 0 },
+}));
+
 /** The sign for what a lesson is. Only a course has a picture. */
 export const KindTile = styled('span')(({ theme }) => ({
   display: 'grid',

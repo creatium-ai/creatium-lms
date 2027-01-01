@@ -7,4 +7,6 @@ export type Asking =
   /** `key`: of the page to go on with, or the one a new page gets. */
   | { kind: 'write'; moduleKey: string; key: string }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace' | 'files'; key: string }
+  /** The text before a lesson, or after the last one of a module. */
+  | { kind: 'text'; of: 'module' | 'item'; key: string }
   | { kind: 'remove_module' | 'module_settings'; key: string };

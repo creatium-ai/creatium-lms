@@ -33,6 +33,7 @@ export interface ReadModule extends Partial<Opening> {
   /** Null for the one part of a course that was never divided. */
   title: string | null;
   hidden?: boolean;
+  textBelow?: string | null;
   items: ShownItem[];
 }
 
@@ -66,6 +67,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,
+        textAbove: courseItems.textAbove,
         contentUrl: courseItems.contentUrl,
         completionRule: courseItems.completionRule,
         completionPercent: courseItems.completionPercent,
@@ -98,6 +100,7 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
       hidden: courseModules.hidden,
       opensAt: courseModules.opensAt,
       opensAfterDays: courseModules.opensAfterDays,
+      textBelow: courseModules.textBelow,
     })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))
@@ -122,7 +125,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
   const marks = { optional: false, hidden: false, ...NO_OPENING };
-  const item = { id, title, description: null, ...marks, ...shown, started };
+  const item = { id, title, description: null, textAbove: null, ...marks, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 

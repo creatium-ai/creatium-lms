@@ -24,9 +24,9 @@ async function addModules(
   const ids = newIds(rows);
   if (rows.length > 0) {
     await tx.insert(courseModules).values(
-      rows.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...module }) => ({
+      rows.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, ...module }) => ({
         ...module,
-        id: ids.get(module.id),
+        id: ids.get(id),
         courseId,
       })),
     );

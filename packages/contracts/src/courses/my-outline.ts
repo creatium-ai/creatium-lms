@@ -22,6 +22,8 @@ export const MyItem = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
+  /** A text of the author that is shown before it. It is no lesson, and nothing counts it. */
+  textAbove: z.string().optional(),
   kind: CourseKind,
   durationSeconds: z.int().nullable(),
   /** The site a link opens, for the page to name before the click. Null for other kinds. */
@@ -70,6 +72,8 @@ export const MyModule = z.object({
   id: z.guid(),
   /** Null for the one part of a course that was never divided. */
   title: z.string().nullable(),
+  /** The same, shown after its last item. */
+  textBelow: z.string().optional(),
   items: z.array(MyItem),
 });
 export type MyModule = z.infer<typeof MyModule>;

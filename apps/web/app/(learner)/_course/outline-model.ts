@@ -29,6 +29,14 @@ export const visibleModules = (modules: MyModule[]): MyModule[] =>
 /** A course of one item is drawn as a course that was never divided: without a list of one line. */
 export const isSingle = (outline: MyOutline): boolean => itemsOf(outline).length === 1;
 
+/** What its author wrote between the lessons. */
+const hasTexts = ({ modules }: MyOutline): boolean =>
+  modules.some(({ items, textBelow }) => textBelow || items.some(({ textAbove }) => textAbove));
+
+/** The lesson that a course opens as. With a text around it, the course shows its list. */
+export const opensAs = (outline: MyOutline): MyItem | undefined =>
+  isSingle(outline) && !hasTexts(outline) ? itemsOf(outline)[0] : undefined;
+
 /** Someone marked the course as completed for the learner, whatever they opened. */
 export const isMarkedDone = (outline: MyOutline): boolean =>
   outline.state === 'completed' && outline.completedByHand === true;
