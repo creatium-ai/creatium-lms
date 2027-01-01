@@ -66,19 +66,24 @@ function useRetry(item: BackgroundJob) {
 function Retry({ item }: { item: BackgroundJob }) {
   const { runId, name } = item;
   const { answer, busy, send } = useRetry(item);
+  const button = useRef<HTMLButtonElement>(null);
   const said = useRef<HTMLDivElement>(null);
-  // The button is gone by now, and focus with it.
+  const message = item.retryRequested ? messages.requested : textOf(answer);
+  // A refresh can clear a focused receipt and bring back the button.
   useEffect(() => {
-    if (answer !== 'idle' && document.activeElement === document.body) {
+    if (!message && document.activeElement === said.current) {
+      button.current?.focus();
+    } else if (answer !== 'idle' && document.activeElement === document.body) {
       said.current?.focus();
     }
-  }, [answer]);
+  }, [answer, message]);
   // Nothing was asked when it has to wait, so the button stays.
   const open = answer === 'idle' || typeof answer === 'object';
   return (
     <>
       {item.canRetry && !item.retryRequested && runId && open ? (
         <Button
+          ref={button}
           variant="secondary"
           loading={busy}
           aria-label={`Try again for ${name}`}
@@ -88,7 +93,7 @@ function Retry({ item }: { item: BackgroundJob }) {
         </Button>
       ) : null}
       <Status ref={said} role="status" tabIndex={-1} aria-label={name}>
-        {item.retryRequested ? messages.requested : textOf(answer)}
+        {message}
       </Status>
     </>
   );
