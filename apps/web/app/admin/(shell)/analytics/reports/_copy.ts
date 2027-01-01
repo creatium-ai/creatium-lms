@@ -85,6 +85,8 @@ export const EMAIL = {
   month: 'On the 1st of each month',
   saved: 'Saved. You get it by email from the next one on.',
   stopped: 'Saved. You get no more emails about this report.',
+  fewer: 'These emails cover fewer people than you see here.',
+  widen: 'Include everyone',
 } as const;
 
 export const FORM = {

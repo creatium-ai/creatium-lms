@@ -91,21 +91,22 @@ export const emailSavedReport = (
   wanted: Wanted,
 ): Promise<ReportOutcome> =>
   changingReports<Extract<ReportOutcome, { ok: true }>>(db, actor, readerOf, async (tx, reader) => {
-    const { id, every, limit } = wanted;
+    const { id, every, limit, codeRoles } = wanted;
     const report = await findSavedReport(tx, reader, id);
     if (!report) {
       return refused('not_found');
     }
+    const now = { emailEvery: every, emailCodeRoles: every === null ? null : codeRoles };
     if (report.emailEvery === every) {
       await takeOverRoles(tx, actor, wanted);
-      return { ok: true, report };
+      return { ok: true, report: { ...report, ...now } };
     }
     if (every !== null && (await countOthers(tx, reader, id)) >= limit) {
       return refused('too_many_emails');
     }
     await write(tx, actor, wanted);
     await recordEmail(tx, actor, wanted);
-    return { ok: true, report: { ...report, emailEvery: every } };
+    return { ok: true, report: { ...report, ...now } };
   });
 
 // A round of the mail queue is a minute, and sends far fewer.
