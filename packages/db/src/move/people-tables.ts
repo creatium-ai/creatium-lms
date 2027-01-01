@@ -51,6 +51,21 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     leaves: columns('external_id linked_at'),
   },
   {
+    table: schema.companyPolicies,
+    moves: columns(
+      `id organisation_id title body url must_accept version accept_from revision created_at
+       updated_at`,
+    ),
+  },
+  {
+    table: schema.companyPolicyVersions,
+    moves: columns('policy_id version organisation_id title body url published_at'),
+  },
+  {
+    table: schema.companyPolicyAcceptances,
+    moves: columns('user_id policy_id version organisation_id accepted_at'),
+  },
+  {
     table: schema.learnerActivity,
     moves: columns('user_id organisation_id last_active_at'),
   },
