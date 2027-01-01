@@ -3,14 +3,25 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import type { CourseRow } from './course-row';
 import {
+  isAsking,
   rowOfOffer,
   type CourseOffer,
   type Enroll,
   type EnrollAnswer,
   type ShownOffer,
+  type WayNow,
 } from './offers';
 
-type State = Exclude<EnrollAnswer, 'refused'> | 'waiting';
+type State = Exclude<EnrollAnswer, 'refused' | WayNow> | 'waiting' | null;
+
+const WAYS: ReadonlySet<unknown> = new Set<WayNow>([
+  'ask',
+  'waitlist',
+  'requested',
+  'waitlisted',
+  'open',
+]);
+const isWay = (answer: EnrollAnswer): answer is WayNow => WAYS.has(answer);
 
 const NONE: readonly CourseOffer[] = [];
 
@@ -19,6 +30,18 @@ const NONE: readonly CourseOffer[] = [];
  * What they enrolled in from that list is kept here for as long as the list itself is.
  */
 const enrolledFrom = new WeakMap<readonly CourseOffer[], Readonly<Record<string, State>>>();
+/** The same for what they asked for, or took back. A newer list knows that itself. */
+const waysFrom = new WeakMap<readonly CourseOffer[], Readonly<Record<string, WayNow>>>();
+
+const wayFrom = (offers: readonly CourseOffer[], { id, way }: CourseOffer): WayNow | undefined =>
+  waysFrom.get(offers)?.[id] ?? way;
+
+/** Goes on, or takes back what they asked for. */
+function send(offers: readonly CourseOffer[], enroll: Enroll, id: string): Promise<EnrollAnswer> {
+  const offer = offers.find((one) => one.id === id);
+  const isLeaving = offer !== undefined && isAsking(wayFrom(offers, offer));
+  return (isLeaving ? enroll(id, true) : enroll(id)).catch(() => 'failed' as const);
+}
 
 /** Enrolls once for each course, however often the button is pressed. */
 function useEnroll(offers: readonly CourseOffer[], enroll: Enroll | undefined) {
@@ -33,7 +56,7 @@ function useEnroll(offers: readonly CourseOffer[], enroll: Enroll | undefined) {
     const mark = (state: State) => setStates((now) => ({ ...now, [id]: state }));
     pending.current.add(id);
     mark('waiting');
-    const answer = await enroll(id).catch(() => 'failed' as const);
+    const answer = await send(offers, enroll, id);
     pending.current.delete(id);
     // Whoever moved on keeps the focus where they went.
     if ([button, document.body].includes(document.activeElement as HTMLElement)) {
@@ -43,6 +66,11 @@ function useEnroll(offers: readonly CourseOffer[], enroll: Enroll | undefined) {
       // The page itself says what is wrong with the account.
       mark('failed');
       router.refresh();
+      return;
+    }
+    if (isWay(answer)) {
+      waysFrom.set(offers, { ...waysFrom.get(offers), [id]: answer });
+      mark(null);
       return;
     }
     mark(answer);
@@ -98,9 +126,9 @@ export function useOffers({ root, offers = NONE, enroll, own }: OffersGiven): Of
     .map((offer) => {
       const state = states[offer.id];
       const result = state === 'enrolled' ? rowOfOffer(offer) : state;
-      return typeof result === 'object'
+      return result !== null && typeof result === 'object'
         ? { ...offer, state: null, row: result, isOld: old.has(offer.id) }
-        : { ...offer, state: result ?? null, row: null, isOld: false };
+        : { ...offer, way: wayFrom(offers, offer), state: result ?? null, row: null, isOld: false };
     });
   const joined = shown.flatMap(({ row }) => row ?? []);
   return {

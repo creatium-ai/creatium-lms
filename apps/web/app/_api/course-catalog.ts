@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CatalogJoined,
+  CatalogTakenBack,
   CourseCatalog,
   CatalogSettings,
   type CatalogEdit,
@@ -27,5 +28,14 @@ export function enrollInCourse(id: string) {
     method: 'PUT',
     path: `${catalog}/${encodeURIComponent(id)}`,
     shape: CatalogJoined,
+  });
+}
+
+/** Takes back a request for the course, or leaves its waitlist. */
+export function takeBackRequest(id: string) {
+  return callApi({
+    method: 'DELETE',
+    path: `${catalog}/${encodeURIComponent(id)}`,
+    shape: CatalogTakenBack,
   });
 }

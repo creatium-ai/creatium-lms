@@ -452,6 +452,17 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/catalog': at(() => '/me/catalog'),
   'PUT /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'DELETE /me/catalog/:courseId': at((a) => `/me/catalog/${a.course}`),
+  'GET /courses/:courseId/join-rules': at((a) => `/courses/${a.course}/join-rules`),
+  'PUT /courses/:courseId/join-rules': at(
+    (a) => `/courses/${a.course}/join-rules`,
+    () => ({ askFirst: true, places: 20, was: { askFirst: false, places: null } }),
+  ),
+  'GET /courses/:courseId/join-requests': at((a) => `/courses/${a.askedCourse}/join-requests`),
+  'POST /courses/:courseId/join-requests/answer': at(
+    (a) => `/courses/${a.askedCourse}/join-requests/answer`,
+    (a) => ({ ids: [a.courseRequest], from: 'requests', approve: true }),
+  ),
   'GET /courses/:courseId/certificate-settings': at(
     (a) => `/courses/${a.course}/certificate-settings`,
   ),

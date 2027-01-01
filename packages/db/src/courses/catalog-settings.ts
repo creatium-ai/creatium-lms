@@ -2,19 +2,11 @@ import { sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import type { Database } from '../sign-in.js';
-import {
-  joinCatalogCourse,
-  type CatalogLearner,
-  type CatalogCourse,
-  type CatalogResult,
-} from './catalog.js';
+import type { CatalogLearner, CatalogCourse } from './catalog.js';
+import { enterCourse, type JoinResult } from './join-requests.js';
+import { type CourseKey, holdCourse, placesTaken, type WayIn, wayIn } from './join-rules.js';
 import { notDeletedIn } from './not-deleted.js';
 import { rowsOf } from './raw.js';
-
-interface CourseKey {
-  courseId: string;
-  organisationId: string;
-}
 
 /** Read the course even if there is no settings row. The default is always private. */
 export async function readCatalogSetting(db: Database, key: CourseKey) {
@@ -95,21 +87,48 @@ export async function isOffered(db: Database, who: CatalogPerson, courseId: stri
   return row !== undefined;
 }
 
+/** What the person can do about a course, or did. Left out of a course anybody can join now. */
+export type OfferState = Exclude<WayIn, 'join'> | 'requested' | 'waitlisted';
+
+interface OfferRow extends CatalogCourse {
+  enrolled: boolean;
+  askFirst: boolean;
+  places: number | null;
+  taken: number;
+  request: 'requested' | 'waitlisted' | null;
+}
+
+function stateOf({ request, taken, ...rules }: OfferRow): OfferState | null {
+  const way = wayIn(rules, taken);
+  // Somebody who asked when that was needed can just join once it is not.
+  if (request === 'waitlisted' || (request !== null && way === 'ask')) {
+    return request;
+  }
+  return way === 'join' ? null : way;
+}
+
+function toOffer(row: OfferRow) {
+  const { id, title, category, description, coverPhoto, coverVersion } = row;
+  const join = stateOf(row);
+  return { id, title, category, description, coverPhoto, coverVersion, ...(join && { join }) };
+}
+
 export async function myCatalog(db: Database, who: CatalogLearner) {
-  const rows = await rowsOf<CatalogCourse & { enrolled: boolean }>(
+  const rows = await rowsOf<OfferRow>(
     db,
     sql`
     select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
-      c.cover_version as "coverVersion",
+      c.cover_version as "coverVersion", s.ask_first as "askFirst", s.places,
+      case when s.places is null then 0 else ${placesTaken(sql`c.id`)} end as taken,
+      (select case when r.waiting_since is null then 'requested' else 'waitlisted' end
+        from course_requests r where r.course_id=c.id and r.user_id=u.id) as request,
       exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id) as enrolled
     ${listedFor(who)}
     order by lower(c.title),c.id`,
   );
   return {
     available: rows.length > 0,
-    courses: rows
-      .filter((row) => !row.enrolled)
-      .map(({ enrolled: _enrolled, ...course }) => course),
+    courses: rows.filter((row) => !row.enrolled).map(toOffer),
   };
 }
 
@@ -118,34 +137,15 @@ export function joinListedCourse(
   db: Database,
   who: CatalogLearner,
   courseId: string,
-): Promise<CatalogResult> {
+): Promise<JoinResult> {
   return db.transaction(async (tx) => {
-    if (!(await isHeldOpen(tx, who.organisationId))) {
-      return 'unavailable' as const;
-    }
-    // Match saveCatalogSetting's lock order. A concurrent opt-out takes the
-    // course lock before updating the policy, so do the same for enrollment.
-    const [course] = await rowsOf<{ id: string }>(
-      tx,
-      sql`
-      select c.id from courses c where c.id=${courseId}
-      and c.organisation_id=${who.organisationId} and c.published and ${notDeletedIn('c')} for share`,
-    );
-    if (!course) {
-      return 'unavailable' as const;
-    }
+    const key = { courseId, organisationId: who.organisationId };
+    // Turning the setting off holds the course too, so it waits for this.
+    const course = await holdCourse(tx, key);
     const [listed] = await rowsOf<{ id: string }>(
       tx,
-      sql`
-      select course_id as id from course_catalog_settings where course_id=${courseId}
-      and organisation_id=${who.organisationId} and enabled for share`,
+      sql`select c.id ${listedFor(who)} and c.id=${courseId}`,
     );
-    if (!listed) {
-      return 'unavailable' as const;
-    }
-    return joinCatalogCourse(tx, who, courseId, {
-      organisationId: who.organisationId,
-      courseIds: [listed.id],
-    });
+    return course && listed ? enterCourse(tx, who, { ...key, ...course }) : 'unavailable';
   });
 }

@@ -6,6 +6,7 @@ export * from './attempt.js';
 export * from './person-course.js';
 export * from './captions.js';
 export * from './catalog.js';
+export * from './join.js';
 export * from './category.js';
 export * from './certificate.js';
 export * from './certificate-details.js';

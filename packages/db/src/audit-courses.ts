@@ -68,7 +68,7 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // A certificate policy is on its own row, outside the editable course columns.
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates'] as const;
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'joining', 'certificates'] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
 export type SurveyField = (typeof SURVEY_FIELDS)[number];
@@ -106,6 +106,12 @@ export type EnrolmentGiven = { courseId: string; due?: DueKind };
 export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
+
+/** A request for a course. The reason is for the person, and is in their notification only. */
+type RequestAnswered = { courseId: string };
+const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
+  courseId: id(courseId),
+});
 
 const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
@@ -159,6 +165,8 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.waitlisted': RequestAnswered;
+  'enrolment.declined': RequestAnswered;
   'enrolment.marked_complete': MarkedComplete;
   'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
@@ -188,6 +196,8 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.waitlisted': requestAnswered,
+  'enrolment.declined': requestAnswered,
   'enrolment.marked_complete': markedComplete,
   'enrolment.mark_removed': markRemoved,
   'enrolment.end_changed': enrolmentEnd,
@@ -217,6 +227,8 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.waitlisted': 'person',
+  'enrolment.declined': 'person',
   'enrolment.marked_complete': 'person',
   'enrolment.mark_removed': 'person',
   'enrolment.end_changed': 'person',

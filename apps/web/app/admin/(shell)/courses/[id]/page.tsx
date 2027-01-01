@@ -14,6 +14,8 @@ import { loadFeedback } from '../_feedback/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
+import { FullCourse } from '../_joining/FullCourse';
+import { loadJoining } from '../_joining/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -49,6 +51,7 @@ function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
     abilities.remove ? loadCatalogCard(id) : null,
+    abilities.remove ? loadJoining(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
@@ -69,16 +72,23 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [[assigned, catalog, learners], address, tools, assistants, feedback, certificates] =
-    await Promise.all([
-      loadPeople(course.id, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-    ]);
-  return { assigned, catalog, learners, address, tools, assistants, feedback, certificates };
+  const [
+    [assigned, catalog, joining, learners],
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+  ] = await Promise.all([
+    loadPeople(course.id, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+  ]);
+  const own = { address, tools, assistants, feedback, certificates };
+  return { assigned, catalog, joining, learners, ...own };
 }
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
@@ -90,7 +100,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [parts, content, numbers, mayRead, coming] = await Promise.all([
+  const [{ catalog, joining, ...parts }, content, numbers, mayRead, coming] = await Promise.all([
     loadParts(course, abilities, query ?? {}, me.organisationId),
     loadModules(course),
     loadNumbers(course, abilities),
@@ -98,18 +108,25 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     isPictureComing(course),
   ]);
   return (
-    <>
+    <FullCourse full={joining?.full ?? false}>
       <CourseScreen
         {...shared}
         // Deleted between the reads: the course itself was asked for first.
         view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
         {...parts}
+        catalog={
+          <>
+            {catalog}
+            {joining?.card}
+          </>
+        }
+        requests={joining?.requests}
         content={content}
         {...numbers}
         atLearners={asksLearners(query ?? {})}
         mayRead={mayRead}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
-    </>
+    </FullCourse>
   );
 });

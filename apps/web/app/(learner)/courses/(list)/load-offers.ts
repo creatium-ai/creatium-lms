@@ -19,6 +19,7 @@ export async function loadOffers({
         id: course.id,
         title: course.title,
         cover: coverOf(course),
+        ...(course.join && { way: course.join }),
       }))
     : null;
 }

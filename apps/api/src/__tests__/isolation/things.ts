@@ -41,6 +41,9 @@ export interface Things {
   skill: string;
   course: string;
   dividedCourse: string;
+  /** The lead asked for this one, and nobody answered yet. */
+  askedCourse: string;
+  courseRequest: string;
   videoCourse: string;
   ltiCourse: string;
   module: string;
@@ -107,6 +110,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const asked = await first(schema.courseRequests);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -132,6 +136,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
+    courseRequest: asked.id,
+    askedCourse: asked.courseId as string,
     videoCourse: video.courseId as string,
     ltiCourse: lineItem.courseId as string,
     lineItem: lineItem.id,

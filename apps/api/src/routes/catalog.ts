@@ -4,6 +4,7 @@ import {
   CourseParams,
   CourseCatalog,
   CatalogJoined,
+  CatalogTakenBack,
 } from '@open-lms/contracts';
 import {
   type Database,
@@ -11,6 +12,7 @@ import {
   saveCatalogSetting,
   myCatalog,
   joinListedCourse,
+  takeBackRequest,
 } from '@open-lms/db';
 import type { Api } from '../http/route.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
@@ -64,9 +66,7 @@ function change(api: Api, db: () => Database) {
   });
 }
 
-export function registerCatalogRoutes(api: Api, db: () => Database) {
-  policies(api, db);
-  change(api, db);
+function learners(api: Api, db: () => Database) {
   api.route({
     method: 'get',
     path: '/me/catalog',
@@ -94,4 +94,30 @@ export function registerCatalogRoutes(api: Api, db: () => Database) {
       return { status };
     },
   });
+  api.route({
+    method: 'delete',
+    path: '/me/catalog/:courseId',
+    access: 'signed-in',
+    params: CourseParams,
+    response: CatalogTakenBack,
+    errors: ['not_found'],
+    handler: async ({ principal, params, requestId }) => {
+      const learner = { organisationId: principal.organisationId, id: principal.id, requestId };
+      const left = await takeBackRequest(db(), learner, params.courseId);
+      if (!left || (!left.isIn && !left.way)) {
+        throw noSuchCourse();
+      }
+      const { isIn, way } = left;
+      return {
+        status: isIn ? 'already_enrolled' : 'taken_back',
+        ...(!isIn && way && way !== 'join' ? { join: way } : {}),
+      };
+    },
+  });
+}
+
+export function registerCatalogRoutes(api: Api, db: () => Database) {
+  policies(api, db);
+  change(api, db);
+  learners(api, db);
 }

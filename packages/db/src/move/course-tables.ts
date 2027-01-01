@@ -50,7 +50,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.courseCatalogSettings,
-    moves: columns('course_id organisation_id enabled'),
+    moves: columns('course_id organisation_id enabled ask_first places requests_told_at'),
   },
   {
     table: schema.coursePictures,
@@ -156,6 +156,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id user_id course_id organisation_id completed_at completed_reason completed_day
        completed_by removed_at by_hand due_at ends_at created_at`,
     ),
+  },
+  {
+    table: schema.courseRequests,
+    moves: columns('id organisation_id course_id user_id created_at waiting_since'),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {

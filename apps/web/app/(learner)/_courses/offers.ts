@@ -1,3 +1,4 @@
+import type { OfferState } from '@open-lms/contracts';
 import { coursePath } from '../_ui/routes';
 import type { CourseRow } from './course-row';
 
@@ -7,13 +8,23 @@ export interface CourseOffer {
   title: string;
   /** The address of its picture. */
   cover: string;
+  /** What the button does, or what the person did already. Left out: they can just enroll. */
+  way?: OfferState;
 }
 
-/** A row carries an existing enrollment. A refusal means the account needs attention. */
-export type EnrollAnswer = CourseRow | 'enrolled' | 'unavailable' | 'failed' | 'refused';
-export type Enroll = (courseId: string) => Promise<EnrollAnswer>;
+/** `open`: a request was taken back, and by now they can just enroll. */
+export type WayNow = OfferState | 'open';
 
-export interface ShownOffer extends CourseOffer {
+/** They asked or wait, and the button takes that back. */
+export const isAsking = (way: WayNow | undefined): boolean =>
+  way === 'requested' || way === 'waitlisted';
+
+/** A row carries an existing enrollment. A refusal means the account needs attention. */
+export type EnrollAnswer = CourseRow | WayNow | 'enrolled' | 'unavailable' | 'failed' | 'refused';
+export type Enroll = (courseId: string, leaving?: boolean) => Promise<EnrollAnswer>;
+
+export interface ShownOffer extends Omit<CourseOffer, 'way'> {
+  way?: WayNow;
   state: 'waiting' | 'failed' | 'unavailable' | null;
   /** The person's own course, once they enrolled. It keeps its place until the page loads again. */
   row: CourseRow | null;

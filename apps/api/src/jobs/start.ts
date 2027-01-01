@@ -15,6 +15,7 @@ import { startStorageSweeps } from '../storage/sweeps.js';
 import { startMovingIn } from '../move-in/worker.js';
 import { startLessonFileSweep } from '../lesson-files/sweep.js';
 import { startNextCourses } from '../next-courses/look.js';
+import { startCoursePlaces } from '../course-places/look.js';
 import { startPreviewSweep } from '../modules/course-picture/sweep.js';
 import { startPageSweep } from '../lesson-pages/sweep.js';
 import { startPackageSweep } from '../scorm/package/sweep.js';
@@ -46,6 +47,7 @@ export function startJobs(workers: Set<JobName>, options: Options) {
   const sweeps: StopJob[] = [
     started('lesson-pages', startPageSweep(db, log)),
     started('next-courses', startNextCourses(db, log)),
+    started('course-places', startCoursePlaces(db, log)),
     started('old-mail', startMailSweep(db, log)),
     started('course-previews', startPreviewSweep(db, log)),
     started('overdue-moves', startMoveLimit(db, pauseHours, log)),

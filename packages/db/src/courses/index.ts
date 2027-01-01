@@ -24,6 +24,19 @@ export * from './certificates.js';
 export * from './certificate-download.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export {
+  type CourseKey,
+  type JoinRules,
+  type JoinRulesNow,
+  readJoinRules,
+  wayIn,
+  type WayIn,
+} from './join-rules.js';
+export * from './join-rules-save.js';
+export * from './join-requests.js';
+export * from './answer-requests.js';
+export { coursesToTellOf, tellOfRequests } from './join-notices.js';
+export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';

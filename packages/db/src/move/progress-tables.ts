@@ -76,7 +76,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded`,
+       course_id send_at sent_at reminder reminded automatic`,
     ),
   },
   {

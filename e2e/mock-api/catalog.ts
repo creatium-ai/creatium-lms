@@ -1,16 +1,17 @@
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CatalogEdit, type Course, type CourseCatalog } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
+import { answerJoining, enter, isJoiningPath, leave, wayOf } from './course-joining.ts';
 import { accessOf } from './learning.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor, stoppedSession, type Session } from './sessions.ts';
 
 const settings = /^\/courses\/([^/]+)\/catalog$/;
 const mine = /^\/me\/catalog(?:\/([^/]+))?$/;
-export const isCatalogPath = (path: string) => settings.test(path) || mine.test(path);
+export const isCatalogPath = (path: string) =>
+  settings.test(path) || mine.test(path) || isJoiningPath(path);
 const ok = (body: unknown): Answer => ({ status: 200, body });
 const missing = () => failure('not_found');
 
@@ -46,10 +47,11 @@ async function setting(req: IncomingMessage, token: string, id: string): Promise
   return ok({ enabled: listings.has(id) });
 }
 
-function list(session: Session, offers: Course[]): Answer {
+function list(token: string, session: Session, offers: Course[]): Answer {
   const courses = offers
     .filter(({ id }) => !session.enrolments.some((row) => row.course.id === id))
     .map(({ id, title, description, category, coverPhoto }) => ({
+      join: wayOf(token, id),
       id,
       title,
       description,
@@ -61,7 +63,7 @@ function list(session: Session, offers: Course[]): Answer {
   return ok({ available: offers.length > 0, courses } satisfies CourseCatalog);
 }
 
-function join(session: Session, course?: Course): Answer {
+function join(token: string, session: Session, course?: Course): Answer {
   if (!course) {
     return missing();
   }
@@ -69,17 +71,7 @@ function join(session: Session, course?: Course): Answer {
   if (prior) {
     return prior.removed || accessOf(prior).ended ? missing() : ok({ status: 'already_enrolled' });
   }
-  const { id, title, description, published, content } = course;
-  session.enrolments.unshift({
-    enrolmentId: randomUUID(),
-    enrolledAt: new Date().toISOString(),
-    course: { id, title, description, published, content },
-    removed: false,
-    completedAt: null,
-    dueAt: null,
-    attempt: null,
-  });
-  return ok({ status: 'joined' });
+  return enter(token, course);
 }
 
 function offersFor(token: string) {
@@ -94,7 +86,7 @@ export function catalogMenu(token: string) {
   return offersFor(token).length ? { hasCatalog: true as const } : {};
 }
 
-function learner(token: string, id?: string): Answer {
+function learner(token: string, method?: string, id?: string): Answer {
   const stopped = stoppedSession(token);
   if (stopped) {
     return personaFailure(stopped);
@@ -104,12 +96,14 @@ function learner(token: string, id?: string): Answer {
     return missing();
   }
   const offers = offersFor(token);
-  return id
-    ? join(
-        session,
-        offers.find((course) => course.id === id),
-      )
-    : list(session, offers);
+  if (!id) {
+    return list(token, session, offers);
+  }
+  const course = offers.find((one) => one.id === id);
+  if (method === 'DELETE') {
+    return course ? leave(token, id) : missing();
+  }
+  return join(token, session, course);
 }
 
 export async function answerCatalog(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -117,11 +111,16 @@ export async function answerCatalog(req: IncomingMessage, res: ServerResponse, u
   if (!('token' in who)) {
     return send(res, personaFailure(who));
   }
+  const { token } = who;
+  if (isJoiningPath(url.pathname)) {
+    const isOffered = (course: string) => catalogOf(token).has(course);
+    return send(res, await answerJoining(req, token, url.pathname, isOffered));
+  }
   const id = settings.exec(url.pathname)?.[1];
   if (id) {
-    return send(res, await setting(req, who.token, id));
+    return send(res, await setting(req, token, id));
   }
   const course = mine.exec(url.pathname)?.[1];
-  const valid = req.method === (course ? 'PUT' : 'GET');
-  send(res, valid ? learner(who.token, course) : missing());
+  const valid = (course ? ['PUT', 'DELETE'] : ['GET']).includes(req.method ?? '');
+  send(res, valid ? learner(token, req.method, course) : missing());
 }
