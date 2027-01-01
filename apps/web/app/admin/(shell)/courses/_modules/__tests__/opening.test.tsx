@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { editOf, reconcile, withChange } from '../edit';
 import { ModuleSettings } from '../ModuleSettings';
 import { checkOpening, OPENING_COPY as C, openingValues } from '../opening';
 import { OpeningLine } from '../OpeningLine';
+import { useItemForm } from '../useItemForm';
 
 afterEach(cleanup);
 
@@ -146,6 +147,18 @@ describe('the settings of a module', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({ afterDays: 14 });
   });
+});
+
+it('takes back what was wrong with the day once another one is typed', () => {
+  const [module] = draftOf(theModules());
+  const { result } = renderHook(() => useItemForm({ item: module!.items[0]!, onSave: vi.fn() }));
+  act(() => result.current.set({ opens: typed({ way: 'day' }) }));
+  act(() => result.current.submit());
+  expect(result.current.errors.opens).toBe(C.dayNeeded);
+  act(() => result.current.set({ title: 'Another name' }));
+  expect(result.current.errors.opens).toBe(C.dayNeeded);
+  act(() => result.current.set({ opens: typed({ way: 'day', local: '2095-01-05T09:00' }) }));
+  expect(result.current.errors.opens).toBeUndefined();
 });
 
 it('writes the day in the list, and nothing once it has come', () => {

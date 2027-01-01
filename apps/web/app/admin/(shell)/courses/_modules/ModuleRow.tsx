@@ -139,9 +139,9 @@ export function ModuleRow(props: ModuleRowProps): JSX.Element {
           </S.HeadMenu>
         </S.Head>
         {module.opens ? (
-          <S.Soft>
+          <S.Opens>
             <OpeningLine opens={module.opens} />
-          </S.Soft>
+          </S.Opens>
         ) : null}
         {isEmpty ? <Nothing {...props} /> : <Items {...props} />}
       </S.ModuleCard>
