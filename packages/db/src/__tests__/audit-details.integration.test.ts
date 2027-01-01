@@ -130,7 +130,7 @@ it.each([
   expect(await eventsAbout(person)).toEqual([]);
 });
 
-it('keeps only deletion names and notification titles', () => {
+it('keeps only deletion names and the titles of announcements and notifications', () => {
   const name = 'Ada Lovelace';
   const role = 'manager';
   const zeros = ['added', 'existing', 'people', 'members', ...MODULE_COUNTS].map((key) => [
@@ -154,6 +154,9 @@ it('keeps only deletion names and notification titles', () => {
   expect(holding.sort()).toEqual(
     [
       ...deletions,
+      'course.announcement_added',
+      'course.announcement_changed',
+      'course.announcement_deleted',
       'course.deleted_for_good',
       'notification.created',
       'notification.reminded',
