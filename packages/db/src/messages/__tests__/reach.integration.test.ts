@@ -138,9 +138,12 @@ describe('looking for somebody', () => {
     const [ana, ben, lead] = [await c.person(), await c.person('Ben Ode'), await c.person()];
     const mine = await c.together(ana, ben);
     const theirs = await c.together(ben);
-    expect(await messagePlaces(db, ana)).toMatchObject({ courses: [{ id: mine }], team: false });
+    expect(await messagePlaces(db, ana, RUNS)).toMatchObject({
+      courses: [{ id: mine }],
+      team: false,
+    });
     await c.team(lead, ana);
-    expect((await messagePlaces(db, ana)).team).toBe(true);
+    expect((await messagePlaces(db, ana, RUNS)).team).toBe(true);
     expect(await messagePeople(db, ana, RUNS, { courseId: theirs })).toBeUndefined();
     expect(await messagePeople(db, ana, RUNS, { courseId: mine })).toEqual({
       people: [{ id: ben.id, name: 'Ben Ode', leads: false }],
@@ -161,6 +164,28 @@ describe('looking for somebody', () => {
     expect(await names()).toEqual(['Zoe Li', 'Ben Ode']);
     expect(await names('ben')).toEqual(['Ben Ode']);
     expect(await names('nobody')).toEqual([]);
+  });
+
+  it('lets who runs a course without having it begin with its learners', async () => {
+    const c = await company(db);
+    const [author, other] = [await c.person(), await c.person()];
+    const ben = await c.person('Ben Ode');
+    const courseId = await c.together(ben);
+    await c.runs(author, courseId);
+    await c.runs(other, courseId);
+    const places = await messagePlaces(db, author, RUNS);
+    expect(places.courses.map(({ id }) => id)).toEqual([courseId]);
+    // Not the other one who runs it: these two could not write to each other.
+    expect(await messagePeople(db, author, RUNS, { courseId })).toEqual({
+      people: [{ id: ben.id, name: 'Ben Ode', leads: false }],
+      more: false,
+    });
+    expect(await mayWrite(author, ben)).toBe(true);
+    expect(await mayWrite(author, other)).toBe(false);
+
+    await db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    expect((await messagePlaces(db, author, RUNS)).courses).toEqual([]);
+    expect((await messagePeople(db, author, RUNS, { courseId }))?.people).toEqual([]);
   });
 
   it('never shows an email address, also not one kept as a name', async () => {

@@ -9,6 +9,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'notification.deleted': 'deleted the notification',
   'messages.turned_on': 'turned on messages between people for',
   'messages.turned_off': 'turned off messages between people for',
+  'messages.reports_read': 'read the reported messages of',
   'messages.report_closed': 'closed a reported message of',
   'skill.created': 'added',
   'skill.renamed': 'renamed',

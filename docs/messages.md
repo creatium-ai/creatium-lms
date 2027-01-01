@@ -9,7 +9,7 @@ Messages**.
 - People who have the same course now.
 - A person and the manager of their team, or of the unit above it.
 - A learner and the people who run their course: whoever may change courses in the whole company and,
-  by the audit log, has changed this one.
+  by the audit log, has changed this one. Either of them can begin.
 
 It is asked again for every message. When a course ends for one of them, or someone changes teams,
 they can still read what they wrote but not write more. Nobody can search the whole company: the way
@@ -32,12 +32,14 @@ their own message: another admin has to. Every conversation says this above the 
 
 There is no page, file or API call that shows an admin anything else. Whoever runs the server can read
 the database and its backups, as with everything in the LMS. The audit log says that messages were
-turned on or off and that a report was closed, never who wrote or what.
+turned on or off, that an admin read the reported messages and that a report was closed, never who
+wrote or what.
 
 ## Notices
 
-A conversation has one notice in the bell until it is read. It sends no email. Phone alerts only say
-how many notices there are, and none come in quiet hours.
+A conversation has one notice in the bell until it is read. Once it is marked as read there, the next
+message makes it new again. It sends no email. Phone alerts only say how many notices there are, and
+none come in quiet hours.
 
 ## Limits
 
@@ -52,5 +54,6 @@ Messages are kept until somebody deletes them. Nothing is deleted on its own.
   kept, and is there again when messages are turned on.
 - **Download my data** has the messages the person sent. Not those they got, which are the other
   person's. A file an admin makes about somebody has no messages.
-- **When a person is deleted,** their conversations go with them, for the other one too, and so do
-  reports by or about them.
+- **When somebody is deactivated,** their conversations stay. The other person can still read them,
+  and nobody can write in them. Reports by or about them stay until an admin closes them. The LMS has
+  no way yet to delete a person.

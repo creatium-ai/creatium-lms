@@ -14,16 +14,25 @@ const mineOf = ({ organisationId, id }: Me, conversationId: string): SQL =>
       and r.organisation_id = n.organisation_id and r.user_id = ${id})`;
 
 /**
- * One notice in the bell for a conversation, until it is read: later messages add none. Its words
- * name nobody, and the phone alert only says how many notices there are, in waking hours.
+ * One notice in the bell for a conversation, until it is read: later messages add none. One that was
+ * marked as read without opening the conversation is new again, so it counts and alerts as before.
+ * Its words name nobody, and the phone alert only says how many notices there are, in waking hours.
  */
 export const addNotice = (tx: Transaction, to: Me, conversationId: string) =>
-  tx.execute(sql`with made as (
+  tx.execute(sql`with again as (
+      update notification_receipts r set opened_at = null,
+        sent_at = case when r.opened_at is null then r.sent_at else now() end,
+        pushed_at = case when r.opened_at is null then r.pushed_at end
+      from notifications n
+      where n.organisation_id = ${to.organisationId} and n.conversation_id = ${conversationId}
+        and r.organisation_id = n.organisation_id and r.notification_id = n.id
+        and r.user_id = ${to.id}
+      returning r.notification_id), made as (
       insert into notifications
         (organisation_id, title, message, audience, audience_name, sent_at, conversation_id)
       select ${to.organisationId}::uuid, 'New message', 'Open it to read it.', 'people',
         '1 person', now(), ${conversationId}::uuid
-      where not exists (select 1 from notifications n where ${mineOf(to, conversationId)})
+      where not exists (select 1 from again)
       returning id, organisation_id)
     insert into notification_receipts (organisation_id, notification_id, user_id)
     select organisation_id, id, ${to.id}::uuid from made`);

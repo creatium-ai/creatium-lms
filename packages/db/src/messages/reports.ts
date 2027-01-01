@@ -98,14 +98,30 @@ const named = (person: SQL): SQL => sql`(select jsonb_build_object('id', u.id,
   'name', ${shownName(sql`u`)}) from users u
   where u.id = ${person} and u.organisation_id = p.organisation_id)`;
 
-/** The oldest first. The only way for an admin to read what people wrote to each other. */
-export const listMessageReports = (db: Database, admin: Me): Promise<MessageReportRow[]> =>
+const readReports = (tx: Transaction, admin: Me): Promise<MessageReportRow[]> =>
   rowsOf<MessageReportRow>(
-    db,
+    tx,
     sql`select p.id, ${named(sql`p.reporter_id`)} as reporter, ${named(sql`x.sender_id`)} as about,
         ${timeText(sql`p.created_at`)} as at, p.lines
       from ${reportsFor(admin)} order by p.created_at, p.id limit ${SHOWN}`,
   );
+
+/**
+ * The oldest first. The only way for an admin to read what people wrote to each other, so the log
+ * says that they did, and never who or what it was about. An empty list shows nothing.
+ */
+export const listMessageReports = (db: Database, admin: PeopleActor): Promise<MessageReportRow[]> =>
+  db.transaction(async (tx) => {
+    const reports = await readReports(tx, admin);
+    if (reports.length > 0) {
+      await recordAudit(tx, admin, {
+        action: 'messages.reports_read',
+        targetId: admin.organisationId,
+        details: {},
+      });
+    }
+    return reports;
+  });
 
 /** Closes a report. The copy goes with it, and the log only says that one was closed. */
 export function closeMessageReport(

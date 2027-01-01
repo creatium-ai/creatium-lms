@@ -55,11 +55,18 @@ function useLooking(look: () => Promise<void>): void {
   }, []);
 }
 
-/** Says that the newest message was read, once for each. */
-function useReading(id: string, newest: Message | undefined): void {
+/**
+ * How far I have read: to the newest message the server showed here, whoever wrote it. One of the
+ * other person that came just before mine lies under it. My own, before that, may hide one I have
+ * not seen yet, so a message I just sent counts with the next look.
+ */
+const readSoFar = ({ items }: ConversationMessages): string | undefined =>
+  items.some(({ mine }) => !mine) ? items[0]?.id : undefined;
+
+/** Says what was read, once for each message. */
+function useReading(id: string, messageId: string | undefined): void {
   const { reload } = useUnread();
   const markStale = useFreshAfterLeaving();
-  const messageId = newest?.mine === false ? newest.id : undefined;
   useEffect(() => {
     if (messageId === undefined) {
       return;
@@ -76,11 +83,13 @@ function useReading(id: string, newest: Message | undefined): void {
 
 export function useConversation(id: string, first: ConversationMessages) {
   const [page, setPage] = useState(first);
+  const [seen, setSeen] = useState(first);
   const [failed, setFailed] = useState(false);
   async function look(): Promise<void> {
     const result = await readPage(id);
     if (result.ok) {
       setPage((shown) => withNewest(shown, result.data));
+      setSeen(result.data);
     }
   }
   async function older(cursor: string): Promise<void> {
@@ -96,6 +105,6 @@ export function useConversation(id: string, first: ConversationMessages) {
     setPage((shown) => ({ ...shown, items: [message, ...shown.items] }));
   };
   useLooking(look);
-  useReading(id, page.items[0]);
+  useReading(id, readSoFar(seen));
   return { page, failed, look, older, add };
 }

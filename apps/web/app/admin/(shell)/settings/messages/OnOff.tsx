@@ -12,7 +12,8 @@ const WHO =
   'People who share a course can write to each other. So can a person and their team manager, or whoever runs their course.';
 const TURN_ON = {
   title: 'Turn on messages?',
-  message: 'You can’t read what people write. You only see a message that somebody reports.',
+  message:
+    'Everybody is on from the start, and can turn messages off for themselves. People in a course can find each other’s names. You can’t read what people write. You only see a message that somebody reports.',
   confirmLabel: 'Turn on',
 };
 const TURN_OFF = {

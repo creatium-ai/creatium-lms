@@ -34,24 +34,73 @@ const ofTeam = (me: Me): SQL =>
     or ${manages(me.organisationId, sql`u.id`, personOf(me))})`;
 
 /** Where I can look for somebody. There is no list of the whole company. */
-export async function messagePlaces(db: Database, me: Me): Promise<MessagePlaces> {
+export async function messagePlaces(
+  db: Database,
+  me: Me,
+  roles: CourseRoles,
+): Promise<MessagePlaces> {
+  const course = sql`dc.id`;
   const [places] = await rowsOf<MessagePlaces>(
     db,
     sql`select (select coalesce(jsonb_agg(jsonb_build_object('id', dc.id, 'title', dc.title)
           order by lower(dc.title), dc.id), '[]'::jsonb)
         from courses dc where dc.organisation_id = ${me.organisationId} and ${notDeletedIn('dc')}
-          and ${hasCourse(me.organisationId, personOf(me), sql`dc.id`)}) as courses,
+          and dc.published and (${hasCourse(me.organisationId, personOf(me), course)}
+            or ${runsCourse(me.organisationId, personOf(me), { course, roles })})) as courses,
       exists (select 1 from users u where ${canGetFrom(me)} and ${ofTeam(me)}) as team`,
   );
   return places;
 }
 
-async function hasPlace(db: Database, me: Me, courseId: string): Promise<boolean> {
-  const [found] = await rowsOf<{ has: boolean }>(
+interface Part {
+  learns: boolean;
+  runs: boolean;
+}
+
+/** What I am to a course: one of its learners, somebody who runs it, or neither. */
+async function partIn(
+  db: Database,
+  me: Me,
+  { roles, courseId }: { roles: CourseRoles; courseId: string },
+): Promise<Part> {
+  const course = sql`${courseId}::uuid`;
+  const [part] = await rowsOf<Part>(
     db,
-    sql`select ${hasCourse(me.organisationId, personOf(me), sql`${courseId}::uuid`)} as has`,
+    sql`select ${hasCourse(me.organisationId, personOf(me), course)} as learns,
+      ${runsCourse(me.organisationId, personOf(me), { course, roles })} as runs`,
   );
-  return found.has;
+  return part;
+}
+
+interface Group {
+  /** Who is in it, as `u`. */
+  here: SQL;
+  /** Who of them stands first. */
+  leads: SQL;
+}
+
+const teamGroup = (me: Me): Group => ({
+  here: ofTeam(me),
+  leads: manages(me.organisationId, sql`u.id`, personOf(me)),
+});
+
+/**
+ * The people of a course. Two people who only run it do not share it, so whoever does not have the
+ * course finds its learners alone. Undefined when it is no course of mine.
+ */
+async function courseGroup(
+  db: Database,
+  me: Me,
+  asked: { roles: CourseRoles; courseId: string },
+): Promise<Group | undefined> {
+  const { learns, runs } = await partIn(db, me, asked);
+  const course = sql`${asked.courseId}::uuid`;
+  const has = hasCourse(me.organisationId, sql`u.id`, course);
+  const leads = runsCourse(me.organisationId, sql`u.id`, { course, roles: asked.roles });
+  if (learns) {
+    return { here: sql`(${has} or ${leads})`, leads };
+  }
+  return runs ? { here: has, leads } : undefined;
 }
 
 export interface PeopleAsked {
@@ -70,16 +119,12 @@ export async function messagePeople(
   roles: CourseRoles,
   { courseId, search }: PeopleAsked,
 ): Promise<{ people: MessagePerson[]; more: boolean } | undefined> {
-  if (courseId !== undefined && !(await hasPlace(db, me, courseId))) {
+  const group =
+    courseId === undefined ? teamGroup(me) : await courseGroup(db, me, { roles, courseId });
+  if (!group) {
     return undefined;
   }
-  const course = sql`${courseId ?? null}::uuid`;
-  const leads = courseId
-    ? runsCourse(me.organisationId, sql`u.id`, { course, roles })
-    : manages(me.organisationId, sql`u.id`, personOf(me));
-  const here = courseId
-    ? sql`(${hasCourse(me.organisationId, sql`u.id`, course)} or ${leads})`
-    : ofTeam(me);
+  const { here, leads } = group;
   const named = search
     ? sql`and ${hasText(sql`u.display_name`, search)}
     and position('@' in u.display_name) = 0`

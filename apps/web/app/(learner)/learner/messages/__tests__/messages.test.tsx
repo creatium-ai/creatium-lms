@@ -165,6 +165,26 @@ describe('a conversation', () => {
     await waitFor(() => expect(readTo).toHaveBeenCalledWith({ id: ID, messageId: lineId(2) }));
   });
 
+  it('has read a message that came just before my own, once it is shown', async () => {
+    vi.useFakeTimers();
+    show(talk({ items: [message(1, true)] }));
+    const sent = { id: lineId(3), conversationId: ID, text: 'Mine', at: message(3, true).at };
+    vi.mocked(send).mockResolvedValue({ ok: true, message: sent });
+    write('Mine');
+    await act(async () => press('Send'));
+    expect(screen.getByText('Mine')).toBeTruthy();
+    expect(readTo).not.toHaveBeenCalled();
+
+    fetcher.mockImplementation(async () =>
+      Response.json(
+        talk({ items: [message(3, true, 'Mine'), message(2, false, 'Theirs'), message(1, true)] }),
+      ),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(LOOK_EVERY_MS));
+    expect(screen.getByText('Theirs')).toBeTruthy();
+    expect(readTo).toHaveBeenCalledExactlyOnceWith({ id: ID, messageId: lineId(3) });
+  });
+
   it('looks for news while it is seen', async () => {
     vi.useFakeTimers();
     show();
@@ -202,6 +222,19 @@ describe('a conversation', () => {
     expect(screen.getByText('You can’t write to each other right now.')).toBeTruthy();
     expect(screen.getByText(WHO_READS)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('leads back to the list, where messages can be turned off', async () => {
+    // As newer browsers do. Jsdom has no scrolling of its own.
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve());
+    const { rerender } = show();
+    expect(screen.getByRole('link', { name: 'Back to messages' }).getAttribute('href')).toBe(
+      '/learner/messages',
+    );
+    rerender(<ConversationList first={{ off: false, items: [], nextCursor: null }} />);
+    press('Turn off');
+    await waitFor(() => expect(navigation.refresh).toHaveBeenCalled());
+    expect(turnMine).toHaveBeenCalledWith(false);
   });
 
   it('shows a deleted message as deleted, with nothing to do to it', () => {
