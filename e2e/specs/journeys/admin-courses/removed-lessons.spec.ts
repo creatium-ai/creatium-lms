@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { courseRequests, publishElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
+import { holdAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { removeLessonAndItsTool, removeManyLessons } from '../../../helpers/removed-lesson-api';
 import { expectSound } from '../../../helpers/sound';
@@ -64,6 +65,27 @@ test('a lesson that was removed comes back at the end of the last module', async
   const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
   await curriculum.getByRole('button', { name: new RegExp(D.practice) }).click();
   await expect(curriculum.getByRole('link', { name: D.welcome })).toBeVisible();
+});
+
+test('a late restore answer leaves focus on the next lesson', async ({ page, signInAs }) => {
+  await signInAs('author');
+  const { courses } = await removeLessons(page, D.welcome, D.lab);
+  await courses.button(REMOVED).click();
+  const rows = courses.dialog.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  const next = rows.last().getByRole('button');
+  const { isDone, letGo } = await holdAnswers(page, new URL(page.url()).pathname);
+  try {
+    await rows.first().getByRole('button').press('Enter');
+    await isDone;
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+  } finally {
+    letGo();
+  }
+  await expect(courses.dialog.getByRole('status')).toContainText('is back');
+  await expect(rows).toHaveCount(1);
+  await expect(next).toBeFocused();
 });
 
 test('one that someone else brought back is said to be gone from the list', async ({

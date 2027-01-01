@@ -69,22 +69,22 @@ export interface CoursePanelProps {
 }
 
 /** The ways to change what the course is made of. */
-function Ways(props: CoursePanelProps): JSX.Element | null {
+function Ways(props: CoursePanelProps): JSX.Element {
   const { course, state, content, assistants, removed } = props;
   const lessons = contentsOf(content)?.length ?? 0;
   // An empty course already has "Add content" at the top, which goes to the same page.
   const isEmpty = state === 'no_content';
-  if (isEmpty && !removed?.lessons.length) {
-    return null;
-  }
   return (
     <S.Ways>
       {assistants && !isEmpty ? (
         <EditWithAssistant {...assistants} title={course.title} lessons={lessons} />
       ) : null}
-      {removed ? (
-        <RemovedLessons courseId={course.id} isLive={course.published} view={removed} />
-      ) : null}
+      <RemovedLessons
+        key={course.id}
+        courseId={course.id}
+        isLive={course.published}
+        view={removed ?? null}
+      />
       {isEmpty ? null : <EditLink href={contentPath(course.id)}>Edit content</EditLink>}
     </S.Ways>
   );

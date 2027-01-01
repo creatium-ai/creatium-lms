@@ -38,7 +38,7 @@ function Row({ lesson, busy, restore, published }: RowProps): JSX.Element {
         variant="secondary"
         aria-label={restoreLessonLabel(title, published)}
         loading={busy === id}
-        onClick={() => void restore(lesson)}
+        onClick={(event) => void restore(lesson, event.currentTarget)}
       >
         {published ? C.restorePublished : C.restore}
       </TouchButton>
@@ -46,14 +46,11 @@ function Row({ lesson, busy, restore, published }: RowProps): JSX.Element {
   );
 }
 
-function Lessons({ removed, ...restoring }: { removed: RemovedList } & Restoring): JSX.Element {
+function Rows({ removed, ...restoring }: { removed: RemovedList } & Restoring): JSX.Element {
   const { lessons, next } = removed.list;
   const rows = useRef<HTMLUListElement>(null);
   return (
-    <S.Body>
-      <S.Message ref={restoring.message} tabIndex={-1}>
-        <ChangeMessage message={restoring.said} />
-      </S.Message>
+    <>
       {lessons.length === 0 && next === null ? <S.Facts>{C.none}</S.Facts> : null}
       <S.Rows ref={rows} tabIndex={-1} aria-label={C.title}>
         {lessons.map((lesson) => (
@@ -61,13 +58,29 @@ function Lessons({ removed, ...restoring }: { removed: RemovedList } & Restoring
         ))}
       </S.Rows>
       <Older removed={removed} rows={rows} />
+    </>
+  );
+}
+
+function Lessons({
+  removed,
+  ...restoring
+}: { removed: RemovedList | null } & Restoring): JSX.Element {
+  return (
+    <S.Body>
+      <S.Message ref={restoring.message} tabIndex={-1}>
+        <ChangeMessage message={restoring.said} />
+      </S.Message>
+      {removed ? <Rows removed={removed} {...restoring} /> : <S.Facts>{C.unavailable}</S.Facts>}
     </S.Body>
   );
 }
 
 export interface RemovedLessonsProps extends RestoringOf {
-  view: RemovedView;
+  view: RemovedView | null;
 }
+
+const EMPTY: RemovedView = { lessons: [], next: null };
 
 /**
  * The way to the lessons that were taken out of a course, and back in with them. It stays once the
@@ -75,12 +88,13 @@ export interface RemovedLessonsProps extends RestoringOf {
  */
 export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Element | null {
   const hadSome = useRef(false);
-  hadSome.current ||= view.lessons.length > 0;
+  const first = view ?? EMPTY;
+  hadSome.current ||= first.lessons.length > 0;
   const [open, setOpen] = useState(false);
-  const removed = useRemovedList(of.courseId, view);
+  const removed = useRemovedList(of.courseId, first);
   const { clear, ...restoring } = useRestoring({
     ...of,
-    view,
+    view: first,
     onGone: removed.drop,
     onRead: removed.show,
   });
@@ -102,7 +116,7 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
         phone="sheet"
         actions={<Button onClick={close}>{C.done}</Button>}
       >
-        <Lessons removed={removed} clear={clear} {...restoring} />
+        <Lessons removed={view ? removed : null} clear={clear} {...restoring} />
       </Dialog>
     </>
   ) : null;
