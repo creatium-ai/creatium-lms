@@ -15,6 +15,7 @@ import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
 import { VIDEO_REFUSED } from './video-refused';
+import { WEBHOOK_DETAILS, WEBHOOK_FIELDS } from './webhook-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -42,7 +43,6 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
-const PATH_FIELDS: Readonly<Record<string, string>> = { title: 'name' };
 // The first setup, what an assistant may connect to, and the AI coach.
 const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
@@ -62,12 +62,13 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   course: COURSE_FIELDS,
   group: GROUP_FIELDS,
   library_item: LIBRARY_FIELDS,
-  learning_path: PATH_FIELDS,
+  learning_path: { title: 'name' },
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
   company_policy: POLICY_FIELDS,
   ai_provider: { endpoint: 'address' },
+  webhook: WEBHOOK_FIELDS,
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -159,6 +160,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,
+  ...WEBHOOK_DETAILS,
 };
 
 const NONE = '0';

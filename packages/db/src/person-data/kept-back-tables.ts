@@ -30,6 +30,11 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.aiProviderKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.creatiumKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.mailSettings, is: 'company', why: 'the mail server, and who changed it' },
+  {
+    table: schema.webhookEndpoints,
+    is: 'company',
+    why: 'addresses of the company, and whether names and emails are sent there',
+  },
   { table: schema.courses, is: 'company', why: 'belongs to the company, and says who deleted it' },
   {
     table: schema.creatiumCourses,

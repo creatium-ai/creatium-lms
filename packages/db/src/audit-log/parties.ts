@@ -6,6 +6,7 @@ import { keptNames } from './kept-names.js';
 import { type Lookup, type Named } from './lookup.js';
 import { type AuditPartyRecord } from './types.js';
 import { uploadsOf } from './uploads.js';
+import { webhooks } from './webhooks.js';
 import { type PartyKey } from './within.js';
 
 const {
@@ -178,6 +179,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['connector', providersOf(connectorConnections)],
   ['connector_app', providersOf(connectorApps)],
   ['ai_provider', providersOf(aiProviderKeys)],
+  ['webhook', webhooks],
 ]);
 
 export type PartyOf = (type: string, id: string) => AuditPartyRecord;

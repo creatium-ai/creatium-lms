@@ -28,6 +28,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'connector',
   'connector_app',
   'ai_provider',
+  'webhook',
   'video',
   'organisation',
 ] as const;

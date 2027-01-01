@@ -12,6 +12,7 @@ export const KIND: Readonly<Record<string, string>> = {
   lesson_file: 'the file',
   lti_tool: 'the outside tool',
   learning_path: 'the learning path',
+  webhook: 'the webhook',
 };
 
 /** Said for something the record gives no name for. */
@@ -33,4 +34,5 @@ export const NAMELESS: Readonly<Record<string, string>> = {
   lti_tool: 'an outside tool',
   lti_platform_key: 'the key that signs launches of outside tools',
   learning_path: 'a learning path',
+  webhook: 'a webhook',
 };

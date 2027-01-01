@@ -12,6 +12,7 @@ import { ApiError } from '../../errors.js';
 import { shapesOf } from '../../http/route-shapes.js';
 import { type Authenticate, type RouteInfo } from '../../http/route.js';
 import { secretBox } from '../../modules/connectors/secret-box.js';
+import { webhooksOn } from '../../webhooks/__tests__/webhook-world.js';
 import { unsafeValues } from './unsafe-values.js';
 import { NO_BODY } from '../answers.js';
 import { buildApiDocument } from '../document.js';
@@ -38,6 +39,7 @@ const routesOf = (server: Express) => server.locals.routes as RouteInfo[];
 // With every setting that adds a route, so a route some installs lack is described too.
 const { key: launchKey } = await testLaunchKey();
 const connectors = { box: secretBox(Buffer.alloc(32)) };
+const webhooks = webhooksOn();
 const server = createApp({
   pushEnabled: true,
   libraryPackages: true,
@@ -45,6 +47,7 @@ const server = createApp({
   readiness: { database: up, storage: up },
   launchKey,
   connectors,
+  webhooks,
 });
 const routes = routesOf(server);
 const { document, problems } = buildApiDocument(routes);
@@ -305,7 +308,11 @@ describe('the document of the real app', () => {
 
   it('is the same, byte for byte, each time it is built', () => {
     const again = buildApiDocument(
-      routesOf(createApp({ launchKey, connectors, pushEnabled: true, libraryPackages: true })),
+      routesOf(
+        createApp({
+          ...{ launchKey, connectors, webhooks, pushEnabled: true, libraryPackages: true },
+        }),
+      ),
     ).document;
 
     expect(JSON.stringify(again)).toBe(JSON.stringify(document));

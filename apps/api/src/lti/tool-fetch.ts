@@ -1,8 +1,7 @@
-import { request as requestHttp, type IncomingMessage } from 'node:http';
-import { request as requestHttps } from 'node:https';
-import { isIP } from 'node:net';
+import { type IncomingMessage } from 'node:http';
 import { Readable } from 'node:stream';
-import { AddressNotAllowed, checkedLookup, mayCall, type AddressRules } from './tool-address.js';
+import { guardedRequest } from './guarded-request.js';
+import { type AddressRules } from './tool-address.js';
 
 export type Fetch = typeof fetch;
 
@@ -37,25 +36,18 @@ function answerOf(message: IncomingMessage): Response {
  * asks for one is handed back.
  */
 export function toolFetch(rules: AddressRules): Fetch {
-  const lookup = checkedLookup(rules);
   // A connection that is kept open was checked by the rules of whoever opened it, and those may
   // allow a private network. So the strict rules never share one.
   const agent = rules.publicOnly ? false : undefined;
   return (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    const host = url.hostname.replace(/^\[|\]$/g, '');
-    // An address written as numbers is never looked up.
-    if (isIP(host) && !mayCall(host, rules)) {
-      return Promise.reject(new AddressNotAllowed());
-    }
-    const send = url.protocol === 'https:' ? requestHttps : requestHttp;
     const headers = {
       ...Object.fromEntries(new Headers(init.headers)),
       // Unlike fetch, node:http does not unpack a compressed answer.
       'accept-encoding': 'identity',
     };
     return new Promise((resolve, reject) => {
-      send(url, { agent, headers, lookup, signal: init.signal ?? undefined })
+      guardedRequest(url, rules, { agent, headers, signal: init.signal ?? undefined })
         .on('response', (message) => {
           // A status such as 999 is no answer a Response can hold. Thrown from a listener it would
           // end the whole process, so here it only fails this call.

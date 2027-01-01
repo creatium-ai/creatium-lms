@@ -27,6 +27,7 @@ const NAMELESS: Readonly<Record<string, string>> = {
   lti_tool: 'A removed outside tool',
   lti_platform_key: 'The signing key for outside tools',
   ai_provider: 'An AI provider whose key was removed',
+  webhook: 'A removed webhook',
   learning_path: 'A deleted learning path',
 };
 /** A directory connection does not have to be given a name. */
@@ -77,6 +78,7 @@ const KINDS: Readonly<Record<string, string>> = {
   connector_app: 'Connector',
   lti_tool: 'Outside tool',
   ai_provider: 'AI provider',
+  webhook: 'Webhook',
   learning_path: 'Learning path',
 };
 

@@ -18,6 +18,7 @@ import type { SampleCourses } from './sample-courses/settings.js';
 import type { ScormContent } from './scorm/launch.js';
 import type { MoveInDeps } from './move-in/deps.js';
 import type { MediaStore } from './storage/media-store.js';
+import type { Webhooks } from './webhooks/settings.js';
 
 export interface AppOptions extends LessonFileOptions {
   db?: Database;
@@ -44,6 +45,10 @@ export interface AppOptions extends LessonFileOptions {
   connectors?: Connectors;
   /** Connectors are on but their key cannot be used: /ready shows `connectors: false`. */
   connectorsBroken?: boolean;
+  /** Tells a company's own systems what happens here. Off unless WEBHOOKS_ENABLED is true. */
+  webhooks?: Webhooks;
+  /** Webhooks are on but there is no install key: /ready shows `webhooks: false`. */
+  webhooksBroken?: boolean;
   /** LTI 1.3 settings and install mode. Unset: read from the environment. */
   lti?: LtiOptions;
   /** Keeps the AI provider keys. Without it the page says what IT has to set. */

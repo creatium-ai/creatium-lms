@@ -264,6 +264,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
   await seedOwnField(db, org, lead);
   await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
+  await db.insert(schema.webhookEndpoints).values({
+    organisationId: org,
+    url: 'https://hooks.example.test/real',
+    events: ['course.completed'],
+    sealedSecret: 'sealed',
+    sealedWith: 'a key',
+  });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)

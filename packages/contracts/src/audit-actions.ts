@@ -165,6 +165,10 @@ export const AUDIT_ACTIONS = [
   'notification_group.saved',
   'notification_group.renamed',
   'notification_group.deleted',
+  'webhook.added',
+  'webhook.changed',
+  'webhook.secret_renewed',
+  'webhook.removed',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

@@ -1,17 +1,19 @@
 import { connect, isIP } from 'node:net';
 import { type SMTPTransportOptions } from 'nodemailer';
-import { checkedLookup, mayCall, type AddressRules } from '../lti/tool-address.js';
+import {
+  bareHost,
+  checkedLookup,
+  mayBeNamed,
+  mayCall,
+  type AddressRules,
+} from '../lti/tool-address.js';
 
 type GetSocket = NonNullable<SMTPTransportOptions['getSocket']>;
 
 const RULES: AddressRules = { allowThisMachine: false };
-const bare = (host: string): string => host.replace(/^\[|\]$/g, '');
 
-/** An address written as numbers is never looked up, so the form can refuse it at once. */
-export function mayBeMailServer(host: string, rules = RULES): boolean {
-  const name = bare(host).toLowerCase();
-  return isIP(name) ? mayCall(name, rules) : name !== 'localhost' && !name.endsWith('.localhost');
-}
+/** What the form can refuse at once. */
+export const mayBeMailServer = (host: string, rules = RULES): boolean => mayBeNamed(host, rules);
 
 /**
  * Opens the connection to a mail server that an admin typed in, with the address rules of the
@@ -22,7 +24,7 @@ export function guardedSocket(rules = RULES, lookup = checkedLookup(rules)): Get
   return ({ host = '', port, connectionTimeout = 0 }, done) => {
     // One reason for every failure: a refused address must not look different from a silent one.
     const failed = () => Object.assign(new Error('No connection'), { code: 'ESOCKET' });
-    const name = bare(host);
+    const name = bareHost(host);
     if (isIP(name) && !mayCall(name, rules)) {
       done(failed(), false);
       return;

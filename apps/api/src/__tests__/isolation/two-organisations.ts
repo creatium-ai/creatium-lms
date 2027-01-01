@@ -11,6 +11,7 @@ import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
 import { NO_CREATIUM } from '../../modules/creatium/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
+import { webhooksOn } from '../../webhooks/__tests__/webhook-world.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
@@ -122,6 +123,7 @@ export async function serverWith(
         readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
+    webhooks: webhooksOn(),
     creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',

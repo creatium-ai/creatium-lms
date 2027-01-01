@@ -57,6 +57,7 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
+import { registerWebhookRoutes } from './routes/webhooks.js';
 import { registerWebsiteBrandRoutes } from './routes/website-brand.js';
 import { mountScim } from './scim/endpoint.js';
 import type { InviteSetup } from './invites/setup.js';
@@ -136,6 +137,13 @@ function registerConnectors(api: Api, options: AppOptions): void {
   }
 }
 
+/** These routes exist only while webhooks are on. */
+function registerWebhooks(api: Api, options: AppOptions): void {
+  if (options.webhooks) {
+    registerWebhookRoutes(api, databaseOf(options), options.webhooks);
+  }
+}
+
 export function createApp(given: AppOptions = {}): Express {
   const options = withMail(given);
   const app = express();
@@ -165,6 +173,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
+  registerWebhooks(api, options);
   registerUploadRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);

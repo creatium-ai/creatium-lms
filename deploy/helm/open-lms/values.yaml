@@ -78,6 +78,7 @@ config:
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
   # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.
+  # WEBHOOKS_ENABLED: 'true' # Not ready to use. Also needs CONNECTOR_SECRETS_KEY. See docs/webhooks.md.
   # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Unset, LMS_WEB_URL with this path.
   # SCORM_CONTENT_ORIGIN: https://*.lms-content.example.net # Turns SCORM courses on. See docs/deploy.md.
   # LMS_WEB_URL: https://lms.example.com # Invite links start with it. Only it may show SCORM courses.

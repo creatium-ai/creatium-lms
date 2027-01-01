@@ -231,6 +231,8 @@ services:
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
       # Reads titles and links from a company system when true; off by default (docs/connectors.md).
       CONNECTORS_ENABLED: ${CONNECTORS_ENABLED:-false}
+      # Tells a company's own systems what happens in the LMS; off by default (docs/webhooks.md).
+      WEBHOOKS_ENABLED: ${WEBHOOKS_ENABLED:-false}
       # Encrypts connector keys and AI provider keys (docs/ai-provider.md). Needed to save one.
       CONNECTOR_SECRETS_KEY: ${CONNECTOR_SECRETS_KEY:-}
       CONNECTOR_SECRETS_KEY_FILE: ${CONNECTOR_SECRETS_KEY_FILE:-}

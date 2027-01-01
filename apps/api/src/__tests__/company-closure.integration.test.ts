@@ -11,6 +11,7 @@ import { newLinkSecret } from '../invites/link.js';
 import { fakeMailer } from '../mail/mailer.js';
 import { testAccess } from '../mcp/__tests__/access-fixture.js';
 import { secretBox } from '../modules/connectors/secret-box.js';
+import { webhooksOn } from '../webhooks/__tests__/webhook-world.js';
 import { newScimToken } from '../scim/auth.js';
 import { testLaunchKey } from './launch-key.js';
 import { localRequest } from './local-request.js';
@@ -36,6 +37,7 @@ async function company(slug: string) {
     mcp: testAccess(authenticate),
     launchKey: (await testLaunchKey()).key,
     connectors: { box: secretBox(randomBytes(32)) },
+    webhooks: webhooksOn(),
     invites: { mailer, webOrigin: 'https://learn.example.test' },
   });
   const setClosed = (closed: boolean) =>

@@ -41,6 +41,8 @@ import { moveInDeps } from './move-in/settings.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { resealWebhooks } from './webhooks/reseal.js';
+import { loadWebhooks } from './webhooks/settings.js';
 import { lessonFileMaxBytes } from './lesson-files/settings.js';
 
 setAddresses(process.env);
@@ -93,6 +95,7 @@ if (!lti.ok) {
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
+const webhooks = loadWebhooks(process.env, aiProviders.box, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
@@ -131,6 +134,8 @@ const app = createApp({
   contextInstallMode: contextInstallMode(process.env),
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
+  webhooks: webhooks.on,
+  webhooksBroken: webhooks.broken,
   aiProviders,
   creatium,
   coursePictures,
@@ -180,6 +185,7 @@ process.once('SIGTERM', () => {
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
+void resealWebhooks(db, aiProviders.box, logTo(logger));
 
 if (scorm && creatium.status === 'ready') {
   const assistantsWrite = mcp.access?.writes === true;

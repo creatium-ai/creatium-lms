@@ -185,6 +185,19 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'notification_group.saved': ['notification_group', { name: 'West' }],
   'notification_group.renamed': ['notification_group', { name: 'North' }],
   'notification_group.deleted': ['notification_group', { name: 'North' }],
+  'webhook.added': ['webhook', { webhookHost: 'hooks.example.test', nameAndEmail: 'off' }],
+  'webhook.changed': [
+    'webhook',
+    {
+      changed: ['address', 'events', 'nameAndEmail', 'sending'],
+      webhookHost: 'hooks.example.test',
+      previousWebhookHost: 'old.example.test',
+      nameAndEmail: 'on',
+      sending: 'off',
+    },
+  ],
+  'webhook.secret_renewed': ['webhook', { webhookHost: 'hooks.example.test' }],
+  'webhook.removed': ['webhook', { webhookHost: 'hooks.example.test' }],
   'notification.reminded': ['notification', { title: 'News' }],
   'notification.created': ['notification', { title: 'Welcome' }],
   'notification.deleted': ['notification', { title: 'Welcome' }],
@@ -293,6 +306,16 @@ describe('the details of a record', () => {
       'Turned on: Courses',
     ]);
     expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
+  });
+
+  it('says of a webhook where it goes and what is sent, by the host only', () => {
+    const details = { changed: ['nameAndEmail', 'sending'], webhookHost: 'hooks.example.test' };
+    expect(linesOf({ ...details, nameAndEmail: 'on', sending: 'off' }, {}, 'webhook')).toEqual([
+      'Changed: names and emails, on or off',
+      'Server: hooks.example.test',
+      'Names and emails: sent',
+      'Turned off',
+    ]);
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {

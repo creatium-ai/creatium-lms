@@ -80,6 +80,18 @@ export function mayCall(
   );
 }
 
+/** The host as it is looked up: an IPv6 address stands in brackets in a URL. */
+export const bareHost = (host: string): string => host.replace(/^\[|\]$/g, '');
+
+/**
+ * What the name itself says already, so that a form can refuse it at once. An address written as
+ * numbers is never looked up, and `localhost` is always this machine.
+ */
+export function mayBeNamed(host: string, rules: AddressRules): boolean {
+  const name = bareHost(host).toLowerCase();
+  return isIP(name) ? mayCall(name, rules) : name !== 'localhost' && !name.endsWith('.localhost');
+}
+
 /**
  * A DNS lookup that refuses a name with an address that may not be called. It is the lookup of the
  * connection itself, so a name cannot answer one thing when checked and another when called.

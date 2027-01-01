@@ -106,6 +106,7 @@ The long versions, with every setting and command.
 - [Looks for the learner's pages](learner-themes.md)
 - [Connectors](connectors.md) and [ready-made apps](ready-made-apps.md)
 - [AI provider](ai-provider.md)
+- [Webhooks](webhooks.md)
 - [Connect Claude](connect-claude.md) and [connect ChatGPT](connect-chatgpt.md)
 
 **Build with it**

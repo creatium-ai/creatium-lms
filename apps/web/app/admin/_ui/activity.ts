@@ -130,6 +130,7 @@ const ENDS = new Set([
   'notification.deleted',
   'notification_group.deleted',
   'lti_tool.removed',
+  'webhook.removed',
   ...UPLOAD_ENDS,
 ]);
 

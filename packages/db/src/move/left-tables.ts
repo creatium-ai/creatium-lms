@@ -54,6 +54,11 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     is: 'stays',
     why: 'a directory is connected again, with a new token',
   },
+  {
+    table: schema.webhookEndpoints,
+    is: 'stays',
+    why: "its secret is locked with this server's key, so an address is added again",
+  },
   { table: schema.signInServices, is: 'stays', why: 'names a service of the old sign-in server' },
   { table: schema.vouchedAccounts, is: 'stays', why: 'names accounts of the old sign-in server' },
   { table: schema.googleAccounts, is: 'stays', why: 'names accounts of the old sign-in server' },

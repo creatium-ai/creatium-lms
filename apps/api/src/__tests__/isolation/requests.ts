@@ -51,6 +51,7 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const webhooks = '/admin/webhooks';
 const policies = '/company-policies';
 const POLICY = {
   title: 'Travel',
@@ -242,6 +243,21 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/company-policies/${a.companyPolicy}/accept`,
     () => ({ version: 1 }),
   ),
+  'GET /admin/webhooks': at(() => webhooks),
+  'POST /admin/webhooks': at(
+    () => webhooks,
+    () => ({ url: 'https://hooks.example.test/new', events: ['course.assigned'] }),
+  ),
+  'PATCH /admin/webhooks/:webhookId': at(
+    (a) => `${webhooks}/${a.webhook}`,
+    () => ({ revision: 0, isOn: false }),
+  ),
+  'DELETE /admin/webhooks/:webhookId': at((a) => `${webhooks}/${a.webhook}`),
+  'POST /admin/webhooks/:webhookId/secret': at(
+    (a) => `${webhooks}/${a.webhook}/secret`,
+    () => ({ revision: 0 }),
+  ),
+  'POST /admin/webhooks/:webhookId/test': at((a) => `${webhooks}/${a.webhook}/test`),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',

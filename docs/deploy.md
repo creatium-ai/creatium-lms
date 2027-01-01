@@ -2035,10 +2035,10 @@ stays.
 An install has two keys of its own, apart from its passwords. Each is needed only for what it
 protects, and each is made with `openssl rand -base64 32`. Use a different value for each.
 
-| Variable on the API      | What it encrypts in the database                    | Needed for                                                                             |
-| ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with            | [Learning tools](#learning-tools-lti)                                                  |
-| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md) |
+| Variable on the API      | What it encrypts in the database                                     | Needed for                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with                             | [Learning tools](#learning-tools-lti)                                                                           |
+| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys, webhook secrets | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md), [webhooks](webhooks.md) |
 
 A new install on Render, Railway, CapRover, Coolify or Dokploy makes `CONNECTOR_SECRETS_KEY` itself.
 Read it in the environment variables of `api`. On Coolify and Dokploy it is
