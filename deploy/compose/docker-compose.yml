@@ -148,6 +148,10 @@ services:
     build: { context: ../.., dockerfile: deploy/docker/api.Dockerfile }
     environment:
       DATABASE_URL: postgres://lms:${POSTGRES_PASSWORD}@postgres:5432/lms
+      # Connections, and seconds to wait for one or for a statement (docs/deploy.md).
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-}
+      DB_CONNECTION_WAIT_SECONDS: ${DB_CONNECTION_WAIT_SECONDS:-}
+      DB_STATEMENT_LIMIT_SECONDS: ${DB_STATEMENT_LIMIT_SECONDS:-}
       REDIS_URL: redis://valkey:6379
       S3_ENDPOINT: http://storage:8333
       S3_BUCKET: lms

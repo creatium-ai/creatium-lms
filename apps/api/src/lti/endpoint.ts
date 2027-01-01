@@ -1,5 +1,14 @@
-import { urlencoded, Router, type ErrorRequestHandler, type Express } from 'express';
+import {
+  urlencoded,
+  Router,
+  type ErrorRequestHandler,
+  type Express,
+  type Request,
+  type Response,
+} from 'express';
 import { ApiError, codeOf, framesOf, reasonOf } from '../errors.js';
+import { databaseUnavailable } from '../http/database-unavailable.js';
+import { setRetryAfter } from '../http/error-handler.js';
 import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { registerGradeEndpoints } from './ags-endpoints.js';
@@ -39,6 +48,20 @@ const bodyFaults =
     }
   };
 
+function logFailedLaunch({ log }: LtiContext, req: Request, res: Response, err: unknown): void {
+  const returned = returnId(req.path);
+  requestLog(
+    log,
+    res,
+  )({
+    level: 'error',
+    msg: 'lti launch failed',
+    launchId: returned ?? launchIdOf(req),
+    error: returned ? codeOf(err) : reasonOf(err),
+    stack: returned ? undefined : framesOf(err),
+  });
+}
+
 // A launch is opened by the learner's browser, which shows them whatever comes back.
 const launchFaults =
   (ctx: () => LtiContext): ErrorRequestHandler =>
@@ -47,19 +70,13 @@ const launchFaults =
       next(err);
       return;
     }
-    const { log, settings } = ctx();
-    const returned = returnId(req.path);
-    requestLog(
-      log,
-      res,
-    )({
-      level: 'error',
-      msg: 'lti launch failed',
-      launchId: returned ?? launchIdOf(req),
-      error: returned ? codeOf(err) : reasonOf(err),
-      stack: returned ? undefined : framesOf(err),
-    });
-    answerPage(res, 500, NOT_NOW, settings.frameAncestors);
+    const known =
+      databaseUnavailable(err) ?? new ApiError('internal', NOT_NOW, undefined, { cause: err });
+    if (known.cause !== undefined) {
+      logFailedLaunch(ctx(), req, res, err);
+    }
+    setRetryAfter(res, known);
+    answerPage(res, known.status, NOT_NOW, ctx().settings.frameAncestors);
   };
 
 /**

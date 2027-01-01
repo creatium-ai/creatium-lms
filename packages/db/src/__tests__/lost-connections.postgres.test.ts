@@ -11,7 +11,7 @@ describe.skipIf(!url)('a connection that the database ends', () => {
   let server: Db;
 
   beforeAll(() => {
-    db = createDb(url, onLost);
+    db = createDb(url, { onLost });
     server = createDb(url);
   });
 

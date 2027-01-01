@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { saveAgain } from '../save-again';
-import { refusal } from '../send';
+import { refusal, type SendEnd } from '../send';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -67,3 +67,19 @@ it('uses the answer of a retry that started before the deadline', async () => {
   expect(send).toHaveBeenCalledTimes(19);
   await saving;
 });
+
+it.each(['auth_unavailable', 'database_unavailable'])(
+  'keeps asking after %s, which does not say whether the lost save is there',
+  async (code) => {
+    const answered = { ok: true, answer: 'saved' } as const;
+    const send = vi
+      .fn<() => Promise<SendEnd<string>>>()
+      .mockResolvedValueOnce(refusal('unreachable'))
+      .mockResolvedValueOnce(refusal(code))
+      .mockResolvedValue(answered);
+    const signal = new AbortController().signal;
+    const saving = saveAgain({ send, signal, onLost: vi.fn() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await saving).toEqual({ end: answered, unsure: false });
+  },
+);

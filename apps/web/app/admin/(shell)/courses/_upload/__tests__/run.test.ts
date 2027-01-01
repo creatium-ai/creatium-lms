@@ -166,6 +166,7 @@ describe('a connection that comes and goes', () => {
   it.each([
     ['storage_unavailable', 'storage'],
     ['internal', 'server'],
+    ['database_unavailable', 'server'],
     ['auth_unavailable', 'server'],
     ['unexpected', 'server'],
   ])('waits out %s, and says it is the %s', async (code, why) => {

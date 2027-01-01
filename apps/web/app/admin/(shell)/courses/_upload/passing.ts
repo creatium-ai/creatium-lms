@@ -7,6 +7,7 @@ const PASSING: ReadonlyMap<string, Waiting> = new Map([
   ['storage_unavailable', 'storage'],
   ['auth_unavailable', 'server'],
   ['internal', 'server'],
+  ['database_unavailable', 'server'],
   ['unexpected', 'server'],
   ['blocked', 'server'],
 ]);

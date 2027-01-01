@@ -48,6 +48,7 @@ const STATUS: Record<ErrorCode, number> = {
   video_unreadable: 422,
   playback_expired: 403,
   auth_unavailable: 503,
+  database_unavailable: 503,
   provider_unavailable: 502,
   lti_unavailable: 503,
   internal: 500,

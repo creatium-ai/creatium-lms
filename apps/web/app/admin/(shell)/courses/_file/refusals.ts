@@ -69,9 +69,11 @@ function refusedText([problem = '']: readonly string[]): string {
 
 type End = NotStored & { allSent: boolean };
 
+const MAY_FOLLOW_A_SAVE: ReadonlySet<string> = new Set(['internal', 'database_unavailable']);
+
 /** The server can fail after saving, even if the last progress event never arrived. */
 export const isUnclear = ({ code, allSent }: End): boolean =>
-  code === 'internal' || (allSent && (code === 'unreachable' || code === 'unexpected'));
+  MAY_FOLLOW_A_SAVE.has(code) || (allSent && (code === 'unreachable' || code === 'unexpected'));
 
 /** Why no course was made, in words of our own. */
 export function refusalText(end: End): string {

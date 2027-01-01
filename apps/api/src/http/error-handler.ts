@@ -16,6 +16,7 @@ import {
   UnseenNameError,
 } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
+import { databaseUnavailable } from './database-unavailable.js';
 import { requestIdOf, type Log } from './request-context.js';
 
 export const addressNotFound = () => new ApiError('not_found', 'There is nothing at this address');
@@ -76,6 +77,7 @@ export function toApiError(err: unknown): ApiError {
   }
   return (
     fromRouter(err) ??
+    databaseUnavailable(err) ??
     fromDatabase(err) ??
     new ApiError('internal', 'Something went wrong', undefined, { cause: err })
   );
@@ -84,14 +86,18 @@ export function toApiError(err: unknown): ApiError {
 const limitDetails = (err: unknown) =>
   err instanceof CompanyLimitError ? { limit: err.limit, refused: err.refused } : {};
 
-function setHeaders(res: Response, { status, retryAfterMs }: ApiError): void {
-  res.set('Cache-Control', 'no-store');
-  if (status === 401 && !res.get('WWW-Authenticate')) {
-    res.set('WWW-Authenticate', res.locals.mcpChallenge ?? 'Bearer');
-  }
+export function setRetryAfter(res: Response, { retryAfterMs }: ApiError): void {
   if (retryAfterMs !== undefined) {
     res.set('Retry-After', String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
   }
+}
+
+function setHeaders(res: Response, known: ApiError): void {
+  res.set('Cache-Control', 'no-store');
+  if (known.status === 401 && !res.get('WWW-Authenticate')) {
+    res.set('WWW-Authenticate', res.locals.mcpChallenge ?? 'Bearer');
+  }
+  setRetryAfter(res, known);
 }
 
 /** Answers every failure in one shape. Only what an `ApiError` says reaches the caller. */

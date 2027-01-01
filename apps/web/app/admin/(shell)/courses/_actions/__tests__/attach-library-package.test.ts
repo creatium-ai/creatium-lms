@@ -74,6 +74,22 @@ it('rejects invalid targets and a generic module list without writing', async ()
   expect(send).not.toHaveBeenCalled();
 });
 
+it.each([
+  [500, 'internal'],
+  [503, 'database_unavailable'],
+])('looks at the modules after %s %s, which can follow a save', async (status, code) => {
+  const stored = theModules({ revision: 5 });
+  const send = replies(
+    async () => Response.json({ error: { code, message: 'x' } }, { status }),
+    async () => Response.json(stored),
+  );
+  expect(await attachLibraryPackageAction(target, selection)).toMatchObject({
+    kind: 'uncertain',
+    modules: { revision: 5 },
+  });
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
 it('reads the current modules once after a lost reply and never replays the action', async () => {
   const stored = theModules({ revision: 5 });
   const send = replies(
