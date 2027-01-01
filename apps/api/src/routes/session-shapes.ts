@@ -77,7 +77,7 @@ export const toSessionLesson = ({ coming, past, ...lesson }: SessionLessonRow): 
 });
 
 export const toSessionPerson = (
-  { signUp, learner, canMark }: PersonOnDate,
+  { signUp, learner, canMark, past }: PersonOnDate,
   callerId: string,
   mayMark: boolean,
 ): SessionPerson => ({
@@ -86,6 +86,7 @@ export const toSessionPerson = (
   state: signUp.state,
   mark: signUp.mark,
   ...(signUp.joinedAt && { joined: true }),
+  ...(past && { past }),
   canMark: mayMark && canMark && learner.id !== callerId,
 });
 

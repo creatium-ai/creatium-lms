@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setHidden } from '../../../__tests__/course-item-seeds.js';
 import { deactivate, unnamed } from '../../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import { listNotifications } from '../../../notifications/read.js';
 import * as schema from '../../../schema.js';
 import { setPublished } from '../../authoring.js';
 import { removeEnrolment } from '../../enrolments.js';
@@ -231,6 +232,46 @@ describe('the sweep', () => {
     expect(await settleSessions(t.db)).toBe(1);
     expect(await s.line(dateId)).toEqual([{ attemptId: third.attemptId, state: 'going' }]);
     expect(await settleSessions(t.db)).toBe(0);
+  });
+
+  it.each([
+    ['a course that is not published', { published: false }, {}],
+    ['a lesson that is hidden', {}, { hidden: true }],
+  ])('gives no place in %s, until it can be opened', async (_what, course, lesson) => {
+    const s = await seedSession(t.db, org);
+    const dateId = await s.date({ places: 1 });
+    await s.first.choose(dateId);
+    const second = await s.another();
+    await second.choose(dateId, true);
+    const set = async (toCourse: { published?: boolean }, toLesson: { hidden?: boolean }) => {
+      const { courses, courseItems } = schema;
+      const published = { published: true, ...toCourse };
+      await t.db.update(courses).set(published).where(eq(courses.id, s.courseId));
+      const hidden = { hidden: false, ...toLesson };
+      await t.db.update(courseItems).set(hidden).where(eq(courseItems.id, s.itemId));
+    };
+    await set(course, lesson);
+    await deactivate(t.db, s.userId);
+    expect(await settleSessions(t.db)).toBe(1);
+    expect(await s.line(dateId)).toEqual([{ attemptId: second.attemptId, state: 'waiting' }]);
+    expect(await settleSessions(t.db)).toBe(0);
+    expect(await second.news()).toEqual([]);
+    await set({}, {});
+    expect(await settleSessions(t.db)).toBe(1);
+    expect(await s.line(dateId)).toEqual([{ attemptId: second.attemptId, state: 'going' }]);
+    expect(await second.news()).toEqual([PLACE]);
+  });
+
+  it('tells people without a message in the list of what admins sent', async () => {
+    const company = await seedOrganisation(t.db);
+    const s = await seedSession(t.db, company);
+    const dateId = await s.date({ places: 1 });
+    await s.first.choose(dateId);
+    const second = await s.another();
+    await second.choose(dateId, true);
+    await s.first.choose(null);
+    expect(await second.news()).toEqual([PLACE]);
+    expect(await listNotifications(t.db, company, { limit: 9 })).toEqual([]);
   });
 
   it('leaves a closed company alone', async () => {

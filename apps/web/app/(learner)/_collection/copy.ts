@@ -18,6 +18,7 @@ export const COLLECTION_COPY = {
   none: 'No entries yet',
   notFound: 'No entry matches your search',
   waiting: 'Waiting for approval',
+  private: 'Only you and the people who run this course see it',
   you: 'You',
   noName: 'Name not given',
   optional: 'optional',
@@ -33,10 +34,12 @@ export const COLLECTION_COPY = {
 export const TROUBLE = {
   failed: 'Not saved. What you typed is still here. Try again.',
   changed: 'Something here changed just now, so nothing was saved. Look at it and try again.',
+  gone: 'This entry was removed. What you typed is still here. Save it to add it again.',
+  full: 'Not saved. You have as many entries here as one person can add. Remove one first.',
   unread: 'The entries could not be loaded.',
   notRemoved: 'Your entry was not removed. Try again.',
 } as const;
-export type FormTrouble = 'failed' | 'changed';
+export type FormTrouble = 'failed' | 'changed' | 'gone' | 'full';
 
 export const EXAMPLE: Readonly<Record<EntryFieldType, string>> = {
   short_text: 'Write a few words',

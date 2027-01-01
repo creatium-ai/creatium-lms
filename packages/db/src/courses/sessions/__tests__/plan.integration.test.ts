@@ -142,7 +142,9 @@ describe('changing a date', () => {
 describe('canceling a date', () => {
   it('tells its people once, and they can choose another', async () => {
     const s = await seedSession(t.db, org);
-    const [dateId, other] = [await added(s), await added(s)];
+    const dateId = await added(s);
+    // Later, because two dates of one time come in any order.
+    const other = await added(s, { ...VALUES, startsAt: inHours(49) });
     await s.first.choose(dateId);
     await cancelSessionDate(t.db, actor(), of(s, dateId));
     await cancelSessionDate(t.db, actor(), of(s, dateId));

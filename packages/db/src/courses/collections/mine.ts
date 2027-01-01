@@ -34,7 +34,10 @@ export type MyEntriesResult =
   | { status: 'found'; page: Awaited<ReturnType<typeof listEntries>>; counted: number }
   | { status: CollectionRefusal };
 
-/** What the caller may read of a collection: what was let in, and all of their own. */
+/**
+ * What the caller may read of a collection: all of their own, and what was let in. Of that, what
+ * was written for the authors alone is never for anyone else.
+ */
 export async function listMyEntries(
   db: Database,
   owner: AttemptOwner,
@@ -45,7 +48,10 @@ export async function listMyEntries(
     return { status: open };
   }
   const own = eq(enrolments.id, open.enrolmentId);
-  const shared = isNotNull(collectionEntries.approvedAt);
+  const shared = and(
+    isNotNull(collectionEntries.approvedAt),
+    eq(collectionEntries.onlyAuthors, false),
+  );
   const seen = and(
     eq(enrolments.courseId, open.courseId),
     eq(courseItems.id, open.itemId),
@@ -63,16 +69,25 @@ export type EntryRefusal = CollectionRefusal | 'no_entry' | 'unfit' | 'full' | '
 export type EntryResult =
   { status: 'saved'; entry: FoundEntry; events: LearningEvent[] } | { status: EntryRefusal };
 
-export interface NewEntry extends AttemptOwner {
-  id: string;
+interface Filled extends AttemptOwner {
   check: CheckAnswers;
+  /** Who would read it, as the caller was told while writing. The form can say more since. */
+  seenBy?: CollectionForm['seenBy'];
 }
-export interface ChangedEntry extends AttemptOwner {
+export interface NewEntry extends Filled {
+  id: string;
+}
+export interface ChangedEntry extends Filled {
   entryId: string;
   /** When it was last changed, as the caller saw it. */
   was: Date;
-  check: CheckAnswers;
+  /** The fields the caller had before them, also those left empty. */
+  asked: readonly string[];
 }
+
+/** Written for the authors alone, by the form as it is now or as the writer saw it. */
+const isForAuthors = ({ form }: OpenCollection, { seenBy }: Filled): boolean =>
+  [form.seenBy, seenBy].includes('authors');
 
 const approvalOf = ({ approval }: CollectionForm) =>
   approval ? null : sql<Date>`coalesce(${collectionEntries.approvedAt}, now())`;
@@ -131,7 +146,10 @@ async function add(tx: Transaction, sent: NewEntry, open: OpenCollection): Promi
   const approvedAt = open.form.approval ? null : sql`now()`;
   const [added] = await tx
     .insert(collectionEntries)
-    .values({ id, organisationId, attemptId, answers, approvedAt })
+    .values({
+      ...{ id, organisationId, attemptId, answers, approvedAt },
+      onlyAuthors: isForAuthors(open, sent),
+    })
     // The id is in use elsewhere, which is not for this caller to know.
     .onConflictDoNothing()
     .returning({ id: collectionEntries.id });
@@ -147,9 +165,10 @@ export const addEntry = (db: Database, sent: NewEntry): Promise<EntryResult> =>
 
 async function change(
   tx: Transaction,
-  { check, entryId, was, ...owner }: ChangedEntry,
+  sent: ChangedEntry,
   open: OpenCollection,
 ): Promise<EntryResult> {
+  const { check, entryId, was, asked } = sent;
   const entry = await ownEntry(tx, open, entryId);
   if (!entry) {
     return { status: 'no_entry' };
@@ -163,17 +182,20 @@ async function change(
     return { status: 'unfit' };
   }
   const shown = new Set(fields.filter(({ hidden }) => !hidden).map(({ id }) => id));
-  // What was written in a field that is gone now stays as it is.
-  const kept = entry.answers.filter(({ fieldId }) => !shown.has(fieldId));
+  // What was written in a field that is gone now, or that came back meanwhile, stays as it is.
+  const kept = entry.answers.filter(
+    ({ fieldId }) => !shown.has(fieldId) || !asked.includes(fieldId),
+  );
   await tx
     .update(collectionEntries)
     .set({
       answers: [...answers, ...kept],
       approvedAt: approvalOf(open.form),
+      onlyAuthors: entry.onlyAuthors || isForAuthors(open, sent),
       updatedAt: sql`now()`,
     })
     .where(eq(collectionEntries.id, entryId));
-  return saved(tx, owner, open, entryId);
+  return saved(tx, sent, open, entryId);
 }
 
 /** Changes an entry of the caller's own. Where entries are approved, it waits again. */

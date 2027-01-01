@@ -1,4 +1,4 @@
-import type { CourseContentInput } from '@open-lms/contracts';
+import type { CollectionContent, CourseContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 import type { PackageKind } from '../../../../_api/package-kind';
 import { doneText } from '../_question-lesson/copy';
@@ -33,6 +33,14 @@ const ON_RESULT = {
 export const ON_OPEN = 'Done as soon as the learner opens it';
 const ON_CONFIRM = 'Done when the learner says they have finished';
 
+function enoughEntries({
+  entriesNeeded,
+  approval,
+}: Pick<CollectionContent, 'entriesNeeded' | 'approval'>): string {
+  const entries = entriesNeeded === 1 ? '1 entry' : `${entriesNeeded} entries`;
+  return `Done when ${entries} of the learner ${approval ? 'were approved' : 'are in'}`;
+}
+
 /** When a course with an address or a file is done, saved or still being made, as a full thought. */
 export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'video') {
@@ -48,9 +56,7 @@ export function completionOf(content: Addressed | CourseContentInput): string {
     return doneText(content);
   }
   if (content.kind === 'collection') {
-    const { entriesNeeded, approval } = content;
-    const entries = entriesNeeded === 1 ? '1 entry' : `${entriesNeeded} entries`;
-    return `Done when ${entries} of the learner ${approval ? 'were approved' : 'are in'}`;
+    return enoughEntries(content);
   }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];

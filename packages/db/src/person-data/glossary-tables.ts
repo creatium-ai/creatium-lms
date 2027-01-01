@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { cleanTerm } from './clean.js';
 import { courseTitle } from './names.js';
 import { type GivenTable } from './types.js';
 
@@ -16,5 +17,6 @@ export const GLOSSARY_TABLES: readonly GivenTable[] = [
     leaves: columns('id organisation_id course_id suggested_by'),
     reads: { course: courseTitle(sql`course_id`) },
     whose: ({ userId }) => sql`suggested_by = ${userId}`,
+    clean: cleanTerm,
   },
 ];

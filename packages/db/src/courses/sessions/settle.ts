@@ -2,7 +2,7 @@ import { and, asc, inArray, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { sessionDates, sessionSignUps } from '../../schema.js';
 import { rowsOf } from '../raw.js';
-import { isComing, isOver, type SessionDateRow } from './rows.js';
+import { isComing, isOpenLesson, isOver, type SessionDateRow } from './rows.js';
 import { spokenLesson, spokenTime, tell } from './tell.js';
 
 /** Whoever lost the course, or has the date they waited for, gives their place on a date to come. */
@@ -19,14 +19,16 @@ interface MovedUp {
   hadPlace: boolean;
 }
 
-/** Free places go to whoever has waited the longest. */
+/** Free places go to whoever has waited the longest, once the lesson can be opened. */
 const moveUp = (tx: Transaction, { id, places }: SessionDateRow) =>
   rowsOf<MovedUp>(
     tx,
     sql`with up as (
           update session_sign_ups set state = 'going' where id in (
             select s.id from session_sign_ups s
-            where s.date_id = ${id} and s.state = 'waiting'
+            where s.date_id = ${id} and s.state = 'waiting' and exists (
+              select 1 from session_dates d join course_items i on i.id = d.item_id
+              join courses c on c.id = i.course_id where d.id = ${id} and ${isOpenLesson})
             order by s.signed_up_at, s.id
             limit case when ${places}::int is null then null else greatest(0, ${places}::int - (
               select count(*) from session_sign_ups taken

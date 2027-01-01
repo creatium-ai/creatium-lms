@@ -5,7 +5,7 @@ import * as schema from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
 import { type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { inOneLine } from './packages.js';
+import { inOneLine } from './one-line.js';
 import { type ItemContentValues, type KeptFile } from './values.js';
 
 const { courses, libraryItems, videos } = schema;

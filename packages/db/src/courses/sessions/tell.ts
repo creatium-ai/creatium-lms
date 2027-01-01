@@ -57,6 +57,8 @@ export async function tell(tx: Transaction, { userIds, message, ...news }: News)
     .values({
       ...news,
       message: shortened(message, MAX_MESSAGE),
+      // So it is not among the messages that admins sent.
+      automatic: true,
       audience: 'people',
       audienceName: ids.length === 1 ? '1 person' : `${ids.length} people`,
     })

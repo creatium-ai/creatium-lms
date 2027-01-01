@@ -291,7 +291,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
   // One file that an item of a course and one of the library share.
   const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
-  await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  await seedItem(db, module, 5, { ...FILE_ITEM, fileId });
   const itemId = await seedItem(db, module, 3, SESSION_ITEM);
   const listId = await seedItem(db, module, 4, collectionItem());
   const [dividedFor] = await db
@@ -519,7 +519,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     tokenFor('Real directory'),
   );
   const toolId = await seedEveryLtiTable(db, org);
-  const test = await seedItem(db, module, 2, { ...toolItem(toolId), activity: 'assessment' });
+  const test = await seedItem(db, module, 6, { ...toolItem(toolId), activity: 'assessment' });
   await db
     .insert(schema.assessmentSkills)
     .values({ organisationId: org, courseItemId: test, skillId: skill.id });
