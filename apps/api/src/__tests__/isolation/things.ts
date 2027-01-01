@@ -10,6 +10,7 @@ import {
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  seedPriorLearning,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -80,6 +81,9 @@ export interface Things {
   deletedCourse: string;
   /** One that was taken out of `dividedCourse`, and can be brought back. */
   removedItem: string;
+  /** A certificate from elsewhere of the caller, and one of `person`. Nobody reviewed them. */
+  priorLearning: string;
+  theirPriorLearning: string;
   ltiTool: string;
   ltiChoice: string;
   lineItem: string;
@@ -89,7 +93,13 @@ export interface Things {
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+  | 'launch'
+  | 'playedCourse'
+  | 'playedVideo'
+  | 'deletedCourse'
+  | 'removedItem'
+  | 'libraryPackage'
+  | 'theirPriorLearning'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -160,6 +170,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     libraryItem: (await first(schema.libraryItems)).id,
     attempt: attempt.id,
     video: video.id,
+    priorLearning: (await first(schema.priorLearning)).id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
@@ -313,7 +324,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .update(schema.creatiumCourses)
     .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
-  const { lead } = things;
+  const { lead, person } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
@@ -322,6 +333,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    theirPriorLearning: await seedPriorLearning(db, { organisationId, userId: person }),
   };
 }
 

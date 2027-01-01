@@ -1,11 +1,5 @@
-/** A column of the page: the name in the row, and the words above it. */
-type Column = readonly [name: string, words: string];
-
-export interface Section {
-  title: string;
-  /** What the page shows. A section without any says how many there are, and where. */
-  columns: readonly Column[];
-}
+import { PRIOR_SECTIONS } from './prior-sections.js';
+import { type Column, type Section } from './section.js';
 
 const SINCE: Column = ['created_at', 'Since'];
 const HOW: Column = ['source', 'How'];
@@ -49,6 +43,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  ...PRIOR_SECTIONS,
   enrollments: {
     title: 'Enrollments',
     columns: [

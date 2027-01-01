@@ -7,7 +7,7 @@ import { captureLogs } from '@open-lms/logger/testing';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { openWorld, type World } from '../../__tests__/world.js';
 import { createApp } from '../../app.js';
-import { overUnits, type RouteInfo } from '../../http/route.js';
+import { changesOverUnits, overUnits, type RouteInfo } from '../../http/route.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 
@@ -18,6 +18,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/courses/:courseId/catalog', 'enrolments.manage'],
   ['put', '/courses/:courseId/catalog', 'enrolments.manage'],
   ['get', '/me/catalog', 'signed-in'],
+  ['get', '/me/prior-learning', 'signed-in'],
+  ['post', '/me/prior-learning', 'signed-in'],
+  ['delete', '/me/prior-learning/:priorLearningId', 'signed-in'],
+  ['get', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
+  ['put', '/me/prior-learning/:priorLearningId/file', 'signed-in'],
   ['put', '/me/catalog/:courseId', 'signed-in'],
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
@@ -91,6 +96,13 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/courses/:courseId/learners/export', OVER_UNITS],
   ['get', '/progress/learners/export', OVER_UNITS],
   ['get', '/progress/people/:id/courses', OVER_UNITS],
+  ['get', '/progress/people/:id/prior-learning', OVER_UNITS],
+  ['get', '/progress/people/:id/prior-learning/:priorLearningId/file', OVER_UNITS],
+  [
+    'post',
+    '/progress/people/:id/prior-learning/:priorLearningId/review',
+    changesOverUnits('progress.read'),
+  ],
   ['get', '/progress/courses/:courseId/lessons', OVER_UNITS],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
