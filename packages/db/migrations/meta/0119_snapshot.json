@@ -1,5 +1,5 @@
 {
-  "id": "71963250-6060-49e7-a340-6f3577c0bf40",
+  "id": "a86d103f-6670-4ebc-b47e-0f1055c88636",
   "prevId": "ae79022e-0763-430d-8ce9-b79daa437e9b",
   "version": "7",
   "dialect": "postgresql",
@@ -517,12 +517,6 @@
         },
         "scim_deleted_at": {
           "name": "scim_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "directory_groups_at": {
-          "name": "directory_groups_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5232,6 +5226,13 @@
           "notNull": true,
           "default": false
         },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5732,6 +5733,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -9742,12 +9750,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "directory_path": {
-          "name": "directory_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9811,28 +9813,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "groups_org_directory_path": {
-          "name": "groups_org_directory_path",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory_path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"groups\".\"directory_path\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -9863,10 +9843,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "groups_directory_path": {
-          "name": "groups_directory_path",
-          "value": "\"groups\".\"directory_path\" is null or (\"groups\".\"source\" = 'manual' and\n        char_length(\"groups\".\"directory_path\") between 2 and 512 and \"groups\".\"directory_path\" like '/%')"
-        },
         "groups_name_length": {
           "name": "groups_name_length",
           "value": "char_length(\"groups\".\"name\") between 1 and 200"

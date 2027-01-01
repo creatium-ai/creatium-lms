@@ -46,10 +46,18 @@ function titleAgain({ base, stored }: Sides, key: string, title: string): string
   return was && theirs ? newerOf(title, was.title, theirs.title) : title;
 }
 
+type Adding<Kind extends Change['do']> = Extract<Change, { do: Kind }>;
+
+function hiddenAgain({ base, stored }: Sides, change: Adding<'hide'>): boolean {
+  const at = change.of === 'module' ? moduleAt : itemAt;
+  const [was, theirs] = [at(base, change.key), at(stored, change.key)];
+  return was && theirs
+    ? newerOf(change.hidden, Boolean(was.hidden), Boolean(theirs.hidden))
+    : change.hidden;
+}
+
 const canGo = (now: Draft, item: DraftItem): boolean =>
   !isPackage(item.content) && sameItem(item, itemAt(now, item.key));
-
-type Adding<Kind extends Change['do']> = Extract<Change, { do: Kind }>;
 
 /** What was added may have been saved after all. Then only what was typed is put back. */
 function moduleOnce(now: Draft, change: Adding<'add_module'>): Change | null {
@@ -82,6 +90,8 @@ function changeAgain(sides: Sides, now: Draft, change: Change): Change | null {
       return itemOnce(now, change);
     case 'rename_module':
       return { ...change, title: titleAgain(sides, change.key, change.title) };
+    case 'hide':
+      return { ...change, hidden: hiddenAgain(sides, change) };
     case 'change_item':
       return { ...change, item: itemAgain(sides, change.item) };
     case 'remove_module':
@@ -118,6 +128,12 @@ export function redo(sides: Sides, log: readonly Change[]): { draft: Draft; log:
 const sameTitle = (one: { title: string }, other: { title: string }): boolean =>
   one.title === other.title;
 
+const sameHidden = (one: { hidden?: boolean }, other: { hidden?: boolean }): boolean =>
+  Boolean(one.hidden) === Boolean(other.hidden);
+
+const sameModule = (one: DraftModule, other: DraftModule): boolean =>
+  sameTitle(one, other) && sameHidden(one, other);
+
 /** An item with the key of the module it is in. Its place among the others there is left out. */
 interface Placed extends DraftItem {
   moduleKey: string;
@@ -131,6 +147,7 @@ const placedAt = (draft: Draft, key: string): Placed | undefined =>
 
 const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
+  sameHidden,
   (one, other) => one.moduleKey === other.moduleKey,
   (one, other) => Boolean(one.optional) === Boolean(other.optional),
   (one, other) => one.description === other.description,
@@ -167,16 +184,16 @@ const asCalled = (modules: Draft, among: Draft): { title: string }[] =>
 
 /** `mine`: the list as this side left it. `draft`: as it is with both. */
 export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): Clashes {
-  const renamed = draft.filter((module) => {
+  const changed = draft.filter((module) => {
     const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
-    return isOverruled({ was, theirs, mine: module }, [sameTitle]);
+    return isOverruled({ was, theirs, mine: module }, [sameTitle, sameHidden]);
   });
   const lost = mine.filter((module) => {
     const was = moduleAt(base, module.key);
-    return was && !sameTitle(was, module) && !moduleAt(draft, module.key);
+    return was && !sameModule(was, module) && !moduleAt(draft, module.key);
   });
   const shown = [
-    ...asCalled(renamed, draft),
+    ...asCalled(changed, draft),
     ...placedIn(draft).filter((item) => {
       const [was, theirs] = [base, stored].map((side) => placedAt(side, item.key));
       return isOverruled({ was, theirs, mine: item }, ASPECTS);

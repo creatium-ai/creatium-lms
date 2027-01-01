@@ -9,7 +9,7 @@ export function OfferCard(props: EnrollProps): JSX.Element {
   const { id, title, cover, state } = props.offer;
   return (
     <li className={card.card} data-course={id}>
-      <Cover title={title} picture={cover} />
+      <Cover title={title} picture={cover} isLazy />
       <h3 title={title}>
         <span>{title}</span>
       </h3>

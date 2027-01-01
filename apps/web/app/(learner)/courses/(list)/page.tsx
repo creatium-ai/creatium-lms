@@ -1,6 +1,8 @@
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import { hasNoCourses } from '../../_courses/no-courses';
+import { loadOffers } from '../../_courses/load-offers';
+import { NO_OFFERS } from '../../_courses/offers';
 import { ACTIVE_COURSE } from '../../_courses/active-course';
 import { askedCourse } from '../../_courses/asked-course';
 import { findCourse } from '../../_home/active-course';
@@ -10,7 +12,7 @@ import { currentTheme } from '../../_themes/current';
 import { RememberEmpty } from '../../_themes/known-empty';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { enroll } from './actions';
-import { loadOffers } from './load-offers';
+import { OffersFocus } from './OffersFocus';
 
 interface Props {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -42,7 +44,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   // It can be on a later page of the list, which nobody asked for yet.
   const found = asked === null ? null : await findCourse(asked, result.data.items);
   const { Courses, Panel } = await currentTheme();
-  const empty = hasNoCourses(result.data, offers ?? []);
+  const empty = hasNoCourses(result.data, offers ?? NO_OFFERS);
   return (
     <>
       {offers === null ? (
@@ -58,10 +60,11 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
           due={loadDueDates()}
           asked={asked}
           askedCourse={found}
-          offers={offers ?? []}
+          offers={offers ?? NO_OFFERS}
           enroll={enroll}
         />
       )}
+      <OffersFocus failed={offers === null} />
       <RememberEmpty screen="courses" isEmpty={offers !== null && empty} />
     </>
   );

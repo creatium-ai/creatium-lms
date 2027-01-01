@@ -189,6 +189,34 @@ it('tells teams with the same name and place apart', async () => {
   );
 });
 
+it('gives a team its short ID when its namesake is too small for the report', async () => {
+  const { organisationId, ids, send } = await setup();
+  const name = 'Sales';
+  const parentId = await seedUnit(db, organisationId, { name: north, kind: 'division' });
+  const add = (sourceId: string, parent?: string) =>
+    seedUnit(db, organisationId, { name, source: 'scim', sourceId, parentId: parent });
+  const large = await add('large');
+  const small = await add('small');
+  // Another place already tells this one apart.
+  const inNorth = await add('north', parentId);
+  await db
+    .insert(orgUnitMembers)
+    .values([
+      ...ids.map((userId) => ({ organisationId, orgUnitId: large, userId })),
+      ...ids.map((userId) => ({ organisationId, orgUnitId: inNorth, userId })),
+      { organisationId, orgUnitId: small, userId: ids[0] },
+    ]);
+  const row = requireRow(await send(ids));
+  const result = await notificationResult(db, organisationId, row.id);
+  expect(result?.teams).toEqual(
+    expect.arrayContaining([
+      { name: `Sales (${large.slice(0, 8)})`, path: '', percent: 0 },
+      { name, path: north, percent: 0 },
+    ]),
+  );
+  expect(result?.teams).toHaveLength(2);
+});
+
 it('counts as waiting only people who can still get a reminder', async () => {
   const { organisationId, actor, ids, send } = await setup();
   const row = requireRow(await send(ids));
