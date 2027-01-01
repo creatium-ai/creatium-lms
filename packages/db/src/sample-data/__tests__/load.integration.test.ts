@@ -223,6 +223,8 @@ describe('loading', () => {
       // None, as for attempts: it notes when someone last learned.
       learner_activity: 0,
       // None, as for attempts.
+      learning_events: 0,
+      // None, as for attempts.
       launch_results: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,

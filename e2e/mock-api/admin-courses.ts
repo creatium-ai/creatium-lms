@@ -1267,6 +1267,10 @@ export function teamEnrolments(token: string, unit?: string): Enrolled[] {
   return stateFor(token).enrolments.filter((row) => mine?.has(row.userId));
 }
 
+/** Everyone's enrollments for who reads the whole organization, else those of their own people. */
+export const enrolmentsSeen = (token: string): Enrolled[] =>
+  progressReach(token) === 'all' ? stateFor(token).enrolments : teamEnrolments(token);
+
 readLearningWith((token, personId) => {
   const mine = idsOf(peopleOfUnits(token));
   const isSeen = progressReach(token) === 'all' || (mine?.has(personId) ?? false);

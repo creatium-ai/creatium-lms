@@ -121,6 +121,13 @@ export const withinLength = (attempt: AttemptState, durationSeconds: number | nu
   positionSeconds: Math.min(attempt.positionSeconds, durationSeconds ?? 0),
 });
 
+/** What is there of it already, so that two launches of one moment are one coming back. */
+const holdOwnAttempt = (tx: Transaction, { userId, courseId, organisationId }: LaunchRequest) =>
+  tx.execute(sql`select 1 from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId} and e.course_id = ${courseId}
+      and e.organisation_id = ${organisationId} and a.number = 1
+    for no key update of a`);
+
 /** Starts the person's attempt at a course or carries on with it, against one state of the course. */
 export async function launchCourse(
   db: Database,
@@ -133,6 +140,9 @@ export async function launchCourse(
     // A course made of modules has nothing of its own to open: its items are launched instead.
     if (course && (course.hasModules || !fitsKinds(course, request.kinds))) {
       return 'wrong_kind' as const;
+    }
+    if (course) {
+      await holdOwnAttempt(tx, request);
     }
     const attempt = course && (await writeAttempt(tx, request, launchId));
     if (!attempt) {

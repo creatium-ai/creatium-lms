@@ -1,29 +1,29 @@
 'use client';
 
-import { Button, CloseIcon, DateRangePicker, lastDays, Select } from '@open-lms/maker-ui';
+import { Button, CloseIcon, Select } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink } from '../../../../_ui/parts';
-import { GROUP_KEYS, GROUP_LABELS } from '../_copy/actions';
+import { actionName } from '../_copy/action-names';
+import { ACTION_GROUPS, GROUP_KEYS, GROUP_LABELS, type ActionGroup } from '../_copy/actions';
 import * as C from '../_copy/screen';
 import { clearHref, hasFilters, type AuditState } from '../_state/address';
-import { toDays, toTimes } from '../_state/dates';
 import type { FilterNames } from '../_state/load';
 import { PartyFilter } from './PartyFilter';
 import * as S from './styles';
-import { useIsClient } from '../../../../../_ui/useIsClient';
+import { TimeFilter } from './TimeFilter';
 
 const ALL = 'all';
-const WEEK = 7;
-const MONTH = 30;
 const ACTION_OPTIONS = [
   { value: ALL, label: C.ALL_ACTIONS },
   ...GROUP_KEYS.map((key) => ({ value: key, label: GROUP_LABELS[key] })),
 ];
-const PRESETS = [
-  lastDays('1', C.TODAY, 1),
-  lastDays('7', 'Last 7 days', WEEK),
-  lastDays('30', 'Last 30 days', MONTH),
-];
+
+/** The actions of a group, or nothing to choose when it has only one. */
+function actionOptions(group: ActionGroup | null) {
+  const actions = group === null ? [] : ACTION_GROUPS[group];
+  const names = actions.map((action) => ({ value: action, label: actionName(action) }));
+  return names.length > 1 ? names : [];
+}
 
 export type FilterChange = Partial<Omit<AuditState, 'after'>>;
 export interface FiltersProps {
@@ -44,22 +44,26 @@ function ActionFilter({ state, onChange }: OneFilterProps): JSX.Element {
       options={ACTION_OPTIONS}
       value={state.group ?? ALL}
       active={state.group !== null}
-      onChange={(value) => onChange({ group: GROUP_KEYS.find((key) => key === value) ?? null })}
+      onChange={(value) =>
+        onChange({ group: GROUP_KEYS.find((key) => key === value) ?? null, action: null })
+      }
     />
   );
 }
 
-function TimeFilter({ state, onChange }: OneFilterProps): JSX.Element {
-  // Which days a range covers depends on the reader's clock, which the server does not know.
-  const isClient = useIsClient();
-  return (
-    <DateRangePicker
-      label={C.TIME_LABEL}
-      presets={PRESETS}
-      allowAnyDate
-      value={isClient ? toDays(state.from, state.to) : null}
-      onChange={(days) => onChange(toTimes(days))}
-      onClear={() => onChange({ from: null, to: null })}
+/** One action of the group chosen beside it. */
+function OneActionFilter({ state, onChange }: OneFilterProps): JSX.Element | null {
+  const options = actionOptions(state.group);
+  return options.length === 0 ? null : (
+    <Select
+      label={C.ONE_ACTION_LABEL}
+      size="xs"
+      options={[{ value: ALL, label: C.ALL_OF_THESE }, ...options]}
+      value={state.action ?? ALL}
+      active={state.action !== null}
+      onChange={(value) =>
+        onChange({ action: options.find((option) => option.value === value)?.value ?? null })
+      }
     />
   );
 }
@@ -99,6 +103,7 @@ export function Filters(props: FiltersProps): JSX.Element {
   return (
     <S.Filters>
       <ActionFilter state={state} onChange={onChange} />
+      <OneActionFilter state={state} onChange={onChange} />
       <PartyFilter
         label={C.WHO_LABEL}
         anyone={C.ALL_PEOPLE}
@@ -109,7 +114,7 @@ export function Filters(props: FiltersProps): JSX.Element {
         onChange={(who) => onChange({ who })}
       />
       <SubjectFilter {...props} />
-      <TimeFilter state={state} onChange={onChange} />
+      <TimeFilter from={state.from} to={state.to} onChange={onChange} />
       {hasFilters(state) ? (
         <S.Clear>
           <ActionLink href={clearHref(state)} onClick={onClear}>

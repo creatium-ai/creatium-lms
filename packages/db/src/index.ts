@@ -33,6 +33,7 @@ export * from './context-policies.js';
 export * from './courses/index.js';
 export * from './db-fault.js';
 export * from './enrolment-rules/index.js';
+export * from './learning-log/index.js';
 export * from './learning-paths/index.js';
 export * from './lesson-files/index.js';
 export * from './lesson-search/index.js';

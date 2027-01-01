@@ -8,6 +8,7 @@ export * from './api.js';
 export * from './courses/index.js';
 export * from './wiki.js';
 export * from './audit.js';
+export * from './learning-log.js';
 export * from './ai-coach.js';
 export * from './brand.js';
 export * from './desktop-release.js';

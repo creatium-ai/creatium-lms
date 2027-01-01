@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
+import { KEEP_COMPLETION } from '../keep-events.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
 import { isRequired } from './shown.js';
@@ -11,7 +12,8 @@ import { isRequired } from './shown.js';
  * `enrolments.completed_at` is the one thing that says a course is finished.
  *
  * One marked by hand keeps its date and is no first completion. It is written all the same: when
- * the mark is being taken back, this waits for that and then finds no date.
+ * the mark is being taken back, this waits for that and then finds no date. A first completion is
+ * kept in the learning log here, so that no way to finish a course can leave it out.
  */
 export const FIRST_COMPLETION: SQL = sql`finished as (
   update enrolments set completed_at = coalesce(enrolments.completed_at, changed.completed_at)
@@ -21,7 +23,8 @@ export const FIRST_COMPLETION: SQL = sql`finished as (
     and changed.completed_at is not null
   returning enrolments.id, enrolments.completed_reason is not null as is_marked
 ),
-first_completion as (select id from finished where not is_marked)`;
+first_completion as (select id from finished where not is_marked),
+${KEEP_COMPLETION}`;
 
 /**
  * Whose course follows from the lessons still: a mark by hand says nothing about those, and who

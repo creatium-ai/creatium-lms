@@ -149,14 +149,17 @@ async function keepIfNewer(
   return kept.length > 0;
 }
 
-/** The course's own attempt follows from that of its lesson, as for what a package says. */
+/**
+ * The course's own attempt follows from that of its lesson, as for what a package says. A score
+ * can be a teacher's, days later, so it does not say that the learner was here: a launch does.
+ */
 async function moveLesson(
   tx: Transaction,
   attemptId: string,
   completed: boolean,
 ): Promise<LearningEvent[]> {
   const said = { completed, progress: null, totalTimeSeconds: 0 };
-  return (await saveContentResult(tx, attemptId, said))?.events ?? [];
+  return (await saveContentResult(tx, attemptId, said, 'trainer'))?.events ?? [];
 }
 
 // Progress only goes up and a completion is set once, as for every other kind of course.
@@ -169,7 +172,6 @@ async function moveCourse(
     tx,
     sql`with changed as (
       update attempts set
-        last_activity_at = greatest(last_activity_at, now()),
         progress = case when ${completed} then 1 else progress end,
         completed_at = case when ${completed} then coalesce(completed_at, now()) else completed_at end
       where id = ${attemptId}

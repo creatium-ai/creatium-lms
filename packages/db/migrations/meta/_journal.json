@@ -911,6 +911,13 @@
       "when": 1798790643230,
       "tag": "0131_lesson_explanations",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798790697787,
+      "tag": "0132_learning_events",
+      "breakpoints": true
     }
   ]
 }
