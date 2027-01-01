@@ -1,5 +1,5 @@
 import type { LearnerAnnouncement } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../test/learning';
@@ -192,6 +192,56 @@ describe('all announcements', () => {
     press('Try again');
     await waitFor(() => expect(titles()).toEqual(['Three']));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('reopening announcements', () => {
+  it.each(['opening', 'more', 'retry'])('starts fresh while %s is pending', async (step) => {
+    const late = Promise.withResolvers<ReturnType<typeof page>>();
+    const read = vi.mocked(readAnnouncements);
+    if (step !== 'opening') {
+      read.mockResolvedValueOnce(step === 'more' ? page([one('Previous')], 'older') : failed);
+    }
+    read.mockReturnValueOnce(late.promise).mockResolvedValueOnce(page([one('Fresh')]));
+    show(one('Newest'), true);
+    const trigger = screen.getByRole('button', { name: 'All announcements' });
+    fireEvent.click(trigger);
+    if (step !== 'opening') {
+      const name = step === 'more' ? 'Show more' : 'Try again';
+      fireEvent.click(await screen.findByRole('button', { name }));
+    }
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(read).toHaveBeenCalledTimes(step === 'opening' ? 2 : 3);
+    expect(read).toHaveBeenLastCalledWith(COURSE_ID, null);
+    await screen.findByText('Fresh');
+    const close = screen.getByRole('button', { name: 'Close' });
+    close.focus();
+    await act(async () => late.resolve(page([one('Stale')])));
+    expect(titles()).toEqual(['Fresh']);
+    expect(document.activeElement).toBe(close);
+  });
+
+  it('drops the previous list while reading another course', async () => {
+    const next = Promise.withResolvers<ReturnType<typeof page>>();
+    vi.mocked(readAnnouncements)
+      .mockResolvedValueOnce(page([one('Previous')]))
+      .mockReturnValueOnce(next.promise);
+    const view = show(one('Newest'), true);
+    press('All announcements');
+    await screen.findByText('Previous');
+    view.rerender(
+      <NewsProvider news={{ courseId: 'another', newest: one('New course'), hasOlder: true }}>
+        <CourseNews />
+      </NewsProvider>,
+    );
+    expect(screen.queryByText('Previous')).toBeNull();
+    expect(readAnnouncements).toHaveBeenLastCalledWith('another', null);
+    await act(async () => next.resolve(page([one('Fresh')])));
+    expect(titles()).toEqual(['Fresh']);
   });
 });
 

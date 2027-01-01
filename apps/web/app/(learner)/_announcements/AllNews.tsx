@@ -62,16 +62,18 @@ function List({ courseId }: { courseId: string }): JSX.Element {
 
 interface AllNewsProps {
   courseId: string;
+  visit: number;
   open: boolean;
   close: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }
 
 /** Every announcement of the course, newest first. Read anew each time it opens. */
-export function AllNews({ courseId, open, close, returnFocus }: AllNewsProps): JSX.Element {
+export function AllNews({ courseId, visit, open, close, returnFocus }: AllNewsProps): JSX.Element {
   return (
     <Dialog open={open} onClose={close} title="Announcements" size="form" returnFocus={returnFocus}>
-      <List courseId={courseId} />
+      {/* The dialog can reopen during its exit animation, while the old list is still mounted. */}
+      <List key={`${courseId}:${visit}`} courseId={courseId} />
     </Dialog>
   );
 }
