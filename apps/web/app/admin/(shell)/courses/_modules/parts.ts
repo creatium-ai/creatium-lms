@@ -8,7 +8,7 @@ import type { Draft, DraftItem, DraftModule } from './draft';
 import type { DraftOpening } from './opening';
 
 /** The kinds of lesson that can report a score. */
-const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti'];
+const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti', 'questions'];
 
 /** A lesson or a module of the course, as far as another one can wait for it. */
 export interface Part {

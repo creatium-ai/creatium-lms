@@ -18,6 +18,7 @@ vi.mock(
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../../_search/actions', () => ({ searchAction: vi.fn() }));
 
 const SECRET = 'the page body';
 const named = (name: string | null) => vi.mocked(loadBrand).mockResolvedValue({ name } as never);

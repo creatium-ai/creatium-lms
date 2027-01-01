@@ -6,14 +6,17 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
 import { useAddTool, type AddTool } from './useAddTool';
+import { useFilled, type FilledLessons } from './useFilled';
+import { useLibraryPackage, type LibraryPackage } from './useLibraryPackage';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
+import { useCourseParts } from './parts/useCourseParts';
 import type { AddDialogProps } from './AddDialog';
 
 /** Why nothing more goes into this module, or null. */
@@ -30,10 +33,12 @@ interface MovesProps {
   upload: PackageUpload;
   video: VideoItem;
   onWrite: () => void;
+  direct: DirectState;
+  library: LibraryPackage;
 }
 
 /** What the tiles and buttons do that lead from one step to another. */
-function movesOf({ form, steps, upload, video, onWrite }: MovesProps) {
+function movesOf({ form, steps, upload, video, onWrite, direct, library }: MovesProps) {
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -54,7 +59,7 @@ function movesOf({ form, steps, upload, video, onWrite }: MovesProps) {
     video.desk.again();
     toStart();
   };
-  return { onChoose, toStart, onAnother };
+  return { onChoose, onAnother, goBack: backOf(direct, library, toStart) };
 }
 
 /** What closing does. Only the step that is open can have something on its way. */
@@ -65,18 +70,27 @@ function closingOf(choice: Choice | null, { closing }: NewFiles, file: NewFile) 
   return choice === 'video' ? closing.ofVideo : closing.ofPackage;
 }
 
+/** One step back: out of a part of the step first. */
+function backOf(direct: DirectState, library: LibraryPackage, toStart: () => void): () => void {
+  if (direct.review) {
+    return direct.back;
+  }
+  return library.target ? library.back : toStart;
+}
+
 interface SubmitProps {
   steps: Steps;
   form: AddForm;
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
+  filled: FilledLessons;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, filled, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -87,44 +101,49 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
+    } else if (isFilled(steps.choice) && limit === null) {
+      filled[steps.choice].submit();
     }
   };
 
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
-  const formId = useId();
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
-  const uploads = useNewFiles({ ...props, wentIn: form.wentIn });
+  const files = { ...props, wentIn: form.wentIn };
+  const uploads = useNewFiles(files);
   const { upload, video } = uploads;
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
+  const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const filled = useFilled({ draft, form, onSave: save });
+  const parts = useCourseParts(props);
   const limit = limitOf(draft, module);
-  const onSubmit = submitOf({ steps, form, direct, file, tool, limit });
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
-    formId,
+    formId: useId(),
     upload,
     video,
     file,
     form,
     tool,
-    picking,
-    direct,
+    ...{ filled, picking, direct, parts, library },
     steps,
     limit,
-    onSubmit,
   };
   return {
     ...state,
+    onSubmit: submitOf(state),
     /** Nothing is on its way, and no package or video is in. */
-    isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
+    isChoosing: !file.isSending && !parts.isBusy && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),
+    /** Nothing closes the dialog until this is over. */
+    isBusy: direct.library.busy || library.isBusy || parts.isBusy,
     closing: closingOf(steps.choice, uploads, file),
-    ...movesOf({ form, steps, upload, video, onWrite }),
+    ...movesOf({ ...state, onWrite }),
   };
 }

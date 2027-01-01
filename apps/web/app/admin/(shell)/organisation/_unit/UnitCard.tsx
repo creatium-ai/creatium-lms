@@ -10,6 +10,7 @@ import {
   PageHeader,
 } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { GiveEveryone } from '../../courses/_give/GiveEveryone';
 import { Card, PageStack, VisuallyHidden } from '../../../_ui/parts';
 import { RetryButton } from '../../../_ui/StateActions';
 import { BY_HAND } from '../_actions/rules';
@@ -57,10 +58,13 @@ interface OpenUnitProps {
   seesPeople: boolean;
   /** Whether the viewer may place people in a unit and remove them. */
   managesPeople: boolean;
+  /** Whether the viewer may give people courses. */
+  givesCourses?: boolean;
 }
 
 /** The team's name with its main button, then who manages it, the teams inside and its people. */
-function OpenUnit({ view, seesPeople, managesPeople }: OpenUnitProps): JSX.Element {
+function OpenUnit(props: OpenUnitProps): JSX.Element {
+  const { view, seesPeople, managesPeople, givesCourses = false } = props;
   const { unit, managers, inside } = view;
   const { canManage } = useOrgTree();
   const people = usePeople(unit, view.members);
@@ -73,6 +77,9 @@ function OpenUnit({ view, seesPeople, managesPeople }: OpenUnitProps): JSX.Eleme
         <Actions>
           {managesPeople ? (
             <AddMember unit={unit} changes={people.changes} open={adding} onOpen={setAdding} />
+          ) : null}
+          {givesCourses && (unit.memberCount > 0 || people.below) ? (
+            <GiveEveryone from={{ kind: 'team', id: unit.id, below: people.below }} />
           ) : null}
           {canManage ? <UnitMenu unit={unit} managed={anyIn(managers)} /> : null}
         </Actions>
@@ -146,7 +153,7 @@ interface UnitCardProps extends Omit<OpenUnitProps, 'view'> {
 }
 
 /** The page of the chosen unit: where it sits, what can be changed, its people and who manages it. */
-export function UnitCard({ view, seesPeople, managesPeople }: UnitCardProps): JSX.Element {
+export function UnitCard({ view, ...may }: UnitCardProps): JSX.Element {
   if (view.kind === 'none') {
     return (
       <Card>
@@ -164,7 +171,7 @@ export function UnitCard({ view, seesPeople, managesPeople }: UnitCardProps): JS
   const { unit } = view;
   return (
     <CardFrame shown={unit.id} label={unit.name}>
-      <OpenUnit key={unit.id} view={view} seesPeople={seesPeople} managesPeople={managesPeople} />
+      <OpenUnit key={unit.id} view={view} {...may} />
     </CardFrame>
   );
 }

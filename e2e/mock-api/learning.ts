@@ -21,9 +21,10 @@ import {
   type MockEnrolment,
 } from './courses.ts';
 import { pathDayOf } from './my-paths.ts';
-import { isPackage, openPackage } from './packages.ts';
+import { isPackage, isUntracked, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
+import { endRenewal } from './renewals.ts';
 import type { Session } from './sessions.ts';
 import { openTool } from './tool-launch.ts';
 import { countedOf, isOfFile } from './video-credit.ts';
@@ -98,6 +99,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   if (content.kind === 'file') {
     return { rule: 'on_confirm' };
   }
+  if (isUntracked(content)) {
+    return { rule: 'on_open' };
+  }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
 }
@@ -139,7 +143,7 @@ export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
     progress:
       items.reduce((value, item) => value + (item.attempt?.progress ?? 0), 0) / (items.length || 1),
     timeSpentSeconds: sum(({ timeSpentSeconds }) => timeSpentSeconds),
-    completedAt: enrolment.completedAt,
+    completedAt: enrolment.renewing ? null : enrolment.completedAt,
   };
 }
 
@@ -148,11 +152,15 @@ function settle(enrolment: MockEnrolment): void {
   const items = itemsOf(enrolment).filter((item) => !item.course.optional);
   if (items.length > 0 && items.every(({ completedAt }) => completedAt !== null)) {
     enrolment.completedAt ??= new Date().toISOString();
+    endRenewal(enrolment);
   }
 }
 
 export function stateOf(enrolment: MockEnrolment): MyCourse['state'] {
   settle(enrolment);
+  if (enrolment.renewing) {
+    return 'in_progress';
+  }
   if (enrolment.completedAt !== null) {
     return 'completed';
   }
@@ -185,6 +193,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     completedDay: enrolment.completedDay,
     dueAt: enrolment.dueAt,
     state,
+    renewing: enrolment.renewing,
     countedAs: countedAs(enrolment),
     ...accessOf(enrolment),
     course: {
@@ -307,6 +316,7 @@ export function complete(enrolment: MockEnrolment, attempt: MockAttempt, now: st
   }
   attempt.completedAt ??= now;
   enrolment.completedAt ??= now;
+  endRenewal(enrolment);
 }
 
 function newAttempt(now: string): MockAttempt {
@@ -332,7 +342,8 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
   // A new player counts on from the credited time.
   Object.assign(attempt, { lastActivityAt: now, claimedSeconds: null, launchId });
   const { content } = found.course;
-  if (content?.kind === 'link' && content.completionRule === 'on_open') {
+  const isLinkDone = content?.kind === 'link' && content.completionRule === 'on_open';
+  if (isLinkDone || isUntracked(content)) {
     complete(found, attempt, now);
   }
   return attempt;
@@ -340,7 +351,9 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file', 'lti', 'page'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti', 'page', 'session', 'questions', 'collection'].includes(
+    content.kind,
+  ) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 

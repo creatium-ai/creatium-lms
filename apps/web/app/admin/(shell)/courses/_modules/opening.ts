@@ -1,4 +1,4 @@
-import { LessonOpening, MAX_OPENS_AFTER_DAYS } from '@open-lms/contracts';
+import { LessonOpening, MAX_OPENS_AFTER_DAYS, USUAL_YEARS } from '@open-lms/contracts';
 import { whenOf, whenValues, wrongIn, type WhenValues } from './conditions';
 
 /** When a lesson or a module opens, as a draft has it. Null or left out: from the start. */
@@ -8,6 +8,7 @@ export const OPENING_COPY = {
   label: 'Opens',
   day: 'Day and time',
   dayNeeded: 'Choose a day and a time.',
+  dayWrong: `Use a day ${USUAL_YEARS}.`,
   days: 'Days after the start',
   daysExample: 'For example, 7',
   daysHint: 'Counted from the day each learner was enrolled.',
@@ -55,7 +56,22 @@ export type OpeningCheck = { ok: true; opens: DraftOpening } | { ok: false; erro
 export const openingError = (check: OpeningCheck): { opens?: string } =>
   check.ok ? {} : { opens: check.error };
 
-/** The date as typed. The same minute as before is no change, whatever its seconds were. */
+/** The same minute as before is no change, whatever its seconds were. */
+function checkDay(local: string, was: DraftOpening): OpeningCheck {
+  if (was && 'at' in was && localOf(was.at) === local) {
+    return { ok: true, opens: { at: was.at } };
+  }
+  const date = new Date(local);
+  if (Number.isNaN(date.getTime())) {
+    return { ok: false, error: OPENING_COPY.dayNeeded };
+  }
+  const read = LessonOpening.safeParse({ at: date.toISOString() });
+  return read.success
+    ? { ok: true, opens: read.data }
+    : { ok: false, error: OPENING_COPY.dayWrong };
+}
+
+/** The date as typed. */
 function checkDate(values: OpeningValues, was: DraftOpening): OpeningCheck {
   if (values.way === 'start') {
     return { ok: true, opens: undefined };
@@ -67,13 +83,7 @@ function checkDate(values: OpeningValues, was: DraftOpening): OpeningCheck {
       ? { ok: true, opens: read.data }
       : { ok: false, error: OPENING_COPY.daysWrong };
   }
-  if (was && 'at' in was && localOf(was.at) === values.local) {
-    return { ok: true, opens: { at: was.at } };
-  }
-  const date = new Date(values.local);
-  return Number.isNaN(date.getTime())
-    ? { ok: false, error: OPENING_COPY.dayNeeded }
-    : { ok: true, opens: { at: date.toISOString() } };
+  return checkDay(values.local, was);
 }
 
 /** Whether the date is what has to be put right first. */

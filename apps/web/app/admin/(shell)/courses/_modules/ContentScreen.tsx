@@ -95,19 +95,26 @@ function Notices({ isLive, problem, undo, ...kept }: NoticesProps): JSX.Element 
 }
 
 interface ModulesProps {
+  courseId: string;
   content: ContentState;
   uploads: readonly VideoUpload[];
   heading: RefObject<HTMLElement | null>;
 }
 
 /** The modules, and over them the videos that are not all there yet. */
-function Modules({ content, uploads, heading }: ModulesProps): JSX.Element {
+function Modules({ courseId, content, uploads, heading }: ModulesProps): JSX.Element {
   const { edit, apply, packages, isSaving } = content;
   const shared = { draft: edit.draft, packages };
   return (
     <>
       <LessonUploads {...shared} uploads={uploads} heading={heading} />
-      <ModulesEditor {...shared} stored={edit.base} apply={apply} busy={isSaving} />
+      <ModulesEditor
+        {...shared}
+        courseId={courseId}
+        stored={edit.base}
+        apply={apply}
+        busy={isSaving}
+      />
     </>
   );
 }
@@ -136,7 +143,7 @@ function Editing({ course: drawn, owner, modules, uploads = [] }: EditingProps):
       <S.Body>
         <Notices {...content} undo={undo} />
         <LessonsInOrder.Provider value={course.inOrder}>
-          <Modules {...{ content, uploads }} heading={title} />
+          <Modules {...{ courseId: course.id, content, uploads }} heading={title} />
         </LessonsInOrder.Provider>
       </S.Body>
       <S.Bar>

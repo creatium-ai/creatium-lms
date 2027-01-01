@@ -1,5 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type Opening, openingOf } from '../items/opening.js';
-import { type OpensWhen } from '../items/opens-when.js';
 import {
   type IncomingModule,
   type ItemValues,
@@ -89,6 +89,8 @@ const ITEM_FIELDS = [
   'pageId',
   'fileId',
   'videoId',
+  'questionSet',
+  'collection',
   'skillsChanged',
 ] as const;
 
@@ -139,28 +141,6 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
-const isWhen = (value: unknown): value is OpensWhen =>
-  typeof value === 'object' && value !== null && 'conditions' in value;
-
-/** The database gives the parts of a condition back in an order of its own. */
-const textOf = ({ match, conditions }: OpensWhen): string =>
-  JSON.stringify([
-    match,
-    ...conditions.map((one) =>
-      'lesson' in one ? [one.lesson, one.percent ?? null] : [one.module],
-    ),
-  ]);
-
-/** Two dates are the same when their moment is. */
-function isSame(one: unknown, other: unknown): boolean {
-  if (isWhen(one) && isWhen(other)) {
-    return textOf(one) === textOf(other);
-  }
-  return one instanceof Date && other instanceof Date
-    ? one.getTime() === other.getTime()
-    : one === other;
-}
-
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,
   after: Sent<Row>[],
@@ -168,7 +148,7 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => !isSame(was[field], row[field]));
+    return fields.some((field) => !isDeepStrictEqual(was[field], row[field]));
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

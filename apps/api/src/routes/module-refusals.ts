@@ -22,8 +22,16 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
   kind_in_use: conflict('People have started this item, so its kind cannot change'),
   no_such_skill: conflict('There is no such skill', 'skillIds'),
+  no_such_question: conflict(
+    'Choose questions of this company, or a category that has at least one',
+    'questionIds',
+  ),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
   no_package: conflict('This item has no package, so upload one first'),
+  ordered_package_already_in_course: conflict(
+    'This course already uses this ordered SCORM lesson or has a removed copy.',
+    'ordered_package_already_in_course',
+  ),
   required_lesson: conflict('Keep at least one required lesson in the course.', 'modules'),
   shown_lesson: nothingShown,
   waits_in_circle: conflict(

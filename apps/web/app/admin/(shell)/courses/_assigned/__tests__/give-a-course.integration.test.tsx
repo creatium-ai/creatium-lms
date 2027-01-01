@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectAssignmentReview } from '../../../../../../test/assignment-review';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { aRule } from '../../../../../../test/enrolment-rules';
 import { GROUP_ID } from '../../../../../../test/groups';
@@ -9,7 +10,10 @@ import { createRule, dryRunRule } from '../../../../../_api/enrolment-rules';
 import { GiveCourse } from '../GiveCourse';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => router,
+}));
 vi.mock('../../../../../_api/courses', () => ({ fetchCourses: vi.fn() }));
 vi.mock('../../../../../_api/enrolment-rules', () => ({
   createRule: vi.fn(),
@@ -48,6 +52,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('giving a group a course, down to the call the API gets', () => {
+  it('waits for one assignment and focuses Done after a lost reply from the group page', async () => {
+    await openAndPick();
+    await dialog().findByText(/2 people will get/);
+    await expectAssignmentReview(vi.mocked(createRule), router.refresh);
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it('counts first, then makes the same rule the course page makes', async () => {
     await openAndPick();
     await dialog().findByText('2 people will get this course. 1 more has it already.');

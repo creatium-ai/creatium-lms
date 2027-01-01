@@ -15,6 +15,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'course',
   'lesson_file',
   'library_item',
+  'question',
   'lti_tool',
   'lti_platform_key',
   'learning_path',

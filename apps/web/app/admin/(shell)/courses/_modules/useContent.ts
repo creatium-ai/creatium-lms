@@ -121,7 +121,7 @@ type Saved = { ok: true; modules: CourseModules } | { ok: false; tell: () => voi
 /** Saves the modules, one save at a time. */
 function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   const { edit, mark, forget, setProblem } = kept;
-  const { isLive, learn } = useLive(wasLive);
+  const { isLive, learn, onPublished } = useLive(wasLive);
   const [isSaving, setSaving] = useState(false);
   const sending = useRef(false);
   const isLeft = useIsLeft();
@@ -160,7 +160,7 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
     const end = await saveEdit({ courseId, edit, isLive, onSend: mark, ...CALLS });
     return end.kind === 'saved' ? { ok: true, modules: end.modules } : refusedBy(end);
   };
-  return { isLive, isSaving, isLeft, save, over, leave };
+  return { isLive, isSaving, isLeft, save, over, leave, onPublished };
 }
 
 /** Lets a package go in: the place for it is saved first. */
@@ -173,7 +173,9 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // With nothing to save first nothing asks, so the last thing known is said.
   const isLive = saving.isLive || (isReady && options.isLive);
   return {
+    courseId,
     note: packageNote(isReady, isLive),
+    onPublished: saving.onPublished,
     isDraft: !saving.isLive,
     isLive,
     ready: async () => {

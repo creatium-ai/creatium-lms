@@ -20,6 +20,8 @@ export interface MockPerson {
 export interface MockFailure {
   status: number;
   code: string;
+  /** What the refusal names. */
+  details?: { path: string; message: string }[];
 }
 
 const ORGANISATION = '9b2f6c1e-1d7a-4a39-8a44-6f6f3a2b7c22';
@@ -233,6 +235,33 @@ export const PEOPLE = {
     organisationId: ORGANISATION,
     email: 'reader@example.org',
     displayName: 'Book Reader',
+    roles: [],
+    permissions: [],
+  },
+  // In a course with a classroom session.
+  'session-learner': {
+    id: 'c2b5d9e3-8f46-4a71-8b2c-3d4e5f607182',
+    organisationId: ORGANISATION,
+    email: 'practice@example.org',
+    displayName: 'Ada Lindqvist',
+    roles: [],
+    permissions: [],
+  },
+  // In a course with questions to answer.
+  'question-learner': {
+    id: 'c2b5d9e3-8f46-4a71-8b2c-3d4e5f607183',
+    organisationId: ORGANISATION,
+    email: 'questions@example.org',
+    displayName: 'Question Learner',
+    roles: [],
+    permissions: [],
+  },
+  // In a course where everyone fills one list.
+  'collection-learner': {
+    id: 'c2b5d9e3-8f46-4a71-8b2c-3d4e5f607184',
+    organisationId: ORGANISATION,
+    email: 'plants@example.org',
+    displayName: 'Noor Haddad',
     roles: [],
     permissions: [],
   },

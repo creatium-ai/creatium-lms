@@ -4,6 +4,7 @@ export const JOB_LABELS = {
   'company-import': 'Company imports',
   mail: 'Outgoing email',
   'next-courses': 'Next course assignments',
+  'course-places': 'Course requests and waitlists',
   'connector-sync': 'Updates from connected apps',
   'overdue-moves': 'Overdue company moves',
   'course-previews': 'Old course previews',
@@ -14,6 +15,7 @@ export const JOB_LABELS = {
   'old-mail': 'Old emails',
   notifications: 'Learner notifications',
   'lesson-pages': 'Deleted course and lesson cleanup',
+  'course-backups': 'Automatic course files',
 } as const;
 
 export const JobKey = z.enum(Object.keys(JOB_LABELS) as (keyof typeof JOB_LABELS)[]);

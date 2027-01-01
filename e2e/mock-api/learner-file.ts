@@ -29,7 +29,7 @@ const howFarOf = (row: Enrolled): string[] => [
   row.completionMark ? 'Yes' : 'No',
 ];
 
-const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => ({
+export const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => ({
   status: 200,
   body: [
     header.join(','),
@@ -38,7 +38,7 @@ const csvOf = (header: readonly string[], rows: readonly string[][]): Answer => 
   ].join('\r\n'),
 });
 
-const ASKED = ['status', 'unitId', 'groupId'] as const;
+const ASKED = ['status', 'unitId', 'groupId', 'courseGroupId', 'courseGroupSetId'] as const;
 
 /** The rows the status leaves, or why the query is refused. */
 export function standing(rows: Enrolled[], query: URLSearchParams): Enrolled[] | Answer {

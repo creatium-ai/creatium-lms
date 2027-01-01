@@ -1,5 +1,6 @@
 import {
   ADMIN_GRANTS_CHANGED,
+  DIRECT_MANAGER_PROBLEMS as MANAGER,
   OWN_VALUE_PROBLEMS as WHY,
   PERSON_ROLE_CHANGED,
   type Person,
@@ -55,6 +56,7 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   email_taken: conflict('A person with this email already exists'),
   email_fixed: conflict('This person has signed in, so their email can no longer be changed here'),
   email_moved: () => changedMeanwhile('this person', ['email']),
+  name_moved: () => changedMeanwhile('this person', ['displayName']),
   name_from_directory: conflict(
     "Your name comes from your organization's directory, so it can only be changed there",
   ),
@@ -68,6 +70,14 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
     WHY.taken,
     'Somebody already has this, and no two people can have the same',
   ),
+  manager_self: conflictOf(MANAGER.self, 'Nobody can be their own direct manager'),
+  manager_loop: conflictOf(
+    MANAGER.loop,
+    'This person is above the one chosen, so they cannot also report to them',
+  ),
+  manager_gone: conflictOf(MANAGER.gone, 'This person is deactivated or no longer here'),
+  manager_moved: () => changedMeanwhile('this person', ['directManagerId']),
+  start_date_moved: () => changedMeanwhile('this person', ['startDate']),
 };
 
 export const refusalOf = (reason: Refusal): ApiError => REFUSALS[reason]();

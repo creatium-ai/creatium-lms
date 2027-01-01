@@ -1,6 +1,7 @@
 import type { CourseContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 import type { PackageKind } from '../../../../_api/package-kind';
+import { doneText } from '../_question-lesson/copy';
 
 type Addressed = Exclude<ShownContent, { kind: PackageKind | 'other' }>;
 
@@ -29,6 +30,7 @@ const ON_RESULT = {
   lti: 'Done when the tool sends back a result',
 } as const;
 
+export const ON_OPEN = 'Done as soon as the learner opens it';
 const ON_CONFIRM = 'Done when the learner says they have finished';
 
 /** When a course with an address or a file is done, saved or still being made, as a full thought. */
@@ -39,8 +41,19 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
+  if (content.kind === 'session') {
+    return 'Done when a trainer marks the learner present';
+  }
+  if (content.kind === 'questions') {
+    return doneText(content);
+  }
+  if (content.kind === 'collection') {
+    const { entriesNeeded, approval } = content;
+    const entries = entriesNeeded === 1 ? '1 entry' : `${entriesNeeded} entries`;
+    return `Done when ${entries} of the learner ${approval ? 'were approved' : 'are in'}`;
+  }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }
-  return content.completionRule === 'on_open' ? 'Done as soon as the learner opens it' : ON_CONFIRM;
+  return content.completionRule === 'on_open' ? ON_OPEN : ON_CONFIRM;
 }

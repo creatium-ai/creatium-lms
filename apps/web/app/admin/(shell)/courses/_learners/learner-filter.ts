@@ -9,9 +9,21 @@ export function statusOf(raw: unknown): LearnerStatus {
   return status.success ? status.data : 'all';
 }
 
-/** One team with the teams below it, or one group. */
+/** What each is called in the address, and what the API calls it. */
+const ID_NAMES = {
+  team: 'unitId',
+  group: 'groupId',
+  /** A group of the course itself. */
+  coursegroup: 'courseGroupId',
+  /** Several of those under one name. */
+  groupset: 'courseGroupSetId',
+} as const;
+type AmongKind = keyof typeof ID_NAMES;
+const KINDS = Object.keys(ID_NAMES) as AmongKind[];
+
+/** One team with the teams below it, one group, or one group or set of groups of the course. */
 export interface Among {
-  kind: 'team' | 'group';
+  kind: AmongKind;
   id: string;
 }
 
@@ -26,30 +38,28 @@ export interface ChosenAmong extends Among {
   gone?: true;
 }
 
-const { unitId, groupId } = CourseLearnersQuery.shape;
-const ID_OF = { team: unitId, group: groupId };
-
 /** Nobody has this id, so what names no one team or group leaves an empty list, never everyone. */
 const NOT_ONE = '00000000-0000-0000-0000-000000000000';
 
 /**
- * The team or group an address asks for: null only where it names neither. One that is empty, cut
- * short or there twice is nobody's, and so are a team and a group together. The page and its file
- * both read the address here.
+ * The team or group an address asks for: null only where it names none. One that is empty, cut
+ * short or there twice is nobody's, and so are two of them together. The page and its file both
+ * read the address here.
  */
-export function amongOf({ team, group }: AddressParams): Among | null {
-  if (team === undefined && group === undefined) {
+export function amongOf(params: AddressParams): Among | null {
+  const [kind, ...more] = KINDS.filter((one) => params[one] !== undefined);
+  if (kind === undefined) {
     return null;
   }
-  const kind = team === undefined ? 'group' : 'team';
-  const isOne = team === undefined || group === undefined;
-  const id = isOne ? ID_OF[kind].safeParse(team ?? group).data : undefined;
-  return { kind, id: id ?? NOT_ONE };
+  const asked = CourseLearnersQuery.shape[ID_NAMES[kind]].safeParse(params[kind]);
+  return { kind, id: (more.length === 0 ? asked.data : undefined) ?? NOT_ONE };
 }
 
 /** What the API calls the choice. */
-export const amongQuery = (among: Among | null): { unitId?: string; groupId?: string } =>
-  among === null ? {} : { [among.kind === 'team' ? 'unitId' : 'groupId']: among.id };
+export const amongQuery = (
+  among: Among | null,
+): Partial<Record<(typeof ID_NAMES)[AmongKind], string>> =>
+  among === null ? {} : { [ID_NAMES[among.kind]]: among.id };
 
 function withParam(base: string, name: string, value: string): string {
   const [path, query] = base.split('?');

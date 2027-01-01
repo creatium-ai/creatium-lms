@@ -199,6 +199,7 @@ describe('deleting one now', () => {
     await userEvent.click(button('Delete now: Fire safety'));
     const asked = within(await question());
     expect(asked.getByText(/cannot be undone/)).toBeTruthy();
+    expect(asked.getByText(/they are in Settings > Course backups/)).toBeTruthy();
     expect(document.activeElement).toBe(asked.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(asked.getByRole('button', { name: 'Cancel' }));
     expect(actions.deleteForGoodAction).not.toHaveBeenCalled();

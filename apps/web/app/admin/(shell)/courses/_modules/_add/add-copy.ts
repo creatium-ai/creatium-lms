@@ -1,4 +1,4 @@
-import type { Choice, LinkedKind, Tiled } from './choices';
+import type { Choice, Filled, LinkedKind, Tiled } from './choices';
 
 const LINKED = 'Link or embed code';
 
@@ -27,6 +27,12 @@ export const ADD_COPY = {
   mayRecordHint: 'Learners need this to talk. Only turn it on for a site you trust.',
 } as const;
 
+/** A package that is there already, in place of an upload. */
+export const LIBRARY_PACKAGE = {
+  lead: 'Is it in the library already?',
+  choose: 'Choose from the library',
+} as const;
+
 /** What a kind of lesson is called on its tile, and the format it comes in. */
 export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   page: { name: 'Page', format: 'Write it here' },
@@ -38,6 +44,9 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   roleplay: { name: 'Roleplay', format: 'Link' },
   assessment: { name: 'Assessment', format: 'Link' },
   simulation: { name: 'Simulation', format: LINKED },
+  session: { name: 'Classroom session', format: 'Dates to sign up for' },
+  questions: { name: 'Questions', format: 'From the question bank' },
+  collection: { name: 'Collection', format: 'Learners add entries' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
@@ -49,12 +58,16 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   roleplay: 'Add a roleplay',
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
+  session: 'Add a classroom session',
+  questions: 'Add questions',
+  collection: 'Add a collection',
   tool: 'Add an outside tool',
   library: 'From the library',
+  course: 'From another course',
 };
 
 /** The steps that have a row to themselves under the tiles. */
-export const ROW = { tool: 'Outside tool', library: TITLE.library } as const;
+export const ROW = { tool: 'Outside tool', library: TITLE.library, course: TITLE.course } as const;
 
 export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Add video',
@@ -69,6 +82,11 @@ export const addChosen = (count: number): string =>
   count > 1 ? `Add ${count} lessons` : 'Add lesson';
 
 export const ADD_TOOL = 'Add tool';
+export const ADD_FILLED: Readonly<Record<Filled, string>> = {
+  session: 'Add session',
+  questions: TITLE.questions,
+  collection: 'Add collection',
+};
 
 /** "Coach, link". */
 export const RECEIPT = {
@@ -79,6 +97,7 @@ export const RECEIPT = {
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
   file: 'File',
   package: 'Package, zip file',
+  libraryPackage: 'Package, from the library',
   upload: 'Video, file',
   tool: ROW.tool,
   allLessons: 'All its lessons',

@@ -1,6 +1,7 @@
 import {
   CaptionLanguage,
   Category,
+  CollectionInput,
   ContentUrl,
   CourseContentInput,
   CoverPhoto,
@@ -13,12 +14,16 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
+  MAX_SESSION_DATES,
   NewTitle,
+  SessionDateInFile,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
 import { canOpen, OpeningInFile } from './opening.js';
+import { QuestionsInFile } from './questions.js';
+import { FORMAT, NEWEST_VERSION } from './version.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -26,17 +31,6 @@ import { canOpen, OpeningInFile } from './opening.js';
  */
 
 export const COURSE_JSON = 'course.json';
-const FORMAT = 'creatium-lms-course';
-/** One more with each change that an older LMS could not read. */
-const WRAPPED_SCORM_VERSION = 2;
-const VIDEO_LESSON_VERSION = 3;
-const FILE_LESSON_VERSION = 4;
-export const ORDER_VERSION = 5;
-const OPTIONAL_VERSION = 6;
-const HIDDEN_VERSION = 7;
-const OPENING_VERSION = 8;
-/** The newest that is read here. It knows what a lesson waits for. */
-export const NEWEST_VERSION = 9;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -95,6 +89,12 @@ const Tool = z.strictObject({
   choice: z.string().max(MAX_COURSE_JSON).optional(),
 });
 
+/** A classroom session with the dates that were to come. Nobody who signed up is in the file. */
+const Session = z.strictObject({
+  kind: z.literal('session'),
+  dates: z.array(SessionDateInFile).max(MAX_SESSION_DATES),
+});
+
 const CourseContent = z.discriminatedUnion('kind', [
   Link,
   Video,
@@ -110,7 +110,19 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [
+    ItemLink,
+    Video,
+    UploadedVideo,
+    UploadedFile,
+    ItemScorm,
+    Cmi5,
+    Page,
+    Tool,
+    Session,
+    QuestionsInFile,
+    CollectionInput,
+  ],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -172,52 +184,6 @@ export const CourseFile = z
     message: 'A course has modules, or content of its own',
   });
 export type CourseFile = z.infer<typeof CourseFile>;
-
-/** What a course says that every LMS with course files can read. */
-export const HEADER = { format: FORMAT, version: 1 } as const;
-
-const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
-  content?.kind === 'scorm' && content.prerequisites === true;
-
-/** The first version that knows what a lesson plays. */
-function versionOf(content: ItemContentInFile): number {
-  if (hasOrder(content)) {
-    return ORDER_VERSION;
-  }
-  if (content.kind === 'file') {
-    return FILE_LESSON_VERSION;
-  }
-  if (content.kind === 'video-file') {
-    return VIDEO_LESSON_VERSION;
-  }
-  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
-}
-
-type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens'>>;
-
-/** The first version that knows what the author set on these lessons and modules. */
-function markedVersion(all: readonly Marks[]): number | undefined {
-  const openings = all.flatMap(({ opens }) => opens ?? []);
-  if (openings.length > 0) {
-    return openings.some(({ when }) => when) ? NEWEST_VERSION : OPENING_VERSION;
-  }
-  if (all.some(({ hidden }) => hidden)) {
-    return HIDDEN_VERSION;
-  }
-  return all.some(({ optional }) => optional) ? OPTIONAL_VERSION : undefined;
-}
-
-/** Says no newer version than it needs, so that an older LMS takes every file it can read. */
-export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
-  const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  const marked = markedVersion([...(modules ?? []), ...lessons]);
-  if (marked) {
-    return { ...HEADER, version: marked };
-  }
-  const versions = lessons.map(({ content }) => versionOf(content));
-  const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
-  return { ...HEADER, version: Math.max(ownVersion, ...versions) };
-}
 
 /** Whether it says it is a course file, of whichever version. */
 export const Header = z.looseObject({ format: z.literal(FORMAT), version: z.int().min(1) });

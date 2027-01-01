@@ -6,6 +6,7 @@ import { amongOf, amongQuery } from '../../courses/_learners/learner-filter';
 import { loadLearners, type LearnersView } from '../../courses/_learners/load';
 import type { AddressParams } from '../../courses/_list/list-state';
 import { loadReportTitle } from '../../courses/_report/load';
+import { loadSessions } from '../../courses/_sessions/load';
 import { ReportScreen } from '../../courses/_report/ReportScreen';
 
 interface PageProps {
@@ -33,10 +34,11 @@ export default adminPage('analytics', async ({ me }, props: PageProps | undefine
     return <ReportScreen report={null} {...viewer} />;
   }
   const id = course.data.courseId;
-  const [title, view] = await Promise.all([
+  const [title, view, sessions] = await Promise.all([
     loadReportTitle(id, query?.course),
     loadLearners(id, query?.after, query?.status, amongOf(query ?? {})),
+    loadSessions(id),
   ]);
   const lessons = lessonsFor(id, view);
-  return <ReportScreen report={{ id, title, view, lessons }} {...viewer} />;
+  return <ReportScreen report={{ id, title, view, lessons, sessions }} {...viewer} />;
 });

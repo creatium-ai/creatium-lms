@@ -10,6 +10,7 @@ import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
 import { NO_CREATIUM } from '../../modules/creatium/settings.js';
+import { NO_MEETINGS } from '../../modules/meetings/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -57,10 +58,12 @@ export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
 const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
+  'GET /progress/courses/:courseId/gradebook/export',
   'GET /company-policies/:id/people/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',
+  'GET /course-backups/:id/file',
 ]);
 export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
@@ -122,6 +125,7 @@ export async function serverWith(
       },
     },
     creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
+    meetings: { ...NO_MEETINGS, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: {
       status: 'ready',
       box: secretBox(INSTALL_KEY),

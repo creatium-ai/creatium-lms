@@ -10,7 +10,7 @@ import type { PackageProblem } from './look';
 
 const AGAIN = 'Export it again from the tool that made it.';
 const NO_MANIFEST =
-  'It has no imsmanifest.xml or cmi5.xml at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004 or cmi5.';
+  'It has no imsmanifest.xml or cmi5.xml at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004, cmi5 or IMS content.';
 const TOO_BIG = 'It is over 512 MB. Make its videos and images smaller, then export it again.';
 const NOT_ZIP = 'It is not a zip, or it is damaged. Export the package again, then choose that.';
 const ONE_AU =
@@ -158,8 +158,18 @@ function answerText({ code, limit, changesType, allSent, into }: Refusal): strin
   return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
 
+export function publishedMeanwhile(
+  into: Into,
+  { code, problems }: Pick<Refusal, 'code' | 'problems'>,
+) {
+  return into === 'module' && code === 'conflict' && problems.includes('wasPublished');
+}
+
 /** Why a package was not added, each reason once, in words of our own. */
 export function refusalTexts(refusal: Refusal): string[] {
+  if (publishedMeanwhile(refusal.into, refusal)) {
+    return ['The course was published. Review the course before uploading again.'];
+  }
   const texts =
     refusal.into === 'item' ? { ...PROBLEMS, multi_sco_unsupported: ONE_ITEM } : PROBLEMS;
   const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);

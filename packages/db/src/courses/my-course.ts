@@ -11,6 +11,7 @@ import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
+import { stateOf } from './renewing.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 export { itemCounts, type ItemCounts };
@@ -78,6 +79,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** They completed it, and are taking it again to renew their certificate. Left out otherwise. */
+  renewing?: true;
   /** Which figure of the person's summary counts it. */
   countedAs: CountedAs;
   /** False once the course is unpublished or the person's access ended. It stays in their lists. */
@@ -98,6 +101,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
   itemCounts?: ItemCounts;
+  /** The groups of the course this person is in. Left out where nobody looked, and for none. */
+  groups?: string[];
 }
 
 interface MyCourseRow {
@@ -109,6 +114,7 @@ interface MyCourseRow {
   access?: AccessJson;
   countedAs: CountedAs;
   pathDay?: string | null;
+  groups?: string[] | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -118,7 +124,7 @@ type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 
 /** How content is completed: a course's own, or an item's. */
 export function completionOf(course: Played<CourseKindName>): LearnerCompletion {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { rule: 'content_reports' };
+    return { rule: course.completionRule === 'on_open' ? 'on_open' : 'content_reports' };
   }
   if (course.kind === 'video') {
     return { rule: 'watched_share', percent: course.completionPercent ?? 100 };
@@ -139,13 +145,6 @@ export function linkHostOf(course: Played<CourseKindName | null>): string | null
     : null;
 }
 
-function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
-  if (enrolment.completedAt) {
-    return 'completed';
-  }
-  return attempt ? 'in_progress' : 'not_started';
-}
-
 /** What a course says of itself before it is opened. */
 export function toSeenCourse(
   course: CourseRecord,
@@ -162,28 +161,37 @@ export function toSeenCourse(
 }
 
 export function toMyCourse(row: MyCourseRow): MyCourse {
-  const { enrolment, course, attempt, itemCounts: counts } = row;
+  const { enrolment, course, itemCounts: counts } = row;
+  // One set aside is of an earlier round: nothing is started in this one yet.
+  const attempt = row.attempt && row.attempt.number > 0 ? row.attempt : null;
   const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
-    ...toOwnMark(enrolment, attempt),
+    ...toOwnMark(enrolment, row.attempt),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
-    state: stateOf(row),
+    ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
     course: toSeenCourse(course, attempt),
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
+    ...(row.groups ? { groups: row.groups } : {}),
   };
 }
 
 export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
+
+/** The names alone, never who else is in them. For a read of `enrolments`. */
+const groupsOfEnrolment = sql<string[] | null>`(
+  select json_agg(g.name order by lower(g.name))
+  from course_group_members m join course_groups g on g.id = m.group_id
+  where m.user_id = ${enrolments.userId} and m.course_id = ${enrolments.courseId})`;
 
 const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
   and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
@@ -200,6 +208,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       access: accessOfEnrolment,
       countedAs,
       pathDay: pathDayOfEnrolment,
+      groups: groupsOfEnrolment,
     })
     .from(courses)
     .leftJoin(

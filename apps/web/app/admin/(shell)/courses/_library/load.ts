@@ -1,5 +1,5 @@
 import 'server-only';
-import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
+import { fetchLibrary, fetchLibraryItem, type LibraryItem } from '../../../../_api/library';
 import { fileShownOf, type FileShown } from '../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
@@ -28,6 +28,8 @@ export interface LibraryCard {
   assessment?: Extract<LibraryItem['content'], { kind: 'lti' }>;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** A package that only has pages. */
+  untracked?: boolean;
   /** What a file is. */
   fileType?: FileShown['fileType'];
   thumbnailUrl: string | null;
@@ -60,6 +62,9 @@ const contentOf = ({ content }: LibraryItem) => {
   if (content.kind === 'lti' && content.activity === 'assessment') {
     return { assessment: content, activity: content.activity };
   }
+  if (content.kind === 'scorm' && content.untracked) {
+    return { untracked: true };
+  }
   if (
     content.kind === 'other' ||
     content.kind === 'lti' ||
@@ -86,6 +91,12 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   updatedAt: item.updatedAt,
   ...courseOf(item),
 });
+
+/** The item the address asks for. Without one that is offered now, there is just the list. */
+export async function loadLibraryCard(id: string | null): Promise<LibraryCard | undefined> {
+  const answer = id === null ? null : await fetchLibraryItem(id);
+  return answer?.ok && answer.data.archivedAt === null ? toLibraryCard(answer.data) : undefined;
+}
 
 /** Asked only of a library with nothing to show, which has no search box to find them with. */
 async function archivedToo(state: LibraryState, total: number) {

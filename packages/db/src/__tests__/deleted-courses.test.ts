@@ -11,6 +11,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/copy/contents.ts itemsIn',
     'courses/copy/contents.ts modulesIn',
     'courses/copy/contents.ts packageNow',
+    'courses/course-grades.ts writePolicy',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -19,7 +20,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
-    'courses/modules/own-packages.ts haveAllPackages',
+    'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/restore.ts lastModule',
@@ -30,6 +31,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
+    'courses/sessions/gone.ts cancelDatesOf',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
@@ -101,7 +103,13 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
   ],
+  'the condition comes with `ofLesson`, which finds a classroom session': [
+    'courses/sessions/for-trainers.ts courseSessions',
+    'courses/sessions/plan.ts holdLesson',
+    'courses/sessions/room.ts roomOf',
+  ],
   'only published courses, and the database lets no deleted one be published': [
+    'courses/sessions/remind.ts dueDates',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
@@ -111,6 +119,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WAITS',
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
+  ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
+  'its own SQL leaves deleted courses out': [
+    'category-rules/count.ts countCategoryRule',
+    'category-rules/read.ts namedRules',
+  ],
+  'it only locks, and what comes after it looks whether the course is there': [
+    'category-rules/lock.ts lockBeforeMove',
+    'category-rules/lock.ts lockBeforePublishing',
+    'enrolment-rules/change.ts holdEnrolling',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',

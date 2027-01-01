@@ -4,6 +4,7 @@ import { ArrowRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { SectionHead, SectionTitle, SeeAll } from '../../../_ui/home-styles';
 import { RENAME_COPY, renameTitle } from '../_category/category-copy';
+import { assignCategoryName, CATEGORY_COPY } from '../_category-rules/copy';
 import type { CourseCard } from '../_course/model';
 import { LIST_COPY as C, sectionCount } from '../_copy/courses';
 import { CourseGrid } from './CourseGrid';
@@ -20,11 +21,40 @@ export interface CourseSectionsProps {
   hrefOf: (course: CourseCard) => string;
   textOf: TextOf;
   onRename: (category: string) => void;
+  /** Left out for a person who may not assign courses. */
+  onAssign?: (category: string) => void;
 }
+
+type CategoryActionsProps = Pick<CourseSectionsProps, 'onRename' | 'onAssign'> & {
+  category: string;
+};
+
+const CategoryActions = ({ category, onRename, onAssign }: CategoryActionsProps): JSX.Element => (
+  <>
+    <S.Rename
+      variant="tertiary"
+      size="sm"
+      aria-label={renameTitle(category)}
+      onClick={() => onRename(category)}
+    >
+      {RENAME_COPY.rename}
+    </S.Rename>
+    {onAssign ? (
+      <S.Rename
+        variant="tertiary"
+        size="sm"
+        aria-label={assignCategoryName(category)}
+        onClick={() => onAssign(category)}
+      >
+        {CATEGORY_COPY.save}
+      </S.Rename>
+    ) : null}
+  </>
+);
 
 /** The first courses of each category under its name, with the way to the rest. */
 export function CourseSections(props: CourseSectionsProps): JSX.Element {
-  const { sections, state, base, busy, hrefOf, textOf, onRename } = props;
+  const { sections, state, base, busy, hrefOf, textOf, onRename, onAssign } = props;
   return (
     <S.Sections>
       {sections.map(({ category, count, courses }) => {
@@ -36,14 +66,7 @@ export function CourseSections(props: CourseSectionsProps): JSX.Element {
                 <SectionTitle>{name}</SectionTitle>
                 <S.Count>{sectionCount(count)}</S.Count>
                 {category === null ? null : (
-                  <S.Rename
-                    variant="tertiary"
-                    size="sm"
-                    aria-label={renameTitle(category)}
-                    onClick={() => onRename(category)}
-                  >
-                    {RENAME_COPY.rename}
-                  </S.Rename>
+                  <CategoryActions {...{ category, onRename, onAssign }} />
                 )}
               </S.SectionName>
               {count > courses.length || count > S.WIDE_COLUMNS ? (

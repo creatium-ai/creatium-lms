@@ -64,7 +64,12 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
   return (
     <S.Bar>
       <S.Head>
-        <AmongFilter chosen={view.among ?? null} groups={groups} onChoose={list.choose} />
+        <AmongFilter
+          courseId={list.courseId}
+          chosen={view.among ?? null}
+          groups={groups}
+          onChoose={list.choose}
+        />
         <S.Filter>
           <FilterMenu words={STATUS_WORDS[view.status]} items={items} />
         </S.Filter>

@@ -25,6 +25,14 @@ const REFUSED: Record<PlaybackRefusal, () => ApiError> = {
   no_file: () => new ApiError('conflict', 'This course does not play an uploaded file'),
 };
 
+/** Keep the original language list for older players, including its order and omission when empty. */
+export function playbackCaptions(
+  captionSavedAt: Record<string, string>,
+): Pick<Playback, 'captions' | 'captionSavedAt'> {
+  const languages = Object.keys(captionSavedAt).sort();
+  return languages.length ? { captions: languages as Playback['captions'], captionSavedAt } : {};
+}
+
 /** A fresh address for the learner's player. */
 export async function playbackFor(
   db: Database,
@@ -42,6 +50,6 @@ export async function playbackFor(
     expiresInSeconds: granted.expiresInSeconds,
     videoId: granted.videoId,
     contentType: granted.contentType as Playback['contentType'],
-    ...(granted.captions.length > 0 && { captions: granted.captions as Playback['captions'] }),
+    ...playbackCaptions(granted.captionSavedAt),
   };
 }

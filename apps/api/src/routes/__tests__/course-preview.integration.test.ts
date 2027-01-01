@@ -12,10 +12,13 @@ import {
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  collectionItem,
   FILE_ITEM,
   hideItem,
   PAGE_ITEM,
   pageDoc,
+  questionsItem,
+  seedQuestion,
   ROLEPLAY_ITEM,
   seedCmi5Package,
   seedCourse,
@@ -26,6 +29,7 @@ import {
   seedModule,
   seedPage,
   seedScormPackage,
+  SESSION_ITEM,
   toolItem,
   unnamed,
   VIDEO_ITEM,
@@ -93,6 +97,12 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
+  session: { answer: 409, item: async () => SESSION_ITEM },
+  questions: {
+    answer: 409,
+    item: async () => questionsItem({ questionIds: [await seedQuestion(w.db, w.org)] }),
+  },
+  collection: { answer: 409, item: async () => collectionItem() },
 };
 
 describe('the outline of a course in the preview', () => {

@@ -92,6 +92,17 @@ describe('making a course from a file', () => {
     ]);
   });
 
+  it('names the sessions whose dates came without their meeting room', async () => {
+    const roomsLeftOut = [{ module: 'Practice', title: 'Ask us anything' }];
+    const done = { course: COURSE, toolsLeftOut: [], roomsLeftOut };
+    vi.mocked(sendCourseFile).mockResolvedValue({ ok: true, made: done });
+    const { container } = renderInTheme(<CourseFileScreen />);
+    await choose(container);
+    expect(screen.getByText(/Give each a place or a link/)).toBeTruthy();
+    expect(screen.getByText('Ask us anything, in Practice')).toBeTruthy();
+    expect(screen.queryByText(/outside tool/)).toBeNull();
+  });
+
   it('says that a course that was a tool has no content yet', async () => {
     await made([{ module: null, title: 'The tool' }], aCourse({ content: null }));
     expect(screen.getByText(/the course has no content yet/)).toBeTruthy();

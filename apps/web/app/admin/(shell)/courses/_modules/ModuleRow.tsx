@@ -36,7 +36,7 @@ function entriesOf({ module, place, count, editor }: ModuleRowProps): MenuEntry[
     { id: 'up', label: C.up, disabled: place === 1, onSelect: () => move(place - 2) },
     { id: 'down', label: C.down, disabled: place === count, onSelect: () => move(place) },
     { kind: 'divider', id: 'removing' },
-    hideEntry(module.hidden, (hidden) => editor.hideModule(module, hidden)),
+    hideEntry(module.hidden, (hidden) => editor.startHideModule(module, hidden)),
     {
       id: 'remove',
       label: C.remove,
@@ -139,9 +139,9 @@ export function ModuleRow(props: ModuleRowProps): JSX.Element {
           </S.HeadMenu>
         </S.Head>
         {module.opens ? (
-          <S.Soft>
+          <S.Opens>
             <OpeningLine opens={module.opens} />
-          </S.Soft>
+          </S.Opens>
         ) : null}
         {isEmpty ? <Nothing {...props} /> : <Items {...props} />}
       </S.ModuleCard>

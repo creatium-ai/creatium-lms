@@ -17,6 +17,11 @@ export const CONTINUE_HERE = 'Continue here';
 export const HOW_IT_COUNTS =
   'The course keeps track of how far you are, and says when you have completed it.';
 
+/** The same of a content package, in which nothing says how it goes. */
+export const DONE_ON_OPEN = 'It counts as completed once you open it.';
+/** The menu of one. */
+export const PAGES = 'Pages';
+
 /** The same of an outside tool, which says nothing until its result. */
 export const DONE_BY_TOOL = 'This course is done when the tool sends your result.';
 

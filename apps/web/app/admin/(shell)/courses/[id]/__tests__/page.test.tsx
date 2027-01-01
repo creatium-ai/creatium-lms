@@ -24,16 +24,21 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../../_api/course-catalog', () => ({ fetchCatalogSetting: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchToolChoices: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../_announcements/load', () => ({ loadAnnouncementsCard: () => null }));
+vi.mock('../../_glossary/load', () => ({ loadGlossaryCard: () => null }));
 vi.mock('../../_assigned/load', () => ({ loadAssigned: vi.fn() }));
 vi.mock('../../_certificates/load', () => ({ loadCertificateCard: () => null }));
+vi.mock('../../_grades/load', () => ({ loadGradesCard: () => null }));
 vi.mock('../../_course/assistants', () => ({ loadAssistants: vi.fn() }));
 vi.mock('../../_course/draft-counts', () => ({ loadCountsOf: vi.fn() }));
 vi.mock('../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../_feedback/load', () => ({ loadFeedback: vi.fn() }));
+vi.mock('../../_joining/load', () => ({ loadJoining: async () => null }));
 vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
 vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));
 vi.mock('../../_removed/load', () => ({ loadRemoved: vi.fn() }));
+vi.mock('../../_skills/load', () => ({ loadSkillsCard: () => null }));
 vi.mock('../../_actions/actions', () => ({}));
 
 const open = async (query?: Record<string, string>) =>

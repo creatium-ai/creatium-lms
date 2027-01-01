@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { hasUsualYear, USUAL_YEARS } from '../due-date.js';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { Course, CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
@@ -21,9 +22,10 @@ export const ItemDescription = z
 
 const Revision = z.int().min(0);
 
-/** The module revision reviewed before appending a ZIP. Older clients may omit it. */
+/** What the author reviewed before appending a ZIP. Older clients may omit either field. */
 export const AppendModulePackageQuery = z.object({
   revision: z.string().regex(/^\d+$/).transform(Number).pipe(Revision).optional(),
+  wasPublished: YesOrNo.optional(),
 });
 export type AppendModulePackageQuery = z.infer<typeof AppendModulePackageQuery>;
 
@@ -71,7 +73,10 @@ const when = { when: OpensWhen.optional() };
  */
 export const LessonOpening = z.union([
   /** From this moment, for everyone. */
-  z.strictObject({ at: z.iso.datetime(), ...when }),
+  z.strictObject({
+    at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+    ...when,
+  }),
   /** So many days of 24 hours after the learner was enrolled. */
   z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS), ...when }),
   z.strictObject({ when: OpensWhen }),

@@ -10,6 +10,20 @@ export interface DayEntry {
   description?: string;
 }
 
+/** Something at a time of its own, in a file of its own. */
+export interface TimedEntry {
+  uid: string;
+  /** One more with each change, so that a newer file wins over an older one. */
+  revision: number;
+  startsAt: Date;
+  endsAt: Date;
+  title: string;
+  place?: string;
+  /** Written as the URL standard has it, so it can hold no line break. */
+  url?: string;
+  description?: string;
+}
+
 export interface DayCalendar {
   name: string;
   entries: readonly DayEntry[];
@@ -83,19 +97,40 @@ const NO_ENTRIES = [
   'END:VTIMEZONE',
 ];
 
+const fileText = (lines: readonly string[]): string =>
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines, 'END:VCALENDAR']
+    .map((line) => folded(line) + LINE_END)
+    .join('');
+
+/** The text of an .ics file with one entry, to save in a calendar once. */
+export function eventText(entry: TimedEntry, at: Date): string {
+  const { uid, revision, startsAt, endsAt, title, place, url, description } = entry;
+  return fileText([
+    'PRODID:-//open-lms//Classroom sessions//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${compact(at)}`,
+    `SEQUENCE:${revision}`,
+    `DTSTART:${compact(startsAt)}`,
+    `DTEND:${compact(endsAt)}`,
+    `SUMMARY:${textValue(title)}`,
+    ...(place === undefined ? [] : [`LOCATION:${textValue(place)}`]),
+    ...(description === undefined ? [] : [`DESCRIPTION:${textValue(description)}`]),
+    ...(url === undefined ? [] : [`URL:${url}`]),
+    'END:VEVENT',
+  ]);
+}
+
 /** The text of an .ics file. */
 export function calendarText({ name, entries, at }: DayCalendar): string {
   const stamp = compact(at);
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
+  return fileText([
     'PRODID:-//open-lms//Due dates//EN',
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${textValue(name)}`,
     `REFRESH-INTERVAL;VALUE=DURATION:${ASK_AGAIN}`,
     `X-PUBLISHED-TTL:${ASK_AGAIN}`,
     ...(entries.length === 0 ? NO_ENTRIES : entries.flatMap((entry) => entryLines(entry, stamp))),
-    'END:VCALENDAR',
-  ];
-  return lines.map((line) => folded(line) + LINE_END).join('');
+  ]);
 }

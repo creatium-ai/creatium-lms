@@ -5,14 +5,18 @@
 import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
   bookCourses,
+  collectionCourses,
   fileCourses,
   filmedCourses,
   linkedCourses,
   moduleCourses,
   pathModuleCourses,
+  questionCourses,
   sampleCourses,
+  sessionCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
+import type { MockCertificate } from './renewals.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -64,6 +68,10 @@ export interface MockEnrolment {
   completedByHand?: true;
   /** The day it was marked for. */
   completedDay?: string;
+  /** The newest they have from it, where a test gave them one. */
+  certificate?: MockCertificate;
+  /** They take it again for the next one. */
+  renewing?: true;
   removed: boolean;
   dueAt: string | null;
   /** The day the person's access ends, where an admin set one. */
@@ -109,6 +117,7 @@ export const COURSE_IDS = {
   forklifts: '1a1a1a1a-0000-4000-8000-000000000012',
   feedback: '1a1a1a1a-0000-4000-8000-00000000000a',
   stepladder: '1a1a1a1a-0000-4000-8000-00000000000b',
+  siteRules: '1a1a1a1a-0000-4000-8000-00000000000c',
 } as const;
 
 /** True for a course of the organisation, whoever is enrolled in it. */
@@ -232,6 +241,14 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     content: { kind: 'cmi5' },
     published: true,
   },
+  // A content package: pages with a menu, and nothing in them reports.
+  siteRules: {
+    id: COURSE_IDS.siteRules,
+    title: 'Rules on site',
+    description: null,
+    content: { kind: 'scorm', untracked: true },
+    published: true,
+  },
   forklifts: {
     id: COURSE_IDS.forklifts,
     title: 'Driving a forklift',
@@ -337,6 +354,7 @@ const packages = (): MockEnrolment[] => [
   enrolled(1, COURSES.chemicals),
   enrolled(2, COURSES.ladders),
   enrolled(3, COURSES.forklifts),
+  enrolled(4, COURSES.siteRules),
 ];
 
 export const BUSY_COURSES = 30;
@@ -394,6 +412,9 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'book-learner': bookCourses,
+  'session-learner': sessionCourses,
+  'question-learner': questionCourses,
+  'collection-learner': collectionCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

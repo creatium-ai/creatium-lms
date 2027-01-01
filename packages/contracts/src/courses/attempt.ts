@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
+import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { EnrolmentRemovalReview } from './enrolment.js';
-import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
@@ -132,7 +132,9 @@ export const MyCourse = z.object({
   endsAt: Timestamp.optional(),
   /** True once `endsAt` has passed, by the server's clock. */
   ended: z.boolean().optional(),
+  /** `in_progress` while the certificate is renewed, though `completedAt` is set. */
   state: z.enum(['not_started', 'in_progress', 'completed']),
+  renewing: Renewing,
   /**
    * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
    * shows it: `ended` for a course whose access ended before it was completed. An API from before
@@ -167,6 +169,8 @@ export const MyCourse = z.object({
   attempt: AttemptProgress.nullable(),
   /** Left out unless the course is made of modules. */
   itemCounts: ItemCounts.optional(),
+  /** The groups of this course the person is in, by name. Left out for none, and in the list. */
+  groups: z.array(z.string()).optional(),
 });
 export type MyCourse = z.infer<typeof MyCourse>;
 
@@ -229,43 +233,6 @@ export type ReportCourseList = z.infer<typeof ReportCourseList>;
 export const CourseProgressQuery = PageQuery;
 export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
-/**
- * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
- * finished, the late ones too. `not_started`: unfinished with no course attempt.
- * Only `all` includes people removed from the course.
- */
-export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished', 'not_started']);
-export type LearnerStatus = z.infer<typeof LearnerStatus>;
-
-/**
- * Which people of one course, and of them only those of a team with the teams below it, or only
- * those of a group. A person reads about teams and groups they may see, and no others.
- */
-const LEARNER_FILTER = {
-  status: LearnerStatus.default('all'),
-  unitId: z.guid().optional(),
-  groupId: z.guid().optional(),
-};
-interface OneOf {
-  unitId?: string;
-  groupId?: string;
-}
-const notBoth = ({ unitId, groupId }: OneOf): boolean =>
-  unitId === undefined || groupId === undefined;
-const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
-
-export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
-export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
-
-/** The list's filters without its pages, and optional columns in file order. */
-export const LearnersFileQuery = z
-  .strictObject({
-    ...LEARNER_FILTER,
-    fields: LearnerFileFields.optional(),
-  })
-  .refine(notBoth, NOT_BOTH);
-export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
-
 /** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
 export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;
 
@@ -306,6 +273,7 @@ export const LearnerProgress = z.object({
   completedAt: Timestamp.nullable(),
   /** Left out unless somebody marked them as completed by hand. */
   completionMark: CompletionMark.optional(),
+  renewing: Renewing,
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */

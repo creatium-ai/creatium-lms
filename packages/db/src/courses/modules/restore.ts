@@ -8,13 +8,14 @@ import { settleCourse } from '../items/total.js';
 import { timeText } from '../raw.js';
 import { type OpensWhen } from '../items/opens-when.js';
 import { hasCircle, withoutLesson } from './circle.js';
+import { notForLearners } from './for-learners.js';
 import { itemsWhere } from './room.js';
 import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
-import { lessonsWithoutTool, overHttps, type MayOpenAt } from './tools.js';
-import { canLaunchItem, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+import { overHttps, type MayOpenAt } from './tools.js';
+import { type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
@@ -79,30 +80,6 @@ async function lastModule(
     .values({ organisationId, courseId, title, position: 0 })
     .returning({ id: courseModules.id });
   return made.id;
-}
-
-/** What learners could not do with it, asked only of a published course. */
-async function notForLearners(
-  tx: Transaction,
-  item: CourseItemRow,
-  mayOpenAt: MayOpenAt,
-): Promise<Exclude<RestoreItemResult, { status: 'restored' }> | undefined> {
-  const modules = [{ items: [item] }];
-  const closed = closedItem(modules);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
-  }
-  if (!canLaunchItem(item)) {
-    return { status: 'not_launchable' };
-  }
-  const withoutTool = (await lessonsWithoutTool(tx, item.organisationId, modules)).at(0);
-  if (withoutTool) {
-    return { status: 'tool_removed', item: withoutTool };
-  }
-  if (item.kind === 'lti' && (!item.contentUrl || !mayOpenAt(item.contentUrl))) {
-    return { status: 'not_openable', item: { id: item.id, title: item.title } };
-  }
-  return undefined;
 }
 
 /**
@@ -181,6 +158,6 @@ export const restoreItem = (
     if (course.published && place.wasPublished !== true) {
       return { status: 'published_meanwhile' };
     }
-    const refused = course.published ? await notForLearners(tx, item, mayOpenAt) : undefined;
+    const refused = course.published ? await notForLearners(tx, [item], mayOpenAt) : undefined;
     return refused ?? putBack(tx, actor, course, item);
   });

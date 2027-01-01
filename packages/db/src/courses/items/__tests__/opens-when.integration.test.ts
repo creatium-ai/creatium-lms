@@ -11,7 +11,14 @@ import {
   type InModules,
 } from '../../../__tests__/course-item-seeds.js';
 import { seedLtiTool } from '../../../__tests__/lti-seeds.js';
-import { SCORM_ITEM, seedItem, seedModule, toolItem } from '../../../__tests__/module-seeds.js';
+import {
+  questionsItem,
+  SCORM_ITEM,
+  seedItem,
+  seedModule,
+  toolItem,
+} from '../../../__tests__/module-seeds.js';
+import { questionTry } from '../../../__tests__/question-seeds.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
@@ -290,6 +297,31 @@ describe('a score', () => {
     const odd = sql`${`{"aus":[{"passed":null,"failed":null,"said":"\\u0000"}]}`}::json`;
     await t.db.update(schema.cmi5Registrations).set({ record: odd });
     expect(await waitOf(who, last)).toBeDefined();
+  });
+
+  it.each([
+    ['the best try, while more are left', { passPercent: 90 }, [85, 20], false, true],
+    ['no try that is good enough', { passPercent: 90 }, [20, 79], false, false],
+    ['a pass, which gives no more tries', { passPercent: 60 }, [70], true, true],
+    ['a try below a lower pass mark', { passPercent: 60 }, [50], false, false],
+  ])('of a lesson of questions: %s', async (_, set, scores, passed, opens) => {
+    const { who, quiz, last } = await scored(questionsItem(set));
+    const completedAt = passed ? new Date() : null;
+    const [attempt] = await t.db
+      .insert(schema.attempts)
+      .values({ organisationId: org, enrolmentId: who.id, itemId: quiz, number: 2, completedAt })
+      .returning();
+    await t.db.insert(schema.questionTries).values(
+      scores.map((score, at) => ({
+        ...{ ...questionTry(org, attempt.id), number: at + 1 },
+        ...{ passPercent: set.passPercent, score, passed: score >= set.passPercent },
+      })),
+    );
+    const wait = await waitOf(who, last);
+    expect(wait === undefined).toBe(opens);
+    // Never more than what passes the lesson.
+    const asked = Math.min(PERCENT, set.passPercent);
+    expect(wait?.condition).toBe(opens ? undefined : `you score at least ${asked}% in "Quiz"`);
   });
 
   it.each([

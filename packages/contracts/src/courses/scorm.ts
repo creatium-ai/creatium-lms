@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const ScormVersion = z.enum(['1.2', '2004']);
+/** `ims`: an IMS content package, which is uploaded and kept as SCORM is and reports nothing. */
+export const ScormVersion = z.enum(['1.2', '2004', 'ims']);
 export type ScormVersion = z.infer<typeof ScormVersion>;
 
 /** An uploaded package, now the one its course plays. */
@@ -27,11 +28,26 @@ export const PackagesStatusResponse = z.object({
 });
 export type PackagesStatusResponse = z.infer<typeof PackagesStatusResponse>;
 
+/** One line of a content package's menu. */
+export const PackagePage = z.object({
+  title: z.string(),
+  /** How deep it is, from 1. */
+  level: z.int().positive(),
+  /** Its address below `playerUrl`. Left out for a heading above other pages. */
+  href: z.string().optional(),
+});
+export type PackagePage = z.infer<typeof PackagePage>;
+
 /** What the player page opens in its frame. */
 export const ScormLaunch = z.object({
   scormVersion: ScormVersion,
-  /** On the content origin. It carries this launch's secret, so it is for the frame only. */
+  /**
+   * On the content origin. It carries this launch's secret, so it is for the frame only. With a
+   * `menu` it is the folder of the pages, and not a page itself.
+   */
   playerUrl: z.url(),
+  /** Only for a content package, which has no page of ours around it. */
+  menu: z.array(PackagePage).optional(),
   /**
    * Its frame may use the microphone, for the spoken practice in a lesson that Creatium made. Left
    * out by an older API.

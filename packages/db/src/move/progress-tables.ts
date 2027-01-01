@@ -10,8 +10,22 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.attempts,
     moves: columns(
-      `id organisation_id enrolment_id item_id number started_at last_activity_at progress
+      `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress
        time_spent_seconds state completed_at`,
+    ),
+  },
+  {
+    table: schema.sessionDates,
+    moves: columns(
+      `id organisation_id item_id starts_at ends_at time_zone place link in_meeting_room places
+       leader revision canceled_at reminded_at created_at`,
+    ),
+  },
+  {
+    table: schema.sessionSignUps,
+    moves: columns(
+      `id organisation_id date_id attempt_id state signed_up_at joined_at mark marked_at
+       marked_by lesson_done_at course_done_at`,
     ),
   },
   {
@@ -19,6 +33,16 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id enrolment_id completed_at completed_on expires_on company course recipient
        issued_at withdrawn_at shared`,
+    ),
+  },
+  {
+    table: schema.courseRenewals,
+    moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
+  },
+  {
+    table: schema.learnerNotes,
+    moves: columns(
+      `id organisation_id user_id course_id item_id text at_seconds version created_at updated_at`,
     ),
   },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
@@ -29,6 +53,19 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.launchResults,
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+  },
+  {
+    table: schema.questionTries,
+    moves: columns(
+      `id organisation_id attempt_id number questions answers pass_percent score passed started_at
+       finished_at`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.collectionEntries,
+    moves: columns('id organisation_id attempt_id answers approved_at created_at updated_at'),
+    atATime: LARGE,
   },
   {
     table: schema.scormAttempts,
@@ -73,10 +110,17 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.ltiEarlierResults,
+    moves: columns(
+      `attempt_id line_item_id organisation_id score_given score_maximum comment
+       activity_progress grading_progress scored_at updated_at`,
+    ),
+  },
+  {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded`,
+       course_id send_at sent_at reminder reminded automatic`,
     ),
   },
   {

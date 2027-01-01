@@ -6,8 +6,11 @@ import { recordDetached } from '../change-records.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
+import { isAt } from '../played.js';
+import { type ScormVersionName } from '../scorm/packages.js';
+import { contentOfPackage } from '../scorm/rule.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
-import { holdForItems, isUnseen } from './publish.js';
+import { appendRefusal, holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 import { itemsWhere, roomIn } from './room.js';
 import { type CourseItemRow, itemColumns } from './values.js';
@@ -15,10 +18,12 @@ import { type CourseItemRow, itemColumns } from './values.js';
 const { attempts, courseItems, courses } = schema;
 
 /** Where an upload goes in a course made of modules: a new item at the end, or an item's place. */
-export type PackageTarget = { moduleId: string } | { itemId: string };
+export type PackageTarget = { moduleId: string; wasPublished?: boolean } | { itemId: string };
 
 export interface PackagePlace extends DeletionSeen, PackageSeen {
   kind: 'scorm' | 'cmi5';
+  /** Left out for cmi5. It says how the lesson is done. */
+  scormVersion?: ScormVersionName;
   /** What the package calls itself: a new item is called that. */
   title: string;
   /** Left out for a course that keeps its own content. */
@@ -39,6 +44,7 @@ export type PlaceRefusal =
   | 'not_divided'
   | 'package_changed'
   | 'modules_changed'
+  | 'published_meanwhile'
   | 'module_full'
   | 'course_full';
 
@@ -46,8 +52,9 @@ export type PlaceRefusal =
 export type PlacedPackage =
   { status: 'placed'; course: CourseRow; itemId: string | null } | { status: PlaceRefusal };
 
-export const uploaded = (kind: PackagePlace['kind']) =>
-  itemColumns({ kind, contentUrl: null, completionRule: 'content_reports' });
+type Uploaded = Pick<PackagePlace, 'kind' | 'scormVersion'>;
+
+export const uploaded = (place: Uploaded) => itemColumns(contentOfPackage(place));
 
 /** What an upload puts in an item. */
 export interface UploadedContent {
@@ -91,13 +98,17 @@ export async function itemToChange(
   courseId: string,
   itemId: string,
   kind: UploadedContent['kind'],
+  /** How it would be done. Left out when that is the same for every upload of this kind. */
+  rule?: CourseItemRow['completionRule'],
 ): Promise<CourseItemRow | 'no_place' | 'kind_in_use'> {
   const item = await itemFor(tx, courseId, itemId, kind);
   if (!item) {
     return 'no_place';
   }
-  const isStarted = async () => (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0;
-  return item.kind !== kind && (await isStarted()) ? 'kind_in_use' : item;
+  const isStarted = async () => (await tx.$count(attempts, isAt(itemId))) > 0;
+  // SCORM and a content package are one kind, and who started one is not done as the other says.
+  const isOther = item.kind !== kind || (rule !== undefined && item.completionRule !== rule);
+  return isOther && (await isStarted()) ? 'kind_in_use' : item;
 }
 
 type Put = { itemId: string; replacedVideoId: string | null };
@@ -127,7 +138,8 @@ async function changeItem(
   itemId: string,
   { kind, columns }: UploadedContent,
 ): Promise<Put | PutRefusal> {
-  const item = await itemToChange(tx, courseId, itemId, kind);
+  const { completionRule } = columns();
+  const item = await itemToChange(tx, courseId, itemId, kind, completionRule);
   if (typeof item === 'string') {
     return item;
   }
@@ -175,7 +187,7 @@ async function placeInItem(
     kind,
     title,
     // What is written there stays, with the package in it.
-    columns: (held) => ({ ...uploaded(kind), pageId: held?.pageId ?? null }),
+    columns: (held) => ({ ...uploaded(place), pageId: held?.pageId ?? null }),
   });
   if (placed.status === 'placed' && actor) {
     const { itemId, replacedVideoId } = placed;
@@ -186,7 +198,7 @@ async function placeInItem(
 
 /** The content of a course without modules, which is also the item under the course's own id. */
 async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<PlacedPackage> {
-  const { organisationId, courseId, kind, actor } = place;
+  const { organisationId, courseId, actor } = place;
   // `changeCourse` asks for the same row, which is ours by then.
   // No key update, as there: a rule that enrols someone in it holds the company, asked for next.
   const theCourse = and(
@@ -206,7 +218,7 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
   if (!held.hasModules && (await isPackageReplaced(tx, { ...place, itemId: null, ...held }))) {
     return { status: 'package_changed' };
   }
-  const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;
+  const content = contentOfPackage(place);
   const changed = await changeCourse(tx, organisationId, courseId, { content }, actor);
   return changed.status === 'updated'
     ? { status: 'placed', course: changed.course, itemId: null }
@@ -226,8 +238,11 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  if ('moduleId' in target && isUnseen(course, place.revisionSeen)) {
-    return { status: 'modules_changed' };
+  if ('moduleId' in target) {
+    const refusal = appendRefusal(course, place.revisionSeen, target.wasPublished);
+    if (refusal) {
+      return refusal;
+    }
   }
   if (course.hasModules) {
     return placeInItem(tx, place, course, target);

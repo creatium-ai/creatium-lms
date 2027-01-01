@@ -160,6 +160,9 @@ export const WRITE_COPY = {
   notAdded: 'The picture could not be added. Try again.',
   tableLimit: `That change would exceed the table limit of ${MAX_TABLE_COLUMNS} columns or ${MAX_TABLE_ROWS} rows. Try a smaller selection.`,
   tableConverted: 'Nested or oversized tables were pasted as text and links.',
+  noPictures: 'Pictures were left out. There is no place for them here.',
+  pastedHtml: 'Pasted as HTML.',
+  keepText: 'Keep as text',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
 
@@ -174,6 +177,7 @@ export type SaveState = keyof typeof STATE_TEXT;
 
 export const STATE_TEXT = {
   missing_title: 'Give every chapter a title to save.',
+  missing_choice: 'Write what every choice says to save.',
   now_book: 'Someone made this page a book. Copy your changes and reopen the book to edit it.',
   quiet: '',
   waiting: 'Saving…',

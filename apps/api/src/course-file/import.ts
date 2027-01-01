@@ -23,6 +23,7 @@ import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
 import { InnerPackageRefused, refusedFile, refusedZip } from './refused.js';
+import { withRoomsHere } from './rooms.js';
 import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
@@ -51,6 +52,7 @@ function told(log: Log, err: unknown): unknown {
 export interface MadeFromFile {
   course: CourseRow;
   toolsLeftOut: ReturnType<typeof toolsIn>;
+  roomsLeftOut?: Awaited<ReturnType<typeof withRoomsHere>>['roomsLeftOut'];
   /** False when an earlier try with the same key made it. */
   isNew: boolean;
 }
@@ -63,20 +65,22 @@ async function fromFile(
   const { db, stores, here, actor } = context;
   const checked = await checkFile(new Files(await listZip(path, COURSE_FILE_LIMITS)), here);
   checked.tools = await restoreChoices(context, checked.course);
-  const toolsLeftOut = toolsIn(checked.course, checked.tools);
+  const { course, roomsLeftOut } = await withRoomsHere(db, actor.organisationId, checked.course);
+  checked.course = course;
+  const leftOut = { toolsLeftOut: toolsIn(course, checked.tools), roomsLeftOut };
   if (before) {
-    return { course: before, toolsLeftOut, isNew: false };
+    return { course: before, ...leftOut, isNew: false };
   }
   // A tool may be left out. Its lesson counts here: the course had one, and the answer names it.
   const lessons = shownIn(
-    checked.course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
+    course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
   );
   if (lessons.length > 0 && lessons.every((lesson) => lesson.optional)) {
     throw refusedFile('Keep at least one required lesson in the course.');
   }
   requireStores(stores, checked);
   await checkCompanyStorage(db, actor.organisationId, checked.bytes);
-  return { ...(await addCourse(context, id, checked)), toolsLeftOut };
+  return { ...(await addCourse(context, id, checked)), ...leftOut };
 }
 
 /**

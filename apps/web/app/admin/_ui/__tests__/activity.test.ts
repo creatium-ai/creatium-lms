@@ -249,8 +249,17 @@ describe('an audit record as a sentence', () => {
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
     ['course.item_restored', 'Asha Rao brought a lesson back into Safety basics'],
     ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
+    ['course.announcement_added', 'Asha Rao added an announcement to Safety basics'],
+    ['course.announcement_changed', 'Asha Rao changed an announcement in Safety basics'],
+    ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
+    ['course.term_added', 'Asha Rao added a glossary term to Safety basics'],
+    ['course.term_declined', 'Asha Rao declined a suggested glossary term in Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.backup_downloaded', 'Asha Rao downloaded an automatic file of Safety basics'],
+    ['course.backup_deleted', 'Asha Rao deleted an automatic file of Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.group_added', 'Asha Rao added a group to Safety basics'],
+    ['course.group_set_changed', 'Asha Rao changed a set of groups of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
@@ -268,6 +277,13 @@ describe('an audit record as a sentence', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
       'Asha Rao exported the learners of every course in this organization',
+    );
+  });
+
+  it('says that someone gave several courses at once', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.several_added', subject }))).toBe(
+      'Asha Rao gave courses to people in this organization',
     );
   });
 
@@ -295,6 +311,16 @@ describe('an audit record as a sentence', () => {
     ['library_item.restored', 'Asha Rao restored Welcome video in the library'],
   ])('names the library item (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'library_item', name: 'Welcome video' };
+    expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it.each([
+    ['question.created', 'Asha Rao added Who calls first? to the question bank'],
+    ['question.updated', 'Asha Rao changed Who calls first? in the question bank'],
+    ['question.archived', 'Asha Rao archived Who calls first? in the question bank'],
+    ['question.restored', 'Asha Rao restored Who calls first? in the question bank'],
+  ])('names the question (%s)', (action, expected) => {
+    const subject = { ...PERSON, type: 'question', name: 'Who calls first?' };
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 

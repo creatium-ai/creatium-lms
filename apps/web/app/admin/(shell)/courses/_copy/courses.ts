@@ -5,7 +5,7 @@ import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
 import { hiddenText } from './hidden';
-import { KIND_LABEL } from './kinds';
+import { CONTENT_PACKAGE, KIND_LABEL } from './kinds';
 
 export const COURSES_TITLE = 'Your courses';
 export const PROGRESS_TITLE = 'How learning is going';
@@ -28,14 +28,15 @@ const OTHER_LABEL = 'Another type';
 export const kindLabel = (kind: ShownKind | null): string =>
   kind === null ? NO_CONTENT_LABEL : (KIND_LABEL[kind] ?? OTHER_LABEL);
 
-type ItemShown = { kind: ShownKind } & LinkShown & FileShown;
+type ItemShown = { kind: ShownKind; untracked?: boolean } & LinkShown & FileShown;
 
 /** What a lesson is. A link that is more than a page says what it is, and a file its type. */
-export function itemLabel({ kind, activity, fileType }: ItemShown): string {
+export function itemLabel({ kind, activity, fileType, untracked }: ItemShown): string {
   if (activity) {
     return ACTIVITY_LABEL[activity];
   }
-  return fileType ? FILE_LABEL[fileType] : kindLabel(kind);
+  const name = untracked ? CONTENT_PACKAGE : kindLabel(kind);
+  return fileType ? FILE_LABEL[fileType] : name;
 }
 
 const modulesText = (count: number): string => (count === 1 ? '1 module' : `${count} modules`);
@@ -202,7 +203,7 @@ export const PUBLISH_COPY = {
   unpublish: 'Unpublish',
   unpublishTitle: 'Unpublish this course?',
   unpublishBody:
-    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again.',
+    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again. Anyone who asked to join or waits for a place is taken off the list.',
   unpublished: 'Unpublished. Learners can no longer open it.',
 } as const;
 

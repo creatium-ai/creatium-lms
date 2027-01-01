@@ -1,11 +1,17 @@
 import type { MyCourse } from '../../../../_api/my-course';
+import { TermsFrom } from '../../../../_page/GlossaryMarks';
+import { NewsProvider } from '../../../_announcements/CourseNews';
+import { latestNews } from '../../../_announcements/latest';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
 import { isSingle, itemsOf } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
+import { GlossaryCard } from '../../../_glossary/GlossaryCard';
+import { loadMyGlossary } from '../../../_glossary/load';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
+import { loadMyGrades } from '../../../_grades/load';
 import { usesSample } from '../../../_home/uses-sample';
 import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
@@ -39,7 +45,7 @@ async function sampleOf(courseId: string) {
 }
 
 /** A course of several items is a list to choose from; one of a single item opens as that item. */
-async function modulesOf({ course }: MyCourse, openFailed: boolean) {
+async function modulesOf({ course, groups }: MyCourse, openFailed: boolean) {
   const result = await readOutlineOnce(course.id);
   if (!result.ok) {
     return courseRefused(result.failure);
@@ -48,7 +54,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   const { Course, Panel } = await currentTheme();
   const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
   if (only === undefined) {
-    return <Course course={toCourse(outline, course.description)} />;
+    return <Course course={{ ...toCourse(outline, course.description), groups }} />;
   }
   const about = course.description;
   return (
@@ -58,26 +64,49 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   );
 }
 
+/** A course that is one thing to play. */
+async function wholeOf(course: MyCourse, openFailed: boolean) {
+  const { Panel } = await currentTheme();
+  return (
+    <Panel>
+      <CourseView course={course} paths={PATHS} openFailed={openFailed} />
+    </Panel>
+  );
+}
+
+/** What stands under a course, each part where the course has it. None of them ever fails. */
+async function underOf(courseId: string) {
+  const [grades, glossary] = await Promise.all([loadMyGrades(courseId), loadMyGlossary(courseId)]);
+  const card = glossary && <GlossaryCard key={courseId} {...{ courseId, glossary }} />;
+  return { terms: glossary?.terms ?? [], grades, card };
+}
+
 // The page only reads. A course starts, and completes, on what the learner does on it.
 export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const { courseId } = await params;
   if (usesSample()) {
     return sampleOf(courseId);
   }
-  const result = await readCourseOnce(courseId);
+  const [result, news] = await Promise.all([readCourseOnce(courseId), latestNews(courseId)]);
   if (!result.ok) {
     return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
+  // Asked for beside the lessons.
+  const under = underOf(course.course.id);
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
-  if ((course.available || course.ended) && (course.itemCounts?.total ?? 0) > 0) {
-    return modulesOf(course, openFailed);
-  }
-  const { Panel } = await currentTheme();
+  const hasLessons = (course.itemCounts?.total ?? 0) > 0;
+  const shown =
+    (course.available || course.ended) && hasLessons
+      ? modulesOf(course, openFailed)
+      : wholeOf(course, openFailed);
+  const [page, { terms, grades, card }] = await Promise.all([shown, under]);
   return (
-    <Panel>
-      <CourseView course={course} paths={PATHS} openFailed={openFailed} />
-    </Panel>
+    <NewsProvider news={news}>
+      <TermsFrom terms={terms}>{page}</TermsFrom>
+      {grades}
+      {card}
+    </NewsProvider>
   );
 });

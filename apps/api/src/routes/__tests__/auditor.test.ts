@@ -65,7 +65,10 @@ describe('an auditor', () => {
       '/admin/overview',
       '/audit-events',
       '/audit-events/export',
+      '/courses/:courseId/groups',
       '/courses/:courseId/picture',
+      '/courses/:courseId/session-dates/:dateId/people',
+      '/courses/:courseId/sessions',
       '/groups',
       '/groups/:id',
       '/groups/:id/members',
@@ -79,6 +82,9 @@ describe('an auditor', () => {
       '/people/:id/groups',
       '/people/:id/job-title',
       '/progress/courses',
+      // The scores of the lesson lists below, side by side.
+      '/progress/courses/:courseId/gradebook',
+      '/progress/courses/:courseId/gradebook/export',
       '/progress/courses/:courseId/learners',
       '/progress/courses/:courseId/learners/:userId/lessons',
       '/progress/courses/:courseId/learners/export',
@@ -88,6 +94,7 @@ describe('an auditor', () => {
       '/progress/learning-paths/:pathId',
       '/progress/learning-paths/:pathId/learners',
       '/progress/people/:id/courses',
+      '/progress/people/:id/skill-evidence',
       '/progress/summary',
       '/progress/units',
     ]);

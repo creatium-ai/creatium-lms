@@ -113,7 +113,7 @@ export const Outcome = styled('div')(({ theme }) => ({
   // In this row it stands beside the others, and not below a line: as much room above as under it.
   '& > [data-certificate]': { marginBlock: theme.maker.space.xxs },
   // Empty it takes no place, but it stays for screen readers: they read out what comes into it.
-  '&:not(:has(b, a))': { position: 'absolute' },
+  '&:not(:has(b, a, [data-certificate]))': { position: 'absolute' },
 }));
 
 /** Words of any length inside a row, such as a title in a link. */

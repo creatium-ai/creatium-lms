@@ -12,7 +12,7 @@ import { hasTooManyValues, MAX_JSON_VALUES } from '../../http/json-values.js';
 import { readCourse } from '../check-course.js';
 import { checkWritten } from '../check-written.js';
 import { Files } from '../files.js';
-import { HEADER } from '../format.js';
+import { HEADER } from '../version.js';
 import { COURSE_FILE_LIMITS } from '../limits.js';
 import { courseOf } from './one-package.js';
 

@@ -18,16 +18,21 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import { FileStep } from './FileStep';
+import { FilledFields } from './FilledFields';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { PartsStep } from './parts/PartsStep';
+import type { CourseParts } from './parts/useCourseParts';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { FilledLessons } from './useFilled';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
@@ -61,9 +66,12 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
+  filled: FilledLessons;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  parts: CourseParts;
+  library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
 }
@@ -87,10 +95,13 @@ function Step(props: BodyProps): JSX.Element | null {
   const isFull = limit !== null;
   const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...uploading} upload={upload} />;
+    return <PackageStep {...uploading} upload={upload} library={props.library} />;
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
+  }
+  if (isFilled(choice)) {
+    return <FilledFields kind={choice} lessons={props.filled} into={into} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
@@ -114,6 +125,7 @@ function Body(props: BodyProps): JSX.Element {
       {/* A screen reader has it from the bar at the bottom. */}
       {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
       <Step {...props} />
+      {steps.choice === 'course' ? <PartsStep parts={props.parts} into={intoOf(props)} /> : null}
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
         <div data-library hidden={steps.choice !== 'library'}>
@@ -153,23 +165,26 @@ function footer(adding: ReturnType<typeof useAdding>, into: string): JSX.Element
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, closing, direct, steps } = adding;
+  const { formId, closing, direct, steps, isBusy } = adding;
   const { choice } = steps;
   const requiresReview = adding.upload.refused?.requiresReview === true;
   const canGoBack = choice !== null && adding.isChoosing && !requiresReview;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
-  const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
       <AddPanel
         open
         dividers
         size={requiresReview ? 'md' : 'lg'}
-        busy={closing.isSaving || direct.library.busy}
+        busy={closing.isSaving || isBusy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        headerActions={
+          canGoBack || direct.review ? (
+            <Back onClick={adding.goBack} disabled={isBusy} />
+          ) : undefined
+        }
         onClose={() => {
-          if (!direct.library.busy) {
+          if (!isBusy) {
             closing.close();
           }
         }}

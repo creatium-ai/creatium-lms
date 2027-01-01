@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
@@ -10,8 +10,8 @@ import {
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { enrolledIn } from './course-scope.js';
-import { currentAttempt } from './my-course.js';
 import { notDeleted } from './not-deleted.js';
+import { standingAttempt } from './played.js';
 
 interface HistoryRequest {
   scope: UnitScope;
@@ -21,8 +21,8 @@ interface HistoryRequest {
 
 // Only a course without modules uses the course attempt as a lesson, as in the learner outline.
 const lessonAttempt = or(
-  and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
-  and(eq(courses.hasModules, false), currentAttempt),
+  and(courses.hasModules, standingAttempt(sql`${courseItems.id}`)),
+  and(eq(courses.hasModules, false), standingAttempt(sql`null`)),
 );
 
 /** Current lessons in course order. Undefined for an enrollment outside the reader's scope. */

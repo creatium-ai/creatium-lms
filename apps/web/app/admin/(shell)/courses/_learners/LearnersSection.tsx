@@ -7,6 +7,7 @@ import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts
 import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
+import { CourseGroups } from '../_groups/CourseGroups';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { MarkDialogs } from '../_mark/MarkDialogs';
 import { Card } from '../../../_ui/parts';
@@ -54,6 +55,7 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
           busy={pending}
           onOpen={({ key }) => setSeen(key)}
           listRef={rows}
+          onSaid={actions?.say}
         />
       )}
       {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}
@@ -132,6 +134,8 @@ export interface LearnersSectionProps {
   enrolNow?: boolean;
   /** False for a manager of some teams, who is given only their people. */
   everyone?: boolean;
+  /** Whether this is the place to change the groups of the course. */
+  withGroups?: boolean;
 }
 
 /** The filter and the file are there once anyone was ever enrolled. */
@@ -155,11 +159,18 @@ function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Eleme
   return children ? <S.Head>{children}</S.Head> : null;
 }
 
+/** The way to the groups of the course, where it has people to put in them. */
+const Groups = ({ course, view, abilities, withGroups }: LearnersSectionProps) =>
+  withGroups && abilities.remove && view.kind === 'learners' && hasBar(view) ? (
+    <CourseGroups courseId={course.id} />
+  ) : null;
+
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const { course, view, base, abilities, enrolNow = false, everyone } = props;
   const list = useLearnerList(course, view, base);
-  const actions = useLearnerActions(course.id, { view, list: list.pages.list });
+  const rows = view.kind === 'learners' ? view.rows : [];
+  const actions = useLearnerActions(course.id, { view, rows, list: list.pages.list });
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
@@ -168,6 +179,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
       </Top>
+      <Groups {...props} />
       {props.children}
       <ChangeMessage message={list.refused ?? actions.message} />
       {view.kind === 'problem' ? (
@@ -180,7 +192,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
-      <MarkDialogs marks={actions.marks} rows={view.kind === 'learners' ? view.rows : []} />
+      <MarkDialogs marks={actions.marks} rows={rows} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

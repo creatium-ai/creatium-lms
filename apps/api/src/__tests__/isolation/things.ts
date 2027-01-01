@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
   LINK_CONTENT,
+  questionsItem,
+  questionTry,
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  seedItem,
+  seedQuestion,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -19,18 +23,30 @@ import { type ObjectStore } from '../../storage/object-store.js';
 import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
 
+/** The same in both organisations: it opens a course of the caller's own only. */
+export const JOIN_CODE = 'HJKM2345';
+
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
   noticeGroup: string;
   notification: string;
+  /** On the page of `course`. */
+  announcement: string;
+  /** A suggestion that waits in the glossary of `course`. */
+  term: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
   leadEmail: string;
   person: string;
   group: string;
+  /** A group of `course` itself, and a set that it is in. */
+  courseGroup: string;
+  /** Of the same course, as a set has at least two. */
+  otherCourseGroup: string;
+  courseGroupSet: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
   mapping: string;
@@ -43,15 +59,22 @@ export interface Things {
   skill: string;
   course: string;
   dividedCourse: string;
+  /** The lead asked for this one, and nobody answered yet. */
+  askedCourse: string;
+  courseRequest: string;
   videoCourse: string;
   ltiCourse: string;
   module: string;
   item: string;
   rule: string;
+  categoryRule: string;
   path: string;
   assignment: string;
   certificate: string;
+  /** The caller's own, on `course`. They have one on `item` too. */
+  note: string;
   libraryItem: string;
+  question: string;
   /** A SCORM package in the library, for any course. */
   libraryPackage: string;
   /** Kept in the library, so nobody is reading it. */
@@ -60,6 +83,8 @@ export interface Things {
   /** An uploaded file that is in storage, and the item of the divided course that it is. */
   file: string;
   fileItem: string;
+  /** A course file the LMS made by itself. It is in storage. */
+  backup: string;
   pageVersion: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
@@ -67,6 +92,22 @@ export interface Things {
   /** An item of the divided course that plays a file in storage. */
   videoItem: string;
   attempt: string;
+  /** A classroom session in `dividedCourse`, a date of it, and the caller's place on that. */
+  sessionItem: string;
+  sessionDate: string;
+  sessionAttempt: string;
+  signUp: string;
+  /** At a lesson of questions, in `dividedCourse`. */
+  questionAttempt: string;
+  /** The try that runs there, at its only question. */
+  questionTry: string;
+  /** The attempt of the caller at a collection in `dividedCourse`. */
+  entryAttempt: string;
+  /** Entries in it: each of these is changed by one request, and the third one waits. */
+  entry: string;
+  oldEntry: string;
+  waitingEntry: string;
+  spareEntry: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -84,10 +125,23 @@ export interface Things {
   scimToken: string;
 }
 
+type Entries = Pick<Things, 'entryAttempt' | 'entry' | 'oldEntry' | 'waitingEntry' | 'spareEntry'>;
+/** When each of them was last changed. */
+export const ENTRY_SEEN = '2026-01-01T09:00:00.000Z';
+
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+  | keyof Entries
+  | 'launch'
+  | 'playedCourse'
+  | 'playedVideo'
+  | 'deletedCourse'
+  | 'removedItem'
+  | 'libraryPackage'
+  | 'otherCourseGroup'
+  | 'questionAttempt'
+  | 'questionTry'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -111,6 +165,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const signUp = await first(schema.sessionSignUps);
+  const asked = await first(schema.courseRequests);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -121,12 +177,16 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
+    announcement: (await first(schema.courseAnnouncements)).id,
+    term: (await first(schema.courseTerms, (row) => row.state === 'waiting')).id,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
     leadEmail: email as string,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
     group: (await first(schema.groups, (row) => row.source === 'manual')).id,
+    courseGroup: (await first(schema.courseGroups)).id,
+    courseGroupSet: (await first(schema.courseGroupSets)).id,
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
@@ -137,6 +197,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
+    courseRequest: asked.id,
+    askedCourse: asked.courseId as string,
     videoCourse: video.courseId as string,
     ltiCourse: lineItem.courseId as string,
     lineItem: lineItem.id,
@@ -144,6 +206,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
     file: fileItem.fileId as string,
     fileItem: fileItem.id,
+    backup: (await first(schema.courseBackups)).id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
@@ -151,11 +214,18 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     certificate: (await first(schema.courseCertificates)).id,
+    note: (await first(schema.learnerNotes)).id,
     rule: (await first(schema.enrolmentRules)).id,
+    categoryRule: (await first(schema.categoryRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
+    question: (await first(schema.questions)).id,
     attempt: attempt.id,
+    sessionItem: (await first(schema.courseItems, ({ kind }) => kind === 'session')).id,
+    sessionDate: signUp.dateId as string,
+    sessionAttempt: signUp.attemptId as string,
+    signUp: signUp.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
@@ -170,6 +240,9 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
     .update(schema.courseCatalogSettings)
     .set({ enabled: true })
     .where(eq(schema.courseCatalogSettings.courseId, things.course));
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ organisationId, courseId: dividedCourse, joinCode: JOIN_CODE });
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
@@ -193,7 +266,16 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
   await db
     .insert(schema.enrolments)
-    .values({ organisationId, userId: lead, courseId: dividedCourse });
+    .values({ organisationId, userId: lead, courseId: dividedCourse })
+    .onConflictDoNothing();
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId,
+    userId: lead,
+    courseId: dividedCourse,
+    itemId: things.item,
+    text: 'Real note on a lesson',
+  });
   await db
     .update(schema.courses)
     .set({ published: true })
@@ -220,6 +302,47 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, state: { launchId } });
   return launchId;
+}
+
+/** Questions that the person has begun to answer. */
+async function openQuestions(
+  db: Db,
+  organisationId: string,
+  { dividedCourse: courseId, module: id, lead }: Found,
+): Promise<Pick<Things, 'questionAttempt' | 'questionTry'>> {
+  const item = questionsItem({ questionIds: [await seedQuestion(db, organisationId)] });
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, item);
+  const isTheirs = and(
+    eq(schema.enrolments.courseId, courseId),
+    eq(schema.enrolments.userId, lead),
+  );
+  const [{ id: enrolmentId }] = await db.select().from(schema.enrolments).where(isTheirs);
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .returning();
+  const running = { answers: [], score: null, passed: null, finishedAt: null };
+  const [one] = await db
+    .insert(schema.questionTries)
+    .values({ ...questionTry(organisationId, attempt.id), ...running })
+    .returning();
+  return { questionAttempt: attempt.id, questionTry: one.id };
+}
+
+/** More entries where the one of `seedEveryTable` is. */
+async function entries(db: Db, organisationId: string): Promise<Entries> {
+  const { collectionEntries } = schema;
+  const own = eq(collectionEntries.organisationId, organisationId);
+  const [{ attemptId, answers }] = await db.select().from(collectionEntries).where(own);
+  const row = { organisationId, attemptId, answers, updatedAt: new Date(ENTRY_SEEN) };
+  const made = [new Date(), new Date(), null, new Date()].map((approvedAt) => ({
+    ...row,
+    id: randomUUID(),
+    approvedAt,
+  }));
+  await db.insert(collectionEntries).values(made);
+  const [entry, oldEntry, waitingEntry, spareEntry] = made.map(({ id }) => id);
+  return { entryAttempt: attemptId, entry, oldEntry, waitingEntry, spareEntry };
 }
 
 /** An uploaded video the person may watch. */
@@ -257,16 +380,26 @@ export async function storeVideo(
   }
 }
 
-/** Puts the bytes of `file` in storage. */
-export async function storeFile(db: Db, media: ObjectStore, { file }: Things): Promise<void> {
+/** Puts the bytes of `file` and of `backup` in storage. */
+export async function storeFile(
+  db: Db,
+  media: ObjectStore,
+  { file, backup }: Things,
+): Promise<void> {
   const bytes = Buffer.from('%PDF-1.7 %%EOF');
   const [{ storageKey }] = await db
     .update(schema.lessonFiles)
     .set({ byteSize: bytes.length })
     .where(eq(schema.lessonFiles.id, file))
     .returning();
-  const contentType = 'application/octet-stream';
-  await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  const [made] = await db
+    .select()
+    .from(schema.courseBackups)
+    .where(eq(schema.courseBackups.id, backup));
+  const options = { length: bytes.length, contentType: 'application/octet-stream' };
+  for (const key of [storageKey, made.storageKey]) {
+    await media.put(key, Readable.from([bytes]), options);
+  }
 }
 
 /** Which deletion that is, for a request that has to say so. */
@@ -298,6 +431,12 @@ async function removedItem(db: Db, organisationId: string, courseId: string): Pr
   return id;
 }
 
+async function otherCourseGroup(db: Db, organisationId: string, courseId: string) {
+  const values = { organisationId, courseId, name: 'Other real class' };
+  const [{ id }] = await db.insert(schema.courseGroups).values(values).returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -310,15 +449,20 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .update(schema.creatiumCourses)
     .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
+  // A category is there once a course has it. A draft is given to nobody.
+  await seedCourse(db, organisationId, { category: 'Real category', published: false });
   const { lead } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    ...(await openQuestions(db, organisationId, things)),
+    ...(await entries(db, organisationId)),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }
 
@@ -344,6 +488,8 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
   await db.update(schema.creatiumKeys).set({ lastFour: 'them' }).where(own(schema.creatiumKeys));
+  const address = 'https://theirs.example.test/bigbluebutton';
+  await db.update(schema.meetingServers).set({ address }).where(own(schema.meetingServers));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(schema.brandIcons).set({ bytes }).where(own(schema.brandIcons));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));
@@ -351,6 +497,10 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   await db.update(signInPictures).set({ bytes }).where(own(signInPictures));
   await db.update(adminHomePictures).set({ bytes }).where(own(adminHomePictures));
   await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
+  await db
+    .update(schema.courseBackupSettings)
+    .set({ keep: 9 })
+    .where(own(schema.courseBackupSettings));
   const theirs = eq(schema.organisations.id, organisationId);
   await db.update(schema.organisations).set({ learnerTheme: 'studio' }).where(theirs);
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));

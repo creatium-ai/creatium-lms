@@ -30,8 +30,12 @@ export function useItemForm({ item, onSave }: ItemFormOptions) {
   const [{ values }, setFilled] = useState<Filled<ItemValues>>(() => ({
     values: itemValues(item),
   }));
-  const set = (change: Partial<ItemValues>) =>
+  const set = (change: Partial<ItemValues>) => {
     setFilled((now) => changed(now, change, item.started));
+    if ('opens' in change) {
+      setErrors((now) => ({ ...now, opens: undefined }));
+    }
+  };
   const choose = (kind: ItemValues['kind']) => {
     setErrors({});
     set({ kind });

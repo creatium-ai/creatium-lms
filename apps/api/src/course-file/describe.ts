@@ -1,8 +1,9 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
-import { seal } from '../lti/sealing.js';
-import { toLinkShown } from '../routes/link-shown.js';
-import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import { toDateInFile } from '../routes/session-shapes.js';
+import { addressed, formOf, type InFile, type Row, sealedChoice } from './describe-row.js';
+import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
+import { headerOf } from './version.js';
 import {
   foldersOf,
   type NamedFile,
@@ -12,10 +13,8 @@ import {
   pagesOf,
 } from './names.js';
 import { type Numbered, openingToFile } from './opening.js';
+import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
-
-type InFile = ContentInFile | ItemContentInFile;
-type Row = CourseContents['course'] | CourseContents['items'][number];
 
 /** The names that the lessons of one course have for what they play. */
 interface Names {
@@ -27,7 +26,9 @@ interface Names {
   videos: ReadonlyMap<string, NamedVideo>;
   /** By the id of the file. */
   files: ReadonlyMap<string, NamedFile>;
+  questions: QuestionsById;
   identifiers: Identifiers;
+  dates: CourseContents['sessionDates'];
 }
 
 function packageContent(
@@ -56,31 +57,6 @@ function packageContent(
   };
 }
 
-/** What is at an address: the columns that say how it is opened and when it is done. */
-function addressed(row: Row, url: string): InFile | null {
-  switch (row.kind) {
-    case 'link': {
-      const completionRule = row.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
-      const shown = 'openIn' in row ? toLinkShown(row) : {};
-      return { kind: 'link', url, completionRule, ...shown };
-    }
-    case 'video': {
-      const { durationSeconds, completionPercent } = row;
-      return {
-        kind: 'video',
-        url,
-        durationSeconds,
-        completionPercent: completionPercent as number,
-      };
-    }
-    case 'coach':
-    case 'roleplay':
-      return { kind: row.kind, url, targetId: row.launchTargetId as string };
-    default:
-      return null;
-  }
-}
-
 function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
   return {
     ...{ kind: 'video-file', file: video.file, name: video.fileName },
@@ -106,22 +82,17 @@ function uploaded(row: Row, names: Names): InFile | undefined {
 const pageOf = (row: Row, { pages }: Names): string | undefined =>
   'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
 
-function sealedChoice(row: Row, key?: Buffer) {
-  if (!key || !row.ltiParams) {
-    return undefined;
-  }
-  // During upgrades an older server can change just the tool or address.
-  const saved = JSON.parse(row.ltiParams) as { toolId: string; url: string };
-  if (saved.toolId !== row.ltiToolId || saved.url !== row.contentUrl) {
-    return undefined;
-  }
-  return seal(row.ltiParams, 'choice:' + row.organisationId, key);
-}
-
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     const choice = sealedChoice(row, names.toolKey);
     return { kind: 'tool', ...(choice && { choice }) };
+  }
+  if (row.kind === 'session') {
+    const dates = names.dates.filter((date) => date.itemId === itemId);
+    return { kind: 'session', dates: dates.map(toDateInFile) };
+  }
+  if ('questionSet' in row && row.questionSet) {
+    return describeQuestions(row.questionSet, names.questions);
   }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
@@ -134,7 +105,7 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   if (upload) {
     return upload;
   }
-  return row.contentUrl === null ? null : addressed(row, row.contentUrl);
+  return row.contentUrl === null ? formOf(row) : addressed(row, row.contentUrl);
 }
 
 function coverOf(course: CourseContents['course'], picture: string | undefined) {
@@ -173,22 +144,31 @@ const marked = (
   ...openingToFile(opening, numbered),
 });
 
-/** What `course.json` says. */
-export function describe(
-  contents: CourseContents,
-  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
-): CourseFile {
-  const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
-  const { title, description, objectives, category, inOrder } = course;
-  const names: Names = {
+function namesOf(
+  { items, played, uploads, videos, lessonFiles, questions, sessionDates }: CourseContents,
+  { toolKey, identifiers }: Pick<Names, 'toolKey' | 'identifiers'>,
+): Names {
+  return {
     toolKey,
     pages: pagesOf(items),
     folders: foldersOf(uploads),
     played: new Map(played.map((one) => [one.itemId, one])),
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
+    questions: new Map(questions.map((question) => [question.id, question])),
     identifiers,
+    dates: sessionDates,
   };
+}
+
+/** What `course.json` says. */
+export function describe(
+  contents: CourseContents,
+  { cover, toolKey, identifiers = new Map() }: FoundOut = {},
+): CourseFile {
+  const { course, modules, items } = contents;
+  const { title, description, objectives, category, inOrder } = course;
+  const names = namesOf(contents, { toolKey, identifiers });
   const inModule = (moduleId: string) => items.filter((item) => item.moduleId === moduleId);
   const numbered = {
     lessons: modules.flatMap(({ id }) => inModule(id).map((item) => item.id)),

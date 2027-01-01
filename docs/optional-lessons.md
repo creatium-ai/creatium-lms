@@ -6,14 +6,15 @@ A hidden lesson, or any lesson in a hidden module, does not count and does not e
 
 ## When a lesson opens
 
-A lesson or a module can open on a fixed day and time (`opens_at`), or some days after the learner starts the course (`opens_after_days`, 0 to 730). With a date on both, the later one counts. `items/opening` is the one rule for it; every place that opens or reads a lesson for a learner uses it beside `items/shown`.
+A lesson or a module can open on a fixed day and time (`opens_at`), or some days after the learner starts the course (`opens_after_days`, 0 to 730). A day has to be between the years 2000 and 2999. With a date on both, the later one counts. `items/opening` is the one rule for it; every place that opens or reads a lesson for a learner uses it beside `items/shown`.
 
 - A closed lesson stays in its place and still counts as required, so nobody finishes the course before it opens. It answers `opens_after`, as a lesson does that waits for another one, and `opensAfter.opensAt` says when. An uploaded video that is playing at that moment gets the same answer with its next address.
 - In a course that opens in order, a lesson needs its turn and its date. The ones behind a closed lesson give its date.
 - Days are 24 hours each, counted from the enrollment (`enrolments.created_at`). A course that is taken again for a new certificate keeps its enrollment, so its days are still counted from the first time.
-- A date that is moved later closes the lesson again, also for somebody who opened it. What they did is kept. A lesson that is open in a browser at that moment can still save its progress.
+- A date that is moved later closes the lesson again, also for somebody who opened it. What they saved is kept. A lesson that is open in a browser at that moment cannot save any more until it opens again.
 - Course previews open everything and show the date for somebody who starts now.
 - A copy of a course and a course file keep both kinds. The copied course says so when it has fixed dates.
+- Modules and lessons taken from another course keep theirs. A lesson taken without its module, and without a date of its own, takes the date of the module.
 - The API has one field, `opens`: `{ "at": "2027-01-05T14:00:00Z" }` or `{ "afterDays": 7 }`. Left out of a save, it stays as it is. `null` takes it away.
 
 ### What comes first
@@ -22,11 +23,11 @@ A lesson or a module can also wait for other things of the same course (`opens_w
 
 - A learner reads what opens the lesson, in its place: `opensAfter` names the lesson, or says the rest in `condition`. The lesson still counts as required.
 - Who started a lesson keeps it open, whatever is asked for later.
-- A score counts once the attempt is over: a SCORM package that is completed, passed or failed, a cmi5 `passed` or `failed`, a fully graded LTI score.
+- A score counts once the attempt is over: a SCORM package that is completed, passed or failed, a cmi5 `passed` or `failed`, a fully graded LTI score. A lesson of questions counts with its best try. Who passed it gets no more tries, so a pass is always enough, and no more than its own pass mark is asked for.
 - A condition asks for nothing when what it names was removed, is hidden, gives no score, or is a module without a required lesson. The author sees that in the list.
 - A save in which something would wait for itself is refused (409, `opens`), also over several lessons. Hidden lessons count in that check, because they can be shown again. A removed lesson that comes back and would close such a circle loses its conditions.
 - A condition in the other direction to the course order lifts that order until the learner can go on, as a SCORM prerequisite does.
-- A copy of a course keeps the conditions, on its own lessons. In a course file they name lessons and modules by their number.
+- A copy of a course keeps the conditions, on its own lessons. Lessons copied into another course keep those on what was copied with them. In a course file they name lessons and modules by their number.
 - In the API they are in `opens.when`, for example `{ "when": { "match": "all", "conditions": [{ "lesson": "<id>", "percent": 80 }] } }`, alone or beside `at` or `afterDays`.
 
 ## Database

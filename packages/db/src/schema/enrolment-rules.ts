@@ -14,6 +14,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { categoryRules } from './category-rules.js';
 import { courses } from './courses.js';
 import { groups } from './groups.js';
 import { MAX_DUE_DAYS } from './learning-path-assignments.js';
@@ -68,6 +69,10 @@ export const enrolmentRules = pgTable(
     orgUnitId: uuid('org_unit_id'),
     /** For a course rule: whoever finishes this course gets the one of the rule. */
     afterCourseId: uuid('after_course_id'),
+    /** For a course rule: whoever is enrolled in that course has this one, for as long as they are. */
+    onEnrolled: boolean('on_enrolled').notNull().default(false),
+    /** The rule of a category that gives this course. It was not made for the course by hand. */
+    categoryRuleId: uuid('category_rule_id'),
     /** For a unit rule: also the people of every unit below it. */
     includeDescendants: boolean('include_descendants').notNull().default(false),
     /** A fixed due date, the same for everyone. */
@@ -100,9 +105,23 @@ export const enrolmentRules = pgTable(
       columns: [t.afterCourseId, t.organisationId],
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'enrolment_rules_category_rule_organisation_fk',
+      columns: [t.categoryRuleId, t.organisationId],
+      foreignColumns: [categoryRules.id, categoryRules.organisationId],
+    }).onDelete('cascade'),
     // With and without the units below are two rules, so one can be added before the other goes.
     unique('enrolment_rules_one_per_target')
-      .on(t.courseId, t.kind, t.groupId, t.orgUnitId, t.includeDescendants, t.afterCourseId)
+      .on(
+        t.courseId,
+        t.kind,
+        t.groupId,
+        t.orgUnitId,
+        t.includeDescendants,
+        t.afterCourseId,
+        t.onEnrolled,
+        t.categoryRuleId,
+      )
       .nullsNotDistinct(),
     index('enrolment_rules_course_created').on(t.courseId, t.createdAt, t.id),
     index('enrolment_rules_group').on(t.groupId),
@@ -110,7 +129,14 @@ export const enrolmentRules = pgTable(
     index('enrolment_rules_after_course')
       .on(t.afterCourseId)
       .where(sql`${t.afterCourseId} is not null`),
+    index('enrolment_rules_category_rule')
+      .on(t.categoryRuleId)
+      .where(sql`${t.categoryRuleId} is not null`),
     index('enrolment_rules_org_kind').on(t.organisationId, t.kind),
+    check(
+      'enrolment_rules_enrolled_only_in_course',
+      sql`${t.kind} = 'course' or not ${t.onEnrolled}`,
+    ),
     ...targetChecks(t),
     ...dueChecks(t),
   ],

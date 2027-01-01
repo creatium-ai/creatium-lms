@@ -350,6 +350,7 @@ describe('the three steps of a new course', () => {
         courseId: ID,
         place,
         revision: 1,
+        wasPublished: false,
       });
       await press(EDITOR_COPY.done);
       expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
@@ -421,7 +422,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(11);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(15);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {

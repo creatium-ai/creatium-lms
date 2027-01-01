@@ -21,7 +21,10 @@ import {
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { type ScormPackageRow } from '../scorm/packages.js';
+import { comingDatesOf } from '../sessions/copy.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type FileOfLesson, lessonFilesOf } from './lesson-files.js';
+import { type QuestionInFile, questionsIn } from './questions.js';
 import { type FileOfVideo, videosOf } from './videos.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
@@ -54,6 +57,10 @@ export interface CourseContents {
   videos: FileOfVideo[];
   /** Each PDF, Word file and slide deck once, in the order of the lessons. */
   lessonFiles: FileOfLesson[];
+  /** The dates to come of its classroom sessions. */
+  sessionDates: (SessionDateValues & { itemId: string })[];
+  /** Each question that a lesson has chosen, once. */
+  questions: QuestionInFile[];
   /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
   written: { pages: number; pictures: number; bytes: number };
 }
@@ -63,6 +70,8 @@ export interface CourseLimits {
   /** The package of each lesson as it is stored, before its files and the next one are read. */
   take: (row: ScormPackageRow | Cmi5PackageRow) => void;
   check: (contents: CourseContents) => void;
+  /** The LMS reads it for its own copy. Nobody takes it, so there is nothing to record. */
+  unrecorded?: boolean;
 }
 
 const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
@@ -146,13 +155,13 @@ const countsOf = ({ course, modules, items }: CourseContents) => ({
 
 /**
  * Reads what goes in the file of a course, as it is at one moment, and records that someone took
- * it. Undefined when the company has no such course, or has deleted it.
+ * it, unless nobody did. Undefined when the company has no such course, or has deleted it.
  */
 export const readCourseContents = (
   db: Database,
   actor: AuditActor,
   courseId: string,
-  { take, check }: CourseLimits,
+  { take, check, unrecorded }: CourseLimits,
 ): Promise<CourseContents | undefined> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
@@ -176,13 +185,20 @@ export const readCourseContents = (
       ...(await packagesIn(tx, course, items, take)),
       videos: await videosOf(tx, [course, ...items]),
       lessonFiles: await lessonFilesOf(tx, organisationId, items),
+      sessionDates: await comingDatesOf(
+        tx,
+        items.filter(({ kind }) => kind === 'session').map(({ id }) => id),
+      ),
+      questions: await questionsIn(tx, organisationId, items),
       written: await writtenIn(tx, course, items),
     };
     check(contents);
-    await recordAudit(tx, actor, {
-      action: 'course.exported',
-      targetId: courseId,
-      details: countsOf(contents),
-    });
+    if (!unrecorded) {
+      await recordAudit(tx, actor, {
+        action: 'course.exported',
+        targetId: courseId,
+        details: countsOf(contents),
+      });
+    }
     return contents;
   });

@@ -33,6 +33,8 @@ export interface ClientFailure {
   /** The HTTP status; 0 when no answer came. */
   status: number;
   requestId: string | null;
+  /** What the server named in its refusal, for a call whose page has words for it. */
+  paths?: string[];
 }
 
 export type ClientResult<T> = { ok: true; data: T } | { ok: false; failure: ClientFailure };
@@ -46,7 +48,7 @@ const FINISH_TIMEOUT_MS = 35_000;
 const ROOT = '/learner-api';
 
 interface ClientCall<T> {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
   shape: ZodType<T>;
@@ -71,8 +73,11 @@ const failed = <T>(code: string, status: number, requestId: string | null): Clie
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 function refusal<T>(status: number, body: unknown): ClientResult<T> {
-  const error = (body as { error?: { code?: unknown; requestId?: unknown } } | null)?.error;
-  return failed(text(error?.code) ?? UNEXPECTED, status, text(error?.requestId));
+  const error = (body as { error?: Record<string, unknown> } | null)?.error;
+  const code = text(error?.code) ?? UNEXPECTED;
+  const paths = z.array(z.string()).safeParse(error?.paths);
+  const named = paths.success ? { paths: paths.data } : {};
+  return { ok: false, failure: { code, status, requestId: text(error?.requestId), ...named } };
 }
 
 function send(call: ClientCall<unknown>): Promise<Response> {

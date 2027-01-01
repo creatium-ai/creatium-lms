@@ -1,5 +1,5 @@
 {
-  "id": "f60f03e0-67d1-40af-a87a-94ec351c1276",
+  "id": "fc64794e-0c8d-4f4a-aa0d-22ca84447c00",
   "prevId": "93f7b803-e949-45bd-b4a2-85ed3ae81249",
   "version": "7",
   "dialect": "postgresql",
@@ -5233,18 +5233,6 @@
           "notNull": true,
           "default": false
         },
-        "opens_at": {
-          "name": "opens_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opens_after_days": {
-          "name": "opens_after_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -5672,14 +5660,6 @@
           "name": "course_items_duration_in_range",
           "value": "\"course_items\".\"duration_seconds\" between 1 and 86400"
         },
-        "course_items_opens_after_days_in_range": {
-          "name": "course_items_opens_after_days_in_range",
-          "value": "\"course_items\".\"opens_after_days\" between 0 and 730"
-        },
-        "course_items_opens_one_way": {
-          "name": "course_items_opens_one_way",
-          "value": "\"course_items\".\"opens_at\" is null or \"course_items\".\"opens_after_days\" is null"
-        },
         "course_items_lti_tool_fits_kind": {
           "name": "course_items_lti_tool_fits_kind",
           "value": "(\"course_items\".\"lti_tool_id\" is not null) = (\"course_items\".\"kind\" = 'lti')"
@@ -5760,18 +5740,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "opens_at": {
-          "name": "opens_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opens_after_days": {
-          "name": "opens_after_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -5861,14 +5829,6 @@
         "course_modules_position_in_range": {
           "name": "course_modules_position_in_range",
           "value": "\"course_modules\".\"position\" between 0 and 49"
-        },
-        "course_modules_opens_after_days_in_range": {
-          "name": "course_modules_opens_after_days_in_range",
-          "value": "\"course_modules\".\"opens_after_days\" between 0 and 730"
-        },
-        "course_modules_opens_one_way": {
-          "name": "course_modules_opens_one_way",
-          "value": "\"course_modules\".\"opens_at\" is null or \"course_modules\".\"opens_after_days\" is null"
         }
       },
       "isRLSEnabled": false
@@ -12779,6 +12739,121 @@
         "survey_asked_outcome_known": {
           "name": "survey_asked_outcome_known",
           "value": "\"survey_asked\".\"outcome\" in ('sent', 'skipped')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_announcements": {
+      "name": "course_announcements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "edited_at": {
+          "name": "edited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "course_announcements_list": {
+          "name": "course_announcements_list",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_announcements_course_fk": {
+          "name": "course_announcements_course_fk",
+          "tableFrom": "course_announcements",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "course_announcements_title": {
+          "name": "course_announcements_title",
+          "value": "char_length(\"course_announcements\".\"title\") between 1 and 80"
+        },
+        "course_announcements_text": {
+          "name": "course_announcements_text",
+          "value": "char_length(\"course_announcements\".\"text\") between 1 and 2000"
         }
       },
       "isRLSEnabled": false

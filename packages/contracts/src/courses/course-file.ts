@@ -23,5 +23,10 @@ export const ImportedCourse = z.object({
    * new course. `module` is null for a course that was one tool itself: it has no content yet.
    */
   toolsLeftOut: z.array(z.object({ module: z.string().nullable(), title: z.string() })),
+  /**
+   * Sessions with dates in a meeting room, in a company that has no meeting server. The dates are in
+   * the new course, without the room. Left out when there are none.
+   */
+  roomsLeftOut: z.array(z.object({ module: z.string(), title: z.string() })).optional(),
 });
 export type ImportedCourse = z.infer<typeof ImportedCourse>;

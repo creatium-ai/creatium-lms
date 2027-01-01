@@ -41,6 +41,9 @@ export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   link: 'Web page',
   page: 'Page',
   file: 'File',
+  session: 'Classroom session',
+  questions: 'Questions',
+  collection: 'Collection',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',
@@ -147,7 +150,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     access: accessOf(item),
     kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
-    dueAt: item.ended ? null : soonestDueAt(item),
+    dueAt: item.ended || item.renewing ? null : soonestDueAt(item),
     ...standing,
     ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };

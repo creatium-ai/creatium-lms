@@ -1,16 +1,20 @@
 import { z } from 'zod';
 import { isTime } from './audit-time.js';
+import { searchText } from './search-text.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const id = z.guid();
 const count = z.int().nonnegative();
-const title = z
+export const MAX_NOTIFICATION_TITLE = 80;
+/** One rule for whatever becomes a notification: the inbox reads every title by it again. */
+export const NotificationTitle = z
   .string()
   .trim()
   .min(1)
-  .max(80)
+  .max(MAX_NOTIFICATION_TITLE)
   .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
   .refine(canBeSeen, NOT_SEEN);
+const title = NotificationTitle;
 const message = z
   .string()
   .trim()
@@ -68,11 +72,16 @@ export const NotificationReach = z.object({
 export type NotificationReach = z.infer<typeof NotificationReach>;
 
 export const NotificationParams = z.object({ id });
+/** `search` finds a few letters anywhere in the title or the message. */
 export const NotificationsQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().min(1).max(512).optional(),
+  search: searchText(100).optional(),
 });
 export type NotificationsQuery = z.infer<typeof NotificationsQuery>;
+/** `id`: only that one. */
+export const AdminNotificationsQuery = NotificationsQuery.extend({ id: id.optional() });
+export type AdminNotificationsQuery = z.infer<typeof AdminNotificationsQuery>;
 
 export const AdminNotification = z.object({
   id,

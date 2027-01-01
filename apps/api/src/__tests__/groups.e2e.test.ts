@@ -208,8 +208,9 @@ describe('the app', () => {
     routes(server).filter(
       ({ path }) =>
         (path.startsWith('/groups') || path.endsWith('/groups')) &&
-        // Groups of people to notify are their own thing.
-        !path.startsWith('/admin/notifications'),
+        // Groups of people to notify are their own thing, and so are the groups inside a course.
+        !path.startsWith('/admin/notifications') &&
+        !path.startsWith('/courses/'),
     );
 
   it('declares the nine group routes whether or not it has a database, none of them public', () => {

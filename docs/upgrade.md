@@ -152,10 +152,19 @@ An older API does not know PDFs, Word files and slides as lessons either. It can
 course that has one, and saving them can end in an error. A file lesson that it takes out can keep its file
 in storage until the course is deleted for good.
 
+An older API does not know collections as lessons either. It cannot show the modules of a course that has
+one. **Don't add a collection to a course until no older API is running**, and don't go back to an older
+release once a course has one.
+
 For the release that adds lesson file upload retries, apply the database migration, roll out the new
 API, and drain the old API instances before deploying the new web app. A lost upload response can be
 retried without creating another file only if both requests reach an API that understands the upload
 key. If either request reaches an older API, the retry can keep a second file and use quota again.
+
+An older API does not know that somebody renews a certificate. A late score from an outside tool, or
+taking back a completion that was marked by hand, can then finish the renewal without the work, and the
+person gets a certificate. So renew no certificate, and take back no mark for people who renew, until no
+older API is running.
 
 For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
 revision check. An older API accepts the request without checking `revision`. After the rollout, a
@@ -178,6 +187,10 @@ goes for a lesson that waits for another one or for a score.
 **Don't send or schedule a notification for chosen people or a saved group, and don't send a
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
 gets it. It also cannot show the notification list while such a notification or a reminder is in it.
+
+**Don't publish a policy, or change the words of one, until no older API is running.** An older API
+knows only plain text and links. It shows a policy that was written in the editor as an empty one, and
+people could accept it without having read it.
 
 ## Manual realm changes by release
 

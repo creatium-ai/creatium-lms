@@ -53,17 +53,21 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.companyPolicies,
     moves: columns(
-      `id organisation_id title body url must_accept version accept_from revision created_at
-       updated_at`,
+      `id organisation_id title body url doc must_accept version accept_from revision stopped_at
+       created_at updated_at`,
     ),
   },
   {
     table: schema.companyPolicyVersions,
-    moves: columns('policy_id version organisation_id title body url published_at'),
+    moves: columns('policy_id version organisation_id title body url doc published_at'),
   },
   {
     table: schema.companyPolicyAcceptances,
     moves: columns('user_id policy_id version organisation_id accepted_at'),
+  },
+  {
+    table: schema.mutedNotices,
+    moves: columns('organisation_id user_id notice channel created_at'),
   },
   {
     table: schema.learnerActivity,
@@ -124,6 +128,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
       `field_id user_id organisation_id about kind is_unique text_value number_value date_value
        option_id updated_at`,
     ),
+  },
+  {
+    table: schema.workDetails,
+    moves: columns('user_id organisation_id direct_manager_id start_date updated_at'),
   },
   {
     table: schema.roleSkillTargets,

@@ -6,6 +6,7 @@ import type { PackageOpening } from '../_player/package-launch';
 import { ClosePackage } from './ClosePackage';
 import { useLessonFrame } from './look';
 import { LOADING, STAGE_NOTE } from './package-copy';
+import { WithMenu } from './PackageMenu';
 import { Bar, Frame, FrameBox, OverFrame } from './Package.styles';
 import { ProgressBar } from './ProgressBar';
 import {
@@ -150,6 +151,19 @@ function ContentFrame({
   );
 }
 
+type PlayedProps = Omit<ContentFrameProps, 'url' | 'mayRecord'> & Pick<OpenPackageProps, 'opening'>;
+
+/** The content itself, with its menu when it is only pages. */
+function Played({ opening, ...frame }: PlayedProps): JSX.Element {
+  const { url, menu, mayRecord } = opening;
+  const shared = { ...frame, mayRecord };
+  return menu ? (
+    <WithMenu pages={menu}>{(page) => <ContentFrame {...shared} url={page} />}</WithMenu>
+  ) : (
+    <ContentFrame {...shared} url={url} />
+  );
+}
+
 /** Launched content in its frame, with the server's progress under it. */
 export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -157,7 +171,9 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   const framed = useLessonFrame() !== null;
   const { closing, close } = useClosing(frame, course);
   const state = useFrameState(frame, opening, course);
-  const online = useOnline();
+  const hasNetwork = useOnline();
+  // Nothing in a content package is ever saved, so without a network nothing is lost.
+  const online = hasNetwork || opening.menu !== undefined;
   const note = noteOf(state, { online, reports: opening.reports });
   const atRisk = atRiskOf(state, online);
   const { setUnsaved } = course;
@@ -175,11 +191,10 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
         <ClosePackage closing={closing} atRisk={atRisk} onClose={() => void close('closed')} />
       </Bar>
       <StageNote note={note} fullscreenFailed={fullscreenFailed} />
-      <ContentFrame
+      <Played
+        opening={opening}
         frame={frame}
         title={live.course.course.title}
-        url={opening.url}
-        mayRecord={opening.mayRecord}
         loading={note === null && state.wait === 'loading'}
         onLoad={state.onLoad}
       />

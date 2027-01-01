@@ -56,6 +56,8 @@ export interface Course {
   overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;
+  /** It is taken again for a new certificate, so it is to do. */
+  renewing?: true;
   /** Somebody marked it as completed: what is not done was there before, and not added later. */
   marked?: boolean;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */
@@ -64,6 +66,8 @@ export interface Course {
   duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
+  /** The names of the person's own groups in the course. Left out for none. */
+  groups?: readonly string[];
   modules: readonly CourseModule[];
 }
 
@@ -180,10 +184,21 @@ export interface Upskill {
   /** Left out for a course: only a skill has a level. */
   standing?: Standing;
   courses: readonly UpskillItem[];
+  /** The courses could not be read, so nobody knows whether there are any. */
+  coursesFailed?: true;
   coaches: readonly UpskillItem[];
   roleplays: readonly UpskillItem[];
   assessments: readonly UpskillItem[];
 }
+
+/** What a kind without items says. */
+export const noneText = (
+  { coursesFailed }: Pick<Upskill, 'coursesFailed'>,
+  { key, empty }: { key: string; empty: string },
+): string =>
+  coursesFailed && key === 'courses'
+    ? 'Your courses for this skill could not be loaded. Reload to try again.'
+    : empty;
 
 export interface CourseProgress {
   done: number;

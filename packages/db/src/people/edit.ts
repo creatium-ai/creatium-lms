@@ -14,6 +14,7 @@ import { changePerson, openScene, refused, type AccountScene, type Step } from '
 import { withOwnValues } from './own-values-step.js';
 import { type ScimAttributes } from './scim-read.js';
 import { toRecord } from './read.js';
+import { withWork, workRefusal, type WorkGiven } from './work-write.js';
 import { type Outcome, type PeopleActor, type PeoplePolicy, type Refusal } from './types.js';
 
 const { users } = schema;
@@ -82,13 +83,17 @@ export async function insertPerson(
   return row;
 }
 
-export interface PersonChanges {
+export interface PersonChanges extends WorkGiven {
   displayName?: string | null;
   email?: string;
   /** Values of the company's own fields. */
   ownFields?: readonly OwnValueGiven[];
   /** What the sender saw. What is left out is written whatever is there. */
-  was?: { email?: string; ownFields?: readonly OwnValueGiven[] };
+  was?: WorkGiven & {
+    email?: string;
+    displayName?: string | null;
+    ownFields?: readonly OwnValueGiven[];
+  };
 }
 
 function canLink(row: typeof users.$inferSelect) {
@@ -124,6 +129,14 @@ function directoryChanges(
   return updates;
 }
 
+const changes = (asked: string | null | undefined, current: string | null): boolean =>
+  asked !== undefined && asked !== current;
+
+function nameMoved(row: typeof users.$inferSelect, given: PersonChanges): boolean {
+  const displayName = given.was?.displayName;
+  return displayName !== undefined && movedFields(row, given, { displayName }).length > 0;
+}
+
 function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
   if (row.externalId !== null) {
     return 'email_fixed';
@@ -140,10 +153,13 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
     requireSeen('displayName', given.displayName, row.displayName);
     const changed: PersonField[] = [];
     const email = given.email?.toLowerCase();
-    if (given.displayName !== undefined && given.displayName !== row.displayName) {
+    if (changes(given.displayName, row.displayName)) {
+      if (nameMoved(row, given)) {
+        return 'name_moved';
+      }
       changed.push('displayName');
     }
-    if (email !== undefined && email !== row.email) {
+    if (changes(email, row.email)) {
       const refusal = emailRefusal(row, given);
       if (refusal) {
         return refusal;
@@ -186,11 +202,16 @@ export async function updatePerson(
   given: PersonChanges,
 ): Promise<Outcome> {
   try {
-    return await changePerson(db, actor, policy, id, withOwnValues(editStep(given), given));
+    const step = withWork(withOwnValues(editStep(given), given), given);
+    return await changePerson(db, actor, policy, id, step);
   } catch (err) {
     const own = ownValuesRefusal(err);
     if (own) {
       return { ok: false, refused: own.reason, ownFields: own.fieldIds };
+    }
+    const work = workRefusal(err);
+    if (work) {
+      return refused(work);
     }
     if (isUniqueViolation(err)) {
       return refused('email_taken');

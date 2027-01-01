@@ -1,5 +1,11 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CourseProgress, PersonCourseList, type ReportedScore } from '@open-lms/contracts';
+import {
+  CourseProgress,
+  MyCourse,
+  PersonCourseList,
+  type ReportedScore,
+} from '@open-lms/contracts';
 import { recordLtiScore, schema } from '@open-lms/db';
 import {
   seedCourse,
@@ -9,7 +15,7 @@ import {
   VIDEO_CONTENT,
 } from '@open-lms/db/testing';
 import { type Actor } from '../../__tests__/world.js';
-import { COMPLETED, PASSED, seat, start } from '../../cmi5/__tests__/cmi5-world.js';
+import { ageSession, COMPLETED, PASSED, seat, start } from '../../cmi5/__tests__/cmi5-world.js';
 import {
   commit,
   openPlayerWorld,
@@ -32,12 +38,17 @@ beforeAll(async () => {
 afterAll(() => w.close());
 
 /** What both routes say of a person who has one course. They have to agree. */
-async function scoresOf(courseId: string, userId: string): Promise<ReportedScore[]> {
+async function reportsOf(courseId: string, userId: string) {
   const course = await manager.call('get', `/progress/courses/${courseId}/learners`);
   const person = await manager.call('get', `/progress/people/${userId}/courses`);
-  const [{ scores }] = CourseProgress.parse(course.body).items;
-  expect(PersonCourseList.parse(person.body).items.map((item) => item.scores)).toEqual([scores]);
-  return scores;
+  const [row] = CourseProgress.parse(course.body).items;
+  const items = PersonCourseList.parse(person.body).items;
+  expect(items.map((item) => item.scores)).toEqual([row.scores]);
+  return { row, person: items[0] };
+}
+
+async function scoresOf(courseId: string, userId: string): Promise<ReportedScore[]> {
+  return (await reportsOf(courseId, userId)).row.scores;
 }
 
 const NONE = { item: null, scaled: null, raw: null, verdict: null };
@@ -94,7 +105,7 @@ describe('the score of a SCORM course', () => {
 });
 
 describe('the score of a cmi5 course', () => {
-  it('is the one of the latest fail, and then of the pass', async () => {
+  it('keeps the latest verdict and counts both sessions once when the learner retries', async () => {
     const at = await seat(w, { attributes: 'moveOn="CompletedAndPassed"' });
     const now = () => scoresOf(at.courseId, at.learner.id);
     const au = await start(w, at);
@@ -104,13 +115,38 @@ describe('the score of a cmi5 course', () => {
     expect((await au.post(au.says('failed', failed))).status).toBe(200);
     expect(await now()).toEqual([{ ...NONE, scaled: 0.4, verdict: 'failed', final: true }]);
 
+    // Relaunch credits the abandoned session even though it never sent a termination.
+    await ageSession(w, au.opened, 12);
     const again = await start(w, at);
+    expect(again.opened.attemptId).toBe(au.opened.attemptId);
+    expect(again.opened.attempt).toMatchObject({ timeSpentSeconds: 12, completedAt: null });
     const score = { scaled: 0.9, raw: 9, min: 0, max: 10 };
     // Each statement takes the time it is made at, and a pass before `initialized` is refused.
     const initialized = again.says('initialized');
     const passed = again.says('passed', { ...PASSED, score });
     expect((await again.post(initialized, passed)).status).toBe(200);
-    expect(await now()).toEqual([{ ...NONE, scaled: 0.9, raw: 9, verdict: 'passed', final: true }]);
+    const final = [{ ...NONE, scaled: 0.9, raw: 9, verdict: 'passed', final: true }];
+    expect(await now()).toEqual(final);
+
+    await ageSession(w, again.opened, 8);
+    const end = again.says('terminated', { duration: 'PT8S' });
+    const finish = async () => {
+      expect((await again.post(end)).status).toBe(200);
+      const mine = await at.learner.call('get', `/me/courses/${at.courseId}`);
+      const { row, person } = await reportsOf(at.courseId, at.learner.id);
+      expect(row.scores).toEqual(final);
+      for (const report of [MyCourse.parse(mine.body), row, person]) {
+        expect(report.completedAt).toBeTruthy();
+        expect(report.attempt).toMatchObject({
+          attemptId: au.opened.attemptId,
+          timeSpentSeconds: 20,
+        });
+      }
+      return row.completedAt;
+    };
+    const completedAt = await finish();
+    expect(await finish()).toBe(completedAt);
+    expect(await w.db.$count(schema.xapiStatements, eq(schema.xapiStatements.id, end.id))).toBe(1);
   });
 });
 

@@ -35,8 +35,12 @@ import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from '.
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
+import { registerMyEntries } from './my-entries.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
+import { registerMyNotes } from './my-notes.js';
 import { registerMyOutline } from './my-outline.js';
+import { registerMyQuestions } from './my-questions.js';
+import { registerMySessions } from './my-sessions.js';
 import { registerMySummary } from './my-summary.js';
 
 // Every route here is about the signed-in person: no person id is ever read from the request.
@@ -198,6 +202,10 @@ export function registerLearningRoutes(
   registerMySummary(api, db);
   registerMyOutline(api, db);
   registerMyLessonSearch(api, db);
+  registerMyNotes(api, db);
   registerLaunch(api, db, lti, scorm);
   registerAttempt(api, db);
+  registerMySessions(api, db);
+  registerMyQuestions(api, db);
+  registerMyEntries(api, db);
 }

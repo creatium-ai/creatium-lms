@@ -146,7 +146,7 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
-    hideEntry(item.hidden, (hidden) => editor.hideItem(item, hidden)),
+    hideEntry(item.hidden, (hidden) => editor.startHideItem(item, module, hidden)),
     {
       id: 'remove',
       label: C.remove,
@@ -183,7 +183,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
               &middot; <span>Optional</span>
             </>
           )}
-          <OpeningLine opens={item.opens} before=" \u00b7 " />
+          <OpeningLine opens={item.opens} before={' \u00b7 '} />
           {about && <S.Description> &middot; {about}</S.Description>}
         </S.Soft>
         {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}

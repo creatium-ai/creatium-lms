@@ -19,6 +19,13 @@ export function previewAddress(title: string, kind: 'scorm' | 'cmi5'): string {
 
 const ADDRESS = /^\/__packages\/([0-9a-f-]{36})\/(scorm|cmi5|save)$/;
 
+/** The pages of a content package, below the folder its launch gave. */
+const PLAIN = /^\/__packages\/([0-9a-f-]{36})\/f\/(.+)$/;
+const PLAIN_PAGES: Readonly<Record<string, string>> = {
+  'index.html': 'Bring your badge',
+  'site/parking.html': 'Park behind the hall',
+};
+
 // Runs in the content's page, so it is plain script. "Read on" is kept until the next save.
 const SCRIPT = `
   const { reports, start } = document.body.dataset;
@@ -149,8 +156,28 @@ function shownAt(launchId: string): Shown | null {
   );
 }
 
+/** One page of a content package. It has no script, as it has nothing to report. */
+const plainPage = (path: string): string =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${path}</title>` +
+  `<meta name="viewport" content="width=device-width"><style>${STYLE}</style></head>` +
+  `<body><main><h1>${PLAIN_PAGES[path]}</h1><p>A page of a content package.</p></main></body></html>`;
+
+function answerPlainPage(res: ServerResponse, launchId: string, path: string): void {
+  if (shownAt(launchId) === null || PLAIN_PAGES[path] === undefined) {
+    refuse(res, 404, 'not_found');
+    return;
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(plainPage(path));
+}
+
 /** Answers what a launched package asks for. False when the address is not one of its. */
 export function answerPackage(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
+  const [, pagesOf, path] = PLAIN.exec(url.pathname) ?? [];
+  if (pagesOf !== undefined) {
+    answerPlainPage(res, pagesOf, path);
+    return true;
+  }
   const [, launchId, what] = ADDRESS.exec(url.pathname) ?? [];
   if (launchId === undefined) {
     return false;

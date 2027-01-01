@@ -8,7 +8,7 @@ import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { itemTitle, type PackagePlace, type PlaceRefusal, uploaded } from './packages.js';
 import { itemsWhere } from './room.js';
-import { holdForItems, isUnseen } from './publish.js';
+import { appendRefusal, holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 
 const { courseItems, courseModules } = schema;
@@ -23,7 +23,10 @@ export interface LessonGroup<L> {
 export interface LessonsPlace extends DeletionSeen {
   moduleId: string;
   revisionSeen?: number;
+  wasPublished?: boolean;
   kind?: PackagePlace['kind'];
+  /** Left out for cmi5, and for SCORM that reports. */
+  scormVersion?: PackagePlace['scormVersion'];
   /** Only the first can be without a title; each of the others becomes a module after it. */
   groups: readonly LessonGroup<{ title: string }>[];
 }
@@ -93,13 +96,13 @@ async function addItems(
   module: Module,
   held: number,
 ): Promise<string[]> {
-  const { organisationId, courseId, groups, kind = 'scorm' } = place;
+  const { organisationId, courseId, groups, kind = 'scorm', scormVersion } = place;
   const titles = groups.flatMap(({ title }) => (title === null ? [] : [title]));
   const added = await addModules(tx, place, module, titles);
   const moduleIds = titles.length < groups.length ? [module.id, ...added] : added;
   const items = groups.flatMap(({ title: named, lessons }, group) =>
     lessons.map(({ title }, at) => ({
-      ...uploaded(kind),
+      ...uploaded({ kind, scormVersion }),
       id: randomUUID(),
       organisationId,
       courseId,
@@ -119,8 +122,9 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  if (isUnseen(course, place.revisionSeen)) {
-    return { status: 'modules_changed' };
+  const refusal = appendRefusal(course, place.revisionSeen, place.wasPublished);
+  if (refusal) {
+    return refusal;
   }
   if (!course.hasModules) {
     return { status: 'not_divided' };

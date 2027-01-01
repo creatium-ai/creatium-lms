@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
+import { keptText, signedUpText } from '../../_sessions/copy';
 import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
@@ -18,6 +19,8 @@ import type { PackageHost } from '../usePackageItem';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_library/pick/actions', () => library);
+const sessions = vi.hoisted(() => ({ readSignedUp: vi.fn() }));
+vi.mock('../../_sessions/actions', () => sessions);
 vi.mock('../../_cover/defaults', () => ({
   DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
 }));
@@ -326,6 +329,83 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Game'), C.remove);
     const question = screen.getByRole('alertdialog').textContent;
     expect(question).toContain(`${C.openedItem} ${C.comesBack}`);
+  });
+});
+
+const COURSE = 'course-1';
+const session = (place: number, title: string, changes: Partial<SavedItem> = {}) =>
+  anItem(place, title, { content: { kind: 'session' }, ...changes });
+
+describe('a classroom session that is hidden', () => {
+  const isHidden = () => latest[0]?.hidden ?? latest[0]?.items[0]?.hidden ?? false;
+
+  it('asks first, and says how many people keep their place', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 2, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(2))).toBeTruthy();
+    expect(isHidden()).toBe(false);
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await fromMenu(C.itemActions('Practice day'), C.show);
+    expect(isHidden()).toBe(false);
+  });
+
+  it('asks for a module too, without the sessions that were out of sight already', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day', { hidden: true })];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.hide);
+    expect(await screen.findByText(keptText(1))).toBeTruthy();
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+  });
+
+  it('hides it without a question when nobody is signed up', async () => {
+    sessions.readSignedUp.mockResolvedValue({});
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    await waitFor(() => expect(isHidden()).toBe(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(said()).toBe('Practice day is hidden from learners.');
+  });
+
+  it('says that places are kept when the number is not known', async () => {
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(null))).toBeTruthy();
+  });
+});
+
+describe('a classroom session that is taken out', () => {
+  it('asks first, and says how many people are signed up and told', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 3, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.remove);
+    expect(sessions.readSignedUp).toHaveBeenCalledWith(COURSE);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    expect(outline()).toEqual(['One: Practice day']);
+  });
+
+  it('counts all of a module, and says that people are told when the number is not known', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day')];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(3)))).toBeTruthy();
+    cleanup();
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    expect(await screen.findByText(new RegExp(signedUpText(null)))).toBeTruthy();
   });
 });
 

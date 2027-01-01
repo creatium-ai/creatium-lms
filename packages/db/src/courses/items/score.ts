@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 /** The kinds of lesson that can report a score. */
-export const SCORED_KINDS = sql.raw(`('scorm', 'cmi5', 'lti')`);
+export const SCORED_KINDS = sql.raw(`('scorm', 'cmi5', 'lti', 'questions')`);
 
 // Text that `json` keeps and nothing can read out of it again. Such a record has no score.
 const READABLE = sql.raw(`run.record::text !~* '\\\\u(0000|d[89a-f])'`);
@@ -29,11 +29,16 @@ const ofTool = (item: SQL, attempt: SQL): SQL => sql`(
   where result.attempt_id = ${attempt}.id and line.item_id = ${item}.id
     and line.tool_id = ${item}.lti_tool_id and result.grading_progress = 'FullyGraded')`;
 
+// The best try. It only goes up, so what it opens does not close again.
+const ofQuestions = (attempt: SQL): SQL => sql`(select max(t.score) / 100.0
+  from question_tries t where t.attempt_id = ${attempt}.id)`;
+
 /**
  * The score of a learner in a lesson, as a percent. Null without one, and while it can still change
  * on its own: what reports call final (`reported-scores` in the API) is what counts here.
  */
 export const percentOf = (item: SQL, enrolment: SQL): SQL => sql`(
   select round((100 * case ${item}.kind when 'scorm' then ${ofScorm(sql`run_of`)}
-    when 'cmi5' then ${ofCmi5(sql`run_of`)} else ${ofTool(item, sql`run_of`)} end)::numeric, 9)
+    when 'cmi5' then ${ofCmi5(sql`run_of`)}
+    when 'questions' then ${ofQuestions(sql`run_of`)} else ${ofTool(item, sql`run_of`)} end)::numeric, 9)
   from attempts run_of where run_of.enrolment_id = ${enrolment}.id and run_of.item_id = ${item}.id)`;

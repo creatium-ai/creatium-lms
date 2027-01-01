@@ -2,6 +2,22 @@ import { sql, type SQL } from 'drizzle-orm';
 import { check, foreignKey, index, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { ltiTools } from './lti-tools.js';
 
+/**
+ * `on_result`: a coach or roleplay runs on its own server, so only what it reports can finish it;
+ * questions are finished by the try that passes.
+ * `content_reports`: a SCORM or cmi5 package says so itself, through the session it plays in.
+ * A `scorm` one with `on_open` is an IMS content package, where nothing ever reports.
+ * `tool_reports`: the same as `on_result` for an LTI tool, through the grade service.
+ */
+export const COMPLETION_RULES = [
+  'on_open',
+  'on_confirm',
+  'watched_share',
+  'on_result',
+  'content_reports',
+  'tool_reports',
+] as const;
+
 type AddressColumns = Record<
   'kind' | 'contentUrl' | 'thumbnailUrl' | 'launchTargetId',
   AnyPgColumn
@@ -64,7 +80,8 @@ const contentChecks = (t: ContentColumns) => [
         or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
           and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]' and ${t.videoId} is null
           and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-        or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+        or ((${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+            or ${t.kind} = 'scorm' and ${t.completionRule} = 'on_open')
           and ${t.contentUrl} is null and ${t.videoId} is null
           and ${t.durationSeconds} is null and ${t.completionPercent} is null)
         or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'

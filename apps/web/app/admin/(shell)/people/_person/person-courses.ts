@@ -6,7 +6,7 @@ import {
   type Permission,
   type PersonCourse,
 } from '@open-lms/contracts';
-import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
+import { callAdminApi, type ApiFailure, type ApiResult } from '../../../../_api/admin-call';
 import { toScores, type Score } from '../../courses/_scores/score-words';
 
 /** One course on the person's page. */
@@ -14,6 +14,8 @@ export interface PersonCourseRow extends CourseCover {
   id: string;
   title: string;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** Completed, and taken again now for a new certificate. */
+  renewing?: true;
   /** From 0 to 1. */
   share: number;
   /** Empty while nothing was reported. */
@@ -24,7 +26,7 @@ export interface PersonCourseRow extends CourseCover {
 
 export type PersonCoursesView =
   /** `more`: the person has enrollments that were not looked at, or not all of them are here. */
-  | { kind: 'given'; courses: PersonCourseRow[]; more: boolean }
+  | { kind: 'given'; courses: PersonCourseRow[]; more: boolean; interrupted?: true }
   /** They could not be read just now. The rest of the person's page is still shown. */
   | { kind: 'problem' };
 
@@ -34,20 +36,20 @@ const PAGE_SIZE = 50;
 /** How many pages are read at most to find that many. */
 const MOST_PAGES = 10;
 
-interface CoursesViewer {
+export interface CoursesViewer {
   permissions: readonly Permission[];
   unitRoles?: readonly { permissions: readonly Permission[] }[];
 }
 
-const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean =>
+export const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean =>
   permissions.includes(READ_PROGRESS) ||
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
-function toRow({ course, attempt, completedAt, scores }: PersonCourse): PersonCourseRow {
+function toRow({ course, attempt, completedAt, renewing, scores }: PersonCourse): PersonCourseRow {
   const { published, ...shown } = course;
   const about = { ...shown, scores: toScores(scores), draft: !published };
   if (completedAt !== null) {
-    return { ...about, state: 'completed', share: 1 };
+    return { ...about, state: 'completed', share: 1, ...(renewing ? { renewing } : {}) };
   }
   return attempt === null
     ? { ...about, state: 'not_started', share: 0 }
@@ -57,7 +59,11 @@ function toRow({ course, attempt, completedAt, scores }: PersonCourse): PersonCo
 interface Found {
   courses: PersonCourseRow[];
   next: string | null;
+  interrupted?: true;
 }
+
+const retryable = ({ kind }: ApiFailure): boolean =>
+  kind === 'unavailable' || kind === 'error' || kind === 'unreadable';
 
 /**
  * The API lists removed enrollments among the others and cannot leave them out, so it is asked for
@@ -77,8 +83,10 @@ async function findCurrent(
     shape: PersonCourseList,
   });
   if (!answer.ok) {
-    // What an earlier page held is still true.
-    return held.courses.length > 0 ? { ok: true, data: held } : answer;
+    // Keep earlier rows on a read failure, never when the person or access is gone.
+    return retryable(answer) && held.courses.length > 0
+      ? { ok: true, data: { ...held, interrupted: true } }
+      : answer;
   }
   const { items, nextCursor: next } = answer.data;
   const current = items.filter(({ removedAt }) => removedAt === null).map(toRow);
@@ -101,9 +109,9 @@ export async function loadPersonCourses(
   }
   const answer = await findCurrent(params.data.id);
   if (answer.ok) {
-    const { courses, next } = answer.data;
+    const { courses, next, ...status } = answer.data;
     const more = next !== null || courses.length > PAGE_SIZE;
-    return { kind: 'given', courses: courses.slice(0, PAGE_SIZE), more };
+    return { kind: 'given', courses: courses.slice(0, PAGE_SIZE), more, ...status };
   }
   return answer.kind === 'not_found' || answer.kind === 'forbidden' ? null : { kind: 'problem' };
 }

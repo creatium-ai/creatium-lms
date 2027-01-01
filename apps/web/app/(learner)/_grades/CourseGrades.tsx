@@ -1,0 +1,73 @@
+'use client';
+
+import { styled } from '@mui/material/styles';
+import type { MyCourseGrades } from '@open-lms/contracts';
+import { useId, type JSX } from 'react';
+import { GRADES_COPY, gradeText, lessonLines, shareTexts } from '../../_grades/words';
+import { scoreText } from '../../admin/(shell)/courses/_scores/score-words';
+import { Head, Root } from '../_ui/under-course';
+
+const EDGE = '1px solid var(--line)';
+
+const Lines = styled('ul')({
+  margin: '10px 0 0',
+  padding: 0,
+  listStyle: 'none',
+  '& > li': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 20,
+    minHeight: 60,
+    padding: '8px 0',
+    borderTop: EDGE,
+    fontSize: 16,
+    lineHeight: '22px',
+  },
+  '& > li > span': { minWidth: 0, overflowWrap: 'anywhere' },
+  '& > li > span:last-child': { flex: 'none', maxWidth: '45%', textAlign: 'end' },
+  '& small': {
+    display: 'block',
+    color: 'var(--ink-soft)',
+    fontSize: 14,
+    lineHeight: '20px',
+  },
+  '& [data-none]': { color: 'var(--ink-soft)' },
+});
+
+export interface CourseGradesProps {
+  grades: Extract<MyCourseGrades, { enabled: true }>;
+}
+
+/** The learner's own score in each lesson, what it counts, and the grade that comes of it. */
+export function CourseGrades({ grades }: CourseGradesProps): JSX.Element | null {
+  const id = useId();
+  const { lessons, scores, grade } = grades;
+  if (lessons.length === 0) {
+    return null;
+  }
+  const shares = shareTexts(lessons.map(({ weight }) => weight));
+  return (
+    <Root aria-labelledby={id}>
+      <Head>
+        <h2 id={id}>Grades</h2>
+        <p>
+          {GRADES_COPY.grade}: <b>{gradeText(grade) ?? GRADES_COPY.none}</b>
+        </p>
+      </Head>
+      <Lines>
+        {lessonLines(lessons, scores).map((line, index) => (
+          <li key={line.id}>
+            <span>
+              {line.title}
+              <small>{shares[index]}</small>
+            </span>
+            <span data-none={line.score === null || undefined}>
+              {line.score ? scoreText(line.score) : GRADES_COPY.none}
+            </span>
+          </li>
+        ))}
+      </Lines>
+    </Root>
+  );
+}

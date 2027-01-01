@@ -17,12 +17,15 @@ export type Ready =
 
 /** What the page around the modules does for an upload, of a package or of a video. */
 export interface PackageHost {
+  /** The course it goes to, where there is one yet. */
+  courseId?: string | null;
   /** What happens before the file is sent and who sees it then, said before it is chosen. */
   note: string | null;
   /** No learner sees what is saved, so "Done" on a new page saves the course too. */
   isDraft?: boolean;
   /** Whether the page says that learners get a file at once. A video asks when that has changed. */
   isLive?: boolean;
+  onPublished?: () => void;
   ready: () => Promise<Ready>;
   /** Shows what is stored now. Nothing was changed here since it was saved. */
   take: (stored: CourseModules) => void;
@@ -65,9 +68,12 @@ function packageTarget(
   { courseId, saved, revision }: Extract<Ready, { ok: true }>,
   place: Place['kind'],
   id: string,
+  wasPublished: boolean,
 ) {
   const target = { courseId, place: { kind: place, id }, seen: shownId(itemWith(saved, id)) };
-  return place === 'module' ? { ...target, revision: saved?.revision ?? revision } : target;
+  return place === 'module'
+    ? { ...target, revision: saved?.revision ?? revision, wasPublished }
+    : target;
 }
 
 /** Uploads a package into a place of the course, after saving what was changed. */
@@ -93,8 +99,9 @@ export function usePackageItem(options: Options) {
         onPlaced?.(id, saved);
       }
       // One that the save has just made is known from here on.
-      return packageTarget(ready, place.kind, id);
+      return packageTarget(ready, place.kind, id, host.isLive === true);
     },
+    onPublished: host.onPublished,
     onStored: (stored) => {
       host.take(stored.course);
       onAdded(stored);

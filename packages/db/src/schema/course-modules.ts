@@ -14,6 +14,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
+import { fitsQuestions, questionSetColumn } from './question-set.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
@@ -31,6 +32,9 @@ export const ITEM_KINDS = [
   'page',
   'file',
   'lti',
+  'session',
+  'questions',
+  'collection',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -137,6 +141,18 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
+/** A form is an object, and no other kind of item has one. */
+const formOfCollection = (t: Record<'collection' | 'kind', AnyPgColumn>) => [
+  check(
+    'course_items_collection_fits_kind',
+    sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
+  ),
+  check(
+    'course_items_collection_is_a_form',
+    sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
+  ),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -176,9 +192,14 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
+    questionSet: questionSetColumn(),
+    /** Only a collection has one: its form and settings, as JSON the API wrote. */
+    collection: text('collection'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
+    /** How much its score counts in the course grade next to the others. With 0 not at all. */
+    gradeWeight: integer('grade_weight').notNull().default(1),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -203,7 +224,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -216,10 +237,13 @@ export const courseItems = pgTable(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
     ),
+    check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
+    fitsQuestions(t),
+    ...formOfCollection(t),
   ],
 );

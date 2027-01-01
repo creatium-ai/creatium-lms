@@ -21,6 +21,7 @@ vi.mock(
   async () => (await import('../../../../../../../test/next-headers')).headersMock,
 );
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_glossary/load', () => ({ loadMyGlossary: async () => null }));
 vi.mock('../../../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
 vi.mock('../../../../../../_api/learning', () => ({
   readMyCourse: vi.fn(),

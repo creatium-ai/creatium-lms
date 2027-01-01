@@ -11,20 +11,35 @@ export {
 } from './__tests__/course-item-seeds.js';
 export {
   COACH_ITEM,
+  questionsItem,
+  COLLECTION_FORM,
+  collectionItem,
+  ENTRY_FIELDS,
   ROLEPLAY_ITEM,
+  seedEntry,
   seedItem,
   seedModule,
+  SESSION_ITEM,
   toolItem,
   VIDEO_ITEM,
   removalOf,
 } from './__tests__/module-seeds.js';
+export { aCourseBackup, seedCourseBackup } from './__tests__/course-backup-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
 export { DAYS_AGO, FILE_ITEM, seedLessonFile } from './__tests__/file-seeds.js';
 export { seedPersonData, type SeededPersonData } from './__tests__/person-data-seeds.js';
 export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seeds.js';
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
+export { seedSessionDate, seedSignUp } from './__tests__/session-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
+export {
+  QUESTION,
+  questionTry,
+  RIGHT_OPTION,
+  seedQuestion,
+  WRONG_OPTION,
+} from './__tests__/question-seeds.js';
 export { storeLibraryPackage } from './library/store-package.js';
 export {
   commitCounting,
@@ -35,3 +50,12 @@ export {
 export * from './__tests__/video-seeds.js';
 export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';
+export {
+  awardsOf,
+  dayIn,
+  expiresIn,
+  giveCertificates,
+  renew,
+  renewalsOf,
+  roundOf,
+} from './__tests__/renewal-seeds.js';

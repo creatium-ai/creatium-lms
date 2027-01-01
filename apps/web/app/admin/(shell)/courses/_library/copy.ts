@@ -1,6 +1,7 @@
 import type { LibraryContent, LibraryKind } from '@open-lms/contracts';
 import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
+import { CONTENT_PACKAGE } from '../_copy/kinds';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
@@ -26,12 +27,15 @@ const KIND_LABEL: Readonly<Record<ShownLibraryKind, string>> = {
   ...LINKED_LABEL,
 };
 
-type Labelled = { kind: ShownLibraryKind } & LinkShown & FileShown;
+type Labelled = { kind: ShownLibraryKind; untracked?: boolean } & LinkShown & FileShown;
 
 /** What an item is. A link that is more than a page says what it is, and a file its type. */
-export function libraryLabel({ kind, activity, fileType }: Labelled): string {
+export function libraryLabel({ kind, activity, fileType, untracked }: Labelled): string {
   if (activity) {
     return ACTIVITY_LABEL[activity];
+  }
+  if (untracked) {
+    return CONTENT_PACKAGE;
   }
   return fileType ? FILE_LABEL[fileType] : KIND_LABEL[kind];
 }
@@ -74,6 +78,7 @@ export const LIBRARY_COPY = {
   title: 'Library',
   intro: 'Videos, pages, files, coaches and roleplays for your courses.',
   add: 'Add to library',
+  questions: 'Question bank',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
   own: 'On their own',
@@ -119,6 +124,29 @@ export const ADD_COPY = {
   tool: 'Assessment',
   video: 'Upload a video',
   package: 'Upload a package',
+  libraryPackage: 'SCORM or cmi5 package',
+  libraryPackageNote: 'A zip for many courses',
+} as const;
+
+export const ADD_PACKAGE_COPY = {
+  title: 'Add a package',
+  lead: 'It is kept here once, and many courses can use it.',
+  another: 'Choose another file',
+  maybeThere:
+    'The package may be in the library already. Try again to find out: the same file is not added twice.',
+  closing: {
+    sending: { title: 'Stop sending the package?', message: 'Nothing of it is kept.' },
+    sendingAgain: {
+      title: 'Stop sending the package?',
+      message:
+        'It may be in the library already, from the first try. Look there before you send it again.',
+    },
+    checking: {
+      title: 'Close before the check is done?',
+      message:
+        'The package may still be added to the library, but you will not see whether it was, or why not.',
+    },
+  },
 } as const;
 
 export const showAllText = (total: number): string => `Show all ${total}`;
