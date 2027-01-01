@@ -36,8 +36,8 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
     'who finished a course keeps that after the end, and who holds the next one has it already',
   ],
   'enrolment-rules/dry-run.ts': [
-    3,
-    'who a rule would add: who finished keeps that, and who holds the course has it already',
+    4,
+    'who a rule would add, as applying it does: who finished or is enrolled, also after the end',
   ],
   'overview/learning.ts': [1, 'reports keep everyone'],
   'overview/units.ts': [1, 'reports keep everyone'],
