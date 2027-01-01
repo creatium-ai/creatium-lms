@@ -43,14 +43,15 @@ export async function makeCopy(
   id: unknown,
   shownPhoto: unknown,
   key?: unknown,
+  forNewPeople?: true,
 ): Promise<CopyResult> {
   const params = CourseParams.safeParse({ courseId: id });
   const shown = CoverPhoto.optional().safeParse(shownPhoto);
-  const body = CopyCourseBody.safeParse({ key });
+  const body = CopyCourseBody.safeParse({ key, forNewPeople });
   if (!params.success || !shown.success || !body.success) {
     return { kind: 'failed', requestId: null };
   }
-  const answer = await copyCourse(params.data.courseId, body.data.key);
+  const answer = await copyCourse(params.data.courseId, body.data);
   if (!answer.ok) {
     return refusalOf(answer);
   }
@@ -83,7 +84,7 @@ export async function makeAgain(
   key: unknown,
   endJoining: unknown,
 ): Promise<CopyResult> {
-  const result = await makeCopy(id, shownPhoto, key);
+  const result = await makeCopy(id, shownPhoto, key, true);
   if (result.kind !== 'copied' || endJoining !== true) {
     return result;
   }

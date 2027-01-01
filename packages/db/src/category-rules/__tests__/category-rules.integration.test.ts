@@ -161,6 +161,41 @@ describe('a rule that gives a category', () => {
     expect(await rulesOf(one)).toHaveLength(1);
   });
 
+  it('keeps its people when it moves as a draft to a category they have too', async () => {
+    const [one, next] = [await course('Safety'), await course(null)];
+    await course('Sales');
+    await create('Safety');
+    await create('Sales');
+    const after = { kind: 'course', afterCourseId: one, enrolled: true } as const;
+    await createEnrolmentRule(t.db, actor, { courseId: next, target: after });
+    const before = [await enrolmentOf(t.db, member, one), await enrolmentOf(t.db, member, next)];
+    await setPublished(t.db, actor, one, false);
+
+    await updateCourse(t.db, actor, one, { category: 'Sales' });
+
+    const now = [await enrolmentOf(t.db, member, one), await enrolmentOf(t.db, member, next)];
+    expect(now).toEqual(before);
+    expect(await rulesOf(one)).toMatchObject([{ category: 'Sales' }]);
+    await setPublished(t.db, actor, one, true);
+    expect(await rulesOf(one)).toHaveLength(1);
+  });
+
+  it('gives nobody a draft that moves and never had its people', async () => {
+    const draft = await course('Safety', false);
+    await course('Sales');
+    await create('Sales');
+    await updateCourse(t.db, actor, draft, { category: 'Sales' });
+    expect(await standing(t.db, draft)).toEqual([]);
+  });
+
+  it('takes a draft that moves to a category of nobody', async () => {
+    const one = await course('Safety');
+    await create();
+    await setPublished(t.db, actor, one, false);
+    await updateCourse(t.db, actor, one, { category: 'Sales' });
+    expect(await standing(t.db, one)).toEqual([]);
+  });
+
   it('gives a deleted course again once it is restored and published', async () => {
     const one = await course('Safety');
     await course('Safety');
@@ -272,6 +307,20 @@ describe('another name for a category', () => {
       expect(await standing(t.db, id)).toEqual([member]);
       expect(await rulesOf(id)).toHaveLength(1);
     }
+  });
+});
+
+describe('two categories that become one', () => {
+  it('keep the people of a draft', async () => {
+    const draft = await course('Safety');
+    await course('Security');
+    await create('Safety');
+    await create('Security');
+    const before = await enrolmentOf(t.db, member, draft);
+    await setPublished(t.db, actor, draft, false);
+    await renameCourseCategory(t.db, actor, { from: 'Safety', to: 'Security', merge: true });
+    expect(await enrolmentOf(t.db, member, draft)).toEqual(before);
+    expect(await rulesOf(draft)).toMatchObject([{ category: 'Security' }]);
   });
 });
 

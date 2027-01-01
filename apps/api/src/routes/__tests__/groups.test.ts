@@ -320,6 +320,21 @@ describe('PATCH /groups/:id', () => {
     expect((await groupRow(t, id))?.description).toBeNull();
   });
 
+  it('keeps the edit time when the requested name is already stored', async () => {
+    const updatedAt = new Date('2025-03-01T00:00:00Z');
+    const id = await seedGroup(t, orgA, { name: 'Wardens', updatedAt });
+    const res = await as(t, admin)
+      .patch(`/groups/${id}`)
+      .send({ name: ' Wardens ', was: { name: 'Before' } });
+    expect(res.status).toBe(200);
+    expect(Group.parse(res.body)).toMatchObject({
+      id,
+      name: 'Wardens',
+      updatedAt: updatedAt.toISOString(),
+    });
+    expect((await groupRow(t, id))?.updatedAt).toEqual(updatedAt);
+  });
+
   it('answers 409 conflict for a name another group has', async () => {
     await seedGroup(t, orgA, { name: 'Occupied' });
     const id = await seedGroup(t, orgA);
@@ -328,11 +343,13 @@ describe('PATCH /groups/:id', () => {
     expect(ErrorBody.parse(res.body).error.details?.[0].path).toBe('body.name');
   });
 
-  it('answers 409 conflict for a group a sync owns, and leaves it', async () => {
+  it('refuses edits to a sync-owned group even when the name is unchanged', async () => {
     const id = await seedGroup(t, orgA, { name: 'From sync', source: 'directory', sourceId: 'x1' });
-    const res = await as(t, admin).patch(`/groups/${id}`).send({ name: 'By hand' });
-    expect(res.status).toBe(409);
-    expect(ErrorBody.parse(res.body).error.code).toBe('conflict');
+    for (const name of ['By hand', 'From sync']) {
+      const res = await as(t, admin).patch(`/groups/${id}`).send({ name });
+      expect(res.status).toBe(409);
+      expect(ErrorBody.parse(res.body).error.code).toBe('conflict');
+    }
     expect((await groupRow(t, id))?.name).toBe('From sync');
   });
 
