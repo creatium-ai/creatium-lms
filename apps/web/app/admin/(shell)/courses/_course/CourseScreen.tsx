@@ -37,7 +37,7 @@ import { useCopyLink } from './useCopyLink';
 import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
-export type { Mark } from './CourseNotices';
+export type { Mark };
 export { MissingCourse } from './MissingCourse';
 
 export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {

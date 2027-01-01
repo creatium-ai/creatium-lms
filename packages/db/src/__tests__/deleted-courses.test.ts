@@ -56,6 +56,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/hold.ts holdPages',
   ],
   'it looks for the course first, with the condition': [
+    'courses/grade-corrections/rows.ts isOpenWork',
     'courses/modules/removed.ts listRemovedItems',
   ],
   'the destination is held and checked by holdForItems before writing an attachment': [
@@ -89,6 +90,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
+    // A mark by hand looks for the enrolment first.
+    'courses/items/lesson-mark-rows.ts findLesson',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
     // findMyCourse checks the course, enrolment and availability before reading the item.

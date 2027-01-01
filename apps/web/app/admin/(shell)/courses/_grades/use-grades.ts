@@ -70,7 +70,7 @@ export function useGrades({ courseId, initial, save }: GradesProps) {
     outcome,
     saving,
     problem: check.ok ? null : check.problem,
-    changed: different(saved, check),
+    changed: different(saved, draft, check),
     cancel: () => edit(draftOf(saved)),
   };
 }

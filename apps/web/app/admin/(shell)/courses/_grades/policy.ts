@@ -110,9 +110,11 @@ export function checked(draft: Draft, saved: CourseGrading): Checked {
   return { ok: true, settings };
 }
 
-export function different(saved: CourseGrading, check: Checked): boolean {
-  const now = JSON.stringify(gradeSettingsOf(saved));
-  return !check.ok || JSON.stringify(check.settings) !== now;
+/** Settings that cannot be saved as they stand were not changed by opening the page. */
+export function different(saved: CourseGrading, draft: Draft, check: Checked): boolean {
+  return check.ok
+    ? JSON.stringify(check.settings) !== JSON.stringify(gradeSettingsOf(saved))
+    : JSON.stringify(draft) !== JSON.stringify(draftOf(saved));
 }
 
 /**
