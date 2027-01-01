@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { LaunchResponse, MyCourse, ScormPlayerMessage } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contentAnswer } from '../../../../test/content-package';
 import {
   attemptProgress,
   cmi5Answer,
   CONTENT_ORIGIN,
-  contentAnswer,
   packageCourse,
   scormAnswer,
 } from '../../../../test/learning';

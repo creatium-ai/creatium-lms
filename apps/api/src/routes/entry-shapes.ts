@@ -38,6 +38,8 @@ const toEntry = (found: FoundEntry) => ({
 export const toMyEntry = (found: FoundEntry, userId: string): CollectionEntry => ({
   ...toEntry(found),
   ...(found.writer.id === userId && { mine: true as const }),
+  ...(found.entry.onlyAuthors &&
+    found.form.seenBy === 'everyone' && { onlyAuthors: true as const }),
 });
 
 export const toCourseEntry = (found: FoundEntry): CourseEntry => ({

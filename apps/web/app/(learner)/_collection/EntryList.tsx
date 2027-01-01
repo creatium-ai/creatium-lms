@@ -1,6 +1,6 @@
 'use client';
 
-import type { CollectionEntry } from '@open-lms/contracts';
+import { MAX_SEARCH_LENGTH, type CollectionEntry } from '@open-lms/contracts';
 import { Button, Notice, SearchField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EntryValue } from '../../_ui/EntryValue';
@@ -10,7 +10,6 @@ import * as S from './styles';
 import type { Entries } from './use-entries';
 
 const SEARCH_WAIT_MS = 300;
-const MAX_SEARCH = 200;
 
 interface OneProps {
   /** While a form is open nothing here can take its place, with what is typed in it. */
@@ -55,6 +54,7 @@ function Entry({
           <LocalDate iso={entry.addedAt} short />
         </span>
         {entry.waiting ? <span>{C.waiting}</span> : null}
+        {entry.onlyAuthors ? <span>{C.private}</span> : null}
       </S.Who>
       <Answers answers={entry.answers} />
       {entry.mine && !isTyping ? (
@@ -92,7 +92,7 @@ const Search = ({ search, find }: Entries): JSX.Element => (
     aria-label={C.search}
     placeholder={C.search}
     size="md"
-    maxLength={MAX_SEARCH}
+    maxLength={MAX_SEARCH_LENGTH}
     debounceMs={SEARCH_WAIT_MS}
     defaultValue={search}
     onChange={find}

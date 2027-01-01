@@ -3,9 +3,8 @@ import { isHeldOpen, openOrganisation } from '../../company-access.js';
 import { type Transaction } from '../../audit.js';
 import { sessionDates } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { isShown } from '../items/shown.js';
 import { rowsOf } from '../raw.js';
-import { type DateOf, holdDate, isComing } from './rows.js';
+import { type DateOf, holdDate, isComing, isOpenLesson } from './rows.js';
 import { peopleOn, spokenLesson, spokenTime, tell } from './tell.js';
 
 const A_RUN = 100;
@@ -22,8 +21,8 @@ const dueDates = (db: Database, dateId?: string) =>
                i.course_id::text as "courseId"
         from session_dates d
         join course_items i on i.id = d.item_id
-        join courses c on c.id = i.course_id and c.deleted_at is null and c.published
-        where ${isComing()} and ${isNear()} and d.reminded_at is null and ${isShown()}
+        join courses c on c.id = i.course_id
+        where ${isComing()} and ${isNear()} and d.reminded_at is null and ${isOpenLesson}
           and ${openOrganisation(sql`d.organisation_id`)}
           ${dateId === undefined ? sql`` : sql`and d.id = ${dateId}`}
         order by d.starts_at, d.id limit ${A_RUN}`,

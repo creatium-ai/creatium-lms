@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CollectionEntries,
@@ -9,7 +10,7 @@ import {
   ItemLaunchResponse,
   MyOutline,
 } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { MAX_ENTRIES_EACH, schema } from '@open-lms/db';
 import {
   COLLECTION_FORM,
   collectionItem,
@@ -124,6 +125,43 @@ describe('a collection for the people of a course', () => {
     const res = await who.call('post', mine, { id: randomUUID(), answers });
     expect(codeOf(res)).toEqual([409, 'conflict']);
     expect((await read(who, mine)).items).toEqual([]);
+  });
+
+  it('keeps what was written for the authors alone, and says so to its writer', async () => {
+    const { itemId, join } = await collection({ seenBy: 'authors' });
+    const one = await join(await w.actor());
+    const two = await join(await w.actor());
+    await one.who.call('post', one.mine, written());
+    expect((await read(one.who, one.mine)).items[0]).not.toHaveProperty('onlyAuthors');
+    await w.db
+      .update(schema.courseItems)
+      .set({ collection: collectionItem().collection })
+      .where(eq(schema.courseItems.id, itemId));
+    await one.who.call('post', one.mine, { ...written('Said private'), seenBy: 'authors' });
+    await one.who.call('post', one.mine, written('Shared'));
+    const own = (await read(one.who, one.mine)).items;
+    expect(own.map(({ onlyAuthors }) => onlyAuthors)).toEqual([undefined, true, true]);
+    const theirs = (await read(two.who, two.mine)).items;
+    expect(theirs.map(({ answers }) => answers[0].value)).toEqual(['Shared']);
+  });
+
+  it('names the limit to who has as many entries as they can', async () => {
+    const { join } = await collection();
+    const { who, mine } = await join(await w.actor());
+    await who.call('post', mine, written());
+    const [{ attemptId, answers }] = await w.db
+      .select()
+      .from(schema.collectionEntries)
+      .where(eq(schema.collectionEntries.attemptId, mine.split('/')[3]));
+    await w.db.insert(schema.collectionEntries).values(
+      Array.from({ length: MAX_ENTRIES_EACH - 1 }, () => ({
+        ...{ id: randomUUID(), organisationId: w.org, attemptId, answers },
+        approvedAt: new Date(),
+      })),
+    );
+    const res = await who.call('post', mine, written('One more'));
+    expect(codeOf(res)).toEqual([409, 'conflict']);
+    expect(ErrorBody.parse(res.body).error.details).toMatchObject([{ path: 'entries' }]);
   });
 
   it('cannot be completed by the learner alone', async () => {

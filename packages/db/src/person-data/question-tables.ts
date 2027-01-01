@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { cleanAnswers } from './clean.js';
 import { ofAttempt } from './person-tables.js';
 import { type GivenTable } from './types.js';
 
@@ -20,6 +21,7 @@ export const QUESTION_TABLES: readonly GivenTable[] = [
     leaves: columns('organisation_id questions'),
     reads: { asked: sql`jsonb_path_query_array(questions, '$[*].text')` },
     whose: ofAttempt,
+    clean: cleanAnswers,
     large: LARGE,
   },
 ];

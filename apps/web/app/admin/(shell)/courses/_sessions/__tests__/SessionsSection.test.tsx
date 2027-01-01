@@ -272,6 +272,14 @@ describe('the people on a date', () => {
     expect(readPeople).toHaveBeenCalledTimes(2);
   });
 
+  it('says of whom a mark completes nothing any more', async () => {
+    const items = [person(7, { past: true }), person(8)];
+    vi.mocked(readPeople).mockResolvedValue({ items, nextCursor: null });
+    await show();
+    await open(/Room 9/);
+    expect(screen.getAllByText(P.past)).toHaveLength(1);
+  });
+
   it('are only read where they cannot be marked', async () => {
     const items = [
       person(7, { canMark: false, mark: 'present' }),

@@ -37,6 +37,8 @@ export interface Things {
   announcement: string;
   /** A suggestion that waits in the glossary of `course`. */
   term: string;
+  /** A term that is in the glossary of `course`. Only such a term can be deleted. */
+  acceptedTerm: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
@@ -141,6 +143,7 @@ type Found = Omit<
   | 'removedItem'
   | 'libraryPackage'
   | 'otherCourseGroup'
+  | 'acceptedTerm'
   | 'questionAttempt'
   | 'questionTry'
 >;
@@ -432,6 +435,13 @@ async function removedItem(db: Db, organisationId: string, courseId: string): Pr
   return id;
 }
 
+async function acceptedTerm(db: Db, organisationId: string, courseId: string) {
+  const id = randomUUID();
+  const words = { term: 'Yield', meaning: 'What a field gives.', state: 'accepted' as const };
+  await db.insert(schema.courseTerms).values({ id, organisationId, courseId, ...words });
+  return id;
+}
+
 async function otherCourseGroup(db: Db, organisationId: string, courseId: string) {
   const values = { organisationId, courseId, name: 'Other real class' };
   const [{ id }] = await db.insert(schema.courseGroups).values(values).returning();
@@ -463,6 +473,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    acceptedTerm: await acceptedTerm(db, organisationId, things.course),
     otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }

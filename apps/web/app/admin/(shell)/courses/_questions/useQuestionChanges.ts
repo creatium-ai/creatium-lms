@@ -14,17 +14,10 @@ import { wrongText, type Opened } from './useQuestionForm';
 
 const list = (): HTMLElement | null => document.getElementById(QUESTIONS_LIST_ID);
 
-/** What is open over the list, what was said last, and archiving one question at a time. */
-export function useQuestionChanges(view: QuestionsView) {
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [said, setSaid] = useState<SectionMessage | null>(null);
+/** Archives a question, or offers it again, one at a time. */
+function useArchiving(setSaid: (said: SectionMessage | null) => void, rowMayLeave: () => void) {
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
-  const rowMayLeave = useFocusKept({ shown: view, asking: opened !== null, list });
-  const open = (next: Opened): void => {
-    setSaid(null);
-    setOpened(next);
-  };
   const setArchived = async ({ id }: Question, archived: boolean): Promise<void> => {
     if (sending.current) {
       return;
@@ -43,6 +36,19 @@ export function useQuestionChanges(view: QuestionsView) {
       setSaid({ ok: false, text: wrongText(outcome) });
     }
   };
+  return { saving, setArchived };
+}
+
+/** What is open over the list, what was said last, and archiving one question at a time. */
+export function useQuestionChanges(view: QuestionsView) {
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [said, setSaid] = useState<SectionMessage | null>(null);
+  const rowMayLeave = useFocusKept({ shown: view, asking: opened !== null, list });
+  const open = (next: Opened): void => {
+    setSaid(null);
+    setOpened(next);
+  };
+  const { saving, setArchived } = useArchiving(setSaid, rowMayLeave);
   const ask: AskQuestion = (kind, question) => {
     if (kind === 'edit' || kind === 'copy') {
       open({ kind, question });

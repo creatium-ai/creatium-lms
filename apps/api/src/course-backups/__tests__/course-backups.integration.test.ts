@@ -221,7 +221,7 @@ describe('one file', () => {
     const made = ImportedCourse.parse(res.body).course;
     expect(made).toMatchObject({ title: 'Brände löschen', published: false });
     expect(made.id).not.toBe(course);
-    expect(made.moduleCounts).toEqual({ modules: 3, items: 7 });
+    expect(made.moduleCounts).toEqual({ modules: 3, items: 8 });
     expect(ImportedCourse.parse((await author.call('post', path)).body).course.id).toBe(made.id);
     const there = await w.db.select().from(courses).where(isNull(courses.deletedAt));
     expect(there.map(({ title }) => title).sort()).toEqual(['Brände löschen', 'Changed since']);
