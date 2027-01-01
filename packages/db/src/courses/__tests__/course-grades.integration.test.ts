@@ -8,6 +8,7 @@ import {
   type InModules,
 } from '../../__tests__/course-item-seeds.js';
 import { SCORM_ITEM, VIDEO_ITEM } from '../../__tests__/module-seeds.js';
+import { expiresIn, giveCertificates, renew } from '../../__tests__/renewal-seeds.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import {
   openTestDb,
@@ -15,7 +16,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { auditEvents, courseItems, courses, scormAttempts } from '../../schema.js';
+import { auditEvents, courseItems, courses, enrolments, scormAttempts } from '../../schema.js';
 import { readCourseGrading, saveCourseGrading, type GradePolicy } from '../course-grades.js';
 
 const OFF: GradePolicy = { enabled: false };
@@ -130,6 +131,20 @@ describe('the grade settings of a course', () => {
 
   it('do not count the scores of a lesson that was taken out', async () => {
     await score(who.items[0]);
+    await hideItem(t.db, who.items[0]);
+    expect((await read())?.hasScores).toBe(false);
+  });
+
+  it('count a score from before a renewal, for as long as its lesson counts', async () => {
+    await score(who.items[0]);
+    await giveCertificates(t.db, who);
+    await t.db.update(enrolments).set({ completedAt: new Date() }).where(eq(enrolments.id, who.id));
+    await expiresIn(t.db, who, 5);
+    expect(await renew(t.db, who)).toMatchObject({ status: 'started' });
+    expect((await read())?.hasScores).toBe(true);
+    await setHidden(t.db, who.items[0]);
+    expect((await read())?.hasScores).toBe(false);
+    await setHidden(t.db, who.items[0], false);
     await hideItem(t.db, who.items[0]);
     expect((await read())?.hasScores).toBe(false);
   });
