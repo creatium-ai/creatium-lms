@@ -10,10 +10,14 @@ export interface PartyKey {
 const WITHIN: readonly (readonly [detail: string, type: string])[] = [
   ['courseId', 'course'],
   ['groupId', 'group'],
+  ['badgeId', 'badge'],
   ['copiedFrom', 'course'],
 ];
 
-/** The course or group a person was put in or taken out of, or the course another is a copy of. */
+/**
+ * The course or group a person was put in or taken out of, the badge they were given, or the course
+ * another is a copy of.
+ */
 export function withinOf(details: StoredDetails): PartyKey | undefined {
   for (const [detail, type] of WITHIN) {
     const id = details[detail];

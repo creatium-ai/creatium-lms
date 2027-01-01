@@ -114,6 +114,7 @@ const platformKeys: Lookup = async (tx, _organisationId, ids) => {
 };
 
 type NamedTable =
+  | typeof schema.badges
   | typeof schema.notificationGroups
   | typeof groups
   | typeof orgUnits
@@ -168,6 +169,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['notification_group', namesOf(schema.notificationGroups)],
   ['notification', titlesOf(schema.notifications)],
   ['company_policy', titlesOf(schema.companyPolicies)],
+  ['badge', namesOf(schema.badges)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],

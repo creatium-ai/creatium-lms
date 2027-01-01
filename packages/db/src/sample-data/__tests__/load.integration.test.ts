@@ -266,6 +266,9 @@ describe('loading', () => {
       // None: the sample sends nobody an email.
       course_email_settings: 0,
       due_reminder_settings: 0,
+      badges: 0,
+      badge_goals: 0,
+      badge_awards: 0,
       company_policies: 0,
       company_policy_versions: 0,
       company_policy_acceptances: 0,
