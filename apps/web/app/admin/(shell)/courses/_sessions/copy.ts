@@ -35,6 +35,8 @@ export const FIELD = {
   link: 'Online link',
   linkExample: 'https://',
   linkHint: 'Only people with a place see it.',
+  room: 'Online, in our meeting room',
+  roomHint: 'People with a place join from their lesson. It is not recorded.',
   places: 'Places',
   placesExample: 'No limit',
   leader: 'Led by',
@@ -58,6 +60,7 @@ export const PEOPLE_COPY = {
   unread: 'The people could not be loaded.',
   more: 'Show more',
   all: 'Mark everyone else present',
+  joined: 'Joined online',
   attendance: (name: string): string => `Attendance of ${name}`,
   changed: 'This changed meanwhile, so nothing was saved. This is how it is now.',
 } as const;
@@ -104,8 +107,8 @@ export function keptText(count: number | null): string {
     : `${count} people are signed up for a date to come. They keep their place, and are not told.`;
 }
 
-export const whereText = ({ place, link }: SessionDate): string =>
-  [place, link === null ? null : 'Online'].filter(Boolean).join(', ');
+export const whereText = ({ place, link, meetingRoom }: SessionDate): string =>
+  [place, link !== null || meetingRoom ? 'Online' : null].filter(Boolean).join(', ');
 
 /** By name, or by address for someone without one. */
 export const personName = ({ name, email }: SessionPerson['learner']): string =>

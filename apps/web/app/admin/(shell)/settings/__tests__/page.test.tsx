@@ -80,6 +80,7 @@ describe('the Settings address', () => {
       [
         ['Connectors', '/admin/settings/connectors'],
         ['Claude and ChatGPT', '/admin/settings/mcp'],
+        ['Online meetings', '/admin/settings/meetings'],
         ['Outside tools', '/admin/settings/outside-tools'],
       ],
     ],

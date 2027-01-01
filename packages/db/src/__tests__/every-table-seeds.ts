@@ -329,6 +329,13 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.creatiumKeys)
     .values({ organisationId: org, sealedKey: 'sealed', sealedWith: 'k1', lastFour: '0001' });
+  await db.insert(schema.meetingServers).values({
+    organisationId: org,
+    provider: 'bigbluebutton',
+    address: 'https://meet.example.test/bigbluebutton',
+    sealedKey: 'sealed',
+    sealedWith: 'k1',
+  });
   await db
     .insert(schema.creatiumCourses)
     .values({ organisationId: org, title: 'Asked for', requestDigest: 'd1' });

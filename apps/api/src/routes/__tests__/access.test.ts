@@ -171,6 +171,12 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/grades', 'signed-in'],
   ['get', '/me/courses/:courseId/certificate', 'signed-in'],
   ['post', '/me/courses/:courseId/certificate/renewal', 'signed-in'],
+  ['post', '/me/attempts/:attemptId/sessions/:dateId/join', 'signed-in'],
+  [
+    'post',
+    '/courses/:courseId/session-dates/:dateId/join',
+    anyOf('courses.manage', changesOverUnits('progress.read')),
+  ],
   ['get', '/admin/mail', 'platform.manage'],
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],

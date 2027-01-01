@@ -2,6 +2,7 @@ import 'server-only';
 import {
   AttendanceMarked,
   CourseSessions,
+  RoomAddress,
   SavedSessionDate,
   SessionPeople,
   type AddSessionDateBody,
@@ -49,6 +50,10 @@ export function fetchSessionPeople(
   const query = new URLSearchParams({ limit: PEOPLE, ...(cursor && { cursor }) });
   return callAdminApi({ path: `${dateOf(date)}/people?${query.toString()}`, shape: SessionPeople });
 }
+
+/** The way into the meeting room, as the one who leads it. */
+export const joinSessionRoom = (date: SessionDateParams): Promise<ApiResult<RoomAddress>> =>
+  callAdminApi({ method: 'POST', path: `${dateOf(date)}/join`, shape: RoomAddress });
 
 export const markAttendance = (
   date: SessionDateParams,

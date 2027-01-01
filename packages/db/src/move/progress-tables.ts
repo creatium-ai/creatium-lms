@@ -17,15 +17,15 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.sessionDates,
     moves: columns(
-      `id organisation_id item_id starts_at ends_at time_zone place link places leader revision
-       canceled_at reminded_at created_at`,
+      `id organisation_id item_id starts_at ends_at time_zone place link in_meeting_room places
+       leader revision canceled_at reminded_at created_at`,
     ),
   },
   {
     table: schema.sessionSignUps,
     moves: columns(
-      `id organisation_id date_id attempt_id state signed_up_at mark marked_at marked_by
-       lesson_done_at course_done_at`,
+      `id organisation_id date_id attempt_id state signed_up_at joined_at mark marked_at
+       marked_by lesson_done_at course_done_at`,
     ),
   },
   {

@@ -3,8 +3,9 @@
 import type { SessionDate } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Dialog, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
+import { RoomDoor } from '../../../../_ui/RoomDoor';
 import { SessionTime } from '../../../../_ui/SessionTime';
-import { cancelDate } from './actions';
+import { cancelDate, joinRoom } from './actions';
 import { countText, SESSIONS_COPY as C } from './copy';
 import { PeopleList } from './PeopleList';
 import * as S from './styles';
@@ -17,6 +18,8 @@ interface PeopleDialogProps {
   date: SessionDate;
   /** The date is still to come and the reader may plan it. */
   canPlan: boolean;
+  /** The date is in the meeting room, and the reader may lead it. */
+  canJoin: boolean;
   onChange: () => void;
   onClose: () => void;
 }
@@ -62,7 +65,8 @@ type FrameProps = PeopleDialogProps & { busy: boolean; children: ReactNode };
 
 /** One date: what is known of its people, and changing or canceling it. */
 function Frame({ busy, children, ...props }: FrameProps): JSX.Element {
-  const { lesson, date, canPlan, onChange, onClose } = props;
+  const { courseId, lesson, date, canPlan, canJoin, onChange, onClose } = props;
+  const join = () => joinRoom({ courseId, dateId: date.id });
   return (
     <Dialog
       open
@@ -87,7 +91,14 @@ function Frame({ busy, children, ...props }: FrameProps): JSX.Element {
         )
       }
     >
-      <S.Stack>{children}</S.Stack>
+      <S.Stack>
+        {canJoin ? (
+          <S.Door>
+            <RoomDoor date={date} ask={join} />
+          </S.Door>
+        ) : null}
+        {children}
+      </S.Stack>
     </Dialog>
   );
 }

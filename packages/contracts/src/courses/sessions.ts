@@ -9,7 +9,19 @@ import { pageOf } from './paging.js';
 export const MAX_SESSION_DATES = 100;
 export const MAX_SESSION_PLACES = 10_000;
 export const MAX_SESSION_DAYS = 14;
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+/** People may go into the meeting room this long before the start, and until the end. */
+export const ROOM_OPENS_MINUTES = 15;
+
+/** Whether people may go into the room of a date now. The API decides; a page only shows it. */
+export const roomIsOpen = (
+  { startsAt, endsAt, canceled }: { startsAt: string; endsAt: string; canceled: boolean },
+  now: number,
+): boolean =>
+  !canceled &&
+  Date.parse(startsAt) - ROOM_OPENS_MINUTES * MINUTE <= now &&
+  now < Date.parse(endsAt);
 
 const Timestamp = z.iso.datetime();
 const Line = z.string().trim().min(1).max(200).refine(oneLine, NO_CONTROL).nullable();
@@ -21,6 +33,8 @@ const dateFields = {
   timeZone: TimeZone,
   place: Line,
   link: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address').nullable(),
+  /** Online, in the company's own meeting room. Not sent: as it was, and no for a new date. */
+  meetingRoom: z.boolean().optional(),
   /** Null: as many as want to. */
   places: z.int().min(1).max(MAX_SESSION_PLACES).nullable(),
   leader: Line,
@@ -31,6 +45,7 @@ interface Checked {
   endsAt: string;
   place: string | null;
   link: string | null;
+  meetingRoom?: boolean;
 }
 
 const lasts = ({ startsAt, endsAt }: Checked) => Date.parse(endsAt) - Date.parse(startsAt);
@@ -43,9 +58,14 @@ const checks = [
     `A date lasts at most ${MAX_SESSION_DAYS} days`,
   ],
   [
-    ({ place, link }: Checked) => place !== null || link !== null,
+    ({ place, link, meetingRoom }: Checked) => place !== null || link !== null || !!meetingRoom,
     'place',
     'Give a place or a link',
+  ],
+  [
+    ({ link, meetingRoom }: Checked) => link === null || !meetingRoom,
+    'link',
+    'A date in the meeting room has no link of its own',
   ],
 ] as const;
 
@@ -80,6 +100,8 @@ const shownFields = {
 export const SessionDate = z.object({
   ...shownFields,
   link: z.string().nullable(),
+  /** In the company's meeting room. Said only where it is so. */
+  meetingRoom: z.boolean().optional(),
   places: z.int().nullable(),
   revision: z.int(),
   /** Of everyone, also those the reader may not see by name. */
@@ -107,6 +129,8 @@ export const CourseSessions = z.object({
   canSeePeople: z.boolean(),
   /** The caller may mark who was there. */
   canMark: z.boolean(),
+  /** The company has a meeting server, so a new date can be in its room. */
+  hasMeetingRoom: z.boolean().optional(),
 });
 export type CourseSessions = z.infer<typeof CourseSessions>;
 
@@ -134,6 +158,8 @@ export const SessionPerson = z.object({
   }),
   state: SignUpState,
   mark: Attendance.nullable(),
+  /** They went into the meeting room. Only a hint for whoever marks: it marks nobody. */
+  joined: z.boolean().optional(),
   /** The caller may mark them now. Nobody marks themselves. */
   canMark: z.boolean(),
 });
@@ -164,6 +190,8 @@ export const MySessionDate = z.object({
   online: z.boolean(),
   /** Only for someone with a place. */
   link: z.string().nullable(),
+  /** Only for someone with a place: the date is in the meeting room. */
+  meetingRoom: z.boolean().optional(),
   /** Null without a limit. */
   placesLeft: z.int().nullable(),
   mine: z.object({ state: SignUpState, mark: Attendance.nullable() }).nullable(),
@@ -180,6 +208,10 @@ export type MySessions = z.infer<typeof MySessions>;
 
 /** One date of the caller's own attempt. */
 export const MySessionDateParams = AttemptParams.extend({ dateId: z.guid() });
+
+/** Opens the meeting room for the caller, and for nobody else. It is never kept or sent on. */
+export const RoomAddress = z.object({ url: z.url({ protocol: /^https$/ }) });
+export type RoomAddress = z.infer<typeof RoomAddress>;
 
 /**
  * The date the learner chooses, in place of the one they had; null gives theirs up. `waitlist`: a

@@ -7,7 +7,8 @@ import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { launchItem, readOutline } from '../../_client/learner-api';
-import { chooseSession, readSessions } from '../../_client/sessions';
+import { ROOM_COPY } from '../../../_ui/RoomDoor';
+import { chooseSession, joinRoom, readSessions } from '../../_client/sessions';
 import { ItemView } from '../../_course/ItemView';
 import { SESSION_COPY as C, TROUBLE } from '../copy';
 
@@ -20,7 +21,11 @@ vi.mock('../../_client/learner-api', async () => ({
   readOutline: vi.fn(),
   launchItem: vi.fn(),
 }));
-vi.mock('../../_client/sessions', () => ({ readSessions: vi.fn(), chooseSession: vi.fn() }));
+vi.mock('../../_client/sessions', () => ({
+  readSessions: vi.fn(),
+  chooseSession: vi.fn(),
+  joinRoom: vi.fn(),
+}));
 
 const LINK = 'https://meet.example.test/plan';
 const date = (last: number, over: Partial<MySessionDate> = {}): MySessionDate => ({
@@ -101,6 +106,27 @@ describe('a classroom session for a learner', () => {
       `/learner-api/me/attempts/${ATTEMPT_ID}/sessions/${date(4).id}/calendar`,
     );
     expect((await line('Room 5')).getByRole('button', { name: C.change })).toBeTruthy();
+  });
+
+  it('goes into the meeting room of a date that is on, and of no other', async () => {
+    const replace = vi.fn();
+    vi.stubGlobal('open', () => ({ location: { replace } }));
+    vi.mocked(joinRoom).mockResolvedValue({ url: LINK });
+    const now = Date.now();
+    const on = date(4, {
+      ...going,
+      startsAt: new Date(now - 60_000).toISOString(),
+      endsAt: new Date(now + 3_600_000).toISOString(),
+      online: true,
+      meetingRoom: true,
+    });
+    const later = date(5, { ...going, online: true, meetingRoom: true });
+    vi.mocked(readSessions).mockResolvedValue(ok(on, later, date(6, { online: true })));
+    await show();
+    expect(screen.getByText(ROOM_COPY.early)).toBeTruthy();
+    await press(screen.getByRole('button', { name: ROOM_COPY.join }));
+    expect(joinRoom).toHaveBeenCalledExactlyOnceWith(ATTEMPT_ID, on.id);
+    expect(replace).toHaveBeenCalledWith(LINK);
   });
 
   it('offers the waitlist of a full date', async () => {

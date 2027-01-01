@@ -171,6 +171,8 @@ export const AUDIT_ACTIONS = [
   'creatium.key_saved',
   'creatium.key_removed',
   'creatium.course_asked',
+  'meeting_server.saved',
+  'meeting_server.removed',
   'background_job.retry_requested',
   'mail_settings.saved',
   'mail_settings.removed',

@@ -15,6 +15,8 @@ export interface SessionDateValues {
   timeZone: string;
   place: string | null;
   link: string | null;
+  /** Online, in the company's meeting room. Not said: as it was, and no for a new date. */
+  inMeetingRoom?: boolean;
   places: number | null;
   leader: string | null;
 }
@@ -25,19 +27,20 @@ export const VALUES = [
   'timeZone',
   'place',
   'link',
+  'inMeetingRoom',
   'places',
   'leader',
 ] as const satisfies readonly (keyof SessionDateValues)[];
 
-const plain = (value: Date | string | number | null) =>
+const plain = (value: Date | string | number | boolean | null | undefined) =>
   value instanceof Date ? value.getTime() : value;
 
-/** Which of the given values differ. */
+/** Which of the given values differ. What `other` does not say is as it is in `one`. */
 export const differing = <K extends keyof SessionDateValues>(
   one: SessionDateValues,
   other: SessionDateValues,
   among: readonly K[],
-): K[] => among.filter((key) => plain(one[key]) !== plain(other[key]));
+): K[] => among.filter((key) => other[key] !== undefined && plain(one[key]) !== plain(other[key]));
 
 /** Still to come, by the clock of the database, and not canceled. */
 export const isComing = (date: SQL = sql`d`): SQL =>

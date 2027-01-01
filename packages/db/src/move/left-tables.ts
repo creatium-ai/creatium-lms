@@ -11,6 +11,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.coursePictureSettings, is: 'stays', why: 'needs the AI key, which stays too' },
   { table: schema.madePictures, is: 'stays', why: 'counts what was made in the last days' },
   { table: schema.creatiumKeys, is: 'stays', why: SEALED },
+  { table: schema.meetingServers, is: 'stays', why: SEALED },
   {
     table: schema.creatiumCourses,
     is: 'stays',

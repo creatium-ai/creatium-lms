@@ -383,6 +383,10 @@ describe('the routes', () => {
       'put /admin/creatium': 'platform.manage',
       'delete /admin/creatium': 'platform.manage',
       'post /admin/creatium/check': 'platform.manage',
+      'get /admin/meeting-server': 'platform.manage',
+      'put /admin/meeting-server': 'platform.manage',
+      'delete /admin/meeting-server': 'platform.manage',
+      'post /admin/meeting-server/check': 'platform.manage',
       'get /creatium/options': 'courses.manage',
       'get /creatium/courses': 'courses.manage',
       'get /creatium/cost': 'courses.manage',
@@ -575,6 +579,10 @@ describe('the routes', () => {
       'post /courses/:courseId/sessions/:itemId/dates': 'courses.manage',
       'put /courses/:courseId/session-dates/:dateId': 'courses.manage',
       'post /courses/:courseId/session-dates/:dateId/cancel': 'courses.manage',
+      'post /courses/:courseId/session-dates/:dateId/join': {
+        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit', changes: true }],
+      },
+      'post /me/attempts/:attemptId/sessions/:dateId/join': 'signed-in',
       'get /courses/:courseId/session-dates/:dateId/people': {
         permission: 'progress.read',
         over: 'unit',

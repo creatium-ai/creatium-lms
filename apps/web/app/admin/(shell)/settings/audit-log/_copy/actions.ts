@@ -30,7 +30,7 @@ export const ACTION_GROUPS = {
   directory: startingWith('scim_token.'),
   coach: startingWith('ai_coach.'),
   brand: startingWith('brand.'),
-  connectors: startingWith('connector.', 'connector_app.'),
+  connectors: startingWith('connector.', 'connector_app.', 'meeting_server.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.', 'skill.', 'own_field.', 'company_policy.'),
   notifications: startingWith('notification.', 'notification_group.'),

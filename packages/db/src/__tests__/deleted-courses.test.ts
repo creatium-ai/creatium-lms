@@ -106,6 +106,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'the condition comes with `ofLesson`, which finds a classroom session': [
     'courses/sessions/for-trainers.ts courseSessions',
     'courses/sessions/plan.ts holdLesson',
+    'courses/sessions/room.ts roomOf',
   ],
   'only published courses, and the database lets no deleted one be published': [
     'courses/sessions/remind.ts dueDates',

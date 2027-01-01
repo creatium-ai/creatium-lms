@@ -4,7 +4,8 @@ import { seal } from '../lti/sealing.js';
 import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { toDateInFile } from '../routes/session-shapes.js';
-import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
+import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
+import { headerOf } from './version.js';
 import {
   foldersOf,
   type NamedFile,

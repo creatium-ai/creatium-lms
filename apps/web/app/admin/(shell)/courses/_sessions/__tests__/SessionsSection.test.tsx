@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { addDate, cancelDate, changeDate, markPeople, readPeople } from '../actions';
+import { ROOM_COPY } from '../../../../../_ui/RoomDoor';
+import { addDate, cancelDate, changeDate, joinRoom, markPeople, readPeople } from '../actions';
 import { DATE_ERRORS, FIELD as F, PEOPLE_COPY as P, SESSIONS_COPY as C } from '../copy';
 import type { SessionsView } from '../load';
 import { SessionsSection } from '../SessionsSection';
@@ -14,6 +15,7 @@ vi.mock('../actions', () => ({
   addDate: vi.fn(),
   cancelDate: vi.fn(),
   changeDate: vi.fn(),
+  joinRoom: vi.fn(),
   markPeople: vi.fn(),
   readPeople: vi.fn(),
 }));
@@ -144,6 +146,69 @@ describe('the dates of a classroom session', () => {
     await show(null);
     await press(C.retry);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the meeting room', () => {
+  const now = Date.now();
+  const going: SessionDate = {
+    ...coming,
+    startsAt: new Date(now - 60_000).toISOString(),
+    endsAt: new Date(now + 3_600_000).toISOString(),
+    place: null,
+    meetingRoom: true,
+  };
+  const withRoom = (over: Partial<CourseSessions> = {}) => {
+    const lesson = view().lessons[0]!;
+    return view({ lessons: [{ ...lesson, coming: [], past: [going] }], ...over });
+  };
+  const ROW = /Online\. 2 of 8/;
+
+  it('can be chosen only where the company has a meeting server', async () => {
+    await show();
+    await press(C.add);
+    expect(screen.queryByRole('switch')).toBeNull();
+    cleanup();
+    await show(view({ hasMeetingRoom: true }));
+    await press(C.add);
+    await userEvent.click(screen.getByRole('switch', { name: F.room }));
+    expect(screen.queryByLabelText(F.link)).toBeNull();
+    type(F.starts, '2090-06-01T10:00');
+    const dialog = within(screen.getByRole('dialog', { name: C.addTitle }));
+    await userEvent.click(dialog.getByRole('button', { name: C.add }));
+    expect(addDate).toHaveBeenCalledWith(
+      { courseId: COURSE, itemId: ITEM },
+      expect.objectContaining({ meetingRoom: true, link: null, place: null }),
+    );
+  });
+
+  it('lets in who plans the dates, also without seeing the people', async () => {
+    const replace = vi.fn();
+    vi.stubGlobal('open', () => ({ location: { replace } }));
+    vi.mocked(joinRoom).mockResolvedValue({ url: 'https://meet.example.test/join' });
+    await show(withRoom({ canSeePeople: false, canMark: false }));
+    await open(ROW);
+    await press(ROOM_COPY.join);
+    expect(joinRoom).toHaveBeenCalledWith({ courseId: COURSE, dateId: going.id });
+    expect(replace).toHaveBeenCalledWith('https://meet.example.test/join');
+    vi.unstubAllGlobals();
+  });
+
+  it('is no place for someone who only reads how people are doing', async () => {
+    await show(withRoom({ canPlan: false, canMark: false }));
+    await open(ROW);
+    expect(screen.queryByRole('button', { name: ROOM_COPY.join })).toBeNull();
+  });
+
+  it('says who joined, and marks nobody for it', async () => {
+    const items = [person(7, { joined: true }), person(8)];
+    vi.mocked(readPeople).mockResolvedValue({ items, nextCursor: null });
+    await show(withRoom());
+    await open(ROW);
+    expect(screen.getAllByText(P.joined)).toHaveLength(1);
+    const choice = screen.getByRole('combobox', { name: P.attendance('Ada 7') });
+    expect(choice.textContent).toContain('Not marked');
+    expect(markPeople).not.toHaveBeenCalled();
   });
 });
 

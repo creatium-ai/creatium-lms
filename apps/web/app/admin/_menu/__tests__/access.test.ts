@@ -37,6 +37,7 @@ const ALL = [
   'creatium',
   'connectors',
   'mcp',
+  'meetings',
   'outside-tools',
 ];
 

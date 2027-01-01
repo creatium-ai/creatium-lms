@@ -43,6 +43,14 @@ function Mark({ person, marking, send }: Shared & { person: SessionPerson }): JS
   );
 }
 
+/** With a hint for whoever marks: someone who went into the meeting room may have been there. */
+const Name = ({ person }: { person: SessionPerson }): JSX.Element => (
+  <span>
+    {personName(person.learner)}
+    {person.joined ? <S.Hint>{P.joined}</S.Hint> : null}
+  </span>
+);
+
 const isUnmarked = ({ canMark, mark }: SessionPerson): boolean => canMark && mark === null;
 
 const Unread = ({ again }: { again: () => void }): JSX.Element => {
@@ -96,7 +104,7 @@ export function PeopleList({
       <S.People>
         {list.rows.map((person) => (
           <S.Person key={person.signUpId}>
-            <span>{personName(person.learner)}</span>
+            <Name person={person} />
             <Mark person={person} marking={marking} send={send} />
           </S.Person>
         ))}

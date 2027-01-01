@@ -1,6 +1,11 @@
 'use client';
 
-import type { CourseSessions, SessionDate, SessionLesson } from '@open-lms/contracts';
+import {
+  roomIsOpen,
+  type CourseSessions,
+  type SessionDate,
+  type SessionLesson,
+} from '@open-lms/contracts';
 import {
   Button,
   Lozenge,
@@ -34,10 +39,18 @@ const toRow = (date: SessionDate, onOpen: (() => void) | undefined): RowListItem
   onClick: onOpen,
 });
 
-type May = Pick<CourseSessions, 'canPlan' | 'canSeePeople'>;
+type May = Pick<CourseSessions, 'canPlan' | 'canSeePeople' | 'canMark' | 'hasMeetingRoom'>;
 
 const canChange = ({ canPlan }: May, { coming }: SessionLesson, date: SessionDate): boolean =>
   canPlan && !date.canceled && coming.some(({ id }) => id === date.id);
+
+/** Whoever plans the dates or marks the people leads the meeting. */
+const canJoin = ({ canPlan, canMark }: May, date: SessionDate): boolean =>
+  date.meetingRoom === true && !date.canceled && (canPlan || canMark);
+
+/** A date that goes on is listed with the past ones, where nobody would look for it. */
+const goesOn = (date: SessionDate): boolean =>
+  date.meetingRoom === true && roomIsOpen(date, Date.now());
 
 interface LessonProps {
   lesson: SessionLesson;
@@ -52,7 +65,7 @@ function Lesson({ lesson, may, ask }: LessonProps): JSX.Element {
     dates.map((date) =>
       toRow(
         date,
-        canSeePeople || canChange(may, lesson, date)
+        canSeePeople || canChange(may, lesson, date) || canJoin(may, date)
           ? () => ask({ kind: 'people', lesson, date })
           : undefined,
       ),
@@ -77,7 +90,7 @@ function Lesson({ lesson, may, ask }: LessonProps): JSX.Element {
         <S.Quiet>{C.none}</S.Quiet>
       )}
       {lesson.past.length > 0 ? (
-        <S.Past>
+        <S.Past open={lesson.past.some(goesOn)}>
           <summary>{C.past}</summary>
           <RowList aria-label={C.past} items={rows(lesson.past)} />
         </S.Past>
@@ -104,7 +117,8 @@ function Open({ courseId, asking, may, ask }: OpenProps): JSX.Element {
   };
   if (kind === 'fields' || date === null) {
     const about = { courseId, itemId: lesson.id, was: date };
-    return <DateDialog {...about} onSaved={closeAndRead} onClose={close} />;
+    const hasRoom = may.hasMeetingRoom === true;
+    return <DateDialog {...about} hasRoom={hasRoom} onSaved={closeAndRead} onClose={close} />;
   }
   const OneDate = may.canSeePeople ? PeopleDialog : NumbersDialog;
   return (
@@ -113,6 +127,7 @@ function Open({ courseId, asking, may, ask }: OpenProps): JSX.Element {
       lesson={lesson.title}
       date={date}
       canPlan={canChange(may, lesson, date)}
+      canJoin={canJoin(may, date)}
       onChange={() => ask({ kind: 'fields', lesson, date })}
       onClose={closeAndRead}
     />

@@ -98,6 +98,7 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [Online meetings](online-meetings.md) for classroom sessions
 - [Renewing a certificate](certificate-renewal.md)
 - [Assign courses from a spreadsheet](assign-from-a-spreadsheet.md)
 - [Update courses from another system](courses-from-another-system.md)

@@ -10,6 +10,7 @@ import {
   type SessionPeople,
 } from '@open-lms/contracts';
 import * as api from '../../../../_api/sessions';
+import type { RoomAnswer } from '../../../../_ui/meeting-room';
 import { failureOf, type Failure } from '../_actions/outcome';
 
 export type SessionOutcome = { kind: 'saved' } | Failure;
@@ -44,6 +45,20 @@ export async function changeDate(
 export async function cancelDate(which: SessionDateParams): Promise<SessionOutcome> {
   const params = SessionDateParams.safeParse(which);
   return params.success ? outcomeOf(await api.cancelSessionDate(params.data)) : UNREADABLE;
+}
+
+const SHUT: readonly string[] = ['conflict', 'not_found'];
+
+/** The address of the meeting room, for this person and this moment. */
+export async function joinRoom(which: SessionDateParams): Promise<RoomAnswer> {
+  const params = SessionDateParams.safeParse(which);
+  if (!params.success) {
+    return { trouble: 'failed' };
+  }
+  const answer = await api.joinSessionRoom(params.data);
+  return answer.ok
+    ? { url: answer.data.url }
+    : { trouble: SHUT.includes(answer.kind) ? 'closed' : 'failed' };
 }
 
 /** How many people are on dates to come, by classroom session. Null when it could not be read. */

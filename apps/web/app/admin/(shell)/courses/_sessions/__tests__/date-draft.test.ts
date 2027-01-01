@@ -83,6 +83,21 @@ describe('a date as an author types it', () => {
     expect(errorsOf({ place: '', link: 'https://meet.example.test/plan' })).toEqual({});
   });
 
+  it('needs no link in the meeting room, and leaves it only when that is said', () => {
+    const sent = (change: object) => {
+      const checked = checkDate({ ...DRAFT, place: '', ...change }, NOW);
+      return checked.ok ? checked.date : checked.errors;
+    };
+    // What was typed before the room was chosen is not sent.
+    expect(sent({ meetingRoom: true, link: 'http://' })).toMatchObject({
+      link: null,
+      meetingRoom: true,
+    });
+    expect(sent({ meetingRoom: false })).toEqual({ place: E.place });
+    expect(sent({ meetingRoom: false, place: 'Room 4' })).toMatchObject({ meetingRoom: false });
+    expect(JSON.stringify(sent({ place: 'Room 4' }))).not.toContain('meetingRoom');
+  });
+
   it('is the same again when nothing changed', () => {
     const date = {
       id: '6e6e6e6e-0000-4000-8000-000000000001',
