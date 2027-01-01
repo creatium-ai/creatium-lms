@@ -9,6 +9,11 @@ const MADE: readonly SQL[] = [
     select organisation_id, enrolment_id, 50 + nth, case when nth = 1 then now() end
     from attempts, generate_series(1, 2) nth
     where item_id is null and get_byte(uuid_send(enrolment_id), 0) < 40`,
+  // Rounds before a renewal: what was done then, and not yet or not at all in the round that runs.
+  sql`insert into attempts (organisation_id, enrolment_id, number, past_item_id, completed_at)
+    select organisation_id, enrolment_id, -number, item_id, now()
+    from attempts where get_byte(uuid_send(enrolment_id), 1) < 60`,
+  sql`delete from attempts where item_id is not null and get_byte(uuid_send(enrolment_id), 1) < 20`,
   // A lesson taken out of each course that has modules, with the attempts at it kept.
   sql`update course_items set removed_at = now(), module_id = null
     where id in (select distinct on (course_id) id from course_items order by course_id, id)`,
@@ -35,6 +40,12 @@ const MADE: readonly SQL[] = [
 const FOUND = {
   'a course begun again': sql`select count(*) from (select 1 from attempts where item_id is null
     group by enrolment_id having count(*) > 1) r`,
+  'a lesson done only before a renewal': sql`select count(*) from attempts p
+    where p.past_item_id is not null and not exists (select 1 from attempts a
+      where a.enrolment_id = p.enrolment_id and a.item_id = p.past_item_id)`,
+  'a lesson done before a renewal and begun again': sql`select count(*) from attempts p
+    join attempts a on a.enrolment_id = p.enrolment_id and a.item_id = p.past_item_id
+    where a.completed_at is null`,
   'attempts at a lesson taken out': sql`select count(*) from attempts a
     join course_items i on i.id = a.item_id and i.removed_at is not null`,
   'done on a path and taken away': sql`select count(*) from enrolments e

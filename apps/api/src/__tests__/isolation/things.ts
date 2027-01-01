@@ -25,6 +25,8 @@ type Row = Record<string, unknown> & { id: string };
 export interface Things {
   noticeGroup: string;
   notification: string;
+  /** On the page of `course`. */
+  announcement: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
@@ -121,6 +123,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
+    announcement: (await first(schema.courseAnnouncements)).id,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,

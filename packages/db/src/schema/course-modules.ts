@@ -147,6 +147,8 @@ export const courseItems = pgTable(
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
+    /** How much its score counts in the course grade next to the others. With 0 not at all. */
+    gradeWeight: integer('grade_weight').notNull().default(1),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -184,6 +186,7 @@ export const courseItems = pgTable(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
     ),
+    check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...namedByItem('course_items', t),

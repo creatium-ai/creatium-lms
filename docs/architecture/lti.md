@@ -247,6 +247,8 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   the enrolment with the first completion, as for SCORM outcomes; a score is stored as given and
   maximum. Progress only goes up: a later score cannot undo a completion, and a score for an
   already complete attempt updates the result only.
+- **After a [certificate renewal](../certificate-renewal.md)** began, a score from before the person
+  opened the course or lesson again is `stale`: it is of the earlier round.
 - **A lesson's score** moves the attempt at that lesson, and the course is added up from its lessons
   in the same transaction, as for a video or a package. The course's own attempt is locked first,
   then the lesson's; then the lesson is looked up again, so a score that waited for a save which

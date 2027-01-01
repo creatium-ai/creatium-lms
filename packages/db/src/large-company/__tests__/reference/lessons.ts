@@ -2,6 +2,7 @@ import { and, asc, countDistinct, eq, isNull, sql } from 'drizzle-orm';
 import { courseInScope, enrolledAmong } from '../../../courses/course-scope.js';
 import { type lessonReport } from '../../../courses/lesson-report.js';
 import { standsAs } from '../../../courses/learner-status.js';
+import { attemptItemId } from '../../../courses/played.js';
 import { countedInReports } from '../../../courses/progress-counts.js';
 import {
   attempts,
@@ -20,7 +21,7 @@ export async function lessonReportBefore(db: Database, request: Request) {
   const { scope, courseId, status, ...among } = request;
   const counts = db
     .select({
-      itemId: attempts.itemId,
+      itemId: attemptItemId.as('item_id'),
       started: countDistinct(enrolments.userId).as('started'),
       finished: countDistinct(
         sql`case when ${attempts.completedAt} is not null then ${enrolments.userId} end`,
@@ -38,7 +39,7 @@ export async function lessonReportBefore(db: Database, request: Request) {
         standsAs(status),
       ),
     )
-    .groupBy(attempts.itemId)
+    .groupBy(attemptItemId)
     .as('counts');
   const shown = and(eq(courseItems.courseId, courses.id), isNull(courseItems.removedAt));
   const rows = await db

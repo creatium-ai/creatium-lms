@@ -1,17 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pageLms } from '../../../../_lms/page-lms';
 import { newId } from '../../../../_ui/new-id';
 import { libraryRefusalTexts } from '../_package/refusals';
-import { runLibraryPackage, type LibraryPackageState } from './library-package-upload';
+import { runLibraryPackage, UNCONFIRMED, type LibraryPackageState } from './library-package-upload';
 import {
+  chooseAnother,
   CHOOSING,
-  clearSession,
   leaveCompany,
   previousChoice,
   stopWork,
-  uploadSession,
   scopeTo,
   type Attempt,
   type Choice,
@@ -72,6 +71,7 @@ function startAttempt(
     ...choice,
     controller: new AbortController(),
     sent: recovering,
+    recovering,
     stage: 'looking',
   };
   session.active = run;
@@ -88,9 +88,9 @@ function startAttempt(
   });
 }
 
-const choosing = (file: File, reasons: string[]): LibraryPackageState => ({
+const choosing = (file: File, reasons: string[], title?: string): LibraryPackageState => ({
   ...CHOOSING,
-  refused: { fileName: file.name, reasons },
+  refused: { fileName: file.name, reasons, title },
 });
 
 function finishComparison(
@@ -126,20 +126,17 @@ async function chooseFile(session: UploadSession, file: File, show: ShowState): 
     return;
   }
   if (old === null || old?.blocked) {
-    show(choosing(file, old?.blocked ?? [CANNOT_COMPARE]), company);
+    show(choosing(file, old?.blocked ?? [CANNOT_COMPARE], UNCONFIRMED), company);
     return;
   }
   startAttempt(session, { file, company, key: old?.key ?? newId() }, show, old !== undefined);
 }
 
 function controls(session: UploadSession, show: ShowState) {
-  const forget = () => {
-    clearSession(session);
-    leaveCompany(session, show);
-  };
   const retry = () => {
     const run = session.active;
-    if (run?.stage !== 'uncertain') {
+    // One that stands still is offered again too.
+    if (run?.stage !== 'uncertain' && run?.stage !== 'sending') {
       return;
     }
     if (pageLms() !== run.company) {
@@ -163,22 +160,27 @@ function controls(session: UploadSession, show: ShowState) {
     run.stage = 'uncertain';
     show({ stage: { kind: 'uncertain', fileName: run.file.name }, refused: null }, run.company);
   };
-  return { choose: (file: File) => void chooseFile(session, file, show), retry, cancel, forget };
+  const another = () => chooseAnother(session, show);
+  const choose = (file: File) => void chooseFile(session, file, show);
+  return { choose, another, retry, cancel };
 }
 
-/** Library-only upload lifecycle. Mount from Add to library once that API write is available. */
-export function useLibraryPackageUpload() {
+/**
+ * Library-only upload lifecycle, for one opening of the window. The session belongs to the page: a
+ * file whose answer was lost keeps its key when the window is opened again.
+ */
+export function useLibraryPackageUpload(session: UploadSession) {
   const [snapshot, setSnapshot] = useState<{ state: LibraryPackageState; company: string | null }>({
     state: CHOOSING,
     company: null,
   });
-  const { current: session } = useRef(uploadSession());
   const company = pageLms();
   useEffect(() => scopeTo(session, company), [session, company]);
-  useEffect(() => () => clearSession(session), [session]);
+  useEffect(() => () => stopWork(session), [session]);
   const state = snapshot.company === company ? snapshot.state : CHOOSING;
   return {
     ...state,
+    isSecondTry: session.active?.recovering === true,
     ...controls(session, (next, owner) => setSnapshot({ state: next, company: owner })),
   };
 }

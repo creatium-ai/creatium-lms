@@ -49,4 +49,4 @@ export const toOwnMark = (enrolment: Marked, own: Parameters<typeof isOnlyMarked
 /** The same where the attempt is not read along. For a read of `enrolments`. */
 export const onlyMarked = sql<boolean>`(${enrolments.completedReason} is not null and not exists (
   select 1 from ${attempts} own where own.enrolment_id = ${enrolments.id}
-    and own.item_id is null and own.completed_at is not null))`;
+    and own.item_id is null and own.past_item_id is null and own.completed_at is not null))`;

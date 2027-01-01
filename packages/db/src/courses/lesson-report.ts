@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
@@ -13,6 +13,7 @@ import { type UnitScope } from '../unit-scope.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
 import { standsAs, type LearnerStatus } from './learner-status.js';
 import { notDeleted } from './not-deleted.js';
+import { attemptItemId } from './played.js';
 import { countedInReports } from './progress-counts.js';
 
 interface LessonRequest extends Among {
@@ -44,29 +45,32 @@ const counted = (db: Database, { scope, courseId, status, ...among }: LessonRequ
       ),
     );
 
-// Someone is enrolled once in a course and has one attempt at each of its lessons, so attempts are
-// people here. Starting from the lessons spares a read of the attempts at every other course.
+// Someone is enrolled once in a course, so enrolments are people here. What was reached before a
+// renewal still counts, which can make several attempts of one enrolment.
+const REACHED = {
+  started: countDistinct(attempts.enrolmentId),
+  finished: countDistinct(
+    sql`case when ${attempts.completedAt} is not null then ${attempts.enrolmentId} end`,
+  ),
+};
+
+// Starting from the lessons spares a read of the attempts at every other course.
 async function countsOfItems(db: Database, request: LessonRequest, itemIds: string[]) {
+  const atThem = or(inArray(attempts.itemId, itemIds), inArray(attempts.pastItemId, itemIds));
   const rows = await db
-    .select({ itemId: attempts.itemId, started: count(), finished: count(attempts.completedAt) })
+    .select({ itemId: attemptItemId, ...REACHED })
     .from(attempts)
-    .where(
-      and(inArray(attempts.itemId, itemIds), inArray(attempts.enrolmentId, counted(db, request))),
-    )
-    .groupBy(attempts.itemId);
+    .where(and(atThem, inArray(attempts.enrolmentId, counted(db, request))))
+    .groupBy(attemptItemId);
   return new Map(rows.map(({ itemId, ...counts }) => [itemId, counts]));
 }
 
-// Only a course with its own content uses the attempt without an item, and it can be started again.
+// Only a course with its own content uses the attempt without an item.
 async function countsOfCourse(db: Database, request: LessonRequest): Promise<LessonCounts> {
-  const { enrolmentId, completedAt } = attempts;
   const [counts] = await db
-    .select({
-      started: countDistinct(enrolmentId),
-      finished: countDistinct(sql`case when ${completedAt} is not null then ${enrolmentId} end`),
-    })
+    .select(REACHED)
     .from(attempts)
-    .where(and(isNull(attempts.itemId), inArray(enrolmentId, counted(db, request))));
+    .where(and(isNull(attemptItemId), inArray(attempts.enrolmentId, counted(db, request))));
   return counts;
 }
 

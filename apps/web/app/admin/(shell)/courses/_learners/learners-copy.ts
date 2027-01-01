@@ -31,6 +31,8 @@ export const LEARNERS_COPY = {
   removeFromCourse: 'Remove from course',
   enrolAgain: 'Enroll again',
   removed: 'Removed',
+  /** Beside "Done": they take it again for a new certificate. */
+  renewing: 'Renewing',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
   keptByRule:
     'This course is assigned to a group or team they are in, to everyone, or to people who finish a course that they finished. To remove them, change who it is assigned to, or the group or team they are in. If it is assigned to nobody, a learning path from before gives it to them, and whoever runs your LMS can take that away.',
