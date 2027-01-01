@@ -2,6 +2,8 @@ import { ACTIVE_COURSE } from '../_courses/active-course';
 
 export const LEARNER_HOME = '/learner';
 export const INBOX_PATH = '/learner/notifications';
+export const MESSAGES_PATH = '/learner/messages';
+export const NEW_MESSAGE_PATH = `${MESSAGES_PATH}/new`;
 /** The old address of the courses to join, which leads to the Courses page. */
 export const CATALOG_PATH = '/learner/catalog';
 export const MY_COURSES_PATH = '/courses';
@@ -9,6 +11,10 @@ export const MY_COURSES_TITLE = 'My courses';
 export const SETTINGS_PATH = '/settings';
 export const SETTINGS_TITLE = 'Settings';
 export const MAIN_ID = 'learner-main';
+
+export const conversationPath = (id: string): string => `${MESSAGES_PATH}/${id}`;
+/** The first message to somebody. */
+export const writeToPath = (personId: string): string => `${NEW_MESSAGE_PATH}/${personId}`;
 
 export const coursePath = (courseId: string): string => `${MY_COURSES_PATH}/${courseId}`;
 

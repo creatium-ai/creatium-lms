@@ -19,6 +19,7 @@ import {
 } from './notification-groups.ts';
 import { courseNow } from './admin-courses.ts';
 import { keyOf } from './brand.ts';
+import { messagesOn } from './messages.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 interface Kept extends CreateNotificationBody {
@@ -203,7 +204,10 @@ function answerMine(req: IncomingMessage, token: string, person: string, rest: s
     return open(items, person, rest.length > 1 ? rest[0] : undefined);
   }
   return rest[0] === 'unopened'
-    ? ok({ count: items.filter((item) => !item.opened.has(person)).length })
+    ? ok({
+        count: items.filter((item) => !item.opened.has(person)).length,
+        ...(messagesOn(token) && { messages: true }),
+      })
     : ok({ items: items.map((item) => forLearner(item, person)), nextCursor: null });
 }
 

@@ -3,11 +3,19 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { useFreshAfterLeaving } from '../../../_ui/useFreshAfterLeaving';
-import { coursePath } from '../../_ui/routes';
+import { conversationPath, coursePath } from '../../_ui/routes';
 import { useUnread } from './Bell';
 import { markRead, readMore } from './client';
 
 export type InboxPage = z.infer<typeof LearnerNotifications>;
+/** Where a notification leads, and the words for it. Null for one that is only to read. */
+export function leadsTo({ conversationId, courseId }: LearnerNotification) {
+  if (conversationId) {
+    return { path: conversationPath(conversationId), label: 'Open message' };
+  }
+  return courseId ? { path: coursePath(courseId), label: 'Open course' } : null;
+}
+
 type Status = { error?: string; message?: string };
 
 function useRequest(first: InboxPage) {
@@ -114,8 +122,9 @@ export function useInbox(first: InboxPage) {
         unread.opened(!item);
         onRead?.();
       }
-      if (item?.courseId) {
-        router.push(coursePath(item.courseId));
+      const place = item && leadsTo(item);
+      if (place) {
+        router.push(place.path);
       }
       return item ? 'Marked as read.' : 'All notifications marked as read.';
     }, 'Could not mark as read. Try again.');
