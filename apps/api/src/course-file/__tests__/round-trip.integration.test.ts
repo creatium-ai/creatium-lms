@@ -91,7 +91,7 @@ describe('a course that is downloaded and brought in again', () => {
     await seedHandIn(w.db, { organisationId: w.org, enrolmentId: enrolment.id, itemId });
     const zip = await w.download(author, id);
     const file = jsonIn(await filesIn(zip));
-    expect(file.version).toBe(11);
+    expect(file.version).toBe(19);
     expect(file.modules[0].lessons[1].optional).toBe(true);
     expect(file.modules[0].lessons[0].content).toEqual({
       kind: 'assignment',
