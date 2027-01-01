@@ -13,9 +13,10 @@ interface RenewCertificateProps {
   courseId: string;
   expiresOn: string;
   isValid: boolean;
+  onRenewing: (busy: boolean) => void;
 }
 
-function useRenewal(courseId: string) {
+function useRenewal(courseId: string, onRenewing: RenewCertificateProps['onRenewing']) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const sent = useRef(false);
@@ -26,6 +27,7 @@ function useRenewal(courseId: string) {
       return;
     }
     sent.current = true;
+    onRenewing(true);
     setBusy(true);
     setProblem(null);
     const { pathname } = window.location;
@@ -41,6 +43,7 @@ function useRenewal(courseId: string) {
       return;
     }
     sent.current = false;
+    onRenewing(false);
     setBusy(false);
     setProblem(why);
   };
@@ -51,7 +54,7 @@ function useRenewal(courseId: string) {
 export function RenewCertificate(props: RenewCertificateProps): JSX.Element {
   const { courseId, expiresOn, isValid } = props;
   const [asking, setAsking] = useState(false);
-  const { busy, problem, renew, forget } = useRenewal(courseId);
+  const { busy, problem, renew, forget } = useRenewal(courseId, props.onRenewing);
   const open = (): void => {
     forget();
     setAsking(true);

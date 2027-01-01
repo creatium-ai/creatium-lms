@@ -39,22 +39,29 @@ const ask = ({ search, kind }: Question, cursor: string | null): Promise<FindRes
     ...(cursor === null ? {} : { cursor }),
   }).catch(() => ({ kind: 'unreachable' }));
 
-/** Owns the request in flight and the results the picker can show. */
+interface Request {
+  turn: number;
+  question: Question;
+  cursor: string | null;
+}
+
 function useLibraryAnswers() {
   const [found, setFound] = useState<Found>(NOTHING);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const asked = useRef({ turn: 0, question: ALL, cursor: null as string | null });
+  const asked = useRef<Request>({ turn: 0, question: ALL, cursor: null });
 
-  const load = useCallback(async (question: Question, cursor: string | null) => {
-    const turn = asked.current.turn + 1;
-    asked.current = { turn, question, cursor };
+  const begin = useCallback((question: Question, cursor: string | null) => {
+    asked.current = { turn: asked.current.turn + 1, question, cursor };
     setLoading(true);
     setFailure(null);
     if (cursor === null) {
       setFound(NOTHING);
     }
-    const result = await ask(question, cursor);
+    return asked.current;
+  }, []);
+
+  const receive = useCallback(({ turn, question, cursor }: Request, result: FindResult) => {
     if (asked.current.turn !== turn) {
       return;
     }
@@ -72,26 +79,51 @@ function useLibraryAnswers() {
     }
   }, []);
 
+  return { found, loading, failure, asked, begin, receive };
+}
+
+/** Invalidate old pages immediately, even when the next read waits for typing to stop. */
+function useLibraryRequests() {
+  const { begin, receive, asked, ...state } = useLibraryAnswers();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const load = useCallback(
+    (question: Question, cursor: string | null) => {
+      clearTimeout(timer.current);
+      const previous = asked.current.question;
+      const request = begin(question, cursor);
+      const read = () => void ask(question, cursor).then((result) => receive(request, result));
+      if (question.search && question.search !== previous.search) {
+        timer.current = setTimeout(read, 350);
+      } else {
+        read();
+      }
+    },
+    [asked, begin, receive],
+  );
   useEffect(() => {
-    void load(ALL, null);
+    load(ALL, null);
+    return () => clearTimeout(timer.current);
   }, [load]);
 
-  return { found, loading, failure, asked, load };
+  return { ...state, asked, load };
 }
 
 /** The library, a page at a time. Only the answer to the latest question is shown. */
 export function useLibraryItems(): LibraryItems {
-  const { found, loading, failure, asked, load } = useLibraryAnswers();
+  const { found, loading, failure, asked, load } = useLibraryRequests();
   const { question, cursor } = asked.current;
   return {
     ...found,
     ...question,
     loading,
     failure,
-    // From the ref, not from what was drawn: the search answers a moment after it was typed.
-    find: (search) => void load({ ...asked.current.question, search: search.trim() }, null),
-    filter: (kind) => void load({ ...asked.current.question, kind }, null),
-    more: () => void load(question, found.next),
-    retry: () => void load(question, cursor),
+    find: (search) => {
+      if (search.trim() !== asked.current.question.search) {
+        load({ ...asked.current.question, search: search.trim() }, null);
+      }
+    },
+    filter: (kind) => load({ ...asked.current.question, kind }, null),
+    more: () => load(question, found.next),
+    retry: () => load(question, cursor),
   };
 }

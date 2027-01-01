@@ -43,6 +43,7 @@ const type = (text: string) =>
 beforeEach(() => void actions.findItemsAction.mockReset());
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -189,6 +190,45 @@ describe('the library in the Add lesson popup', () => {
     await type('sales');
     await waitFor(async () => expect(await rows()).toHaveLength(1));
     expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'sales' });
+  });
+
+  it('rejects a late page during the search delay and preserves deliberate choices', async () => {
+    const oldPage = Promise.withResolvers<FindResult>();
+    answers(found([MANAGER], 'n1'));
+    actions.findItemsAction.mockReturnValueOnce(oldPage.promise);
+    answers(found([MANAGER]));
+    const onToggle = show({ chosen: [MANAGER] });
+    await press('Show more');
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'manager' } });
+    await act(async () => oldPage.resolve(found([SALES])));
+    const stale = screen.queryByRole('button', { name: /Sales guide/ });
+    if (stale) {
+      fireEvent.click(stale);
+    }
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(screen.queryByRole('list', { name: 'Library items' })).toBeNull();
+    expect(actions.findItemsAction).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(350));
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({ search: 'manager' });
+    expect(screen.getByRole('button', { name: /Manager guide/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('drops the previous cursor immediately and cancels the queued read on clear', async () => {
+    answers(found([SALES], 'n1'), found([MANAGER]));
+    show();
+    await list();
+    vi.useFakeTimers();
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'manager' } });
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({});
+    await act(async () => vi.advanceTimersByTimeAsync(350));
+    expect(actions.findItemsAction).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: /Manager guide/ })).toBeTruthy();
   });
 
   it('shows more, and moves focus to the list when there is no more', async () => {

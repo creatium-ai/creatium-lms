@@ -129,7 +129,7 @@ describe('a result whose sign-in ended', () => {
   it('can be sent again after an answer that got lost', async () => {
     await reportedWith([SIGNED_OUT, refused('offline', 0), SAVED]);
     await press(SAVE_AGAIN);
-    expect(screen.getByText(/did not save/)).toBeTruthy();
+    expect(screen.getByText(/We could not confirm your result was saved/)).toBeTruthy();
     await press(SAVE_AGAIN);
     expect(screen.getByText(COMPLETED)).toBeTruthy();
   });
