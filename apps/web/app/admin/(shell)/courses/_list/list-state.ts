@@ -20,6 +20,8 @@ export const assignCategoryPath = (category: string): string =>
   `${COURSES_PATH}/categories?${new URLSearchParams({ category })}`;
 /** One new course from the file of another. */
 export const FROM_FILE_PATH = `${ADD_PATH}/from-file`;
+/** One new course from the backup of one in Moodle. */
+export const FROM_MOODLE_PATH = `${ADD_PATH}/from-moodle`;
 /** The courses that open one thing of their own. They are no part of the list of courses. */
 export const OWN_PATH = `${COURSES_PATH}/library/own`;
 export const PROGRESS_PATH = '/admin/analytics';

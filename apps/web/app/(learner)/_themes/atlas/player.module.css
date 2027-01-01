@@ -24,6 +24,11 @@
     padding-inline: 4px;
   }
 
+  /* Above the title, so it never comes between that and the text under it. */
+  .column [data-news] {
+    order: -3;
+  }
+
   .column h1 {
     font-size: 1.625rem;
     line-height: 1.23;

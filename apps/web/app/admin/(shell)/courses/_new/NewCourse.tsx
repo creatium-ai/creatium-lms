@@ -3,10 +3,11 @@
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
 import { FROM_FILE } from '../_copy/course-file';
+import { FROM_MOODLE } from '../_copy/moodle';
 import { FROM_SPREADSHEET } from '../_copy/spreadsheet';
 import { mainStepOf } from '../_course/model';
 import { DetailFields } from '../_form/CourseFields';
-import { FROM_FILE_PATH, SPREADSHEET_PATH } from '../_list/list-state';
+import { FROM_FILE_PATH, FROM_MOODLE_PATH, SPREADSHEET_PATH } from '../_list/list-state';
 import { isUntouched } from '../_modules/draft';
 import { ContentHead } from './ContentHead';
 import { ContentStep } from './ContentStep';
@@ -54,6 +55,7 @@ function DetailsForm({ at, course, categories }: DetailsProps): JSX.Element {
         </div>
         <S.OtherWays>
           <ActionLink href={FROM_FILE_PATH}>{FROM_FILE}</ActionLink>
+          <ActionLink href={FROM_MOODLE_PATH}>{FROM_MOODLE}</ActionLink>
           <ActionLink href={SPREADSHEET_PATH}>{FROM_SPREADSHEET}</ActionLink>
         </S.OtherWays>
       </S.DetailsHead>

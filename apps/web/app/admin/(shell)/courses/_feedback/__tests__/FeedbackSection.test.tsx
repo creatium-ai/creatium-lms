@@ -14,6 +14,8 @@ afterEach(cleanup);
 describe('feedback on a course page', () => {
   it('says what is asked and leads to the questions', () => {
     show({ kind: 'survey', survey: aSurvey() });
+    expect(screen.getByRole('region', { name: 'Feedback' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Feedback' })).toBeTruthy();
     expect(screen.getByText('3 questions, no names')).toBeTruthy();
     expect(link('Change feedback')).toBe('/admin/courses/c1/feedback');
     cleanup();
