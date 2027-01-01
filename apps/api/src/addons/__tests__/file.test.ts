@@ -1,3 +1,4 @@
+import { addonRunsAt } from '@open-lms/contracts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ADDON, anAddonFile } from '../../__tests__/addon-file.js';
@@ -49,6 +50,13 @@ describe('reading the file of an add-on', () => {
     const text = anAddonFile(changes);
     expect(await read(text)).toEqual({ kind: 'not_https', parts: [part] });
     expect((await read(text, true)).kind).toBe('file');
+  });
+
+  it('looks for a host on the list without its port, and says it with its port', async () => {
+    const given = await read(anAddonFile({ jwks_uri: 'https://addon.example.test:8443/keys' }));
+    expect(given).toMatchObject({ kind: 'file', hosts: ['addon.example.test'] });
+    const { file } = given as Extract<typeof given, { kind: 'file' }>;
+    expect(addonRunsAt(file)).toEqual(['addon.example.test', 'addon.example.test:8443']);
   });
 
   it('takes no webhook over http, also where tools may have it', async () => {

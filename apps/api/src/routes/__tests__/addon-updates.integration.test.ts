@@ -102,6 +102,32 @@ describe('another file of an add-on', () => {
     expect(found).toMatchObject({ changes: ['addresses'], opensAt: [next] });
   });
 
+  it('names the new host of its key and of its webhook, with a port', async () => {
+    const events = ['course.completed'];
+    const own = { webhook: { url: 'https://hooks.addon.example.test:8443/hook', events } };
+    const moved = JSON.stringify({
+      ...JSON.parse(fileOf({}, own)),
+      jwks_uri: 'https://keys.addon.example.test/keys',
+    });
+    const { update: found } = await read(moved);
+    expect(found).toMatchObject({
+      changes: ['key', 'webhook_address'],
+      keyAt: 'keys.addon.example.test',
+      toldAt: 'hooks.addon.example.test:8443',
+    });
+    expect(found).not.toHaveProperty('opensAt');
+  });
+
+  it('names no host when only the page of its key and its webhook is another', async () => {
+    const events = ['course.completed'];
+    const own = { webhook: { url: `${HOST}/other-hook`, events } };
+    const moved = JSON.stringify({ ...JSON.parse(fileOf({}, own)), jwks_uri: `${HOST}/other` });
+    const { update: found } = await read(moved);
+    expect(found.changes).toEqual(['key', 'webhook_address']);
+    expect(found).not.toHaveProperty('keyAt');
+    expect(found).not.toHaveProperty('toldAt');
+  });
+
   it('gives nothing that was not allowed, and keeps the secret of the same address', async () => {
     const [before] = await webhooksNow();
     const { seen } = (await read(MORE)).update;

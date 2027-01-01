@@ -4,6 +4,7 @@ import {
   addonAbout,
   addonAsks,
   addonTool,
+  shownHosts,
   storedAddress,
   type AddonAccess,
   type AddonChange,
@@ -12,7 +13,6 @@ import {
 import { type AddonNow, type LtiToolRow } from '@open-lms/db';
 import { inOrder } from '../webhooks/shown.js';
 import { type ReadFile } from './file.js';
-import { hostsIn } from './hosts.js';
 
 export type UsableFile = Extract<ReadFile, { kind: 'file' }>;
 
@@ -40,12 +40,26 @@ type Opens = Pick<LtiToolRow, 'loginUrl' | 'redirectUris' | 'targetLinkUri'> & {
   deepLinkUrl?: string | null;
 };
 const opensAt = ({ loginUrl, redirectUris, targetLinkUri, deepLinkUrl }: Opens): string[] =>
-  hostsIn([loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl]);
+  shownHosts([loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl]);
 
-/** Where it opens from now on and did not before. */
-function newHosts(read: UsableFile, { tool }: AddonNow): string[] {
-  const before = opensAt(tool);
-  return opensAt(addonTool(read.file)).filter((host) => !before.includes(host));
+const added = (before: readonly string[], now: readonly string[]): string[] =>
+  now.filter((host) => !before.includes(host));
+
+/** The hosts that get something from now on and did not before. */
+function newHosts(
+  read: UsableFile,
+  now: AddonNow,
+): Pick<AddonUpdate, 'opensAt' | 'keyAt' | 'toldAt'> {
+  const next = addonTool(read.file);
+  const { url, old } = webhooksOf(read, now);
+  const opens = added(opensAt(now.tool), opensAt(next));
+  const [keyAt] = added(shownHosts([now.tool.jwksUrl]), shownHosts([next.key.url]));
+  const [toldAt] = added(shownHosts(old.map((webhook) => webhook.url)), shownHosts([url]));
+  return {
+    ...(opens.length > 0 && { opensAt: opens }),
+    ...(keyAt && { keyAt }),
+    ...(old.length > 0 && toldAt && { toldAt }),
+  };
 }
 
 function changesOf(read: UsableFile, now: AddonNow): AddonChange[] {
@@ -82,13 +96,12 @@ export function addonUpdate(read: UsableFile, now: AddonNow): AddonUpdate | unde
   if (changes.length === 0 && isDeepStrictEqual(asks, now.addon.asked)) {
     return undefined;
   }
-  const opens = newHosts(read, now);
   return {
     name: now.tool.name,
     has: accessNow(read, now),
     wants: addedTo(now.addon.asked, asks),
     changes,
-    ...(opens.length > 0 && { opensAt: opens }),
+    ...newHosts(read, now),
     seen: now.seen,
   };
 }

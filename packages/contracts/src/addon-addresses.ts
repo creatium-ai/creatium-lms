@@ -1,17 +1,24 @@
 import { addonTool, TOOL_PART, type AddonFile } from './addons.js';
 
-const hostOf = (address: string): string => new URL(address).hostname;
+/** As a person reads it: with its port, when it is not the usual one. */
+const shownHost = (address: string): string => new URL(address).host;
+/** The hosts of these addresses for a person to read, each once. */
+export const shownHosts = (addresses: readonly (string | null | undefined)[]): string[] => [
+  ...new Set(addresses.flatMap((address) => (address ? shownHost(address) : []))),
+];
 
-/** The hosts it really runs at: where people are sent, and where its key is. Each once. */
-export function addonRunsAt(file: AddonFile): string[] {
+/** Where people are sent, and where its key is. */
+export function addonAddresses(file: AddonFile): string[] {
   const { loginUrl, redirectUris, targetLinkUri, deepLinkUrl, key } = addonTool(file);
-  const addresses = [loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl ?? [], key.url].flat();
-  return [...new Set(addresses.map(hostOf))];
+  return [loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl ?? [], key.url].flat();
 }
+
+/** The hosts it really runs at. */
+export const addonRunsAt = (file: AddonFile): string[] => shownHosts(addonAddresses(file));
 
 /** The host that its webhook messages go to. */
 export const addonToldAt = ({ open_lms_addon: { webhook } }: AddonFile): string | undefined =>
-  webhook && hostOf(webhook.url);
+  webhook && shownHost(webhook.url);
 
 /** The parts of the file with an address that is sent in the clear, by the names its maker knows. */
 export function partsWithoutHttps(file: AddonFile): string[] {

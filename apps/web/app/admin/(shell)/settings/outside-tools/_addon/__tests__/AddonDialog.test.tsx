@@ -194,6 +194,21 @@ it('says where it opens', async () => {
   expect(await screen.findByText(line)).toBeTruthy();
 });
 
+it('names the new host of the key and of the webhook', async () => {
+  const changes: AddonUpdate['changes'] = ['key', 'webhook_address'];
+  const now = { keyAt: 'keys.example.test', toldAt: 'hooks.example.test:8443' };
+  await choose({ ...ADDON, update: { ...CHANGES, changes, ...now } });
+  const key = 'It proves who it is with another key, at keys.example.test.';
+  expect(await screen.findByText(key)).toBeTruthy();
+  expect(screen.getByText(/another address, at hooks\.example\.test:8443\. The old/)).toBeTruthy();
+});
+
+it('shows a port, and still sees that the host is the one of its file', async () => {
+  await choose({ ...ADDON, runsAt: ['quiz.example.test:8443'] });
+  const line = 'Made by Example Learning. It runs at quiz.example.test:8443.';
+  expect(await screen.findByText(line)).toBeTruthy();
+});
+
 it('shows the new secret of an update once, and does not lose it to a press beside it', async () => {
   await choose(UPDATE);
   await screen.findByText('Update Our quiz?');

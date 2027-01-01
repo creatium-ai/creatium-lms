@@ -1,14 +1,13 @@
 import {
   addonAbout,
+  addonAddresses,
   AddonFile,
-  addonRunsAt,
-  addonToldAt,
   partsWithoutHttps,
   type AddonRead,
 } from '@open-lms/contracts';
 import { type z } from 'zod';
 import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
-import { isListed } from './hosts.js';
+import { hostsIn, isListed } from './hosts.js';
 import { addonIcon } from './icon.js';
 
 export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_https' | 'not_listed' }>;
@@ -49,8 +48,8 @@ function whyWrong(json: unknown, { issues }: z.ZodError): WrongFile {
 
 /** Every host the file names: where people are sent, and where we call or send to. */
 function hostsOf(file: AddonFile): string[] {
-  const toldAt = addonToldAt(file) ?? [];
-  return [...new Set([addonAbout(file).domain, ...addonRunsAt(file), toldAt].flat())];
+  const addresses = [...addonAddresses(file), file.open_lms_addon.webhook?.url];
+  return [...new Set([addonAbout(file).domain, ...hostsIn(addresses)])];
 }
 
 /** Reads its icon last: an add-on that is not allowed costs no work on pictures. */

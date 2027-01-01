@@ -19,7 +19,9 @@ export const askTitle = ({ name, update }: Addon): string =>
   update ? `Update ${update.name}?` : `Add ${name}?`;
 /** Who gets what is allowed: the hosts of its addresses, and not only what the file calls it. */
 export function madeBy({ maker, domain, runsAt }: Addon): string {
-  const isThere = runsAt.some((host) => host === domain || host.endsWith(`.${domain}`));
+  const isThere = runsAt
+    .map((host) => host.replace(/:\d+$/, ''))
+    .some((host) => host === domain || host.endsWith(`.${domain}`));
   const other = isThere ? '' : ` Its file calls it ${domain}, but it has no address there.`;
   return `Made by ${maker}. It runs at ${runsAt.join(', ')}.${other}`;
 }
