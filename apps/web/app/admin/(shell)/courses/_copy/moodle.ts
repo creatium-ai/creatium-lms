@@ -11,6 +11,7 @@ export const MOODLE_COPY = {
   lead: 'Choose the backup of a Moodle course to make a new draft. Sections become modules. Pages, texts, links, videos and PDF, Word and PowerPoint files become lessons. Learners and their results are never read.',
   label: 'Moodle backup',
   hint: 'An .mbz file of up to 512 MB once unpacked. Make it in Moodle without enrolled users.',
+  drop: 'Drag a Moodle backup here',
   accept: '.mbz,.zip,application/vnd.moodle.backup',
   notZip: (fileName: string): string =>
     `${fileName} is not a Moodle backup. Choose the .mbz file that Moodle made of a course.`,

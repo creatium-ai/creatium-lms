@@ -25,6 +25,8 @@ interface Words {
   lead: string;
   label: string;
   hint: string;
+  /** What the drop area asks for. Left out, a zip. */
+  drop?: string;
   /** For a file of another kind. */
   notZip: (fileName: string) => string;
   checking: { title: string; body: string };

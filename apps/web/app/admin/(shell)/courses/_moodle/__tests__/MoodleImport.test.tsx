@@ -47,6 +47,12 @@ beforeEach(() => void vi.resetAllMocks());
 afterEach(cleanup);
 
 describe('making a course from Moodle', () => {
+  it('asks for a Moodle backup where a file is dropped', () => {
+    renderInTheme(<MoodleImport />);
+    expect(screen.getByText('Drag a Moodle backup here')).toBeTruthy();
+    expect(screen.queryByText('Drag a zip here')).toBeNull();
+  });
+
   it('sends the backup, and shows the way to the draft', async () => {
     made([]);
     await choose();

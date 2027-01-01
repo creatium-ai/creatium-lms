@@ -53,6 +53,8 @@ interface ChoosingProps {
   onWrong: () => void;
   label?: string;
   hint?: string;
+  /** What the drop area asks for, when it is not any zip. */
+  drop?: string;
   /** The names and types to choose from, when it is not any zip. */
   accept?: string;
   /** For a file of another kind. */
@@ -77,7 +79,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
       <FileDrop
         label={label}
         hint={hint}
-        dropText={C.drop}
+        dropText={props.drop ?? C.drop}
         buttonLabel={C.choose}
         accept={props.accept ?? ACCEPT}
         messages={{ type: (file) => notZip(file.name) }}
