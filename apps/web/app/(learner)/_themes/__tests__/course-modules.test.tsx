@@ -30,6 +30,7 @@ it.each(THEMES)('shows optional lessons outside the required count in $name', ({
     expect(document.body.textContent).toContain('3 required lessons');
   }
   if (id === 'paper') {
+    expect(module(MODULES[0]!).textContent).toContain('Module 1');
     expect(module(MODULES[0]!).textContent).toContain('1 required lesson');
     expect(module(MODULES[1]!).textContent).toContain('2 lessons');
   }
