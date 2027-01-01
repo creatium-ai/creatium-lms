@@ -12,6 +12,15 @@ export { listUnitRolesOf, type UnitRoleOfPerson, type UnitRolesOfPerson } from '
 export { giveUnitRoleAs, removeUnitRoleAs, type PersonRefused } from './unit-role-changes.js';
 export { deactivatePerson, reactivatePerson } from './status.js';
 export * from './types.js';
+export { inLoops } from './work-loops.js';
+export {
+  directManagerLinks,
+  directManagerOf,
+  isDirectManagerOf,
+  workOf,
+  type WorkRow,
+} from './work-read.js';
+export { type ImportedWork, type ManagerGiven } from './import-work.js';
 export * from './scim.js';
 export {
   findScimPerson,
@@ -33,4 +42,4 @@ export {
 export { type ImportRules } from './import-allowed.js';
 export { type ImportedChange } from './import-changes.js';
 export { type OwnValueChange } from './import-own-values.js';
-export { peopleAt, type PersonHere } from './import-here.js';
+export { peopleAt, type PersonHere, type WorkHere } from './import-here.js';

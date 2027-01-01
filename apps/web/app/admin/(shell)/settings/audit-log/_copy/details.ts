@@ -24,6 +24,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   externalId: 'directory id',
   invite: 'invitation',
   ownFields: 'your own fields',
+  directManager: 'direct manager',
+  startDate: 'start date',
 };
 const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',

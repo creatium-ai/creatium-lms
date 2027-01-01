@@ -137,6 +137,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  const head = await seedPerson(db, org);
+  await db
+    .insert(schema.workDetails)
+    .values({ organisationId: org, userId: lead, directManagerId: head, startDate: '2024-03-01' });
   await db.insert(schema.companyMoves).values({
     organisationId: org,
     startedBy: lead,

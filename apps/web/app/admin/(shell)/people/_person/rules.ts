@@ -24,8 +24,10 @@ export interface PersonEdit {
   displayName?: string;
   email?: string;
   ownFields?: GivenValue[];
+  directManagerId?: string | null;
+  startDate?: string | null;
   /** What the page showed of them. */
-  was?: { email?: string; ownFields?: GivenValue[] };
+  was?: Omit<PersonEdit, 'displayName' | 'was'>;
 }
 
 export type PersonAction =
@@ -61,6 +63,9 @@ export type Reason =
   | 'own_taken'
   | 'own_choice_gone'
   | 'own_field_gone'
+  | 'manager_self'
+  | 'manager_loop'
+  | 'manager_gone'
   | 'deactivated'
   | 'conflict';
 

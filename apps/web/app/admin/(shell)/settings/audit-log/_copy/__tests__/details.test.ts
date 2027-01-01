@@ -47,7 +47,17 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.updated': [
     'person',
     {
-      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      changed: [
+        'displayName',
+        'email',
+        'userName',
+        'name',
+        'externalId',
+        'invite',
+        'ownFields',
+        'directManager',
+        'startDate',
+      ],
       ownFields: [ID],
     },
   ],

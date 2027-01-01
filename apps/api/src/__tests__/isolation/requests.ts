@@ -128,6 +128,10 @@ const requests: Record<string, With | With[]> = {
       (a) => `/people/${a.person}`,
       (a) => ({ ownFields: [{ id: a.ownField, value: a.ownOption }] }),
     ),
+    at(
+      (a) => `/people/${a.person}`,
+      (a) => ({ directManagerId: a.person }),
+    ),
   ],
   'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
   'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),

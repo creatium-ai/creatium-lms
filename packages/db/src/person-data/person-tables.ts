@@ -67,6 +67,21 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.workDetails,
+    time: schema.workDetails.updatedAt,
+    file: 'person',
+    as: 'work',
+    why: 'who they report to and since when they work here',
+    gives: columns('start_date updated_at'),
+    leaves: [...PLACE, 'direct_manager_id'],
+    reads: {
+      // By name only: the address of a colleague is not about the person.
+      direct_manager: sql`(select coalesce(m.display_name, 'Somebody without a name') from users m
+        where m.id = direct_manager_id)`,
+    },
+    whose: own,
+  },
+  {
     table: schema.roleAssignments,
     time: schema.roleAssignments.createdAt,
     file: 'person',

@@ -290,6 +290,8 @@ describe('loading', () => {
       own_fields: 0,
       own_field_options: 0,
       person_field_values: 0,
+      // None: the sample says nobody reports to anybody, and nobody's first day.
+      work_details: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
       company_arrivals: 0,

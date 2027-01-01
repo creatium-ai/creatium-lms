@@ -44,6 +44,10 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   own_choice_gone: 'This choice was deleted meanwhile. Choose another one.',
   own_field_gone:
     'One of these fields was deleted meanwhile, so nothing was saved. Save again to keep the rest.',
+  manager_self: 'Nobody can be their own direct manager.',
+  manager_loop:
+    'They already report to this person, directly or through others. Choose someone else.',
+  manager_gone: 'This person was deactivated or removed meanwhile. Choose someone else.',
   deactivated: DEACTIVATED,
   conflict: 'This change does not fit the person as they are now. Check them and try again.',
 };

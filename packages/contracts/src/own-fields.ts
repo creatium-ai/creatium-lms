@@ -191,6 +191,8 @@ const RESERVED: Readonly<Record<OwnFieldAbout, ReadonlySet<string>>> = {
     ...['name', 'full name', 'display name'],
     ...['email', 'e mail', 'email address', 'e mail address'],
     ...['status', 'role', 'roles', 'manager', 'managers'],
+    ...['direct manager', 'direct manager email', 'manager email'],
+    ...['start date', 'employment start date'],
     ...['team', 'teams', 'division', 'divisions', 'group', 'groups'],
     ...['job title', 'job titles', 'job role', 'job roles'],
     ...LEFT_OUT_COLUMNS,
