@@ -39,11 +39,9 @@ const closed = () =>
 const notHere = () =>
   new ApiError('provider_unavailable', 'The meeting room cannot be opened right now');
 
-const NOT_OPEN = {
-  ...REFUSED,
-  closed,
-  not_found: () => new ApiError('not_found', 'You have no place in such a meeting room'),
-};
+const noPlace = () => new ApiError('not_found', 'You have no place in such a meeting room');
+
+const NOT_OPEN = { ...REFUSED, closed, not_found: noPlace, not_session: noPlace };
 
 const guestOf = ({ displayName }: Principal, moderates: boolean): Guest => ({
   name: cutText((displayName ?? '').replace(NOT_IN_A_NAME, ' ').trim(), NAME_MOST) || NO_NAME,

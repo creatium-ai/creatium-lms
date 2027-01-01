@@ -48,6 +48,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       // One of a kind that no item can be is refused as a lesson that cannot be opened.
       kind: kind as CourseItemKindName,
       ltiParams: item.ltiParams ?? null,
+      collection: item.collection ?? null,
       optional: false,
       hidden: false,
       ...NO_OPENING,

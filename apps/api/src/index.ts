@@ -170,7 +170,7 @@ const workers = startJobs(jobWorkers, {
   storage,
   media,
   packages: scorm?.store,
-  toolKey: lti?.keyEncryptionKeys.current,
+  toolKey: lti.ok ? lti.settings.keyEncryptionKeys.current : undefined,
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
