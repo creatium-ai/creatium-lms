@@ -2,7 +2,7 @@
 
 import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type MouseEvent, type RefObject } from 'react';
 import { FRAME_NEEDS, FRAME_LIMITS } from '../../_ui/frame-policy';
 import { useCloseWarning } from '../../_ui/useCloseWarning';
 import type { LivePlayable } from '../_course/use-course';
@@ -80,12 +80,33 @@ function lineOf({ saving, score }: PracticeResult): string {
     : LINE[saving];
 }
 
+/** A successful retry removes Save again. Leave any focus the learner moved meanwhile alone. */
+function usePracticeRetry({ saving, retry }: PracticeResult) {
+  const close = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  function retryUnconfirmed(event: MouseEvent<HTMLButtonElement>) {
+    returnFocus.current = document.activeElement === event.currentTarget;
+    retry();
+  }
+  useEffect(() => {
+    if (saving === 'saving') {
+      return;
+    }
+    if (returnFocus.current && saving === 'saved' && document.activeElement === document.body) {
+      close.current?.focus();
+    }
+    returnFocus.current = false;
+  }, [saving]);
+  return { close, retryUnconfirmed };
+}
+
 /** The coach or roleplay on its own server, inside the course page. */
 export function PracticeStage(props: PracticeStageProps): JSX.Element {
   const { kind, launch, origin, live, signInPath, onClose } = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const [broken, setBroken] = useState(false);
   const result = useResult(launch, live);
+  const { close, retryUnconfirmed } = usePracticeRetry(result);
   const { finish } = result;
   const [onBroken] = useState(() => () => setBroken(true));
   usePracticeMessages({ kind, launch, origin, frame, onFinished: finish, onBroken });
@@ -106,11 +127,16 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
       <Bar>
         <Outcome role="status">{lineOf(result)}</Outcome>
         {/* Closing takes "Save again" away, so it waits for an answer, which always comes. */}
-        <Button variant="secondary" disabled={result.saving === 'saving'} onClick={onClose}>
+        <Button
+          ref={close}
+          variant="secondary"
+          disabled={result.saving === 'saving'}
+          onClick={onClose}
+        >
           Close
         </Button>
       </Bar>
-      <PracticeTrouble {...{ result, broken, signInPath }} />
+      <PracticeTrouble {...{ result, broken, signInPath, retryUnconfirmed }} />
     </Stage>
   );
 }
