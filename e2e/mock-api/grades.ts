@@ -86,8 +86,18 @@ export const gradebookFile = (token: string, courseId: string, rows: readonly En
     gradebookOf(token, courseId, rows).people.map(({ displayName }) => [displayName ?? '']),
   );
 
-/** The only course of the mock's learner that gives a grade. */
-export function myGrades(courseId: string): MyCourseGrades {
+/** The course that grew gives a grade, and the outside tool can share its result. */
+export function myGrades(courseId: string, shareToolGrade = false): MyCourseGrades {
+  if (courseId === MODULE_COURSES.wholeTool && shareToolGrade) {
+    const lesson = { id: courseId, title: 'Hard conversations', weight: 1 };
+    const score = { lessonId: courseId, raw: 17, scaled: 0.85, verdict: null, final: true };
+    return {
+      enabled: true,
+      lessons: [lesson],
+      scores: [score],
+      grade: { status: 'graded', score: score.scaled },
+    };
+  }
   if (courseId !== MODULE_COURSES.grown) {
     return { enabled: false };
   }

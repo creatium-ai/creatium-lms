@@ -17,6 +17,7 @@ export type Control =
         | 'packages-off'
         | 'paths-down'
         | 'no-skills'
+        | 'share-tool-grade'
         | 'no-choices'
         | 'no-connectors'
         | 'reading-connector'

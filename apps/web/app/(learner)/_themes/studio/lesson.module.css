@@ -3,7 +3,8 @@
   --glass: transparent;
   --glass-edge: transparent;
   --survey-glass: rgb(var(--tint, 10 8 7) / 48%);
-  --survey-edge: 1px solid rgb(255 255 255 / 10%);
+  --card-edge: rgb(255 255 255 / 10%);
+  --survey-edge: 1px solid var(--card-edge);
   --tall: min(678px, 100dvh - 120px);
 
   position: fixed;
@@ -17,11 +18,23 @@
   overflow-y: auto;
 }
 
-/* The questions are taller than the room left under the panel. The panel keeps its height, and the
-   whole screen scrolls. */
-.lesson:has([data-survey]) {
+/* Keep the player tall and let the lesson scroll to questions and grades below it. */
+.lesson:has([data-survey], .grades:not(:empty)) {
   grid-template-rows: minmax(0, 1fr) var(--tall) auto;
   padding-block: 16px;
+}
+
+.grades {
+  --glass: var(--survey-glass);
+  --glass-edge: var(--card-edge);
+
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+
+.grades:empty {
+  display: none;
 }
 
 .behind {

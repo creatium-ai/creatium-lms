@@ -11,6 +11,9 @@ import { launchCourse, readMyCourse, readMyOutline } from '../../../../_api/lear
 import { loadMe } from '../../../../_api/me';
 import { courseElsewhere } from '../../../../_lms/course-elsewhere';
 import { latestNews } from '../../../_announcements/latest';
+import { loadMyGrades } from '../../../_grades/load';
+import { themeFrom } from '../../../_themes';
+import { currentTheme } from '../../../_themes/current';
 import CoursePage, { generateMetadata } from '../(course)/page';
 
 vi.mock(
@@ -19,7 +22,8 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_grades/load', () => ({ loadMyGrades: () => Promise.resolve(null) }));
+vi.mock('../../../_grades/load', () => ({ loadMyGrades: vi.fn() }));
+vi.mock('../../../_themes/current', () => ({ currentTheme: vi.fn() }));
 vi.mock('../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
 vi.mock('../../../_announcements/latest', () => ({ latestNews: vi.fn() }));
 vi.mock('../../../../_api/learning', () => ({
@@ -54,6 +58,8 @@ const open = async (...args: Parameters<typeof props>) =>
 beforeEach(() => {
   resetNavigation(`/courses/${COURSE_ID}`);
   resetRequest();
+  vi.mocked(currentTheme).mockResolvedValue(themeFrom('atlas'));
+  vi.mocked(loadMyGrades).mockReset().mockResolvedValue(null);
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   vi.mocked(courseElsewhere).mockReset().mockResolvedValue(null);
   vi.mocked(launchCourse).mockReset();
@@ -64,6 +70,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the course page', () => {
+  it.each(['paper', 'atlas'])('keeps grades below the course in %s', async (theme) => {
+    vi.mocked(currentTheme).mockResolvedValue(themeFrom(theme));
+    vi.mocked(loadMyGrades).mockResolvedValue(<section aria-label="Grades">85%</section>);
+    await open();
+    const grades = screen.getByRole('region', { name: 'Grades' });
+    expect(grades.previousElementSibling?.querySelector('h1')).toBeTruthy();
+  });
+
+  it('leaves the Studio lesson alone if grades are unavailable', async () => {
+    vi.mocked(currentTheme).mockResolvedValue(themeFrom('studio'));
+    await open();
+    expect(screen.getByRole('heading', { level: 1 }).closest('[data-lesson]')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Grades' })).toBeNull();
+  });
+
   it('is headed by the course title', async () => {
     await open();
     expect(heading()).toBe('Fire safety at work');
@@ -175,6 +196,22 @@ describe('the course page', () => {
 });
 
 describe('a course made of modules', () => {
+  it.each([
+    ['whole course', null, true],
+    ['one lesson', only(ITEMS.pricing), true],
+    ['several lessons', outline(), false],
+  ] as const)('keeps grades on the visible Studio surface for a %s', async (_, data, framed) => {
+    if (data) {
+      holds(data);
+    }
+    vi.mocked(currentTheme).mockResolvedValue(themeFrom('studio'));
+    vi.mocked(loadMyGrades).mockResolvedValue(<section aria-label="Grades">85%</section>);
+    await open();
+    const grades = screen.getByRole('region', { name: 'Grades' });
+    expect(Boolean(grades.closest('[data-lesson]'))).toBe(framed);
+    expect(loadMyGrades).toHaveBeenCalledTimes(1);
+  });
+
   const holds = (data: ReturnType<typeof outline>) => {
     const course = {
       ...myCourse().course,

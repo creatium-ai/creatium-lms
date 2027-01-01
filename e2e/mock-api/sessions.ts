@@ -37,6 +37,7 @@ export interface Session {
   /** True for a server that cannot say which paths someone is on. */
   pathsDown: boolean;
   enrolments: MockEnrolment[];
+  shareToolGrade?: boolean;
   connection: MockConnection;
   choice: MockChoice;
   profile: LearnerProfile;

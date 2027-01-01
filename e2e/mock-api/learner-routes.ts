@@ -186,7 +186,7 @@ const ROUTES: readonly Route[] = [
     method: 'GET',
     path: new RegExp(`^/me/courses/${ANY}/grades$`),
     name: 'grades',
-    run: ({ id }) => ({ ok: true, body: myGrades(id) }),
+    run: ({ id, session }) => ({ ok: true, body: myGrades(id, session.shareToolGrade) }),
   },
   {
     method: 'GET',
@@ -336,6 +336,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   expire: (session) => void (session.expired = true),
   restore: (session) => void (session.expired = false),
   deactivate: (session) => void (session.deactivated = true),
+  'share-tool-grade': (session) => void (session.shareToolGrade = true),
   'no-skills': (session) =>
     void (session.profile = { ...session.profile, skills: [], weaknesses: [] }),
   'no-connectors': (session) => void (session.connection.offered = false),
