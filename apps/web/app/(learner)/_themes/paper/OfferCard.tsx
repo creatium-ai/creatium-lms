@@ -10,7 +10,7 @@ export function OfferCard(props: EnrollProps): JSX.Element {
   const name = useCardTitle<HTMLElement>(title);
   return (
     <li className={styles.card} data-course={id}>
-      <Cover title={title} picture={cover} />
+      <Cover title={title} picture={cover} isLazy />
       <div className={styles.text}>
         {name.onTitle(<b {...name.title}>{title}</b>)}
         <div className={styles.offer}>
