@@ -9,6 +9,7 @@ import { QUESTION_TABLES } from './question-tables.js';
 import { REPORT_TABLES } from './report-tables.js';
 import { SAVED_TABLES } from './saved-tables.js';
 import { SERVICE_TABLES } from './service-tables.js';
+import { SKILL_PLAN_TABLES } from './skill-plan-tables.js';
 import { PERSON_FILES, type GivenTable } from './types.js';
 import { WEBHOOK_TABLES } from './webhook-tables.js';
 
@@ -28,6 +29,7 @@ export const GIVEN_TABLES: readonly GivenTable[] = [
   ...GLOSSARY_TABLES,
   ...ENTRY_TABLES,
   ...PRIOR_LEARNING_TABLES,
+  ...SKILL_PLAN_TABLES,
   ...SAVED_TABLES,
 ].sort(
   // One file after the other, so only one is being written at a time.

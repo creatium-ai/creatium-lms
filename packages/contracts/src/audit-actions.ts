@@ -88,6 +88,7 @@ export const AUDIT_ACTIONS = [
   'person.prior_learning_removed',
   'person.prior_learning_accepted',
   'person.prior_learning_declined',
+  'person.skill_plan_changed',
   'own_field.created',
   'own_field.updated',
   'own_field.deleted',

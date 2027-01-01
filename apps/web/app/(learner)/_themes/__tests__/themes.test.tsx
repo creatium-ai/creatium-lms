@@ -177,6 +177,16 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     expect(screen.getByText('No roleplays here yet.')).toBeTruthy();
   });
 
+  it('offers a plan for a skill that has none, also with nothing in the list', () => {
+    const skill = { ...SAMPLE_UPSKILL[0]!, courses: [], coaches: [], roleplays: [] };
+    const { rerender } = renderInTheme(
+      <theme.Upskill upskill={{ ...skill, assessments: [], plan: null }} />,
+    );
+    expect(screen.getByRole('button', { name: 'Make a plan' })).toBeTruthy();
+    rerender(<theme.Upskill upskill={{ ...skill, assessments: [] }} />);
+    expect(screen.queryByRole('button', { name: 'Make a plan' })).toBeNull();
+  });
+
   it('opens analytics on the asked skill, and handles none, one and many sessions', () => {
     renderInTheme(<theme.Analytics learning={LEARNING} skill="closing-deals" />);
     expect(screen.getByText('No scores yet')).toBeTruthy();

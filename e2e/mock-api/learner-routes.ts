@@ -66,6 +66,7 @@ import {
 } from './sessions.ts';
 import { certificateEnds, renewCourse } from './renewals.ts';
 import { mySkillCourses } from './skill-links.ts';
+import { readMyPlan, stepInMyPlan } from './skill-plans.ts';
 import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -208,6 +209,18 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/skills/${ID}/courses$`),
     name: 'skillCourses',
     run: (c) => mySkillCourses(c.session, c.id),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/skills/${ID}/plan$`),
+    name: 'skillPlan',
+    run: (c) => readMyPlan(c.session, c.id),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/skills/${ID}/plan$`),
+    name: 'skillPlan',
+    run: (c) => stepInMyPlan(c.session, c.id, c.body),
   },
   {
     method: 'GET',

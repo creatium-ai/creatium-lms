@@ -22,6 +22,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'badge.created': 'created',
   'badge.changed': 'changed',
   'badge.deleted': 'deleted',
+  'person.skill_plan_changed': 'changed a skill plan of',
   'company_policy.created': 'wrote',
   'company_policy.published': 'published',
   'company_policy.changed': 'changed',

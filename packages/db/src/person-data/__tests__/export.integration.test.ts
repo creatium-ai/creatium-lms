@@ -268,6 +268,9 @@ describe("one person's data", () => {
     expect(data.learning_from_elsewhere).toMatchObject([{ title: 'First aid', state: 'waiting' }]);
     const [file] = data.files_from_elsewhere;
     expect(Buffer.from(String(file.bytes), 'base64')).toEqual(PDF_BYTES);
+    expect(data.skill_plan_history).toMatchObject([
+      { by: 'a reviewer', skill: expect.stringMatching(/^Kneading/), step: 'target' },
+    ]);
   });
 
   it('says for which day a course was marked as completed, and not why or by whom', async () => {

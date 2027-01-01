@@ -11,6 +11,8 @@ import { RESULT_TABLES } from './result-tables.js';
 import { type GivenTable } from './types.js';
 
 const IN_COURSE = [...PLACE, 'course_id'];
+/** The name of a skill, for a table that has its id. */
+export const SKILL = { skill: sql`(select s.name from skills s where s.id = skill_id)` };
 const COURSE = { course: courseTitle(sql`course_id`) };
 
 /** What a person learns, how far they got and how well. */
@@ -178,7 +180,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     why: 'their skills',
     gives: columns('level source scored_at updated_at'),
     leaves: [...PLACE, 'skill_id'],
-    reads: { skill: sql`(select s.name from skills s where s.id = skill_id)` },
+    reads: SKILL,
     whose: own,
   },
 ];

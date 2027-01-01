@@ -303,6 +303,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.prior_learning_removed': ['person', { priorLearningId: ID }],
   'person.prior_learning_accepted': ['person', { priorLearningId: ID }],
   'person.prior_learning_declined': ['person', { priorLearningId: ID }],
+  'person.skill_plan_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
   'own_field.updated': [
     'own_field',

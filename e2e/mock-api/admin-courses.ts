@@ -19,6 +19,7 @@ import {
   saveSkillLinks,
   skillEvidence,
 } from './skill-links.ts';
+import { listPlans, readPlan, stepInPlan } from './skill-plans.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
@@ -1475,6 +1476,24 @@ const ROUTES: readonly Route[] = [
     pattern: at('/progress/people/([^/]+)/skill-evidence'),
     access: REPORT,
     run: (call, [id]) => skillEvidence(call.token, coursesOf(call, id)),
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/people/([^/]+)/skill-plans'),
+    access: REPORT,
+    run: (call, [id]) => listPlans(call.token, id),
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/people/([^/]+)/skill-plans/([^/]+)'),
+    access: REPORT,
+    run: (call, [id, skillId]) => readPlan(call.token, id, skillId),
+  },
+  {
+    method: 'POST',
+    pattern: at('/progress/people/([^/]+)/skill-plans/([^/]+)'),
+    access: REPORT,
+    run: (call, [id, skillId]) => stepInPlan(call.token, [id, skillId], call.body),
   },
   {
     method: 'GET',

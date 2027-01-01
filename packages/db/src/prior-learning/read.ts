@@ -69,16 +69,31 @@ export async function listPriorLearning(
   }));
 }
 
-/** The same for a reviewer. Undefined for a person the scope does not cover. */
+export interface PersonPriorLearningFound {
+  items: PriorLearningRow[];
+  canReview: boolean;
+}
+
+/**
+ * The same for a reviewer. Undefined for a person the scope does not cover.
+ * `changes` is whose certificates the reader may review, which can be fewer people than they read
+ * about.
+ */
 export async function listPriorLearningOf(
   db: Database,
   scope: UnitScope,
   userId: string,
   limit: number,
-): Promise<PriorLearningRow[] | undefined> {
-  return (await covers(db, scope, userId))
-    ? listPriorLearning(db, { organisationId: scope.organisationId, userId }, limit)
-    : undefined;
+  changes?: UnitScope,
+): Promise<PersonPriorLearningFound | undefined> {
+  if (!(await covers(db, scope, userId))) {
+    return undefined;
+  }
+  const [items, canReview] = await Promise.all([
+    listPriorLearning(db, { organisationId: scope.organisationId, userId }, limit),
+    changes ? covers(db, changes, userId) : false,
+  ]);
+  return { items, canReview };
 }
 
 /** Undefined when there is none, or it is somebody else's. */

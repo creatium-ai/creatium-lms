@@ -20,6 +20,7 @@ import { seedPriorLearning } from './prior-learning-seeds.js';
 import { questionTry } from './question-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedSessionDate, seedSignUp } from './session-seeds.js';
+import { seedSkillPlan } from './skill-plan-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { seedWebhook } from './webhook-seeds.js';
 
@@ -112,6 +113,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   await db
     .insert(schema.learnerSkillLevels)
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
+  await seedSkillPlan(db, { ...place, skillId: skill.id, reviewer: admin.id });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
   await seedPriorLearning(db, place);

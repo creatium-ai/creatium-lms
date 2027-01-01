@@ -30,6 +30,7 @@ export type CallName =
   | 'playback'
   | 'profile'
   | 'skillCourses'
+  | 'skillPlan'
   | 'summary'
   | 'calendarLink'
   | 'priorLearning'
@@ -169,6 +170,7 @@ function newSession(person: PersonKey): Session {
       summary: 0,
       calendarLink: 0,
       priorLearning: 0,
+      skillPlan: 0,
       noticeChoices: 0,
       readName: 0,
       ownSignIn: 0,

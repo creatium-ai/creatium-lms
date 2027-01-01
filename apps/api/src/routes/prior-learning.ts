@@ -22,7 +22,8 @@ import {
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
-import { allows, changesOverUnits, overUnits, type Api } from '../http/route.js';
+import { scopeOf } from '../http/access.js';
+import { changesOverUnits, overUnits, type Api } from '../http/route.js';
 import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
 import {
   alreadyReviewed,
@@ -112,12 +113,13 @@ export function registerPriorLearningRoutes(api: Api, db: () => Database): void 
     response: PersonPriorLearning,
     errors: ['not_found'],
     handler: async ({ principal, scope, params: { id } }) => {
-      const rows = await listPriorLearningOf(db(), scope, id, LIMITS.items);
-      if (!rows) {
+      // An auditor reads about everybody, and can still review the people of one team.
+      const changes = principal.id === id ? undefined : scopeOf(principal, REVIEW);
+      const found = await listPriorLearningOf(db(), scope, id, LIMITS.items, changes);
+      if (!found) {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }
-      const canReview = principal.id !== id && allows(REVIEW, principal);
-      return { items: rows.map(toItem), canReview };
+      return { ...found, items: found.items.map(toItem) };
     },
   });
   api.route({

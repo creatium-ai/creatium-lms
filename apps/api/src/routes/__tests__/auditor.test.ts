@@ -105,6 +105,8 @@ describe('an auditor', () => {
       '/progress/people/:id/prior-learning',
       '/progress/people/:id/prior-learning/:priorLearningId/file',
       '/progress/people/:id/skill-evidence',
+      '/progress/people/:id/skill-plans',
+      '/progress/people/:id/skill-plans/:skillId',
       '/progress/summary',
       '/progress/units',
       '/saved-reports',
