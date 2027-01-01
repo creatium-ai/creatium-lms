@@ -1,4 +1,4 @@
-import type { LtiTool } from '@open-lms/contracts';
+import type { LtiRoster, LtiTool } from '@open-lms/contracts';
 
 /** A tool as the page holds it. A key that was pasted is not in it: it is never shown again. */
 export interface OutsideTool extends Pick<
@@ -15,6 +15,8 @@ export interface OutsideTool extends Pick<
 > {
   /** Where the tool publishes its key; null when an admin pasted it. */
   keyUrl: string | null;
+  /** Whether it may read who is in a course. */
+  roster: LtiRoster;
 }
 
 export function toOutsideTool(tool: LtiTool): OutsideTool {
@@ -29,6 +31,7 @@ export function toOutsideTool(tool: LtiTool): OutsideTool {
     redirectUris,
     custom,
     allowedFields,
+    roster: tool.roster ?? 'off',
     platform,
     keyUrl: key.kind === 'jwks_url' ? key.url : null,
   };

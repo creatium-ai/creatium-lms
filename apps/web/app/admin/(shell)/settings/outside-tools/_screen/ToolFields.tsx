@@ -78,6 +78,30 @@ function KeyFields({ form, tool }: Omit<ToolFieldsProps, 'sharesPersonData'>): J
   );
 }
 
+/** Off until ticked. Email addresses are a second choice, and go with the first. */
+function Roster({ form }: Pick<ToolFieldsProps, 'form'>): JSX.Element {
+  const { roster } = form.values;
+  const isOn = roster !== 'off';
+  return (
+    <>
+      <Checkbox
+        label={C.ROSTER.label}
+        description={C.ROSTER.description}
+        checked={isOn}
+        onChange={(mayRead) => form.set({ roster: mayRead ? 'names' : 'off' })}
+      />
+      {isOn ? (
+        <Checkbox
+          label={C.ROSTER.emails}
+          description={C.ROSTER.emailsDescription}
+          checked={roster === 'emails'}
+          onChange={(withEmails) => form.set({ roster: withEmails ? 'emails' : 'names' })}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Privacy({ form, sharesPersonData }: Omit<ToolFieldsProps, 'tool'>): JSX.Element {
   const { allowedFields } = form.values;
   return (
@@ -97,6 +121,7 @@ function Privacy({ form, sharesPersonData }: Omit<ToolFieldsProps, 'tool'>): JSX
           }}
         />
       ))}
+      <Roster form={form} />
       <S.Soft>{C.PRIVACY.later}</S.Soft>
     </S.Privacy>
   );
