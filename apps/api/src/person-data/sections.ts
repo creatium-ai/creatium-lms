@@ -139,6 +139,15 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['opened_at', 'Opened'],
     ],
   },
+  messages: {
+    title: 'Messages this person wrote',
+    columns: [
+      ['created_at', 'Sent'],
+      ['body', 'Message'],
+      ['deleted_at', 'Deleted'],
+    ],
+  },
+  messages_off: { title: 'Messages turned off', columns: [SINCE] },
   emails: {
     title: 'Emails the LMS sends by itself',
     columns: [

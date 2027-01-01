@@ -279,6 +279,11 @@ describe('loading', () => {
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
+      message_conversations: 0,
+      message_opt_outs: 0,
+      message_reports: 0,
+      message_settings: 0,
+      messages: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.
       org_unit_ancestors: 26,
       org_unit_tree_versions: 1,

@@ -84,10 +84,33 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.messageSettings,
+    moves: columns('organisation_id enabled version'),
+  },
+  {
+    table: schema.messageOptOuts,
+    moves: columns('user_id organisation_id created_at'),
+  },
+  {
+    table: schema.messageConversations,
+    moves: columns(
+      `id organisation_id first_user_id second_user_id started_by_first first_read_at
+       second_read_at first_blocked_at second_blocked_at last_message_at created_at`,
+    ),
+  },
+  {
+    table: schema.messages,
+    moves: columns('id organisation_id conversation_id sender_id body created_at deleted_at'),
+  },
+  {
+    table: schema.messageReports,
+    moves: columns('id organisation_id message_id reporter_id lines created_at'),
+  },
+  {
     table: schema.notifications,
     moves: columns(
       `id organisation_id title message audience audience_name team_id audience_course_id
-       course_id send_at sent_at reminder reminded automatic`,
+       course_id send_at sent_at reminder reminded automatic conversation_id`,
     ),
   },
   {

@@ -29,6 +29,7 @@ export * from './reminders.js';
 export * from './company-policies.js';
 export * from './policy-page.js';
 export * from './notifications.js';
+export * from './messages.js';
 export * from './devices.js';
 export * from './groups.js';
 export * from './lti.js';

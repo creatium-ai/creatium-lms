@@ -59,6 +59,10 @@ const POLICY = {
   publish: true,
 };
 const inbox = '/me/notifications';
+const MESSAGES = '/me/messages';
+const conversation = (a: Things) => `${MESSAGES}/${a.conversation}`;
+const oneMessage = (a: Things, id: string) => `${conversation(a)}/messages/${id}`;
+const NEW_MESSAGE = '00000000-0000-4000-8000-00000000a11e';
 const announcements = (course: string) => `/courses/${course}/announcements`;
 const APP = '/admin/connector-apps/google_drive';
 
@@ -239,6 +243,41 @@ const requests: Record<string, With | With[]> = {
   'GET /company-policies/:id/people/export': at(
     (a) => `${policies}/${a.companyPolicy}/people/export`,
   ),
+  'GET /me/messages': at(() => MESSAGES),
+  'PUT /me/messages/mine': at(
+    () => `${MESSAGES}/mine`,
+    () => ({ on: false }),
+  ),
+  'GET /me/messages/places': at(() => `${MESSAGES}/places`),
+  'GET /me/messages/people': [
+    at(() => `${MESSAGES}/people`),
+    at((a) => `${MESSAGES}/people?courseId=${a.course}`),
+  ],
+  'GET /me/messages/people/:id': at((a) => `${MESSAGES}/people/${a.person}`),
+  'POST /me/messages': at(
+    () => MESSAGES,
+    (a) => ({ id: NEW_MESSAGE, personId: a.person, text: 'Hello' }),
+  ),
+  'GET /me/messages/:id': at(conversation),
+  'PUT /me/messages/:id/read': at(
+    (a) => `${conversation(a)}/read`,
+    (a) => ({ messageId: a.message }),
+  ),
+  'PUT /me/messages/:id/blocked': at(
+    (a) => `${conversation(a)}/blocked`,
+    () => ({ blocked: true }),
+  ),
+  'DELETE /me/messages/:id/messages/:messageId': at((a) => oneMessage(a, a.ownMessage)),
+  'POST /me/messages/:id/messages/:messageId/report': at(
+    (a) => `${oneMessage(a, a.message)}/report`,
+  ),
+  'GET /admin/messages': at(() => '/admin/messages'),
+  'PUT /admin/messages': at(
+    () => '/admin/messages',
+    () => ({ enabled: false, version: 1 }),
+  ),
+  'GET /admin/messages/reports': at(() => '/admin/messages/reports'),
+  'DELETE /admin/messages/reports/:id': at((a) => `/admin/messages/reports/${a.messageReport}`),
   'GET /me/company-policies': at(() => '/me/company-policies'),
   'GET /me/company-policies/open': at(() => '/me/company-policies/open'),
   'GET /me/company-policies/:id': at((a) => `/me/company-policies/${a.companyPolicy}`),
