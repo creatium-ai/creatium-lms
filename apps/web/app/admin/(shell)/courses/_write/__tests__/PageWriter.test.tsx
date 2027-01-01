@@ -515,6 +515,14 @@ describe('the writing screen', () => {
     await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
   });
 
+  it('lets a press beside the templates reach the page under them', async () => {
+    show();
+    await body();
+    const presses = (part: Element) => getComputedStyle(part).pointerEvents;
+    expect(presses(screen.getByRole('group', { name: C.startFrom }))).toBe('none');
+    expect(presses(screen.getByRole('button', { name: 'Step by step' }))).toBe('auto');
+  });
+
   it('saves a glossary with one keyboard link per letter and editable definitions', async () => {
     const user = userEvent.setup();
     const { unmount } = show();

@@ -78,4 +78,7 @@ export const Starts = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: '4px 8px',
   color: theme.maker.text.secondary,
+  // It lies over the page: a press beside its buttons is one on the page.
+  pointerEvents: 'none',
+  '& > button': { pointerEvents: 'auto' },
 }));
