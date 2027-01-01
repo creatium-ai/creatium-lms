@@ -4,13 +4,16 @@ import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const id = z.guid();
 const count = z.int().nonnegative();
-const title = z
+export const MAX_NOTIFICATION_TITLE = 80;
+/** One rule for whatever becomes a notification: the inbox reads every title by it again. */
+export const NotificationTitle = z
   .string()
   .trim()
   .min(1)
-  .max(80)
+  .max(MAX_NOTIFICATION_TITLE)
   .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value))
   .refine(canBeSeen, NOT_SEEN);
+const title = NotificationTitle;
 const message = z
   .string()
   .trim()

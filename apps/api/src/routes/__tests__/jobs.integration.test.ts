@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { BackgroundJobs } from '@open-lms/contracts';
@@ -147,6 +148,27 @@ it('requests one retry for a failed run and audits only the first request', asyn
   ]);
 });
 
+it('rolls back a retry when its audit fails and accepts it once after recovery', async () => {
+  await t.db.insert(jobs).values({ ...base, outcome: failed });
+  const before = await readJobs(t.db);
+  await t.db.execute(sql`alter table audit_events add constraint refuse_retry_audit
+    check (action <> 'background_job.retry_requested') not valid`);
+  try {
+    const response = await retry().expect(500);
+    expect(response.body.error.code).toBe('internal');
+    expect(response.text).not.toContain('refuse_retry_audit');
+    expect(await readJobs(t.db)).toEqual(before);
+    expect(await allAudit(t)).toEqual([]);
+  } finally {
+    await t.db.execute(sql`alter table audit_events drop constraint refuse_retry_audit`);
+  }
+
+  expect((await retry().expect(200)).body.result).toBe('requested');
+  expect((await retry().expect(200)).body.result).toBe('already_requested');
+  expect(await readJobs(t.db)).toMatchObject([{ runId, retryRunId: runId }]);
+  expect(await allAudit(t)).toMatchObject([{ action: 'background_job.retry_requested' }]);
+});
+
 it('clears a stopped run request on recovery and refuses another', async () => {
   await t.db.insert(jobs).values({ ...base, outcome: running });
   expect(await current()).toMatchObject({ canRetry: true });
@@ -181,12 +203,16 @@ it('distinguishes unknown jobs, missing runs and bad input', async () => {
 });
 
 it('checks permission, company sign-up and shared installs on both routes', async () => {
+  await t.db.insert(jobs).values({ ...base, outcome: failed });
+  const before = await readJobs(t.db);
   const refused = async (as: Principal) => {
     await api(as).get(path).expect(403);
     await api(as)
       .post(path + '/mail/retry')
       .send({ runId })
       .expect(403);
+    expect(await readJobs(t.db)).toEqual(before);
+    expect(await allAudit(t)).toEqual([]);
   };
   await refused(PERSON);
   vi.stubEnv(signUp, 'true');

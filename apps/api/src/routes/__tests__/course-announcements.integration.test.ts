@@ -128,6 +128,27 @@ describe('sending', () => {
     expect([inbox.status, inbox.body.items?.[0]?.message]).toEqual([200, message]);
   });
 
+  it.each(['\u2028', '\u2029', '\u0085'])(
+    'takes no title that the inbox could not show: %j between the words',
+    async (separator) => {
+      const { learner, path } = await course();
+      const title = `New${separator}lesson`;
+      const refused = await admin.call('post', path, body({ title, notify: true }));
+      expect(refused.status).toBe(400);
+      const sent = await admin.call('post', path, body({ notify: true }));
+      const edit = { ...WORDS, title, was: WORDS };
+      expect((await admin.call('put', `${path}/${sent.body.id}`, edit)).status).toBe(400);
+      for (const [person, inbox] of [
+        [learner, '/me/notifications'],
+        [admin, '/admin/notifications'],
+      ] as const) {
+        const read = await person.call('get', inbox);
+        expect(read.status).toBe(200);
+        expect(read.body.items[0].title).toBe(WORDS.title);
+      }
+    },
+  );
+
   it('refuses a second try that asks for something else', async () => {
     const { learner, path } = await course();
     const wanted = body();

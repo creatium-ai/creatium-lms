@@ -2,9 +2,15 @@ import type { LearnerAnnouncement } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../test/learning';
+import { outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import { myAnnouncements } from '../../../_api/course-announcements';
 import { readAnnouncements } from '../../_client/announcements';
+import { toCourse } from '../../_learning/from-outline';
+import { Course as Atlas } from '../../_themes/atlas/Course';
+import { PHONE } from '../../_themes/atlas/CourseSearch';
+import { Course as Paper } from '../../_themes/paper/Course';
+import { Course as Room } from '../../_themes/studio/Course';
 import { CourseNews, NewsProvider } from '../CourseNews';
 import { latestNews } from '../latest';
 
@@ -64,6 +70,27 @@ describe('the newest announcement on a course page', () => {
     expect(screen.queryByRole('region')).toBeNull();
     press('Announcement: New lesson');
     expect(await screen.findByRole('dialog', { name: 'Announcements' })).toBeTruthy();
+  });
+});
+
+describe('the course page of every look', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['Paper', Paper],
+    ['Atlas on a phone', Atlas],
+    ['Room', Room],
+  ])('has the newest announcement: %s', (_look, Course) => {
+    vi.stubGlobal('matchMedia', (media: string) =>
+      Object.assign(new EventTarget(), { media, matches: media === PHONE }),
+    );
+    const news = { courseId: COURSE_ID, newest: one('New lesson'), hasOlder: false };
+    renderInTheme(
+      <NewsProvider news={news}>
+        <Course course={toCourse(outline(), null)} />
+      </NewsProvider>,
+    );
+    expect(screen.getAllByText(/New lesson/)).toHaveLength(1);
   });
 });
 
