@@ -43,6 +43,8 @@ export const notifications = pgTable(
     sentAt: at('sent_at'),
     reminder: boolean('reminder').notNull().default(false),
     reminded: boolean('reminded').notNull().default(false),
+    /** Sent by the LMS itself about one course. Not in the list of what admins sent. */
+    automatic: boolean('automatic').notNull().default(false),
   },
   (t) => [
     unique('notifications_company').on(t.id, t.organisationId),

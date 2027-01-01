@@ -1,5 +1,6 @@
 import { and, eq, isNull, or, type SQL, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
+import { isOpen } from './items/opening.js';
 import { isShown, THE_ITEM } from './items/shown.js';
 
 const { attempts, courseItems, courses, enrolments } = schema;
@@ -43,8 +44,13 @@ const kindWhile = (isThere: SQL) => sql<string | null>`case
   when ${isThere} then ${courseItems.kind}
 end`;
 
-/** The kind an attempt plays now: its item's, or its course's. Null once learners do not see it. */
-export const playedKind = kindWhile(isShown(THE_ITEM));
+/**
+ * The kind an attempt plays now: its item's, or its course's. Null once learners do not see it, and
+ * while it is closed.
+ */
+export const playedKind = kindWhile(
+  sql`${isShown(THE_ITEM)} and ${isOpen(THE_ITEM, sql`enrolments`)}`,
+);
 
 /** The same for a report, which goes on telling of a hidden item. Null once it was taken out. */
 export const reportedKind = kindWhile(sql`${courseItems.removedAt} is null`);

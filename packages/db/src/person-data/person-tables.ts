@@ -5,6 +5,9 @@ import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const ofAttempt = ({ userId }: PersonKey) =>
+  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
 /** Who a person is in the company, and what they connected and agreed to. */

@@ -61,10 +61,11 @@ runs the server.
 
 ## For learners
 
-| Guide                                                             | What it covers                           |
-| ----------------------------------------------------------------- | ---------------------------------------- |
-| [For learners](https://lms.creatium.com/docs/learner-guide)       | A short tour you can send to your people |
-| [Claude and ChatGPT](https://lms.creatium.com/docs/ai-assistants) | Asking about your courses from there     |
+| Guide                                                             | What it covers                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| [For learners](https://lms.creatium.com/docs/learner-guide)       | A short tour you can send to your people         |
+| [Accessibility](https://lms.creatium.com/docs/accessibility)      | What works with a keyboard, and what doesn't yet |
+| [Claude and ChatGPT](https://lms.creatium.com/docs/ai-assistants) | Asking about your courses from there             |
 
 ## Keep it running
 

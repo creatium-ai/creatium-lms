@@ -17,6 +17,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'company_policy.created': 'wrote',
   'company_policy.published': 'published',
   'company_policy.changed': 'changed',
+  'company_policy.stopped': 'stopped using',
   'company_policy.deleted': 'deleted',
   'company_policy.people_exported': 'downloaded who accepted',
   'own_field.created': 'created',

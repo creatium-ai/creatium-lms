@@ -11,7 +11,7 @@ import type { PersonChanges, SentResult } from './usePersonChanges';
 
 type Errors = Partial<Values>;
 
-const MOVED: ReadonlySet<Reason> = new Set(['email_moved', 'own_moved']);
+const MOVED: ReadonlySet<Reason> = new Set(['email_moved', 'name_moved', 'own_moved']);
 const AT_THE_EMAIL: ReadonlySet<Reason> = new Set(['email_taken', 'email_fixed']);
 
 const heard =

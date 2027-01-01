@@ -52,7 +52,7 @@ export function listNotifications(db: Database, organisationId: string, page: Pa
       from notification_receipts r
       where r.organisation_id=n.organisation_id and r.notification_id=n.id
     ) counts
-    where n.organisation_id=${organisationId} ${id ? sql`and n.id=${id}` : sql``}
+    where n.organisation_id=${organisationId} and not n.automatic ${id ? sql`and n.id=${id}` : sql``}
       ${before(adminOrder, page)}
     order by n.send_at desc,n.id desc limit ${page.limit}`,
   );

@@ -1,10 +1,11 @@
 'use client';
 
+import type { PolicyWords } from '@open-lms/contracts';
 import { Button, Dialog, Notice, Spinner } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { readPolicyAction } from './accept-action';
 import { MINE } from './copy';
-import { PolicyContent, type PolicyWords } from './PolicyContent';
+import { PolicyContent } from './PolicyContent';
 
 interface Reading {
   title: string;

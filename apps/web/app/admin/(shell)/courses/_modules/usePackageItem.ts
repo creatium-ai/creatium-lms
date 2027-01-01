@@ -23,6 +23,7 @@ export interface PackageHost {
   isDraft?: boolean;
   /** Whether the page says that learners get a file at once. A video asks when that has changed. */
   isLive?: boolean;
+  onPublished?: () => void;
   ready: () => Promise<Ready>;
   /** Shows what is stored now. Nothing was changed here since it was saved. */
   take: (stored: CourseModules) => void;
@@ -65,9 +66,12 @@ function packageTarget(
   { courseId, saved, revision }: Extract<Ready, { ok: true }>,
   place: Place['kind'],
   id: string,
+  wasPublished: boolean,
 ) {
   const target = { courseId, place: { kind: place, id }, seen: shownId(itemWith(saved, id)) };
-  return place === 'module' ? { ...target, revision: saved?.revision ?? revision } : target;
+  return place === 'module'
+    ? { ...target, revision: saved?.revision ?? revision, wasPublished }
+    : target;
 }
 
 /** Uploads a package into a place of the course, after saving what was changed. */
@@ -93,8 +97,9 @@ export function usePackageItem(options: Options) {
         onPlaced?.(id, saved);
       }
       // One that the save has just made is known from here on.
-      return packageTarget(ready, place.kind, id);
+      return packageTarget(ready, place.kind, id, host.isLive === true);
     },
+    onPublished: host.onPublished,
     onStored: (stored) => {
       host.take(stored.course);
       onAdded(stored);

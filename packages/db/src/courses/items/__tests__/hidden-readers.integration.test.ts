@@ -5,6 +5,8 @@ import {
   seedInModules,
   setHidden,
   setModuleHidden,
+  setModuleOpening,
+  setOpening,
   type InModules,
 } from '../../../__tests__/course-item-seeds.js';
 import { FILE_ITEM, seedLessonFile } from '../../../__tests__/file-seeds.js';
@@ -43,8 +45,7 @@ const at = (who: InModules) => ({ ...who, itemId: who.items[0] });
 const READERS: Record<string, Setup> = {
   'its launch': async () => {
     const who = await course({});
-    const read = async () =>
-      (await launchItem(t.db, at(who))).status === 'item_not_found' ? undefined : true;
+    const read = async () => (await launchItem(t.db, at(who))).status === 'launched' || undefined;
     return { who, read };
   },
   'finishing it': async () => {
@@ -123,6 +124,36 @@ describe.each([
     expect(await read()).toBeUndefined();
     await hide(who, false);
     expect(await read()).toBeDefined();
+  });
+});
+
+const COMING = { opensAfterDays: 1 };
+const CAME = { opensAfterDays: 0 };
+const { 'the lesson in a preview': previewed, ...ofLearners } = READERS;
+
+describe.each([
+  ['a lesson', (who: InModules, day: typeof COMING) => setOpening(t.db, who.items[0], day)],
+  [
+    'its module',
+    (who: InModules, day: typeof COMING) => setModuleOpening(t.db, who.module.id, day),
+  ],
+])('a day that is given to %s', (_what, give) => {
+  it.each(Object.entries(ofLearners))('keeps back %s until it comes', async (_, setup) => {
+    const { who, read } = await setup();
+    expect(await read()).toBeDefined();
+    await give(who, COMING);
+    expect(await read()).toBeUndefined();
+    await give(who, CAME);
+    expect(await read()).toBeDefined();
+  });
+
+  it('keeps nothing back from an author who previews the course', async () => {
+    const { who, read } = await previewed();
+    await give(who, COMING);
+    expect(await read()).toBeDefined();
+    const outline = await t.db.transaction((tx) => previewOutline(tx, who));
+    expect(outline?.modules[0].items[0].opensAt).toEqual(expect.any(String));
+    expect(JSON.stringify(outline)).not.toContain('opensAfter');
   });
 });
 

@@ -100,10 +100,7 @@ async function whyNotOpened(
   if (isElsewhere || !fitsKinds(item, request.kinds)) {
     return 'wrong_kind';
   }
-  return (course.inOrder || item.kind === 'scorm') &&
-    (await opensLater(tx, request, course.inOrder))
-    ? 'opens_after'
-    : undefined;
+  return (await opensLater(tx, request, course.inOrder)) ? 'opens_after' : undefined;
 }
 
 // The item is said last: someone with no standing learns only what any other launch tells them.

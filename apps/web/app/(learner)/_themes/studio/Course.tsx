@@ -7,6 +7,7 @@ import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { NextOpening } from '../../_learning/LockReason';
 import { progressOf, type Course as CourseData } from '../../_learning/model';
 import { CourseRow, type RowData } from './CourseRow';
 import styles from './course.module.css';
@@ -73,6 +74,7 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
           <h1>{course.title}</h1>
           <Standing course={course} />
           <CourseNews line />
+          <NextOpening course={course} />
           <CourseAward course={course} />
         </div>
         <div className={styles.tabs} role="group" aria-label="Show">

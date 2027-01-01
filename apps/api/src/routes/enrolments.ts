@@ -15,6 +15,7 @@ import {
   type ChangeResult,
   type EnrolResult,
 } from '@open-lms/db';
+import { placeMayBeFree } from '../course-places/fill.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
@@ -84,11 +85,14 @@ function registerChange(api: Api, db: () => Database): void {
     body: ChangeEnrolmentBody,
     response: Enrolment,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, params, body, requestId }) => {
+    handler: async ({ principal, params, body, requestId, log }) => {
       const change = { ...params, ...askedDays(body) };
       const result = await changeByHand(db(), actorOf(principal, requestId), change);
       if (result.status !== 'changed') {
         throw notChanged(result.status);
+      }
+      if (change.end?.at) {
+        await placeMayBeFree(db(), log, result.enrolment);
       }
       return toEnrolment(result.enrolment);
     },
@@ -129,9 +133,10 @@ export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
     query: RemoveEnrolmentQuery,
     response: Enrolment,
     errors: ['conflict', 'not_found'],
-    handler: async ({ principal, params, query, requestId }) => {
+    handler: async ({ principal, params, query, requestId, log }) => {
       const result = await removeByHand(db(), actorOf(principal, requestId), params, query.review);
       if ('enrolment' in result) {
+        await placeMayBeFree(db(), log, result.enrolment);
         return toEnrolment(result.enrolment);
       }
       throw notRemoved(result.status);

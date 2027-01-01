@@ -1,7 +1,8 @@
 import { setImmediate } from 'node:timers/promises';
 import { PERSON_FILES, type GivenTable, type PersonFile, type TakeRows } from '@open-lms/db';
 import { pageEnd, pageStart, sectionEnd, sectionRow, sectionStart } from './page.js';
-import { SECTIONS, type Section } from './sections.js';
+import { type Section } from './section.js';
+import { SECTIONS } from './sections.js';
 import { zipWriter, type ZipEntry } from './zip-writer.js';
 
 export const PAGE_NAME = 'index.html';
