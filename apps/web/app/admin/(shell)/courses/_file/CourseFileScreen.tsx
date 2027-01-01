@@ -1,60 +1,26 @@
 'use client';
 
-import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
-import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
-import { NEW_COURSE } from '../_copy/courses';
-import { FILE_COPY as C } from '../_copy/course-file';
-import { Page } from '../_form/styles';
-import { LeaveQuestion } from '../_leave/LeaveQuestion';
-import { ADD_PATH, COURSES_PATH } from '../_list/list-state';
-import { Choosing, Refused, saidOf } from '../_package/Choosing';
-import { PACKAGE_COPY } from '../_package/package-copy';
-import { useUpload } from '../_package/useUpload';
-import { Working } from '../_package/Working';
-import { useScreenOn } from '../_upload/browser';
-import { fileKeys } from './keys';
+import type { JSX } from 'react';
+import type { ImportedCourse } from '../../../../_api/course-file-answer';
+import { FILE_COPY } from '../_copy/course-file';
+import { FileScreen } from './FileScreen';
+import { lookAtFile } from './look';
 import { Made } from './Made';
-import { runCourseFile, type FileDone } from './run';
+import { lookText, refusalText } from './refusals';
+import type { FileWay } from './run';
 import { sendCourseFile } from './send';
 
-const TRAIL = [
-  { label: 'Courses', href: COURSES_PATH },
-  { label: NEW_COURSE, href: ADD_PATH },
-  { label: C.title },
-];
+const WAY: FileWay<ImportedCourse> = {
+  look: async (file) => {
+    const problem = await lookAtFile(file);
+    return problem && lookText(problem);
+  },
+  send: sendCourseFile,
+  refusal: (end) => refusalText(end),
+  unclear: FILE_COPY.unclear,
+};
 
 /** Makes a draft from the file of a course. */
-export function CourseFileScreen(): JSX.Element {
-  const [keys] = useState(fileKeys);
-  const { stage, refused, said, choose, forget, retry, cancel } = useUpload<FileDone>((run) =>
-    runCourseFile({ ...run, send: sendCourseFile, keys }),
-  );
-  const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
-  useScreenOn(during !== null);
-  return (
-    <Page>
-      <PageHeader
-        title={C.title}
-        description={stage.kind === 'done' ? undefined : C.lead}
-        breadcrumbs={<Breadcrumbs items={TRAIL} linkComponent={ShellLink} />}
-      />
-      {refused ? <Refused {...refused} /> : null}
-      {stage.kind === 'choosing' ? (
-        <Choosing {...C} onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
-      ) : null}
-      {stage.kind === 'done' ? <Made {...stage.made} /> : null}
-      {stage.kind === 'choosing' || stage.kind === 'done' ? null : (
-        <Working stage={stage} onRetry={retry} onCancel={cancel} checking={C.checking} />
-      )}
-      <VisuallyHidden role="status">{saidOf(stage, said, C.checking.title)}</VisuallyHidden>
-      {during ? (
-        <LeaveQuestion
-          {...C.leaving[during]}
-          confirmLabel={PACKAGE_COPY.leave}
-          cancelLabel={PACKAGE_COPY.stay}
-        />
-      ) : null}
-    </Page>
-  );
-}
+export const CourseFileScreen = (): JSX.Element => (
+  <FileScreen words={FILE_COPY} way={WAY} Made={Made} />
+);

@@ -53,6 +53,8 @@ interface ChoosingProps {
   onWrong: () => void;
   label?: string;
   hint?: string;
+  /** The names and types to choose from, when it is not any zip. */
+  accept?: string;
   /** For a file of another kind. */
   notZip?: (fileName: string) => string;
   /** The button that had focus went with the upload that was cancelled. */
@@ -77,7 +79,7 @@ export function Choosing(props: ChoosingProps): JSX.Element {
         hint={hint}
         dropText={C.drop}
         buttonLabel={C.choose}
-        accept={ACCEPT}
+        accept={props.accept ?? ACCEPT}
         messages={{ type: (file) => notZip(file.name) }}
         value={null}
         disabled={props.disabled}
