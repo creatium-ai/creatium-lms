@@ -3,7 +3,15 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
 import { RememberEmpty } from '../known-empty';
-import { CalendarCard, Connectors, DownloadMyData, GoogleSignIn, MyLms, MyPolicies } from './parts';
+import {
+  CalendarCard,
+  Connectors,
+  DownloadMyData,
+  GoogleSignIn,
+  MyLms,
+  MyPolicies,
+  PriorLearning,
+} from './parts';
 import ui from './ui.module.css';
 
 /** What a person sets for themselves: their own accounts, their LMSs and their calendar. */
@@ -13,6 +21,7 @@ export function Settings({
   calendar,
   desktopApp,
   policies,
+  priorLearning,
   ...own
 }: SettingsProps): JSX.Element {
   return (
@@ -26,6 +35,7 @@ export function Settings({
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
       {policies ? <MyPolicies items={policies} /> : null}
+      {priorLearning ? <PriorLearning items={priorLearning} /> : null}
       {desktopApp ? <DesktopLink /> : null}
       <DownloadMyData />
       <RememberEmpty screen="settings" isEmpty={!lms && !google && own.connectors.length === 0} />

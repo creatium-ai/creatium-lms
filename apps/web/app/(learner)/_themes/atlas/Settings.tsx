@@ -6,6 +6,7 @@ import { useContext, useState, type JSX, type ReactNode } from 'react';
 import { DesktopLink } from '../../../_desktop/DesktopLink';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { MINE } from '../../../_policies/copy';
+import { PRIOR } from '../../../_prior-learning/copy';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
@@ -19,6 +20,7 @@ import {
   GoogleSignIn,
   MyLms,
   MyPolicies,
+  PriorLearning,
 } from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
@@ -87,7 +89,8 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
+function Services(parts: Parts): JSX.Element {
+  const { google, lms, calendar, desktopApp, policies, priorLearning, phone } = parts;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
@@ -109,6 +112,11 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
       {policies && (
         <Disclosure label={MINE.title} inline={!phone}>
           <MyPolicies items={policies} />
+        </Disclosure>
+      )}
+      {priorLearning && (
+        <Disclosure label={PRIOR.title} inline={!phone}>
+          <PriorLearning items={priorLearning} />
         </Disclosure>
       )}
       {desktopApp && <DesktopLink />}
