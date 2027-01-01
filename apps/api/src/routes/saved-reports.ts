@@ -28,7 +28,7 @@ import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { refusalOf, reportOr, toReport, toSummary } from '../saved-reports/answer.js';
 import { reportPlaceOf } from '../saved-reports/cursor.js';
-import { mayKeepReports, readerFrom, readerNow } from '../saved-reports/reader.js';
+import { mayKeepReports, readerFrom, readerHere } from '../saved-reports/reader.js';
 import { reportFile, reportPage } from '../saved-reports/rows.js';
 
 const REPORTS = '/saved-reports';
@@ -73,7 +73,8 @@ function registerReports(api: Api, db: () => Database): void {
     status: 201,
     handler: async ({ principal, requestId, body }) => {
       const actor = actorOf(principal, requestId);
-      return reportOr(await createSavedReport(db(), actor, readerNow, { ...body, limits }));
+      const asked = { ...body, limits };
+      return reportOr(await createSavedReport(db(), actor, readerHere(principal), asked));
     },
   });
 }
@@ -100,7 +101,7 @@ function registerReport(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, params, body }) => {
       const actor = actorOf(principal, requestId);
       const asked = { ...body, id: params.id, limits };
-      return reportOr(await changeSavedReport(db(), actor, readerNow, asked));
+      return reportOr(await changeSavedReport(db(), actor, readerHere(principal), asked));
     },
   });
 }
@@ -117,7 +118,8 @@ function registerDeletion(api: Api, db: () => Database): void {
     status: 204,
     handler: async ({ principal, requestId, params, query: { revision } }) => {
       const actor = actorOf(principal, requestId);
-      const outcome = await deleteSavedReport(db(), actor, readerNow, { id: params.id, revision });
+      const asked = { id: params.id, revision };
+      const outcome = await deleteSavedReport(db(), actor, readerHere(principal), asked);
       if (!outcome.ok) {
         throw refusalOf(outcome.refused);
       }

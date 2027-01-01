@@ -41,3 +41,16 @@ export const readerNow: ReaderOf = ({ userId, organisationId }, roles) => {
     manages: wide.includes(MANAGES),
   };
 };
+
+/** The same for a request: of the roles held now only those that this sign-in gives. */
+export const readerHere =
+  ({ roles: given, unitRoles = [] }: Principal): ReaderOf =>
+  (person, held) =>
+    readerNow(
+      person,
+      held.filter(({ role, unitId }) =>
+        unitId === null
+          ? given.includes(role)
+          : unitRoles.some((over) => over.orgUnitId === unitId && over.role === role),
+      ),
+    );
