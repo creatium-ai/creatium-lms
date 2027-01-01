@@ -1,6 +1,6 @@
 import { styled } from '@mui/material/styles';
 import { ChevronDownIcon, CompactPager, Notice, RowList, Select } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { clockText } from '../_courses/course-row';
 import { Quiet } from './CourseView.styles';
 import { GLASS } from './Outline.styles';
@@ -55,9 +55,15 @@ interface LinesProps {
   element: HTMLTrackElement;
 }
 
+function transcriptPage(requested: number, count: number) {
+  const pages = Math.ceil(count / PAGE_SIZE);
+  const page = Math.min(requested, pages);
+  return { page, pages, start: (page - 1) * PAGE_SIZE };
+}
+
 function Lines({ player, element }: LinesProps): JSX.Element {
   const cues = useCues(element);
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
   if (cues === null) {
     return <Quiet role="status">Loading transcript...</Quiet>;
   }
@@ -71,7 +77,7 @@ function Lines({ player, element }: LinesProps): JSX.Element {
   if (cues.length === 0) {
     return <Quiet role="status">No transcript lines available.</Quiet>;
   }
-  const start = (page - 1) * PAGE_SIZE;
+  const { page, pages, start } = transcriptPage(requestedPage, cues.length);
   const items = cues.slice(start, start + PAGE_SIZE).map((cue, index) => ({
     key: String(start + index),
     title: <bdi lang={element.srclang}>{cue.getCueAsHTML().textContent}</bdi>,
@@ -83,11 +89,11 @@ function Lines({ player, element }: LinesProps): JSX.Element {
   }));
   return (
     <>
-      {cues.length > PAGE_SIZE ? (
+      {pages > 1 ? (
         <CompactPager
           labels={{ nav: 'Transcript pages' }}
           page={page}
-          pages={Math.ceil(cues.length / PAGE_SIZE)}
+          pages={pages}
           onPageChange={setPage}
         />
       ) : null}
@@ -122,8 +128,21 @@ interface TranscriptProps {
 
 export function VideoTranscript({ video }: TranscriptProps): JSX.Element {
   const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
+  const rule = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const details = rule.current;
+    const element = video.current;
+    return () => {
+      if (details?.contains(document.activeElement)) {
+        element?.focus({ preventScroll: true });
+      }
+    };
+  }, [video]);
   return (
-    <Rule onToggle={(event) => setPlayer(event.currentTarget.open ? video.current : null)}>
+    <Rule
+      ref={rule}
+      onToggle={(event) => setPlayer(event.currentTarget.open ? video.current : null)}
+    >
       <summary>
         Transcript
         <ChevronDownIcon />

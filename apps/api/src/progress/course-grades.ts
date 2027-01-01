@@ -49,8 +49,8 @@ export async function withGrades<T extends { enrolmentId: string }>(
   const scored = await withScores(db, organisationId, people);
   const ids = people.map(({ enrolmentId }) => enrolmentId);
   const marked = await listMarkedLessons(db, organisationId, ids);
-  return scored.map(({ scores, ...person }) => ({
-    ...person,
-    ...gradedOf(course, scores, marked.get(person.enrolmentId)),
-  }));
+  return scored.map((one) => {
+    const { scores, ...person } = one;
+    return { ...person, ...gradedOf(course, scores, marked.get(one.enrolmentId)) };
+  });
 }

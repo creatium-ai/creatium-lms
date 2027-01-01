@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CaptionLanguage } from './captions.js';
+import { CaptionLanguage, CaptionsList } from './captions.js';
 import { VideoType } from './content.js';
 import { FileName, MAX_FILE_NAME } from './file-name.js';
 import { YesOrNo } from './course.js';
@@ -95,6 +95,8 @@ export const Playback = z.object({
    * out when it has none.
    */
   captions: z.array(CaptionLanguage).optional(),
+  /** A replacement in just one language changes only that track's address. */
+  captionSavedAt: CaptionsList.shape.savedAt.optional(),
 });
 export type Playback = z.infer<typeof Playback>;
 

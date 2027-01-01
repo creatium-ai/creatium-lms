@@ -330,6 +330,48 @@ describe('a tab that is hidden, asleep or going away', () => {
     expect(lastReport()).toEqual({ positionSeconds: 10, watchedSeconds: 10 });
   });
 
+  async function pausedOffline() {
+    const player = await open();
+    await player.loaded();
+    await player.play(10);
+    vi.mocked(sendProgress).mockResolvedValueOnce(OFFLINE);
+    player.pause();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(player.views.at(-1)?.retrying).toBe(true);
+    return player;
+  }
+
+  it('retries an offline pause just once when hiding and leaving together', async () => {
+    const player = await pausedOffline();
+    vi.mocked(sendProgress).mockResolvedValueOnce(ok({ timeSpentSeconds: 10 }));
+    setVisibility('hidden');
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(reports()).toBe(2);
+    expect(lastReport()).toEqual({ positionSeconds: 10, watchedSeconds: 10 });
+    expect(player.views.at(-1)).toMatchObject({ waiting: false, retrying: false });
+  });
+
+  it('saves a later seek during a retry even if the older answer fails last', async () => {
+    const player = await pausedOffline();
+    const retry = Promise.withResolvers<Answer>();
+    vi.mocked(sendProgress)
+      .mockReturnValueOnce(retry.promise)
+      .mockResolvedValueOnce(ok({ timeSpentSeconds: 10 }));
+    window.dispatchEvent(new Event('online'));
+    player.seek(2);
+    setVisibility('hidden');
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    retry.resolve(OFFLINE);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(reports()).toBe(3);
+    expect(lastReport()).toEqual({ positionSeconds: 2, watchedSeconds: 10 });
+    expect(player.views.at(-1)).toMatchObject({ waiting: false, retrying: false });
+  });
+
   it('reports nothing on leaving a video that never played', async () => {
     const player = await open();
     setVisibility('hidden');

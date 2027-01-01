@@ -46,6 +46,36 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses }) => {
+  it.each(['own', 'offered'])(
+    'keeps focus on a filter chosen while %s courses load',
+    async (list) => {
+      const ownPage = Promise.withResolvers<Awaited<ReturnType<typeof fetchCourses>>>();
+      const offerPage = Promise.withResolvers<Awaited<ReturnType<typeof fetchOffers>>>();
+      vi.mocked(fetchCourses).mockReturnValueOnce(ownPage.promise);
+      vi.mocked(fetchOffers).mockReturnValueOnce(offerPage.promise);
+      renderInTheme(<Courses first={own('own')} offers={offers()} />);
+      if (list === 'offered') {
+        press(NOT_ENROLLED);
+      }
+      const load = screen.getByRole(button, { name: SHOW_MORE });
+      load.focus();
+      fireEvent.click(load);
+      expect(load.getAttribute('aria-busy')).toBe('true');
+      const filter = screen.getByRole(button, { name: NOT_ENROLLED });
+      filter.focus();
+      if (list === 'offered') {
+        offerPage.resolve(LAST);
+        await screen.findByText('Listening');
+        expect(screen.getByText('More courses you can join are shown.')).toBeTruthy();
+      } else {
+        ownPage.resolve({ ok: true, data: { items: [course(2, 'Toolbox')], nextCursor: null } });
+        await screen.findByText('Toolbox');
+        expect(screen.getByText('Showing 2 courses.')).toBeTruthy();
+      }
+      expect(document.activeElement).toBe(filter);
+    },
+  );
+
   it('shows the next page of them, and moves the focus to its first', async () => {
     renderInTheme(<Courses first={own('own')} offers={offers()} />);
     press(NOT_ENROLLED);
@@ -60,6 +90,21 @@ describe.each(THEMES)('more courses to join, in $name', ({ id: theme, Courses })
     });
     expect(screen.getByText('More courses you can join are shown.')).toBeTruthy();
     expect(more()).toBeNull();
+  });
+
+  it('moves focus from Show more to a new offer even when another page remains', async () => {
+    vi.mocked(fetchOffers).mockResolvedValueOnce({
+      ok: true,
+      data: { ...LAST.data, nextCursor: 'another' },
+    });
+    renderInTheme(<Courses first={own()} offers={offers()} />);
+    press(NOT_ENROLLED);
+    const load = screen.getByRole(button, { name: SHOW_MORE });
+    load.focus();
+    fireEvent.click(load);
+    const added = await screen.findByText('Listening');
+    expect(more()).toBe(load);
+    await waitFor(() => expect(document.activeElement).toBe(added.closest('[data-course]')));
   });
 
   it('can try again, and lets the server say what is wrong with an account', async () => {

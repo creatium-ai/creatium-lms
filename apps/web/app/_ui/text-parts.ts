@@ -6,7 +6,7 @@ export interface TextPart {
 
 const ADDRESS = /\b(?:https?:\/\/|mailto:)[^\s<>"]+/giu;
 /** Ends a sentence, so it is not a part of the address before it. */
-const AFTER = /[.,;:!?'’”*]+$/u;
+const AFTER = new Set(".,;:!?'’”*");
 const ALLOWED = new Set(['http:', 'https:', 'mailto:']);
 const PAIRS = [
   ['(', ')'],
@@ -17,17 +17,30 @@ const count = (text: string, character: string): number => text.split(character)
 
 /** Without the end of the sentence, and without a bracket that was opened before the address. */
 function trimmed(found: string): string {
-  const text = found.replace(AFTER, '');
-  const closes = PAIRS.some(
-    ([open, close]) => text.endsWith(close) && count(text, close) > count(text, open),
+  // How many more of each bracket are closed in it than opened.
+  const closed = new Map(
+    PAIRS.map(([open, close]): [string, number] => [
+      close,
+      count(found, close) - count(found, open),
+    ]),
   );
-  return closes ? trimmed(text.slice(0, -1)) : text;
+  let end = found.length;
+  for (; end > 0; end -= 1) {
+    const last = found[end - 1] ?? '';
+    const more = closed.get(last) ?? 0;
+    if (!AFTER.has(last) && more <= 0) {
+      break;
+    }
+    closed.set(last, more - 1);
+  }
+  return found.slice(0, end);
 }
 
 function hrefOf(text: string): string | undefined {
   const url = URL.canParse(text) ? new URL(text) : null;
   // An address with a name in front of the host reads as another site than the one it opens.
-  return url && ALLOWED.has(url.protocol) && url.username === '' ? url.href : undefined;
+  const isNamed = url !== null && (url.username !== '' || url.password !== '');
+  return url && ALLOWED.has(url.protocol) && !isNamed ? url.href : undefined;
 }
 
 /** A plain text in pieces, so its web and mail addresses can be links. It is never read as HTML. */
@@ -45,13 +58,24 @@ export function textParts(text: string): TextPart[] {
   return [...parts, { text: text.slice(from) }].filter((part) => part.text !== '');
 }
 
+/** Longer than a word: a language without spaces, which can be cut anywhere. */
+const PART_OF_WORD = /(?:^|\s)\S{0,40}$/u;
+
+/** As much as fits, without a part of a word and without half an emoji. */
+const fitting = (text: string, longest: number): string =>
+  text
+    .slice(0, longest)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .replace(PART_OF_WORD, '')
+    .trimEnd();
+
 /** The beginning of a long text. An address is there whole or not at all: half of one opens another page. */
 export function beginning(text: string, longest: number): { parts: TextPart[]; isWhole: boolean } {
   const parts: TextPart[] = [];
   let left = longest;
   for (const part of textParts(text)) {
     if (part.text.length > left) {
-      const words = part.href ? '' : part.text.slice(0, left).replace(/\S*$/u, '').trimEnd();
+      const words = part.href ? '' : fitting(part.text, left);
       return { parts: [...parts, { text: `${words}…` }], isWhole: false };
     }
     parts.push(part);

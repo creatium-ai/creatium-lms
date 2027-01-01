@@ -19,6 +19,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type MediaStore } from '../storage/media-store.js';
+import { playbackCaptions } from '../videos/playback.js';
 import { sendMedia } from '../videos/send-media.js';
 
 const ACCESS = 'courses.manage';
@@ -50,7 +51,7 @@ const noVideo = () => new ApiError('not_found', 'There is no video to play');
 /** Where the player of the preview loads an uploaded file. No secret is in it. */
 export function previewPlayback(
   { courseId, itemId }: Pick<Asked, 'courseId' | 'itemId'>,
-  { file, captions }: PreviewVideo,
+  { file, captionSavedAt }: PreviewVideo,
 ): Playback {
   return {
     url: `/courses/${courseId}/preview/items/${itemId}/video?file=${file.id}`,
@@ -58,7 +59,7 @@ export function previewPlayback(
     expiresInSeconds: ASK_AGAIN_SECONDS,
     videoId: file.id,
     contentType: file.contentType as Playback['contentType'],
-    ...(captions.length > 0 && { captions: captions as Playback['captions'] }),
+    ...playbackCaptions(captionSavedAt),
   };
 }
 
