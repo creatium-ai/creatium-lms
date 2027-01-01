@@ -71,13 +71,12 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     time: schema.workDetails.updatedAt,
     file: 'person',
     as: 'work',
-    why: 'who they report to and since when they work here',
+    why: 'whether they have a direct manager, and since when they work here',
     gives: columns('start_date updated_at'),
     leaves: [...PLACE, 'direct_manager_id'],
     reads: {
-      // By name only: the address of a colleague is not about the person.
-      direct_manager: sql`(select coalesce(m.display_name, 'Somebody without a name') from users m
-        where m.id = direct_manager_id)`,
+      // The file names nobody else, so it says only that there is one.
+      direct_manager: sql`case when direct_manager_id is not null then 'a colleague' end`,
     },
     whose: own,
   },
