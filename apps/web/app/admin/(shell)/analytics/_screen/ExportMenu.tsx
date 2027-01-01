@@ -10,12 +10,14 @@ import { EXPORT_PATH, type Counted } from './address';
 import * as C from './copy';
 import type { PeopleFile } from './usePeopleFile';
 
+type TotalsFormProps = Counted & { ref: Ref<HTMLFormElement>; onSubmit: () => void };
+
 // A form, so the browser itself saves the file and the page stays as it is.
-function TotalsForm({ days, team, ref }: Counted & { ref: Ref<HTMLFormElement> }): JSX.Element {
+function TotalsForm({ days, team, ref, onSubmit }: TotalsFormProps): JSX.Element {
   const [lms, setLms] = useState<string | null>(null);
   useEffect(() => setLms(pageLms()), []);
   return (
-    <form ref={ref} action={EXPORT_PATH} method="get" hidden>
+    <form ref={ref} action={EXPORT_PATH} method="get" onSubmit={onSubmit} hidden>
       <input type="hidden" name="days" value={days} />
       {lms === null ? null : <input type="hidden" name={LMS_PARAM} value={lms} />}
       {team === null ? null : <input type="hidden" name="team" value={team} />}
@@ -26,10 +28,11 @@ function TotalsForm({ days, team, ref }: Counted & { ref: Ref<HTMLFormElement> }
 export interface ExportMenuProps {
   counted: Counted;
   people: PeopleFile;
+  onTotalsSubmit: () => void;
 }
 
 /** The files of the page: its numbers over the period, or the people behind them as they stand. */
-export function ExportMenu({ counted, people }: ExportMenuProps): JSX.Element {
+export function ExportMenu({ counted, people, onTotalsSubmit }: ExportMenuProps): JSX.Element {
   const totals = useRef<HTMLFormElement>(null);
   const { whom, busy, save } = people;
   const items: MenuEntry[] = [
@@ -47,7 +50,7 @@ export function ExportMenu({ counted, people }: ExportMenuProps): JSX.Element {
   ];
   return (
     <>
-      <TotalsForm ref={totals} {...counted} />
+      <TotalsForm ref={totals} {...counted} onSubmit={onTotalsSubmit} />
       <Menu
         label={C.EXPORT}
         items={items}

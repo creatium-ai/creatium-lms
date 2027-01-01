@@ -19,6 +19,7 @@ export interface ControlsProps {
   /** Whose learning this is: everyone's, or that of the teams this person manages. */
   everyone: boolean;
   go: ListNavigation<AnalyticsState>['go'];
+  onTotalsSubmit: () => void;
 }
 
 /** Which team is counted. A search among the teams was for another place, so it is dropped. */
@@ -46,7 +47,14 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
 }
 
 /** What the page counts, and the ways to take it along. */
-export function Controls({ state, team, teams, everyone, go }: ControlsProps): JSX.Element {
+export function Controls({
+  state,
+  team,
+  teams,
+  everyone,
+  go,
+  onTotalsSubmit,
+}: ControlsProps): JSX.Element {
   const people = usePeopleFile(team, everyone);
   return (
     <>
@@ -62,7 +70,11 @@ export function Controls({ state, team, teams, everyone, go }: ControlsProps): J
         </div>
         {teams ? <TeamFilter team={team} go={go} /> : null}
         <S.ExportField>
-          <ExportMenu counted={{ days: state.days, team: state.team }} people={people} />
+          <ExportMenu
+            counted={{ days: state.days, team: state.team }}
+            people={people}
+            onTotalsSubmit={onTotalsSubmit}
+          />
         </S.ExportField>
       </S.Controls>
       {people.problem ? (
