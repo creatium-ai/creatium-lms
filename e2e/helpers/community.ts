@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { expectReadableInitials } from './initials';
 import { expectSound } from './sound';
 
 export const COMMUNITY = '/learner/community';
@@ -22,6 +23,7 @@ export async function press(control: Locator, shown: Locator): Promise<void> {
  */
 export async function expectFine(page: Page, part = 'main'): Promise<void> {
   await expectSound(page);
+  await expectReadableInitials(page);
   const axe = new AxeBuilder({ page }).include(part).withRules(['label-content-name-mismatch']);
   const { violations } = await axe.analyze();
   const found = violations.flatMap(({ nodes }) => nodes.map(({ html }) => html));
