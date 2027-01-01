@@ -51,10 +51,11 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   simulation: 'Add a simulation',
   tool: 'Add an outside tool',
   library: 'From the library',
+  course: 'From another course',
 };
 
 /** The steps that have a row to themselves under the tiles. */
-export const ROW = { tool: 'Outside tool', library: TITLE.library } as const;
+export const ROW = { tool: 'Outside tool', library: TITLE.library, course: TITLE.course } as const;
 
 export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Add video',

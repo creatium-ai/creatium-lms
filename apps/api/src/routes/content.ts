@@ -11,6 +11,7 @@ import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerCourseParts } from './course-parts.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
@@ -118,6 +119,7 @@ export function registerContentRoutes(
   const stores = { packages: scorm?.store, videos: media };
   registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
+  registerCourseParts(api, db, lti);
   registerRemovedItems(api, db, lti);
   registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);

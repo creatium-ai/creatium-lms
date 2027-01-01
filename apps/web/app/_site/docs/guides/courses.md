@@ -28,6 +28,7 @@ On the page of a course, and in the last step of a draft that is saved, choose *
 | SCORM or cmi5                           | The zip your course tool made                |
 | Coach, roleplay, assessment, simulation | Its link or embed code                       |
 | From the library                        | Pick something you saved before              |
+| From another course                     | Copy whole modules or single lessons         |
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 

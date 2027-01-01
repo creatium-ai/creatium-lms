@@ -44,6 +44,7 @@ import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import { mark, takeBack } from './completion-mark.ts';
+import { addCourseParts } from './course-parts.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -1186,6 +1187,17 @@ const ROUTES: readonly Route[] = [
           seen: call.query.get('removal'),
           wasPublished: call.query.get('wasPublished') === 'true',
         }),
+      ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/modules\\/([^/]+)\\/parts`),
+    access: MANAGE,
+    run: (call, [id, moduleId]) =>
+      withCourse(call, id, (course) =>
+        addCourseParts(call.token, { course, moduleId }, call.body, (from) =>
+          courseNow(call.token, from),
+        ),
       ),
   },
   {

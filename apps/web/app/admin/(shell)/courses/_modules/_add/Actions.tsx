@@ -6,6 +6,7 @@ import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
+import type { CourseParts } from './parts/useCourseParts';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
@@ -21,6 +22,8 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
+  isBusy: boolean;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
@@ -65,9 +68,23 @@ function addLabelOf({
 const isHeld = ({ choice, direct, limit, file }: ActionsProps): boolean =>
   limit !== null || (choice === 'file' && file.file === null) || (direct.review && direct.disabled);
 
+/** Adds what is chosen of another course. */
+const CommitParts = ({ parts, limit }: ActionsProps): JSX.Element => (
+  <Button
+    onClick={() => void parts.add()}
+    loading={parts.isBusy}
+    disabled={limit !== null || parts.count === 0}
+  >
+    {addChosen(parts.count)}
+  </Button>
+);
+
 function Commit(props: ActionsProps): JSX.Element | null {
   const { choice, direct, formId, limit, picking, form, tool } = props;
   const addLabel = addLabelOf({ choice, direct, form, tool });
+  if (choice === 'course') {
+    return <CommitParts {...props} />;
+  }
   if (choice === 'library') {
     return (
       <Button onClick={picking.add} disabled={limit !== null || picking.overLimit}>
@@ -97,7 +114,7 @@ export function Actions(props: ActionsProps): JSX.Element {
       data-library-foot={props.choice === 'library' ? '' : undefined}
     >
       <Receipt {...props} />
-      <Button variant="secondary" onClick={onClose} disabled={props.direct.library.busy}>
+      <Button variant="secondary" onClick={onClose} disabled={props.isBusy}>
         {props.closeLabel ?? (form.added.length > 0 ? C.done : C.cancel)}
       </Button>
       <Commit {...props} />

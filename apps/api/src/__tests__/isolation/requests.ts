@@ -14,6 +14,9 @@ const at =
   (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
 
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
+/** Parts of another course for the course with modules. */
+const PARTS = { fromRevision: 0, revision: 0, wasPublished: true };
+const partsPath = (a: Things) => `/courses/${a.dividedCourse}/modules/${a.module}/parts`;
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
 const versionedIconPath = ({ iconVersion }: Things) =>
@@ -495,6 +498,10 @@ const requests: Record<string, With | With[]> = {
         ],
       }),
     ),
+  ],
+  'POST /courses/:courseId/modules/:moduleId/parts': [
+    at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, itemIds: [a.course] })),
+    at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, moduleIds: [a.module] })),
   ],
   'GET /courses/:courseId/catalog': at((a) => `/courses/${a.course}/catalog`),
   'PUT /courses/:courseId/catalog': at(
