@@ -97,7 +97,6 @@ describe('the gradebook page', () => {
   });
 
   it('opens one person from the table too, and marks a score that a trainer set', async () => {
-    const [ada] = book().items;
     answer(book({ items: [{ ...ada, scores: [{ ...score, verdict: null, corrected: true }] }] }));
     await open();
     expect(cells()[1]?.[1]).toBe('80% Corrected');
