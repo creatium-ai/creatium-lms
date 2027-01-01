@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import {
   AnswerQuestionResponse,
   ErrorBody,
@@ -145,6 +146,26 @@ describe('the questions of a lesson', () => {
     const { begin, send } = await opened();
     await begin();
     expect(codeOf(await send(1, answer))).toEqual([400, 'validation_failed']);
+    expect((await send(1, RIGHT)).status).toBe(200);
+  });
+
+  it('say that the lesson is not open yet when its author moved the day', async () => {
+    const { who, courseId, mine, begin, send } = await opened();
+    await begin();
+    const { courseItems } = schema;
+    const move = (opensAfterDays: number | null) =>
+      w.db.update(courseItems).set({ opensAfterDays }).where(eq(courseItems.courseId, courseId));
+    const { running } = MyQuestions.parse((await who.call('get', mine)).body);
+    await move(1);
+    const answers = `${mine}/${running?.tryId}/answers`;
+    for (const res of [
+      await who.call('get', mine),
+      await who.call('post', mine),
+      await who.call('post', answers, { place: 1, answer: RIGHT }),
+    ]) {
+      expect(codeOf(res)).toEqual([409, 'opens_after']);
+    }
+    await move(null);
     expect((await send(1, RIGHT)).status).toBe(200);
   });
 
