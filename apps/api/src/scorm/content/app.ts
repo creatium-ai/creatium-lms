@@ -6,7 +6,9 @@ import { errorHandler, notFound } from '../../http/error-handler.js';
 import { assignRequestId, type Log } from '../../http/request-context.js';
 import { type SecretBox } from '../../modules/secrets/secret-box.js';
 import { type ObjectStore } from '../../storage/object-store.js';
-import { mountPreview } from '../preview/routes.js';
+import { mountH5p } from '../h5p/page.js';
+import { type H5pPlayer } from '../h5p/player.js';
+import { isPreviewOpen, mountPreview } from '../preview/routes.js';
 import { addressOf } from './address.js';
 import { atMostAtOnce } from './at-once.js';
 import { serveFile } from './files.js';
@@ -22,6 +24,8 @@ export interface ContentAppOptions {
   store: ObjectStore;
   settings: ContentSettings;
   player: PlayerScript;
+  /** Plays H5P content. Left out on an install without one. */
+  h5p?: H5pPlayer;
   log: Log;
   /** Opens the addresses of packages in the preview of a course. */
   box?: SecretBox;
@@ -52,6 +56,14 @@ const servePlayer =
     res.type('text/javascript').send(source);
   };
 
+/** Whether a request's address is that of a launch that can still be opened. */
+const launchChecker =
+  ({ db, settings }: ContentAppOptions) =>
+  async (req: Request): Promise<boolean> => {
+    const address = addressOf(settings, req);
+    return address !== undefined && (await findScormAttemptId(db, address)) !== undefined;
+  };
+
 /**
  * What the content origin serves: packages' files, the page that runs the SCORM ones, and the
  * endpoints they save through. No route of the API is here, and no request to it carries a sign-in,
@@ -69,10 +81,10 @@ export function createContentApp(options: ContentAppOptions): Express {
   app.get(player.path, servePlayer(player));
   const html = page(player, settings);
   const sessions = { db, settings, log, atOnce: atMostAtOnce(REQUESTS_AT_ONCE) };
+  const isLaunch = launchChecker(options);
   app.get('/s/:token/', async (req, res, next) => {
-    const address = addressOf(settings, req);
     // Without the slash every relative address on the page would miss the token.
-    if (!req.path.endsWith('/') || !address || !(await findScormAttemptId(db, address))) {
+    if (!req.path.endsWith('/') || !(await isLaunch(req))) {
       next();
       return;
     }
@@ -84,6 +96,8 @@ export function createContentApp(options: ContentAppOptions): Express {
   app.get('/s/:token/f/*path', serveFile(options, findScormFile, noteOpened(db, log)));
   const preview = { read: readOnly(() => db), box, settings, store };
   mountPreview(app, { ...preview, html, logSaves });
+  const isOpen = { s: isLaunch, p: isPreviewOpen(preview) };
+  mountH5p(app, { settings, player: options.h5p, isOpen });
   mountCmi5(app, options);
   mountCmi5Preview(app, { ...preview, log });
   app.use(notFound);

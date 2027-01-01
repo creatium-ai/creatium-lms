@@ -1,4 +1,5 @@
 export * from './commit.js';
+export { coursesOfH5p } from './h5p-courses.js';
 export { type NewScormLaunch, type OpenedScormLaunch, openScormLaunch } from './launch.js';
 export * from './lessons.js';
 export { completeOpened } from './opened.js';

@@ -16,10 +16,19 @@ export interface Launchable {
   menuFiles?: readonly string[];
 }
 
+/** The files of a package that are read as text. */
+export interface PackageText {
+  names: ReadonlySet<string>;
+  /** Undefined when it is not there, or longer than `maxBytes`. */
+  text: (name: string, maxBytes: number) => Promise<string | undefined>;
+}
+
 /** The file that describes a package of one kind, and how to read it. */
 export interface PackageManifest<L extends Launchable> {
   name: string;
   read: (xml: string, limits: PackageLimits) => L;
+  /** Another way to describe such a package, read when the file above is not there. */
+  other?: { name: string; read: (pack: PackageText, limits: PackageLimits) => Promise<L> };
 }
 
 /** A package that passed every check on its archive and manifest. */
@@ -76,12 +85,36 @@ interface NamedFiles<F extends { name: string; size: number }> {
   open(file: F): Readable;
 }
 
+async function bytesOf(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function textOf<F extends { name: string; size: number }>(listing: NamedFiles<F>): PackageText {
+  const files = new Map(listing.files.map((file) => [file.name, file]));
+  return {
+    names: new Set(files.keys()),
+    text: async (name, maxBytes) => {
+      const file = files.get(name);
+      return file && file.size <= maxBytes
+        ? manifestText(await bytesOf(listing.open(file)), name)
+        : undefined;
+    },
+  };
+}
+
 export async function readManifest<L extends Launchable, F extends { name: string; size: number }>(
-  { name, read }: PackageManifest<L>,
+  { name, read, other }: PackageManifest<L>,
   listing: NamedFiles<F>,
   limits: PackageLimits,
 ): Promise<L> {
   const file = listing.files.find((candidate) => candidate.name === name);
+  if (!file && other && listing.files.some((candidate) => candidate.name === other.name)) {
+    return other.read(textOf(listing), limits);
+  }
   if (!file) {
     return refuse('no_manifest', `The package has no ${name} at its top level`);
   }
@@ -89,11 +122,7 @@ export async function readManifest<L extends Launchable, F extends { name: strin
   if (file.size > limits.maxManifestLength * MAX_BYTES_PER_CHARACTER) {
     manifestTooLarge(name, limits.maxManifestLength);
   }
-  const chunks: Buffer[] = [];
-  for await (const chunk of listing.open(file)) {
-    chunks.push(chunk as Buffer);
-  }
-  return read(manifestText(Buffer.concat(chunks), name), limits);
+  return read(manifestText(await bytesOf(listing.open(file)), name), limits);
 }
 
 async function storeOrRemove<L extends Launchable>(

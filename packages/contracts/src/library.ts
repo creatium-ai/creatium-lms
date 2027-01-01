@@ -81,6 +81,8 @@ const LibraryReadContent = z.union([
     kind: z.enum(['scorm', 'cmi5']),
     /** A content package, as in a course. */
     untracked: z.literal(true).optional(),
+    /** Interactive content made with H5P. */
+    format: z.literal('h5p').optional(),
   }),
 ]);
 

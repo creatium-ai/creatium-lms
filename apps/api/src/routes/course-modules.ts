@@ -28,6 +28,7 @@ import { noSuchCourse, notOpenable, toContent } from './course-shapes.js';
 import { sentOpening, shownMarks } from './lesson-opening.js';
 import { fileGone, pageChangedSince } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
+import { madeWith } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
 import { toItemContent } from './sent-item-content.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
@@ -56,7 +57,10 @@ export async function toCourseModules(
     modules: modules.map(({ hidden, opensAt, opensAfterDays, ...module }) => ({
       ...module,
       ...shownMarks({ hidden, opensAt, opensAfterDays }),
-      items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
+      items: module.items.map((row) => {
+        const [item, played] = [toItem(row, files), packageOf(row)];
+        return { ...item, content: madeWith(item.content, played?.format), package: played };
+      }),
     })),
   };
 }

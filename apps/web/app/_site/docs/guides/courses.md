@@ -25,7 +25,7 @@ On the page of a course, and in the last step of a draft that is saved, choose *
 | Video                                   | Its link or embed code, or a file you upload |
 | File                                    | A PDF, Word file (.docx) or slides (.pptx)   |
 | Web page                                | Its link                                     |
-| SCORM or cmi5                           | The zip your course tool made                |
+| SCORM, cmi5 or H5P                      | The zip or .h5p file your course tool made   |
 | Coach, roleplay, assessment, simulation | Its link or embed code                       |
 | From the library                        | Pick something you saved before              |
 | From another course                     | Copy whole modules or single lessons         |

@@ -116,10 +116,10 @@ function registerPackages(
 ): void {
   const configured = scorm !== undefined;
   registerPackagesStatusRoute(api, { configured, library: configured && libraryPackages });
-  registerScormPackageRoutes(api, db, scorm?.store);
+  registerScormPackageRoutes(api, db, scorm);
   registerCmi5PackageRoutes(api, db, scorm?.store);
   if (libraryPackages) {
-    registerLibraryPackages(api, db, scorm?.store);
+    registerLibraryPackages(api, db, scorm);
   }
 }
 

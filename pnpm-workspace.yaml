@@ -6,9 +6,12 @@ packages:
   - e2e
 onlyBuiltDependencies:
   - esbuild
-# The connector catalog's install script downloads a tunnel program, which the LMS never uses.
+# These packages have install scripts, and the LMS never runs them.
+#   corsair:        the script downloads a tunnel program.
+#   h5p-standalone: the script fetches a check that lets in no package manager but Yarn.
 ignoredBuiltDependencies:
   - corsair
+  - h5p-standalone
 ignoredOptionalDependencies:
   - '@corsair-dev/frpc-*'
 # REGRESSION GUARD: each entry moves a parent off a vulnerable release it still asks for.

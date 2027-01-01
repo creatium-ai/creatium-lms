@@ -28,8 +28,10 @@ export interface LibraryCard {
   assessment?: Extract<LibraryItem['content'], { kind: 'lti' }>;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
-  /** A package that only has pages. */
+  /** Nothing in this package says when it is completed. */
   untracked?: boolean;
+  /** A package made with H5P. */
+  format?: 'h5p';
   /** What a file is. */
   fileType?: FileShown['fileType'];
   thumbnailUrl: string | null;
@@ -62,15 +64,11 @@ const contentOf = ({ content }: LibraryItem) => {
   if (content.kind === 'lti' && content.activity === 'assessment') {
     return { assessment: content, activity: content.activity };
   }
-  if (content.kind === 'scorm' && content.untracked) {
-    return { untracked: true };
+  if (content.kind === 'scorm') {
+    const { untracked, format } = content;
+    return { ...(untracked && { untracked }), ...(format && { format }) };
   }
-  if (
-    content.kind === 'other' ||
-    content.kind === 'lti' ||
-    content.kind === 'scorm' ||
-    content.kind === 'cmi5'
-  ) {
+  if (content.kind === 'other' || content.kind === 'lti' || content.kind === 'cmi5') {
     return {};
   }
   return content.kind === 'page' ? { pageId: content.pageId } : { content };

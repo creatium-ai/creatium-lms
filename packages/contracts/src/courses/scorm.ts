@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-/** `ims`: an IMS content package, which is uploaded and kept as SCORM is and reports nothing. */
-export const ScormVersion = z.enum(['1.2', '2004', 'ims']);
+/**
+ * `ims`: an IMS content package, which is uploaded and kept as SCORM is and reports nothing. `h5p`:
+ * interactive content made with H5P. `h5p_silent`: the same, of a type that never says it is done.
+ */
+export const ScormVersion = z.enum(['1.2', '2004', 'ims', 'h5p', 'h5p_silent']);
 export type ScormVersion = z.infer<typeof ScormVersion>;
 
 /** An uploaded package, now the one its course plays. */

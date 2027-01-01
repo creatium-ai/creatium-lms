@@ -14,7 +14,7 @@ export type LessonKind =
   | 'Video'
   | 'File'
   | 'Web page'
-  | 'SCORM or cmi5'
+  | 'SCORM, cmi5 or H5P'
   | 'Coach'
   | 'Roleplay'
   | 'Assessment'

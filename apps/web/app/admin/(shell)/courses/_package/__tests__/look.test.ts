@@ -12,6 +12,12 @@ describe('lookAt', () => {
     expect(await lookAt(zipFile(['index.html', 'cmi5.xml']))).toEqual({ ok: true, kind: 'cmi5' });
   });
 
+  it('sends an .h5p file the way of SCORM', async () => {
+    const h5p = ['h5p.json', 'content/content.json'];
+    expect(await lookAt(zipFile(h5p))).toEqual({ ok: true, kind: 'scorm' });
+    expect(await lookAt(zipFile(['quiz/h5p.json']))).toEqual({ ok: false, problem: 'folder' });
+  });
+
   it('takes a zip that has both for SCORM', async () => {
     const both = zipFile(['cmi5.xml', 'imsmanifest.xml']);
     expect(await lookAt(both)).toEqual({ ok: true, kind: 'scorm' });

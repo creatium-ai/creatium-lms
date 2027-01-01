@@ -11,7 +11,7 @@ import { LibraryPage } from '../../../pages/library-page';
 
 /** What the mock API says every package calls itself. */
 const TITLE = 'Working at height, the basics';
-const TILE = /^SCORM or cmi5 package/;
+const TILE = /^SCORM, cmi5 or H5P package/;
 const LONG = 240_000;
 
 test.skip(noMockApi, 'signs in through the mock API');

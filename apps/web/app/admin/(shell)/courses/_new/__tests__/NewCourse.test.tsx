@@ -181,7 +181,7 @@ const pickPackage = () => {
 };
 
 const choosePackage = async () => {
-  await openDialog(/^SCORM or cmi5/);
+  await openDialog(/^SCORM, cmi5 or H5P/);
   pickPackage();
 };
 
@@ -233,7 +233,7 @@ describe('the three steps of a new course', () => {
 
   it('says that an upload needs a required lesson first', async () => {
     onlyOptional();
-    await openDialog(/^SCORM or cmi5/);
+    await openDialog(/^SCORM, cmi5 or H5P/);
     expect(screen.getByRole('dialog').textContent).toContain(NEW_COPY.requiredFirst);
     pickPackage();
     await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('alert'));
@@ -376,7 +376,7 @@ describe('the three steps of a new course', () => {
     await toContent();
     await choosePackage();
     await backOnThePage();
-    await openDialog(/^SCORM or cmi5/);
+    await openDialog(/^SCORM, cmi5 or H5P/);
     expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
   });
 

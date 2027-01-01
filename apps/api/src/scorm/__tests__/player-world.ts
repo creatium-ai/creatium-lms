@@ -9,6 +9,7 @@ import { type SecretBox } from '../../modules/secrets/secret-box.js';
 import { memoryStore, type MemoryStore } from '../../storage/memory-store.js';
 import { createContentApp } from '../content/app.js';
 import { loadPlayerScript } from '../content/player-script.js';
+import { type H5pPlayer } from '../h5p/player.js';
 import { manifest12, validEntries } from '../package/__tests__/packages.js';
 import { buildZip, type ZipEntrySpec } from '../package/__tests__/zip-builder.js';
 
@@ -31,20 +32,26 @@ export async function openPlayerWorld(
   lti?: AppOptions['lti'],
   {
     box,
+    h5p,
     ...options
   }: Pick<
     NonNullable<Parameters<typeof openWorld>[0]>,
     'launchKey' | 'contextInstallMode' | 'libraryPackages' | 'on'
-  > & { box?: SecretBox } = {},
+  > & { box?: SecretBox; h5p?: H5pPlayer } = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();
-  const world = await openWorld({ scorm: { store, settings, box }, lti, ...options });
+  const world = await openWorld({
+    scorm: { store, settings, box, playsH5p: h5p !== undefined },
+    lti,
+    ...options,
+  });
   const contentLog: LogEntry[] = [];
   const content = createContentApp({
     db: world.db,
     store,
     settings,
     player: await loadPlayerScript(),
+    h5p,
     log: (entry) => void contentLog.push(entry),
     box,
   });

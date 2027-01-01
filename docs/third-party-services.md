@@ -16,6 +16,16 @@ The `ldap-test` profile also uses `osixia/openldap:1.5.0` for a disposable direc
 License and the [image scripts](https://github.com/osixia/container-openldap/blob/v1.5.0/LICENSE)
 use MIT.
 
+## Packages with parts under another license
+
+The license check reads what a package says of itself. This one also holds parts under others.
+
+| Package                | Says it is | Also holds                                                | Where its notices are              |
+| ---------------------- | ---------- | --------------------------------------------------------- | ---------------------------------- |
+| `h5p-standalone` 3.8.2 | MIT        | The H5P core (GPL-3.0), jQuery (MIT), two fonts (OFL-1.1) | `apps/api/licenses/h5p-player.txt` |
+
+The API serves it unchanged from the content address, with the license texts beside it.
+
 ## Services outside the install
 
 None is called until an admin sets it up. Each is the customer's own account, under that

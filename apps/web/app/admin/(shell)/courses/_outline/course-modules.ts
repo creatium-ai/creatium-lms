@@ -4,10 +4,10 @@ import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
 import type { DraftOpening } from '../_modules/opening';
 import { kindLabel } from '../_copy/courses';
-import { CONTENT_PACKAGE } from '../_copy/kinds';
+import { packageLabel, type PackageShown } from '../_copy/kinds';
 import { completionOf, ON_OPEN, readableTime } from '../_course/facts';
 
-export interface CurriculumItem {
+export interface CurriculumItem extends PackageShown {
   optional?: boolean;
   hidden?: boolean;
   opens?: DraftOpening;
@@ -15,8 +15,6 @@ export interface CurriculumItem {
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
-  /** A package that only has pages. */
-  untracked?: boolean;
   /** What a file is. */
   fileType?: FileShown['fileType'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
@@ -56,25 +54,28 @@ const UNKNOWN = 'Something this page has no details for';
 // A tool's address only works when the LMS opens it for a learner, so it is not a link here.
 const canFollow = (kind: ShownKind, url: string): boolean => kind !== 'lti' && WEB.test(url);
 
-const isUntracked = (content: ShownContent): boolean =>
-  content.kind === 'scorm' && content.untracked === true;
+/** What a package is, when its kind does not say it. */
+const packageShown = (content: ShownContent): PackageShown =>
+  content.kind === 'scorm'
+    ? {
+        ...(content.untracked && { untracked: true }),
+        ...(content.format && { format: content.format }),
+      }
+    : {};
 
 /** What a course's own name already says is left to its file, its address or its type. */
 function nameOf(content: ShownContent): string {
   if ((content.kind === 'video' || content.kind === 'file') && content.file) {
     return content.file.fileName;
   }
-  if (isUntracked(content)) {
-    return CONTENT_PACKAGE;
-  }
   return 'url' in content && content.url !== null
     ? content.url.replace(WEB, '').replace(/\/$/, '')
-    : kindLabel(content.kind);
+    : (packageLabel(packageShown(content)) ?? kindLabel(content.kind));
 }
 
 type Facts = Pick<
   CurriculumItem,
-  'kind' | 'activity' | 'untracked' | 'fileType' | 'about' | 'href' | 'preview'
+  'kind' | 'activity' | keyof PackageShown | 'fileType' | 'about' | 'href' | 'preview'
 >;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
@@ -102,8 +103,9 @@ function factsOf(content: ShownContent): Facts {
     const href = authorFilePath(content.file.fileId);
     return { kind, ...fileShownOf(content), about: completionOf(content), href };
   }
-  if (isUntracked(content)) {
-    return { kind, untracked: true, about: ON_OPEN };
+  if (content.kind === 'scorm') {
+    const shown = packageShown(content);
+    return { kind, ...shown, about: shown.untracked ? ON_OPEN : ON_REPORT };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
