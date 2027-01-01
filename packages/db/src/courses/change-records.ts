@@ -11,6 +11,7 @@ const COLUMNS: Record<CourseField, readonly (keyof CourseRow)[]> = {
   thumbnailUrl: ['thumbnailUrl', 'coverPhoto', 'coverVersion'],
   content: CONTENT_COLUMNS,
   inOrder: ['inOrder'],
+  outlineLayout: ['outlineLayout'],
 };
 
 // A list is read anew each time, so two of them are the same when their lines are.

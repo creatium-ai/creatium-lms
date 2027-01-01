@@ -85,9 +85,21 @@ const deletionRules = (t: Record<'deletedAt' | 'deletedBy' | 'published', AnyPgC
   check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
 ];
 
+// Same list as in @open-lms/contracts; a test in the API keeps them equal.
+export const OUTLINE_LAYOUTS = ['modules', 'one_module', 'lessons'] as const;
+
+const wordChecks = (t: Record<'category' | 'outlineLayout', AnyPgColumn>) => [
+  check('courses_category_length', sql`char_length(${t.category}) between 1 and 60`),
+  check(
+    'courses_outline_layout_known',
+    sql`${t.outlineLayout} in ('modules', 'one_module', 'lessons')`,
+  ),
+];
+
 type CourseColumns = Parameters<typeof addressChecks>[0] &
   Parameters<typeof contentChecks>[0] &
   Parameters<typeof deletionRules>[0] &
+  Parameters<typeof wordChecks>[0] &
   Parameters<typeof ltiCourseRules>[0];
 
 export const courseRules = (t: CourseColumns) => [
@@ -95,6 +107,7 @@ export const courseRules = (t: CourseColumns) => [
   ...addressChecks(t),
   ...ltiCourseRules(t),
   ...deletionRules(t),
+  ...wordChecks(t),
 ];
 
 type MarkColumns = Record<

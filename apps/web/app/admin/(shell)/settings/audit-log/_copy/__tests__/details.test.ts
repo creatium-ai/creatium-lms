@@ -268,6 +268,9 @@ const linesOf = (details: AuditEvent['details'], units: UnitNames = {}, type = '
 describe('the details of a record', () => {
   it('names the order of the lessons of a course as a change', () => {
     expect(linesOf({ changed: ['inOrder'] }, {}, 'course')).toEqual(['Changed: lesson order']);
+    expect(linesOf({ changed: ['outlineLayout'] }, {}, 'course')).toEqual([
+      'Changed: how learners see the lessons',
+    ]);
   });
 
   it('names changed fields, roles and statuses in plain words', () => {

@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { courseRules, markRules } from './course-rules.js';
+import { courseRules, markRules, OUTLINE_LAYOUTS } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
@@ -91,6 +91,8 @@ export const courses = pgTable(
      * a course that is one thing of its own.
      */
     inOrder: boolean('in_order').notNull().default(false),
+    /** How learners see its modules and lessons. Nothing about a course that is one thing. */
+    outlineLayout: text('outline_layout', { enum: OUTLINE_LAYOUTS }).notNull().default('modules'),
     /** Whether the course gives a grade. What each lesson counts is in `course_items`. */
     gradesEnabled: boolean('grades_enabled').notNull().default(false),
     /** One more after each change of its modules: a save from an older one is refused. */
@@ -115,7 +117,6 @@ export const courses = pgTable(
       'courses_one_picture',
       sql`num_nonnulls(${t.thumbnailUrl}, ${t.coverPhoto}, ${t.coverVersion}) <= 1`,
     ),
-    check('courses_category_length', sql`char_length(${t.category}) between 1 and 60`),
     // No cascade: a file a course plays cannot be deleted from under it.
     foreignKey({
       name: 'courses_video_organisation_fk',

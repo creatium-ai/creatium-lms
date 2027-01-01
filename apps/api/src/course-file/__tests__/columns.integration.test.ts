@@ -21,6 +21,7 @@ const NOT_FROM_THE_FILE = {
     coverVersion: 'the picture comes along, under an id of its own',
     videoId: 'the video comes along, under an id of its own',
     ltiToolId: 'a tool is registered in each LMS',
+    outlineLayout: 'the list of modules again: the file has no place for it yet',
   },
   modules: {
     id: 'its own',
