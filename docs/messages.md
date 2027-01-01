@@ -9,7 +9,9 @@ Messages**.
 - People who have the same course now.
 - A person and the manager of their team, or of the unit above it.
 - A learner and the people who run their course: whoever may change courses in the whole company and,
-  by the audit log, has changed this one. Either of them can begin.
+  by the audit log, has changed this one. Downloading it or giving it to people is no change. The
+  learner can begin. Who runs the course finds its people with the right to see the progress of the
+  whole company, and can otherwise answer.
 
 It is asked again for every message. When a course ends for one of them, or someone changes teams,
 they can still read what they wrote but not write more. Nobody can search the whole company: the way
