@@ -113,7 +113,7 @@ const hasPeople = async (db: Database, of: OfDate): Promise<boolean> =>
   of.scope.units === 'all' ||
   (await onDate(db, of, eq(sessionSignUps.state, 'going')).limit(1)).length > 0;
 
-/** The room for whoever plans the dates of the course, or marks the people on this one. */
+/** The room for whoever marks the people on the date. */
 export async function roomForTrainer(
   db: Database,
   of: { scope: UnitScope; courseId: string; dateId: string },

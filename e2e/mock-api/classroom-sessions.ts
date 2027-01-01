@@ -299,7 +299,7 @@ async function inCourse(
   const ofDate = ONE_DATE.exec(pathname);
   if (ofDate) {
     const room = roomOf(token, ofDate[1]);
-    const asksPeople = ofDate[3] === 'people' || ofDate[3] === 'attendance';
+    const asksPeople = ['people', 'attendance', 'join'].includes(ofDate[3] ?? '');
     if (!(asksPeople ? may.canSeePeople : may.canPlan)) {
       return failure('forbidden');
     }

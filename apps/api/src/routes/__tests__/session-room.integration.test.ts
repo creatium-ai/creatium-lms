@@ -187,13 +187,14 @@ describe('nobody goes in', () => {
 });
 
 describe('whoever leads', () => {
-  it('moderates: who plans the dates, and who marks the people on this one', async () => {
+  it('moderates: who may mark the people on this date', async () => {
     const date = await dateIn();
     const { who } = await learnerOn(date, 'going');
     const roleOf = async (by: Actor) =>
       joinOf(await by.call('post', `${date.date}/join`)).searchParams.get('role');
-    expect(await roleOf(author)).toBe('MODERATOR');
-    expect(await roleOf(await w.actor(['manager']))).toBe('MODERATOR');
+    for (const roles of [['admin'], ['manager'], ['author', 'manager']] as const) {
+      expect(await roleOf(await w.actor([...roles]))).toBe('MODERATOR');
+    }
 
     const unit = { organisationId: w.org };
     const [theirs, others] = [await seedUnit(w.db, w.org), await seedUnit(w.db, w.org)];
@@ -209,12 +210,25 @@ describe('whoever leads', () => {
     expect(codeOf(await stranger.call('post', `${date.date}/join`))).toEqual([404, 'not_found']);
   });
 
-  it('is never an auditor or a learner', async () => {
+  it('is never a learner, an auditor, or someone who only plans the dates', async () => {
     const date = await dateIn();
     const { who } = await learnerOn(date, 'going');
-    for (const by of [who, await w.actor(['auditor'])]) {
+    const auditors = [await w.actor(['auditor']), await w.actor(['author', 'auditor'])];
+    for (const by of [who, author, ...auditors]) {
       expect(codeOf(await by.call('post', `${date.date}/join`))).toEqual([403, 'forbidden']);
     }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is not named to someone who only plans: they get the numbers', async () => {
+    const date = await dateIn();
+    await (await learnerOn(date, 'going')).join();
+    expect(codeOf(await author.call('get', `${date.date}/people`))).toEqual([403, 'forbidden']);
+    const res = await author.call('get', `/courses/${date.courseId}/sessions`);
+    const { lessons, canMark, canSeePeople } = CourseSessions.parse(res.body);
+    expect([canMark, canSeePeople]).toEqual([false, false]);
+    expect(lessons[0].past).toMatchObject([{ id: date.dateId, going: 1, meetingRoom: true }]);
+    expect(JSON.stringify(res.body)).not.toContain('joined');
   });
 
   it('plans a date in the room only in a company with a meeting server', async () => {

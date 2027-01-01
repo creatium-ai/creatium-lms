@@ -39,7 +39,7 @@ import { toDateValues, toSessionLesson, toSessionPerson } from './session-shapes
 // Whoever works on the course plans its dates and reads how many people are on each. Who they are,
 // and who was there, is for those who see how these people are doing, as in the gradebook. Someone
 // who only audits marks nobody.
-export const PLANS = 'courses.manage';
+const PLANS = 'courses.manage';
 const FOLLOWS = 'progress.read';
 const SEES = overUnits(FOLLOWS);
 export const MARKS = changesOverUnits(FOLLOWS);
@@ -47,7 +47,7 @@ const PATH = '/courses/:courseId/sessions';
 const DATE = '/courses/:courseId/session-dates/:dateId';
 
 /** Every course for an author, and for anyone else those of the people they see. */
-export function reachOf(principal: Principal, scopes: Scopes): UnitScope {
+function reachOf(principal: Principal, scopes: Scopes): UnitScope {
   return principal.permissions.includes(PLANS)
     ? wholeOrganisation(principal.organisationId)
     : (scopes[FOLLOWS] ?? { organisationId: principal.organisationId, units: [] });
