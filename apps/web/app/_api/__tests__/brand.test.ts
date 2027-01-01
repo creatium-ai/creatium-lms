@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { removePicture, saveLook, savePicture } from '../brand';
+import { removePicture, saveLook, savePicture, saveTheme } from '../brand';
 
 const version = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 const picture = { contentType: 'image/png', data: 'AA==' } as const;
@@ -23,6 +23,21 @@ it('keeps the original session argument and reads answers from before tab icons'
   expect(send.mock.calls.map(([url, options]) => [url, options?.method])).toEqual([
     [baseUrl + '/admin/brand/logo', 'PUT'],
     [baseUrl + '/admin/brand/logo', 'DELETE'],
+  ]);
+});
+
+it('distinguishes an unseen theme from a default and an explicit choice', async () => {
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(brand));
+  const session = { token: 'test', baseUrl, fetch: send };
+  const choice = { theme: 'studio' } as const;
+  await saveTheme(choice, session);
+  await saveTheme(choice, session, null);
+  await saveTheme(choice, session, 'paper');
+  const path = baseUrl + '/admin/brand/theme';
+  expect(send.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([
+    [path, 'PUT', JSON.stringify(choice)],
+    [path + '?seenTheme=none', 'PUT', JSON.stringify(choice)],
+    [path + '?seenTheme=paper', 'PUT', JSON.stringify(choice)],
   ]);
 });
 

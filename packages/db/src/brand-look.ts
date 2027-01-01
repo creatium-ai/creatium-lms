@@ -1,8 +1,8 @@
 import { and, eq, ne, or, sql } from 'drizzle-orm';
-import { recordAudit, type AuditActor } from './audit.js';
+import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
 import { movedFields } from './moved-since.js';
-import { brandLooks, organisations } from './schema.js';
+import { brandLooks, LEARNER_THEME_IDS, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'accentColor'>;
@@ -61,14 +61,34 @@ export async function saveBrandLook(
   });
 }
 
+async function lockedTheme(tx: Transaction, organisationId: string) {
+  const [row] = await tx
+    .select({ theme: organisations.learnerTheme })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId))
+    .for('no key update');
+  if (!row) {
+    return undefined;
+  }
+  // GET /me/brand presents a theme that no longer exists as the default.
+  return row.theme && LEARNER_THEME_IDS.includes(row.theme) ? row.theme : null;
+}
+
 /** Sets the one theme every learner of the organization sees; null for the default. */
 export async function saveLearnerTheme(
   db: Database,
   actor: AuditActor,
   theme: LearnerThemeRow,
-): Promise<void> {
+  seen?: LearnerThemeRow,
+): Promise<boolean> {
   const { organisationId } = actor;
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    if (seen !== undefined) {
+      const current = await lockedTheme(tx, organisationId);
+      if (current !== seen && current !== theme) {
+        return false;
+      }
+    }
     const [changed] = await tx
       .update(organisations)
       .set({ learnerTheme: theme })
@@ -80,12 +100,13 @@ export async function saveLearnerTheme(
       )
       .returning({ id: organisations.id });
     if (!changed) {
-      return;
+      return true;
     }
     await recordAudit(tx, actor, {
       action: 'brand.theme_changed',
       targetId: organisationId,
       details: {},
     });
+    return true;
   });
 }

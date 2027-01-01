@@ -435,6 +435,42 @@ describe('the learner theme', () => {
   const putTheme = (principal: Principal, theme: unknown) =>
     as(principal).put('/admin/brand/theme').send({ theme });
 
+  it.each([
+    [null, 'paper', 'studio'],
+    ['atlas', 'studio', 'paper'],
+    ['paper', null, 'atlas'],
+  ])('keeps a change from %s to %s over a stale save of %s', async (initial, peer, wanted) => {
+    const id = await seedOrganisation(t.db);
+    const first = await seedPrincipal(t, id, 'admin');
+    const second = await seedPrincipal(t, id, 'admin');
+    const viewer = await seedPrincipal(t, id);
+    await putTheme(first, initial).expect(200);
+    const seenTheme = (await brandOf(first)).theme ?? 'none';
+    await putTheme(second, peer).expect(200);
+    const records = await brandChanges(id);
+    const refused = await putTheme(first, wanted).query({ seenTheme }).expect(409);
+    expect(refused.body.error.code).toBe('conflict');
+    expect((await brandOf(viewer)).theme).toBe(peer);
+    await putTheme(first, peer).query({ seenTheme }).expect(200);
+    expect(await brandChanges(id)).toEqual(records);
+
+    await putTheme(first, wanted)
+      .query({ seenTheme: peer ?? 'none' })
+      .expect(200);
+    expect((await brandOf(viewer)).theme).toBe(wanted);
+    expect(await brandChanges(id)).toEqual([
+      ...records,
+      { action: 'brand.theme_changed', actorId: first.id, details: {} },
+    ]);
+  });
+
+  it('refuses an unknown observed theme without saving', async () => {
+    const id = await seedOrganisation(t.db);
+    const editor = await seedPrincipal(t, id, 'admin');
+    await putTheme(editor, 'paper').query({ seenTheme: 'unknown' }).expect(400);
+    expect(await brandChanges(id)).toEqual([]);
+  });
+
   it('records only theme transitions, including concurrent saves and returning to default', async () => {
     const id = await seedOrganisation(t.db);
     const editor = await seedPrincipal(t, id, 'admin');
@@ -480,6 +516,7 @@ describe('the learner theme', () => {
     const answer = await as(learner).get('/me/brand');
     expect(answer.status).toBe(200);
     expect(answer.body).toMatchObject({ theme: null });
+    await putTheme(admin, 'studio').query({ seenTheme: 'none' }).expect(200);
     await putTheme(admin, null);
   });
 });
