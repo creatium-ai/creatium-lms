@@ -42,7 +42,6 @@ import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
 import { lessonFileMaxBytes } from './lesson-files/settings.js';
-import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 
 setAddresses(process.env);
 logMistypedSettings(process.env, logTo(logger));
@@ -178,7 +177,6 @@ process.once('SIGTERM', () => {
   }).then(() => logger.info('api stopped'));
 });
 
-startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
