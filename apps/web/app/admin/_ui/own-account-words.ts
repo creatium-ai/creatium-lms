@@ -18,12 +18,18 @@ export const CALENDAR_LINK_DID: Readonly<Record<string, string>> = {
   'person.calendar_link_ended': 'turned off the calendar link of',
 };
 
+/** Which emails and alerts the person gets. */
+export const NOTICE_CHOICE_DID: Readonly<Record<string, string>> = {
+  'person.notice_choice_changed': 'changed the emails and alerts of',
+};
+
 /** What a person does to themselves, the first two also an admin to them. */
 const OWN_CHANGES: ReadonlySet<string> = new Set([
   'person.updated',
   'person.data_exported',
   ...Object.keys(OWN_SIGN_IN_DID),
   ...Object.keys(CALENDAR_LINK_DID),
+  ...Object.keys(NOTICE_CHOICE_DID),
 ]);
 
 export const changedThemselves = ({ action, actor, subject }: AuditEvent): boolean =>

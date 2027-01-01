@@ -39,7 +39,13 @@ function answer(me = personWith('admin'), status = 200) {
       return Response.json({ enabled: false, problem: null, notSent: 0, unsure: 0 });
     }
     if (url.endsWith('/admin/reminders')) {
-      const reminders = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+      const reminders = {
+        enabled: false,
+        managers: false,
+        completions: false,
+        daysBefore: [7, 1],
+        daysAfter: [1, 7],
+      };
       return Response.json({ ...reminders, problem: null, notSent: 0, unsure: 0 });
     }
     return Response.json({ error: { code: 'not_found' } }, { status: 404 });

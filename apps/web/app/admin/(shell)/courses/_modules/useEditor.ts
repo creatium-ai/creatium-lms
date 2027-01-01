@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Choice } from './_add/choices';
+import type { Asking } from './asking';
 import {
   homeOf,
   isModuleFull,
@@ -26,15 +26,6 @@ import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
-
-/** What is being asked, in a dialog over the list. */
-export type Asking =
-  /** `as`: what is added, where the page asked that already. */
-  | { kind: 'add'; moduleKey: string; as?: Choice }
-  /** `key`: of the page to go on with, or the one a new page gets. */
-  | { kind: 'write'; moduleKey: string; key: string }
-  | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
-  | { kind: 'remove_module'; key: string };
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;
 const fieldOf = (key: string): string => `[data-name="${key}"]`;
@@ -80,6 +71,11 @@ function moduleActions({ draft, apply, act, ask, close }: Desk) {
       const { key } = module;
       const message = SAID.moduleMoved(calledIn(draft, module), index + 1, draft.length);
       act({ do: 'move_module', key, index }, message, menuOf(key));
+    },
+    openModule: (module: DraftModule, opens: DraftModule['opens']) => {
+      const { key } = module;
+      act({ do: 'open_module', key, opens }, SAID.changed(calledIn(draft, module)), menuOf(key));
+      close();
     },
     removeModule,
     /** Asks first when something is in it. */

@@ -4,6 +4,7 @@ export const JOB_LABELS = {
   'company-import': 'Company imports',
   mail: 'Outgoing email',
   'next-courses': 'Next course assignments',
+  'course-places': 'Course requests and waitlists',
   'connector-sync': 'Updates from connected apps',
   'overdue-moves': 'Overdue company moves',
   'course-previews': 'Old course previews',

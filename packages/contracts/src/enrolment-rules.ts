@@ -15,7 +15,12 @@ const UnitTarget = z.strictObject({
   includeDescendants: z.boolean(),
 });
 const OrganisationTarget = z.strictObject({ kind: z.literal('organisation') });
-const CourseTarget = z.strictObject({ kind: z.literal('course'), afterCourseId: Id });
+const CourseTarget = z.strictObject({
+  kind: z.literal('course'),
+  afterCourseId: Id,
+  /** Whoever is enrolled in that course, for as long as they are. Left out: whoever finishes it. */
+  enrolled: z.literal(true).optional(),
+});
 
 const Named = { name: z.string() };
 
@@ -27,7 +32,7 @@ export const NAMED_MEMBER_TARGETS = [
   OrganisationTarget,
 ] as const;
 
-/** Who a rule enrols: people by where they belong, or whoever finishes another course. */
+/** Who a rule enrols: people by where they belong, or whoever finishes or is in another course. */
 export const EnrolmentRuleTarget = z.discriminatedUnion('kind', [...MEMBER_TARGETS, CourseTarget]);
 export type EnrolmentRuleTarget = z.infer<typeof EnrolmentRuleTarget>;
 
@@ -67,6 +72,8 @@ export const EnrolmentRule = z.object({
   courseId: Id,
   target: z.discriminatedUnion('kind', [...NAMED_MEMBER_TARGETS, CourseTarget.extend(Named)]),
   due: DueDate,
+  /** The category that gives this course, by a rule of its own. Only that one can be changed. */
+  category: z.string().optional(),
   createdAt: z.iso.datetime(),
 });
 export type EnrolmentRule = z.infer<typeof EnrolmentRule>;

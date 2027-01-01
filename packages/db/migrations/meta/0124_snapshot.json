@@ -1,5 +1,5 @@
 {
-  "id": "89d4a291-e33e-4fb6-a4ab-8100051fb906",
+  "id": "c66a9362-f0ec-42b4-a3e8-d9a22b06fa11",
   "prevId": "b36dbc1b-bbd1-49cf-a2d0-4b57cb075d96",
   "version": "7",
   "dialect": "postgresql",
@@ -16516,6 +16516,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "must_accept": {
           "name": "must_accept",
           "type": "boolean",
@@ -16543,6 +16549,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -16626,11 +16638,15 @@
         },
         "company_policies_one_content": {
           "name": "company_policies_one_content",
-          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\", \"company_policies\".\"doc\") = 1"
         },
         "company_policies_https": {
           "name": "company_policies_https",
           "value": "\"company_policies\".\"url\" like 'https://%'"
+        },
+        "company_policies_doc_size": {
+          "name": "company_policies_doc_size",
+          "value": "jsonb_typeof(\"company_policies\".\"doc\") = 'object'\n        and octet_length(\"company_policies\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -16798,6 +16814,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -16872,11 +16894,15 @@
         },
         "company_policy_versions_one_content": {
           "name": "company_policy_versions_one_content",
-          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\", \"company_policy_versions\".\"doc\") = 1"
         },
         "company_policy_versions_https": {
           "name": "company_policy_versions_https",
           "value": "\"company_policy_versions\".\"url\" like 'https://%'"
+        },
+        "company_policy_versions_doc_size": {
+          "name": "company_policy_versions_doc_size",
+          "value": "jsonb_typeof(\"company_policy_versions\".\"doc\") = 'object'\n        and octet_length(\"company_policy_versions\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -16952,552 +16978,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.lti_shared_courses": {
-      "name": "lti_shared_courses",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deployment_id": {
-          "name": "deployment_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "authentication_url": {
-          "name": "authentication_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "token_url": {
-          "name": "token_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "jwks_url": {
-          "name": "jwks_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kid": {
-          "name": "kid",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "public_jwk": {
-          "name": "public_jwk",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_private_key": {
-          "name": "sealed_private_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "send_scores": {
-          "name": "send_scores",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "lti_shared_courses_org": {
-          "name": "lti_shared_courses_org",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lti_shared_courses_course": {
-          "name": "lti_shared_courses_course",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lti_shared_courses_organisation_id_organisations_id_fk": {
-          "name": "lti_shared_courses_organisation_id_organisations_id_fk",
-          "tableFrom": "lti_shared_courses",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lti_shared_courses_course_fk": {
-          "name": "lti_shared_courses_course_fk",
-          "tableFrom": "lti_shared_courses",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "lti_shared_courses_id_organisation_id_unique": {
-          "name": "lti_shared_courses_id_organisation_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "lti_shared_courses_name_length": {
-          "name": "lti_shared_courses_name_length",
-          "value": "char_length(\"lti_shared_courses\".\"name\") between 1 and 200"
-        },
-        "lti_shared_courses_sealed": {
-          "name": "lti_shared_courses_sealed",
-          "value": "\"lti_shared_courses\".\"sealed_private_key\" ~ '^v1\\.'"
-        },
-        "lti_shared_courses_all_or_nothing": {
-          "name": "lti_shared_courses_all_or_nothing",
-          "value": "num_nonnulls(\"lti_shared_courses\".\"issuer\", \"lti_shared_courses\".\"client_id\", \"lti_shared_courses\".\"deployment_id\", \"lti_shared_courses\".\"authentication_url\", \"lti_shared_courses\".\"token_url\", \"lti_shared_courses\".\"jwks_url\") in (0, 6)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.lti_shared_people": {
-      "name": "lti_shared_people",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shared_course_id": {
-          "name": "shared_course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_item": {
-          "name": "line_item",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "score_sent": {
-          "name": "score_sent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "score_failures": {
-          "name": "score_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "score_after": {
-          "name": "score_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "lti_shared_people_subject": {
-          "name": "lti_shared_people_subject",
-          "columns": [
-            {
-              "expression": "shared_course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "issuer",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "subject",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lti_shared_people_user": {
-          "name": "lti_shared_people_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lti_shared_people_course_fk": {
-          "name": "lti_shared_people_course_fk",
-          "tableFrom": "lti_shared_people",
-          "tableTo": "lti_shared_courses",
-          "columnsFrom": [
-            "shared_course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lti_shared_people_user_fk": {
-          "name": "lti_shared_people_user_fk",
-          "tableFrom": "lti_shared_people",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.lti_shared_visits": {
-      "name": "lti_shared_visits",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shared_course_id": {
-          "name": "shared_course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state_hash": {
-          "name": "state_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nonce_hash": {
-          "name": "nonce_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "browser_hash": {
-          "name": "browser_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "lti_shared_visits_state": {
-          "name": "lti_shared_visits_state",
-          "columns": [
-            {
-              "expression": "state_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lti_shared_visits_token": {
-          "name": "lti_shared_visits_token",
-          "columns": [
-            {
-              "expression": "token_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lti_shared_visits_expiry": {
-          "name": "lti_shared_visits_expiry",
-          "columns": [
-            {
-              "expression": "shared_course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "lti_shared_visits_user": {
-          "name": "lti_shared_visits_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "lti_shared_visits_course_fk": {
-          "name": "lti_shared_visits_course_fk",
-          "tableFrom": "lti_shared_visits",
-          "tableTo": "lti_shared_courses",
-          "columnsFrom": [
-            "shared_course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "lti_shared_visits_user_fk": {
-          "name": "lti_shared_visits_user_fk",
-          "tableFrom": "lti_shared_visits",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "lti_shared_visits_session_has_person": {
-          "name": "lti_shared_visits_session_has_person",
-          "value": "(\"lti_shared_visits\".\"token_hash\" is null) = (\"lti_shared_visits\".\"user_id\" is null)"
-        }
-      },
       "isRLSEnabled": false
     }
   },

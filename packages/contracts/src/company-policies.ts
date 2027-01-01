@@ -2,15 +2,16 @@ import { z } from 'zod';
 import { CoachUrl } from './ai-coach.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
+import { MAX_POLICY_TEXT, PolicyDoc, PolicyDocInput } from './policy-page.js';
+import { searchText } from './search-text.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const COMPANY_POLICY_LIMITS = {
-  /** Policies one company can have. */
+  /** Policies one company can have, without those it no longer uses. */
   policies: 20,
   title: 120,
-  /** About ten printed pages. A longer one is a link. */
-  text: 30_000,
+  text: MAX_POLICY_TEXT,
   pageSize: 50,
   maxPageSize: 100,
   cursor: 512,
@@ -52,8 +53,9 @@ const Text = z
       .refine(canBeSeen, NOT_SEEN),
   );
 
-/** The words themselves, or the page of the company that has them. */
+/** The words themselves, written as a page or as plain text, or the page of the company that has them. */
 export const CompanyPolicyContent = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('page'), doc: PolicyDocInput }),
   z.strictObject({ kind: z.literal('text'), text: Text }),
   z.strictObject({ kind: z.literal('link'), url: CoachUrl }),
 ]);
@@ -92,6 +94,10 @@ export const CompanyPolicySeen = z.strictObject({
     .transform(Number),
 });
 
+/** The published policy its sender saw, which nobody reads or accepts from now on. */
+export const StopPolicyBody = z.strictObject({ revision: Count });
+export type StopPolicyBody = z.infer<typeof StopPolicyBody>;
+
 export const CompanyPolicyParams = z.object({ id: Id });
 
 export const CompanyPolicySummary = z.object({
@@ -100,6 +106,8 @@ export const CompanyPolicySummary = z.object({
   mustAccept: z.boolean(),
   version: Version,
   publishedAt: Time.nullable(),
+  /** Since when it is no longer used: nobody reads or accepts it, and it stays as it is. */
+  stoppedAt: Time.nullable(),
   /** People who need not accept it (again), of all who can sign in. */
   accepted: Count,
   people: Count,
@@ -107,6 +115,7 @@ export const CompanyPolicySummary = z.object({
 export type CompanyPolicySummary = z.infer<typeof CompanyPolicySummary>;
 
 const StoredContent = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('page'), doc: PolicyDoc }),
   z.object({ kind: z.literal('text'), text: z.string() }),
   z.object({ kind: z.literal('link'), url: z.string() }),
 ]);
@@ -178,11 +187,17 @@ export type AcceptPolicyBody = z.infer<typeof AcceptPolicyBody>;
 export const MyCompanyPolicy = z.object({
   id: z.guid(),
   title: z.string(),
-  /** Null: it is a text, which is asked for when it is opened. */
+  /** Null: it has words of its own, which are asked for when it is opened. */
   url: z.string().nullable(),
+  /** The one people read now. It can be newer than the one that was accepted. */
+  version: Version,
   ...Accepted,
 });
 export type MyCompanyPolicy = z.infer<typeof MyCompanyPolicy>;
+
+/** `search` finds a few letters anywhere in the title or the words. */
+export const MyCompanyPoliciesQuery = z.object({ search: searchText(100).optional() });
+export type MyCompanyPoliciesQuery = z.infer<typeof MyCompanyPoliciesQuery>;
 
 export const MyCompanyPolicies = z.object({ items: z.array(MyCompanyPolicy) });
 export type MyCompanyPolicies = z.infer<typeof MyCompanyPolicies>;

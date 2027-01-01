@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
+import { pasteAsText } from '../paste-html';
 
 const HTML = 'text/html';
 const TEXT = 'text/plain';
@@ -115,6 +116,8 @@ export async function paste(editor: Editor, plain: boolean) {
   const event = pasteEvent(type, value);
   if (type === HTML && typeof value === 'string') {
     editor.view.pasteHTML(value, event);
+  } else if (plain && typeof value === 'string') {
+    pasteAsText(editor.view, value, event);
   } else {
     editor.view.pasteText(typeof value === 'string' ? value : '', event);
   }

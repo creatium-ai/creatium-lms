@@ -6,6 +6,7 @@ import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
+import type { CourseParts } from './parts/useCourseParts';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
@@ -22,6 +23,7 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
@@ -69,9 +71,23 @@ function addLabelOf({
 const isHeld = ({ choice, direct, limit, file }: ActionsProps): boolean =>
   limit !== null || (choice === 'file' && file.file === null) || (direct.review && direct.disabled);
 
+/** Adds what is chosen of another course. */
+const CommitParts = ({ parts, limit }: ActionsProps): JSX.Element => (
+  <Button
+    onClick={() => void parts.add()}
+    loading={parts.isBusy}
+    disabled={limit !== null || parts.count === 0}
+  >
+    {addChosen(parts.count)}
+  </Button>
+);
+
 function Commit(props: ActionsProps): JSX.Element | null {
   const { choice, direct, formId, limit, picking, form, tool } = props;
   const addLabel = addLabelOf({ choice, direct, form, tool });
+  if (choice === 'course') {
+    return <CommitParts {...props} />;
+  }
   if (choice === 'library') {
     return (
       <Button onClick={picking.add} disabled={limit !== null || picking.overLimit}>

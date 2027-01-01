@@ -859,8 +859,92 @@
     {
       "idx": 124,
       "version": "7",
-      "when": 1798776861295,
-      "tag": "0124_lti_shared_courses",
+      "when": 1798788015442,
+      "tag": "0124_policy_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798788019679,
+      "tag": "0125_policy_stopped",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798788070233,
+      "tag": "0126_course_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798788117678,
+      "tag": "0127_opening_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798788588571,
+      "tag": "0128_join_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1798788711489,
+      "tag": "0129_completion_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798788728499,
+      "tag": "0130_muted_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798788949568,
+      "tag": "0131_enroll_ways",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798789210204,
+      "tag": "0132_learner_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798789270240,
+      "tag": "0133_course_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798789390742,
+      "tag": "0134_course_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798791137442,
+      "tag": "0135_work_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798791197442,
+      "tag": "0136_lti_shared_courses",
       "breakpoints": true
     }
   ]

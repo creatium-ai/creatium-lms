@@ -4,6 +4,7 @@ import {
   countNotEmailed,
   findReminderSettings,
   saveReminderSettings,
+  TEAM_FINISHED,
   TEAM_LATE,
   type Database,
 } from '@open-lms/db';
@@ -23,8 +24,8 @@ const sameDays = (before: number[], after: number[]) =>
 /** With mail unavailable an admin can still stop manager emails without changing learner reminders. */
 const onlyStopsManagers = (before: ReminderSettings, to: ReminderSettings) =>
   before.enabled &&
-  before.managers &&
-  !to.managers &&
+  (before.managers || !to.managers) &&
+  (before.completions || !to.completions) &&
   sameDays(before.daysBefore, to.daysBefore) &&
   sameDays(before.daysAfter, to.daysAfter);
 
@@ -39,7 +40,7 @@ export function registerReminderRoutes(api: Api, db: () => Database, setup: Send
   const describe = async (organisationId: string): Promise<Reminders> => ({
     ...(await findReminderSettings(db(), organisationId)),
     problem: sendProblem(setup),
-    ...(await countNotEmailed(db(), organisationId, COURSE_DUE, TEAM_LATE)),
+    ...(await countNotEmailed(db(), organisationId, COURSE_DUE, TEAM_LATE, TEAM_FINISHED)),
   });
 
   api.route({

@@ -3,6 +3,7 @@ import {
   CompanyPolicyParams,
   CompanyPolicyText,
   MyCompanyPolicies,
+  MyCompanyPoliciesQuery,
   OpenCompanyPolicy,
 } from '@open-lms/contracts';
 import {
@@ -14,9 +15,10 @@ import {
 } from '@open-lms/db';
 import { z } from 'zod';
 import { type Principal } from '../auth/principal.js';
+import { noSuchPolicy } from '../company-policies/refusals.js';
+import { withWords } from '../company-policies/words.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { noSuchPolicy } from './company-policies.js';
 
 const access = 'signed-in';
 const CHANGED = 'This policy has changed. Read the new version';
@@ -29,7 +31,10 @@ function registerAccepting(api: Api, db: () => Database): void {
     path: '/me/company-policies/open',
     access,
     response: OpenCompanyPolicy,
-    handler: ({ principal }) => openCompanyPolicy(db(), readerOf(principal)),
+    handler: async ({ principal }) => {
+      const { policy, left } = await openCompanyPolicy(db(), readerOf(principal));
+      return { policy: policy && withWords(policy), left };
+    },
   });
 
   api.route({
@@ -59,13 +64,17 @@ function registerReading(api: Api, db: () => Database): void {
     method: 'get',
     path: '/me/company-policies',
     access,
+    query: MyCompanyPoliciesQuery,
     response: MyCompanyPolicies,
-    handler: async ({ principal }) => ({
-      items: (await listMyPolicies(db(), readerOf(principal))).map(({ acceptedAt, ...policy }) => ({
-        ...policy,
-        acceptedAt: acceptedAt?.toISOString() ?? null,
-      })),
-    }),
+    handler: async ({ principal, query }) => {
+      const policies = await listMyPolicies(db(), readerOf(principal), query.search);
+      return {
+        items: policies.map(({ acceptedAt, ...policy }) => ({
+          ...policy,
+          acceptedAt: acceptedAt?.toISOString() ?? null,
+        })),
+      };
+    },
   });
 
   api.route({
@@ -79,7 +88,7 @@ function registerReading(api: Api, db: () => Database): void {
       if (!policy) {
         throw noSuchPolicy();
       }
-      return policy;
+      return withWords(policy);
     },
   });
 }

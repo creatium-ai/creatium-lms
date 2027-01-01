@@ -75,7 +75,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/launch.ts writeAttempt',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
-    'lti/launches.ts spendLtiStart',
   ],
   'the preview, once it found the lesson in a course with the condition': [
     'courses/preview/course.ts lessonsAtCreatium',
@@ -96,6 +95,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/opening.ts opensAt',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
   ],
@@ -112,6 +112,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WAITS',
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
+  ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
+  'its own SQL leaves deleted courses out': [
+    'category-rules/count.ts countCategoryRule',
+    'category-rules/read.ts namedRules',
+  ],
+  'it only locks, and what comes after it looks whether the course is there': [
+    'category-rules/lock.ts lockBeforeMove',
+    'category-rules/lock.ts lockBeforePublishing',
+    'enrolment-rules/change.ts holdEnrolling',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',

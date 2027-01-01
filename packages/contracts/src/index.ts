@@ -27,6 +27,7 @@ export * from './background-jobs.js';
 export * from './course-emails.js';
 export * from './reminders.js';
 export * from './company-policies.js';
+export * from './policy-page.js';
 export * from './notifications.js';
 export * from './devices.js';
 export * from './groups.js';
@@ -42,6 +43,7 @@ export * from './move-in.js';
 export * from './move-out.js';
 export * from './my-sign-in.js';
 export * from './calendar-link.js';
+export * from './notice-choices.js';
 export * from './first-admin.js';
 export * from './library.js';
 export * from './library-package.js';
@@ -54,12 +56,15 @@ export * from './own-values.js';
 export * from './overview.js';
 export * from './analytics.js';
 export * from './due-date.js';
+export * from './join-code.js';
 export * from './enrolment-rules.js';
+export * from './category-rules.js';
 export * from './learning-paths/index.js';
 export * from './scim-tokens.js';
 export * from './setup.js';
 export * from './whole-characters.js';
 export * from './seen-name.js';
+export * from './work-details.js';
 
 export const HealthResponse = z.object({
   status: z.literal('ok'),

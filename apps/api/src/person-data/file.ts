@@ -1,7 +1,8 @@
 import { setImmediate } from 'node:timers/promises';
 import { PERSON_FILES, type GivenTable, type PersonFile, type TakeRows } from '@open-lms/db';
 import { pageEnd, pageStart, sectionEnd, sectionRow, sectionStart } from './page.js';
-import { SECTIONS, type Section } from './sections.js';
+import { type Section } from './section.js';
+import { SECTIONS } from './sections.js';
 import { zipWriter, type ZipEntry } from './zip-writer.js';
 
 export const PAGE_NAME = 'index.html';
@@ -45,6 +46,7 @@ export function personFile(at: Date, most?: number) {
   const page = zip.file(PAGE_NAME);
   const files = new Map(PERSON_FILES.map((name) => [name, jsonFile(zip.file(nameOf(name)))]));
   let open: Open | undefined;
+  let hasOwnWords = false;
 
   const endSection = async () => {
     if (open) {
@@ -52,6 +54,7 @@ export function personFile(at: Date, most?: number) {
     }
   };
   const startSection = async (given: GivenTable): Promise<Open> => {
+    hasOwnWords ||= given.onlyForOneself === true;
     await (open ? endSection() : page.write(pageStart(at)));
     const section = SECTIONS[given.as];
     await page.write(sectionStart(section));
@@ -70,7 +73,7 @@ export function personFile(at: Date, most?: number) {
   };
   const finish = async (): Promise<Buffer[]> => {
     await endSection();
-    await page.write(pageEnd());
+    await page.write(pageEnd(hasOwnWords));
     for (const file of files.values()) {
       await file.end();
     }

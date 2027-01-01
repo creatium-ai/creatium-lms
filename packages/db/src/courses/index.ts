@@ -4,10 +4,17 @@ export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export { assignByFile, type Assignment, type AssignByFileResult } from './assign-by-file.js';
 export * from './assign-file.js';
+export * from './enrolment-list.js';
 export * from './authoring.js';
 export { createCourseOnce, type CourseTryResult } from './create-try.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
+export {
+  addCourseParts,
+  type CourseParts,
+  type PartsRefusal,
+  type PartsResult,
+} from './parts/index.js';
 export {
   deleteCourse,
   type CourseDeleteResult,
@@ -24,10 +31,28 @@ export * from './certificates.js';
 export * from './course-grades.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+export { readCourseSkills, saveCourseSkills } from './course-skills.js';
+export * from './skill-evidence.js';
 export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
+export {
+  type CourseKey,
+  type JoinRules,
+  type JoinRulesNow,
+  readJoinRules,
+  wayIn,
+  type WayIn,
+} from './join-rules.js';
+export * from './join-rules-save.js';
+export * from './join-requests.js';
+export * from './answer-requests.js';
+export { coursesToTellOf, tellOfRequests } from './join-notices.js';
+export { coursesWithFreePlaces, dropEndedRequests, fillFreePlaces } from './waitlist.js';
+export * from './catalog-join.js';
+export { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from './join-code.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';
@@ -50,6 +75,7 @@ export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
+export { type Opening } from './items/opening.js';
 export { shownIn } from './items/shown.js';
 export { settleCourse } from './items/total.js';
 export { type PublishResult } from './modules/publish.js';

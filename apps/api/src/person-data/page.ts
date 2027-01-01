@@ -1,5 +1,5 @@
 import { type KeptBack, type PersonRow } from '@open-lms/db';
-import { type Section } from './sections.js';
+import { type Section } from './section.js';
 
 const ESCAPED: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -103,9 +103,13 @@ const ALSO_NOT_GIVEN = [
   "An AI coach's notes about the person.",
 ];
 
-export const pageEnd = (): string => `<h2>What is not in this file</h2>
+/** For an admin's file. Who wrote them gets them in their own. */
+const NO_NOTES =
+  'The private notes this person wrote for themselves in lessons. Only they can download those.';
+
+export const pageEnd = (hasOwnWords: boolean): string => `<h2>What is not in this file</h2>
 <ul>
-${[...Object.values(NOT_GIVEN), ...ALSO_NOT_GIVEN].map((one) => `<li>${escaped(one)}</li>`).join('\n')}
+${[...Object.values(NOT_GIVEN), ...ALSO_NOT_GIVEN, ...(hasOwnWords ? [] : [NO_NOTES])].map((one) => `<li>${escaped(one)}</li>`).join('\n')}
 </ul>
 <p>Text that this person typed in a lesson is given as it was saved, but without the email addresses of others.</p>
 </body>

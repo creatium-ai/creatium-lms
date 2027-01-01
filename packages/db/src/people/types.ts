@@ -1,5 +1,6 @@
 import { type OwnValueRefusal } from '../own-fields/values-write.js';
 import { type users } from '../schema.js';
+import { type WorkRefusal } from './work-write.js';
 
 export type PersonStatus = (typeof users.$inferSelect)['status'];
 
@@ -85,7 +86,8 @@ export type Refusal =
   | 'email_moved'
   /** The next directory sync would undo it. */
   | 'name_from_directory'
-  | OwnValueRefusal;
+  | OwnValueRefusal
+  | WorkRefusal;
 
 export type Outcome =
   | { ok: true; person: PersonRecord }

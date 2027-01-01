@@ -14,6 +14,7 @@ import { RolesSection } from './RolesSection';
 import { cannotBeGiven, type Abilities, type Viewer } from './rules';
 import type { TeamRolesView } from './team-roles';
 import { TeamsSection } from './TeamsSection';
+import { WorkSection } from './WorkSection';
 import type { Outcome, PersonChanges } from './usePersonChanges';
 
 export interface SideCardProps {
@@ -25,6 +26,8 @@ export interface SideCardProps {
   groups?: PersonGroupsView | null;
   job?: JobView;
   ownFields?: OwnFieldsView | null;
+  /** Left out while it is being changed, or for who is not told of it. */
+  work?: Person['work'];
 }
 
 /** Whether the role switches are open, and whether the last answer came while they were not. */
@@ -40,7 +43,7 @@ function useRolesDialog({ outcome }: PersonChanges) {
 
 /** What a person is here: their roles, teams, groups and account, and the ways to change them. */
 export function SideCard(props: SideCardProps): JSX.Element {
-  const { person, viewer, abilities, changes, teamRoles, groups, ownFields } = props;
+  const { person, viewer, abilities, changes, teamRoles, groups, ownFields, work } = props;
   const { open, unseen, show, close } = useRolesDialog(changes);
   const canManage = abilities.canManageRoles;
   return (
@@ -55,6 +58,7 @@ export function SideCard(props: SideCardProps): JSX.Element {
             manage={viewer.permissions.includes('org.manage')}
           />
         )}
+        {work ? <WorkSection work={work} /> : null}
         {ownFields ? (
           <OwnFieldsSection
             view={ownFields}

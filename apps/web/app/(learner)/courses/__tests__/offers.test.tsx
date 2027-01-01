@@ -16,6 +16,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
+vi.mock('../../../_api/my-notes', () => ({ readMyNotes: async () => ({ ok: false }) }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/brand', () => ({ loadBrand: async () => ({ theme }) }));
 vi.mock('../../../_api/learning', () => ({
@@ -23,7 +24,11 @@ vi.mock('../../../_api/learning', () => ({
   readMyCourse: vi.fn(),
   readMySummary: vi.fn(async () => ({ ok: false })),
 }));
-vi.mock('../../../_api/course-catalog', () => ({ fetchCatalog: vi.fn(), enrollInCourse: vi.fn() }));
+vi.mock('../../../_api/course-catalog', () => ({
+  fetchCatalog: vi.fn(),
+  enrollInCourse: vi.fn(),
+  joinCourseByCode: vi.fn(),
+}));
 
 const OWN = 'Fire safety at work';
 const OFFER = 'Listening';
@@ -203,4 +208,21 @@ it('asks for none where the company offers none', async () => {
   await open();
   expect(fetchCatalog).not.toHaveBeenCalled();
   expect(screen.queryByRole(button, { name: notEnrolled })).toBeNull();
+});
+
+it('asks for a code only where the list says so', async () => {
+  const texts = { title: OFFER, category: null };
+  const course = { id: ID, ...texts, coverPhoto: null, coverVersion: null };
+  await open();
+  expect(screen.queryByRole(button, { name: 'I have a code' })).toBeNull();
+  cleanup();
+  const items = [{ ...course, needsCode: true as const }];
+  vi.mocked(fetchCatalog).mockResolvedValue({
+    ok: true,
+    data: { items, nextCursor: null, hasCodes: true },
+  });
+  await open();
+  expect(screen.getByRole(button, { name: 'I have a code' })).toBeTruthy();
+  expect(screen.getByRole(button, { name: `Join with a code: ${OFFER}` })).toBeTruthy();
+  expect(screen.queryByRole(button, { name: `Enroll in ${OFFER}` })).toBeNull();
 });

@@ -58,8 +58,9 @@ export function LessonStage({ live, place, paths }: StageProps): JSX.Element {
         setOpenedAnyway(true);
         live.change(openAnyway(item.id));
       });
-    const { title, condition, alternatives } = item.opensAfter;
-    const why = { after: title, condition, alternatives };
+    const { title, ...rest } = item.opensAfter;
+    const { condition, alternatives, opensAt } = rest;
+    const why = { after: title, condition, alternatives, opensAt };
     return <LockedLesson outline={outline} {...why} onOpenAnyway={open} />;
   }
   const stage = <OpenStage {...{ place, played, paths }} />;

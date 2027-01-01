@@ -5,7 +5,9 @@ import {
   peopleAt,
   peopleCapacity,
   type Database,
+  type OwnFieldRow,
   type OwnValuesOfMany,
+  type PersonHere,
 } from '@open-lms/db';
 import { type Principal } from '../../auth/principal.js';
 import { peoplePolicy } from '../policy.js';
@@ -13,8 +15,10 @@ import { judgeAll, refuseLine, type Judged } from './judge.js';
 import { type Known } from './cells.js';
 import { type ImportFile, type ImportLine } from './lines.js';
 import { ownCellsReader } from './own-cells.js';
+import { refuseManagers } from './managers.js';
 import { teamFinder } from './teams.js';
 import { refuseSameTexts } from './unique.js';
+import { managerEmail, workCellsReader } from './work-cells.js';
 
 export const RULES = {
   people: peoplePolicy('people.manage'),
@@ -56,6 +60,26 @@ async function judgeInParts(
   return judged;
 }
 
+interface Together {
+  ownFields: readonly OwnFieldRow[];
+  judged: readonly Judged[];
+  here: ReadonlyMap<string, PersonHere>;
+}
+
+/** Refuses what only the whole file can tell. Each can refuse a line the other one counted on. */
+async function refuseTogether(
+  db: Database,
+  organisationId: string,
+  { ownFields, judged, here }: Together,
+): Promise<void> {
+  let refused = -1;
+  while (refused !== howMany(judged, 'refused')) {
+    await refuseSameTexts(db, organisationId, ownFields, judged);
+    refused = howMany(judged, 'refused');
+    await refuseManagers(db, organisationId, judged, here);
+  }
+}
+
 /** Holds every line against the organisation as it is now. Changes nothing. */
 export async function weighLines(
   db: Database,
@@ -64,7 +88,7 @@ export async function weighLines(
   updateExisting: boolean,
 ): Promise<Weighed> {
   const { organisationId } = principal;
-  const emails = lines.flatMap(({ email }) => email ?? []);
+  const emails = lines.flatMap((line) => [line.email ?? [], managerEmail(line) ?? []].flat());
   const teams = lines.some(({ cells }) => cells.team !== '');
   const units = teams ? await listUnitNames(db, organisationId) : [];
   const names = new Map(units.map(({ id, name }) => [id, name]));
@@ -77,12 +101,13 @@ export async function weighLines(
     mayGive: mayGive(principal),
     mayChange: (roles: string[]) => RULES.people.mayManage(principal.roles, roles),
     ownCells: ownCellsReader(lines, ownFields),
+    workCells: workCellsReader(lines, here),
     unique: new Set(ownFields.flatMap(({ id, isUnique }) => (isUnique ? [id] : []))),
   };
   const judged = await judgeInParts(lines, updateExisting, known, (people) =>
     ownValuesOfMany(db, organisationId, people, fieldIds),
   );
-  await refuseSameTexts(db, organisationId, ownFields, judged);
+  await refuseTogether(db, organisationId, { ownFields, judged, here });
   return {
     judged,
     teamName: (id) => names.get(id) ?? '',

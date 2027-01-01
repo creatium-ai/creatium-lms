@@ -45,6 +45,9 @@ export const acceptPolicy = (id: string, version: number, context?: ApiCallConte
 export const readMyPolicies = (context?: ApiCallContext) =>
   callApi({ method: 'GET', path: MINE, shape: MyCompanyPolicies }, context);
 
+export const searchMyPolicies = (search: string) =>
+  callApi({ method: 'GET', path: MINE, shape: MyCompanyPolicies, query: { search } });
+
 export const readPolicyText = (id: string, context?: ApiCallContext) =>
   callApi({ method: 'GET', path: mine(id), shape: CompanyPolicyText }, context);
 
@@ -64,6 +67,14 @@ export const deletePolicyDraft = (id: string, revision: number) =>
     path: one(id),
     query: { revision: String(revision) },
     shape: z.null(),
+  });
+
+export const stopPolicy = (id: string, revision: number) =>
+  callAdminApi({
+    method: 'POST',
+    path: `${one(id)}/stop`,
+    body: { revision },
+    shape: CompanyPolicy,
   });
 
 export const fetchPolicyPeople = (

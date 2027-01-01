@@ -23,6 +23,14 @@ const footnoteNumbers = (theme: Theme): CSSObject => ({
   },
 });
 
+const foundWords = (theme: Theme): CSSObject => ({
+  '& .is-found': { background: theme.maker.scale.gold['100'] },
+  '& .is-now': {
+    background: theme.maker.scale.gold['400'],
+    color: wordsOn(theme.maker.scale.gold['400']),
+  },
+});
+
 /** The page while it is written: as it is read, with what only its author sees. */
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -31,7 +39,7 @@ export const Words = styled('div')(({ theme }) => ({
   '&:has([data-page-draft]) .ProseMirror': { minHeight: 'auto' },
   '& .ProseMirror': {
     ...pageText(theme),
-    minHeight: '46dvh',
+    minHeight: 'var(--words-height, 46dvh)',
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
@@ -41,11 +49,7 @@ export const Words = styled('div')(({ theme }) => ({
       outline: `2px solid ${theme.maker.scale.gold['400']}`,
       outlineOffset: 2,
     },
-    '& .is-found': { background: theme.maker.scale.gold['100'] },
-    '& .is-now': {
-      background: theme.maker.scale.gold['400'],
-      color: wordsOn(theme.maker.scale.gold['400']),
-    },
+    ...foundWords(theme),
     '& figure': { margin: '1.5em 0' },
     '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {
@@ -59,9 +63,11 @@ export const Words = styled('div')(({ theme }) => ({
       color: theme.maker.text.secondary,
       pointerEvents: 'none',
     },
-    // The button to add something is at the start of the line.
+    // The button to add something is at the start of the line, where there is one.
     [NARROW]: {
-      '& > .is-here:not(.tableWrapper)': { paddingInlineStart: TARGET + 12 },
+      '& > .is-here:not(.tableWrapper)': {
+        paddingInlineStart: `var(--add-room, ${TARGET + 12}px)`,
+      },
     },
   },
 }));

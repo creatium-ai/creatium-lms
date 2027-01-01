@@ -1,6 +1,6 @@
 import { SHARED_FIELDS } from './tool-fields';
 
-/** What the log calls each setting of a course. */
+/** What a change to a course was about. */
 export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',
   description: 'description',
@@ -11,7 +11,10 @@ export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   inOrder: 'lesson order',
   certificates: 'certificate settings',
   grades: 'grade settings',
+  skills: 'the skills it supports',
   catalog: 'whether people can enroll themselves',
+  joining: 'how people join',
+  joinCode: 'the code to join',
   enabled: 'whether it asks for feedback',
   withNames: 'whether answers show names',
   questions: 'feedback questions',
