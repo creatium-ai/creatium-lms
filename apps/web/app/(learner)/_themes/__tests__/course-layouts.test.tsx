@@ -1,7 +1,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { outline } from '../../../../test/outline';
+import { changed, done, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
 import { toCourse } from '../../_learning/from-outline';
@@ -13,6 +13,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 
+const LATER = '2095-01-04T15:00:00.000Z';
 const course = (over: Partial<MyOutline>) => toCourse(outline(over), null);
 const moduleNames = () =>
   screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
@@ -61,5 +62,39 @@ describe.each([
     const begun = [{ ...modules[0]!, items }, modules[1]!];
     renderInTheme(<Outline course={course({ ...over, modules: begun })} />);
     expect(screen.getByRole('status').textContent).toBe('Module 2 of 2');
+  });
+
+  it('start at what is left while all of it waits for a day', () => {
+    const waiting = { id: ITEMS.objections, title: 'Price objections', opensAt: LATER };
+    const left: string[] = [ITEMS.pricing, ITEMS.game];
+    const data = changed(outline({ outlineLayout: 'one_module' }), (item) =>
+      left.includes(item.id) ? { ...item, opensAfter: waiting } : done(item),
+    );
+    renderInTheme(<Outline course={toCourse(data, null)} />);
+    expect(screen.getByRole('status').textContent).toBe('Module 2 of 2');
+    expect(screen.getAllByText(/Opens after/)).toHaveLength(2);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('start at the first module in a finished course, with every lesson open again', () => {
+    const over = { state: 'completed', completedAt: '2026-12-20T10:00:00.000Z' } as const;
+    const data = changed(outline({ outlineLayout: 'one_module', ...over }), done);
+    renderInTheme(<Outline course={toCourse(data, null)} />);
+    expect(screen.getByRole('status').textContent).toBe('Module 1 of 2');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  it.each(['one_module', 'lessons'] as const)('link to nothing once access ended: %s', (layout) => {
+    const ended = { ended: true, endsAt: '2026-12-01T00:00:00.000Z' };
+    renderInTheme(<Outline course={course({ outlineLayout: layout, ...ended })} />);
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('say in the one list what a lesson waits for, without a link to it', () => {
+    const data = inOrder(outline({ outlineLayout: 'lessons' }));
+    renderInTheme(<Outline course={toCourse(data, null)} />);
+    expect(screen.getByText(/Opens after Price objections/)).toBeTruthy();
+    expect(lessons()).toHaveLength(2);
   });
 });

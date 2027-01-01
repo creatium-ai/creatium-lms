@@ -33,6 +33,12 @@ export const tokenFor = (label: string) => ({
   label,
 });
 
+const JOIN_CODE = {
+  joinCode: 'ABCD2345',
+  joinCodeUntil: new Date('2999-01-14T23:59:59Z'),
+  joinCodeListed: false,
+};
+
 // Someone watching an uploaded file: a course that plays it, and an address it loads from.
 async function someoneWatching(db: TestDb, org: string): Promise<void> {
   const { id: enrolmentId, videoId } = await seedFileEnrolment(db, org);
@@ -168,7 +174,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCoursePicture(db, org, course.id);
   await db
     .insert(schema.courseCatalogSettings)
-    .values({ organisationId: org, courseId: course.id });
+    .values({ organisationId: org, courseId: course.id, ...JOIN_CODE });
   await db.insert(schema.courseAnnouncements).values({
     id: randomUUID(),
     organisationId: org,
@@ -197,6 +203,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const played = await seedEnrolment(db, org);
   await seedScormPackage(db, org, played.courseId);
   await launchScorm(db, played);
+  await db
+    .insert(schema.courseRequests)
+    .values({ organisationId: org, userId: lead, courseId: played.courseId });
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
@@ -360,6 +369,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.mailQueue)
     .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
+  await db.insert(schema.pendingImportCodes).values({ organisationId: org, personId: lead });
   const picture = {
     organisationId: org,
     contentType: 'image/png',

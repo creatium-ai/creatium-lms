@@ -4,7 +4,7 @@ import { readCourseOnce, readOutlineOnce } from '../_course/read';
 import { toCourseRow } from '../_courses/course-row';
 import { toCourse } from '../_learning/from-outline';
 import { sampleCourse } from '../_learning/load';
-import { nextItemOf, type Course } from '../_learning/model';
+import { nextItemOf, nextOpening, type Course } from '../_learning/model';
 import { coursePath, upskillPath } from '../_ui/routes';
 import { shownPercent } from './course-cards';
 import { homeModules } from './home-modules';
@@ -49,15 +49,28 @@ function partsOf(content: Course | null | undefined): Pick<HomeCourse, 'unit' | 
   return { unit: 'Modules', modules: content === null ? null : [] };
 }
 
+/**
+ * The lesson to go on with, or when the next one opens. A finished course opens whole, and one of a
+ * single item opens as that item on its own page.
+ */
+function aheadIn(
+  content: Course | null | undefined,
+  modules: HomeCourse['modules'],
+): Pick<HomeCourse, 'next' | 'opensAt'> {
+  if (!content) {
+    return {};
+  }
+  const opensAt = nextOpening(content);
+  return { next: modules?.length ? nextItemOf(content) : undefined, ...(opensAt && { opensAt }) };
+}
+
 /** The course the home opens on, with its modules and the lesson to go on with. */
 export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const { id, title } = mine.course;
   const row = toCourseRow(mine);
   const content = await contentOf(mine);
   const parts = partsOf(content);
-  // A finished course opens whole, and one of a single item opens as that item on its own page.
-  const next =
-    content && row.state !== 'completed' && parts.modules?.length ? nextItemOf(content) : undefined;
+  const { next, opensAt } = aheadIn(row.state === 'completed' ? null : content, parts.modules);
   return {
     id,
     title,
@@ -65,7 +78,9 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
     state: row.state,
     percent: shownPercent(row),
     added: row.added,
-    action: ACTION[row.state],
+    // Nothing can be started or gone on with: its page tells what opens when.
+    action: opensAt ? 'Open' : ACTION[row.state],
+    ...(opensAt && { opensAt }),
     href: next?.href ?? coursePath(id),
     upskillHref: upskillPath(id),
     ...parts,

@@ -1,5 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
+import { type Opening } from '../items/opening.js';
 import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
@@ -107,7 +108,7 @@ export function closedItem(
 }
 
 /** What an author sets on an item. */
-export interface ItemValues extends Selection {
+export interface ItemValues extends Selection, Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
   kind: CourseItemKindName;
@@ -145,7 +146,7 @@ export interface StoredItem extends ItemValues {
 }
 
 /** A module as it is kept, with its items in order. */
-export interface StoredModule {
+export interface StoredModule extends Partial<Opening> {
   id: string;
   title: string;
   hidden?: boolean;
@@ -159,7 +160,7 @@ export interface IncomingItem extends ItemValues {
   libraryItemId?: string;
 }
 
-export interface IncomingModule {
+export interface IncomingModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;

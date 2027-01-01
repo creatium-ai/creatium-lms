@@ -1,5 +1,8 @@
 /* My courses. On a phone each course is a line; from a tablet up it is a card with its picture. */
 .courses {
+  /* Room for the round search button. */
+  --title-end: 56px;
+
   position: relative;
   gap: 18px;
 }
@@ -336,6 +339,8 @@ input.find:not(:placeholder-shown) {
 
 @media (width >= 700px) {
   .courses {
+    --title-end: 0;
+
     gap: 22px;
   }
 

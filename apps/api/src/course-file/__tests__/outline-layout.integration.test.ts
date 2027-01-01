@@ -13,20 +13,26 @@ beforeAll(async () => {
 });
 afterAll(() => w.close());
 
-async function exported(outlineLayout?: 'one_module' | 'lessons'): Promise<Buffer> {
+async function exported(outlineLayout?: 'one_module' | 'lessons', hidden = false): Promise<Buffer> {
   const courseId = await seedCourse(w.db, w.org, { ...EMPTY, outlineLayout });
   const first = await seedModule(w.db, { organisationId: w.org, courseId }, 0, 'First steps');
   await seedItem(w.db, first, 0, { title: 'A site' });
+  await seedItem(w.db, first, 1, { title: 'A second site', hidden });
   return w.download(author, courseId);
 }
 
 it.each(['one_module', 'lessons'] as const)('the layout %s comes along', async (layout) => {
   const zip = await exported(layout);
-  expect(jsonIn(await filesIn(zip))).toMatchObject({ version: 8, outlineLayout: layout });
+  expect(jsonIn(await filesIn(zip))).toMatchObject({ version: 21, outlineLayout: layout });
   const { course } = await w.bringIn(author, zip);
   expect(Course.parse(course).outlineLayout).toBe(layout);
   const outline = await author.call('get', `/courses/${course.id}/preview/outline`);
   expect(MyOutline.parse(outline.body).outlineLayout).toBe(layout);
+});
+
+it('keeps its version where a lesson is hidden too, which takes a lower one', async () => {
+  const file = jsonIn(await filesIn(await exported('lessons', true)));
+  expect(file).toMatchObject({ version: 21, outlineLayout: 'lessons' });
 });
 
 it('a course with the list of modules says nothing of it, so an older LMS still takes it', async () => {

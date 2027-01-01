@@ -20,17 +20,25 @@ const PAGE = 100;
 /** 10,000 rows of a kind. Past it the export fails rather than leave some out unsaid. */
 const MOST_PAGES = 100;
 
-async function everyPage<T>(
+async function everyPage<T extends { id: string }>(
   ask: (after: string | null) => Promise<ApiResult<PageOf<T>>>,
 ): Promise<T[] | null> {
   const all: T[] = [];
+  const seen = new Set<string>();
   let after: string | null = null;
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const answer: ApiResult<PageOf<T>> = await ask(after);
     if (!answer.ok) {
       return null;
     }
-    all.push(...answer.data.items);
+    // A rename can move an earlier row past the cursor. Neither row is safe to count twice.
+    for (const item of answer.data.items) {
+      if (seen.has(item.id)) {
+        return null;
+      }
+      seen.add(item.id);
+      all.push(item);
+    }
     after = answer.data.nextCursor;
     if (after === null) {
       return all;

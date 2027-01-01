@@ -1,8 +1,7 @@
 'use server';
 
-import { AcceptPolicyBody, CompanyPolicyParams } from '@open-lms/contracts';
+import { AcceptPolicyBody, CompanyPolicyParams, type PolicyWords } from '@open-lms/contracts';
 import { acceptPolicy, readPolicyText } from '../_api/company-policies';
-import type { PolicyWords } from './PolicyContent';
 
 /** `changed`: there is a newer version, or it need not be accepted any more. */
 export type AcceptAnswer = 'accepted' | 'changed' | 'failed';

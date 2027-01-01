@@ -66,6 +66,14 @@ export const deletePolicyDraft = (id: string, revision: number) =>
     shape: z.null(),
   });
 
+export const stopPolicy = (id: string, revision: number) =>
+  callAdminApi({
+    method: 'POST',
+    path: `${one(id)}/stop`,
+    body: { revision },
+    shape: CompanyPolicy,
+  });
+
 export const fetchPolicyPeople = (
   id: string,
   query: { accepted?: PolicyPeopleShown; cursor?: string },

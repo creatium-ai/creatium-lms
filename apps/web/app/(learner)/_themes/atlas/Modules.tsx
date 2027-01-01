@@ -1,7 +1,14 @@
 import { CheckIcon, ChevronDownIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
-import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import { LockReason } from '../../_learning/LockReason';
+import {
+  isLocked,
+  nextItemOf,
+  type Course,
+  type CourseItem,
+  type CourseModule,
+} from '../../_learning/model';
 import { ModuleSteps, useOneModule } from '../_shared/ModuleSteps';
 import styles from './course.module.css';
 
@@ -14,21 +21,32 @@ interface LessonProps {
   after: string | null;
 }
 
-/** Why it cannot be opened yet, or null when it can. */
-function lockOf({ done, opensAfter, condition }: CourseItem, after: string | null): string | null {
-  const waits = opensAfter ?? after;
-  return done || !waits ? null : (condition ?? `Opens after ${waits}`);
+/** Whether it cannot be opened yet: because of itself, or of its module. */
+const waitsFor = (item: CourseItem, after: string | null): boolean =>
+  isLocked(item) || (after !== null && !item.done);
+
+/** Its name, and what it waits for. */
+function LessonWords({ item, after }: Pick<LessonProps, 'item' | 'after'>): JSX.Element {
+  const waits = waitsFor(item, after);
+  return (
+    <span>
+      {item.title}
+      {item.optional && <small>Optional</small>}
+      {(waits || item.opensAt) && (
+        <small>
+          {waits && 'Locked. '}
+          <LockReason item={{ ...item, opensAfter: item.opensAfter ?? after ?? undefined }} />
+        </small>
+      )}
+    </span>
+  );
 }
 
 function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
-  const waits = lockOf(item, after);
+  const waits = waitsFor(item, after);
   const row = (
     <>
-      <span>
-        {item.title}
-        {item.optional && <small>Optional</small>}
-        {waits && <small>Locked. {waits}</small>}
-      </span>{' '}
+      <LessonWords item={item} after={after} />{' '}
       <small className={styles.kind}>
         {item.kind.replace(' · ', ', ').replace('Interactive lesson', 'Interactive')}
       </small>
@@ -39,7 +57,7 @@ function Lesson({ item, current, closed, after }: LessonProps): JSX.Element {
             <VisuallyHidden>Done</VisuallyHidden>
           </>
         )}
-        {waits && <LockIcon size={MARK} />}
+        {waits && !item.done && <LockIcon size={MARK} />}
       </span>
     </>
   );
@@ -75,7 +93,10 @@ function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>):
   return (
     <>
       <span>
-        <b className={styles.number}>Module {number}</b> {title}
+        <b className={styles.number} aria-hidden="true">
+          Module {number}
+        </b>{' '}
+        {title}
       </span>
       <small>{opensAfter ? `Opens after ${opensAfter}` : count}</small>
     </>

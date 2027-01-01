@@ -25,6 +25,30 @@ async function backToList(page: Page, learner: LearnerPage): Promise<void> {
   await expect(learner.heading('My courses')).toBeVisible();
 }
 
+test('a lost finish and unreadable progress leave the outcome open until Back', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const token = await signInAs('learner');
+  await launchElsewhere(request, token, COURSE_IDS.handbook);
+  const learner = await openedFromList(page, HANDBOOK);
+  await loseAnswers(page, CONFIRMING);
+  await page.route(
+    `**/learner-api/me/courses/${COURSE_IDS.handbook}`,
+    (route) => route.fulfill({ contentType: 'text/html', body: '' }),
+    { times: 1 },
+  );
+  await learner.button(FINISHED).click();
+  await expect(learner.main.getByText('We could not confirm completion. Try again.')).toBeVisible();
+  await expect(learner.button(FINISHED)).toBeEnabled();
+  const saved = await stored(request, token, COURSE_IDS.handbook);
+  expect(saved.completedAt).toBeTruthy();
+  expect(saved.calls.complete).toBe(1);
+  await backToList(page, learner);
+  await expect(learner.row(HANDBOOK)).toContainText('Completed');
+});
+
 test('a finish whose answer is lost is shown as finished, here and after Back', async ({
   page,
   request,

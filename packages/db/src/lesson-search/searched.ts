@@ -16,6 +16,7 @@ import {
   type OrderedLesson,
 } from '../courses/scorm/order.js';
 import { stateOf, waitingIn } from '../courses/items/in-order.js';
+import { isOpen } from '../courses/items/opening.js';
 import { isShown, THE_ITEM } from '../courses/items/shown.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
@@ -25,8 +26,9 @@ export const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and c
 
 /**
  * The lessons a search looks in, and the only place that says which: every lesson they see of
- * every course they can open. A lesson that still waits keeps its title and description, which the outline
- * shows anyway, and is given no page: nothing in it is matched or quoted.
+ * every course they can open. A lesson that still waits, or has a date to come, keeps its title and
+ * description, which the outline shows anyway, and is given no page: nothing in it is matched or
+ * quoted.
  *
  * A course without modules is one lesson without an id. The person finds it by its title in their
  * list already, so only its description is searched.
@@ -37,7 +39,8 @@ export const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and c
 export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
     i.title, i.description,
-    case when i.id = any(${sql.param(blocked)}::uuid[]) then null else i.page_id end as page_id,
+    case when i.id <> all(${sql.param(blocked)}::uuid[]) and ${isOpen(sql`i`, sql`enrolments`)}
+      then i.page_id end as page_id,
     enrolments.created_at as enrolled_at, courses.modules_revision,
     m.position as module_position, i.position as item_position
   from enrolments

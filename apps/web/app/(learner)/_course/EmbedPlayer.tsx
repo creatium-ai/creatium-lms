@@ -9,7 +9,9 @@ import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { frameAddress, tabAddress } from '../../_ui/embed-address';
 import { LessonMark } from './LessonMark';
-import { LinkPlayer, useFinish } from './LinkPlayer';
+import { FinishNotice } from './FinishNotice';
+import { LinkPlayer } from './LinkPlayer';
+import { useFinish } from './use-finish';
 import { Under } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
@@ -124,9 +126,7 @@ function UnderFrame({ live, url, focusLink }: UnderFrameProps): JSX.Element {
           </NewTabLink>
         </span>
       </Row>
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </Under>
   );
 }

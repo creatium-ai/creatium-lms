@@ -5,6 +5,8 @@ import {
   seedInModules,
   setHidden,
   setModuleHidden,
+  setModuleOpening,
+  setOpening,
   type InModules,
 } from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
@@ -18,6 +20,8 @@ import { type LessonPlace } from '../place.js';
 import { searchMyLessons } from '../search.js';
 
 const { courseItems, courses, enrolments, lessonPages } = schema;
+
+const TOMORROW = { opensAfterDays: 1 };
 
 let t: OpenTestDb;
 let org: string;
@@ -212,6 +216,8 @@ describe('what a search in lessons never finds', () => {
     ['the lesson was removed', (who) => hideItem(t.db, who.items[0])],
     ['the lesson was hidden', (who) => setHidden(t.db, who.items[0])],
     ['its module was hidden', (who) => setModuleHidden(t.db, who.module.id)],
+    ['the lesson was given a day to come', (who) => setOpening(t.db, who.items[0], TOMORROW)],
+    ['its module was given one', (who) => setModuleOpening(t.db, who.module.id, TOMORROW)],
     ['access has ended', (who) => setEnd(t.db, who, ENDED)],
   ])('is a lesson once %s', async (_what, change) => {
     const who = await withPage('Secret words');

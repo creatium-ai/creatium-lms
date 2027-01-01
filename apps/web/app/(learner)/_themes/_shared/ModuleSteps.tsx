@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
-import { nextItemOf, type Course, type CourseModule } from '../../_learning/model';
+import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
 import styles from './module-steps.module.css';
 
 interface OneModule {
@@ -12,16 +12,25 @@ interface OneModule {
   goTo: (at: number) => void;
 }
 
-/** One module at a time, from the one with the next lesson. */
+/**
+ * Where a learner goes on: the module with the next lesson. While that is still closed, the first
+ * one with something left to do. A finished course starts at the beginning.
+ */
+function startOf(course: Course): number {
+  const next = nextItemOf(course);
+  const holds = (test: (item: CourseItem) => boolean): number =>
+    course.modules.findIndex(({ items }) => items.some(test));
+  const places = [
+    holds((item) => item.id === next?.id),
+    holds((item) => !item.done && !item.optional),
+  ];
+  return places.find((at) => at >= 0) ?? 0;
+}
+
+/** One module at a time. Leaving it and coming back starts again where the learner goes on. */
 export function useOneModule(course: Course): OneModule {
   const { modules } = course;
-  const nextId = nextItemOf(course)?.id;
-  const [at, setAt] = useState(() =>
-    Math.max(
-      0,
-      modules.findIndex(({ items }) => items.some(({ id }) => id === nextId)),
-    ),
-  );
+  const [at, setAt] = useState(() => startOf(course));
   const place = useRef<HTMLDivElement>(null);
   const goTo = (to: number): void => {
     setAt(to);

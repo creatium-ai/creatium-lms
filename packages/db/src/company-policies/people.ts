@@ -1,21 +1,26 @@
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, or, sql, type SQL } from 'drizzle-orm';
 import { type AuditActor, recordAudit } from '../audit.js';
 import { afterPosition } from '../groups/read.js';
 import { type GroupListPosition } from '../groups/types.js';
 import { companyPolicies, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { hasAccepted, isAsked } from './read.js';
+import { counts, hasAccepted, isAsked } from './read.js';
 import { type PolicyPeopleFilter, type PolicyPersonRow } from './types.js';
 
 const p = companyPolicies;
 // The order of every list of people: by name, or by email for someone without one.
 const sortName = sql<string>`lower(coalesce(${users.displayName}, ${users.email}))`;
 
-/** The newest version this person accepted, when it still counts. */
+const hasLeft = sql<boolean>`(${users.status} = 'deactivated')`;
+
+/**
+ * The newest version this person accepted, when it still counts. Who has left cannot accept a newer
+ * one: theirs is the last they accepted.
+ */
 const newest = (column: SQL) => sql`(
   select ${column} from company_policy_acceptances accepted
   where accepted.user_id = ${users.id} and accepted.policy_id = ${p.id}
-    and accepted.version >= ${p.acceptFrom}
+    and (${counts} or ${hasLeft})
   order by accepted.version desc limit 1)`;
 
 const COLUMNS = {
@@ -26,6 +31,7 @@ const COLUMNS = {
     mapFromDriverValue: (at: unknown): Date | null => (at === null ? null : new Date(String(at))),
   }),
   acceptedVersion: sql<number | null>`${newest(sql`accepted.version`)}`,
+  hasLeft,
   sortName,
 };
 
@@ -43,9 +49,16 @@ function answered(accepted: boolean | undefined): SQL | undefined {
   return accepted ? has : sql`not ${has}`;
 }
 
-const shown = ({ organisationId, policyId }: Of, accepted: boolean | undefined) =>
+const everAccepted = sql`exists (
+  select 1 from company_policy_acceptances accepted
+  where accepted.user_id = ${users.id} and accepted.policy_id = ${p.id})`;
+
+type Which = Pick<PolicyPeopleFilter, 'accepted' | 'withLeft'>;
+
+const shown = ({ organisationId, policyId }: Of, { accepted, withLeft }: Which) =>
   and(
-    isAsked(organisationId),
+    eq(users.organisationId, organisationId),
+    withLeft ? or(isAsked(organisationId), everAccepted) : isAsked(organisationId),
     eq(p.organisationId, organisationId),
     eq(p.id, policyId),
     answered(accepted),
@@ -55,13 +68,13 @@ const shown = ({ organisationId, policyId }: Of, accepted: boolean | undefined) 
 export async function listPolicyPeople(
   db: Database,
   of: Of,
-  { accepted, limit, after }: PolicyPeopleFilter,
+  { limit, after, ...which }: PolicyPeopleFilter,
 ): Promise<{ people: PolicyPersonRow[]; next: GroupListPosition | null }> {
   const rows = await db
     .select(COLUMNS)
     .from(users)
     .innerJoin(p, eq(p.organisationId, users.organisationId))
-    .where(and(shown(of, accepted), ...afterPosition(sortName, sql`${users.id}`, after)))
+    .where(and(shown(of, which), ...afterPosition(sortName, sql`${users.id}`, after)))
     .orderBy(asc(sortName), asc(users.id))
     .limit(limit + 1);
   const page = rows.slice(0, limit);
@@ -81,7 +94,7 @@ export async function countPolicyPeople(
     .select({ count: sql<number>`count(*)::int` })
     .from(users)
     .innerJoin(p, eq(p.organisationId, users.organisationId))
-    .where(shown(of, accepted));
+    .where(shown(of, { accepted }));
   return row.count;
 }
 

@@ -18,6 +18,8 @@ export interface CourseTabsProps extends Readonly<Record<CourseTab, ReactNode>> 
   first: CourseTab;
   /** How many people have the course, said when it is known and there are any. */
   learners?: number | Promise<number | undefined>;
+  /** Above the people: who asked for the course or waits for it. */
+  requests?: ReactNode;
 }
 
 /** The number once it is there. A page that asks again keeps the last one meanwhile. */
@@ -43,7 +45,7 @@ function useCount(given: CourseTabsProps['learners']): number | undefined {
  * The three parts of a course's page. All of them stay in the page, so a message or a module that
  * was opened is still there when someone comes back to its tab.
  */
-export function CourseTabs({ first, learners, ...parts }: CourseTabsProps): JSX.Element {
+export function CourseTabs({ first, learners, requests, ...parts }: CourseTabsProps): JSX.Element {
   const id = useId();
   const [open, setOpen] = useState<CourseTab>(first);
   const count = useCount(learners);
@@ -73,6 +75,7 @@ export function CourseTabs({ first, learners, ...parts }: CourseTabsProps): JSX.
           tabIndex={0}
           hidden={value !== open}
         >
+          {value === 'people' ? requests : null}
           {parts[value]}
         </S.Panel>
       ))}

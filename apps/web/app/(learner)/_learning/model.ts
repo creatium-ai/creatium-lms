@@ -23,7 +23,15 @@ export interface CourseItem {
   /** The ids of the lessons that can open it, set with `opensAfter`. */
   waitsFor?: readonly string[];
   condition?: string;
+  /** The moment it waits for. Alone, in a preview: it is open there, and this is when it does. */
+  opensAt?: string;
+  /** That moment is its own, not that of a lesson before it. */
+  ownDay?: boolean;
 }
+
+/** Whether it cannot be opened now. What was done stays open to its learner, but not before a day. */
+export const isLocked = ({ done, opensAfter, opensAt }: CourseItem): boolean =>
+  opensAfter !== undefined && (!done || opensAt !== undefined);
 
 export interface CourseModule {
   id: string;
@@ -218,6 +226,17 @@ export function nextItemOf({
     return { id, optional, started, done, waitsFor, item };
   });
   return openFirst(steps)?.item;
+}
+
+/** When the first of what is left to do opens, while none of it can be opened yet. */
+export function nextOpening(course: Pick<Course, 'modules' | 'access'>): string | undefined {
+  if (course.access?.ended || nextItemOf(course)) {
+    return undefined;
+  }
+  const left = course.modules.flatMap(({ items }) => items).filter((item) => !item.done);
+  const required = left.filter((item) => !item.optional);
+  const times = (required.length > 0 ? required : left).flatMap(({ opensAt }) => opensAt ?? []);
+  return times.sort((one, other) => Date.parse(one) - Date.parse(other))[0];
 }
 
 /** Any lesson was opened, also an optional one, which does not count for how far the course is. */

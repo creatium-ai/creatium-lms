@@ -31,6 +31,7 @@ export interface PersonChanges {
 // The form says these beside what was typed.
 const TOLD: ReadonlySet<Reason> = new Set([
   'email_moved',
+  'name_moved',
   'own_moved',
   'own_field_gone',
   'admin_review_needed',

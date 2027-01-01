@@ -39,6 +39,7 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   email_fixed:
     'This person signed in after you opened the page, so their email can no longer be changed.',
   email_moved: 'Someone else changed this email meanwhile, so nothing was saved.',
+  name_moved: 'Someone else changed this name. Nothing was saved.',
   own_moved: 'Someone else changed this meanwhile, so nothing was saved.',
   own_taken: 'Somebody already has this, and no two people can have the same.',
   own_choice_gone: 'This choice was deleted meanwhile. Choose another one.',

@@ -18,6 +18,10 @@ const OTHER_TEAM = '7d1f0a52-3c64-4b8e-9f10-2a3b4c5d6e7f';
 const get = (query = '') => GET(new Request(`http://web.test/admin/analytics/export${query}`));
 const linesOf = async (response: Response) => (await response.text()).trimEnd().split('\r\n');
 const FORBIDDEN = { ok: false, kind: 'forbidden' } as const;
+const page = <T>(item: T, nextCursor: string | null) => ({
+  ok: true as const,
+  data: { items: [item], nextCursor },
+});
 
 /** Someone who manages one team and nothing across the organisation. */
 function teamManager(): MeResult {
@@ -91,13 +95,11 @@ describe('the exported file', () => {
   });
 
   it('holds every team, not only the first page', async () => {
-    const page = (name: string, nextCursor: string | null) => ({
-      ok: true as const,
-      data: { items: [aTeam({ name })], nextCursor },
-    });
     vi.mocked(fetchUnitProgress)
-      .mockResolvedValueOnce(page('One', 'next'))
-      .mockResolvedValueOnce(page('Two', null));
+      .mockResolvedValueOnce(
+        page(aTeam({ id: '0f4fc7c9-2c39-49c9-813a-b862715fd6d8', name: 'One' }), 'next'),
+      )
+      .mockResolvedValueOnce(page(aTeam({ id: OTHER_TEAM, name: 'Two' }), null));
     const data = aSummary({ unit: { id: TEAM_ID, name: 'Sales' } });
     vi.mocked(fetchLearningSummary).mockResolvedValue({ ok: true, data });
     const text = await (await get(`?days=7&team=${TEAM_ID}`)).text();
@@ -106,6 +108,15 @@ describe('the exported file', () => {
     expect(text).toContain('"Now, by team right under it"');
     expect(fetchUnitProgress).toHaveBeenLastCalledWith(`parentId=${TEAM_ID}&cursor=next&limit=100`);
     expect(fetchLearningSummary).toHaveBeenCalledWith(`days=7&unit=${TEAM_ID}`);
+  });
+
+  it('keeps distinct courses with the same title and checks team IDs separately', async () => {
+    vi.mocked(fetchReportCourses)
+      .mockResolvedValueOnce(page(aReportCourse({ id: TEAM_ID, title: 'Welcome' }), 'next'))
+      .mockResolvedValueOnce(page(aReportCourse({ title: 'Welcome' }), null));
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect((await linesOf(response)).filter((line) => line.includes('"Welcome"'))).toHaveLength(2);
   });
 
   it('has the courses for a manager of some teams too, and says whose numbers they are', async () => {
@@ -120,6 +131,25 @@ describe('the exported file', () => {
 });
 
 describe('an export that cannot be made', () => {
+  it.each(['team', 'course'])('refuses a %s renamed into a later page', async (kind) => {
+    if (kind === 'team') {
+      vi.mocked(fetchUnitProgress)
+        .mockResolvedValueOnce(page(aTeam({ id: OTHER_TEAM, name: 'A' }), 'next'))
+        .mockResolvedValueOnce(page(aTeam({ id: OTHER_TEAM, name: 'Z' }), null));
+    } else {
+      vi.mocked(fetchReportCourses)
+        .mockResolvedValueOnce(page(aReportCourse({ title: 'A' }), 'next'))
+        .mockResolvedValueOnce(page(aReportCourse({ title: 'Z' }), null));
+    }
+    const response = await get(`?days=7&team=${TEAM_ID}`);
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toBe(
+      `/admin/analytics?days=7&team=${TEAM_ID}&export=failed`,
+    );
+    expect(response.headers.has('Content-Disposition')).toBe(false);
+    expect(await response.text()).toBe('');
+  });
+
   it.each([fetchLearningSummary, fetchUnitProgress, fetchReportCourses])(
     'goes back to the same page and says so, never a file with a part missing',
     async (read) => {

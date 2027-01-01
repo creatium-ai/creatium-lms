@@ -70,6 +70,37 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+async function openCourseAudience() {
+  writeDraft();
+  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
+  await userEvent.click(await screen.findByRole('option', { name: 'People on a course' }));
+  await userEvent.click(screen.getByRole(role, { name: /^Course/ }));
+}
+
+it.each([
+  ['First aid', 'First  aid', '2026-02-10', 'created Feb 10, 2026'],
+  ['Café', 'Cafe\u0301', '2026-01-10', 'ID 222222'],
+])(
+  'tells lookalike %s courses apart without changing the chosen title or ID',
+  async (a, b, createdAt, hint) => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const items = [
+      { id: scheduled.id, title: a, published: true, createdAt: '2026-01-10' },
+      { id, title: b, published: true, createdAt },
+    ];
+    vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items, next: null });
+    vi.mocked(sendAction).mockResolvedValue({ kind: 'sent' });
+    vi.mocked(listAction).mockResolvedValue(latest);
+    await openCourseAudience();
+    const picked = await screen.findByRole('option', { name: new RegExp(hint) });
+    const label = `${b} (${hint})`;
+    expect(picked.textContent).toBe(label);
+    await userEvent.click(picked);
+    await confirm(send);
+    expect(sendAction).toHaveBeenCalledWith({ title, message, audience: { kind: 'course', id } });
+  },
+);
+
 it('names matching courses the same way in the picker and confirmation', async () => {
   const first = { id: scheduled.id, title: 'Safety', published: true, createdAt: '2026-01-10' };
   const id = '22222222-2222-4222-8222-222222222222';
@@ -78,11 +109,8 @@ it('names matching courses the same way in the picker and confirmation', async (
   const unique = { ...first, title: 'First aid', id: 'third' };
   const items = [first, second, unique, sameDay, { ...sameDay, id: 'course-000002' }];
   vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items, next: null });
-  writeDraft();
   const option = 'option';
-  await userEvent.click(screen.getByRole('combobox', { name: /Send to/ }));
-  await userEvent.click(await screen.findByRole(option, { name: 'People on a course' }));
-  await userEvent.click(screen.getByRole(role, { name: /^Course/ }));
+  await openCourseAudience();
   await screen.findByRole(option, { name: 'First aid' });
   expect(screen.getByRole(option, { name: 'Safety (created Jan 10, 2026)' })).toBeTruthy();
   expect(screen.getByRole(option, { name: 'Basics (ID 000001)' })).toBeTruthy();

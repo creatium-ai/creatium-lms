@@ -34,6 +34,8 @@ export interface MockCourse {
   ownWindow?: boolean;
   /** Left out: a course's lessons open at any time. */
   inOrder?: boolean;
+  /** When a lesson opens. Left out: it always was open. */
+  opensAt?: string;
   prerequisite?: boolean;
 }
 
