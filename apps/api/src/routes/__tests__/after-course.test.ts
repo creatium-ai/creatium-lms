@@ -3,13 +3,15 @@ import {
   EnrolmentRuleDryRun,
   EnrolmentRuleSaved,
   AuditEventsPage,
+  CourseProgress,
+  MyCourse,
   EnrolmentRulesPage,
   ErrorBody,
   RestoredCourse,
   type LaunchResponse,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse } from '@open-lms/db/testing';
+import { seedCourse, stored } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 let w: World;
@@ -191,6 +193,56 @@ describe('a course that comes after another', () => {
 
     expect((await admin.call('delete', mark, {})).status).toBe(200);
     expect(await mine(learner)).toEqual([basics]);
+  });
+
+  it('keeps independent access to the next course when a mark is undone after re-enrolment', async () => {
+    const direct = await w.actor();
+    const dependent = await w.actor();
+    const downstream = async (person: Actor) =>
+      (await stored.enrolmentsOf(w.db, person.id)).find((row) => row.courseId === next)!;
+    const was = { day: '2026-03-02', reason: 'Was in the class' };
+    expect((await save()).status).toBe(201);
+    await enrol(direct.id, next);
+
+    for (const person of [direct, dependent]) {
+      const at = `/courses/${basics}/enrolments/${person.id}`;
+      const mark = `${at}/completion`;
+      await enrol(person.id);
+      expect((await admin.call('put', mark, was)).status).toBe(200);
+      expect((await finish(person, next)).status).toBe(200);
+      const before = await downstream(person);
+      expect(before.completedAt).toBeInstanceOf(Date);
+      expect((await admin.call('delete', at)).status).toBe(200);
+      expect((await admin.call('delete', mark, { was })).status).toBe(404);
+      expect(await mine(person)).toEqual([next]);
+
+      await enrol(person.id);
+      expect((await admin.call('delete', mark, { was })).status).toBe(200);
+      expect((await admin.call('delete', at)).status).toBe(200);
+      const after = await downstream(person);
+      expect(after.id).toBe(before.id);
+      expect(after.completedAt).toEqual(before.completedAt);
+      expect(after.removedAt === null).toBe(person === direct);
+      const audit = await admin.call(
+        'get',
+        `/audit-events?subjectType=person&subjectId=${person.id}`,
+      );
+      const undo = AuditEventsPage.parse(audit.body).items.filter(
+        (e) => e.action === 'enrolment.mark_removed',
+      );
+      expect(undo).toMatchObject([{ details: { courseId: basics } }]);
+    }
+
+    expect(await mine(dependent)).toEqual([]);
+    expect(await mine(direct)).toEqual([next]);
+    const own = await direct.call('get', `/me/courses/${next}`);
+    const course = MyCourse.parse(own.body);
+    expect(course.state).toBe('completed');
+    const report = await admin.call('get', `/progress/courses/${next}/learners`);
+    const active = CourseProgress.parse(report.body).items.filter((row) => row.removedAt === null);
+    expect(active).toMatchObject([
+      { userId: direct.id, byHand: true, completedAt: course.completedAt },
+    ]);
   });
 
   it('is not for a learning path', async () => {
