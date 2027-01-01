@@ -5,7 +5,15 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { CalendarCard, Connectors, GoogleSignIn, MyLms, MyPolicies, PriorLearning } from './parts';
+import {
+  CalendarCard,
+  Connectors,
+  GoogleSignIn,
+  MyBadges,
+  MyLms,
+  MyPolicies,
+  PriorLearning,
+} from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -29,6 +37,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  badges,
   policies,
   priorLearning,
   ...own
@@ -43,6 +52,7 @@ export function Settings({
           <GoogleSignIn since={google} />
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
+          {badges ? <MyBadges {...badges} /> : null}
           {policies ? <MyPolicies items={policies} /> : null}
           {priorLearning ? <PriorLearning items={priorLearning} /> : null}
           {desktopApp ? <DesktopLink /> : null}

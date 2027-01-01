@@ -24,6 +24,7 @@ import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerSavedReportRoutes } from './routes/saved-reports.js';
+import { registerBadgeRoutes } from './routes/badges.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
 import { registerCompanyRegistration } from './routes/company-registration.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
@@ -82,6 +83,7 @@ function registerCompanyRoutes(api: Api, db: () => Database): void {
   registerMyCompanyPolicyRoutes(api, db);
   registerSavedReportRoutes(api, db);
   registerCompanyCalendarRoutes(api, db);
+  registerBadgeRoutes(api, db);
 }
 
 function registerDataRoutes(

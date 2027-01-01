@@ -126,6 +126,7 @@ const ENDS = new Set([
   'company_policy.deleted',
   'saved_report.deleted',
   'calendar_event.deleted',
+  'badge.deleted',
   'job_role.deleted',
   'notification.deleted',
   'notification_group.deleted',

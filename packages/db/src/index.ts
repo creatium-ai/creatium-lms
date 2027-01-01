@@ -45,6 +45,7 @@ export * from './company-count.js';
 export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './company-storage.js';
 export * from './company-access.js';
+export * from './badges/index.js';
 export * from './company-policies/index.js';
 export * from './company-registration/index.js';
 export * from './saved-reports/index.js';

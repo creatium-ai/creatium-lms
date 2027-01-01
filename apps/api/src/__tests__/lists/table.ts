@@ -63,6 +63,7 @@ export const LISTS: readonly List[] = [
     of: ({ course, question }) => [course, question],
     key: 'text',
   },
+  { route: '/badges/:id/people', counted: 'always', who: 'admin', of: ({ badge }) => badge },
   {
     route: '/company-policies/:id/people',
     counted: 'always',

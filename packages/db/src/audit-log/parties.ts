@@ -94,6 +94,7 @@ const tokens: Lookup = async (tx, organisationId, ids) => {
 };
 
 type NamedTable =
+  | typeof schema.badges
   | typeof schema.notificationGroups
   | typeof groups
   | typeof orgUnits
@@ -150,6 +151,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['company_policy', titlesOf(schema.companyPolicies)],
   ['saved_report', namesOf(schema.savedReports)],
   ['calendar_event', titlesOf(schema.calendarEvents)],
+  ['badge', namesOf(schema.badges)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],

@@ -41,6 +41,7 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  badge: string;
   companyPolicy: string;
   /** Somebody who waits for an admin's yes. */
   joinRequest: string;
@@ -156,6 +157,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    badge: (await first(schema.badges)).id,
     companyPolicy: (await first(schema.companyPolicies)).id,
     joinRequest: (await first(schema.companyJoinRequests)).id,
     savedReport: (await first(schema.savedReports)).id,

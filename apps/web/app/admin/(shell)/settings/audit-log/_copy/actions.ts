@@ -39,6 +39,7 @@ export const ACTION_GROUPS = {
     'company_policy.',
     'saved_report.',
     'calendar_event.',
+    'badge.',
   ),
   notifications: startingWith('notification.', 'notification_group.'),
   jobs: startingWith('background_job.'),

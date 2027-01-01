@@ -27,6 +27,7 @@ export * from './mail-settings.js';
 export * from './background-jobs.js';
 export * from './course-emails.js';
 export * from './reminders.js';
+export * from './badges.js';
 export * from './company-policies.js';
 export * from './policy-page.js';
 export * from './company-registration.js';

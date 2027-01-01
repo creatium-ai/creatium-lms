@@ -70,4 +70,5 @@ export * from './schema/saved-reports.js';
 export * from './schema/report-schedules.js';
 export * from './schema/calendar-events.js';
 export * from './schema/prior-learning.js';
+export * from './schema/badges.js';
 export * from './schema/background-jobs.js';

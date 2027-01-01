@@ -35,6 +35,7 @@ import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerSavedReports, isSavedReportsPath } from './saved-reports.ts';
+import { answerBadges, isBadgesPath } from './badges.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
 import { answerCalendarEvents, isCalendarEventsPath } from './calendar-events.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
@@ -151,6 +152,7 @@ const AREAS: readonly Area[] = [
   { holds: isAuditPath, answer: answerAudit },
   { holds: isRegistrationPath, answer: answerRegistration },
   { holds: isSavedReportsPath, answer: answerSavedReports },
+  { holds: isBadgesPath, answer: answerBadges },
   { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
   { holds: isCalendarEventsPath, answer: answerCalendarEvents },
   { holds: isNotificationsPath, answer: answerNotifications },

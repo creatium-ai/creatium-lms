@@ -6,6 +6,7 @@ import { type PeoplePolicy } from '../people/index.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { seedCalendarEvent } from './calendar-event-seeds.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
@@ -284,6 +285,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
   await seedOwnField(db, org, lead);
+  await seedBadge(db, org, { heldBy: [lead], courseId: course.id });
   await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
   const report = await seedSavedReport(db, org, lead, { shared: true });
   await seedReportEmail(db, { organisationId: org, userId: lead, reportId: report });

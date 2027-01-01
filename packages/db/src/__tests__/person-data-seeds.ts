@@ -5,6 +5,7 @@ import { saveCalendarLink } from '../calendar-links.js';
 import { recordConsent } from '../consents.js';
 import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
@@ -101,6 +102,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
   await seedPriorLearning(db, place);
+  await seedBadge(db, place.organisationId, { heldBy: [place.userId] });
   await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
   const report = await seedSavedReport(db, place.organisationId, place.userId);
   await seedReportEmail(db, {

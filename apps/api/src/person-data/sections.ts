@@ -1,3 +1,4 @@
+import { COMPANY_SECTIONS } from './company-sections.js';
 import { LESSON_SECTIONS } from './lesson-sections.js';
 import { PRIOR_SECTIONS } from './prior-sections.js';
 import { REPORT_SECTIONS } from './report-sections.js';
@@ -118,14 +119,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
-  accepted_policies: {
-    title: 'Accepted policies',
-    columns: [
-      ['policy', 'Policy'],
-      ['version', 'Version'],
-      ['accepted_at', 'Accepted'],
-    ],
-  },
+  ...COMPANY_SECTIONS,
   ...REPORT_SECTIONS,
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },

@@ -430,6 +430,15 @@ describe('an audit record as a sentence', () => {
     const details = { groupId: within.id };
     expect(sentence(event({ action, details, within }))).toBe(expected);
   });
+
+  it.each([
+    ['badge.given', 'Asha Rao gave Li Wei the badge First aid'],
+    ['badge.taken_back', 'Asha Rao took back from Li Wei the badge First aid'],
+  ])('says which badge a person was given or lost (%s)', (action, expected) => {
+    const within = { ...PERSON, type: 'badge', name: 'First aid' };
+    const details = { badgeId: within.id };
+    expect(sentence(event({ action, details, within }))).toBe(expected);
+  });
 });
 
 describe('how many people a change was about', () => {

@@ -62,6 +62,8 @@ const REPORT = {
   fields: ['name', 'course'],
   shared: false,
 };
+const badges = '/badges';
+const BADGE = { name: 'First aid', about: 'Did it.', shape: 'round', goal: { kind: 'hand' } };
 const policies = '/company-policies';
 const priorLearning = '/me/prior-learning';
 const POLICY = {
@@ -301,6 +303,21 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /calendar-events/:id': at((a) => `${events}/${a.calendarEvent}?revision=0`),
   'GET /me/calendar': at(() => '/me/calendar'),
+  'GET /badges': at(() => badges),
+  'POST /badges': at(
+    () => badges,
+    () => ({ ...BADGE, key: LAUNCH }),
+  ),
+  'GET /badges/:id': at((a) => `${badges}/${a.badge}`),
+  'PUT /badges/:id': at(
+    (a) => `${badges}/${a.badge}`,
+    () => ({ ...BADGE, active: true, revision: 0 }),
+  ),
+  'DELETE /badges/:id': at((a) => `${badges}/${a.badge}?revision=0`),
+  'GET /badges/:id/people': at((a) => `${badges}/${a.badge}/people`),
+  'PUT /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'DELETE /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'GET /me/badges': at(() => '/me/badges'),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,

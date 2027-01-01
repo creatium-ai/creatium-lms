@@ -12,6 +12,7 @@ export type AdminOwnIconName =
   | 'bars'
   | 'bookOpen'
   | 'books'
+  | 'award'
   | 'shieldCheck'
   | 'building'
   | 'lock'

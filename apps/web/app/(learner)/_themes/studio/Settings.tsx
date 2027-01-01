@@ -8,6 +8,7 @@ import {
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  MyBadges,
   MyLms,
   MyPolicies,
   PriorLearning,
@@ -20,6 +21,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  badges,
   policies,
   priorLearning,
   ...own
@@ -34,6 +36,7 @@ export function Settings({
       <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
+      {badges ? <MyBadges {...badges} /> : null}
       {policies ? <MyPolicies items={policies} /> : null}
       {priorLearning ? <PriorLearning items={priorLearning} /> : null}
       {desktopApp ? <DesktopLink /> : null}
