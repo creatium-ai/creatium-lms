@@ -22,10 +22,15 @@ const ANSWER = ROLES.filter((role) => permissionsOf([role]).includes('enrolments
  */
 export async function lookAtPlaces(db: Database, log: Log) {
   const counts = { succeeded: 0, failed: 0 };
-  const attempt = async (work: () => Promise<unknown>, about: Partial<CourseKey> = {}) => {
+  const attempt = async (
+    work: () => Promise<number | boolean | void>,
+    about: Partial<CourseKey> = {},
+  ) => {
     try {
-      await work();
-      counts.succeeded += 1;
+      // Finding courses isn't work completed. Only count operations that changed something.
+      if (await work()) {
+        counts.succeeded += 1;
+      }
     } catch (error) {
       counts.failed += 1;
       const msg = 'course requests not looked after, the next look tries again';
@@ -34,7 +39,7 @@ export async function lookAtPlaces(db: Database, log: Log) {
   };
   const each = async (
     find: (from: Database) => Promise<CourseKey[]>,
-    work: (key: CourseKey) => Promise<unknown>,
+    work: (key: CourseKey) => Promise<number | boolean>,
   ) => {
     for (const key of await find(db)) {
       await attempt(() => work(key), key);
