@@ -5,6 +5,7 @@ import {
   ImportCheckResponse,
   isReservedOwnFieldName,
   OWN_FIELD_LIMITS,
+  OwnFieldAbout,
 } from '@open-lms/contracts';
 import * as openLmsDb from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
@@ -31,7 +32,10 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 const actor = () => ({ id: admin.id, organisationId: org, requestId: 'r' });
-const RULES = { limit: OWN_FIELD_LIMITS.fields, isReserved: isReservedOwnFieldName };
+const RULES: openLmsDb.OwnFieldRules = {
+  limit: OWN_FIELD_LIMITS.fields,
+  isReserved: (about, name) => isReservedOwnFieldName(OwnFieldAbout.parse(about), name),
+};
 async function made(
   name: string,
   more: Partial<Parameters<typeof createOwnField>[2]> = {},
@@ -145,6 +149,48 @@ describe('a file with columns for own fields', () => {
     await run(file, `${UPDATE}&skipRefused=true`).expect(200);
     expect(await idOf('ada')).toBe('');
     expect(await valuesOf('bo')).toEqual(['2', 40]);
+  });
+
+  it('keeps accepted values when retrying a partially imported file without updates', async () => {
+    await made('Hours', { kind: 'number' });
+    const file = `email,badge,hours\n${mail('ada')},A,7\n${mail('bo')},B,many`;
+    const review = await check(file, '');
+    expect(review.rows).toContainEqual(
+      expect.objectContaining({
+        email: mail('bo'),
+        reason: 'own_not_number',
+        reasonField: 'Hours',
+      }),
+    );
+    const columns = `columns=${review.columnsKey}`;
+    const partial = await run(file, `${columns}&skipRefused=true`).expect(200);
+    expect(partial.body).toMatchObject({ added: 1, skipped: 1 });
+    const original = await idOf('ada');
+    expect(original).not.toBe('');
+    expect(await valuesOf('ada')).toEqual(['A', 7]);
+    expect(await idOf('bo')).toBe('');
+
+    // Correcting the number does not free the badge the first import assigned.
+    const clash = `email,badge,hours\n${mail('bo')},a,12.5`;
+    expect((await check(clash, '')).rows[0]).toMatchObject({
+      reason: 'own_taken',
+      reasonField: 'Badge',
+    });
+    await run(clash, columns).expect(409);
+    expect(await idOf('bo')).toBe('');
+
+    const corrected = `email,badge,hours\n${mail('ada')},Y,99\n${mail('bo')},B,12.5`;
+    const saved = await run(corrected, columns).expect(200);
+    expect(saved.body).toMatchObject({ added: 1, changed: 0, existing: 1, skipped: 0 });
+    const again = await run(corrected, columns).expect(200);
+    expect(again.body).toMatchObject({ added: 0, changed: 0, existing: 2, skipped: 0 });
+    expect(await idOf('ada')).toBe(original);
+    expect(await valuesOf('ada')).toEqual(['A', 7]);
+    expect(await valuesOf('bo')).toEqual(['B', 12.5]);
+    const imports = (await allAudit(t)).filter(
+      (row) => row.organisationId === org && row.action === 'person.imported',
+    );
+    expect(imports).toHaveLength(2);
   });
 
   it('answers a file without such a column as it always did', async () => {
