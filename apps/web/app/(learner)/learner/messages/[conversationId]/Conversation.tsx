@@ -60,7 +60,10 @@ export function Conversation({ id, first }: ConversationProps): JSX.Element {
   const change = useChange(look);
   const end = useRef<HTMLDivElement>(null);
   const newest = items[0]?.id;
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [newest]);
+  // In newer browsers it answers with a promise, which React would take for the way to clean up.
+  useEffect(() => {
+    void end.current?.scrollIntoView({ block: 'end' });
+  }, [newest]);
   const name = nameOf(person);
   return (
     <MessagePage

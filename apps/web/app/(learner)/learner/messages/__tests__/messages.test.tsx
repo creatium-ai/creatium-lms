@@ -224,6 +224,19 @@ describe('a conversation', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('leads back to the list, where messages can be turned off', async () => {
+    // As newer browsers do. Jsdom has no scrolling of its own.
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve());
+    const { rerender } = show();
+    expect(screen.getByRole('link', { name: 'Back to messages' }).getAttribute('href')).toBe(
+      '/learner/messages',
+    );
+    rerender(<ConversationList first={{ off: false, items: [], nextCursor: null }} />);
+    press('Turn off');
+    await waitFor(() => expect(navigation.refresh).toHaveBeenCalled());
+    expect(turnMine).toHaveBeenCalledWith(false);
+  });
+
   it('shows a deleted message as deleted, with nothing to do to it', () => {
     show(talk({ items: [message(1, false, null)] }));
     expect(screen.getByText('Message deleted')).toBeTruthy();
