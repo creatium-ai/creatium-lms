@@ -50,7 +50,7 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
-import { answerHandIns, isHandInsPath } from './hand-ins.ts';
+import { answerHandIns, isHandInsPath } from './hand-ins-trainer.ts';
 import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
