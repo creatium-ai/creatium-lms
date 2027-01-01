@@ -68,12 +68,15 @@ test.describe('a coaching result whose sign-in ended', () => {
       await change(request, token, { action: 'restore' });
       const letThrough = await loseAnswers(page, '/learner-api/me/launches/*/result');
       await saveAgain(learner);
-      await expect(learner.main.getByText(/did not save/)).toBeVisible();
+      await expect(
+        learner.main.getByText(/We could not confirm your result was saved/),
+      ).toBeVisible();
       const { completedAt } = await stored(request, token, COURSE_IDS.feedback);
       expect(completedAt).not.toBeNull();
       await letThrough();
       await saveAgain(learner);
       await expect(learner.completed).toBeVisible();
+      await expect(learner.button('Close')).toBeFocused();
       await expect(learner.main.getByText(SCORE)).toBeVisible();
       expect((await stored(request, token, COURSE_IDS.feedback)).completedAt).toBe(completedAt);
     });

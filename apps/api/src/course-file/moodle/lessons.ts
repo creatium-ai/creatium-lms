@@ -162,12 +162,23 @@ function introOf(read: Read, { hasIntro }: Kind): Intro {
   return { description: shown || null, isWhole: shown === line && !lost.any };
 }
 
+const settingsIn = (folder: string): string => `${folder}/module.xml`;
+
+/** What the activity says of itself, or why it cannot be read. */
+async function rootOf({ xml }: Tools, { folder, kind }: Activity): Promise<Element | Why> {
+  const own = `${folder}/${kind}.xml`;
+  if ([own, settingsIn(folder)].some((name) => xml.isTooLong(name))) {
+    return 'too_long';
+  }
+  return (await xml.find(own)) ?? 'missing';
+}
+
 /**
  * What Moodle says of everything in a course: who can open it, and when. It hides all that is in a
  * hidden section, and keeps what each of them was before in `visibleold`.
  */
 async function settingsOf({ xml }: Tools, folder: string, isInHidden: boolean) {
-  const settings = await xml.find(`${folder}/module.xml`);
+  const settings = await xml.find(settingsIn(folder));
   const before = isInHidden ? textAt(settings, 'visibleold') : '';
   const visible = before || textAt(settings, 'visible');
   const isHidden = [visible, textAt(settings, 'visibleoncoursepage')].includes(HIDDEN);
@@ -184,9 +195,12 @@ export async function lessonFrom(
   isInHidden: boolean,
 ): Promise<Made> {
   const kind = KINDS.get(activity.kind);
-  const root = kind && (await tools.xml.find(`${activity.folder}/${activity.kind}.xml`));
-  if (!kind || !root) {
+  if (!kind) {
     return { whys: ['missing'] };
+  }
+  const root = await rootOf(tools, activity);
+  if (typeof root === 'string') {
+    return { whys: [root] };
   }
   const context = root.attributes.get('contextid') ?? '';
   const read = { tools, element: at(root, activity.kind), context };

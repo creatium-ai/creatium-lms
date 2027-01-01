@@ -1,11 +1,40 @@
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { stored } from '../../../helpers/learning';
-import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { expectBelow, expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 test.describe('a coach course', () => {
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`Paper keeps the result and Close above the phone menu at ${viewport.width}px`, async ({
+      page,
+      request,
+      signInAs,
+    }) => {
+      await page.setViewportSize(viewport);
+      await pickTheme(request, await signInAs('it-admin'), 'paper');
+      await signInAs('learner');
+      const learner = new LearnerPage(page);
+      await learner.openCourse(COURSE_IDS.feedback);
+      await learner.button('Start coaching').click();
+      const frame = page.locator('iframe[title="Giving feedback"]');
+      await frame.contentFrame().getByRole('button', { name: 'End the session' }).click();
+      const score = learner.main.getByText('Practice score: 80%');
+      await expect(score).toBeVisible();
+      const menu = page.getByRole('navigation', { name: 'Main' });
+      const close = learner.button('Close');
+      await expectBelow(score, menu);
+      await expectBelow(close, menu);
+      expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(240);
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
   test('opens in the page, and its result completes the course', async ({
     page,
     request,

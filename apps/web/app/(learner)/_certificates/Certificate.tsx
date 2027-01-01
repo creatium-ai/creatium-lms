@@ -3,7 +3,7 @@
 import { styled, ThemeProvider } from '@mui/material/styles';
 import type { CertificateDetails } from '@open-lms/contracts';
 import { Button, createMakerTheme, Dialog, Lozenge, parseHex } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { readable } from '../../_brand/color';
 import { CertificateFace, type CertificateBrand } from '../../_certificates/CertificateFace';
@@ -62,10 +62,17 @@ function Save({ certificateId }: Pick<CertificateView, 'certificateId'>) {
 export function Certificate(props: CertificateView): JSX.Element {
   const { status } = props.award;
   const valid = status === 'valid';
+  const actions = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Expiry can remove a focused Print or Download button while the dialog stays open.
+    if (!valid && document.activeElement === document.body) {
+      actions.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
+    }
+  }, [valid]);
   return (
     <Page>
       <AwardPaper {...props} />
-      <div className={styles.actions}>
+      <div ref={actions} className={styles.actions}>
         <Footer>
           <div data-expired={!valid || undefined}>
             <Lozenge tone={valid ? 'success' : 'error'} dot>
