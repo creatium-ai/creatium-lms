@@ -79,6 +79,25 @@ function Said({ outcome }: { outcome: Outcome }): JSX.Element | null {
   return outcome === 'saved' ? <p role="status">{C.saved}</p> : null;
 }
 
+interface KeepProps {
+  saving: boolean;
+  submit: () => Promise<void>;
+  cancel: () => void;
+}
+
+function Keep({ saving, submit, cancel }: KeepProps): JSX.Element {
+  return (
+    <Line>
+      <Button loading={saving} busyLabel={C.saving} onClick={() => void submit()}>
+        {C.save}
+      </Button>
+      <Button variant="tertiary" disabled={saving} onClick={cancel}>
+        {C.cancel}
+      </Button>
+    </Line>
+  );
+}
+
 /** Whether people who find the course just join or ask first, and how many can have it. */
 export function JoinRulesCard(props: Props): JSX.Element {
   const { saved, draft, changed, outcome, edit, submit, cancel } = useRules(props);
@@ -108,16 +127,7 @@ export function JoinRulesCard(props: Props): JSX.Element {
           disabled={saving}
           onChange={(event) => edit({ places: event.target.value })}
         />
-        {changed ? (
-          <Line>
-            <Button loading={saving} busyLabel={C.saving} onClick={() => void submit()}>
-              {C.save}
-            </Button>
-            <Button variant="tertiary" disabled={saving} onClick={cancel}>
-              {C.cancel}
-            </Button>
-          </Line>
-        ) : null}
+        {changed ? <Keep saving={saving} submit={submit} cancel={cancel} /> : null}
         <Said outcome={outcome} />
       </Body>
     </PanelCard>

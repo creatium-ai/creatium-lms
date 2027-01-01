@@ -98,9 +98,15 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
   return { assigned, catalog: cards, joining, learners, ...own };
 }
 
-export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
+/** The course in the address, and what else the address asks for. */
+async function askedFor(props: PageProps | undefined) {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
-  const view = await loadCourseView(params?.id);
+  return { id: params?.id, query: query ?? {} };
+}
+
+export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
+  const { id, query } = await askedFor(props);
+  const view = await loadCourseView(id);
   const abilities = abilitiesOf(me.permissions);
   const shared = { view, abilities, ...reasonsOf(query) };
   if (view.kind !== 'course') {
@@ -109,7 +115,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   const { course } = view;
   const [{ catalog, joining, ...parts }, content, removed, numbers, mayRead, coming] =
     await Promise.all([
-      loadParts(course, abilities, query ?? {}, me.organisationId),
+      loadParts(course, abilities, query, me.organisationId),
       loadModules(course),
       loadRemoved(course),
       loadNumbers(course, abilities),
@@ -128,7 +134,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         content={content}
         removed={removed}
         {...numbers}
-        atLearners={asksLearners(query ?? {})}
+        atLearners={asksLearners(query)}
         mayRead={mayRead}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
