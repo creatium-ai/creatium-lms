@@ -1,21 +1,19 @@
 'use client';
 
-import type { AttemptProgress } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { isTransient, type ClientResult } from '../_client/learner-api';
 import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
-import { FinishNotice, type FinishOutcome, type FinishStatus } from './FinishNotice';
+import { FinishNotice } from './FinishNotice';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
-import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
+import { useFinish } from './use-finish';
 import { useWords } from './words';
 
 // The launch runs on the web server as the new tab opens; these reads pick up what it changed.
@@ -84,68 +82,6 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
     [leaveStale, sentTo, lesson],
   );
   return { opened, onSubmit };
-}
-
-type Finish = { status: FinishStatus; run: () => void };
-
-/** The course has moved on: it is completed, or was begun again for a new certificate. */
-const READ_AGAIN: readonly string[] = ['conflict', 'launch_superseded'];
-
-function useSettled({ took, fail, refresh, read }: LivePlayable) {
-  const leaveStale = useFreshAfterLeaving();
-  return useCallback(
-    async (result: ClientResult<AttemptProgress>): Promise<FinishOutcome> => {
-      if (result.ok) {
-        took(result.data);
-        return 'idle';
-      }
-      if (READ_AGAIN.includes(result.failure.code)) {
-        await refresh();
-        return 'idle';
-      }
-      if (!isTransient(result.failure)) {
-        fail(result.failure);
-        return 'idle';
-      }
-      // It may be saved all the same, with only the answer lost.
-      const now = await read();
-      const refused = afterLostConfirmation(now);
-      if (refused) {
-        fail({ ...refused, refreshOnLeave: true });
-        return 'idle';
-      }
-      const attempt = now.ok ? now.data.attempt : null;
-      if (attempt?.completedAt) {
-        took(attempt);
-        return 'idle';
-      }
-      leaveStale();
-      return now.ok ? 'failed' : 'unknown';
-    },
-    [took, fail, refresh, read, leaveStale],
-  );
-}
-
-/** "I have finished": one confirmation at a time; the completion is the server's answer. */
-export function useFinish(live: LivePlayable): Finish {
-  const [status, setStatus] = useState<Finish['status']>('idle');
-  const { confirmFinished } = useCalls();
-  const busy = useRef(false);
-  const attemptId = live.course.attempt?.attemptId;
-  const settled = useSettled(live);
-  const run = useCallback(() => {
-    if (busy.current || attemptId === undefined) {
-      return;
-    }
-    busy.current = true;
-    setStatus('pending');
-    void confirmFinished(attemptId).then(async (result) => {
-      const outcome = await settled(result);
-      busy.current = false;
-      setStatus(outcome);
-    });
-  }, [confirmFinished, attemptId, settled]);
-  return { status, run };
 }
 
 function OpenForm(props: {

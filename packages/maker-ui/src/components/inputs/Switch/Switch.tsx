@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { JSX } from 'react';
-import { ChoiceLabel, ChoiceRoot, choiceAria, useControllableState } from '../../internal';
-import { SwitchTrack } from './Switch.styles';
+import { ChoiceLabel, choiceAria, useControllableState } from '../../internal';
+import { SwitchRoot, SwitchTrack } from './Switch.styles';
 import type { SwitchProps } from './Switch.types';
 
 /** Maker on/off switch (`role="switch"`); Space and Enter toggle it. */
@@ -24,7 +24,7 @@ export function Switch({
     onChange,
   });
   return (
-    <ChoiceRoot className={className} data-disabled={rest.disabled || undefined}>
+    <SwitchRoot className={className} data-disabled={rest.disabled || undefined}>
       <SwitchTrack
         {...choiceAria(baseId, { label, description })}
         {...rest}
@@ -38,6 +38,6 @@ export function Switch({
         }}
       />
       <ChoiceLabel id={baseId} label={label} description={description} />
-    </ChoiceRoot>
+    </SwitchRoot>
   );
 }

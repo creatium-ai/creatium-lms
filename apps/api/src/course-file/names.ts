@@ -26,11 +26,14 @@ export const pictureName = (number: number, type: PictureType) =>
   `pictures/${number}.${PICTURE_ENDS[type]}`;
 export const packageFolder = (number: number) => `packages/${number}`;
 
+export const videoName = (number: number, type: FileOfVideo['contentType']) =>
+  `videos/${number}.${VIDEO_ENDS[type]}`;
+
 /** Each uploaded video and its captions, with the names they have in the file. */
 export const namedVideos = (videos: readonly FileOfVideo[]) =>
   videos.map((video, at) => ({
     ...video,
-    file: `videos/${at + 1}.${VIDEO_ENDS[video.contentType]}`,
+    file: videoName(at + 1, video.contentType),
     captions: video.captions.map((one) => ({
       ...one,
       file: `videos/${at + 1}.${one.language}.vtt`,
@@ -44,9 +47,12 @@ const FILE_ENDS = {
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
 } as const satisfies Record<FileOfLesson['contentType'], string>;
 
+export const lessonFileName = (number: number, type: FileOfLesson['contentType']) =>
+  `files/${number}.${FILE_ENDS[type]}`;
+
 /** Each PDF, Word file and slide deck, with the name it has in the file. */
 export const namedFiles = (files: readonly FileOfLesson[]) =>
-  files.map((one, at) => ({ ...one, file: `files/${at + 1}.${FILE_ENDS[one.contentType]}` }));
+  files.map((one, at) => ({ ...one, file: lessonFileName(at + 1, one.contentType) }));
 export type NamedFile = ReturnType<typeof namedFiles>[number];
 
 /** The type of a picture by its name in the file, which its bytes must bear out. */

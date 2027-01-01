@@ -12,7 +12,7 @@ import { useNextFocus } from './EmbedPlayer';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { LessonMark } from './LessonMark';
 import { FinishNotice } from './FinishNotice';
-import { useFinish } from './LinkPlayer';
+import { useFinish } from './use-finish';
 import { Under } from './look';
 import { NotOpen } from './NotOpen';
 import type { PlayerProps } from './players';
