@@ -30,7 +30,7 @@ import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { refusalOf, reportOr, toReport, toSummary } from '../saved-reports/answer.js';
 import { reportPlaceOf } from '../saved-reports/cursor.js';
-import { mayKeepReports, readerFrom, readerHere } from '../saved-reports/reader.js';
+import { givesCodeRoles, mayKeepReports, readerFrom, readerHere } from '../saved-reports/reader.js';
 import { reportFile, reportPage } from '../saved-reports/rows.js';
 
 const REPORTS = '/saved-reports';
@@ -140,7 +140,8 @@ function registerEmail(api: Api, db: () => Database): void {
     body: ReportEmailBody,
     response: SavedReport,
     handler: async ({ principal, requestId, params: { id }, body: { every } }) => {
-      const wanted = { id, every, limit: limits.emails };
+      const codeRoles = givesCodeRoles(principal);
+      const wanted = { id, every, limit: limits.emails, codeRoles };
       const actor = actorOf(principal, requestId);
       return reportOr(await emailSavedReport(db(), actor, readerHere(principal), wanted));
     },

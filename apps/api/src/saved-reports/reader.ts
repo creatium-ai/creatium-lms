@@ -1,6 +1,7 @@
-import { NO_LONGER_GIVEN, permissionsOf, unitPermissionsOf } from '@open-lms/contracts';
-import { type ReaderOf, type ReportReader, type UnitScope } from '@open-lms/db';
+import { needsCode, NO_LONGER_GIVEN, permissionsOf, unitPermissionsOf } from '@open-lms/contracts';
+import { type EmailReaderOf, type ReaderOf, type ReportReader, type UnitScope } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
+import { adminMfaRequired } from '../auth/settings.js';
 import { allows } from '../http/access.js';
 
 const READS = 'progress.read';
@@ -53,4 +54,19 @@ export const readerHere =
           ? given.includes(role)
           : unitRoles.some((over) => over.orgUnitId === unitId && over.role === role),
       ),
+    );
+
+/** Whether this sign-in gives roles that need a one-time code, on an install that asks for one. */
+export const givesCodeRoles = ({ roles }: Principal): boolean =>
+  adminMfaRequired(process.env) && roles.some(needsCode);
+
+/** The same for an email: it follows the roles of the sign-in that turned it on. */
+export const readerByEmail: EmailReaderOf =
+  ({ codeRoles }) =>
+  (person, held) =>
+    readerNow(
+      person,
+      codeRoles || !adminMfaRequired(process.env)
+        ? held
+        : held.filter(({ role }) => !needsCode(role)),
     );

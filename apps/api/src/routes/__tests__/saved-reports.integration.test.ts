@@ -231,6 +231,12 @@ describe('saved reports follow the roles of this sign-in', () => {
     const own = await save(both);
     const names = (await rows(both, own.id)).items.map(({ cells }) => cells[0]);
     expect(names).not.toContain('Bo');
+    await w.as(both).put(`${MINE}/${own.id}/email`).send({ every: 'week' }).expect(200);
+    const [kept] = await w.db
+      .select({ codeRoles: schema.reportSchedules.codeRoles })
+      .from(schema.reportSchedules)
+      .where(eq(schema.reportSchedules.reportId, own.id));
+    expect(kept).toEqual({ codeRoles: false });
   });
 });
 

@@ -2,7 +2,7 @@ import { readReportLetter } from '@open-lms/db';
 import { reportsMessage } from '../mail/reports-message.js';
 import { type WriteEmail } from '../mail-queue/send.js';
 import { analyticsLinks } from '../reminders/write.js';
-import { readerNow } from './reader.js';
+import { readerByEmail } from './reader.js';
 import { tellReport } from './rows.js';
 
 /** Of each report. The page has the rest. */
@@ -16,7 +16,7 @@ const reportAt = (analytics: string, id: string): string =>
 export const writeReports =
   (webOrigin: string): WriteEmail =>
   async (db, email) => {
-    const letter = await readReportLetter(db, email, readerNow, (tx, { scope }, report) =>
+    const letter = await readReportLetter(db, email, readerByEmail, (tx, { scope }, report) =>
       tellReport(tx, { scope, report }, LINES),
     );
     if (!letter) {

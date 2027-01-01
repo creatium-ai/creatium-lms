@@ -13,7 +13,7 @@ interface Recipient {
   name: string | null;
   companyName: string;
   slug: string | null;
-  reportIds: string[];
+  schedules: { id: string; codeRoles: boolean }[];
 }
 
 export interface ReportLetter<T> extends Pick<Recipient, 'to' | 'name'> {
@@ -29,12 +29,16 @@ export type TellReport<T> = (
   report: SavedReportRow,
 ) => Promise<T>;
 
+/** Who reads by the roles held now, of a schedule that was turned on with these roles or without. */
+export type EmailReaderOf = (schedule: { codeRoles: boolean }) => ReaderOf;
+
 /** Only what this email was taken for, and what the person still asks for. */
 const recipient = (tx: Transaction, { claim, organisationId, userId }: TakenEmail) =>
   rowsOf<Recipient>(
     tx,
     sql`select u.email as "to", u.display_name as name, o.name as "companyName", o.slug,
-        array_agg(distinct s.report_id::text) as "reportIds"
+        jsonb_agg(distinct jsonb_build_object('id', s.report_id, 'codeRoles', s.code_roles))
+          as schedules
       from mail_queue q
       join users u on u.id = q.user_id and u.status <> 'deactivated'
       join organisations o on o.id = q.organisation_id and o.closed_at is null
@@ -47,13 +51,15 @@ const recipient = (tx: Transaction, { claim, organisationId, userId }: TakenEmai
 
 async function toldTo<T>(
   tx: Transaction,
-  reader: ReportReader,
-  ids: readonly string[],
+  readerFor: (schedule: Recipient['schedules'][number]) => ReportReader | undefined,
+  schedules: Recipient['schedules'],
   tell: TellReport<T>,
 ): Promise<ReportLetter<T>['reports']> {
   const reports: ReportLetter<T>['reports'] = [];
-  for (const id of ids) {
-    const report = await findSavedReport(tx, reader, id);
+  for (const schedule of schedules) {
+    const { id } = schedule;
+    const reader = readerFor(schedule);
+    const report = reader && (await findSavedReport(tx, reader, id));
     if (report) {
       reports.push({ id, name: report.name, told: await tell(tx, reader, report) });
     }
@@ -69,7 +75,7 @@ async function toldTo<T>(
 export function readReportLetter<T>(
   db: Database,
   taken: TakenEmail,
-  readerOf: ReaderOf,
+  readerOf: EmailReaderOf,
   tell: TellReport<T>,
 ): Promise<ReportLetter<T> | undefined> {
   return readForEmail(db, taken, async (tx) => {
@@ -78,12 +84,10 @@ export function readReportLetter<T>(
       return undefined;
     }
     const person = { userId: taken.userId, organisationId: taken.organisationId };
-    const reader = readerOf(person, await rolesForEmail(tx, person));
-    if (!reader) {
-      return undefined;
-    }
-    const reports = await toldTo(tx, reader, found.reportIds, tell);
-    const { to, name, companyName, slug } = found;
+    const roles = await rolesForEmail(tx, person);
+    const { to, name, companyName, slug, schedules } = found;
+    const readerFor = (schedule: { codeRoles: boolean }) => readerOf(schedule)(person, roles);
+    const reports = await toldTo(tx, readerFor, schedules, tell);
     return reports.length > 0
       ? { to, name, company: { name: companyName, slug }, reports }
       : undefined;

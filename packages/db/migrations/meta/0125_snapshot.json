@@ -17158,6 +17158,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "code_roles": {
+          "name": "code_roles",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "next_at": {
           "name": "next_at",
           "type": "timestamp with time zone",

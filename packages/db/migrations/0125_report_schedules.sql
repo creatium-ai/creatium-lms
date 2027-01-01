@@ -4,6 +4,7 @@ CREATE TABLE "report_schedules" (
 	"user_id" uuid NOT NULL,
 	"organisation_id" uuid NOT NULL,
 	"every" text NOT NULL,
+	"code_roles" boolean DEFAULT false NOT NULL,
 	"next_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "report_schedules_pk" PRIMARY KEY("report_id","user_id"),

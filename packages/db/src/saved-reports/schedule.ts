@@ -20,6 +20,8 @@ interface Wanted {
   every: ReportEvery | null;
   /** How many reports one person can get by email. */
   limit: number;
+  /** This sign-in gives the roles that need a one-time code. The emails then count them too. */
+  codeRoles: boolean;
 }
 
 /** The other reports they get by email. One they can open no more sends nothing, so it is left out. */
@@ -31,14 +33,14 @@ const countOthers = async (tx: Transaction, reader: ReportReader, id: string): P
 async function write(
   tx: Transaction,
   { organisationId, id: userId }: ReportActor,
-  { id: reportId, every }: Wanted,
+  { id: reportId, every, codeRoles }: Wanted,
 ): Promise<void> {
   if (every === null) {
     const mine = and(eq(s.reportId, reportId), eq(s.userId, userId));
     await tx.delete(s).where(and(mine, eq(s.organisationId, organisationId)));
     return;
   }
-  const then = { every, nextAt: nextAt(sql`${every}::text`) };
+  const then = { every, codeRoles, nextAt: nextAt(sql`${every}::text`) };
   await tx
     .insert(s)
     .values({ reportId, userId, organisationId, ...then })

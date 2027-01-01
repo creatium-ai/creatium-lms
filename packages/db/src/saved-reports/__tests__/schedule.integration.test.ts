@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 
 const email = (who: PeopleActor, id: string, every: ReportEvery | null = 'week') =>
-  emailSavedReport(t.db, who, readerOf, { id, every, limit: LIMIT });
+  emailSavedReport(t.db, who, readerOf, { id, every, limit: LIMIT, codeRoles: false });
 const shared = async (name: string) => (await made(t.db, owner, { name, shared: true })).id;
 const makeDue = () => t.db.update(reportSchedules).set({ nextAt: new Date(Date.now() - 1000) });
 const schedules = () => t.db.select().from(reportSchedules);
@@ -138,7 +138,12 @@ describe('what the email says', () => {
     taken = one;
   });
   const read = (one = taken) =>
-    readReportLetter(t.db, one, readerOf, (_tx, { scope }) => Promise.resolve(scope.units));
+    readReportLetter(
+      t.db,
+      one,
+      () => readerOf,
+      (_tx, { scope }) => Promise.resolve(scope.units),
+    );
   const held = (values: Partial<typeof roleAssignments.$inferInsert>) =>
     t.db.update(roleAssignments).set(values).where(eq(roleAssignments.userId, reader.id));
 

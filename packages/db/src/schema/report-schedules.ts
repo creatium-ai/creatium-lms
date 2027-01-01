@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -25,6 +26,8 @@ export const reportSchedules = pgTable(
     userId: uuid('user_id').notNull(),
     organisationId: uuid('organisation_id').notNull(),
     every: text('every').notNull(),
+    /** The sign-in that turned it on gave the roles that need a one-time code, after that code. */
+    codeRoles: boolean('code_roles').notNull().default(false),
     /** When the next one goes to the mail queue: a Monday, or the first of a month, in UTC. */
     nextAt: at('next_at'),
     createdAt: at('created_at').defaultNow(),

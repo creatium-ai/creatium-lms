@@ -98,6 +98,20 @@ it('sends nothing the week after the access was taken away', async () => {
   expect(await t.db.select().from(mailQueue)).toEqual([]);
 });
 
+it.each([
+  ['the team', 'true', false, false],
+  ['everyone', 'true', true, true],
+  ['everyone', 'false', false, true],
+])('follows the roles of the sign-in that turned it on: %s', async (_who, flag, codeRoles, all) => {
+  vi.stubEnv('REQUIRE_ADMIN_MFA', flag);
+  const role = { organisationId: org, userId: manager, role: 'admin' };
+  await t.db.insert(schema.roleAssignments).values(role);
+  await t.db.update(reportSchedules).set({ codeRoles });
+  const [{ text }] = await round();
+  expect(text).toContain('Asha');
+  expect(/\bBo\b/.test(text)).toBe(all);
+});
+
 it('says so when nobody is in the report', async () => {
   await t.db.update(enrolments).set({ completedAt: new Date() });
   expect((await round())[0].text).toContain('\nNobody is in this report now.');
