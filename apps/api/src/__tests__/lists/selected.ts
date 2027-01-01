@@ -54,6 +54,12 @@ export const SELECTED: readonly Selected[] = [
   { route: '/people', filter: 'status=invited', rows: 'people', finds: (index) => index % 2 === 1 },
   { route: '/progress/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
   {
+    route: '/progress/courses/:courseId/gradebook',
+    filter: 'search=asha',
+    rows: 'enrolled',
+    finds: (index) => index < ROWS && personNamed(ASHA)(index),
+  },
+  {
     route: '/progress/courses/:courseId/learners',
     filter: 'status=finished',
     rows: 'enrolled',

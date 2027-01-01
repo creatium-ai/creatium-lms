@@ -95,6 +95,7 @@ export const Progress = styled('span')(({ theme }) => ({
   // A tablet and a small laptop have no room for it, and the word says the same.
   [theme.breakpoints.between('sm', 'lg')]: {
     gridTemplateColumns: '88px',
+    rowGap: 0,
     '& > [aria-hidden]': { display: 'none' },
   },
   [theme.breakpoints.down('sm')]: {
@@ -102,7 +103,15 @@ export const Progress = styled('span')(({ theme }) => ({
     flexDirection: 'row-reverse',
     gap: 12,
     '& > [aria-hidden]': { width: 40 },
+    '&[data-also]': { flexDirection: 'row', gap: 8 },
   },
+}));
+
+/** What else there is to say of them, quiet beside the word. */
+export const Also = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  whiteSpace: 'nowrap',
 }));
 
 /** Teal for what is well, brown for what needs a look. The word says it too. */

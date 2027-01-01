@@ -17,6 +17,8 @@ interface Earlier extends Choice {
 export interface Attempt extends Choice {
   controller: AbortController;
   sent: boolean;
+  /** The same file went before under this key, and may be in the library. */
+  recovering: boolean;
   stage: LibraryPackageState['stage']['kind'];
 }
 
@@ -43,7 +45,13 @@ export function stopWork(session: UploadSession): void {
   session.active = null;
 }
 
-export function clearSession(session: UploadSession): void {
+/** Another file is asked for. What may be there already keeps its key, should it be chosen again. */
+export function chooseAnother(session: UploadSession, show: ShowState): void {
+  stopWork(session);
+  leaveCompany(session, show);
+}
+
+function clearSession(session: UploadSession): void {
   stopWork(session);
   session.earlier.clear();
 }

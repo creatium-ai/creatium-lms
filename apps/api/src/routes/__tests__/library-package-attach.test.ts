@@ -535,7 +535,7 @@ async function editablePackage(ordered: boolean) {
     doc: { type: 'doc', content: [{ type: 'package' }] },
   });
   const pageId = SavedPage.parse(page.body).id;
-  const save = async (mode: 'links' | 'page' | 'remove') => {
+  const save = async (mode: 'links' | 'page' | 'remove', switchToLink?: string) => {
     const { revision, modules } = await read();
     const link = { kind: 'link', url: 'https://example.test/read', completionRule: 'on_confirm' };
     const items = modules[0].items
@@ -544,7 +544,7 @@ async function editablePackage(ordered: boolean) {
       )
       .map(({ id, title }) => {
         const content = id === original && mode === 'page' ? { kind: 'scorm', pageId } : undefined;
-        return { id, title, content: mode === 'links' ? link : content };
+        return { id, title, content: mode === 'links' || id === switchToLink ? link : content };
       });
     return author.call('put', path, {
       revision,
@@ -553,6 +553,24 @@ async function editablePackage(ordered: boolean) {
   };
   return { add, save, read, destination };
 }
+
+it('swaps ordered SCORM copies in one save while the dependent lesson stays active', async () => {
+  const { add, save, read } = await editablePackage(true);
+  const linked = CourseModules.parse((await save('links')).body);
+  const attached = CourseModules.parse((await add(linked.revision)).body);
+  const [original, sibling, copy, dependent] = attached.modules[0].items;
+
+  // Bring back A while its copy leaves SCORM. B shares the upload, but has its own identifier.
+  expect((await save('page', copy.id)).status).toBe(200);
+  const saved = await read();
+  expect(saved.revision).toBe(attached.revision + 1);
+  expect(saved.modules[0].items).toMatchObject([
+    { id: original.id, content: { kind: 'scorm' } },
+    { id: sibling.id, content: { kind: 'link' } },
+    { id: copy.id, content: { kind: 'link' } },
+    { id: dependent.id, content: { kind: 'scorm' } },
+  ]);
+});
 
 it('rejects restoring an ordered SCORM page over a live or recoverable copy without partial edits', async () => {
   const { add, save, read, destination } = await editablePackage(true);

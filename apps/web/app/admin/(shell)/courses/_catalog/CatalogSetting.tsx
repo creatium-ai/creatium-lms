@@ -84,10 +84,21 @@ function NotLoaded() {
   );
 }
 
-type Props = Omit<CatalogProps, 'initial'> & {
-  /** Null when the page could not read it. */
-  initial: CatalogState | null;
+const WHO_CAN_JOIN = {
+  now: 'Only people who have never been enrolled in it can join.',
+  later: 'Once you publish this course, only people who have never been enrolled in it can join.',
 };
+
+interface Published {
+  /** People can join a published course now. */
+  published: boolean;
+}
+
+type Props = Omit<CatalogProps, 'initial'> &
+  Published & {
+    /** Null when the page could not read it. */
+    initial: CatalogState | null;
+  };
 
 /** When a later read fails, the card stays as it was, with any edit that is not saved yet. */
 export function CatalogSetting({ initial, ...props }: Props) {
@@ -99,7 +110,7 @@ export function CatalogSetting({ initial, ...props }: Props) {
   return shown ? <Setting {...props} initial={shown} /> : <NotLoaded />;
 }
 
-function Setting(props: CatalogProps) {
+function Setting({ published, ...props }: CatalogProps & Published) {
   const { enabled, saved, status, edit, submit } = useCatalog(props);
   const { card, actions } = useSwitchFocus(enabled !== saved);
   const saving = status === SAVING;
@@ -114,7 +125,7 @@ function Setting(props: CatalogProps) {
         checked={enabled}
         disabled={saving || unknown || status === REFUSED}
         onChange={edit}
-        description="Once you publish this course, only people who have never been enrolled in it can join."
+        description={published ? WHO_CAN_JOIN.now : WHO_CAN_JOIN.later}
       />
       {enabled !== saved ? (
         <Below {...actions}>
