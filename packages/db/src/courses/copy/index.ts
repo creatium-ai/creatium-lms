@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
-import { courseCertificateSettings, coursePictures, courses, courseSurveys } from '../../schema.js';
+import {
+  courseCertificateSettings,
+  coursePictures,
+  courses,
+  courseSurveys,
+  courseTerms,
+} from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
@@ -67,10 +73,32 @@ async function copyCertificateSettings(
   }
 }
 
+/**
+ * The words it explains, but nothing that waits or was declined. They are the author's here: who
+ * once suggested one is not said again, and nobody can suggest more until the author allows it.
+ */
+async function copyGlossary(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
+  const terms = await tx
+    .select({ term: courseTerms.term, meaning: courseTerms.meaning })
+    .from(courseTerms)
+    .where(and(eq(courseTerms.courseId, from.id), eq(courseTerms.state, 'accepted')));
+  if (terms.length > 0) {
+    const place = {
+      organisationId: to.organisationId,
+      courseId: to.id,
+      state: 'accepted',
+    } as const;
+    await tx
+      .insert(courseTerms)
+      .values(terms.map((words) => ({ id: randomUUID(), ...words, ...place })));
+  }
+}
+
 /** What an author decided about the course that is kept in tables of its own. */
 async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Promise<void> {
   await copyPicture(tx, from, to);
   await copySurvey(tx, from, to);
+  await copyGlossary(tx, from, to);
   await copyCertificateSettings(tx, from, to);
   await copyCourseSkills(tx, from.id, to.id);
   await copyGroups(tx, from, to);

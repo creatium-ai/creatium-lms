@@ -125,6 +125,24 @@ async function seedSurvey(db: TestDb, enrolment: typeof schema.enrolments.$infer
   });
 }
 
+async function seedGlossary(
+  db: TestDb,
+  place: Pick<
+    typeof schema.courseTerms.$inferInsert,
+    'organisationId' | 'courseId' | 'suggestedBy'
+  >,
+): Promise<void> {
+  const { organisationId, courseId } = place;
+  await db.insert(schema.courseGlossaries).values({ organisationId, courseId, suggestions: true });
+  await db.insert(schema.courseTerms).values({
+    ...place,
+    id: randomUUID(),
+    term: 'Margin',
+    meaning: 'What is left.',
+    state: 'waiting',
+  });
+}
+
 async function seedOwnField(db: TestDb, organisationId: string, userId: string): Promise<void> {
   const [field] = await db
     .insert(schema.ownFields)
@@ -205,6 +223,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     title: 'Real news',
     text: 'The second lesson has a new video.',
   });
+  await seedGlossary(db, { organisationId: org, courseId: course.id, suggestedBy: lead });
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })

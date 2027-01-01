@@ -58,6 +58,7 @@ export * from './schema/brand.js';
 export * from './schema/course-pictures.js';
 export * from './schema/course-surveys.js';
 export * from './schema/course-announcements.js';
+export * from './schema/course-glossary.js';
 export * from './schema/course-certificates.js';
 export * from './schema/course-renewals.js';
 export * from './schema/connectors.js';

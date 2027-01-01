@@ -21,6 +21,7 @@ import { answerCourseFile, isCourseFilePath } from './course-file.ts';
 import { answerCoursePreview, isCoursePreviewPath } from './course-preview.ts';
 import { answerRoleExport } from './role-export.ts';
 import { answerDataExport, isDataExportPath } from './data-export.ts';
+import { answerGlossary, isGlossaryPath } from './glossary.ts';
 import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLessonFiles, isLessonFilesPath } from './lesson-files.ts';
@@ -157,6 +158,7 @@ const AREAS: readonly Area[] = [
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
   { holds: isNotesPath, answer: answerNotes },
   { holds: isCourseGroupsPath, answer: answerCourseGroups },
+  { holds: isGlossaryPath, answer: answerGlossary },
   { holds: isCoursePreviewPath, answer: answerCoursePreview },
   { holds: isCatalogPath, answer: answerCatalog },
   { holds: isCoursesPath, answer: answerCourses },

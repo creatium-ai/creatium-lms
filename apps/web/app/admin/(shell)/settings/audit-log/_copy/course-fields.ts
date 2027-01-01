@@ -9,6 +9,7 @@ export const COURSE_FIELDS: Readonly<Record<string, string>> = {
   inOrder: 'lesson order',
   certificates: 'certificate settings',
   grades: 'grade settings',
+  glossary: 'whether people can suggest glossary terms',
   skills: 'the skills it supports',
   catalog: 'whether people can enroll themselves',
   joining: 'how people join',

@@ -60,17 +60,14 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<
-  DetailsPanelProps,
-  'catalog' | 'announcements' | 'skills'
-> {
+type Cards = 'catalog' | 'announcements' | 'glossary' | 'certificates' | 'grades' | 'skills';
+
+export interface CourseScreenProps extends Pick<DetailsPanelProps, Cards> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
-  certificates?: DetailsPanelProps['certificates'];
-  grades?: DetailsPanelProps['grades'];
   /** What it asks once it is finished, and what came of it. */
   feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
@@ -153,6 +150,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       announcements={props.announcements}
+      glossary={props.glossary}
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}

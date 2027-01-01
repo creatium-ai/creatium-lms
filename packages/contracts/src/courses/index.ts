@@ -23,6 +23,7 @@ export * from './course-grade.js';
 export * from './course-groups.js';
 export * from './course-learners-query.js';
 export * from './course-skills.js';
+export * from './glossary.js';
 export * from './gradebook.js';
 export * from './course.js';
 export { type CourseWas } from './course-was.js';

@@ -48,6 +48,10 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  suggested_terms: {
+    title: 'Terms you suggested for a course',
+    columns: [COURSE, ['term', 'Term'], ['created_at', 'Suggested']],
+  },
   enrollments: {
     title: 'Enrollments',
     columns: [

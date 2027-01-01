@@ -22,6 +22,8 @@ export interface DetailsPanelProps {
   mayRead?: ReactNode;
   /** What the people in it are told. */
   announcements?: ReactNode;
+  /** The words it explains. */
+  glossary?: ReactNode;
   certificates?: ReactNode;
   /** Whether the course gives a grade, for someone who may change it. */
   grades?: ReactNode;
@@ -80,6 +82,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Facts {...{ course, state, content, tool }} />
         </S.PanelCard>
         {props.announcements}
+        {props.glossary}
         {props.certificates}
         {props.grades}
         {props.skills}

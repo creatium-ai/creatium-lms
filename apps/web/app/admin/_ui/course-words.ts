@@ -27,5 +27,9 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.group_set_added': 'added a set of groups to',
   'course.group_set_changed': 'changed a set of groups of',
   'course.group_set_deleted': 'deleted a set of groups of',
+  'course.term_added': 'added a glossary term to',
+  'course.term_changed': 'changed a glossary term in',
+  'course.term_deleted': 'deleted a glossary term from',
+  'course.term_declined': 'declined a suggested glossary term in',
   'course.category_renamed': 'renamed a course category of',
 };

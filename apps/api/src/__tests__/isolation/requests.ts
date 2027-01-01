@@ -88,6 +88,8 @@ const POLICY = {
 };
 const inbox = '/me/notifications';
 const announcements = (course: string) => `/courses/${course}/announcements`;
+const glossary = (course: string) => `/courses/${course}/glossary`;
+const TERM = { term: 'Escrow', meaning: 'Money a third party holds.' };
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -617,6 +619,30 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /courses/:courseId/group-sets/:setId': at(
     (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,
+  ),
+  'GET /courses/:courseId/glossary': at((a) => glossary(a.course)),
+  'PUT /courses/:courseId/glossary': at(
+    (a) => glossary(a.course),
+    () => ({ suggestions: false }),
+  ),
+  'POST /courses/:courseId/glossary/terms': at(
+    (a) => `${glossary(a.course)}/terms`,
+    () => ({ id: LAUNCH, ...TERM }),
+  ),
+  'PUT /courses/:courseId/glossary/terms/:termId': at(
+    (a) => `${glossary(a.course)}/terms/${a.term}`,
+    () => ({ ...TERM, was: { term: 'Margin', meaning: 'What is left.', waiting: true } }),
+  ),
+  'DELETE /courses/:courseId/glossary/terms/:termId': at(
+    (a) => `${glossary(a.course)}/terms/${a.term}`,
+  ),
+  'POST /courses/:courseId/glossary/terms/:termId/decline': at(
+    (a) => `${glossary(a.course)}/terms/${a.term}/decline`,
+  ),
+  'GET /me/courses/:courseId/glossary': at((a) => `/me${glossary(a.course)}`),
+  'POST /me/courses/:courseId/glossary': at(
+    (a) => `/me${glossary(a.course)}`,
+    () => ({ id: LAUNCH, ...TERM }),
   ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(

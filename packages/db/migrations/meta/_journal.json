@@ -974,6 +974,13 @@
       "when": 1798791437442,
       "tag": "0140_question_tries",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798791497442,
+      "tag": "0141_course_glossary",
+      "breakpoints": true
     }
   ]
 }

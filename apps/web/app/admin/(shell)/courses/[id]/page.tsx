@@ -12,6 +12,7 @@ import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
 import { loadFeedback } from '../_feedback/load';
+import { loadGlossaryCard } from '../_glossary/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
@@ -76,29 +77,32 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+/** What an author writes around the lessons, and the skills they say it gives. */
+async function loadWritten(course: Course, { manageCourses, sendAnnouncements }: Abilities) {
+  if (!manageCourses) {
+    return { announcements: null, glossary: null, skills: null };
+  }
+  const [announcements, glossary, skills] = await Promise.all([
+    loadAnnouncementsCard(course, sendAnnouncements),
+    loadGlossaryCard(course.id),
+    loadSkillsCard(course.id),
+  ]);
+  return { announcements, glossary, skills };
+}
+
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [
-    people,
-    address,
-    tools,
-    assistants,
-    feedback,
-    certificates,
-    grades,
-    announcements,
-    skills,
-  ] = await Promise.all([
-    loadPeople(course, abilities, query),
-    openAddress(),
-    loadOtherTools(course),
-    loadAssistants(course),
-    loadFeedback(course.id),
-    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-    abilities.manageCourses ? loadGradesCard(course.id) : null,
-    abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
-    abilities.manageCourses ? loadSkillsCard(course.id) : null,
-  ]);
+  const [people, address, tools, assistants, feedback, certificates, grades, written] =
+    await Promise.all([
+      loadPeople(course, abilities, query),
+      openAddress(),
+      loadOtherTools(course),
+      loadAssistants(course),
+      loadFeedback(course.id),
+      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+      abilities.manageCourses ? loadGradesCard(course.id) : null,
+      loadWritten(course, abilities),
+    ]);
   const [assigned, catalog, joining, learners] = people;
   const cards = (
     <>
@@ -106,8 +110,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const about = { certificates, grades, announcements, skills };
-  const own = { assigned, catalog: cards, joining, learners, ...about };
+  const own = { assigned, catalog: cards, joining, learners, certificates, grades, ...written };
   return { ...own, address, tools, assistants, feedback };
 }
 

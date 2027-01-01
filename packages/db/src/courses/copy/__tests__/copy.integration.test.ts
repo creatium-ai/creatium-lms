@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import {
   VIDEO_ITEM,
 } from '../../../__tests__/module-seeds.js';
 import { PAGE_ITEM, sampleBook, seedPage } from '../../../__tests__/page-seeds.js';
+import { seedSignedIn } from '../../../__tests__/people.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
 import { savePage } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
@@ -23,6 +25,7 @@ import { saveCoursePicture } from '../../cover.js';
 import { deleteCourse } from '../../delete.js';
 import { copyCourse } from '../index.js';
 
+const { courseGlossaries, courseTerms } = schema;
 const { auditEvents, coursePictures, courses, enrolments, lessonPages, libraryItems } = schema;
 const { MAX_COURSE_ITEMS, MAX_COURSE_MODULES } = schema;
 const EMPTY = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
@@ -97,6 +100,26 @@ describe('the copy of a course', () => {
     });
     expect(copy.id).not.toBe(id);
     expect(await stored.course(t.db, id)).toMatchObject({ ...about, published: true });
+  });
+
+  it('explains the same words, and has nothing that was only suggested', async () => {
+    const id = await seedCourse(t.db, org);
+    const suggestedBy = await seedSignedIn(t.db, org);
+    const place = { organisationId: org, courseId: id, suggestedBy, meaning: 'What is left.' };
+    const open = { organisationId: org, courseId: id, suggestions: true };
+    await t.db.insert(courseGlossaries).values(open);
+    await t.db.insert(courseTerms).values([
+      { ...place, id: randomUUID(), term: 'Margin', state: 'accepted' },
+      { ...place, id: randomUUID(), term: 'Waiting', state: 'waiting' },
+      { ...place, id: randomUUID(), term: 'Declined', state: 'declined' },
+    ]);
+    const copy = await copied(id);
+    const terms = await t.db.select().from(courseTerms).where(eq(courseTerms.courseId, copy.id));
+    expect(terms).toMatchObject([
+      { term: 'Margin', meaning: 'What is left.', state: 'accepted', suggestedBy: null },
+    ]);
+    expect(await t.db.$count(courseTerms, eq(courseTerms.courseId, id))).toBe(3);
+    expect(await t.db.$count(courseGlossaries, eq(courseGlossaries.courseId, copy.id))).toBe(0);
   });
 
   it('has none of its learners', async () => {

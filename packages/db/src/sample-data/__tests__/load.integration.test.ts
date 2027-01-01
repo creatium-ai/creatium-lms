@@ -237,6 +237,9 @@ describe('loading', () => {
       course_announcements: 0,
       course_catalog_settings: 0,
       course_requests: 0,
+      // None: a course takes suggestions once its author says so.
+      course_glossaries: 0,
+      course_terms: 0,
       course_pictures: 0,
       course_groups: 0,
       course_group_members: 0,

@@ -173,6 +173,9 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
       'course.group_set_deleted',
       // Of a file with the people of one group of the course.
       'course.learners_exported',
+      'course.term_added',
+      'course.term_changed',
+      'course.term_deleted',
       'notification.created',
       'notification.reminded',
     ].sort(),

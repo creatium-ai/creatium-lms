@@ -17,6 +17,7 @@ import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
+import { registerCourseGlossaryRoutes } from './course-glossary.js';
 import { registerCourseGroupRoutes } from './course-groups.js';
 import { registerCourseSessions } from './course-sessions.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
@@ -40,6 +41,7 @@ import { registerCourseGradeRoutes } from './course-grades.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
+import { registerMyGlossaryRoutes } from './my-glossary.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerMySurveyRoutes } from './my-survey.js';
 import { registerLibraryPackages } from './library-packages.js';
@@ -71,11 +73,13 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathReportRoutes(api, db);
 }
 
-/** What a course asks its people and what they answer, and what it tells them. */
+/** What a course asks its people and what they answer, what it tells them, and its words. */
 function registerFeedbackAndNews(api: Api, db: () => Database): void {
   registerCourseSurveyRoutes(api, db);
   registerMySurveyRoutes(api, db);
   registerCourseAnnouncementRoutes(api, db);
+  registerCourseGlossaryRoutes(api, db);
+  registerMyGlossaryRoutes(api, db);
 }
 
 /** Whether a course gives a certificate or a grade, and the learner's own ones. */
