@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'dri
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { currentAttempt } from './my-course.js';
-import { itemOfAttempt, playedKind } from './played.js';
+import { itemOfAttempt, reportedKind } from './played.js';
 
 const {
   attempts,
@@ -31,7 +31,7 @@ export interface KeptResult {
   > | null;
 }
 
-const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(playedKind, kind);
+const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(reportedKind, kind);
 
 const RESULT = {
   enrolmentId: enrolments.id,
