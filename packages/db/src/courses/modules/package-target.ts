@@ -1,7 +1,8 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import type { Transaction } from '../../audit.js';
-import { courseItems } from '../../schema.js';
+import { courseItems, courses } from '../../schema.js';
 import type { CourseRow } from '../authoring.js';
+import { notDeleted } from '../not-deleted.js';
 import { isPackageReplaced } from './package-seen.js';
 import type { PackagePlace, PackageTarget, UploadedContent } from './packages.js';
 import { packageRefusal } from './publish.js';
@@ -15,8 +16,11 @@ export async function itemFor(
   itemId: string,
   kind: UploadedContent['kind'],
 ): Promise<CourseItemRow | undefined> {
-  const mine = and(itemsWhere(courseId), eq(courseItems.id, itemId));
-  const [item] = await tx.select().from(courseItems).where(mine);
+  const [item] = await tx
+    .select(getTableColumns(courseItems))
+    .from(courseItems)
+    .innerJoin(courses, eq(courses.id, courseItems.courseId))
+    .where(and(itemsWhere(courseId), eq(courseItems.id, itemId), notDeleted));
   // A video may take the place of what is written there: its author asked for that.
   return item?.pageId && kind === 'cmi5' ? undefined : item;
 }
