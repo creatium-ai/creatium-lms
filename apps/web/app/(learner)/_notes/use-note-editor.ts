@@ -13,7 +13,8 @@ import { useCloseWarning } from '../../_ui/useCloseWarning';
 import { changeNote, createNote, readNote } from '../_client/notes';
 import { useMoments } from './moments';
 import type { SaveStatus } from './note-draft';
-import { NoteSaver, type SaverView } from './note-saver';
+import { NoteSaver } from './note-saver';
+import type { SaverView } from './saver-calls';
 
 export interface EditorProps {
   /** Where a new note goes. */
