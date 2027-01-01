@@ -7,6 +7,7 @@ import { TOOL_FIELD_ID } from '../_tool/ToolField';
 import { linkFor } from '../_tool/tool-link';
 import { useLessonTools } from '../_tool/useLessonTools';
 import type { DraftItem } from './draft';
+import { OPENING_ID } from './OpeningField';
 import {
   checkTool,
   EMPTY_TOOL,
@@ -15,6 +16,17 @@ import {
   type ToolErrors,
   type ToolValues,
 } from './tool-lesson';
+
+/** The field that the first of them is about. */
+function fieldOf(errors: ToolErrors): string {
+  if (errors.tool) {
+    return TOOL_FIELD_ID;
+  }
+  if (errors.opens) {
+    return OPENING_ID;
+  }
+  return fieldId(errors.title ? 'title' : 'url');
+}
 
 const focusField = (id: string): void => document.getElementById(id)?.focus();
 export const focusName = (): void => focusField(fieldId('title'));
@@ -63,8 +75,7 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
       return checked.item;
     }
     setErrors(checked.errors);
-    const field = checked.errors.title ? 'title' : 'url';
-    focusField(checked.errors.tool ? TOOL_FIELD_ID : fieldId(field));
+    focusField(fieldOf(checked.errors));
     return null;
   };
   return {

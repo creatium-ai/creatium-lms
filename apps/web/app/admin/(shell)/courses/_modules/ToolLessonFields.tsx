@@ -14,6 +14,8 @@ import { ADD_COPY, SETTINGS_TEXT } from './_add/add-copy';
 import * as S from './_add/add-styles';
 import { EDITOR_COPY as C } from './editor-copy';
 import { NoResultYet } from './NoResultYet';
+import { openingValues } from './opening';
+import { OpeningField } from './OpeningField';
 import type { ToolLesson } from './useToolLesson';
 
 export interface ToolLessonFieldsProps {
@@ -22,7 +24,7 @@ export interface ToolLessonFieldsProps {
   isStarted?: boolean;
   /** Which module it goes to, where that can be chosen. */
   into?: ReactNode;
-  /** It is no part of a course there, so it cannot be optional. */
+  /** It is no part of a course there, so it cannot be optional or open later. */
   inLibrary?: boolean;
 }
 
@@ -34,12 +36,19 @@ function whyFixed(isOff: boolean, isStarted = false): string | undefined {
   return isStarted ? C.kindFixed : undefined;
 }
 
-const Optional = ({ values, set }: ToolLesson) => (
-  <Switch
-    label="Optional"
-    checked={values.optional ?? false}
-    onChange={(optional) => set({ optional })}
-  />
+const InCourse = ({ values, set, errors }: ToolLesson) => (
+  <>
+    <Switch
+      label="Optional"
+      checked={values.optional ?? false}
+      onChange={(optional) => set({ optional })}
+    />
+    <OpeningField
+      values={values.opens ?? openingValues(null)}
+      error={errors.opens}
+      onChange={(opens) => set({ opens })}
+    />
+  </>
 );
 
 const NameField = ({ values, set, errors }: ToolLesson): JSX.Element => (
@@ -105,7 +114,7 @@ export function ToolLessonFields({ lesson, into, ...where }: ToolLessonFieldsPro
         {into}
       </S.Two>
       <LinkField {...{ values, set, errors, isOff }} />
-      {where.inLibrary ? null : <Optional {...lesson} />}
+      {where.inLibrary ? null : <InCourse {...lesson} />}
       <Assessment lesson={lesson} disabled={isOff} />
       <div>
         <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>

@@ -81,23 +81,39 @@ function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
-type Ordered = Pick<MyItem, 'id' | 'title' | 'state' | 'optional'>;
+type Ordered = Pick<MyItem, 'id' | 'title' | 'state' | 'optional'> & {
+  /** When its own date comes, if it has not. */
+  opensAt?: string | null;
+};
+type Before = Pick<NonNullable<MyItem['opensAfter']>, 'id' | 'title' | 'opensAt'>;
+
+/** It has a date to come, so it names itself, and no lesson opens it. In a preview it is open. */
+export const isOwnDay = ({ opensAt, alternatives }: NonNullable<MyItem['opensAfter']>): boolean =>
+  opensAt !== undefined && alternatives?.length === 0;
+
+const ownDayOf = ({ opensAt, opensAfter }: MyItem): string | undefined =>
+  opensAfter && isOwnDay(opensAfter) ? opensAfter.opensAt : opensAt;
+
+/** The later of two dates to come. */
+function dateOf(opensAt: string | null | undefined, before: Before | undefined) {
+  const times = [opensAt, before?.opensAt].flatMap((time) => time ?? []);
+  const [latest] = times.sort((one, other) => Date.parse(other) - Date.parse(one));
+  return latest ? { opensAt: latest } : {};
+}
 
 /**
  * What each lesson that cannot be opened yet opens after: the last one before it that is still to
  * be completed. The server's rule (packages/db, in-order.ts), held to the same table of cases.
  */
-export function opensAfterIn(
-  lessons: readonly Ordered[],
-): Map<string, Pick<MyItem, 'id' | 'title'>> {
-  const waiting = new Map<string, Pick<MyItem, 'id' | 'title'>>();
-  let toDo: Pick<MyItem, 'id' | 'title'> | undefined;
-  for (const { id, title, state, optional } of lessons) {
+export function opensAfterIn(lessons: readonly Ordered[]): Map<string, Before> {
+  const waiting = new Map<string, Before>();
+  let toDo: Before | undefined;
+  for (const { id, title, state, optional, opensAt } of lessons) {
     if (toDo && state === 'not_started') {
       waiting.set(id, toDo);
     }
     if (!optional && state !== 'completed') {
-      toDo = { id, title };
+      toDo = { id, title, ...dateOf(opensAt, toDo) };
     }
   }
   return waiting;
@@ -112,7 +128,8 @@ function unlockedBy(outline: MyOutline, finishedId: string): MyOutline {
   if (needsOrderCheck(outline)) {
     return outline;
   }
-  const waiting = opensAfterIn(itemsOf(outline));
+  const lessons = itemsOf(outline).map((item) => ({ ...item, opensAt: ownDayOf(item) }));
+  const waiting = opensAfterIn(lessons);
   return mapItems(outline, (item) => {
     if (item.opensAfter?.alternatives || item.opensAfter?.id !== finishedId) {
       return item;
@@ -152,7 +169,7 @@ const toStep = (item: MyItem) => ({
   item,
 });
 
-/** The lessons that can open this one. None at all: it is closed for good. */
+/** The lessons that can open this one. None at all: it is closed for good, or until its own day. */
 export const waitsForOf = ({ opensAfter }: MyItem): readonly string[] | undefined =>
   opensAfter && (opensAfter.alternatives ?? [opensAfter.id]);
 

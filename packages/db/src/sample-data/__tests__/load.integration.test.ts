@@ -230,13 +230,16 @@ describe('loading', () => {
       admin_home_pictures: 0,
       brand_icons: 0,
       brand_logos: 0,
+      course_announcements: 0,
       course_catalog_settings: 0,
+      course_requests: 0,
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
       // None: a course gives a certificate once its author says so.
       course_certificate_settings: 0,
       course_certificates: 0,
+      course_renewals: 0,
       survey_asked: 0,
       survey_answers: 0,
       course_picture_settings: 0,
@@ -258,6 +261,7 @@ describe('loading', () => {
       lti_choices: 0,
       lti_line_items: 0,
       lti_results: 0,
+      lti_earlier_results: 0,
       lti_access_tokens: 0,
       lti_subjects: 0,
       // None: the sample sends nobody an email.

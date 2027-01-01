@@ -4,16 +4,14 @@ import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanState } from './clean.js';
 import { courseTitle, groupName, itemTitle, pathTitle, teamName } from './names.js';
-import { own, PLACE } from './person-tables.js';
+import { ofAttempt, own, PLACE } from './person-tables.js';
+import { RESULT_TABLES } from './result-tables.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 const IN_COURSE = [...PLACE, 'course_id'];
 const COURSE = { course: courseTitle(sql`course_id`) };
 const ofEnrolment = ({ userId }: PersonKey) =>
   sql`enrolment_id in (select e.id from enrolments e where e.user_id = ${userId})`;
-export const ofAttempt = ({ userId }: PersonKey) =>
-  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
-    where e.user_id = ${userId})`;
 const ofDate = (what: SQL): SQL => sql`(select ${what} from session_dates d where d.id = date_id)`;
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
@@ -31,6 +29,17 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.courseRequests,
+    time: schema.courseRequests.createdAt,
+    file: 'learning',
+    as: 'course_requests',
+    why: 'the courses they asked for or wait for',
+    gives: columns('created_at waiting_since'),
+    leaves: [...IN_COURSE, 'id'],
+    reads: COURSE,
+    whose: own,
+  },
+  {
     table: schema.courseCertificates,
     time: schema.courseCertificates.completedAt,
     file: 'learning',
@@ -40,6 +49,16 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
       `id completed_on expires_on company course recipient issued_at withdrawn_at shared`,
     ),
     leaves: columns('organisation_id enrolment_id completed_at'),
+    whose: ofEnrolment,
+  },
+  {
+    table: schema.courseRenewals,
+    time: schema.courseRenewals.startedAt,
+    file: 'learning',
+    as: 'certificate_renewals',
+    why: 'the times they took a course again to renew a certificate',
+    gives: columns('certificate_id started_at finished_at'),
+    leaves: columns('id organisation_id enrolment_id'),
     whose: ofEnrolment,
   },
   {
@@ -137,11 +156,13 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
       `id number started_at last_activity_at progress time_spent_seconds state
        completed_at`,
     ),
-    leaves: columns('organisation_id enrolment_id item_id'),
+    leaves: columns('organisation_id enrolment_id item_id past_item_id'),
     reads: {
+      // As it was before a renewal set it aside.
+      number: sql`case when number < 0 then -number % 1000000 else number end`,
       enrollment_id: sql`enrolment_id`,
       course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
-      lesson: itemTitle(sql`item_id`),
+      lesson: itemTitle(sql`coalesce(item_id, past_item_id)`),
     },
     whose: ofEnrolment,
     clean: cleanState,
@@ -174,20 +195,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     leaves: columns('launch_id organisation_id'),
     whose: ofAttempt,
   },
-  {
-    table: schema.ltiResults,
-    time: schema.ltiResults.scoredAt,
-    file: 'learning',
-    as: 'outside_tool_scores',
-    why: 'their scores in outside tools',
-    gives: columns(
-      `attempt_id score_given score_maximum activity_progress grading_progress scored_at
-       updated_at`,
-    ),
-    // Whoever graded wrote the comment, and can have signed it or named others in it.
-    leaves: [...PLACE, 'line_item_id', 'comment'],
-    whose: own,
-  },
+  ...RESULT_TABLES,
   {
     table: schema.learnerSkillLevels,
     time: schema.learnerSkillLevels.updatedAt,

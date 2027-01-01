@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectAssignmentReview } from '../../../../../../test/assignment-review';
 import { renderInTheme } from '../../../../../../test/render';
 import {
   assignCourseAction,
@@ -353,12 +354,11 @@ describe('leaving for a group or team', () => {
     expect(assign.getByText(/open the Details tab/)).toBeTruthy();
   });
 
-  it('says on the page what came of giving it to whoever finishes another course', async () => {
+  async function chooseFinishers() {
     const first = { id: 'c2', title: 'Sales basics', published: true };
     vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items: [first], next: null });
     const counts = { people: 3, alreadyEnrolled: 0, wouldEnrol: 3 };
     vi.mocked(countAssignmentAction).mockResolvedValue({ kind: 'counted', ...counts });
-    vi.mocked(assignCourseAction).mockResolvedValue({ kind: 'assigned', created: true });
     const dialog = await open();
     fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
     const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
@@ -366,6 +366,18 @@ describe('leaving for a group or team', () => {
     fireEvent.click(assign.getByRole('button', { name: /^The course to finish first/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Sales basics/ }));
     await assign.findByText(/3 people have finished Sales basics/);
+    return assign;
+  }
+
+  it('waits for one assignment and focuses Done after a lost reply from Enroll people', async () => {
+    await chooseFinishers();
+    await expectAssignmentReview(vi.mocked(assignCourseAction), router.refresh);
+    expect(enrolRoundAction).not.toHaveBeenCalled();
+  });
+
+  it('says on the page what came of giving it to whoever finishes another course', async () => {
+    vi.mocked(assignCourseAction).mockResolvedValue({ kind: 'assigned', created: true });
+    const assign = await chooseFinishers();
     fireEvent.click(assign.getByRole('button', { name: 'Assign' }));
     const text = 'Everyone who finishes Sales basics now gets this course.';
     await waitFor(() => expect(said).toHaveBeenCalledWith(text));

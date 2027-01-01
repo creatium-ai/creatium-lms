@@ -1,3 +1,4 @@
+import * as news from './audit-course-announcements.js';
 import {
   COMPLETION_DETAILS,
   COMPLETION_TARGETS,
@@ -15,46 +16,22 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
+import {
+  type Cmi5Package,
+  cmi5Package,
+  type ScormPackage,
+  scormPackage,
+} from './audit-packages.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import { SESSION_DETAILS, SESSION_TARGETS, type SessionAudit } from './audit-sessions.js';
-import { SCORM_VERSIONS } from './schema.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
-
-/** `itemId` is there when the package went to an item of a course made of modules. */
-export type Cmi5Package = { version: string; itemId?: string };
-export type ScormPackage = Cmi5Package & { scormVersion: string; prerequisite?: string };
-
-function versionNumber(value: unknown): string {
-  if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
-    throw new Error('audit: a version is recorded by its number only');
-  }
-  return value;
-}
-
-export const cmi5Package = (given: Cmi5Package): Cmi5Package => ({
-  version: versionNumber(given.version),
-  ...(given.itemId === undefined ? {} : { itemId: id(given.itemId) }),
-});
-
-export const scormPackage = (given: ScormPackage): ScormPackage => ({
-  ...cmi5Package(given),
-  ...(given.prerequisite === undefined
-    ? {}
-    : {
-        prerequisite: oneOf(
-          ['followed', 'unsupported'] as const,
-          given.prerequisite,
-          'a prerequisite decision',
-        ),
-      }),
-  scormVersion: oneOf(SCORM_VERSIONS, given.scormVersion, 'a SCORM version'),
-});
 
 /** `content` is all that a course without modules plays: its kind, address and completion rule. */
 export const COURSE_FIELDS = [
@@ -68,11 +45,15 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // A certificate policy is on its own row, outside the editable course columns.
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates'] as const;
+const AUDITED_COURSE_FIELDS = [
+  ...COURSE_FIELDS,
+  'catalog',
+  'joining',
+  'joinCode',
+  'certificates',
+  'grades',
+] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
-export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
-export type SurveyField = (typeof SURVEY_FIELDS)[number];
-type SurveyChange = { changed: SurveyField[] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -107,6 +88,12 @@ export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
+/** A request for a course. The reason is for the person, and is in their notification only. */
+type RequestAnswered = { courseId: string };
+const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
+  courseId: id(courseId),
+});
+
 const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
   ...dueKind(due),
@@ -135,11 +122,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
-  changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
-});
-
-export interface CourseAudit extends CompletionAudit, SessionAudit {
+export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit, SessionAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -159,6 +142,8 @@ export interface CourseAudit extends CompletionAudit, SessionAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.waitlisted': RequestAnswered;
+  'enrolment.declined': RequestAnswered;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -168,6 +153,7 @@ export interface CourseAudit extends CompletionAudit, SessionAudit {
 
 export const COURSE_DETAILS = {
   ...SESSION_DETAILS,
+  ...news.ANNOUNCEMENT_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -187,6 +173,8 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.waitlisted': requestAnswered,
+  'enrolment.declined': requestAnswered,
   ...COMPLETION_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
@@ -197,6 +185,7 @@ export const COURSE_DETAILS = {
 
 export const COURSE_TARGETS = {
   ...SESSION_TARGETS,
+  ...news.ANNOUNCEMENT_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',
@@ -216,6 +205,8 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.waitlisted': 'person',
+  'enrolment.declined': 'person',
   ...COMPLETION_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',

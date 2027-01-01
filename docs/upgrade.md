@@ -157,6 +157,11 @@ API, and drain the old API instances before deploying the new web app. A lost up
 retried without creating another file only if both requests reach an API that understands the upload
 key. If either request reaches an older API, the retry can keep a second file and use quota again.
 
+An older API does not know that somebody renews a certificate. A late score from an outside tool, or
+taking back a completion that was marked by hand, can then finish the renewal without the work, and the
+person gets a certificate. So renew no certificate, and take back no mark for people who renew, until no
+older API is running.
+
 For uploads that add a SCORM or cmi5 ZIP to a module, drain older API instances before relying on the
 revision check. An older API accepts the request without checking `revision`. After the rollout, a
 request that supplies a stale revision receives `409 modules_changed`. If an upload response was
@@ -172,9 +177,15 @@ course can stay unfinished for somebody who has done every required lesson.
 **Don't hide a lesson or a module until no older API is running.** An older API still shows it to
 learners and counts it.
 
+**Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once.
+
 **Don't send or schedule a notification for chosen people or a saved group, and don't send a
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
 gets it. It also cannot show the notification list while such a notification or a reminder is in it.
+
+**Don't publish a policy, or change the words of one, until no older API is running.** An older API
+knows only plain text and links. It shows a policy that was written in the editor as an empty one, and
+people could accept it without having read it.
 
 ## Manual realm changes by release
 

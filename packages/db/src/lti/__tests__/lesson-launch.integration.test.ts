@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hideItem, setHidden, setModuleHidden } from '../../__tests__/course-item-seeds.js';
+import {
+  hideItem,
+  setHidden,
+  setModuleHidden,
+  setOpening,
+} from '../../__tests__/course-item-seeds.js';
 import {
   digest,
   seedLtiLearner,
@@ -34,6 +39,8 @@ const spend = ({ launchId, bind }: { launchId: string; bind: string }) =>
 
 const changeLesson = (id: string, values: Partial<typeof courseItems.$inferInsert>) =>
   t.db.update(courseItems).set(values).where(eq(courseItems.id, id));
+
+const close = (db: OpenTestDb['db'], id: string) => setOpening(db, id, { opensAfterDays: 1 });
 
 describe('a launch of a lesson', () => {
   it('goes to the address of the lesson, and names it inside its course', async () => {
@@ -88,6 +95,7 @@ describe('a launch of a lesson that is open', () => {
     ['the lesson was taken out', (l: ToolLessons) => hideItem(t.db, l.items[0])],
     ['the lesson was hidden', (l: ToolLessons) => setHidden(t.db, l.items[0])],
     ['its module was hidden', (l: ToolLessons) => setModuleHidden(t.db, l.module.id)],
+    ['the lesson was given a day to come', (l: ToolLessons) => close(t.db, l.items[0])],
     [
       'the lesson opens another tool now',
       async (l: ToolLessons) => {
@@ -123,6 +131,7 @@ describe('a launch of a lesson that is open', () => {
   it.each([
     ['taken out', hideItem],
     ['hidden', setHidden],
+    ['given a day to come', close],
   ])('finds no address to start at once its lesson was %s', async (_, change) => {
     const learner = await seedToolLessons(t.db, org);
     const [first] = learner.items;

@@ -23,14 +23,7 @@ import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import {
-  CourseNotices,
-  MarkNotice,
-  RefusedFile,
-  Trail,
-  type CourseNoticesProps,
-  type Mark,
-} from './CourseNotices';
+import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -38,11 +31,12 @@ import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
+import { MarkNotice, type Mark } from './MarkNotice';
 import { useCopyLink } from './useCopyLink';
 import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
-export type { Mark } from './CourseNotices';
+export type { Mark };
 
 /** Said by the page for a course that is not there, whoever asks. */
 export function MissingCourse({
@@ -66,13 +60,14 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog'> {
+export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
   certificates?: DetailsPanelProps['certificates'];
+  grades?: DetailsPanelProps['grades'];
   /** What it asks once it is finished, and what came of it. */
   feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
@@ -81,6 +76,8 @@ export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog'> {
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
+  /** Who asked for the course or waits for a place, above the learners. */
+  requests?: ReactNode;
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
@@ -151,7 +148,9 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       {...{ course, state, content, tools: props.tools }}
       canEdit={abilities.manageCourses}
       feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
+      announcements={props.announcements}
       certificates={abilities.manageCourses ? props.certificates : null}
+      grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
@@ -164,15 +163,15 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
 }
 
 type CourseHeadingProps = Pick<OneCourseProps, 'mark'> &
-  CourseNoticesProps & { refusedFile: string | null };
+  CourseNoticesProps & { content: ModulesView; refusedFile: string | null };
 
 function CourseHeading(props: CourseHeadingProps): JSX.Element {
-  const { course, state, counts, mark, refusedFile } = props;
+  const { course, content, state, counts, mark, refusedFile } = props;
   return (
     <S.Top>
       <Trail current={course.title} />
       <CourseNotices course={course} state={state} counts={counts}>
-        <MarkNotice mark={mark} course={course} />
+        <MarkNotice mark={mark} course={course} content={content} />
         <RefusedFile code={refusedFile} />
       </CourseNotices>
     </S.Top>
@@ -189,7 +188,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
-      <CourseHeading {...{ course, state, counts, mark, refusedFile }} />
+      <CourseHeading {...{ course, content, state, counts, mark, refusedFile }} />
       <CourseHero
         {...{ course, state, abilities, copying, refused, publishing }}
         enrolNow={mark === 'enrol'}
@@ -212,6 +211,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
           </PageStack>
         }
         people={<People {...props} />}
+        requests={props.requests}
         details={<Details {...props} {...shared} />}
       />
     </S.CoursePage>

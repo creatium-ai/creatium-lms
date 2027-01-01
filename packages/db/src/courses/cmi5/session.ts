@@ -106,7 +106,12 @@ export async function findCmi5Session(
     .leftJoin(courseItems, itemOfAttempt)
     .innerJoin(users, eq(users.id, enrolments.userId))
     .where(
-      and(eq(cmi5Launches.grantId, grantId), openOrganisation(cmi5Registrations.organisationId)),
+      and(
+        eq(cmi5Launches.grantId, grantId),
+        openOrganisation(cmi5Registrations.organisationId),
+        // Over once the course was begun again.
+        gt(attempts.number, 0),
+      ),
     );
   if (!row) {
     return undefined;

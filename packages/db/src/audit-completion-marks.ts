@@ -20,15 +20,19 @@ const markRemoved = ({ courseId }: MarkRemoved): MarkRemoved => ({ courseId: id(
 export interface CompletionAudit {
   'enrolment.marked_complete': MarkedComplete;
   'enrolment.mark_removed': MarkRemoved;
+  /** They began the course again, to renew their certificate. */
+  'enrolment.renewed': MarkRemoved;
 }
 
 export const COMPLETION_DETAILS = {
   'enrolment.marked_complete': markedComplete,
   'enrolment.mark_removed': markRemoved,
+  'enrolment.renewed': markRemoved,
 };
 
 const ON_PERSON = 'person';
 export const COMPLETION_TARGETS = {
   'enrolment.marked_complete': ON_PERSON,
   'enrolment.mark_removed': ON_PERSON,
+  'enrolment.renewed': ON_PERSON,
 } as const;

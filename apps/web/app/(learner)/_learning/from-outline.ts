@@ -1,5 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { visibleModules, waitsForOf } from '../_course/outline-model';
+import { isOwnDay, visibleModules, waitsForOf } from '../_course/outline-model';
 import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
@@ -27,6 +27,22 @@ interface Places {
   coverOf: typeof coverOf;
 }
 
+/** What a lesson waits for. Once access ended nothing opens, so nothing waits either. */
+function waitingOf(item: MyItem): Partial<CourseItem> {
+  const { opensAfter, opensAt } = item;
+  if (!opensAfter) {
+    return opensAt ? { opensAt, ownDay: true } : {};
+  }
+  const { title, condition, alternatives } = opensAfter;
+  const words = alternatives?.length === 0 ? condition : `Opens when ${condition}`;
+  return {
+    opensAfter: title,
+    waitsFor: waitsForOf(item),
+    ...(opensAfter.opensAt && { opensAt: opensAfter.opensAt, ownDay: isOwnDay(opensAfter) }),
+    ...(condition && { condition: words }),
+  };
+}
+
 const toItem = (
   { courseId, ended }: MyOutline,
   item: MyItem,
@@ -41,18 +57,7 @@ const toItem = (
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   left: leftOf(item),
   href: places.itemPath(courseId, item.id),
-  // Once access ended nothing opens, so nothing waits for another lesson either.
-  ...(item.opensAfter &&
-    !ended && {
-      opensAfter: item.opensAfter.title,
-      waitsFor: waitsForOf(item),
-      ...(item.opensAfter.condition && {
-        condition:
-          item.opensAfter.alternatives?.length === 0
-            ? item.opensAfter.condition
-            : 'Opens when ' + item.opensAfter.condition,
-      }),
-    }),
+  ...(!ended && waitingOf(item)),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */
@@ -88,11 +93,14 @@ export function toCourse(
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: places.coverOf({ ...outline, id: courseId }),
-    due: outline.ended ? null : (due?.at ?? dueAt),
+    due: outline.ended || outline.renewing ? null : (due?.at ?? dueAt),
     access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedOn(outline),
+    // While the certificate is renewed the first completion stays, and the lessons are to do.
+    ...(outline.renewing
+      ? { finishedOn: null, renewing: true }
+      : { finishedOn: completedOn(outline) }),
     marked: outline.completedByHand,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.

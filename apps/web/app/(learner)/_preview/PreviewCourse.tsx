@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { useMemo, type ComponentType, type JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
+import { Earns } from '../_certificates/earns';
 import type { LessonCalls } from '../_course/calls';
 import { toCourse } from '../_learning/from-outline';
 import type { Course } from '../_learning/model';
@@ -37,7 +38,9 @@ export function PreviewCourse({ outline, about, screen: Screen }: PreviewCourseP
       <Above>
         <PreviewNote courseId={courseId} />
       </Above>
-      <Screen course={course} back={calls.home} />
+      <Earns value={false}>
+        <Screen course={course} back={calls.home} />
+      </Earns>
     </>
   );
 }

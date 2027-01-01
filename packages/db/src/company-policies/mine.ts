@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, sql } from 'drizzle-orm';
 import { MoveFinishingError, requireNoMoveFinishing } from '../company-access.js';
 import { companyPolicies, companyPolicyAcceptances } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { contentOf, hasAccepted } from './read.js';
+import { contentOf, hasAccepted, WORDS } from './read.js';
 import { type MyPolicyRow, type OpenPolicyRow } from './types.js';
 
 const p = companyPolicies;
@@ -13,8 +13,9 @@ export interface PolicyReader {
   userId: string;
 }
 
+/** What people read now: no draft, and nothing that is no longer used. */
 const published = (organisationId: string) =>
-  and(eq(p.organisationId, organisationId), gt(p.version, 0));
+  and(eq(p.organisationId, organisationId), gt(p.version, 0), isNull(p.stoppedAt));
 
 /** Nothing can be saved while a move finishes, so nobody may have to accept anything then. */
 async function canSave(db: Database, organisationId: string): Promise<boolean> {
@@ -39,8 +40,7 @@ export async function openCompanyPolicy(
       id: p.id,
       title: p.title,
       version: p.version,
-      body: p.body,
-      url: p.url,
+      ...WORDS,
       left: sql<number>`count(*) over ()::int`,
     })
     .from(p)
@@ -56,8 +56,8 @@ export async function openCompanyPolicy(
   if (!next || !(await canSave(db, organisationId))) {
     return { policy: null, left: 0 };
   }
-  const { body, url, left, ...policy } = next;
-  return { policy: { ...policy, content: contentOf({ body, url }) }, left };
+  const { body, url, doc, left, ...policy } = next;
+  return { policy: { ...policy, content: contentOf({ body, url, doc }) }, left };
 }
 
 /**
@@ -86,7 +86,7 @@ export async function acceptCompanyPolicy(
   return 'accepted';
 }
 
-/** Every published policy, with what this person accepted of it last. */
+/** Every published policy, with the last version this person accepted, when that still counts. */
 export async function listMyPolicies(
   db: Database,
   { organisationId, userId }: PolicyReader,
@@ -97,13 +97,19 @@ export async function listMyPolicies(
       id: p.id,
       title: p.title,
       url: p.url,
+      version: p.version,
       acceptedAt: a.acceptedAt,
       acceptedVersion: a.version,
     })
     .from(p)
     .leftJoin(
       a,
-      and(eq(a.policyId, p.id), eq(a.userId, userId), eq(a.organisationId, organisationId)),
+      and(
+        eq(a.policyId, p.id),
+        eq(a.userId, userId),
+        eq(a.organisationId, organisationId),
+        gte(a.version, p.acceptFrom),
+      ),
     )
     .where(published(organisationId))
     .orderBy(asc(p.createdAt), asc(p.id), sql`${a.version} desc nulls last`);
@@ -117,12 +123,12 @@ export async function readMyPolicy(
   id: string,
 ): Promise<Omit<OpenPolicyRow, 'id'> | undefined> {
   const [row] = await db
-    .select({ title: p.title, version: p.version, body: p.body, url: p.url })
+    .select({ title: p.title, version: p.version, ...WORDS })
     .from(p)
     .where(and(published(organisationId), eq(p.id, id)));
   if (!row) {
     return undefined;
   }
-  const { body, url, ...policy } = row;
-  return { ...policy, content: contentOf({ body, url }) };
+  const { body, url, doc, ...policy } = row;
+  return { ...policy, content: contentOf({ body, url, doc }) };
 }

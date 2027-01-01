@@ -31,7 +31,7 @@ const PRIORITY = [
   'marks',
 ] as const;
 type Group = (typeof PRIORITY)[number];
-type Groups = Record<Group | 'plus', ReactNode>;
+type Groups = Partial<Record<Group | 'plus', ReactNode>>;
 
 export function overflowFor(widths: ReadonlyMap<string, number>, available: number): Set<string> {
   let needed = Array.from(widths.values()).reduce((total, width) => total + width, 0);
@@ -125,7 +125,7 @@ export function ToolRow({
 }: {
   groups: Groups;
   more: ReturnType<typeof useMore>;
-  children: ReactNode;
+  children?: ReactNode;
 }): JSX.Element {
   const { row, moved } = useOverflow();
   const tools = (overflow: boolean) =>
