@@ -14,8 +14,8 @@ export const pollAnswers = pgTable(
     organisationId: uuid('organisation_id').notNull(),
     optionIds: jsonb('option_ids').$type<string[]>().notNull(),
     /**
-     * For a poll without names: what the results count of this answer. Null or an older one while it
-     * waits for enough others. Counted one by one, each change would tell what one person picked.
+     * For a poll without names: what the results count of this answer. Null while none of this
+     * person is counted, and an older one while a change waits for enough new ones. Counted one by one, each change would tell what one person picked.
      */
     countedOptionIds: jsonb('counted_option_ids').$type<string[]>(),
   },

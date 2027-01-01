@@ -26,14 +26,17 @@ export const countedBefore = ({ id }: PollPlace, attemptId: string): SQL => sql`
   order by a.number desc limit 1)`;
 
 /**
- * Counts new and changed answers once enough people gave one since the last time, all at once as the
- * survey after a course does. For a poll without names, whose row the caller holds.
+ * Counts new answers once enough people gave their first one since the last time, all at once as the
+ * survey after a course does. Changed ones are counted with them and never bring a count about:
+ * whoever changed theirs knows both answers, and could work out the one new answer beside it. For a
+ * poll without names, whose row the caller holds.
  */
 export async function countTogether(tx: Transaction, place: PollPlace): Promise<void> {
   await tx.execute(sql`with waiting as (
-      select given.attempt_id from (${answersTo(place)}) as given
+      select given.attempt_id, given.counted_option_ids is null as is_first
+      from (${answersTo(place)}) as given
       where given.counted_option_ids is distinct from given.option_ids)
     update poll_answers set counted_option_ids = option_ids
     where attempt_id in (select attempt_id from waiting)
-      and (select count(*) from waiting) >= ${SHOWN_TOGETHER}`);
+      and (select count(*) from waiting where is_first) >= ${SHOWN_TOGETHER}`);
 }
