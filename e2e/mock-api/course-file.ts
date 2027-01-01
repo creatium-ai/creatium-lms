@@ -164,6 +164,18 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   return { status: 200, body: { status: 'ok' } };
 }
 
+/** What becomes of a file that was sent. Null: nobody waits for the answer any more. */
+async function answerUpload(req: IncomingMessage, token: string, url: URL): Promise<Answer | null> {
+  if (url.pathname === MOODLE) {
+    return takeBackup(req, token);
+  }
+  if (url.pathname === CHECK) {
+    const isFile = (await buffer(req)).equals(COURSE_ZIP);
+    return isFile ? answerCheck(token) : no('package_refused', ['file']);
+  }
+  return takeFile(req, token, url.searchParams.get('key'));
+}
+
 export async function answerCourseFile(
   req: IncomingMessage,
   res: ServerResponse,
@@ -178,16 +190,11 @@ export async function answerCourseFile(
     send(res, personaFailure(caller));
   } else if (!permissionsNow(caller.token).includes('courses.manage')) {
     send(res, no('forbidden'));
-  } else if (url.pathname === CHECK) {
-    const isFile = (await buffer(req)).equals(COURSE_ZIP);
-    send(res, isFile ? answerCheck(caller.token) : no('package_refused', ['file']));
-  } else if (url.pathname === IMPORT) {
-    const answer = await takeFile(req, caller.token, url.searchParams.get('key'));
+  } else if ([CHECK, IMPORT, MOODLE].includes(url.pathname)) {
+    const answer = await answerUpload(req, caller.token, url);
     if (answer) {
       send(res, answer);
     }
-  } else if (url.pathname === MOODLE) {
-    send(res, await takeBackup(req, caller.token));
   } else {
     giveFile(res, caller.token, EXPORT.exec(url.pathname)?.[1] ?? '');
   }
