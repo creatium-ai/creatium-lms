@@ -3,10 +3,11 @@ import { recordAudit, type Transaction } from '../audit.js';
 import { type RegistrationPart } from '../audit-organisation.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { haveOwnSignIn } from '../google-accounts.js';
-import { openScene } from '../people/change.js';
+import { openScene, type Scene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyRegistrations as registrations } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { domainOf } from './domain.js';
 import {
   NO_REGISTRATION,
   type Registration,
@@ -48,7 +49,14 @@ function partsChanged(from: Registration, to: Registration): RegistrationPart[] 
   return parts;
 }
 
-async function save(tx: Transaction, actor: PeopleActor, wanted: Registration) {
+/** An admin approves each person, unless every domain is the one of this admin's own address. */
+const approvalKept = ({ me }: Scene, domains: readonly string[]): boolean =>
+  domains.some((domain) => domain !== domainOf(me.row.email));
+
+async function save(scene: Scene, asked: Registration) {
+  const { tx, actor } = scene;
+  const needsApproval = asked.needsApproval || approvalKept(scene, asked.domains);
+  const wanted = { ...asked, needsApproval };
   const { organisationId } = actor;
   // One after the other, so that an older page is noticed also before there is a row.
   await tx.execute(sql`select pg_advisory_xact_lock(
@@ -85,9 +93,10 @@ export async function saveRegistration(
   wanted: Registration,
 ): Promise<RegistrationOutcome> {
   try {
-    return await changeByHand(db, async (tx) =>
-      (await openScene(tx, actor, policy)) ? save(tx, actor, wanted) : no('not_allowed'),
-    );
+    return await changeByHand(db, async (tx) => {
+      const scene = await openScene(tx, actor, policy);
+      return scene ? save(scene, wanted) : no('not_allowed');
+    });
   } catch (err) {
     if (isBusy(err)) {
       return no('busy');

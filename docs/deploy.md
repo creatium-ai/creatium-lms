@@ -1168,17 +1168,17 @@ and new ones are refused.
 ### Let people join a company with their work email
 
 An admin of a company turns this on under **Settings > Sign-in > Joining by work email**, and lists
-the email domains of the company. It is off until then. It needs `COMPANY_ADDRESSES=true` on the web
+the email domains that the company owns. It is off until then. It needs `COMPANY_ADDRESSES=true` on the web
 app and API, `LMS_WEB_URL` on both, [mail](#email-invites) on the API and
 [account creation](#accounts-made-by-an-invite). It does not need `COMPANY_SIGN_UP`.
 
 People open `/<company>/join`, type their work email and then the code that was mailed to it. They
-join as a learner, never with a role. An admin approves each person first, unless the admin turns
-that off. Domains of public mail services are refused, and `team.example.com` is not
+join as a learner, never with a role. An admin approves each person first. That can only be turned
+off while every domain is the one of the admin's own work email. Domains of public mail services are refused, and `team.example.com` is not
 `example.com`. Where a company has its own sign-in service, people keep coming in through that.
 
 The page says the same whatever is typed, so nobody learns from it which domains or people a company
-has. Only an address that may join gets a code. `COMPANY_SIGN_UP_CODE_MINUTES`,
+has. Only an address that may join gets a code: six digits, or a longer code after several wrong tries. `COMPANY_SIGN_UP_CODE_MINUTES`,
 `COMPANY_SIGN_UP_CODE_TRIES`, `COMPANY_SIGN_UP_WINDOW_MINUTES`, `COMPANY_SIGN_UP_MAILS_PER_EMAIL`,
 `COMPANY_SIGN_UP_MAILS_PER_IP`, `COMPANY_SIGN_UP_CONFIRMS_PER_IP` and `COMPANY_SIGN_UP_MAILS_TOTAL`
 hold here too, each with its own count. A request waits 30 days for an admin. The audit log records

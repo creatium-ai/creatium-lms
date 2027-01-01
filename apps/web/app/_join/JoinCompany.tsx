@@ -135,7 +135,7 @@ export function JoinCompany({ company, brand }: JoinCompanyProps): JSX.Element {
     <EntryPage brand={brand} label={title} title={title} lead={lead} heading={heading}>
       {waiting ? null : (
         <form ref={card} method="post" noValidate onSubmit={submit}>
-          {id ? <Code form={form} /> : <Address form={form} company={company} />}
+          {id ? <Code form={form} letters /> : <Address form={form} company={company} />}
           {wrong ? (
             <Notice tone="warning" role="alert">
               {wrong}

@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { haveOwnSignIn } from '../google-accounts.js';
 import { organisations, roleAssignments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { domainOf } from './domain.js';
 import { readRegistration } from './settings.js';
 
 export interface JoinableCompany {
@@ -12,9 +13,6 @@ export interface JoinableCompany {
   /** Somebody who was let in, or invited, and never signed in. They hold no role. */
   waitingPerson?: string;
 }
-
-/** All that comes after the last @. Another name under a domain of the list is not that domain. */
-const domainOf = (email: string): string => email.slice(email.lastIndexOf('@') + 1).toLowerCase();
 
 /** The person with this address, and whether joining again may give them a way in. */
 async function holderOf(tx: Database | Transaction, organisationId: string, email: string) {

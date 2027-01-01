@@ -38,7 +38,7 @@ function registerSettings(api: Api, db: () => Database, setup: Registering | und
     path: SETTINGS,
     access,
     response: CompanyRegistration,
-    handler: ({ principal }) => registrationOf(db(), setup, principal.organisationId),
+    handler: ({ principal }) => registrationOf(db(), setup, principal),
   });
   api.route({
     method: 'put',
@@ -47,7 +47,7 @@ function registerSettings(api: Api, db: () => Database, setup: Registering | und
     body: CompanyRegistrationBody,
     response: CompanyRegistration,
     handler: ({ principal, requestId, body }) =>
-      changeRegistration(db(), setup, actorOf(principal, requestId), body),
+      changeRegistration(db(), setup, { principal, actor: actorOf(principal, requestId) }, body),
   });
 }
 

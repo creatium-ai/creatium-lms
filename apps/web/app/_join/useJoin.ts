@@ -1,8 +1,8 @@
-import { CheckJoinBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { ApiFailure } from '../_api/call';
 import { problemOf, type Problem } from '../start/problems';
 import { checkJoinCode, sendJoinCode } from './actions';
+import { codeIn, isWhole } from './code';
 
 type Job = 'send' | 'check';
 
@@ -25,7 +25,6 @@ interface Fields {
 }
 type Changes = Partial<Fields>;
 
-const CODE_LENGTH = 6;
 const EMPTY: Fields = { email: '', code: '' };
 
 function refused(failure: ApiFailure): Changes {
@@ -53,8 +52,6 @@ async function submit(job: Job, company: string, { email, id, code }: Fields): P
   return 'token' in result.data ? { token: result.data.token } : { waiting: true };
 }
 
-const isWhole = (code: string): boolean => CheckJoinBody.shape.code.safeParse(code).success;
-
 /** The address, then the code from the mail. One request at a time. */
 export function useJoin(company: string) {
   const [fields, setFields] = useState<Fields>(EMPTY);
@@ -74,9 +71,9 @@ export function useJoin(company: string) {
     sending.current = changes.token !== undefined;
     update({ ...changes, busy: sending.current ? job : undefined });
   };
-  /** Six digits send themselves, typed, pasted or filled in by the phone. */
+  /** A whole code sends itself, typed, pasted or filled in by the phone. */
   const typeCode = (text: string): void => {
-    const code = text.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    const code = codeIn(text);
     void (code !== fields.code && isWhole(code) ? run('check', { code }) : update({ code }));
   };
   const changeEmail = (): void => update({ id: undefined, code: '', again: false });

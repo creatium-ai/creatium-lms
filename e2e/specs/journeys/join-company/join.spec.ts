@@ -38,6 +38,13 @@ test('somebody with a work email joins from the sign-in page', async ({ page }) 
   await expect(heading(page, 'Join Lake School')).toBeVisible();
 });
 
+test('the longer code after several wrong tries works too', async ({ page }) => {
+  await page.goto('/lake-school/join');
+  await askWith(page, 'mira.costa@lake-school.example');
+  await page.getByLabel('Code', { exact: true }).fill('km7pq2rst4');
+  await page.waitForURL(/\/lake-school\/invite\//);
+});
+
 test('somebody who needs a yes first is told so', async ({ page }) => {
   await page.goto('/lake-school/join');
   await askWith(page, 'waits@lake-school.example');
@@ -66,7 +73,13 @@ test('an admin turns it on and answers who waits', async ({ page, signInAs }) =>
   });
 
   await test.step('its own domain is saved', async () => {
+    const approval = page.getByRole('switch', { name: 'An admin approves each person' });
+    await expect(approval).toBeDisabled();
+    await page.getByLabel(DOMAINS).fill('example.org');
+    await expect(approval).toBeEnabled();
     await page.getByLabel(DOMAINS).fill('@lake-school.example');
+    await expect(approval).toBeDisabled();
+    await expect(approval).toBeChecked();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(told(page)).toHaveText('Saved.');
     await expect(page.getByLabel(DOMAINS)).toHaveValue('lake-school.example');

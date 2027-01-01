@@ -8,10 +8,17 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { countWrongCode, guessedTooOften } from '../../company-sign-up-guesses.js';
 import { type PeopleActor } from '../../people/types.js';
-import { companyJoinRequests, organisations, signInServices, users } from '../../schema.js';
+import {
+  companyJoinRequests,
+  companySignUpWrongCodes,
+  organisations,
+  signInServices,
+  users,
+} from '../../schema.js';
 import { joinableCompany } from '../joinable.js';
-import { checkJoinRequest, saveJoinRequest } from '../request.js';
+import { checkJoinRequest, needsLongCode, saveJoinRequest } from '../request.js';
 import { readRegistration, saveRegistration } from '../settings.js';
 import { declineJoinRequest, endJoinRequest, findWaiting, listWaiting } from '../waiting.js';
 
@@ -36,6 +43,8 @@ beforeEach(async () => {
   serial += 1;
   domain = `school-${serial}.example`;
   email = `lea@${domain}`;
+  const own = { email: `admin@${domain}` };
+  await t.db.update(users).set(own).where(eq(users.id, admin.id));
 });
 
 const save = (changes: object = {}) =>
@@ -85,6 +94,13 @@ describe('the setting', () => {
         details: { changed: ['registration', 'approval', 'domains'] },
       },
     ]);
+  });
+
+  it('keeps the approval on with a domain that is not the one of the admin', async () => {
+    const both = { domains: [domain, 'another.example'] };
+    expect(await save(both)).toMatchObject({ registration: { needsApproval: true } });
+    expect((await readRegistration(t.db, org)).needsApproval).toBe(true);
+    expect(await save({ revision: 1 })).toMatchObject({ registration: { needsApproval: false } });
   });
 
   it('is not saved from an older page, or by somebody who may not', async () => {
@@ -180,18 +196,54 @@ describe('a wrong code', () => {
     expect(await people()).toEqual([]);
   });
 
-  it('closes the address for a while after ten, also for a new code', async () => {
-    await save();
-    for (let codes = 0; codes < 2; codes += 1) {
+  const typeWrong = async (codes: number) => {
+    for (let code = 0; code < codes; code += 1) {
       const id = await ask();
       for (let tries = 0; tries < 5; tries += 1) {
         await check(id, 'wrong');
       }
     }
-    expect(await check(await ask())).toBeUndefined();
-    expect(await people()).toEqual([]);
-    // It is about this address only.
-    expect(await check(await ask(`ben@${domain}`))).toMatchObject({ kind: 'link' });
+  };
+
+  it('makes the next codes for this address longer after five', async () => {
+    await save();
+    expect(await needsLongCode(t.db, email)).toBe(false);
+    await typeWrong(1);
+    expect(await needsLongCode(t.db, email.toUpperCase())).toBe(true);
+    expect(await needsLongCode(t.db, `ben@${domain}`)).toBe(false);
+  });
+
+  it('never stops a right one, from before or after', async () => {
+    await save();
+    const before = await ask();
+    await typeWrong(4);
+    expect(await check(before)).toMatchObject({ kind: 'link' });
+    expect(await check(await ask())).toMatchObject({ kind: 'link' });
+  });
+
+  it('is counted apart from those of a company that signs up', async () => {
+    await t.db.transaction(async (tx) => {
+      for (let tries = 0; tries < 10; tries += 1) {
+        await countWrongCode(tx, email);
+      }
+    });
+    expect(await needsLongCode(t.db, email)).toBe(false);
+    await save();
+    const other = `ben@${domain}`;
+    for (let codes = 0; codes < 2; codes += 1) {
+      const id = await ask(other);
+      for (let tries = 0; tries < 5; tries += 1) {
+        await check(id, 'wrong');
+      }
+    }
+    expect(await t.db.transaction((tx) => guessedTooOften(tx, other))).toBe(false);
+  });
+
+  it('is counted for an unknown id too', async () => {
+    const count = () => t.db.$count(companySignUpWrongCodes);
+    const before = await count();
+    expect(await check(randomUUID())).toBeUndefined();
+    expect(await count()).toBe(before + 1);
   });
 
   it('is what one that ran out is, too', async () => {

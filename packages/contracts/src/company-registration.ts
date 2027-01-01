@@ -40,6 +40,8 @@ const Choices = z.object({
 export const CompanyRegistration = Choices.extend({
   /** What keeps it from being turned on here. `own_sign_in`: people come in through that service. */
   blocked: z.enum(['not_set_up', 'own_sign_in']).nullable(),
+  /** What comes after the @ of whoever asks. With any other domain, an admin approves each person. */
+  ownDomain: z.string(),
 });
 export type CompanyRegistration = z.infer<typeof CompanyRegistration>;
 
@@ -86,7 +88,24 @@ export type JoinCompanyBody = z.infer<typeof JoinCompanyBody>;
 export const JoinCompanyResponse = CompanySignUpResponse;
 export type JoinCompanyResponse = z.infer<typeof JoinCompanyResponse>;
 
-export const CheckJoinBody = CheckCompanySignUpBody;
+const LONG_FIRST = 'BCDFGHJKMNPQRSTVWXYZ';
+/**
+ * The longer code after several wrong tries. It has no characters that look alike, and starts with
+ * a letter, so its first characters are never a whole code of six digits.
+ */
+export const LONG_CODE = {
+  length: 10,
+  first: LONG_FIRST,
+  others: `${LONG_FIRST}23456789`,
+} as const;
+const JOIN_CODE = new RegExp(
+  `^(?:[0-9]{6}|[${LONG_CODE.first}][${LONG_CODE.others}]{${LONG_CODE.length - 1}})$`,
+);
+
+/** Six digits, or the longer code. */
+export const CheckJoinBody = CheckCompanySignUpBody.extend({
+  code: z.string().trim().toUpperCase().regex(JOIN_CODE),
+});
 export type CheckJoinBody = z.infer<typeof CheckJoinBody>;
 
 /** For a right code only. `token` opens the same page as the link of an invite. */

@@ -22,7 +22,8 @@ interface Kept {
 const SETTINGS = '/company-registration';
 const JOIN = '/join-company';
 const ONE = /^\/company-registration\/requests\/([^/]+?)(\/approve)?$/;
-const CODE = '015237';
+const CODES: readonly string[] = ['015237', 'KM7PQ2RST4'];
+const OWN_DOMAIN = 'example.org';
 /** An admin has to approve this one first. */
 const WAITS = 'waits@lake-school.example';
 const kept = new Map<string, Kept>();
@@ -36,7 +37,10 @@ export const isRegistrationPath = (path: string): boolean =>
   path.startsWith(SETTINGS) || path.startsWith(JOIN);
 
 const fresh = (): Kept => ({
-  settings: { enabled: false, needsApproval: true, domains: [], revision: 0, blocked: null },
+  settings: {
+    ...{ enabled: false, needsApproval: true, domains: [], revision: 0, blocked: null },
+    ownDomain: OWN_DOMAIN,
+  },
   waiting: [],
 });
 
@@ -64,7 +68,11 @@ function save(mine: Kept, body: unknown): Answer {
   if (input.data.enabled && !mine.settings.enabled) {
     mine.waiting = firstToAsk();
   }
-  mine.settings = { ...input.data, revision: input.data.revision + 1, blocked: null };
+  const { domains, revision } = input.data;
+  mine.settings = {
+    ...{ ...mine.settings, ...input.data, revision: revision + 1 },
+    needsApproval: input.data.needsApproval || domains.some((domain) => domain !== OWN_DOMAIN),
+  };
   return ok(mine.settings);
 }
 
@@ -99,7 +107,8 @@ function forJoining(path: string, body: unknown): Answer {
     return ok({ id });
   }
   const input = CheckJoinBody.safeParse(body);
-  const email = input.success && input.data.code === CODE ? asked.get(input.data.id) : undefined;
+  const email =
+    input.success && CODES.includes(input.data.code) ? asked.get(input.data.id) : undefined;
   if (email === undefined) {
     return failure('validation_failed', at('body.code'));
   }

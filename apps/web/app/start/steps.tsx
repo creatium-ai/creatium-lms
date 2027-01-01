@@ -122,8 +122,14 @@ export interface CodeForm extends Said, Pick<SignUpForm, 'code' | 'again' | 'typ
   run: (job: 'send') => Promise<void>;
 }
 
+interface CodeProps {
+  form: CodeForm;
+  /** The code can have letters too, so a phone shows all its keys. */
+  letters?: boolean;
+}
+
 /** One field and not six: a phone fills it in by itself, and a screen reader reads it as one. */
-export function Code({ form }: { form: CodeForm }): JSX.Element {
+export function Code({ form, letters = false }: CodeProps): JSX.Element {
   const busy = form.busy !== undefined;
   return (
     <>
@@ -132,7 +138,9 @@ export function Code({ form }: { form: CodeForm }): JSX.Element {
           label={CODE.label}
           placeholder={CODE.example}
           size="lg"
-          inputMode="numeric"
+          inputMode={letters ? 'text' : 'numeric'}
+          autoCapitalize={letters ? 'characters' : undefined}
+          spellCheck={false}
           autoComplete="one-time-code"
           aria-required
           value={form.code}

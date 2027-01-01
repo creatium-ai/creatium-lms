@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CheckJoinBody,
   CheckJoinResponse,
   CompanyRegistrationBody,
   JoinCompanyBody,
@@ -23,13 +24,18 @@ describe('a domain of a company', () => {
     },
   );
 
-  it.each(['gmail.com', 'GMAIL.com', 'outlook.com', 'yahoo.co.uk', 'icloud.com', 'proton.me'])(
-    'is never the public mail service %s',
-    (domain) => {
-      expect(isPublicMail(domain.toLowerCase())).toBe(true);
-      expect(WorkDomain.safeParse(domain).success).toBe(false);
-    },
-  );
+  it.each([
+    'gmail.com',
+    'GMAIL.com',
+    'outlook.com',
+    'yahoo.co.uk',
+    'icloud.com',
+    'comcast.net',
+    'orange.fr',
+  ])('is never the public mail service %s', (domain) => {
+    expect(isPublicMail(domain.toLowerCase())).toBe(true);
+    expect(WorkDomain.safeParse(domain).success).toBe(false);
+  });
 
   it('may only look like one of those services', () => {
     expect(isPublicMail('gmail.com.school.example')).toBe(false);
@@ -51,6 +57,16 @@ describe('the setting', () => {
     expect(accepts({ domains }).success).toBe(true);
     expect(accepts({ domains: [...domains, 'one-more.example'] }).success).toBe(false);
   });
+});
+
+it('takes a code of six digits or the longer one, in any case', () => {
+  const id = '9d2e15bd-bb7b-45af-a10a-e53458983a3d';
+  const taken = (code: string) => CheckJoinBody.safeParse({ id, code });
+  expect(taken('015237').success).toBe(true);
+  expect(taken(' km7pq2rst4 ').data?.code).toBe('KM7PQ2RST4');
+  for (const code of ['01523', '0152370', 'KM7PQ2RST', 'KM7PQ2RSTO', '7KMPQ2RST4']) {
+    expect(taken(code).success, code).toBe(false);
+  }
 });
 
 it('asks for a company and an address, and takes nothing else', () => {

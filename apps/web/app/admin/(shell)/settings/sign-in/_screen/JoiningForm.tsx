@@ -49,7 +49,9 @@ export function JoiningForm({ settings, changes }: JoiningFormProps): JSX.Elemen
       <Domains form={form} />
       <Switch
         label={FORM.approval}
+        description={form.approvalKept ? FORM.approvalKept : undefined}
         checked={form.needsApproval}
+        disabled={form.approvalKept}
         onChange={(needsApproval) => form.set({ needsApproval })}
       />
       <S.Under>

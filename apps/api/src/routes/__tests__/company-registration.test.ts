@@ -50,7 +50,9 @@ beforeEach(async () => {
     .update(schema.organisations)
     .set({ slug, name: 'Pine School' })
     .where(eq(schema.organisations.id, org));
-  admin = await seedPrincipal(t, org, 'it_admin');
+  admin = { ...(await seedPrincipal(t, org, 'it_admin')), email: `admin@${domain}` };
+  const own = { email: admin.email };
+  await t.db.update(schema.users).set(own).where(eq(schema.users.id, admin.id));
 });
 
 /** One API process: it keeps the counts of its limits. */
@@ -71,6 +73,7 @@ const turnOn = (api: Server, changes: object = {}) =>
 const ask = (api: Server, body: object = {}) =>
   api.post(JOIN).send({ company: slug, email, ...body });
 
+const CODE = /\b(?:\d{6}|[B-Z][2-9B-Z]{9})\b/;
 /** The id of a request, and the code from its mail. */
 async function asked(api: Server, address = email): Promise<{ id: string; code: string }> {
   const before = mailer.sent.length;
@@ -78,7 +81,7 @@ async function asked(api: Server, address = email): Promise<{ id: string; code: 
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const mail = mailer.sent.at(-1);
   expect(mail?.to).toBe(address);
-  return { id: body.id, code: /\b\d{6}\b/.exec(mail?.text ?? '')?.[0] ?? '' };
+  return { id: body.id, code: CODE.exec(mail?.text ?? '')?.[0] ?? '' };
 }
 const personWith = async (address: string) =>
   (await t.db.select().from(schema.users).where(eq(schema.users.email, address))).at(0);
@@ -87,7 +90,7 @@ describe('the setting', () => {
   it('is off until an admin turns it on, and the sign-in page then offers it', async () => {
     const api = server();
     const off = { enabled: false, needsApproval: true, domains: [], revision: 0, blocked: null };
-    expect((await api.get(SETTINGS).expect(200)).body).toEqual(off);
+    expect((await api.get(SETTINGS).expect(200)).body).toEqual({ ...off, ownDomain: domain });
     expect((await api.get(`/companies/${slug}`).expect(200)).body).not.toHaveProperty('joining');
     const { body } = await turnOn(api).expect(200);
     expect(body).toMatchObject({ enabled: true, domains: [domain], revision: 1 });
@@ -189,6 +192,24 @@ describe('asking to join', () => {
 });
 
 describe('a right code', () => {
+  it('is longer after several wrong tries, and the one from before still works', async () => {
+    const api = server();
+    await turnOn(api).expect(200);
+    const before = await asked(api);
+    const { id } = await asked(api);
+    for (let tries = 0; tries < 5; tries += 1) {
+      await api.post(CHECK).send({ id, code: 'KM7PQ2RST4' }).expect(400);
+    }
+    expect(before.code).toMatch(/^\d{6}$/);
+    const after = await asked(api);
+    expect(after.code).toMatch(/^[B-Z][2-9B-Z]{9}$/);
+    await api.post(CHECK).send(before).expect(200);
+    await api
+      .post(CHECK)
+      .send({ ...after, code: after.code.toLowerCase() })
+      .expect(200);
+  });
+
   it('makes a learner and gives the link of an invite', async () => {
     const api = server();
     await turnOn(api).expect(200);

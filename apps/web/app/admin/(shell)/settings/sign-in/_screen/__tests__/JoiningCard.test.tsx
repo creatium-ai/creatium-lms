@@ -15,6 +15,7 @@ vi.mock(
 const ON = FORM.on;
 const OFF: CompanyRegistration = {
   ...{ enabled: false, needsApproval: true, domains: [], revision: 3, blocked: null },
+  ownDomain: 'school.example',
 };
 const NOBODY: WaitingToJoinList = { items: [], total: 0 };
 const ONE = {
@@ -56,6 +57,22 @@ describe('joining by work email', () => {
       ...{ enabled: true, needsApproval: true, revision: 3 },
       domains: ['school.example', 'team.school.example'],
     });
+  });
+
+  it('lets an admin stop approving only for the domain of their own address', async () => {
+    open({ ...OFF, needsApproval: false });
+    const approval = () => screen.getByRole<HTMLButtonElement>('switch', { name: FORM.approval });
+    domains('school.example, other.example');
+    expect([approval().disabled, approval().getAttribute('aria-checked')]).toEqual([true, 'true']);
+    domains('@School.example');
+    expect([approval().disabled, approval().getAttribute('aria-checked')]).toEqual([
+      false,
+      'false',
+    ]);
+    press('Save');
+    await told('Saved.');
+    const [saved] = actions.saveJoiningAction.mock.calls[0];
+    expect(saved).toMatchObject({ needsApproval: false });
   });
 
   it.each([

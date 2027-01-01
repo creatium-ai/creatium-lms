@@ -37,6 +37,13 @@ const inMs = (ms: number) => sql`clock_timestamp() + ${ms} * interval '1 millise
 const emailLock = (email: SQLWrapper | string) =>
   sql`pg_advisory_xact_lock(hashtextextended('company_join_requests.email:' || ${email}, 0))`;
 
+/** After so many wrong tries in a day, the next codes for an address are longer. */
+const MOST_WRONG = 5;
+const joining = (email: string): string => `join:${email.toLowerCase()}`;
+
+export const needsLongCode = (db: Database, email: string): Promise<boolean> =>
+  guessedTooOften(db, joining(email), MOST_WRONG);
+
 /** Each request keeps its own code and expiry. Those that ran out go, whatever they waited for. */
 export async function saveJoinRequest(
   db: Database,
@@ -59,10 +66,8 @@ async function takeTry(
     .select({ email: requests.email })
     .from(requests)
     .where(eq(requests.id, id));
-  if (!asked) {
-    return undefined;
-  }
-  await tx.execute(sql`select ${emailLock(asked.email)}`);
+  const about = asked?.email ?? id;
+  await tx.execute(sql`select ${emailLock(about)}`);
   const [held] = await tx
     .update(requests)
     .set({ tries: sql`${requests.tries} + 1` })
@@ -75,11 +80,11 @@ async function takeTry(
       ),
     )
     .returning();
-  if (held && !verify(held.codeHash)) {
-    await countWrongCode(tx, held.email);
-    return undefined;
+  if (held && verify(held.codeHash)) {
+    return held;
   }
-  return held;
+  await countWrongCode(tx, joining(about));
+  return undefined;
 }
 
 async function waitForAdmin(tx: Transaction, { id, organisationId, email }: Request, ms: number) {
@@ -141,8 +146,7 @@ export function checkJoinRequest(
 ): Promise<CheckedJoin | undefined> {
   return db.transaction(async (tx) => {
     const request = await takeTry(tx, attempt, verify);
-    // After many wrong codes a right one may be a guess. An admin can still invite them.
-    if (!request || (await guessedTooOften(tx, request.email))) {
+    if (!request) {
       return undefined;
     }
     const { organisationId, email } = request;

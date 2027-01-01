@@ -7,6 +7,7 @@ import {
 } from '@open-lms/contracts';
 import {
   declineJoinRequest,
+  domainOf,
   endJoinRequest,
   findWaiting,
   haveOwnSignIn,
@@ -18,6 +19,7 @@ import {
   type Registration,
   type RegistrationRefusal,
 } from '@open-lms/db';
+import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { type InviteDeps } from '../invites/send.js';
 import { inviteMany, type Asker } from '../invites/service.js';
@@ -45,29 +47,33 @@ const noSuchRequest = (): ApiError =>
 const canBeOn = (registering: Registering | undefined): boolean =>
   registering !== undefined && canTakePeople(registering.setup);
 
+type Admin = Pick<Principal, 'organisationId' | 'email'>;
+
 async function shown(
   db: Database,
   registering: Registering | undefined,
-  organisationId: string,
+  { organisationId, email }: Admin,
   saved: Registration,
 ): Promise<CompanyRegistration> {
+  const settings = { ...saved, ownDomain: domainOf(email) };
   if (!canBeOn(registering)) {
-    return { ...saved, blocked: 'not_set_up' };
+    return { ...settings, blocked: 'not_set_up' };
   }
-  return { ...saved, blocked: (await haveOwnSignIn(db, [organisationId])) ? 'own_sign_in' : null };
+  const ownSignIn = await haveOwnSignIn(db, [organisationId]);
+  return { ...settings, blocked: ownSignIn ? 'own_sign_in' : null };
 }
 
 export const registrationOf = async (
   db: Database,
   registering: Registering | undefined,
-  organisationId: string,
+  admin: Admin,
 ): Promise<CompanyRegistration> =>
-  shown(db, registering, organisationId, await readRegistration(db, organisationId));
+  shown(db, registering, admin, await readRegistration(db, admin.organisationId));
 
 export async function changeRegistration(
   db: Database,
   registering: Registering | undefined,
-  actor: PeopleActor,
+  { principal, actor }: Asker,
   body: CompanyRegistrationBody,
 ): Promise<CompanyRegistration> {
   // Turning it off works whatever became of the setup.
@@ -79,7 +85,7 @@ export async function changeRegistration(
   if (!outcome.ok) {
     throw REFUSALS[outcome.refused]();
   }
-  return shown(db, registering, actor.organisationId, outcome.registration);
+  return shown(db, registering, principal, outcome.registration);
 }
 
 export async function waitingToJoin(

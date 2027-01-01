@@ -7,9 +7,16 @@ import {
   type CheckJoinResponse,
   type JoinCompanyBody,
 } from '@open-lms/contracts';
-import { checkJoinRequest, joinableCompany, saveJoinRequest, type Database } from '@open-lms/db';
+import {
+  checkJoinRequest,
+  domainOf,
+  joinableCompany,
+  needsLongCode,
+  saveJoinRequest,
+  type Database,
+} from '@open-lms/db';
 import { invalidCode } from '../company-sign-up/accounts.js';
-import { codeHash, matchesCode, newCode } from '../company-sign-up/code.js';
+import { codeHash, matchesCode, newCode, newLongCode } from '../company-sign-up/code.js';
 import { MINUTE_MS } from '../company-sign-up/limits.js';
 import { type Log } from '../http/request-context.js';
 import { companyLookOf } from '../invites/company-look.js';
@@ -33,12 +40,12 @@ async function deliver(
   id: string,
 ): Promise<void> {
   // The list is checked when it is saved too, but a domain may have been saved before it was known.
-  const isWork = !isPublicMail(email.slice(email.lastIndexOf('@') + 1));
+  const isWork = !isPublicMail(domainOf(email));
   const found = isWork ? await joinableCompany(db, { slug: company }, email) : undefined;
   if (!found || !canTakePeople(setup)) {
     return;
   }
-  const code = newCode();
+  const code = (await needsLongCode(db, email)) ? newLongCode() : newCode();
   await saveJoinRequest(db, {
     id,
     email,

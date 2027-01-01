@@ -47,6 +47,10 @@ export function useJoiningForm(settings: CompanyRegistration, changes: Changes) 
   const [draft, setDraft] = useState(() => draftOf(settings));
   const set = (part: Partial<Draft>): void =>
     setDraft((before) => ({ ...before, error: undefined, ...part }));
+  const approvalKept = domainsIn(draft.typed).some(
+    (domain) => domain.toLowerCase() !== settings.ownDomain,
+  );
+  const needsApproval = draft.needsApproval || approvalKept;
   const save = async (): Promise<void> => {
     const domains = domainsIn(draft.typed);
     const error = errorIn(domains, draft.enabled);
@@ -54,7 +58,7 @@ export function useJoiningForm(settings: CompanyRegistration, changes: Changes) 
       set({ error });
       return;
     }
-    const { enabled, needsApproval } = draft;
+    const { enabled } = draft;
     const { revision } = settings;
     const body: CompanyRegistrationBody = { enabled, needsApproval, domains, revision };
     const result = await changes.run(() => saveJoiningAction(body));
@@ -66,5 +70,5 @@ export function useJoiningForm(settings: CompanyRegistration, changes: Changes) 
       changes.say(problemOf(result));
     }
   };
-  return { ...draft, set, save };
+  return { ...draft, needsApproval, approvalKept, set, save };
 }

@@ -75,6 +75,16 @@ describe('joining with a work email', () => {
     expect(sentTo('/join-company/check')).toEqual([{ id: ID, code: '015237' }]);
   });
 
+  it('takes the longer code too, and a code pasted with words around it', async () => {
+    await askForCode();
+    type('Code', 'km7pq');
+    expect(screen.getByLabelText<HTMLInputElement>('Code').value).toBe('KM7PQ');
+    expect(sentTo('/join-company/check')).toEqual([]);
+    type('Code', 'Your code: KM7PQ2RST4.');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/pine/invite/their-own-link'));
+    expect(sentTo('/join-company/check')).toEqual([{ id: ID, code: 'KM7PQ2RST4' }]);
+  });
+
   it('says that an admin decides, and asks nothing more', async () => {
     checked = () => Response.json({ waiting: true });
     await askForCode();
