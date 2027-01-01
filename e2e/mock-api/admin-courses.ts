@@ -891,7 +891,10 @@ const onePage =
 const gradeFile = (call: Call, id: string | undefined, run: (asked: GradeCall) => Answer): Answer =>
   withCourse(call, id, (course) =>
     learnersOf(call, course, (rows) =>
-      run({ token: call.token, courseId: course.id, rows, text: call.text ?? '' }),
+      run({
+        ...{ token: call.token, courseId: course.id, rows },
+        ...{ people: peopleNow(call.token), text: call.text ?? '' },
+      }),
     ),
   );
 

@@ -7,6 +7,7 @@ import {
   type GradeFileReason,
   type GradeFileRow,
   type LessonGrade,
+  type Person,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import type { Enrolled } from './courses-data.ts';
@@ -20,6 +21,8 @@ export interface GradeCall {
   token: string;
   courseId: string;
   rows: readonly Enrolled[];
+  /** Everyone, as the rows do not always say an email. */
+  people: readonly Person[];
   text: string;
 }
 interface Judged {
@@ -29,7 +32,9 @@ interface Judged {
   grade?: LessonGrade;
 }
 
-const linesOf = (text: string): { line: number; typed: GradeFileRow['typed'] }[] | null => {
+type FileLine = Pick<GradeFileRow, 'line' | 'typed'>;
+
+const linesOf = (text: string): FileLine[] | null => {
   const [first = '', ...rest] = text.replace(/^\uFEFF/, '').split(/\r\n|\n/);
   const names = cellsOf(first, ',').map((name) => name.toLowerCase());
   if (!COLUMNS.every((column) => names.includes(column))) {
@@ -59,32 +64,42 @@ function wrongWith(
   return checks.find(([isWrong]) => isWrong)?.[1];
 }
 
-function weigh({ text, ...call }: GradeCall): Judged[] | null {
-  const lines = linesOf(text);
-  return (
-    lines &&
-    lines.map(({ line, typed }) => {
-      const person = call.rows.find(({ email }) => email === typed.email.toLowerCase());
-      const lesson = LESSONS.find(
-        ({ title }) => title.toLowerCase() === typed.lesson.toLowerCase(),
-      );
-      const [userId, lessonId] = [person?.userId, lesson?.id];
-      const grade = userId && lessonId ? lessonGradeOf({ ...call, userId, lessonId }) : undefined;
-      const reason = wrongWith(typed, { userId, lessonId, grade });
-      const last = grade?.corrections[0]?.score ?? null;
-      const isThere = last === Number(typed.score);
-      const row: GradeFileRow = {
-        ...{ line, typed, lessonTitle: lesson?.title ?? null },
-        person: person ? { email: typed.email, displayName: person.displayName } : null,
-        now: last === null ? (grade?.reported?.scaled ?? null) : last / 100,
-        score: reason ? null : Number(typed.score),
-        outcome: reason ? 'refused' : isThere ? 'existing' : 'new',
-        ...(reason && { reason }),
-      };
-      return { row, userId, lessonId, grade };
-    })
-  );
+/** What a line becomes. A trainer's last score counts before what the lesson said. */
+function outcomeOf(
+  { score }: GradeFileRow['typed'],
+  grade: LessonGrade | undefined,
+  reason: GradeFileReason | undefined,
+): Pick<GradeFileRow, 'now' | 'score' | 'outcome' | 'reason'> {
+  const last = grade?.corrections[0]?.score ?? null;
+  const now = last === null ? (grade?.reported?.scaled ?? null) : last / 100;
+  if (reason) {
+    return { now, score: null, outcome: 'refused', reason };
+  }
+  return { now, score: Number(score), outcome: last === Number(score) ? 'existing' : 'new' };
 }
+
+const sameText = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
+
+function judge(
+  { line, typed }: FileLine,
+  { rows, people, ...call }: Omit<GradeCall, 'text'>,
+): Judged {
+  const known = people.find(({ email }) => sameText(email, typed.email));
+  const person = rows.find(({ userId }) => userId === known?.id);
+  const lesson = LESSONS.find(({ title }) => sameText(title, typed.lesson));
+  const [userId, lessonId] = [person?.userId, lesson?.id];
+  const grade = userId && lessonId ? lessonGradeOf({ ...call, rows, userId, lessonId }) : undefined;
+  const reason = wrongWith(typed, { userId, lessonId, grade });
+  const row: GradeFileRow = {
+    ...{ line, typed, lessonTitle: lesson?.title ?? null },
+    person: person ? { email: typed.email, displayName: person.displayName } : null,
+    ...outcomeOf(typed, grade, reason),
+  };
+  return { row, userId, lessonId, grade };
+}
+
+const weigh = ({ text, ...call }: GradeCall): Judged[] | null =>
+  linesOf(text)?.map((line) => judge(line, call)) ?? null;
 
 function checkOf(call: GradeCall, judged: readonly Judged[]): GradeFileCheckResponse {
   const rows = judged.map(({ row }) => row);
