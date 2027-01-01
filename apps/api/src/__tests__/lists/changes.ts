@@ -26,7 +26,8 @@ const removePath = (id: string) => sql`
   delete from learning_paths where id = ${id}`;
 const removeGroup = (id: string) => sql`
   with paths as (delete from learning_path_assignments where group_id = ${id}),
-    rules as (delete from enrolment_rules where group_id = ${id})
+    rules as (delete from enrolment_rules where group_id = ${id}),
+    categories as (delete from category_rules where group_id = ${id})
   delete from groups where id = ${id}`;
 
 /** The same row again with another id, and with what is given in `other`. */
@@ -134,6 +135,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     ...COURSES,
     remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
   },
+  '/category-rules': { remove: removeFrom('category_rules') },
   '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
   '/courses/:courseId/removed-items': {
     remove: (id) =>

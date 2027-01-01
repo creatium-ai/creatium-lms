@@ -645,6 +645,25 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId/completion': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
   ),
+  'GET /category-rules': at(() => '/category-rules'),
+  'POST /category-rules/dry-run': at(
+    () => '/category-rules/dry-run',
+    (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+  ),
+  'POST /category-rules': [
+    at(
+      () => '/category-rules',
+      (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      () => '/category-rules',
+      (a) => ({
+        category: 'Real category',
+        target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true },
+      }),
+    ),
+  ],
+  'DELETE /category-rules/:ruleId': at((a) => `/category-rules/${a.categoryRule}`),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
     at(
@@ -680,6 +699,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.course}/enrolment-rules`,
       (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse, enrolled: true } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(

@@ -78,6 +78,12 @@ import {
   type DeletedOne,
 } from './deleted-courses.ts';
 import { ownDueOf } from './due-body.ts';
+import {
+  countCategoryRule,
+  createCategoryRule,
+  deleteCategoryRule,
+  listCategoryRules,
+} from './category-rules.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { amongAsked } from './learners-among.ts';
@@ -951,6 +957,30 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
+    method: 'GET',
+    pattern: at('/category-rules'),
+    access: ENROL,
+    run: (call) => listCategoryRules(bookOf(call)),
+  },
+  {
+    method: 'POST',
+    pattern: at('/category-rules/dry-run'),
+    access: ENROL,
+    run: (call) => countCategoryRule(bookOf(call), call.body),
+  },
+  {
+    method: 'POST',
+    pattern: at('/category-rules'),
+    access: ENROL,
+    run: (call) => createCategoryRule(bookOf(call), call.body),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(String.raw`\/category-rules\/([^/]+)`),
+    access: ENROL,
+    run: (call, [id]) => deleteCategoryRule(bookOf(call), id),
+  },
+  {
     method: 'PATCH',
     pattern: at('/course-categories'),
     access: MANAGE,
@@ -1366,7 +1396,7 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|deleted-courses|course-categories|enrolments|progress)(\/|$)/.test(
+  /^\/(__courses|courses|deleted-courses|course-categories|category-rules|enrolments|progress)(\/|$)/.test(
     pathname,
   );
 

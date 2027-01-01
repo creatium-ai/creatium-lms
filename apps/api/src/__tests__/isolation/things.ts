@@ -48,6 +48,7 @@ export interface Things {
   module: string;
   item: string;
   rule: string;
+  categoryRule: string;
   path: string;
   assignment: string;
   certificate: string;
@@ -152,6 +153,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
+    categoryRule: (await first(schema.categoryRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
@@ -310,6 +312,8 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .update(schema.creatiumCourses)
     .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
+  // A category is there once a course has it. A draft is given to nobody.
+  await seedCourse(db, organisationId, { category: 'Real category', published: false });
   const { lead } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {

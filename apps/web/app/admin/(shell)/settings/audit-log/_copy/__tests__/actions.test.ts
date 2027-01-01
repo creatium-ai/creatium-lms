@@ -74,6 +74,8 @@ describe('what the log calls each change', () => {
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',
+      'enrolment_rule.category_added',
+      'enrolment_rule.category_removed',
     ]);
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
   });

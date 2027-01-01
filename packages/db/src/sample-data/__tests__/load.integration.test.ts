@@ -213,6 +213,7 @@ describe('loading', () => {
       lesson_page_versions: 0,
       lesson_pictures: 0,
       enrolments: counts.enrolments,
+      category_rules: 0,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,
       // A view: who the rules cover.

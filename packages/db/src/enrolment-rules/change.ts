@@ -7,11 +7,11 @@ import { type DueValues } from '../learning-paths/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { circleOf, type Circle } from './circle.js';
-import { lockRules } from './due.js';
+import { isByCategory, lockRules } from './due.js';
 import { columnsOf, existingRule } from './existing.js';
 import { findEnrolmentRule } from './read.js';
 import { missingOf, type Missing } from './target.js';
-import { type RuleOfCourse, type RuleRecord } from './types.js';
+import { type RuleOfCourse, type RuleRecord, type RuleTarget } from './types.js';
 
 const { enrolmentRules } = schema;
 
@@ -44,6 +44,26 @@ async function answerExisting(
     : { status: 'differs' };
 }
 
+const afterOf = (target: RuleTarget) =>
+  target.kind === 'course'
+    ? { afterCourseId: target.afterCourseId, ...(target.enrolled && { enrolled: 'yes' as const }) }
+    : {};
+
+/**
+ * Whoever is being enrolled in that course at this moment is let through first, and the next one
+ * waits and then finds the rule. An enrolment asks for a share of the course, as in a delete.
+ */
+async function holdEnrolling(tx: Transaction, { organisationId, target }: NewRule): Promise<void> {
+  if (target.kind === 'course' && target.enrolled) {
+    const { courses } = schema;
+    const mine = and(
+      eq(courses.id, target.afterCourseId),
+      eq(courses.organisationId, organisationId),
+    );
+    await tx.select({ id: courses.id }).from(courses).where(mine).for('update');
+  }
+}
+
 async function insertRule(tx: Transaction, actor: AuditActor, rule: NewRule) {
   const { organisationId, courseId, target, due = { kind: 'none' } } = rule;
   const [made] = await tx
@@ -55,8 +75,7 @@ async function insertRule(tx: Transaction, actor: AuditActor, rule: NewRule) {
     return undefined;
   }
   const dated = due.kind === 'none' ? {} : { due: due.kind };
-  const after = target.kind === 'course' ? { afterCourseId: target.afterCourseId } : {};
-  const details = { ruleId: made.id, kind: target.kind, ...after, ...dated };
+  const details = { ruleId: made.id, kind: target.kind, ...afterOf(target), ...dated };
   await recordAudit(tx, actor, { action: 'enrolment_rule.created', targetId: courseId, details });
   return findEnrolmentRule(tx, made.id);
 }
@@ -82,6 +101,7 @@ function saveOnce(
       // Asking again answers the same, also once its due date has passed.
       return (await answerExisting(tx, rule)) ?? { status: 'due_passed' };
     }
+    await holdEnrolling(tx, rule);
     // Insert first: it waits for a delete of the same rule that is under way.
     const made = await insertRule(tx, actor, rule);
     return made ? { status: 'created', rule: made } : answerExisting(tx, rule);
@@ -101,6 +121,11 @@ export function createEnrolmentRule(
   return createOnce(() => saveOnce(db, actor, rule), GONE);
 }
 
+const goneAfter = ({ after, onEnrolled }: { after: string | null; onEnrolled: boolean }) =>
+  after === null
+    ? {}
+    : afterOf({ kind: 'course', afterCourseId: after, enrolled: onEnrolled || undefined });
+
 export interface RuleToDelete {
   courseId: string;
   ruleId: string;
@@ -112,9 +137,12 @@ export function deleteEnrolmentRule(
   db: Database,
   actor: AuditActor,
   { courseId, ruleId, dueWas }: RuleToDelete,
-): Promise<'deleted' | 'not_found' | 'due_moved'> {
+): Promise<'deleted' | 'not_found' | 'due_moved' | 'by_category'> {
   return db.transaction(async (tx) => {
     await lockRules(tx, actor.organisationId);
+    if (await isByCategory(tx, actor.organisationId, { courseId, ruleId })) {
+      return 'by_category';
+    }
     const where = and(
       eq(enrolmentRules.id, ruleId),
       eq(enrolmentRules.courseId, courseId),
@@ -130,12 +158,12 @@ export function deleteEnrolmentRule(
       id: enrolmentRules.id,
       kind: enrolmentRules.kind,
       after: enrolmentRules.afterCourseId,
+      onEnrolled: enrolmentRules.onEnrolled,
     });
     if (!gone) {
       return 'not_found';
     }
-    const after = gone.after === null ? {} : { afterCourseId: gone.after };
-    const details = { ruleId: gone.id, kind: gone.kind, ...after };
+    const details = { ruleId: gone.id, kind: gone.kind, ...goneAfter(gone) };
     await recordAudit(tx, actor, { action: 'enrolment_rule.deleted', targetId: courseId, details });
     return 'deleted';
   });
