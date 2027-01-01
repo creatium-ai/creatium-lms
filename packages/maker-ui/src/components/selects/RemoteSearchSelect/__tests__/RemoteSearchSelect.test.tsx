@@ -89,6 +89,26 @@ describe('RemoteSearchSelect', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Ava1', expect.anything());
   });
 
+  it('ignores a click on the previous results until the new search arrives', async () => {
+    const user = userEvent.setup();
+    const { calls, settle, onChange } = setup({ debounceMs: 250 });
+    await user.click(trigger());
+    await settle(0, { options: rows('Ben', 1), hasMore: false });
+    const previous = screen.getByRole('option', { name: 'Ben 1' });
+    // Both events happen before the debounce timer can fire.
+    fireEvent.change(search(), { target: { value: 'ava' } });
+    fireEvent.click(previous);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(search()).toHaveValue('ava');
+
+    await waitFor(() => expect(calls[1]?.request.query).toBe('ava'));
+    await settle(1, { options: rows('Ava', 1), hasMore: false });
+    // Whitespace alone does not change the query.
+    fireEvent.change(search(), { target: { value: 'ava ' } });
+    await user.click(screen.getByRole('option', { name: 'Ava 1' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('Ava1', expect.anything());
+  });
+
   it('aborts the stale request when the query changes and renders only the latest', async () => {
     const user = userEvent.setup();
     const { calls, settle } = setup();

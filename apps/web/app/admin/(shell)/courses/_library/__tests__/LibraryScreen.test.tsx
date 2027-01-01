@@ -137,12 +137,14 @@ describe('the library', () => {
     if (!fixture) {
       throw new Error('Missing library card fixture');
     }
-    const item = { ...fixture, kind, title: 'Starter package' };
+    const packageInfo = '#33333301 · 2 Dec 2026, 10:00 UTC';
+    const item = { ...fixture, kind, title: 'Starter package', packageInfo };
     show(rows({ rows: [item], total: 1 }));
     const [card] = within(screen.getByRole('list', { name: 'Library' })).getAllByRole('listitem');
     if (!card) {
       throw new Error('Missing rendered library card');
     }
+    expect(within(card).getByText(`${packageInfo} · ${item.description}`)).toBeTruthy();
     const note = within(card).getByText(`${label}, in 1 course`);
     expect(note.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     await userEvent.click(button('Actions for Starter package'));

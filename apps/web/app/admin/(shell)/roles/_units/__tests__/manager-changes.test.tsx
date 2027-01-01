@@ -6,6 +6,7 @@ import { personWith } from '../../../../../../test/me';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { aHolder, aUnit } from '../../../../../../test/org-units';
 import { aPerson } from '../../../../../../test/people';
+import { matchFor } from '../../../../../../test/picker';
 import { renderInTheme } from '../../../../../../test/render';
 import { findPeopleAction } from '../../../people/_pick/actions';
 import { changeUnitRoleAction } from '../../_actions/actions';
@@ -43,7 +44,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const change = vi.mocked(changeUnitRoleAction);
 
 async function pick(person: Person) {
-  vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+  vi.mocked(findPeopleAction).mockImplementation(matchFor('Sam', person));
   await userEvent.click(button(/^Make someone a manager/));
   await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), 'Sam');
   await userEvent.click(await screen.findByRole('option', { name: /Sam Lee/ }));

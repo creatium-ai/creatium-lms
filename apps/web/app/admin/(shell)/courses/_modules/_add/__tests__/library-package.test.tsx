@@ -81,13 +81,16 @@ const answers = (answer: AttachLibraryPackageAnswer) =>
 async function choose(): Promise<void> {
   await press(L.choose);
   await userEvent.click(await screen.findByRole('button', { name: /^Package Choose/ }));
-  await userEvent.click(await screen.findByRole('option', { name: 'Safety' }));
+  await userEvent.click(await screen.findByRole('option', { name: /· Safety ·/ }));
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   spies.ready.mockResolvedValue({ ok: true, courseId: COURSE_ID, saved: null, revision: 4 });
-  pages.load.mockResolvedValue({ items: [{ id: PACKAGE, title: 'Safety' }], next: null });
+  pages.load.mockResolvedValue({
+    items: [{ id: PACKAGE, title: 'Safety', createdAt: '2026-12-02T10:00:00Z' }],
+    next: null,
+  });
 });
 afterEach(cleanup);
 

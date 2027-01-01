@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem, LIBRARY_ITEM_ID, UPLOAD_COURSE_ID } from '../../../../../../test/library';
 import { fetchLibrary } from '../../../../../_api/library';
 import { kindAndUse } from '../copy';
-import { libraryHasPackageItems, loadLibrary } from '../load';
+import { libraryHasPackageItems, loadLibrary, toLibraryCard } from '../load';
 
 vi.mock('../../../../../_api/library', () => ({ fetchLibrary: vi.fn() }));
 
@@ -32,6 +32,15 @@ describe('loading library package presence from Own', () => {
 });
 
 describe('loading the library', () => {
+  it.each(['scorm', 'cmi5'] as const)('keeps the %s upload time even after edits', (kind) => {
+    const item = aLibraryItem({ content: { kind }, updatedAt: '2027-01-05T16:00:00.000Z' });
+    expect(toLibraryCard(item)).toMatchObject({
+      title: item.title,
+      packageInfo: '#33333301 · 2 Dec 2026, 10:00 UTC',
+    });
+    expect(toLibraryCard(aLibraryItem())).not.toHaveProperty('packageInfo');
+  });
+
   it('keeps package presence when a filtered archive page has no package rows', async () => {
     vi.mocked(fetchLibrary).mockResolvedValue({
       ok: true,

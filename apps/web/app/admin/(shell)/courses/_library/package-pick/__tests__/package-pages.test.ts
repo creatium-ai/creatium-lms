@@ -3,13 +3,15 @@ import { packagePages } from '../package-pages';
 
 it('requests server cursors for repeated pages and restarts a different search', async () => {
   const load = vi.fn().mockResolvedValue({
-    items: [{ id: 'one', title: 'Safety' }],
+    items: [{ id: 'one', title: 'Safety', createdAt: '2026-12-02T10:00:00Z' }],
     next: 'page-two',
   });
   const page = packagePages('cmi5', load);
   const signal = new AbortController().signal;
   const request = { query: 'safety', page: 1, pageSize: 20, signal };
-  expect(await page(request)).toMatchObject({ options: [{ value: 'one', label: 'Safety' }] });
+  expect(await page(request)).toMatchObject({
+    options: [{ value: 'one', label: '#ONE · Safety · 2 Dec 2026, 10:00 UTC' }],
+  });
   await page({ ...request, page: 2 });
   await page({ ...request, query: 'service' });
   expect(load.mock.calls).toEqual([

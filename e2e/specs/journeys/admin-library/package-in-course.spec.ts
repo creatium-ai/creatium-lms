@@ -22,7 +22,11 @@ test.beforeEach(async ({ request, signInAs }) => {
 
 async function pick(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: /^Package Choose/ }).click();
-  await page.getByRole('option', { name: title, exact: true }).click();
+  const option = page.getByRole('option', { name: `· ${title} ·` });
+  await expect(option).toHaveAccessibleName(/^#[0-9A-F]{8} · .+ · .+ UTC$/);
+  const label = await option.innerText();
+  await option.click();
+  await expect(page.getByRole('button', { name: `Package ${label}`, exact: true })).toBeVisible();
 }
 
 test('an author puts a package of the library in a new course', async ({ page }) => {
