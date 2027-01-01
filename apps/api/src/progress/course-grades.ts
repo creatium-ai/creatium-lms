@@ -5,11 +5,13 @@ import {
   type LessonScore,
   type ReportedScore,
 } from '@open-lms/contracts';
-import { type Database, type GradedCourse } from '@open-lms/db';
+import { listMarkedLessons, type Database, type GradedCourse } from '@open-lms/db';
 import { withScores } from '../routes/reported-scores.js';
 
 export interface Graded {
   scores: LessonScore[];
+  /** Without a final score, so the grade leaves them out. */
+  markedComplete: string[];
   grade: CourseGradeResult;
 }
 
@@ -18,7 +20,11 @@ const settingsOf = ({ enabled, lessons }: GradedCourse): CourseGradeSettings =>
     ? { enabled, weights: lessons.map(({ id, weight }) => ({ itemId: id, weight })) }
     : { enabled };
 
-function gradedOf(course: GradedCourse, reported: readonly ReportedScore[]): Graded {
+function gradedOf(
+  course: GradedCourse,
+  reported: readonly ReportedScore[],
+  marked: ReadonlySet<string> | undefined,
+): Graded {
   const inTheGrade = new Set(course.lessons.map(({ id }) => id));
   const scores = reported
     .map(({ item, ...score }) => ({ ...score, lessonId: item?.id ?? course.id }))
@@ -26,7 +32,11 @@ function gradedOf(course: GradedCourse, reported: readonly ReportedScore[]): Gra
   // Until it is final the content is still counting: a first right answer may be 25%.
   const final = scores.filter((score) => score.final);
   const byLesson = new Map(final.map(({ lessonId, scaled }) => [lessonId, scaled]));
-  return { scores, grade: courseGrade(settingsOf(course), byLesson) };
+  const markedComplete = course.lessons
+    .map(({ id }) => id)
+    .filter((id) => marked?.has(id) && typeof byLesson.get(id) !== 'number');
+  const grade = courseGrade(settingsOf(course), byLesson, new Set(markedComplete));
+  return { scores, markedComplete, grade };
 }
 
 /** Adds to each enrolment in the course its scores and the course grade they make. */
@@ -37,5 +47,10 @@ export async function withGrades<T extends { enrolmentId: string }>(
   people: readonly T[],
 ): Promise<(Omit<T, 'scores'> & Graded)[]> {
   const scored = await withScores(db, organisationId, people);
-  return scored.map(({ scores, ...person }) => ({ ...person, ...gradedOf(course, scores) }));
+  const ids = people.map(({ enrolmentId }) => enrolmentId);
+  const marked = await listMarkedLessons(db, organisationId, ids);
+  return scored.map((one) => {
+    const { scores, ...person } = one;
+    return { ...person, ...gradedOf(course, scores, marked.get(one.enrolmentId)) };
+  });
 }

@@ -72,7 +72,7 @@ const CELLS: Record<LearnerFileField, (learner: LearnerOfFile) => string | null>
   timeSpentSeconds: ({ attempt }) => attempt?.timeSpentSeconds.toString() ?? null,
   // Only the learner's own completion can stand in for an older, unrecorded attempt.
   lastActivityAt: ({ attempt, completedAt, completionMark }) =>
-    attempt?.lastActivityAt ?? (completionMark ? null : completedAt),
+    attempt?.unopened ? null : (attempt?.lastActivityAt ?? (completionMark ? null : completedAt)),
 };
 const columnOf = (field: LearnerFileField): Column<LearnerOfFile> => [
   LEARNER_FIELD_LABELS[field],

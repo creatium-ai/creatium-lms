@@ -20,8 +20,11 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment.declined': 'declined the request of',
   'enrolment.marked_complete': 'marked',
   'enrolment.mark_removed': 'undid the completion of',
+  'enrolment.lesson_marked': 'marked a lesson as completed for',
+  'enrolment.lesson_mark_removed': 'undid a completed lesson of',
   'enrolment.renewed': 'began to renew the certificate of',
   'enrolment.end_changed': 'changed when access ends for',
+  'course.due_dates_changed': 'changed due dates in',
   'enrolment.exported': 'exported the learners of every course in',
   'enrolment_rule.created': 'added an enrollment rule to',
   'enrolment_rule.deleted': 'removed an enrollment rule from',
@@ -39,11 +42,14 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.declined': inCourse,
   'enrolment.marked_complete': (role, place) => `as completed ${inCourse(role, place)}`,
   'enrolment.mark_removed': inCourse,
+  'enrolment.lesson_marked': inCourse,
+  'enrolment.lesson_mark_removed': inCourse,
   'enrolment.renewed': inCourse,
   'enrolment.end_changed': inCourse,
 };
 
 const COUNTED: Readonly<Record<string, (people: string) => string>> = {
+  'course.due_dates_changed': (people) => `changed the due date of ${people} in`,
   'group.members_added': (people) => `added ${people} to`,
   'group.members_removed': (people) => `removed ${people} from`,
 };

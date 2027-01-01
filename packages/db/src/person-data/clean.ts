@@ -107,7 +107,10 @@ const isId = (value: unknown): boolean =>
     : typeof value === 'string' && UUID.test(value);
 
 /** Notes the staff wrote for each other, by the action that keeps them. */
-const FOR_STAFF: Readonly<Record<string, string>> = { 'enrolment.marked_complete': 'reason' };
+const FOR_STAFF: Readonly<Record<string, string>> = {
+  'enrolment.marked_complete': 'reason',
+  'enrolment.lesson_marked': 'reason',
+};
 
 /** A record's details by the rules of its action, without ids: what they name has its own field. */
 export function cleanLogRecord(row: PersonRow): PersonRow {

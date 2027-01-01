@@ -33,6 +33,15 @@ const BY_HAND = sql`case when ${enrolments.byHand} then ${enrolments.dueAt} end`
 export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
 
 /**
+ * Whether a group, team or finished course still makes it due earlier once `dueAt` is the person's
+ * own date, or makes it due at all when that is none. For a read of `enrolments`.
+ */
+export const dueEarlierByRules = (dueAt: Date | null): SQL<boolean> =>
+  dueAt === null
+    ? sql<boolean>`${BY_RULES} is not null`
+    : sql<boolean>`coalesce(${BY_RULES} < ${dueAt.toISOString()}::timestamptz, false)`;
+
+/**
  * That due date, and whether it has passed. Late only by
  * the database's clock, while it is not completed and the person could still complete it. For a
  * read of `enrolments`; a removed one has none.

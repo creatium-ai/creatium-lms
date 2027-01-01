@@ -3,8 +3,7 @@
 import { styled } from '@mui/material/styles';
 import type { MyCourseGrades } from '@open-lms/contracts';
 import { useId, type JSX } from 'react';
-import { GRADES_COPY, gradeText, lessonLines, shareTexts } from '../../_grades/words';
-import { scoreText } from '../../admin/(shell)/courses/_scores/score-words';
+import { GRADES_COPY, gradeText, lessonLines, lineText, shareTexts } from '../../_grades/words';
 import { TEAL } from '../_course/tones';
 
 const FROM_TABLET = '@media (width >= 700px)';
@@ -76,7 +75,7 @@ export interface CourseGradesProps {
 /** The learner's own score in each lesson, what it counts, and the grade that comes of it. */
 export function CourseGrades({ grades }: CourseGradesProps): JSX.Element | null {
   const id = useId();
-  const { lessons, scores, grade } = grades;
+  const { lessons, grade } = grades;
   if (lessons.length === 0) {
     return null;
   }
@@ -90,15 +89,13 @@ export function CourseGrades({ grades }: CourseGradesProps): JSX.Element | null 
         </p>
       </Head>
       <Lines>
-        {lessonLines(lessons, scores).map((line, index) => (
+        {lessonLines(lessons, grades).map((line, index) => (
           <li key={line.id}>
             <span>
               {line.title}
               <small>{shares[index]}</small>
             </span>
-            <span data-none={line.score === null || undefined}>
-              {line.score ? scoreText(line.score) : GRADES_COPY.none}
-            </span>
+            <span data-none={line.score === null || undefined}>{lineText(line)}</span>
           </li>
         ))}
       </Lines>

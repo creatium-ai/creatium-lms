@@ -13,17 +13,21 @@ import {
 } from '@open-lms/contracts';
 import type {
   BrandPicture,
+  BulkDueBody,
+  BulkDueCheckBody,
   Course,
   CourseCover,
   Enrolment,
   EnrolmentRule,
   LessonHistory,
+  MarkLessonBody,
   Permission,
   PictureBody,
   Person,
   PersonCourse,
   RenameCategoryBody,
   ReportCourse,
+  UndoLessonBody,
 } from '@open-lms/contracts';
 import {
   addModuleBehind,
@@ -42,6 +46,7 @@ import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { changeBulkDue, checkBulkDue } from './bulk-due.ts';
 import { mark, takeBack } from './completion-mark.ts';
 import {
   changeDates,
@@ -79,6 +84,7 @@ import {
   type DeletedOne,
 } from './deleted-courses.ts';
 import { ownDueOf } from './due-body.ts';
+import { markedLesson, markLesson, unmarkLesson } from './lesson-mark.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { amongAsked } from './learners-among.ts';
@@ -784,6 +790,8 @@ function byCategory(call: Call): Answer {
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
 const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
+const LESSON_MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/lessons\/([^/]+)\/completion`;
+const DUE_DATES = String.raw`${ONE}\/due-dates`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -848,12 +856,44 @@ function learnersOf(call: Call, course: Course, give: Give): Answer {
   return Array.isArray(left) ? give(left) : left;
 }
 
-/** Only whole courses have an attempt in these fixtures. Never copy one to every lesson. */
-function historyOf(call: Call, course: Course, userId: string | undefined): Answer {
-  const row = seen(call).find((one) => one.courseId === course.id && one.userId === userId);
-  if (!row) {
-    return failure('not_found');
+/** Everyone a change of many due dates is about, as the lists show them. */
+function manyOf(call: Call, course: Course, { who }: BulkDueCheckBody): Enrolled[] | Answer {
+  const rows = call.state.enrolments
+    .filter((row) => row.courseId === course.id)
+    .map((row) => shown(call, row));
+  if ('people' in who) {
+    return rows.filter(({ userId }) => who.people.includes(userId));
   }
+  const query = new URLSearchParams(Object.entries(who));
+  const isAmong = amongAsked(call.token, query);
+  return isAmong === null
+    ? failure('not_found')
+    : standing(
+        rows.filter(({ userId }) => isAmong(userId)),
+        query,
+      );
+}
+
+const changingMany =
+  <Sent extends BulkDueCheckBody>(change: (call: Call, rows: Enrolled[], sent: Sent) => Answer) =>
+  (call: Call, [id]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const sent = call.body as unknown as Sent;
+      const rows = manyOf(call, course, sent);
+      return Array.isArray(rows) ? change(call, rows, sent) : rows;
+    });
+
+const changeMany = changingMany((call, rows, sent: BulkDueBody) =>
+  changeBulkDue(rows, sent, (enrolmentId, dueAt) => {
+    const row = call.state.enrolments.find((one) => one.enrolmentId === enrolmentId);
+    if (row) {
+      row.ownDueAt = dueAt;
+    }
+  }),
+);
+
+/** Only whole courses have an attempt in these fixtures. Never copy one to every lesson. */
+function lessonsOf(call: Call, course: Course, row: Enrolled): LessonHistory['items'] {
   const { modules } = readModules(call.token, course, isStarted(call, course));
   const attempt = isDivided(call.token, course.id) ? null : row.attempt;
   const dates = attempt && {
@@ -861,11 +901,29 @@ function historyOf(call: Call, course: Course, userId: string | undefined): Answ
     lastActivityAt: attempt.lastActivityAt,
     completedAt: attempt.completedAt,
   };
-  const items = modules.flatMap((part) =>
-    part.items.map(({ id, title }) => ({ id, title, attempt: dates })),
+  return modules.flatMap((part) =>
+    part.items.map(({ id, title }) => {
+      return { id, title, attempt: dates, mark: markedLesson(row, id) };
+    }),
   );
-  return ok({ items } satisfies LessonHistory);
 }
+
+function historyOf(call: Call, course: Course, userId: string | undefined): Answer {
+  const row = seen(call).find((one) => one.courseId === course.id && one.userId === userId);
+  return row
+    ? ok({ items: lessonsOf(call, course, row) } satisfies LessonHistory)
+    : failure('not_found');
+}
+
+const markingLesson =
+  (change: (call: Call, course: Course, row: Enrolled, itemId: string | undefined) => Answer) =>
+  (call: Call, [id, userId, itemId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      return row && row.removedAt === null
+        ? change(call, course, row, itemId)
+        : failure('not_found');
+    });
 
 const onePage =
   (call: Call): Give =>
@@ -1147,6 +1205,30 @@ const ROUTES: readonly Route[] = [
   },
   { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
   { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
+  {
+    method: 'PUT',
+    pattern: at(LESSON_MARK),
+    access: ENROL,
+    run: markingLesson((call, course, row, itemId) => {
+      const { reason } = call.body as unknown as MarkLessonBody;
+      return markLesson(row, lessonsOf(call, course, row), itemId, reason);
+    }),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(LESSON_MARK),
+    access: ENROL,
+    run: markingLesson((call, _course, row, itemId) =>
+      unmarkLesson(row, itemId, (call.body as unknown as UndoLessonBody).markId),
+    ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${DUE_DATES}\\/check`),
+    access: ENROL,
+    run: changingMany((_call, rows, sent) => checkBulkDue(rows, sent)),
+  },
+  { method: 'POST', pattern: at(DUE_DATES), access: ENROL, run: changeMany },
   {
     method: 'GET',
     pattern: at(RULES),

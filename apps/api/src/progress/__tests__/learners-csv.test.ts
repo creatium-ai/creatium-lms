@@ -67,6 +67,13 @@ describe('one learner of the file', () => {
     ]);
   });
 
+  it('has no last activity while only marks by hand say how far they are', () => {
+    const at = '2026-03-02T09:10:11.000Z';
+    const attempt = { lastActivityAt: at, unopened: true } as LearnerOfFile['attempt'];
+    const csv = learnersCsv([learner({ attempt, completedAt: at })], ['name', 'lastActivityAt']);
+    expect(csv.trimEnd().split('\r\n')[1]).toBe('"Ada",""');
+  });
+
   it('uses the chosen order and the report fallback for older completions', () => {
     const completedAt = '2026-03-02T09:10:11.000Z';
     const csv = learnersCsv(

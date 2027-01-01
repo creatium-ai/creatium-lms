@@ -16,6 +16,7 @@ import { markedByName } from './mark-read.js';
 import { timeOfAllRounds } from './played.js';
 import { renewing } from './renewing.js';
 import { toPage, type Page } from './paging.js';
+import { unopened } from './unopened.js';
 
 const { attempts, courses, enrolments, users } = schema;
 
@@ -64,8 +65,7 @@ export async function listPersonCourses(
         published: courses.published,
         ...coverColumns,
       },
-      attempt: attempts,
-      due: dueOfEnrolment,
+      ...{ attempt: attempts, unopened, due: dueOfEnrolment },
       markedByName,
       renewing,
       timeSpentSeconds: timeOfAllRounds,

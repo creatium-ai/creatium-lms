@@ -684,6 +684,22 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PUT /courses/:courseId/enrolments/:userId/lessons/:itemId/completion': at(
+    (a) => `/courses/${a.dividedCourse}/enrolments/${a.lead}/lessons/${a.item}/completion`,
+    () => ({ reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/lessons/:itemId/completion': at(
+    (a) => `/courses/${a.dividedCourse}/enrolments/${a.lead}/lessons/${a.item}/completion`,
+    () => ({ markId: crypto.randomUUID() }),
+  ),
+  'POST /courses/:courseId/due-dates/check': at(
+    (a) => `/courses/${a.course}/due-dates/check`,
+    (a) => ({ due: DUE, who: { people: [a.person] } }),
+  ),
+  'POST /courses/:courseId/due-dates': at(
+    (a) => `/courses/${a.course}/due-dates`,
+    () => ({ due: DUE, who: { status: 'all' }, seen: 'a key of a check' }),
+  ),
   'PUT /courses/:courseId/enrolments/:userId/completion': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
     () => ({ day: '2026-01-05', reason: 'Attended the class' }),

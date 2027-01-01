@@ -11,6 +11,7 @@ import {
 import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
+import { markedLesson } from './marked.js';
 import { closedUntil } from './opening.js';
 import { isShown, THE_ITEM } from './shown.js';
 
@@ -18,10 +19,12 @@ const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAt
 
 export type LearnerState = MyCourse['state'];
 
+/** `marked`: somebody marked the lesson as completed by hand, whatever its attempt says. */
 export const stateOf = (
   attempt: Pick<typeof attempts.$inferSelect, 'completedAt'> | null,
+  marked = false,
 ): LearnerState => {
-  if (attempt?.completedAt) {
+  if (marked || attempt?.completedAt) {
     return 'completed';
   }
   return attempt ? 'in_progress' : 'not_started';
@@ -87,6 +90,7 @@ async function lessonsOf(
       optional: courseItems.optional,
       attempt: attempts,
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
+      marked: markedLesson(enrolments.id, courseItems.id),
       ...orderColumns,
     })
     .from(courseItems)
@@ -114,7 +118,10 @@ async function lessonsOf(
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position));
-  return rows.map(({ attempt, ...lesson }) => ({ ...lesson, state: stateOf(attempt) }));
+  return rows.map(({ attempt, ...lesson }) => ({
+    ...lesson,
+    state: stateOf(attempt, lesson.marked),
+  }));
 }
 
 /** Launch holds the course attempt so the status cannot change under this check. */

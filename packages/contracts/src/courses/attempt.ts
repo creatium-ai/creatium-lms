@@ -33,6 +33,11 @@ export const AttemptProgress = z.object({
   startedAt: Timestamp,
   lastActivityAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  /**
+   * Only in what the staff read: marks by hand alone say how far the person is, who never opened the
+   * course. `startedAt` and `lastActivityAt` are then no start and no visit.
+   */
+  unopened: z.literal(true).optional(),
 });
 export type AttemptProgress = z.infer<typeof AttemptProgress>;
 
@@ -256,6 +261,9 @@ interface OneOf {
 const notBoth = ({ unitId, groupId }: OneOf): boolean =>
   unitId === undefined || groupId === undefined;
 const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
+
+/** The filter alone, for a change of everyone it leaves. */
+export const LearnersWho = z.strictObject(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
 
 export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
 export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;

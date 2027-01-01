@@ -192,7 +192,12 @@ export function LearnerDialog({
       <div>
         <Facts row={row} />
         <LessonScores scores={row.scores} />
-        <LessonHistory key={row.key} courseId={courseId} row={row} />
+        <LessonHistory
+          key={row.key}
+          courseId={courseId}
+          row={row}
+          canMark={actions !== undefined}
+        />
       </div>
     </Dialog>
   );

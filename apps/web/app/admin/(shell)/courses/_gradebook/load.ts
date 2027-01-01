@@ -30,7 +30,7 @@ const NO_NAME = 'No name';
 const toPerson = (lessons: Gradebook['lessons']) => (row: GradebookRow) => ({
   key: row.enrolmentId,
   name: row.displayName ?? row.email ?? NO_NAME,
-  lines: lessonLines(lessons, row.scores),
+  lines: lessonLines(lessons, row),
   grade: gradeText(row.grade),
 });
 

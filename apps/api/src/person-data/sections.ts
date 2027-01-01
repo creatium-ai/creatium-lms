@@ -70,10 +70,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   },
   certificate_renewals: {
     title: 'Certificate renewals',
-    columns: [
-      ['started_at', 'Started'],
-      ['finished_at', 'Finished'],
-    ],
+    columns: [STARTED, ['finished_at', 'Finished']],
   },
   automatic_enrollments: {
     title: 'Automatic enrollments',

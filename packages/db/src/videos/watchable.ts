@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
+import { markedLesson } from '../courses/items/marked.js';
 import { isOpen } from '../courses/items/opening.js';
 import { isRequired, isShown } from '../courses/items/shown.js';
 
@@ -24,7 +25,8 @@ const WAITS = sql`(c.in_order
     where b.course_id = c.id and ${isRequired(sql`b`)}
       and (bm.position, b.position) < (im.position, i.position)
       and not exists (select 1 from attempts done where done.enrolment_id = e.id
-        and done.item_id = b.id and done.completed_at is not null)))`;
+        and done.item_id = b.id and done.completed_at is not null)
+      and not ${markedLesson(sql`e.id`, sql`b.id`)}))`;
 
 /**
  * The one file that attempt `a` plays: its item's while that is in the course, or its course's when

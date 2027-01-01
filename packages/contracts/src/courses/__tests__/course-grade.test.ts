@@ -141,6 +141,29 @@ describe('course grade', () => {
       soFar: null,
     });
   });
+  it('does not wait for a lesson that was marked as completed without a score', () => {
+    const equal = CourseGradeSettings.parse(policy(1, 1, 1));
+    const scores = new Map<string, number | null>([
+      [a, 0.9],
+      [b, 0.5],
+    ]);
+    expect(courseGrade(equal, scores, new Set([c]))).toEqual({ status: 'graded', score: 0.7 });
+    expect(courseGrade(equal, scores, new Set([b, c]))).toEqual({ status: 'graded', score: 0.7 });
+    expect(courseGrade(equal, new Map([[a, 0.9]]), new Set([b]))).toEqual({
+      status: 'pending',
+      missing: [c],
+      soFar: 0.9,
+    });
+  });
+  it('has an end of its own when every lesson that counts was only marked', () => {
+    const two = CourseGradeSettings.parse(policy(1, 1, 0));
+    expect(courseGrade(two, new Map(), new Set([a, b]))).toEqual({ status: 'marked' });
+    expect(courseGrade(two, new Map([[c, 1]]), new Set([a, b]))).toEqual({ status: 'marked' });
+    expect(courseGrade(two, new Map([[a, 0]]), new Set([a, b]))).toEqual({
+      status: 'graded',
+      score: 0,
+    });
+  });
   it('gives no grade while nothing counts', () => {
     expect(courseGrade({ enabled: true, weights: [] }, new Map([[a, 1]]))).toEqual({
       status: 'pending',

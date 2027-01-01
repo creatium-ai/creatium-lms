@@ -24,6 +24,12 @@ export type CourseGrading = z.infer<typeof CourseGrading>;
 export const LessonScore = ReportedScore.omit({ item: true }).extend({ lessonId: z.guid() });
 export type LessonScore = z.infer<typeof LessonScore>;
 
+/**
+ * The lessons that somebody marked as completed by hand and that have no final score, so the grade
+ * leaves them out. Neither who did so nor why: the learner reads this too.
+ */
+const MarkedComplete = z.array(z.guid()).max(MAX_COURSE_ITEMS);
+
 export const GradebookQuery = PageQuery.extend({ search: CourseListQuery.shape.search });
 export type GradebookQuery = z.infer<typeof GradebookQuery>;
 
@@ -32,7 +38,11 @@ export const GradebookRow = LearnerProgress.pick({
   userId: true,
   displayName: true,
   email: true,
-}).extend({ scores: z.array(LessonScore), grade: CourseGradeResult });
+}).extend({
+  scores: z.array(LessonScore),
+  markedComplete: MarkedComplete,
+  grade: CourseGradeResult,
+});
 export type GradebookRow = z.infer<typeof GradebookRow>;
 
 /** One page of the people who have the course now, by name, with their score in each lesson. */
@@ -50,6 +60,7 @@ export const MyCourseGrades = z.discriminatedUnion('enabled', [
     enabled: z.literal(true),
     lessons: GradedLessons,
     scores: z.array(LessonScore),
+    markedComplete: MarkedComplete,
     grade: CourseGradeResult,
   }),
 ]);

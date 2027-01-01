@@ -1,8 +1,8 @@
 import { Dialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { GRADES_COPY } from '../../../../_grades/words';
+import { GRADES_COPY, lineText } from '../../../../_grades/words';
 import * as S from '../_learners/dialog-styles';
-import { scoresOf, scoreText } from '../_scores/score-words';
+import { scoresOf } from '../_scores/score-words';
 import type { PersonGrades } from './load';
 
 interface GradesDialogProps {
@@ -22,11 +22,11 @@ export function GradesDialog({ person, enabled, onClose }: GradesDialogProps): J
             <dd>{person.grade ?? GRADES_COPY.none}</dd>
           </div>
         ) : null}
-        {person.lines.map(({ id, title, score }) => (
-          <div key={id}>
-            <dt>{title}</dt>
-            <dd data-tone={score?.verdict === 'failed' ? 'bad' : undefined}>
-              {score ? scoreText(score) : GRADES_COPY.none}
+        {person.lines.map((line) => (
+          <div key={line.id}>
+            <dt>{line.title}</dt>
+            <dd data-tone={line.score?.verdict === 'failed' ? 'bad' : undefined}>
+              {lineText(line)}
             </dd>
           </div>
         ))}

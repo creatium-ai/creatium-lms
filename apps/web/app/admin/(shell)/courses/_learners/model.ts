@@ -90,9 +90,9 @@ function endOf({ removedAt, endsAt }: LearnerProgress): LearnerRow['end'] {
 }
 
 // Someone who completed it before attempts were recorded has no attempt to read a date from. The
-// day of a mark is not one on which they did something here.
+// day of a mark, of the course or of a lesson, is not one on which they did something here.
 const lastActiveOf = ({ attempt, completedAt, completionMark }: LearnerProgress): string | null =>
-  attempt?.lastActivityAt ?? (completionMark ? null : completedAt);
+  attempt?.unopened ? null : (attempt?.lastActivityAt ?? (completionMark ? null : completedAt));
 
 const dueWords = (at: string | null): Pick<LearnerRow, 'due' | 'dueInList'> =>
   at === null

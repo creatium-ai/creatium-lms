@@ -31,6 +31,7 @@ const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
       displayName: 'Ada',
       email: null,
       scores: [score],
+      markedComplete: [],
       grade: { status: 'pending', missing: [exam], soFar: 0.8 },
     },
     {
@@ -39,6 +40,7 @@ const book = (changes: Partial<Gradebook> = {}): Gradebook => ({
       displayName: null,
       email: 'bo@example.test',
       scores: [],
+      markedComplete: [],
       grade: { status: 'pending', missing: [quiz, exam], soFar: null },
     },
   ],
@@ -89,6 +91,28 @@ describe('the gradebook page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Scores of Ada' });
     expect(dialog.textContent).toContain('Quiz80%, passed');
     expect(dialog.textContent).toContain('ExamNo score yet');
+  });
+
+  it('says which lesson was marked complete, beside a score that is not final', async () => {
+    const [ada, bo] = book().items;
+    const open40 = { ...score, lessonId: exam, scaled: 0.4, verdict: null, final: false } as const;
+    answer(
+      book({
+        items: [
+          { ...ada!, scores: [score, open40], markedComplete: [exam] },
+          { ...bo!, markedComplete: [quiz, exam], grade: { status: 'marked' } },
+        ],
+      }),
+    );
+    await open();
+    expect(cells().slice(1)).toEqual([
+      ['Ada', '80% Passed', '40% so farMarked complete', '80% so far'],
+      ['bo@example.test', 'Marked complete', 'Marked complete', 'No grade, marked complete'],
+    ]);
+    const list = screen.getByRole('list', { name: 'Scores by person and lesson', hidden: true });
+    const row = within(list).getByRole('button', { name: /bo@/, hidden: true });
+    expect(row.textContent).toContain('No grade, marked complete');
+    expect(row.textContent).not.toContain('Course grade');
   });
 
   it('has no grade column while the course gives none, and says so', async () => {

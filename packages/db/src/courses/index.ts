@@ -15,6 +15,13 @@ export {
   type DeleteSeenResult,
 } from './delete.js';
 export { type DueCourse } from './due-courses.js';
+export {
+  changeDueForMany,
+  lookAtDueForMany,
+  type DueForMany,
+  type DueForManyResult,
+  type DueLookResult,
+} from './due-for-many.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
@@ -62,6 +69,7 @@ export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './
 export * from './enrolments.js';
 export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
+export * from './items/lesson-mark.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
@@ -85,6 +93,7 @@ export { type LearnerStatus } from './learner-status.js';
 export { lessonHistory } from './lesson-history.js';
 export * from './lists.js';
 export { type CompletionMark } from './mark-read.js';
+export { listMarkedLessons } from './marked-lessons.js';
 export * from './made-pictures.js';
 export * from './picture-status.js';
 export * from './modules/index.js';

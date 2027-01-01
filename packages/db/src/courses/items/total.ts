@@ -68,6 +68,19 @@ interface Finished {
  */
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
+/**
+ * What `e` did in each lesson. One that was marked as completed by hand is done, whether or not they
+ * ever opened it, and adds no time.
+ */
+const REACHED: SQL = sql`lateral (
+  select item_id, coalesce(own.completed_at, m.marked_at) as completed_at,
+    coalesce(own.progress, 0) as progress, coalesce(own.time_spent_seconds, 0) as time_spent_seconds,
+    own.last_activity_at
+  from (select * from attempts where enrolment_id = e.id and item_id is not null) own
+  full join (select item_id, marked_at from lesson_marks
+    where enrolment_id = e.id and set_aside_at is null) m
+    using (item_id))`;
+
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
 // once finished stays finished, and the time of an item taken out or hidden was still spent.
 async function addUp(
@@ -90,7 +103,7 @@ async function addUp(
         sum(a.time_spent_seconds) as seconds,
         max(a.last_activity_at) as last_activity_at
       from enrolments e
-      join attempts a on a.enrolment_id = e.id and a.item_id is not null
+      join ${REACHED} a on true
       left join items on items.id = a.item_id
       where e.course_id = ${courseId} and ${people}
       group by e.id

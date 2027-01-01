@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY_CASES, dayCase } from '../../../__tests__/lesson-order-cases.js';
-import type { OrderedLesson, ScormOrder } from '../../scorm/order.js';
+import { applyOrders, type OrderedLesson, type ScormOrder } from '../../scorm/order.js';
 import { waitingIn, opensAfterIn, type LessonInOrder } from '../in-order.js';
 
 /** One letter a lesson: `d` done, `s` started, `.` not touched. Each is called by its number. */
@@ -65,6 +65,7 @@ describe('package conditions in a learner outline', () => {
     optional: false,
     state: 'not_started',
     status: null,
+    marked: false,
     upload: 'here',
     order: { identifier, rule },
   });
@@ -75,6 +76,25 @@ describe('package conditions in a learner outline', () => {
     }));
     return waitingIn(items, false).get('D');
   }
+  it('takes a lesson marked by hand as completed, with and without the order of the course', () => {
+    const rule = { id: 'A', status: 'completed' } as const;
+    const lessons = (marked: boolean): OrderedLesson[] => [
+      {
+        ...member('A', 'A'),
+        status: 'incomplete',
+        state: marked ? 'completed' : 'not_started',
+        marked,
+      },
+      member('D', 'D', rule),
+    ];
+    for (const inOrder of [true, false]) {
+      expect(waitingIn(lessons(false), inOrder).has('D')).toBe(true);
+      expect(waitingIn(lessons(true), inOrder).has('D')).toBe(false);
+    }
+    expect(applyOrders(lessons(false), new Map(), true).has('D')).toBe(true);
+    expect(applyOrders(lessons(true), new Map(), true).has('D')).toBe(false);
+  });
+
   it('offers both options for either, and counts the members of a set', () => {
     expect(answer({ minimum: 1, of: choices.slice(0, 2) })).toMatchObject({
       condition: expect.stringContaining(' or '),

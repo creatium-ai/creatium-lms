@@ -126,6 +126,11 @@ The gradebook has the latest score of each lesson. A course grade is final once 
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
 to "so far". Give such a lesson a weight of 0. Optional and hidden lessons never count.
 
+A lesson that somebody marked as completed by hand, and that has no final score, is left out of that
+person's grade. The gradebook, its file and the learner's own grades say "Marked complete" there. When
+every lesson that counts is so, the grade is "No grade, marked complete". A final score always counts,
+also one that comes after the mark, and when the mark is undone the lesson is waited for again.
+
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
 caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not
@@ -141,6 +146,13 @@ Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Att
 `null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
 409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
 a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
+
+`PUT /courses/<id>/enrolments/<user>/lessons/<lesson>/completion` does the same for one lesson of a
+course made of modules, with `{ "reason": "Attended the class" }`. The lesson then counts like any other:
+it opens the next one, and the last one completes the course. It writes no attempt, no time and no score.
+`DELETE` with `{ "markId": "<id>" }` takes back only that mark. A lesson the person finished themselves
+stays complete, and so does a course that was completed. The mark, with who made it, when and why, is in
+`GET /progress/courses/<id>/learners/<user>/lessons`. The learner sees the lesson as complete, never why.
 
 Once the person is off the course, both answer 404. A mark still stands then, and so does a course it
 gave them. To undo it, enroll them again, undo the completion, and take them off the course again.

@@ -38,7 +38,10 @@ export const ChangeCourseGrades = z.strictObject({
 });
 export type ChangeCourseGrades = z.infer<typeof ChangeCourseGrades>;
 
-/** `soFar` is the grade of the scores that are in. Null until there is one. */
+/**
+ * `soFar` is the grade of the scores that are in. Null until there is one. `marked`: no grade will
+ * come, as every lesson that counts was marked as completed by hand and none has a score.
+ */
 export const CourseGradeResult = z.discriminatedUnion('status', [
   z.object({ status: z.literal('off') }),
   z.object({
@@ -47,6 +50,7 @@ export const CourseGradeResult = z.discriminatedUnion('status', [
     soFar: z.number().nullable(),
   }),
   z.object({ status: z.literal('graded'), score: z.number() }),
+  z.object({ status: z.literal('marked') }),
 ]);
 export type CourseGradeResult = z.infer<typeof CourseGradeResult>;
 
@@ -60,36 +64,52 @@ function hasScore(score: number | null | undefined): score is number {
 const averageOf = (total: number, weight: number): number =>
   Math.round(total * (WHOLE / weight) * 1e8) / 1e10;
 
+interface Tally {
+  total: number;
+  /** The weights of the lessons that have a score. */
+  scored: number;
+  missing: string[];
+}
+
+/** SCORM can report negative results and LTI can award extra credit. Bound each contribution. */
+function tallyOf(
+  counting: readonly LessonWeight[],
+  scores: ReadonlyMap<string, number | null>,
+  marked: ReadonlySet<string>,
+): Tally {
+  const tally: Tally = { total: 0, scored: 0, missing: [] };
+  for (const { itemId, weight } of counting) {
+    const score = scores.get(itemId);
+    if (hasScore(score)) {
+      tally.total += Math.min(1, Math.max(0, score)) * weight;
+      tally.scored += weight;
+    } else if (!marked.has(itemId)) {
+      tally.missing.push(itemId);
+    }
+  }
+  return tally;
+}
+
 /**
- * SCORM can report negative results and LTI can award extra credit. Bound each contribution.
- * A lesson without a score is left out of the average, never counted as 0.
+ * A lesson without a score is left out of the average, never counted as 0. One in `marked`, which
+ * somebody marked as completed by hand, is not waited for either.
  */
 export function courseGrade(
   settings: CourseGradeSettings | null,
   scores: ReadonlyMap<string, number | null>,
+  marked: ReadonlySet<string> = new Set(),
 ): CourseGradeResult {
   if (!settings?.enabled) {
     return { status: 'off' };
   }
-  const missing: string[] = [];
-  let total = 0;
-  let scored = 0;
-  for (const { itemId, weight } of settings.weights) {
-    if (weight === 0) {
-      continue;
-    }
-    const score = scores.get(itemId);
-    if (!hasScore(score)) {
-      missing.push(itemId);
-    } else {
-      total += Math.min(1, Math.max(0, score)) * weight;
-      scored += weight;
-    }
+  const counting = settings.weights.filter(({ weight }) => weight > 0);
+  const { total, scored, missing } = tallyOf(counting, scores, marked);
+  if (missing.length > 0 || counting.length === 0) {
+    return { status: 'pending', missing, soFar: scored === 0 ? null : averageOf(total, scored) };
   }
-  const average = scored === 0 ? null : averageOf(total, scored);
-  return missing.length > 0 || average === null
-    ? { status: 'pending', missing, soFar: average }
-    : { status: 'graded', score: average };
+  return scored === 0
+    ? { status: 'marked' }
+    : { status: 'graded', score: averageOf(total, scored) };
 }
 
 /** The share of the grade each lesson has, from 0 to 1, in the order given. */

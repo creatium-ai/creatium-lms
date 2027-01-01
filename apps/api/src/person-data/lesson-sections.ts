@@ -14,6 +14,10 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
     ],
   },
+  lessons_marked_complete: {
+    title: 'Lessons marked as completed by hand',
+    columns: [COURSE, ['lesson', 'Lesson'], ['marked_at', 'Marked']],
+  },
   practice_scores: {
     title: 'Scores with coaches and roleplays',
     columns: [

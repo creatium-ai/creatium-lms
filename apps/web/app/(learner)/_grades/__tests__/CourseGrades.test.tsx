@@ -15,6 +15,7 @@ const grades: MyCourseGrades = {
     { id: exam, title: 'Exam', weight: 3 },
     { id: extra, title: 'Extra', weight: 0 },
   ],
+  markedComplete: [],
   scores: [{ lessonId: quiz, scaled: 0.8, raw: null, verdict: 'passed', final: true }],
   grade: { status: 'pending', missing: [exam], soFar: 0.8 },
 };
@@ -36,6 +37,20 @@ describe('the grades of a learner', () => {
       'ExamCounts 75%No score yet',
       'ExtraDoes not countNo score yet',
     ]);
+  });
+
+  it('say which lesson was marked complete, and nothing of who did so or why', async () => {
+    const marked = { ...grades, markedComplete: [exam], grade: { status: 'graded', score: 0.8 } };
+    await show({ ok: true, data: marked });
+    const part = screen.getByRole('region', { name: 'Grades' });
+    expect(part.textContent).toContain('Course grade: 80%Quiz');
+    expect(screen.getAllByRole('listitem')[1]?.textContent).toBe('ExamCounts 75%Marked complete');
+  });
+
+  it('say that no grade will come when every lesson was only marked', async () => {
+    const all = { scores: [], markedComplete: [quiz, exam], grade: { status: 'marked' } };
+    await show({ ok: true, data: { ...grades, ...all } });
+    expect(screen.getByText('No grade, marked complete')).toBeTruthy();
   });
 
   it.each([

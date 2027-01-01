@@ -74,7 +74,10 @@ export function gradebookOf(token: string, courseId: string, rows: readonly Enro
     .filter(({ removedAt }) => removedAt === null)
     .map(({ enrolmentId, userId, displayName, email }, index): GradebookRow => {
       const scores = scoresAt(index);
-      return { enrolmentId, userId, displayName, email, scores, grade: gradeOf(grading, scores) };
+      return {
+        ...{ enrolmentId, userId, displayName, email, scores },
+        ...{ markedComplete: [], grade: gradeOf(grading, scores) },
+      };
     });
   return { enabled: grading.enabled, lessons: grading.lessons, people };
 }
@@ -97,6 +100,7 @@ export function myGrades(courseId: string): MyCourseGrades {
     enabled: true,
     lessons,
     scores,
+    markedComplete: [],
     grade: gradeOf({ enabled: true, lessons, hasScores: true }, scores),
   };
 }

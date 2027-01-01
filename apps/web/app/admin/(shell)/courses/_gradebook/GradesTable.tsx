@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { RowList, type TableColumn } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { GRADES_COPY } from '../../../../_grades/words';
+import { GRADES_COPY, type LessonLine } from '../../../../_grades/words';
 import { CalmTable, NarrowOnly, WideOnly } from '../../../_ui/calm-list';
 import { Muted } from '../../../_list/styles';
 import { ScoreText } from '../_scores/ScoreText';
@@ -34,6 +34,14 @@ const Heading = styled('span')({
 const Grade = styled('span')({ fontWeight: 600, fontVariantNumeric: 'tabular-nums' });
 
 const None = (): JSX.Element => <Muted>{GRADES_COPY.none}</Muted>;
+/** A score that is not final stays in view beside the mark. */
+const LessonCell = ({ score, isMarked }: LessonLine): JSX.Element => (
+  <>
+    {score ? <ScoreText score={score} /> : null}
+    {isMarked ? <Muted>{GRADES_COPY.marked}</Muted> : null}
+    {score || isMarked ? null : <None />}
+  </>
+);
 const GradeCell = ({ grade }: PersonGrades): JSX.Element =>
   grade === null ? <None /> : <Grade>{grade}</Grade>;
 
@@ -45,8 +53,8 @@ const columnsFor = (lessons: Lessons, enabled: boolean): TableColumn<PersonGrade
     header: <Heading>{title}</Heading>,
     width: LESSON_WIDTH,
     cell: ({ lines }: PersonGrades) => {
-      const score = lines[index]?.score ?? null;
-      return score ? <ScoreText score={score} /> : <None />;
+      const line = lines[index];
+      return line ? <LessonCell {...line} /> : <None />;
     },
   })),
   ...(enabled
@@ -57,7 +65,8 @@ const columnsFor = (lessons: Lessons, enabled: boolean): TableColumn<PersonGrade
 /** What a phone says of a person in one line. A press has the rest. */
 function captionOf({ lines, grade }: PersonGrades, enabled: boolean): string {
   if (enabled) {
-    return grade === null ? GRADES_COPY.none : `${GRADES_COPY.grade} ${grade}`;
+    const isFigure = grade !== null && grade !== GRADES_COPY.onlyMarked;
+    return isFigure ? `${GRADES_COPY.grade} ${grade}` : (grade ?? GRADES_COPY.none);
   }
   return `${lines.filter(({ score }) => score !== null).length} of ${lines.length} scores`;
 }

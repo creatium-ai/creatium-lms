@@ -11,6 +11,7 @@ import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { seedItem, seedModule } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -116,7 +117,7 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
 }
 
-async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
+async function giveCourses(db: TestDb, { organisationId, person, admin }: Around, groupId: string) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
   const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
@@ -172,6 +173,18 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  const [divided] = await db
+    .insert(schema.courses)
+    .values({ organisationId, title: 'Course of lessons' })
+    .returning();
+  const module = await seedModule(db, { organisationId, courseId: divided.id });
+  await db.insert(schema.lessonMarks).values({
+    organisationId,
+    enrolmentId: enrolment.id,
+    itemId: await seedItem(db, module),
+    reason: 'Not for the learner',
+    markedBy: admin.id,
+  });
   return { courseId, attemptId: attempt.id };
 }
 
@@ -345,7 +358,7 @@ export async function seedPersonData(
   return {
     person,
     others: [admin, mentor],
-    secrets: [...opened, ...secrets, ...signIns, 'req-of-the-admin'],
+    secrets: [...opened, ...secrets, ...signIns, 'req-of-the-admin', 'Not for the learner'],
     scormAttemptId,
   };
 }
