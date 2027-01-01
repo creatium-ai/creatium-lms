@@ -13,6 +13,13 @@ const LOW = 670;
  */
 export const LOWEST = '@media (max-height: 629.95px)';
 
+/**
+ * The last 6px that ten places lack in a window of 590px come from over the account. No arrow hangs
+ * there then: all places are in sight.
+ */
+export const JUST_ENOUGH = '@media (min-height: 590px) and (max-height: 595.95px)';
+export const JUST_ENOUGH_OVER_ACCOUNT = 18;
+
 /** How much of its spacing the rail keeps in a window this high: 8px is all of it, 0 the least. */
 export const railRoom = (height: string): Record<string, string> => ({
   [ROOM]: `clamp(0px, calc((${height} - ${LOW}px) / ${(TALL - LOW) / FULL}), ${FULL}px)`,

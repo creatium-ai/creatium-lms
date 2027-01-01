@@ -1,7 +1,7 @@
 import { styled } from '@mui/material/styles';
 import { WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { focusRing, quick, resetButton } from '../../internal';
-import { LOWEST, railRoom, railSpace } from './railRoom';
+import { JUST_ENOUGH, JUST_ENOUGH_OVER_ACCOUNT, LOWEST, railRoom, railSpace } from './railRoom';
 import { skin } from '../../internal/skin';
 
 export const SHELL_HEIGHT = 'var(--maker-shell-height, 100dvh)';
@@ -85,6 +85,7 @@ export const FootSeparator = styled(Rule)(({ theme }) => ({
   '[data-layout="rail"] > &': {
     marginBottom: railSpace(theme.maker.space.xxs, theme.maker.space.md),
     [LOWEST]: { height: 0, marginBottom: 0 },
+    [JUST_ENOUGH]: { marginTop: JUST_ENOUGH_OVER_ACCOUNT },
   },
 }));
 
