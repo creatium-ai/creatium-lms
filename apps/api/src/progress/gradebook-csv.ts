@@ -1,6 +1,7 @@
 import {
   levelOf,
   scorePercent,
+  spreadsheetText,
   type CategoryGrade,
   type CourseGradeResult,
   type GradebookRow,
@@ -17,6 +18,7 @@ interface GradebookFile extends GradeRules {
 }
 type Cell = string | null;
 
+const NAME = 'Name';
 const MARKED = 'Marked complete';
 const ONLY_MARKED = 'No grade, marked complete';
 
@@ -37,12 +39,21 @@ function gradeWords(grade: CourseGradeResult): Cell {
   return grade.status === 'off' ? null : percent(grade.soFar, false);
 }
 
-/** Two columns can have one name, and one has to be told from another. */
-function columnNames(titles: readonly string[]): string[] {
-  const seen = new Map<string, number>();
-  return titles.map((title) => {
-    const count = (seen.get(title) ?? 0) + 1;
-    seen.set(title, count);
+/**
+ * Reserve literal labels before numbering duplicates, including titles like "Quiz (2)". The `fixed`
+ * names are of other columns, which keep them.
+ */
+function columnNames(titles: readonly string[], fixed: readonly string[]): string[] {
+  const labels = titles.map((title) => ({ title, key: spreadsheetText(title) }));
+  const taken = fixed.map((name) => spreadsheetText(name));
+  const reserved = new Set([...taken, ...labels.map(({ key }) => key)]);
+  const seen = new Map<string, number>(taken.map((name) => [name, 1]));
+  return labels.map(({ title, key }) => {
+    let count = (seen.get(key) ?? 0) + 1;
+    while (count > 1 && reserved.has(`${key} (${count})`)) {
+      count++;
+    }
+    seen.set(key, count);
     return count === 1 ? title : `${title} (${count})`;
   });
 }
@@ -52,11 +63,13 @@ function gradeColumns({ enabled, categories = [], levels = [] }: GradebookFile) 
   if (!enabled) {
     return { names: [], cellsOf: () => [] };
   }
-  const names = [
-    ...categories.map(({ name }) => name),
-    'Course grade',
-    ...(levels.length > 0 ? ['Level'] : []),
-  ];
+  const own = ['Course grade', ...(levels.length > 0 ? ['Level'] : [])];
+  // Somebody named the categories too, so one can be called like another column.
+  const named = columnNames(
+    categories.map(({ name }) => name),
+    [NAME, ...own],
+  );
+  const names = [...named, ...own];
   const cellsOf = (grade: CourseGradeResult): Cell[] => {
     const totals = grade.status === 'off' ? [] : (grade.categories ?? []);
     const level = grade.status === 'graded' ? levelOf(levels, grade.score) : undefined;
@@ -83,7 +96,11 @@ function lessonWords({ scores, markedComplete }: GradebookRow, lessonId: string)
 export function gradebookCsv(file: GradebookFile): string {
   const { lessons, people } = file;
   const { names, cellsOf } = gradeColumns(file);
-  const header = columnNames(['Name', ...lessons.map(({ title }) => title), ...names]);
+  const titles = columnNames(
+    lessons.map(({ title }) => title),
+    [NAME, ...names],
+  );
+  const header = [NAME, ...titles, ...names];
   const rows = people.map((person) => {
     const { displayName, email, grade } = person;
     const cells = lessons.map(({ id }) => lessonWords(person, id));

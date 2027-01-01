@@ -38,32 +38,43 @@ const questionOf = (q: string, after: string | null) => ({
 const searchPeople = (q: string, after: string | null): Promise<SearchResult> =>
   searchPeopleAction(questionOf(q, after)).catch(() => ({ kind: 'unreachable' }));
 
+/** Keep earlier pages only for the same search and while access still holds. */
+const canKeepPages = (after: string | null, result: Exclude<SearchResult, Found>): boolean =>
+  after !== null && !result.restart && result.kind !== 'signed_out' && result.kind !== 'forbidden';
+
+/** Delay the read, not the removal of people from the previous search. */
+function useFirstPage(query: string, ask: (q: string, after: string | null) => void) {
+  useEffect(() => {
+    if (!query) {
+      ask('', null);
+      return;
+    }
+    const timer = setTimeout(() => ask(query, null), 350);
+    return () => clearTimeout(timer);
+  }, [query, ask]);
+}
+
 /** The people found, a page at a time. Only the answer to the latest question is shown. */
 export function useCandidates(): Candidates {
+  const [query, setQuery] = useState('');
   const [found, setFound] = useState<Found>(NOBODY);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const asked = useRef({ turn: 0, q: '' });
+  const asked = useRef(0);
 
   const ask = useCallback(async (q: string, after: string | null) => {
-    const turn = asked.current.turn + 1;
-    asked.current = { turn, q };
+    asked.current += 1;
+    const turn = asked.current;
     setLoading(true);
     setFailure(null);
     const result = await searchPeople(q, after);
-    if (asked.current.turn !== turn) {
+    if (asked.current !== turn) {
       return;
     }
     setLoading(false);
     if (result.kind !== 'people') {
       setFailure(result);
-      // Keep earlier pages only for the same search and while access still holds.
-      if (
-        after === null ||
-        result.restart ||
-        result.kind === 'signed_out' ||
-        result.kind === 'forbidden'
-      ) {
+      if (!canKeepPages(after, result)) {
         setFound(NOBODY);
       }
       return;
@@ -71,15 +82,17 @@ export function useCandidates(): Candidates {
     setFound((before) => withPage(after === null ? NOBODY : before, result));
   }, []);
 
-  useEffect(() => {
-    void ask('', null);
-  }, [ask]);
-
-  return {
-    ...found,
-    loading,
-    failure,
-    search: (q) => void ask(q.trim(), null),
-    loadPage: () => void ask(asked.current.q, found.next),
+  useFirstPage(query, ask);
+  const search = (value: string) => {
+    const next = value.trim();
+    if (query !== next) {
+      asked.current += 1;
+      setQuery(next);
+      setFound(NOBODY);
+      setLoading(true);
+      setFailure(null);
+    }
   };
+  const loadPage = () => void ask(query, found.next);
+  return { ...found, loading, failure, search, loadPage };
 }

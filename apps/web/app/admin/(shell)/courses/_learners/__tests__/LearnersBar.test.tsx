@@ -1,5 +1,5 @@
 import type { LearnerStatus } from '@open-lms/contracts';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
@@ -134,6 +134,40 @@ describe('the filter of the learners', () => {
 });
 
 describe('Export CSV', () => {
+  it.each(['success', 'failure'])(
+    'waits for the new filter before exporting on %s',
+    async (result) => {
+      let finish = (): void => undefined;
+      const loading = new Promise<void>((resolve) => (finish = resolve));
+      router.push.mockReturnValueOnce(loading);
+      send.mockImplementation(async () => new Response('a'));
+      const { rerender } = show();
+      await userEvent.click(filter()!);
+      await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue' }));
+      push('/admin/analytics/c1?course=Fire+safety&status=late');
+      await userEvent.click(exporting()!);
+      expect(send).not.toHaveBeenCalled();
+      expect(exporting()?.disabled).toBe(true);
+      const columns = screen.getByRole<HTMLButtonElement>('button', { name: 'CSV columns' });
+      expect(columns.disabled).toBe(false);
+
+      await act(async () => {
+        rerender(section(result === 'success' ? { status: 'late' } : { problem: true }));
+        finish();
+        await loading;
+      });
+      if (result === 'failure') {
+        expect(exporting()).toBeNull();
+        expect(saved).toEqual([]);
+        return;
+      }
+      await userEvent.click(exporting()!);
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(send.mock.calls).toEqual([['/admin/analytics/c1/export?status=late']]);
+      expect(saved[0]).toMatch(/^Overdue, Fire safety-/);
+    },
+  );
+
   it.each([
     ['late', 'Overdue, Fire safety'],
     ['finished', 'Done, Fire safety'],

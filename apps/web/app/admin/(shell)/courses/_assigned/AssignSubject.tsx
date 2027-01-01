@@ -22,6 +22,7 @@ export function Subject(props: { subject: AssignSubject; assign: Assign }): JSX.
   const { group } = subject;
   return (
     <CoursePicker
+      distinguishTitles
       picked={choice === null ? null : { id: choice.courseId, title: choice.picked }}
       disabled={saving}
       onPick={({ id, title }) =>
