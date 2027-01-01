@@ -55,7 +55,7 @@ test('pictures of an author who says what comes first', async ({ page, signInAs 
   await waitFor(DIVIDED.welcome);
   await takePicture(page, 'conditions-3-module', button('Add another'));
   await save();
-  const first = modules.item(DIVIDED.tour).getByText(/^Opens after/);
+  const first = modules.item(DIVIDED.tour).getByText(/Opens after/);
   await expect(first).toBeVisible();
   await takePicture(page, 'conditions-4-list', first);
 });
