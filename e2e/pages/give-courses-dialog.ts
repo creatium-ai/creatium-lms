@@ -20,6 +20,16 @@ export class GiveCoursesDialog {
     }
   }
 
+  async dueOn(day: string): Promise<void> {
+    await this.self.getByRole('checkbox', { name: 'Set a due date' }).check();
+    await this.self.getByLabel('Due date', { exact: true }).fill(day);
+  }
+
+  /** Who has the one course already gets the new date too. */
+  get move(): Locator {
+    return this.self.getByRole('checkbox', { name: /^Give the new date to / });
+  }
+
   async count(): Promise<void> {
     await this.button('Continue').click();
   }

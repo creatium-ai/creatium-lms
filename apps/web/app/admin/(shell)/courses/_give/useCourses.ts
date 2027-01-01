@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { notYetIn } from '../../../../_ui/not-yet-in';
+import { findCoursesAction } from '../_actions/actions';
 import type { CoursePick } from '../_actions/find-courses';
-import { findPublishedAction } from './actions';
 
 interface Pages {
   courses: CoursePick[];
@@ -10,7 +10,7 @@ interface Pages {
 const EMPTY: Pages = { courses: [], next: null };
 const idOf = ({ id }: CoursePick): string => id;
 
-/** The published courses found, a page at a time. Only the answer to the latest search is shown. */
+/** The courses found, a page at a time. Only the answer to the latest search is shown. */
 export function useCourses() {
   const [pages, setPages] = useState(EMPTY);
   const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
@@ -20,7 +20,7 @@ export function useCourses() {
     const turn = asked.current.turn + 1;
     asked.current = { turn, text };
     setState('loading');
-    const found = await findPublishedAction(text, after).catch(() => null);
+    const found = await findCoursesAction(text, after).catch(() => null);
     if (asked.current.turn !== turn) {
       return;
     }

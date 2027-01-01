@@ -21,11 +21,15 @@ export interface Weighed {
 interface Usable {
   people: string[];
   courses: string[];
+  isDraft: boolean;
 }
 
 const keyOf = ({ userId, courseId }: PersonAndCourse): string => `${userId} ${courseId}`;
 
-/** Those who can have a course, and the courses that people can have. */
+/**
+ * Those who can have a course, and the courses that people can have. A draft by itself is one of
+ * them, as it is when one person is enrolled: they see it once it is published.
+ */
 async function usableOf(
   db: Database,
   organisationId: string,
@@ -33,10 +37,12 @@ async function usableOf(
 ): Promise<Usable> {
   const people = await peopleById(db, organisationId, userIds);
   const courses = await listCourseNames(db, organisationId);
-  const published = new Set(courses.filter((one) => one.published).map(({ id }) => id));
+  const published = new Map(courses.map((one) => [one.id, one.published]));
+  const isAlone = courseIds.length === 1;
   return {
     people: userIds.filter((id) => (people.get(id)?.status ?? 'deactivated') !== 'deactivated'),
-    courses: courseIds.filter((id) => published.has(id)),
+    courses: courseIds.filter((id) => (isAlone ? published.has(id) : published.get(id) === true)),
+    isDraft: isAlone && published.get(courseIds[0]) === false,
   };
 }
 
@@ -80,13 +86,15 @@ export async function weighChoice(
   body: GiveCoursesCheckBody,
 ): Promise<Weighed> {
   const dueAt = await dueAtOf(db, body);
-  const { people, courses } = await usableOf(db, organisationId, body);
+  const { people, courses, isDraft } = await usableOf(db, organisationId, body);
   const pairs = people.flatMap((userId) => courses.map((courseId) => ({ userId, courseId })));
   const rows = await heldAmong(db, organisationId, pairs);
   const held: Held = new Map(rows.map((row) => [keyOf(row), row]));
+  const isNew = (pair: PersonAndCourse): boolean => held.get(keyOf(pair))?.removed ?? true;
   const given = pairs
-    .filter((pair) => held.get(keyOf(pair))?.removed ?? true)
+    .filter(isNew)
     .map((pair) => ({ ...pair, dueAt, endsAt: null, endIsNew: false }));
+  const haveIt = pairs.filter((pair) => !isNew(pair)).map(({ userId }) => userId);
   const peopleLeftOut = without(body.userIds, people);
   const coursesLeftOut = without(body.courseIds, courses);
   const courseEmails = await courseEmailsOn(db, organisationId);
@@ -94,6 +102,8 @@ export async function weighChoice(
     ...{ people: people.length, courses: courses.length, new: given.length },
     returns: rows.filter(({ removed }) => removed).length,
     existing: pairs.length - given.length,
+    haveIt: body.courseIds.length === 1 ? haveIt : [],
+    isDraft,
     ...{ peopleLeftOut, coursesLeftOut, courseEmails },
     ...(given.length > 0 && {
       seen: seenKey(given, held, [peopleLeftOut, coursesLeftOut, courseEmails]),

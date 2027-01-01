@@ -1,5 +1,6 @@
 import type { GiveCoursesCheckBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import type { CoursePick } from '../_actions/find-courses';
 import { useDue } from '../_due/useDue';
 import { counted, saved, START, type At } from './steps';
 
@@ -8,7 +9,8 @@ type Names = ReadonlyMap<string, string>;
 /** Choosing the courses, counting what they come to, and saving exactly what was counted. */
 export function useGive(people: Names) {
   const [at, setAt] = useState(START);
-  const [courses, setCourses] = useState<Names>(new Map());
+  const [courses, setCourses] = useState<ReadonlyMap<string, CoursePick>>(new Map());
+  const [moves, setMoves] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const due = useDue();
@@ -35,9 +37,17 @@ export function useGive(people: Names) {
   return {
     ...at,
     ...{ courses, setCourses, busy, due },
-    count: () => void go((now, choice) => counted(now, choice)),
+    /** Whether who has the one course already gets the new date too. */
+    ...{ moves, setMoves },
+    count: () => {
+      setMoves(false);
+      void go((now, choice) => counted(now, choice));
+    },
     save: () => void go(saved),
-    back: () => setAt(START),
+    back: () => {
+      setMoves(false);
+      setAt(START);
+    },
   };
 }
 export type Give = ReturnType<typeof useGive>;

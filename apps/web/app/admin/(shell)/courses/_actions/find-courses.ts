@@ -14,11 +14,7 @@ const CourseSearch = CourseListQuery.shape.search.unwrap();
 const CourseCursor = CourseListQuery.shape.cursor.unwrap();
 
 /** A page of courses whose title holds the text, or the first ones before anything is typed. */
-export async function findCourses(
-  text: unknown,
-  after: unknown,
-  only: { published?: true } = {},
-): Promise<Found<CoursePick>> {
+export async function findCourses(text: unknown, after: unknown): Promise<Found<CoursePick>> {
   const search = searchFor(CourseSearch, text);
   if (search === null) {
     return NOTHING;
@@ -30,7 +26,6 @@ export async function findCourses(
   const query = new URLSearchParams({
     ...(search.q === undefined ? {} : { search: search.q }),
     ...start,
-    ...(only.published && { published: 'true' }),
     limit: String(PICK_LIMIT),
   });
   const answer = await fetchCourses(query.toString());

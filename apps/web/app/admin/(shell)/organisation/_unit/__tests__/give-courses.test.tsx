@@ -13,9 +13,9 @@ vi.mock('../../_actions/actions', () => ({
   changeUnitAction: vi.fn(),
   changeMemberAction: vi.fn(),
 }));
-vi.mock('../../../courses/_give/actions', () => ({
-  findEveryoneAction: vi.fn(),
-  findPublishedAction: vi.fn().mockResolvedValue({ kind: 'found', items: [], next: null }),
+vi.mock('../../../courses/_give/actions', () => ({ findEveryoneAction: vi.fn() }));
+vi.mock('../../../courses/_actions/actions', () => ({
+  findCoursesAction: vi.fn().mockResolvedValue({ kind: 'found', items: [], next: null }),
 }));
 
 const SOUTH = aUnit({ name: 'South', memberCount: 1, childCount: 1 });

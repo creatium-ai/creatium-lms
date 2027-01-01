@@ -1,32 +1,40 @@
 'use client';
 
-import { GIVE_COURSES_LIMITS, MAX_SEARCH_LENGTH } from '@open-lms/contracts';
+import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, SearchField } from '@open-lms/maker-ui';
 import { useRef, type JSX } from 'react';
 import { DueField } from '../_due/DueField';
 import * as S from '../_enrol/styles';
-import { chosenCourses, GIVE_COPY as C } from './copy';
+import { chosenCourses, courseLabel, GIVE_COPY as C, mostCourses, ruleText } from './copy';
 import { useCourses } from './useCourses';
 import type { Give } from './useGive';
 
-type Choosing = Pick<Give, 'courses' | 'setCourses' | 'due' | 'busy'>;
+interface Choosing extends Pick<Give, 'courses' | 'setCourses' | 'due' | 'busy'> {
+  /** How many people are to get them. */
+  who: number;
+}
 type Found = ReturnType<typeof useCourses>;
 type ListProps = Choosing & { found: Found };
 
-function Ticks({ found, courses, setCourses, busy }: ListProps): JSX.Element[] {
-  const isFull = courses.size >= GIVE_COURSES_LIMITS.courses;
+function Ticks({ found, courses, setCourses, busy, who }: ListProps): JSX.Element[] {
+  const hasDraft = [...courses.values()].some(({ published }) => !published);
+  const isFull = hasDraft || courses.size >= mostCourses(who);
   const others = (id: string) => [...courses].filter(([other]) => other !== id);
-  return found.courses.map(({ id, title }) => (
-    <li key={id}>
-      <Checkbox
-        row
-        label={title}
-        checked={courses.has(id)}
-        disabled={busy || (isFull && !courses.has(id))}
-        onChange={(on) => setCourses(new Map(on ? [...others(id), [id, title]] : others(id)))}
-      />
-    </li>
-  ));
+  return found.courses.map((course) => {
+    const { id, published } = course;
+    const fits = !isFull && (published || courses.size === 0);
+    return (
+      <li key={id}>
+        <Checkbox
+          row
+          label={courseLabel(course)}
+          checked={courses.has(id)}
+          disabled={busy || (!fits && !courses.has(id))}
+          onChange={(on) => setCourses(new Map(on ? [...others(id), [id, course]] : others(id)))}
+        />
+      </li>
+    );
+  });
 }
 
 function List(props: ListProps): JSX.Element {
@@ -58,12 +66,12 @@ function List(props: ListProps): JSX.Element {
 }
 
 /** How many are chosen, and why the courses are missing when they are. */
-function Status({ found, courses, setCourses }: ListProps): JSX.Element {
+function Status({ found, courses, setCourses, who }: ListProps): JSX.Element {
   return (
     <>
       <S.Bar>
         <S.Text role="status">
-          {found.state === 'loading' ? C.loading : chosenCourses(courses.size)}
+          {found.state === 'loading' ? C.loading : chosenCourses(courses.size, mostCourses(who))}
         </S.Text>
         <S.Choices>
           <Button
@@ -93,11 +101,12 @@ function Status({ found, courses, setCourses }: ListProps): JSX.Element {
   );
 }
 
-/** One due date for all, and the published courses to tick, across as many searches as it takes. */
+/** One due date for all, and the courses to tick, across as many searches as it takes. */
 export function ChooseCourses(props: Choosing): JSX.Element {
   const found = useCourses();
   return (
     <S.Stack>
+      <S.Text>{ruleText(props.who)}</S.Text>
       <DueField due={props.due} disabled={props.busy} />
       <SearchField
         aria-label={C.search}

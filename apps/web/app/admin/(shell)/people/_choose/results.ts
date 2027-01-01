@@ -1,6 +1,7 @@
 import type { AddResult } from '../groups/_actions/members';
 import { GROUP_REASONS } from '../groups/_copy/groups';
-import { ADD_PROBLEM, CHOOSE_COPY } from './copy';
+import { ADD_PROBLEM, CHOOSE_COPY, outcomeText } from './copy';
+import { canRetry, isUnconfirmed, type Enrolled } from '../../courses/_enrol/rounds';
 
 /** What became of one person. `again`: sending them once more can end differently. */
 export interface Answer {
@@ -23,6 +24,23 @@ const after = (word: string, place: string): string => (place ? ` ${word} ${plac
 const alreadyIn = (count: number, place: string): string => {
   const were = count === 1 ? 'was' : 'were';
   return `${were} already in${place ? ` ${place}` : ''}`;
+};
+const notEnrolled = (place: string): string => `could not be enrolled${after('in', place)}`;
+
+export const ENROLLED: Words = {
+  done: (place) => `enrolled${after('in', place)}`,
+  already: alreadyIn,
+  failed: notEnrolled,
+  unconfirmedNouns: ['enrollment', 'enrollments'],
+  reviewLabel: CHOOSE_COPY.results,
+};
+/** With a due date, those who were in already get it too unless they had it. */
+export const ENROLLED_WITH_DUE: Words = {
+  done: (place) => `enrolled or given this date${after('in', place)}`,
+  already: (_count, place) => (place ? `already had this date in ${place}` : 'already had it'),
+  failed: notEnrolled,
+  unconfirmedNouns: ENROLLED.unconfirmedNouns,
+  reviewLabel: ENROLLED.reviewLabel,
 };
 export const ADDED: Words = {
   done: (place) => `added${after('to', place)}`,
@@ -53,6 +71,20 @@ export function summaryOf(answers: readonly Answer[], words: Words, place: strin
   }
   return `${said.map((part, at) => part(at === 0 ? place : '')).join(', ')}.`;
 }
+
+function enrolledAnswer({ userId, outcome, already }: Enrolled): Answer {
+  if (outcome === 'enrolled') {
+    return { id: userId, kind: already ? 'already' : 'done' };
+  }
+  if (isUnconfirmed(outcome)) {
+    return { id: userId, kind: 'unconfirmed', why: outcomeText(outcome) };
+  }
+  const again = canRetry({ userId, outcome });
+  return { id: userId, kind: 'failed', why: outcomeText(outcome), again };
+}
+
+export const enrolledAnswers = (results: readonly Enrolled[]): Answer[] =>
+  results.map(enrolledAnswer);
 
 /** One call to a group answers for everyone it was sent; a refused call for all of them alike. */
 export function groupAnswers(ids: readonly string[], result: AddResult): Answer[] {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { GIVE_COURSES_CHANGED_SINCE } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { giveCounts } from '../../../../../../test/give-courses';
 import { checkGiveCourses, giveCourses } from '../../../../../_api/give-courses';
 import { countChoice, saveChoice } from '../send';
 
@@ -30,6 +31,40 @@ describe('counting', () => {
     expect(await saveChoice(CHOICE)).toMatchObject({ kind: 'failed' });
     expect(checkGiveCourses).not.toHaveBeenCalled();
     expect(giveCourses).not.toHaveBeenCalled();
+  });
+});
+
+describe('counting one course for more people than one save takes', () => {
+  const many = Array.from({ length: 1001 }, () => crypto.randomUUID());
+  const choice = { userIds: many, courseIds: [ID] };
+  const part = (haveIt: string[]) =>
+    ({ ok: true, data: giveCounts({ people: 10, new: 4, existing: 1, haveIt }) }) as never;
+
+  it('asks part by part and adds them up, with nothing to save in one go', async () => {
+    vi.mocked(checkGiveCourses)
+      .mockResolvedValueOnce(part(['a']))
+      .mockResolvedValueOnce(part(['b']))
+      .mockResolvedValueOnce(part([]));
+    const answer = await countChoice(choice);
+    expect(answer).toMatchObject({
+      counts: { people: 30, courses: 2, new: 12, existing: 3, haveIt: ['a', 'b'] },
+    });
+    expect(answer).toHaveProperty('counts.seen', undefined);
+    const asked = vi.mocked(checkGiveCourses).mock.calls.map(([body]) => body.userIds);
+    expect(asked.map(({ length }) => length)).toEqual([500, 500, 1]);
+    expect(asked.flat()).toEqual(many);
+  });
+
+  it('stops at the first part that fails', async () => {
+    vi.mocked(checkGiveCourses).mockResolvedValue(no({ kind: 'forbidden' }));
+    expect(await countChoice(choice)).toEqual({ kind: 'forbidden' });
+    expect(checkGiveCourses).toHaveBeenCalledOnce();
+  });
+
+  it('is not for several courses', async () => {
+    const two = { ...choice, courseIds: [ID, many[0]] };
+    expect(await countChoice(two)).toMatchObject({ kind: 'failed' });
+    expect(checkGiveCourses).not.toHaveBeenCalled();
   });
 });
 

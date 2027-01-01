@@ -1,4 +1,5 @@
-import { ENROL_COPY } from '../../courses/_enrol/enrol-copy';
+import { ENROL_COPY, outcomeText as enrolOutcomeText } from '../../courses/_enrol/enrol-copy';
+import type { EnrolOutcome } from '../../courses/_enrol/rounds';
 
 export const CHOOSE_COPY = {
   region: 'Chosen people',
@@ -9,6 +10,7 @@ export const CHOOSE_COPY = {
   done: 'Done',
   retry: ENROL_COPY.retry,
   failures: 'Not done',
+  results: ENROL_COPY.reviewTitle,
   membershipResults: 'Membership results',
   groupSend: 'Add to group',
   groupField: 'Group',
@@ -18,6 +20,8 @@ export const CHOOSE_COPY = {
   groupsFailed: 'Groups could not be loaded.',
   groupNotSent: 'the change was not sent.',
 } as const;
+
+export const outcomeText = (outcome: EnrolOutcome): string => enrolOutcomeText(outcome);
 
 const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 

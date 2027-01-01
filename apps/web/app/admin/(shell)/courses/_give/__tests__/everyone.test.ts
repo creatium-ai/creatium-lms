@@ -44,17 +44,17 @@ describe('everyone of a list', () => {
     }
   });
 
-  it('takes 500 and stops as soon as there are more', async () => {
+  it('takes 2000 and stops when there are more', async () => {
     let at = 0;
     vi.mocked(fetchPeople).mockImplementation(async () => {
       at += 1;
-      return page(hundred(at), at === 5 ? null : 'more');
+      return page(hundred(at), at === 20 ? null : 'more');
     });
-    expect(await findEveryone(LIST)).toMatchObject({ kind: 'people', people: { length: 500 } });
-    at = 10;
+    expect(await findEveryone(LIST)).toMatchObject({ kind: 'people', people: { length: 2000 } });
+    at = 100;
     vi.mocked(fetchPeople).mockClear();
     expect(await findEveryone(LIST)).toEqual({ kind: 'too_many' });
-    expect(fetchPeople).toHaveBeenCalledTimes(6);
+    expect(fetchPeople).toHaveBeenCalledTimes(20);
   });
 
   it('does not read past deactivated people for ever', async () => {

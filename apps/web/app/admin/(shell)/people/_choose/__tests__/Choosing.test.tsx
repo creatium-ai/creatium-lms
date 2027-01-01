@@ -1,6 +1,7 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { giveCounted } from '../../../../../../test/give-courses';
 import { NO_FACTS } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ListState } from '../../_list/list-state';
@@ -13,6 +14,7 @@ vi.mock('next/navigation', () => ({
   unstable_isUnrecognizedActionError: () => false,
 }));
 const actions = vi.hoisted(() => ({
+  enrol: vi.fn(),
   count: vi.fn(),
   save: vi.fn(),
   courses: vi.fn(),
@@ -23,8 +25,11 @@ const actions = vi.hoisted(() => ({
 vi.mock('../../../courses/_give/actions', () => ({
   countChoiceAction: actions.count,
   saveChoiceAction: actions.save,
-  findPublishedAction: actions.courses,
   findEveryoneAction: actions.everyone,
+}));
+vi.mock('../../../courses/_actions/actions', () => ({
+  enrolRoundAction: actions.enrol,
+  findCoursesAction: actions.courses,
 }));
 vi.mock('../../groups/_actions/actions', () => ({
   addMembersAction: actions.add,
@@ -67,6 +72,23 @@ async function giveFire(names: string[]): Promise<void> {
   await dialog.findByText('1 course was given.');
 }
 
+/** One course with a date, also for who has it: each person gets an answer. */
+async function enrolThe(names: string[]): Promise<void> {
+  const counts = { courses: 1, new: names.length - 1, haveIt: ['maya'] };
+  actions.count.mockResolvedValue(giveCounted(counts));
+  for (const name of names) {
+    await userEvent.click(tick(name));
+  }
+  await userEvent.click(button('Give courses'));
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Fire safety' }));
+  await userEvent.click(screen.getByLabelText('Set a due date'));
+  fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2099-08-01' } });
+  await userEvent.click(button('Continue'));
+  await userEvent.click(await screen.findByRole('checkbox', { name: /^Give the new date/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.click(dialog.getByRole('button', { name: 'Give courses' }));
+}
+
 async function chooseSales(): Promise<void> {
   actions.groups.mockResolvedValue({
     kind: 'found',
@@ -86,13 +108,10 @@ beforeEach(() => {
     items: [{ id: 'fire', title: 'Fire safety', published: true }],
     next: null,
   });
-  actions.count.mockResolvedValue({
-    kind: 'counted',
-    counts: {
-      ...{ people: 1, courses: 1, new: 1, returns: 0, existing: 0 },
-      ...{ peopleLeftOut: [], coursesLeftOut: [], courseEmails: false, seen: 'a'.repeat(64) },
-    },
-  });
+  actions.count.mockResolvedValue(giveCounted({ people: 1, courses: 1, new: 1, existing: 0 }));
+  actions.enrol.mockImplementation(async (_course: string, ids: string[]) =>
+    ids.map((userId) => ({ userId, outcome: userId === 'ari' ? 'unreachable' : 'enrolled' })),
+  );
   actions.save.mockResolvedValue({ kind: 'saved', saved: { given: 1, existing: 0 } });
 });
 afterEach(() => {
@@ -101,6 +120,62 @@ afterEach(() => {
 });
 
 describe('choosing several people', () => {
+  it('retries only the known retryable enrollment and keeps the uncertain result', async () => {
+    actions.enrol
+      .mockResolvedValueOnce([
+        { userId: MAYA.id, outcome: 'due_unconfirmed' },
+        { userId: ARI.id, outcome: 'unreachable' },
+      ])
+      .mockResolvedValueOnce([{ userId: ARI.id, outcome: 'enrolled' }]);
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(await dialog.findByRole('button', { name: 'Try again' }));
+    await dialog.findByText(
+      '1 enrolled or given this date in Fire safety, 1 enrollment not confirmed.',
+    );
+    expect(dialog.getByRole('list', { name: 'Enrollment results' })).toBeTruthy();
+    expect(dialog.getByText(/Maya Ruiz: the enrollment and due date may have been/)).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(actions.enrol.mock.calls.map(([, ids]) => ids)).toEqual([[MAYA.id, ARI.id], [ARI.id]]);
+  });
+
+  it('reports lost enrollment replies as unconfirmed, and keeps the choice', async () => {
+    actions.enrol.mockRejectedValueOnce(new Error('lost reply'));
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findByText('2 enrollments in Fire safety not confirmed.');
+    expect(dialog.getAllByText(/the enrollment and due date may have been saved/)).toHaveLength(2);
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(actions.enrol).toHaveBeenCalledTimes(1);
+    await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    expect(tick('Maya Ruiz')).toHaveProperty('checked', true);
+    expect(tick('Ari Chen')).toHaveProperty('checked', true);
+  });
+
+  it('says what became of each, and tries only the failed again', async () => {
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findByText(
+      '1 enrolled or given this date in Fire safety, 1 could not be enrolled.',
+    );
+    expect(dialog.getByRole('list').textContent).toContain('Ari Chen');
+    actions.enrol.mockResolvedValue([{ userId: 'ari', outcome: 'enrolled' }]);
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    await dialog.findByText('2 enrolled or given this date in Fire safety.');
+    expect(actions.enrol.mock.calls[1]?.[1]).toEqual(['ari']);
+  });
+
+  it('keeps the choice when somebody was left out', async () => {
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    await within(screen.getByRole('dialog')).findByRole('list');
+    await userEvent.keyboard('{Escape}');
+    expect(bar().textContent).toContain('2 chosen');
+  });
+
   it('has no bar until somebody is chosen, and clears', async () => {
     renderInTheme(listOf([MAYA, ARI]));
     expect(screen.queryByRole('region', { name: 'Chosen people' })).toBeNull();
@@ -169,7 +244,7 @@ describe('choosing several people', () => {
     renderInTheme(listOf([MAYA], FIRST, MAY, 'next'));
     await userEvent.click(tick('Maya Ruiz'));
     await userEvent.click(button('Choose all'));
-    expect((await screen.findByRole('alert')).textContent).toContain('up to 500 people');
+    expect((await screen.findByRole('alert')).textContent).toContain('too many people here');
     await userEvent.click(within(screen.getByRole('dialog')).getByText('Close'));
     expect(bar().textContent).toContain('1 chosen');
   });

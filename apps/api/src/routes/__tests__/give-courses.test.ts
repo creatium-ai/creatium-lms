@@ -79,6 +79,15 @@ describe('several courses for several people', () => {
     expect(await held()).toHaveLength(1);
   });
 
+  it('names who has it already for one course, and for no more', async () => {
+    await hold(ana, fire);
+    await hold(ben, fire, { removedAt: new Date() });
+    expect(await check({ ...all(), courseIds: [fire] })).toMatchObject({
+      ...{ haveIt: [ana], isDraft: false },
+    });
+    expect((await check()).haveIt).toEqual([]);
+  });
+
   it('gives each person each course, by hand and with the one due date', async () => {
     expect(await give({ ...all(), due: { kind: 'fixed', at: DUE } })).toEqual({
       ...{ given: 4, existing: 0 },
@@ -156,6 +165,14 @@ describe('who and what cannot be used', () => {
     });
     expect(await give(choice)).toEqual({ given: 1, existing: 0 });
     expect(await w.db.$count(enrolments, eq(enrolments.userId, other.id))).toBe(0);
+  });
+
+  it('gives a draft by itself, as one person can be given one', async () => {
+    const draft = await seedCourse(w.db, org, { title: 'Draft', published: false });
+    const choice = { userIds: [ana, ben], courseIds: [draft] };
+    expect(await check(choice)).toMatchObject({ isDraft: true, new: 2, coursesLeftOut: [] });
+    expect(await give(choice)).toEqual({ given: 2, existing: 0 });
+    expect(await heldBy(ana, draft)).toMatchObject({ byHand: true, removedAt: null });
   });
 
   it('leaves out a deleted course', async () => {

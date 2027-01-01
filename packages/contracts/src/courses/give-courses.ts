@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { OwnDueDate } from '../due-date.js';
 
-/** The most people and courses of one save. */
+/** The most people and courses of one save. A draft can only be given by itself. */
 export const GIVE_COURSES_LIMITS = { people: 500, courses: 20 } as const;
 
 /** The path of a refusal: what saving would do is not what the check said. Nothing was saved. */
@@ -41,6 +41,9 @@ export const GiveCoursesCheckResponse = z.object({
   returns: Count,
   /** Pairs that are there already, by hand or by a rule. They stay as they are. */
   existing: Count,
+  /** For one course only: who has it already, and whether it is not published yet. */
+  haveIt: z.array(z.guid()),
+  isDraft: z.boolean(),
   /** People who are deactivated or gone, and courses that are not published or gone. */
   peopleLeftOut: z.array(z.guid()),
   coursesLeftOut: z.array(z.guid()),

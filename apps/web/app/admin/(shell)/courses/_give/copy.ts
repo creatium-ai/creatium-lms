@@ -12,7 +12,7 @@ export const GIVE_COPY = {
   giveSeveral: 'Give several courses',
   search: 'Search courses by name',
   list: 'Courses to choose from',
-  none: 'No published course matches. Try another name.',
+  none: 'No course matches. Try another name.',
   loading: 'Finding courses',
   more: 'Show more courses',
   failed: 'Courses could not be loaded. Your choices are kept.',
@@ -26,7 +26,8 @@ export const GIVE_COPY = {
   done: 'Done',
   keeps: 'Who has a course already keeps it as it is, with its due date and progress.',
   nobody: 'Nobody here can be given a course.',
-  tooMany: `You can give courses to up to ${MOST} people at once. Choose fewer people, or narrow the list first.`,
+  tooMany: 'There are too many people here to choose at once. Narrow the list first.',
+  running: 'Enrolling',
   changed: 'People or courses changed meanwhile, so nothing was saved. This is the new count.',
   notCounted: 'The LMS could not be reached, so nothing was counted or saved. Try again.',
   unsure:
@@ -36,8 +37,21 @@ export const GIVE_COPY = {
 
 const coursesText = (count: number): string => (count === 1 ? '1 course' : `${count} courses`);
 export const giveTitle = (count: number): string => `Give courses to ${people(count)}`;
-export const chosenCourses = (count: number): string =>
-  count === 0 ? 'No course chosen yet' : `${count} of ${MOST_COURSES} chosen`;
+
+/** How many courses these people can be given at once. */
+export const mostCourses = (who: number): number => (who > MOST ? 1 : MOST_COURSES);
+export const ruleText = (who: number): string =>
+  who > MOST
+    ? `You chose more than ${MOST} people, so they can get one course at a time. For several courses, choose up to ${MOST} people.`
+    : `Up to ${MOST_COURSES} published courses at once. For more than ${MOST} people, one course at a time.`;
+export const chosenCourses = (count: number, most: number): string =>
+  count === 0 ? 'No course chosen yet' : `${count} of ${most} chosen`;
+/** A draft goes with no other course. */
+export const courseLabel = ({ title, published }: { title: string; published: boolean }): string =>
+  published ? title : `${title} (not published yet, by itself only)`;
+/** Asked, and off until somebody says yes. */
+export const moveText = (count: number): string =>
+  `Give the new date to the ${people(count)} who ${count === 1 ? 'has' : 'have'} this course already, too`;
 
 export const sizeText = ({ people: who, courses }: GiveCoursesCheckResponse): string =>
   `${people(who)}, ${coursesText(courses)}`;
@@ -49,12 +63,15 @@ export function countsText({ new: fresh, existing }: GiveCoursesCheckResponse): 
   return existing === 0 ? `${fresh} new` : `${fresh} new, ${have(existing)}`;
 }
 
-function nothingText({ people: who, courses }: GiveCoursesCheckResponse): string {
+function nothingText({ people: who, courses, haveIt }: GiveCoursesCheckResponse): string {
   if (who === 0) {
     return 'None of these people can be given a course now, so there is nothing to save.';
   }
-  return courses === 0
-    ? 'None of these courses is published now, so there is nothing to save.'
+  if (courses === 0) {
+    return 'None of these courses can be given now, so there is nothing to save.';
+  }
+  return haveIt.length > 0
+    ? 'Everyone has this course already.'
     : 'Everyone has these courses already, so there is nothing to save.';
 }
 
@@ -71,18 +88,23 @@ export interface Shown {
   people: Names;
   courses: Names;
   dueAt: string | null;
+  /** Whether who has the course already gets the date too. */
+  moves: boolean;
 }
 
 /** What saving does, a line each, only as far as there is something to say. */
-export function previewLines({ counts, people: who, courses, dueAt }: Shown): string[] {
+export function previewLines({ counts, people: who, courses, dueAt, moves }: Shown): string[] {
   const { peopleLeftOut, coursesLeftOut, returns } = counts;
   const fresh = counts.new > 0;
   const used = [...courses.keys()].filter((id) => !coursesLeftOut.includes(id));
+  const dated = (): string => dueOn(dueAt ?? '');
   const lines: [boolean, () => string][] = [
     [used.length > 0, () => `Courses: ${named(used, courses)}.`],
     [!fresh, () => nothingText(counts)],
-    [fresh && dueAt !== null, () => `${dueOn(dueAt ?? '')}, for the new ones only.`],
-    [fresh && counts.existing > 0, () => GIVE_COPY.keeps],
+    [moves, () => `${dated()}, for everyone. Who has the course already keeps their progress.`],
+    [!moves && fresh && dueAt !== null, () => `${dated()}, for the new ones only.`],
+    [!moves && fresh && counts.existing > 0, () => GIVE_COPY.keeps],
+    [counts.isDraft, () => 'This course is not published yet. People see it once it is.'],
     [returns > 0, () => `Given back after it was taken away: ${returns}.`],
     [
       peopleLeftOut.length > 0,

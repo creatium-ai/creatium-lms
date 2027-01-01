@@ -26,7 +26,7 @@ function weigh({ userIds, courseIds, due }: GiveCoursesCheckBody, company: Compa
     ({ id, status }) => userIds.includes(id) && status !== 'deactivated',
   );
   const courses = company.courses.filter(
-    ({ id, published }) => courseIds.includes(id) && published,
+    ({ id, published }) => courseIds.includes(id) && (published || courseIds.length === 1),
   );
   const pairs = people.flatMap((person) => courses.map((course) => ({ person, course })));
   const rowOf = ({ person, course }: Given) => company.rowOf(course, person.id);
@@ -40,6 +40,11 @@ function weigh({ userIds, courseIds, due }: GiveCoursesCheckBody, company: Compa
     new: given.length,
     returns: given.filter((pair) => rowOf(pair) !== undefined).length,
     existing: pairs.length - given.length,
+    haveIt:
+      courseIds.length === 1
+        ? pairs.filter((pair) => !given.includes(pair)).map(({ person }) => person.id)
+        : [],
+    isDraft: courseIds.length === 1 && courses.some(({ published }) => !published),
     peopleLeftOut: without(userIds, people),
     coursesLeftOut: without(courseIds, courses),
     courseEmails: false,

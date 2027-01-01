@@ -9,6 +9,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 // Two published courses, and a group made by hand with people in it.
 const [FIRST, SECOND] = ['A hard renewal call', 'Joining the team'];
+const DRAFT = 'Renewal call practice (not published yet, by itself only)';
 const GROUP = 'Book club';
 
 const ticks = (people: PeoplePage): Locator =>
@@ -33,11 +34,12 @@ test.describe('giving several courses at once', () => {
     await signInAs('it-admin');
     await new PeoplePage(page).openList();
 
-    await test.step('choosing keeps to the published courses', async () => {
+    await test.step('the limits are said first, and a draft goes by itself only', async () => {
       const dialog = await openFor(page, 2);
-      await dialog.self.getByRole('searchbox').fill('Renewal call practice');
-      await expect(dialog.self).toContainText('No published course matches');
+      await expect(dialog.self).toContainText('Up to 20 published courses at once');
       await dialog.choose(FIRST, SECOND);
+      await dialog.self.getByRole('searchbox').fill('Renewal call practice');
+      await expect(dialog.self.getByRole('checkbox', { name: DRAFT })).toBeDisabled();
       await expect(dialog.self).toContainText('2 of 20 chosen');
       await atEverySize(page, () => expectSound(page));
     });
@@ -91,7 +93,7 @@ test.describe('giving several courses at once', () => {
     await expect(dialog.self.getByRole('alert')).toContainText('may have been saved or not');
     await expect(dialog.button('Give courses')).toHaveCount(0);
     await dialog.button('Count again').click();
-    await expect(dialog.self).toContainText('Everyone has these courses already');
+    await expect(dialog.self).toContainText('Everyone has this course already');
   });
 
   test('a refused save says that nothing was saved', async ({ page, signInAs, request }) => {

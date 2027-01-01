@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { controlCourses } from '../../../helpers/courses-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { GiveCoursesDialog } from '../../../pages/give-courses-dialog';
@@ -30,6 +31,29 @@ async function giveCourse(page: Page): Promise<void> {
   await give.give();
   await expect(give.self).toContainText(/given\./);
   await give.button('Done').click();
+}
+
+/** One course with a date for the first two, the first of whom has it: each gets an answer. */
+async function dateBoth(page: Page, people: PeoplePage): Promise<void> {
+  await ticks(people).nth(0).check();
+  await ticks(people).nth(1).check();
+  await bar(page).getByRole('button', { name: 'Give courses' }).click();
+  const give = new GiveCoursesDialog(page);
+  await give.choose(COURSE);
+  await give.dueOn('2099-08-01');
+  await give.count();
+  await expect(give.move).not.toBeChecked();
+  await give.move.check();
+  await expectSound(page);
+  await give.give();
+}
+
+/** The first person in the list has the course, and the list is there again. */
+async function giveTheFirst(page: Page, people: PeoplePage): Promise<void> {
+  await people.openList();
+  await ticks(people).nth(0).check();
+  await giveCourse(page);
+  await expect(bar(page)).toHaveCount(0);
 }
 
 /** On a phone the bar stands at the foot: above the shell's tabs, and clear of the last row. */
@@ -181,6 +205,55 @@ test.describe('choosing several people', () => {
     await expect(ticks(people).nth(1)).toBeVisible();
     await expect(people.results.getByRole('checkbox', { checked: true })).toHaveCount(0);
     await expect(bar(page)).toHaveCount(0);
+  });
+
+  test('a new date can go to who has the course already too', async ({ page, signInAs }) => {
+    const people = new PeoplePage(page);
+    await signInAs('it-admin');
+    await giveTheFirst(page, people);
+    await dateBoth(page, people);
+    await expect(dialog(page)).toContainText(`2 enrolled or given this date in ${COURSE}.`);
+    await dialog(page).getByRole('button', { name: 'Done' }).click();
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test('those who could not be enrolled are named, and can be tried again', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await giveTheFirst(page, people);
+    await controlCourses(request, token, { op: 'refuse_enrolment' });
+    await dateBoth(page, people);
+    await expect(dialog(page)).toContainText(
+      `1 enrolled or given this date in ${COURSE}, 1 could not be enrolled.`,
+    );
+    await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+    await expectSound(page);
+    await dialog(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog(page)).toContainText(`2 enrolled or given this date in ${COURSE}.`);
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toHaveCount(0);
+  });
+
+  test('an enrollment without a clear answer is named, and is not sent again', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await giveTheFirst(page, people);
+    await controlCourses(request, token, { op: 'break_enrolment' });
+    await dateBoth(page, people);
+    await expect(dialog(page)).toContainText(
+      `1 enrolled or given this date in ${COURSE}, 1 enrollment not confirmed.`,
+    );
+    await expect(dialog(page).getByRole('listitem')).toContainText('may have been saved');
+    await expect(dialog(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expectSound(page);
   });
 
   test('an auditor gets no ticks', async ({ page, signInAs }) => {

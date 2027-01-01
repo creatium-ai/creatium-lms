@@ -33,12 +33,6 @@ describe('finding a course to give', () => {
     expect(fetchCourses).toHaveBeenCalledWith('cursor=more&limit=20');
   });
 
-  it('can leave out the drafts', async () => {
-    vi.mocked(fetchCourses).mockResolvedValue(found([]));
-    await findCourses('', null, { published: true });
-    expect(fetchCourses).toHaveBeenCalledWith('published=true&limit=20');
-  });
-
   it('says when the list could not be read', async () => {
     vi.mocked(fetchCourses).mockResolvedValue({ ok: false, kind: 'unreachable' } as never);
     expect(await findCourses('a', null)).toEqual({ kind: 'failed' });

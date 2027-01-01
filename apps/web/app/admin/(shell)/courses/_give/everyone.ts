@@ -1,5 +1,5 @@
 import 'server-only';
-import { GIVE_COURSES_LIMITS, PEOPLE_LIMITS } from '@open-lms/contracts';
+import { PEOPLE_LIMITS } from '@open-lms/contracts';
 import { z } from 'zod';
 import type { ApiResult } from '../../../../_api/admin-call';
 import { fetchGroupMembers } from '../../../../_api/groups';
@@ -39,7 +39,7 @@ type Read = (
 ) => Promise<ApiResult<{ items: Row[]; nextCursor: string | null }>>;
 
 const LIMIT = PEOPLE_LIMITS.pageSize;
-/** Deactivated people do not count, yet reading past many of them has to end too. */
+/** Reading has to end: a longer list is not chosen in one go. */
 const MAX_PAGES = 20;
 
 function readerOf(from: From): Read {
@@ -72,7 +72,7 @@ function readerOf(from: From): Read {
   };
 }
 
-/** Everyone there who can have a course, unless they are more than one save takes. */
+/** Everyone there who can have a course, unless the list is too long to read in one go. */
 export async function findEveryone(asked: unknown): Promise<Everyone> {
   const from = From.safeParse(asked);
   if (!from.success) {
@@ -90,9 +90,6 @@ export async function findEveryone(asked: unknown): Promise<Everyone> {
       if (status !== 'deactivated') {
         people.set(id, { id, name: displayName ?? email });
       }
-    }
-    if (people.size > GIVE_COURSES_LIMITS.people) {
-      return { kind: 'too_many' };
     }
     cursor = answer.data.nextCursor;
     if (cursor === null) {

@@ -1,8 +1,8 @@
-import type { GiveCoursesCheckResponse } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { giveCounted as counted } from '../../../../../../test/give-courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { forgetOldPage, markOld } from '../../../../../_update/old-page';
 import { GiveDialog } from '../GiveDialog';
@@ -11,25 +11,21 @@ import { GiveEveryone } from '../GiveEveryone';
 const actions = vi.hoisted(() => ({
   countChoiceAction: vi.fn(),
   saveChoiceAction: vi.fn(),
-  findPublishedAction: vi.fn(),
   findEveryoneAction: vi.fn(),
 }));
 vi.mock('../actions', () => actions);
+const { findCoursesAction } = vi.hoisted(() => ({ findCoursesAction: vi.fn() }));
+vi.mock('../../_actions/actions', () => ({ findCoursesAction, enrolRoundAction: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const PEOPLE = new Map([
   ['ana', 'Ana Lind'],
   ['ben', 'Ben Okafor'],
 ]);
 const SEEN = 'a'.repeat(64);
-const counts = (change: Partial<GiveCoursesCheckResponse> = {}): GiveCoursesCheckResponse => ({
-  ...{ people: 2, courses: 2, new: 3, returns: 0, existing: 1 },
-  ...{ peopleLeftOut: [], coursesLeftOut: [], courseEmails: false, seen: SEEN },
-  ...change,
-});
-const counted = (change?: Partial<GiveCoursesCheckResponse>) => ({
-  kind: 'counted',
-  counts: counts(change),
-});
 const course = (id: string, title: string) => ({ id, title, published: true });
 const found = (items: object[], next: string | null = null) => ({ kind: 'found', items, next });
 
@@ -53,9 +49,7 @@ async function preview(): Promise<void> {
 beforeEach(() => {
   vi.resetAllMocks();
   forgetOldPage();
-  actions.findPublishedAction.mockResolvedValue(
-    found([course('fire', 'Fire'), course('water', 'Water')]),
-  );
+  findCoursesAction.mockResolvedValue(found([course('fire', 'Fire'), course('water', 'Water')]));
   actions.countChoiceAction.mockResolvedValue(counted());
   actions.saveChoiceAction.mockResolvedValue({ kind: 'saved', saved: { given: 3, existing: 1 } });
 });
@@ -93,10 +87,10 @@ describe('giving courses', () => {
 
   it('keeps the ticks over a search and when it goes back', async () => {
     await choose('Fire');
-    actions.findPublishedAction.mockResolvedValue(found([course('air', 'Air')]));
+    findCoursesAction.mockResolvedValue(found([course('air', 'Air')]));
     await userEvent.type(screen.getByRole('searchbox'), 'air');
     await userEvent.click(await box('Air'));
-    expect(actions.findPublishedAction).toHaveBeenLastCalledWith('air', null);
+    expect(findCoursesAction).toHaveBeenLastCalledWith('air', null);
     expect(screen.getByText('2 of 20 chosen')).toBeTruthy();
     await press('Continue');
     await screen.findByText('Courses: Fire, Air.');
@@ -106,7 +100,7 @@ describe('giving courses', () => {
 
   it('takes no more than 20 courses, and still lets go of one', async () => {
     const many = Array.from({ length: 21 }, (_, n) => course(`c${n}`, `Course ${n}`));
-    actions.findPublishedAction.mockResolvedValue(found(many));
+    findCoursesAction.mockResolvedValue(found(many));
     await choose(...many.slice(0, 20).map(({ title }) => title));
     expect((await box('Course 20')).disabled).toBe(true);
     await userEvent.click(await box('Course 0'));
@@ -178,17 +172,10 @@ describe('when it does not go through', () => {
   });
 
   it('loads the courses again after it failed', async () => {
-    actions.findPublishedAction.mockResolvedValueOnce({ kind: 'failed' });
+    findCoursesAction.mockResolvedValueOnce({ kind: 'failed' });
     renderInTheme(<GiveDialog people={PEOPLE} onClose={onClose} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await box('Fire')).toBeTruthy();
-  });
-
-  it('takes no more than 500 people', () => {
-    const many = new Map(Array.from({ length: 501 }, (_, n) => [`p${n}`, `Person ${n}`]));
-    renderInTheme(<GiveDialog people={many} onClose={onClose} />);
-    expect(screen.getByRole('alert').textContent).toContain('up to 500 people');
-    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 });
 
@@ -206,7 +193,7 @@ describe('everyone of a team or a group', () => {
   });
 
   it.each([
-    [{ kind: 'too_many' }, /up to 500 people/],
+    [{ kind: 'too_many' }, /too many people here/],
     [{ kind: 'people', people: [] }, /Nobody here/],
     [{ kind: 'gone' }, /no longer here/],
   ])('says why not for %o', async (answer, text) => {
