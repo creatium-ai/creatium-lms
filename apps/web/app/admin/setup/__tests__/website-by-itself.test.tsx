@@ -107,7 +107,7 @@ describe('the brand in setup, without a click', () => {
   });
 
   it('never lets the answer for an older address win', async () => {
-    const older = Promise.withResolvers<typeof pictures>();
+    const older = Promise.withResolvers<Awaited<ReturnType<typeof suggestPictures>>>();
     vi.mocked(suggestPictures).mockReturnValueOnce(older.promise);
     openWizard();
     type('older.example');
