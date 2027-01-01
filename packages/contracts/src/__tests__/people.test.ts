@@ -56,6 +56,16 @@ describe('NewPersonBody', () => {
 });
 
 describe('PersonChangesBody', () => {
+  it.each([null, 'Old name'])(
+    'accepts %s as the previous name only with a change',
+    (displayName) => {
+      const was = { displayName };
+      const edit = { displayName: 'New name', was };
+      expect(PersonChangesBody.parse(edit)).toEqual(edit);
+      expect(PersonChangesBody.safeParse({ was }).success).toBe(false);
+    },
+  );
+
   it.each([[{ displayName: 'Ada' }], [{ email: 'ada@example.test' }]])('takes %o', (value) => {
     expect(PersonChangesBody.parse(value)).toEqual(value);
   });

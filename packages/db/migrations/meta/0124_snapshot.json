@@ -1,5 +1,5 @@
 {
-  "id": "4d9ce1a1-377e-442e-9b87-41f828dceac7",
+  "id": "c66a9362-f0ec-42b4-a3e8-d9a22b06fa11",
   "prevId": "b36dbc1b-bbd1-49cf-a2d0-4b57cb075d96",
   "version": "7",
   "dialect": "postgresql",
@@ -16516,6 +16516,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "must_accept": {
           "name": "must_accept",
           "type": "boolean",
@@ -16543,6 +16549,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -16626,11 +16638,15 @@
         },
         "company_policies_one_content": {
           "name": "company_policies_one_content",
-          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policies\".\"body\", \"company_policies\".\"url\", \"company_policies\".\"doc\") = 1"
         },
         "company_policies_https": {
           "name": "company_policies_https",
           "value": "\"company_policies\".\"url\" like 'https://%'"
+        },
+        "company_policies_doc_size": {
+          "name": "company_policies_doc_size",
+          "value": "jsonb_typeof(\"company_policies\".\"doc\") = 'object'\n        and octet_length(\"company_policies\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -16798,6 +16814,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "doc": {
+          "name": "doc",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -16872,11 +16894,15 @@
         },
         "company_policy_versions_one_content": {
           "name": "company_policy_versions_one_content",
-          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\") = 1"
+          "value": "num_nonnulls(\"company_policy_versions\".\"body\", \"company_policy_versions\".\"url\", \"company_policy_versions\".\"doc\") = 1"
         },
         "company_policy_versions_https": {
           "name": "company_policy_versions_https",
           "value": "\"company_policy_versions\".\"url\" like 'https://%'"
+        },
+        "company_policy_versions_doc_size": {
+          "name": "company_policy_versions_doc_size",
+          "value": "jsonb_typeof(\"company_policy_versions\".\"doc\") = 'object'\n        and octet_length(\"company_policy_versions\".\"doc\"::text) <= 1000000"
         }
       },
       "isRLSEnabled": false
@@ -16952,177 +16978,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.webhook_endpoints": {
-      "name": "webhook_endpoints",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "events": {
-          "name": "events",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "with_name_and_email": {
-          "name": "with_name_and_email",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "is_on": {
-          "name": "is_on",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "sealed_secret": {
-          "name": "sealed_secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "old_sealed_secret": {
-          "name": "old_sealed_secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "old_sealed_with": {
-          "name": "old_sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "old_secret_until": {
-          "name": "old_secret_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "webhook_endpoints_list": {
-          "name": "webhook_endpoints_list",
-          "columns": [
-            {
-              "expression": "organisation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "webhook_endpoints_organisation_id_organisations_id_fk": {
-          "name": "webhook_endpoints_organisation_id_organisations_id_fk",
-          "tableFrom": "webhook_endpoints",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "webhook_endpoints_company": {
-          "name": "webhook_endpoints_company",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organisation_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "webhook_endpoints_url": {
-          "name": "webhook_endpoints_url",
-          "value": "\"webhook_endpoints\".\"url\" ~ '^https?://[^[:space:]]+$'"
-        },
-        "webhook_endpoints_no_login": {
-          "name": "webhook_endpoints_no_login",
-          "value": "\"webhook_endpoints\".\"url\" !~ '^https?://[^/?#]*@'"
-        },
-        "webhook_endpoints_events": {
-          "name": "webhook_endpoints_events",
-          "value": "cardinality(\"webhook_endpoints\".\"events\") > 0 and \"webhook_endpoints\".\"events\" <@ array['course.completed', 'course.assigned']::text[]"
-        },
-        "webhook_endpoints_old_secret": {
-          "name": "webhook_endpoints_old_secret",
-          "value": "num_nonnulls(\"webhook_endpoints\".\"old_sealed_secret\", \"webhook_endpoints\".\"old_sealed_with\", \"webhook_endpoints\".\"old_secret_until\") in (0, 3)"
-        }
-      },
       "isRLSEnabled": false
     }
   },

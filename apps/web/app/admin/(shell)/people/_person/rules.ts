@@ -25,7 +25,7 @@ export interface PersonEdit {
   email?: string;
   ownFields?: GivenValue[];
   /** What the page showed of them. */
-  was?: { email?: string; ownFields?: GivenValue[] };
+  was?: { displayName?: string | null; email?: string; ownFields?: GivenValue[] };
 }
 
 export type PersonAction =
@@ -56,6 +56,7 @@ export type Reason =
   | 'email_fixed'
   /** Someone else changed it since the page showed it. */
   | 'email_moved'
+  | 'name_moved'
   | 'own_moved'
   /** Somebody has the same, in a field where no two people can. */
   | 'own_taken'

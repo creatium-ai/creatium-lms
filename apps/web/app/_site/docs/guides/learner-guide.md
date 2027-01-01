@@ -21,7 +21,7 @@ Open **Courses** and choose **Not enrolled** to find courses you can join for th
 2. Start at the first item. **Previous** and **Next** take you through the rest.
 3. Leave whenever you like. Your place is kept.
 
-It works the same on a phone.
+It works the same on a phone. You can use it with only a keyboard too: see [Accessibility](accessibility.md).
 
 ## If you get an email about a sign-in change
 

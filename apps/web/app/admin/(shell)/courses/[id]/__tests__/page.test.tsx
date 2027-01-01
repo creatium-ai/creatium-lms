@@ -32,6 +32,7 @@ vi.mock('../../_course/assistants', () => ({ loadAssistants: vi.fn() }));
 vi.mock('../../_course/draft-counts', () => ({ loadCountsOf: vi.fn() }));
 vi.mock('../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../_feedback/load', () => ({ loadFeedback: vi.fn() }));
+vi.mock('../../_joining/load', () => ({ loadJoining: async () => null }));
 vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
 vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));

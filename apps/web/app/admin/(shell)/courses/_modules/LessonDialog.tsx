@@ -16,13 +16,15 @@ export interface ItemDialogProps {
 }
 
 export interface LessonDialogProps extends Pick<ItemDialogProps, 'onClose' | 'returnFocus'> {
+  /** Left out for a lesson. */
+  title?: string;
   onSubmit: () => void;
   children: ReactNode;
 }
 
 /** The dialog that changes a lesson, around the fields that its kind has. */
 export function LessonDialog(props: LessonDialogProps): JSX.Element {
-  const { onSubmit, onClose, returnFocus, children } = props;
+  const { title = C.changeTitle, onSubmit, onClose, returnFocus, children } = props;
   const formId = useId();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -32,7 +34,7 @@ export function LessonDialog(props: LessonDialogProps): JSX.Element {
     <Dialog
       open
       dividers
-      title={C.changeTitle}
+      title={title}
       onClose={onClose}
       returnFocus={returnFocus}
       actions={
