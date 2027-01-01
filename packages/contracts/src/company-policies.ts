@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CoachUrl } from './ai-coach.js';
 import { NO_CONTROL, oneLine } from './courses/course.js';
 import { ListTotal } from './list-total.js';
+import { plainText } from './plain-text.js';
 import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
@@ -34,23 +35,8 @@ const Title = z
   .refine(wholeCharacters, NO_HALF_CHARACTER)
   .refine(canBeSeen, NOT_SEEN);
 
-const LINE_ENDS = /\r\n?/g;
-// Everything but the end of a line and a tab.
-const CONTROL = /[^\P{Cc}\n\t]/u;
-
 /** Plain text, shown as it is typed. */
-const Text = z
-  .string()
-  .transform((text) => text.replace(LINE_ENDS, '\n').trim())
-  .pipe(
-    z
-      .string()
-      .min(1, 'Write the policy')
-      .max(COMPANY_POLICY_LIMITS.text)
-      .refine((text) => !CONTROL.test(text), 'Control characters are not allowed')
-      .refine(wholeCharacters, NO_HALF_CHARACTER)
-      .refine(canBeSeen, NOT_SEEN),
-  );
+const Text = plainText(COMPANY_POLICY_LIMITS.text, 'Write the policy');
 
 /** The words themselves, or the page of the company that has them. */
 export const CompanyPolicyContent = z.discriminatedUnion('kind', [
