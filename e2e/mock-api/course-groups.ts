@@ -155,8 +155,7 @@ function refusalOf(token: string, courseId: string, isReading: boolean): Answer 
   return courseNow(token, courseId) ? null : failure('not_found');
 }
 
-const byName = (one: Enrolled, other: Enrolled): number =>
-  nameOf(one).localeCompare(nameOf(other));
+const byName = (one: Enrolled, other: Enrolled): number => nameOf(one).localeCompare(nameOf(other));
 
 export async function answerCourseGroups(
   req: IncomingMessage,

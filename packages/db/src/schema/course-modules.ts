@@ -58,6 +58,8 @@ export const courseModules = pgTable(
     title: text('title').notNull(),
     /** Its place in the course, from 0. Every save writes the places of the whole course. */
     position: integer('position').notNull(),
+    /** Learners see neither it nor what is in it. */
+    hidden: boolean('hidden').notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -120,6 +122,8 @@ export const courseItems = pgTable(
     /** Empty once it is removed. */
     moduleId: uuid('module_id'),
     optional: boolean('optional').notNull().default(false),
+    /** Learners do not see it. `isShown` also looks at its module. */
+    hidden: boolean('hidden').notNull().default(false),
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),

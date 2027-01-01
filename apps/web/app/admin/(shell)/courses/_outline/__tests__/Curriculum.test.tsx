@@ -60,6 +60,23 @@ it('marks an optional lesson, and says how many there are', () => {
   expect(screen.getByText(/Optional/)).toBeTruthy();
 });
 
+it('marks what is hidden, in its place', () => {
+  const data = theModules();
+  data.modules[0]!.items[1]!.hidden = true;
+  data.modules[1]!.hidden = true;
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  const [first, second] = screen.getAllByRole('button');
+  expect(first!.textContent).not.toContain('Hidden');
+  expect(second!.textContent).toContain('Hidden');
+  fireEvent.click(first!);
+  const rows = screen
+    .getAllByRole('listitem')
+    .filter(({ textContent }) => /Hidden/.test(textContent));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.textContent).toContain(data.modules[0]!.items[1]!.title);
+});
+
 it.each([
   [2, '2 optional lessons'],
   [1, '1 optional lesson'],

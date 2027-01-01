@@ -33,6 +33,7 @@ import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerMySurveyRoutes } from './my-survey.js';
+import { registerLibraryPackages } from './library-packages.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
@@ -49,6 +50,8 @@ interface Uploads {
   scorm?: ScormContent;
   /** The largest video taken; see `videoLimits`. */
   videoLimits?: UploadLimits;
+  /** Whether the library keeps packages too. */
+  libraryPackages?: boolean;
 }
 
 /** Learning paths: what is in them, who has them and how far those are. */
@@ -77,6 +80,21 @@ function registerReports(api: Api, db: () => Database): void {
   registerLessonReport(api, db);
   registerCourseGroupRoutes(api, db);
   registerProgressSummaryRoutes(api, db);
+}
+
+/** SCORM and cmi5 packages: whether they are taken, and where they go. */
+function registerPackages(
+  api: Api,
+  db: () => Database,
+  { scorm, libraryPackages = false }: Uploads,
+): void {
+  const configured = scorm !== undefined;
+  registerPackagesStatusRoute(api, { configured, library: configured && libraryPackages });
+  registerScormPackageRoutes(api, db, scorm?.store);
+  registerCmi5PackageRoutes(api, db, scorm?.store);
+  if (libraryPackages) {
+    registerLibraryPackages(api, db, scorm?.store);
+  }
 }
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -109,9 +127,7 @@ export function registerContentRoutes(
   registerEnrolmentRoutes(api, db);
   registerAssignFile(api, db);
   registerCompletionMark(api, db);
-  registerPackagesStatusRoute(api, scorm !== undefined);
-  registerScormPackageRoutes(api, db, scorm?.store);
-  registerCmi5PackageRoutes(api, db, scorm?.store);
+  registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerReports(api, db);
   registerEnrolmentRuleRoutes(api, db);

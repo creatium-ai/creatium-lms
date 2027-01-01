@@ -6,6 +6,7 @@ import { navigation, resetNavigation } from '../../../../../../test/next-navigat
 import { renderInTheme } from '../../../../../../test/render';
 import { findAudiencesAction, findCoursesAction } from '../../../courses/_actions/actions';
 import { sendAction, cancelAction, listAction } from '../actions';
+import { reachAction } from '../audience-actions';
 import { Notifications } from '../Notifications';
 import { path, write } from '../copy';
 vi.hoisted(() => vi.resetModules());
@@ -17,6 +18,7 @@ vi.mock('../../../courses/_actions/actions', () => ({
   findAudiencesAction: vi.fn(),
   findCoursesAction: vi.fn(),
 }));
+vi.mock('../audience-actions', () => ({ reachAction: vi.fn() }));
 vi.mock('../actions', () => ({ sendAction: vi.fn(), cancelAction: vi.fn(), listAction: vi.fn() }));
 const id = '11111111-1111-4111-8111-111111111111';
 const title = 'Fire safety';
@@ -152,6 +154,7 @@ it('keeps the draft but refreshes the list only after a lost answer', async () =
 });
 
 it('uses teams alone and lets a linked course differ from the audience', async () => {
+  vi.mocked(reachAction).mockResolvedValue({ published: true, recipients: 4, notOnCourse: 0 });
   const unit = { id, kind: 'unit', unitKind: team, name: 'East', path: '' } as const;
   const division = { ...unit, id: 'west', name: 'West', unitKind: 'division' } as const;
   const link = { id: 'other', title: 'Basics', published: true };
@@ -171,9 +174,57 @@ it('uses teams alone and lets a linked course differ from the audience', async (
   await userEvent.click(button(/^Linked course/));
   await userEvent.click(await screen.findByRole(optionRole, { name: /Basics/ }));
   await userEvent.click(button(send));
+  expect(dialog('Send to East?').queryByText(/linked course/)).toBeNull();
   await accept('Send to East?');
   const audience = { kind: team, id };
+  expect(reachAction).toHaveBeenCalledExactlyOnceWith({ audience, courseId: link.id });
   expect(sendAction).toHaveBeenCalledWith({ title, message, audience, courseId: link.id });
+});
+
+async function sendWithLink(published: boolean) {
+  const link = { id: 'other', title: 'Basics', published };
+  vi.mocked(findCoursesAction).mockResolvedValue({ kind: found, items: [link], next: null });
+  vi.mocked(sendAction).mockResolvedValue({ kind: sent });
+  writeOne();
+  await userEvent.click(button('Link a course'));
+  await userEvent.click(button(/^Linked course/));
+  await userEvent.click(await screen.findByRole(optionRole, { name: /Basics/ }));
+  await userEvent.click(button(send));
+}
+const draftCourse = 'The linked course is a draft. Nobody can open it until it is published.';
+const missingPeople = (who: string) =>
+  `Not on the linked course: ${who}. They get the message without the link.`;
+
+it.each([
+  [{ published: false, recipients: 12, notOnCourse: 0 }, [draftCourse]],
+  [{ published: true, recipients: 12, notOnCourse: 3 }, [missingPeople('3 of 12 people')]],
+  [
+    { published: false, recipients: 1, notOnCourse: 1 },
+    [draftCourse, missingPeople('1 of 1 person')],
+  ],
+  [null, ['We could not check who can open the linked course.']],
+])('warns before sending when the check answers %j, and still sends', async (reach, warnings) => {
+  vi.mocked(reachAction).mockResolvedValue(reach);
+  await sendWithLink(true);
+  const prompt = dialog('Send to everyone?');
+  for (const warning of warnings) {
+    expect(await prompt.findByText(warning)).toBeTruthy();
+  }
+  await accept('Send to everyone?');
+  expect(sendAction).toHaveBeenCalledOnce();
+});
+
+it('waits with sending until the linked course is checked', async () => {
+  let answer: (reach: null) => void = () => undefined;
+  vi.mocked(reachAction).mockReturnValue(new Promise((done) => (answer = done)));
+  await sendWithLink(true);
+  await accept('Send to everyone?');
+  expect(screen.getByText('Checking the linked course')).toBeTruthy();
+  expect(sendAction).not.toHaveBeenCalled();
+  answer(null);
+  await screen.findByText(/could not check/);
+  await accept('Send to everyone?');
+  expect(sendAction).toHaveBeenCalledOnce();
 });
 
 it('schedules for course learners in local time', async () => {
@@ -191,7 +242,18 @@ it('schedules for course learners in local time', async () => {
   type(/Date and time/, wall.toISOString().slice(0, 16));
   expect(screen.getByText('2:30 PM')).toBeTruthy();
   await userEvent.click(button('Schedule'));
-  const question = dialog('Schedule for people on Training?');
+  const day = local.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // The space before PM is a narrow one in some versions.
+  const asked = screen.getByRole(dialogRole).querySelector('h2')?.textContent;
+  expect(asked?.replace(/\s/g, ' ')).toBe(
+    `Schedule for people on Training: ${day} at 2:30 PM (${zone})?`,
+  );
+  const question = dialog();
   await userEvent.click(question.getByRole(role, { name: 'Schedule' }));
   await screen.findByText('Notification scheduled.');
   const audience = { kind: 'course', id };

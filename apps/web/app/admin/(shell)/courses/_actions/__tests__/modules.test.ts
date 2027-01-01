@@ -32,6 +32,13 @@ describe('saving the modules', () => {
     expect(contentFailure(result, true)).toContain('at least one required lesson');
   });
 
+  it('explains that learners must see a lesson of a published course', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['hidden'] });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    assert(result.kind === 'nothing_shown');
+    expect(contentFailure(result, true)).toContain('Show at least one');
+  });
+
   it('drops what the pages kept once they are saved', async () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: true, data: theModules() });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });

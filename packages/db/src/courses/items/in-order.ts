@@ -11,6 +11,7 @@ import {
 import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
+import { isShown, THE_ITEM } from './shown.js';
 
 const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAttempts } = schema;
 
@@ -59,7 +60,7 @@ export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, Les
   return waiting;
 }
 
-/** How far one person is in each lesson of a course, in order. */
+/** How far one person is in each lesson of a course they see, in order. A hidden one holds up none. */
 async function lessonsOf(
   tx: Transaction,
   { courseId, userId, organisationId }: LaunchRequest,
@@ -93,7 +94,7 @@ async function lessonsOf(
       and(
         eq(courseItems.organisationId, organisationId),
         eq(courseItems.courseId, courseId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position));

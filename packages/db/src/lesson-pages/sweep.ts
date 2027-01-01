@@ -62,9 +62,14 @@ const sweep = (db: Database, { held, remove }: Unused): Promise<number> =>
 /**
  * Deletes pages that no lesson names, and then pictures that no page has. A page is written before
  * its lesson is saved, and a picture before its page is, so both are left alone for a month.
+ * Reports the page count after that transaction commits, before versions and pictures are swept.
  */
-export async function sweepPages(db: Database): Promise<{ pages: number; pictures: number }> {
+export async function sweepPages(
+  db: Database,
+  onPagesRemoved?: (pages: number) => void,
+): Promise<{ pages: number; pictures: number }> {
   const pages = await sweep(db, unusedPages);
+  onPagesRemoved?.(pages);
   await sweepVersions(db);
   return { pages, pictures: await sweep(db, unusedPictures) };
 }

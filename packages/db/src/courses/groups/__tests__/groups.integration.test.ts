@@ -3,10 +3,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { courseGroups, courses, enrolments, users } from '../../../schema.js';
+import { wholeOrganisation } from '../../../unit-scope.js';
 import { copyCourse } from '../../copy/index.js';
+import { deleteCourse } from '../../delete.js';
 import { removeEnrolment } from '../../enrolments.js';
 import { findMyCourse } from '../../my-course.js';
+import { restoreCourse } from '../../restore.js';
 import { addCourseGroups, changeCourseGroup, deleteCourseGroup } from '../change.js';
+import { listCourseGroups } from '../read.js';
 import { addCourseGroupSet } from '../sets.js';
 import { type Classroom, namesIn, recorded, seedClassroom, whyNot } from './world.js';
 
@@ -173,4 +177,35 @@ it('gives a copy of the course the names of its groups, and nobody and no set', 
   for (const { id } of made) {
     expect(await namesIn(t.db, id)).toEqual([]);
   }
+});
+
+describe('deleting the course', () => {
+  it('is refused while anyone was ever in it, and its groups keep their people', async () => {
+    const [group] = await add('Morning', 'Ada', 'Bo');
+    expect(await deleteCourse(t.db, c.actor, c.courseId)).toBe('has_enrolments');
+    expect(await namesIn(t.db, group)).toEqual(['Ada', 'Bo']);
+  });
+
+  it('and restoring it brings back its groups', async () => {
+    const courseId = await seedCourse(t.db, c.org);
+    const asked = ['Morning', 'Evening'].map((name) => ({ name, personIds: [] }));
+    const groupIds = await addCourseGroups(t.db, c.actor, courseId, asked);
+    await addCourseGroupSet(t.db, c.actor, courseId, { name: 'Classes', groupIds });
+    expect(await deleteCourse(t.db, c.actor, courseId)).toBe('deleted');
+    expect(await restoreCourse(t.db, c.actor, courseId)).toMatchObject({ status: 'restored' });
+    expect((await groupNames(courseId)).sort()).toEqual(['Evening', 'Morning']);
+    const lists = await listCourseGroups(t.db, wholeOrganisation(c.org), courseId);
+    expect(lists?.sets.map(({ groupIds: inSet }) => inSet.length)).toEqual([2]);
+  });
+
+  // A deletion leaves the enrollments alone, so only who was taken off the course is out.
+  it('takes nobody out of its groups, but for who was taken off before', async () => {
+    const [group] = await add('Morning', 'Ada', 'Bo');
+    const userId = c.people.Ada;
+    await removeEnrolment(t.db, { organisationId: c.org, courseId: c.courseId, userId });
+    const course = eq(courses.id, c.courseId);
+    await t.db.update(courses).set({ deletedAt: new Date(), published: false }).where(course);
+    expect(await restoreCourse(t.db, c.actor, c.courseId)).toMatchObject({ status: 'restored' });
+    expect(await namesIn(t.db, group)).toEqual(['Bo']);
+  });
 });

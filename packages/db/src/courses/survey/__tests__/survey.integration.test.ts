@@ -282,6 +282,25 @@ describe('answers without a name', () => {
     expect(await textsOf(course)).toHaveLength(6);
   });
 
+  it('drops answers from before names were shown when the questions change', async () => {
+    const course = await asking();
+    const { courseId } = course;
+    await finishMySurvey(t.db, await finisher(courseId), sent(course, 'Early'));
+    const waiting = async () =>
+      (
+        await t.db
+          .select({ round: surveyAnswers.waitingFor })
+          .from(surveyAnswers)
+          .where(eq(surveyAnswers.courseId, courseId))
+      ).filter(({ round }) => round !== null).length;
+    const named = { ...(await settingsOf(courseId)), withNames: true };
+    expect(await saveSurvey(t.db, unnamed(org), courseId, named)).toBe('saved');
+    expect(await waiting()).toBe(1);
+    const fewer = { ...named, questions: named.questions.slice(1) };
+    expect(await saveSurvey(t.db, unnamed(org), courseId, fewer)).toBe('saved');
+    expect(await waiting()).toBe(0);
+  });
+
   it('groups matching question sets regardless of answer order', async () => {
     const course = await asking();
     const partial = { withNames: false, answers: [{ questionId: course.stars.id, stars: 4 }] };

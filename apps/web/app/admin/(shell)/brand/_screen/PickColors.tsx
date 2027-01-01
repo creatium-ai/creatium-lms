@@ -19,8 +19,10 @@ interface Props {
   look: BrandLook;
   colors: readonly string[];
   change: (patch: ColorEdits) => void;
+  /** Keeps the colors. */
   close: () => void;
-  done: () => void;
+  /** Puts back those from before. */
+  cancel: () => void;
 }
 
 // A phone keyboard can shrink only the visual viewport, leaving 100dvh unchanged.
@@ -76,7 +78,7 @@ function colorControls(props: Props) {
 
 function Controls(props: Props) {
   const { field, look, colors, main, value, darker, pick, reset } = colorControls(props);
-  const { card, done, valid } = useDone(props.done);
+  const { card, done, valid } = useDone(props.close);
   const [revision, setRevision] = useState(0);
   const switchTo = (next: Field) => {
     if (valid()) {
@@ -96,7 +98,7 @@ function Controls(props: Props) {
         labels={{ ...COLOR_LABELS, palette: 'From your website' }}
         value={value}
         onChange={pick}
-        onConfirm={props.done}
+        onConfirm={props.close}
         palette={colors}
         hexAction={<Button onClick={done}>Done</Button>}
       />
@@ -118,7 +120,7 @@ export function PickColors(props: Props) {
   return (
     <Popover
       open
-      onClose={props.close}
+      onClose={(_, reason) => (reason === 'escapeKeyDown' ? props.cancel() : props.close())}
       transitionDuration={0}
       anchorEl={() => props.anchor.current!}
       anchorReference={phone ? 'none' : 'anchorEl'}
