@@ -78,6 +78,8 @@ export interface HomeCourse {
   modules: readonly HomeModule[] | null;
   /** What it is, or how many of its lessons are done. Left out when nobody can say. */
   about?: string;
+  /** When its next lesson opens, while everything left to do is still closed. */
+  opensAt?: string;
   /** The lesson to go on with. Left out: it is done, holds one thing, or could not be read. */
   next?: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'>;
 }

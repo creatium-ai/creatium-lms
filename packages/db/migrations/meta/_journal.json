@@ -827,6 +827,13 @@
       "when": 1798751094256,
       "tag": "0119_hidden_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798752118796,
+      "tag": "0120_opening_dates",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setModuleOpening } from '../../../__tests__/course-item-seeds.js';
 import { seedCourse } from '../../../__tests__/course-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
@@ -81,6 +82,17 @@ describe('a package with several lessons', () => {
       ['Last', []],
     ]);
     expect((await findCourseModules(t.db, org, courseId))!.revision).toBe(1);
+  });
+
+  it('gives the modules of its folders the day of the module it goes into', async () => {
+    const { courseId, first } = await twoModules();
+    await setModuleOpening(t.db, first.id, { opensAfterDays: 14 });
+    expect((await add(courseId, first.id, [['Tools', ['a']]])).status).toBe('added');
+    const modules = (await findCourseModules(t.db, org, courseId))!.modules;
+    expect(modules.slice(0, 2)).toMatchObject([
+      { id: first.id, opensAfterDays: 14 },
+      { title: 'Tools', opensAt: null, opensAfterDays: 14 },
+    ]);
   });
 
   it('gives each lesson a record of its own, on one set of files', async () => {

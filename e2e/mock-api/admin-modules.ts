@@ -216,9 +216,14 @@ function contentRefusal(
     : toolRefusal(token, sent);
 }
 
+/** What was sent, or what is there when nothing was. Null takes it away. */
+const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
+  (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
+
 const markOf = (saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
   hidden: saved.hidden ?? known?.hidden,
+  opens: openingOf(saved, known),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -252,8 +257,10 @@ function storedModules(
     id === undefined || now.modules.some((known) => known.id === id);
   const modules = sent.map((module) => {
     const items = module.items.map((item) => storedItem(token, before, item));
-    const { hidden } = { ...now.modules.find(({ id }) => id === module.id), ...module };
-    return { id: module.id ?? randomUUID(), title: module.title, hidden, items };
+    const known = now.modules.find(({ id }) => id === module.id);
+    const hidden = module.hidden ?? known?.hidden;
+    const opens = openingOf(module, known);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)

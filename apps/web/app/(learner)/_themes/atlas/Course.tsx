@@ -9,6 +9,7 @@ import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
+import { NextOpening } from '../../_learning/LockReason';
 import { lessonsText } from '../../_learning/lessons-text';
 import {
   longDay,
@@ -85,10 +86,12 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
         <Cover title={course.title} picture={course.cover} />
         <h1>{course.title}</h1>
         <Progress course={course} />
-        {next && (
+        {next ? (
           <ShellLink className={styles.go} href={next.href}>
             {isBegun(course) ? 'Continue' : 'Start'}
           </ShellLink>
+        ) : (
+          <NextOpening course={course} />
         )}
       </section>
       <Modules course={course} />

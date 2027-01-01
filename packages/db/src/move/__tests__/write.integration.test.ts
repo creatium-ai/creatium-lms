@@ -68,7 +68,7 @@ let adminId: string;
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
   const { items } = await seedInModules(old.db, oak, [
-    { ...toolItem(toolId), optional: true, hidden: true },
+    { ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
     {},
   ]);
   [toolLesson] = items;
@@ -192,6 +192,8 @@ describe('writing a company into a new LMS', () => {
         id: toolLesson,
         optional: expect.stringMatching(/^t/),
         hidden: expect.stringMatching(/^t/),
+        opens_at: null,
+        opens_after_days: '14',
         ...withTool,
       }),
     );
