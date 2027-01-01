@@ -1,5 +1,5 @@
 import { CAPTION_LANGUAGES, type Playback } from '@open-lms/contracts';
-import { useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useCalls } from './calls';
 
 function versioned(address: string, savedAt?: string): string {
@@ -33,16 +33,31 @@ export function VideoCaptions({ playback }: { playback: Playback | null }): JSX.
 const showing = (tracks: HTMLTrackElement[]) =>
   tracks.find(({ track }) => track.mode === 'showing');
 
-function useTracks(player: HTMLVideoElement) {
-  const [tracks, setTracks] = useState(() => [...player.querySelectorAll('track')]);
-  const [selected, select] = useState(() => showing(tracks) ?? tracks[0]);
+/** Renewing either the tracks or their cues can remove the focused transcript control. */
+export function useCaptionState<T>(player: HTMLVideoElement, initial: () => T) {
+  const [value, setValue] = useState(initial);
   const focus = useRef<Element | null>(null);
+  const update = useCallback((next: T) => {
+    focus.current = document.activeElement;
+    setValue(next);
+  }, []);
+  useLayoutEffect(() => {
+    if (focus.current && !focus.current.isConnected && document.activeElement === document.body) {
+      player.focus({ preventScroll: true });
+    }
+    focus.current = null;
+  }, [player, value]);
+  return [value, update] as const;
+}
+
+function useTracks(player: HTMLVideoElement) {
+  const [tracks, setTracks] = useCaptionState(player, () => [...player.querySelectorAll('track')]);
+  const [selected, select] = useState(() => showing(tracks) ?? tracks[0]);
 
   // Renewal can add or remove track nodes while the transcript stays open.
   useLayoutEffect(() => {
     const observer = new MutationObserver(() => {
       const next = [...player.querySelectorAll('track')];
-      focus.current = document.activeElement;
       setTracks(next);
       select((current) =>
         current && next.includes(current) ? current : (showing(next) ?? next[0]),
@@ -50,14 +65,7 @@ function useTracks(player: HTMLVideoElement) {
     });
     observer.observe(player, { childList: true });
     return () => observer.disconnect();
-  }, [player]);
-
-  useLayoutEffect(() => {
-    if (focus.current && !focus.current.isConnected && document.activeElement === document.body) {
-      player.focus({ preventScroll: true });
-    }
-    focus.current = null;
-  }, [player, tracks]);
+  }, [player, setTracks]);
 
   return { tracks, selected, select };
 }
