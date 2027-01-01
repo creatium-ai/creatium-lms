@@ -23,6 +23,7 @@ const surface = {
   muted: GLASS,
   action: SOLID,
   actionPressed: PRESSED,
+  selected: SOLID,
   actionSecondary: CLEAR,
   tertiaryHover: GLASS,
   tertiaryPressed: LINE,

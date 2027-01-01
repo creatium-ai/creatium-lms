@@ -3,7 +3,7 @@ import { loadMe } from '../../../../_api/me';
 import { fetchPerson } from '../../../../_api/people';
 import { whyConflict, whyForbidden, type PersonAction } from '../_person/rules';
 import { type ChangeResult } from './change';
-import { isEmailMoved, plainReason, type Refusal } from './email-moved';
+import { movedReason, plainReason, type Refusal } from './email-moved';
 import { whyOwnRefused, type OwnRefusal } from './own-refusals';
 import { adminNeedsReview, roleNeedsReview } from './role-removal';
 
@@ -43,7 +43,7 @@ function refusalWithCurrent(
     return { kind: 'refused', person, ...own };
   }
   if (why.kind === 'conflict') {
-    const reason = isEmailMoved(why) ? 'email_moved' : whyConflict(action, person);
+    const reason = movedReason(why) ?? whyConflict(action, person);
     return { kind: 'refused', reason, person };
   }
   const reason = me.kind === 'ok' ? whyForbidden(action, me.me, person) : 'not_allowed';

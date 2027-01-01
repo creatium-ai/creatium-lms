@@ -36,10 +36,10 @@ export function saveSkillLinks(token: string, courseId: string, body: unknown): 
   if (!edit.success) {
     return failure('validation_failed');
   }
-  if (edit.data.was.toSorted().join() !== linksOf(token, courseId).join()) {
+  if ([...edit.data.was].sort().join() !== linksOf(token, courseId).join()) {
     return failure('conflict');
   }
-  const skillIds = edit.data.skillIds.toSorted();
+  const skillIds = [...edit.data.skillIds].sort();
   saved.set(keyOf(token, courseId), skillIds);
   return sent(skillIds);
 }
