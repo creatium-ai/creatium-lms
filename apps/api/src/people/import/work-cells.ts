@@ -63,16 +63,19 @@ export function workCellsReader(
   };
 }
 
+type Manager = ImportedWork['manager'];
+
+const isManagerOf = (manager: Manager, before?: PersonHere): boolean =>
+  manager !== undefined && 'id' in manager && manager.id === before?.work?.manager?.id;
+
 /** What of it is not as it is already. Nothing when all of it is. */
 export function newWork(
   { manager, startDate }: ImportedWork,
   before?: PersonHere,
 ): ImportedWork | undefined {
-  const has = before?.work;
-  const isSameManager = manager && 'id' in manager && manager.id === has?.manager?.id;
   const work = {
-    ...(manager && !isSameManager && { manager }),
-    ...(startDate && startDate !== has?.startDate && { startDate }),
+    ...(manager && !isManagerOf(manager, before) && { manager }),
+    ...(startDate && startDate !== before?.work?.startDate && { startDate }),
   };
   return Object.keys(work).length > 0 ? work : undefined;
 }
