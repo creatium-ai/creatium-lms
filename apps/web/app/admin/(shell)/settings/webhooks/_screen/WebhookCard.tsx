@@ -63,6 +63,7 @@ const ACTIONS = [
 export function WebhookCard({ shown, directory, busy, onDo }: WebhookCardProps): JSX.Element {
   const { webhook } = shown;
   const sharedWith = webhook.directoryIds ? C.DIRECTORY : shown.toolName;
+  const actions = ACTIONS.filter(([what]) => what !== 'test' || !webhook.stopped);
   return (
     <S.ListCard aria-busy={busy || undefined}>
       <Parts.Stack>
@@ -72,11 +73,12 @@ export function WebhookCard({ shown, directory, busy, onDo }: WebhookCardProps):
           {sharedWith === undefined ? null : <S.Soft>{C.sameIds(sharedWith)}</S.Soft>}
         </Parts.TokenText>
         {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
+        {webhook.stopped ? <Notice tone="warning">{C.ADDON_OFF}</Notice> : null}
         {webhook.directoryIds && !directory ? (
           <Notice tone="warning">{C.DIRECTORY_OFF}</Notice>
         ) : null}
         <Parts.RowActions sx={{ justifyContent: 'flex-start' }}>
-          {ACTIONS.map(([what, label]) => (
+          {actions.map(([what, label]) => (
             <Button
               key={what}
               variant="secondary"

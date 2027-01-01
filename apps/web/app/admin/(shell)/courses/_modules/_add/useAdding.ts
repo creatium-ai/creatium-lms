@@ -6,7 +6,7 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
-import { isLinked, type Choice } from './choices';
+import { addonIdOf, isLinked, opensTool, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
 import { useAddTool, type AddTool } from './useAddTool';
@@ -31,13 +31,15 @@ interface MovesProps {
   steps: Steps;
   upload: PackageUpload;
   video: VideoItem;
+  tool: AddTool;
   onWrite: () => void;
   direct: DirectState;
   library: LibraryPackage;
 }
 
 /** What the tiles and buttons do that lead from one step to another. */
-function movesOf({ form, steps, upload, video, onWrite, direct, library }: MovesProps) {
+function movesOf(props: MovesProps) {
+  const { form, steps, upload, video, tool, onWrite, direct, library } = props;
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -46,6 +48,7 @@ function movesOf({ form, steps, upload, video, onWrite, direct, library }: Moves
     if (isLinked(choice)) {
       form.choose(choice);
     }
+    tool.start(addonIdOf(choice));
     steps.go(choice);
   };
   const toStart = () => {
@@ -97,7 +100,7 @@ const submitOf =
       form.submit();
     } else if (steps.choice === 'file' && limit === null) {
       file.submit();
-    } else if (steps.choice === 'tool') {
+    } else if (opensTool(steps.choice)) {
       tool.submit();
     }
   };
@@ -116,7 +119,7 @@ export function useAdding(props: AddDialogProps) {
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
-  const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const tool = useAddTool({ draft, form, isWanted: opensTool(steps.choice), onSave: save });
   const parts = useCourseParts(props);
   const limit = limitOf(draft, module);
   const stored = [upload.stage.kind, video.state.stage.kind];

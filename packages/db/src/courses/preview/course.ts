@@ -1,4 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
+import { addonPart } from '../../addons/seen.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
@@ -72,7 +73,7 @@ export async function previewOutline(
   if (!found) {
     return undefined;
   }
-  const course = toSeenCourse(found, null);
+  const course = { ...toSeenCourse(found, null), ...(await addonPart(tx, found.ltiToolId)) };
   const modules = found.hasModules
     ? await modulesOf(tx, { courseId: found.id, enrolmentId: null, rulesOnly: true })
     : asOneItem({ course, state: 'not_started', attempt: null });

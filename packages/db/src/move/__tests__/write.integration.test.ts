@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { addonStop } from '../../addons/index.js';
 import { addScormLessons } from '../../courses/scorm/lessons.js';
 import { launchItem } from '../../courses/items/launch.js';
 import { findMyOutline } from '../../courses/items/outline.js';
@@ -36,8 +37,12 @@ let t: OpenTestDb;
 let oak: string;
 let mover: string;
 let toolId: string;
+let pausedTool: string;
 let toolLesson: string;
 let ltiParams: string;
+const LISTED = 'quiz.example.test';
+const HOOKS = 'hooks.example.test';
+const NOTHING = { fields: [], roster: 'off' as const, events: [] };
 const deepLinkUrl = 'https://tool.example.test/list';
 let rules: Awaited<ReturnType<typeof addRules>>;
 let moved: Awaited<ReturnType<typeof seedPackage>>;
@@ -67,6 +72,13 @@ let adminId: string;
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
+  pausedTool = (await seedLtiTool(old.db, oak)).id;
+  const about = { organisationId: oak, maker: 'A maker', asked: NOTHING };
+  const paused = { toolId: pausedTool, domain: 'lab.example.test', pausedAt: new Date() };
+  await old.db.insert(schema.ltiAddons).values([
+    { ...about, toolId, domain: LISTED, hosts: [LISTED, HOOKS] },
+    { ...about, ...paused, hosts: [LISTED] },
+  ]);
   const { items } = await seedInModules(old.db, oak, [
     { ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
     {},
@@ -201,6 +213,17 @@ describe('writing a company into a new LMS', () => {
     expect(written.lti_line_items).toContainEqual(
       expect.objectContaining({ item_id: toolLesson, course_id: null }),
     );
+  });
+
+  it('moves an add-on with its pause, and the list of the new server decides', async () => {
+    await arrive(t.db, adminId, copy);
+    const stops = (listed: string[]) =>
+      Promise.all([toolId, pausedTool].map((id) => addonStop(t.db, id, listed)));
+    expect(await stops([])).toEqual(['not_listed', 'not_listed']);
+    // One host of the first is missing.
+    expect(await stops([LISTED])).toEqual(['not_listed', 'paused']);
+    expect(await stops([LISTED, HOOKS])).toEqual([undefined, 'paused']);
+    expect(await t.db.select().from(schema.webhooks)).toEqual([]);
   });
 
   it('leaves behind when somebody last signed in on the old server', async () => {

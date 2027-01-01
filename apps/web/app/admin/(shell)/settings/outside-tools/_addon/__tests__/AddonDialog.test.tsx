@@ -1,0 +1,175 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AddonRead } from '@open-lms/contracts';
+import { aTool } from '../../../../../../../test/outside-tools';
+import { renderInTheme } from '../../../../../../../test/render';
+import type { ShellEntry } from '../../../../../_ui/shell-model';
+import { ToolsScreen } from '../../_screen/ToolsScreen';
+import { installAddonAction, readAddonAction, updateAddonAction } from '../actions';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../_actions/actions', () => ({}));
+vi.mock('../actions', () => ({
+  readAddonAction: vi.fn(),
+  installAddonAction: vi.fn(),
+  updateAddonAction: vi.fn(),
+}));
+
+const ENTRY: ShellEntry = {
+  key: 'outside-tools',
+  label: 'Outside tools',
+  path: '/admin/settings/outside-tools',
+  icon: 'gear',
+  summary: 'What a course can open',
+};
+const ADDON: AddonRead = {
+  kind: 'addon',
+  name: 'Quiz',
+  domain: 'quiz.example.test',
+  maker: 'Example Learning',
+  asks: { fields: ['name'], roster: 'emails', events: ['course.completed'] },
+};
+const actor = userEvent.setup();
+const show = (takesAddons?: true) =>
+  renderInTheme(
+    <ToolsScreen
+      entry={ENTRY}
+      view={{ kind: 'list', tools: [aTool()], sharesPersonData: true, takesAddons }}
+      canMakeCourse={false}
+    />,
+  );
+const box = (name: RegExp) => screen.queryByRole('checkbox', { name });
+const press = (name: string) => actor.click(screen.getByRole('button', { name }));
+
+/** Chooses a file the API says this of. */
+async function choose(read: AddonRead): Promise<void> {
+  vi.mocked(readAddonAction).mockResolvedValue(read);
+  show(true);
+  await press('Add from a file');
+  const file = new File(['{}'], 'quiz.json', { type: 'application/json' });
+  file.text = () => Promise.resolve('{}');
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  await waitFor(() => expect(readAddonAction).toHaveBeenCalledWith({ file: '{}' }));
+}
+
+beforeEach(() => {
+  vi.mocked(readAddonAction).mockReset();
+  vi.mocked(installAddonAction).mockReset();
+  vi.mocked(updateAddonAction).mockReset();
+});
+afterEach(cleanup);
+
+it('is offered only where the server takes add-ons', () => {
+  show();
+  expect(screen.queryByRole('button', { name: 'Add from a file' })).toBeNull();
+});
+
+it('has no tick set, and sends only what is ticked', async () => {
+  await choose(ADDON);
+  expect(await screen.findByText(/Made by Example Learning/)).toBeTruthy();
+  const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
+  expect(boxes.map(({ checked }) => checked)).toEqual([false, false, false]);
+  await actor.click(box(/^Read who is in a course|in a course/)!);
+  await actor.click(box(/Course completed/)!);
+  const tool = aTool({ name: 'Quiz' });
+  const secret = 'whsec_made-up';
+  vi.mocked(installAddonAction).mockResolvedValue({ kind: 'installed', tool, secret });
+  await press('Add tool');
+  expect(installAddonAction).toHaveBeenCalledWith({
+    file: '{}',
+    allow: { fields: [], roster: 'names', events: ['course.completed'] },
+  });
+  expect(await screen.findByText(secret)).toBeTruthy();
+  expect(screen.getByText(tool.platform.clientId)).toBeTruthy();
+  await press('Done');
+  await waitFor(() => expect(screen.queryByText(secret)).toBeNull());
+});
+
+it('has the values of its maker in one line that is closed', async () => {
+  await choose({ ...ADDON, custom: { level: 'two' } });
+  const extras = (await screen.findByText('Extra values it asks for')).closest('details');
+  expect(extras?.open).toBe(false);
+  expect(extras?.textContent).toContain('leveltwo');
+});
+
+it('has no such line without them', async () => {
+  await choose(ADDON);
+  await screen.findByText(/Made by Example Learning/);
+  expect(screen.queryByText('Extra values it asks for')).toBeNull();
+});
+
+it('offers no tick on a server that shares nothing about people', async () => {
+  await choose({ ...ADDON, nothingShared: true });
+  expect(await screen.findByText(/tells add-ons nothing about people/)).toBeTruthy();
+  expect(screen.queryAllByRole('checkbox')).toEqual([]);
+});
+
+it.each<[AddonRead, RegExp]>([
+  [{ kind: 'wrong', parts: ['jwks_uri'] }, /look at: jwks_uri/],
+  [{ kind: 'not_listed', hosts: ['quiz.example.test'] }, /to allow quiz\.example\.test/],
+  [{ kind: 'there', name: 'Our quiz' }, /called Our quiz\. If you never got its secret, remove it/],
+])('says why the file cannot be used: $kind', async (read, words) => {
+  await choose(read);
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
+});
+
+it('stays on the question when it was not added, and says why', async () => {
+  await choose(ADDON);
+  const message = 'You have this add-on already.';
+  vi.mocked(installAddonAction).mockResolvedValue({ kind: 'not_added', message });
+  await screen.findByText(/Made by/);
+  await press('Add tool');
+  expect((await screen.findByRole('alert')).textContent).toContain(message);
+});
+
+const UPDATE: AddonRead = {
+  ...ADDON,
+  name: 'A new name',
+  update: {
+    name: 'Our quiz',
+    has: { fields: ['name', 'email'], roster: 'names', events: [] },
+    wants: { fields: [], roster: 'emails', events: ['course.completed'] },
+    changes: ['addresses'],
+    seen: 'as it was',
+  },
+};
+
+it('says what a new file changes, and ticks only what was allowed before', async () => {
+  await choose(UPDATE);
+  expect(await screen.findByText('Update Our quiz?')).toBeTruthy();
+  expect(
+    screen.getByText(/more: Who is in a course, with their email addresses, Course completed\./),
+  ).toBeTruthy();
+  const lines = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
+  expect(lines).toContain('It opens at other addresses.');
+  expect(lines).toContain('It no longer asks for this, and loses it: Email address.');
+  const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').map(({ checked }) => checked);
+  expect(ticked).toEqual([true, true, false, false]);
+  const tool = aTool({ name: 'Our quiz' });
+  vi.mocked(updateAddonAction).mockResolvedValue({ kind: 'installed', tool, secret: null });
+  await press('Update tool');
+  expect(updateAddonAction).toHaveBeenCalledWith({
+    file: '{}',
+    allow: { fields: ['name'], roster: 'names', events: [] },
+    seen: 'as it was',
+  });
+  expect(await screen.findByText('The tool was updated.')).toBeTruthy();
+  expect(installAddonAction).not.toHaveBeenCalled();
+});
+
+it('shows the new secret of an update once, and does not lose it to a press beside it', async () => {
+  await choose(UPDATE);
+  await screen.findByText('Update Our quiz?');
+  const tool = aTool({ name: 'Our quiz' });
+  const secret = 'whsec_made-up';
+  vi.mocked(updateAddonAction).mockResolvedValue({ kind: 'installed', tool, secret });
+  await press('Update tool');
+  expect(await screen.findByText('Our quiz is updated')).toBeTruthy();
+  await actor.keyboard('{Escape}');
+  expect(screen.getByText(secret)).toBeTruthy();
+});

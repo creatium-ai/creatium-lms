@@ -31,6 +31,7 @@ interface Sending {
   db: Database;
   box: SecretBox;
   post: Post;
+  addonHosts?: readonly string[];
 }
 
 async function tried({ box, post }: Sending, taken: TakenDelivery): Promise<Posted> {
@@ -59,7 +60,7 @@ async function tellOne(
   mayGoOn: () => boolean,
 ): Promise<boolean> {
   while (mayGoOn()) {
-    const batch = await takeWebhookDeliveries(sending.db, webhookId, BATCH);
+    const batch = await takeWebhookDeliveries(sending.db, webhookId, BATCH, sending.addonHosts);
     const sent = await Promise.all(batch.map((taken) => deliver(sending, taken)));
     // An address that is down is left alone until the next round.
     if (batch.length < BATCH || sent.some(({ arrived }) => !arrived)) {
@@ -112,7 +113,7 @@ export async function sendWebhooks(
   mayGoOn: () => boolean,
   now: () => number = Date.now,
 ): Promise<void> {
-  const ids = await webhooksToSend(sending.db);
+  const ids = await webhooksToSend(sending.db, sending.addonHosts);
   const turns = new Turns(ids, await companiesOfWebhooks(sending.db, ids));
   const lane = async () => {
     for (let id = turns.next(); id !== undefined && mayGoOn(); id = turns.next()) {
@@ -129,7 +130,7 @@ export async function sendWebhooks(
  */
 export function startWebhooks(
   db: Database,
-  { box, post = webhookPost() }: Webhooks,
+  { box, addonHosts, post = webhookPost() }: Webhooks,
   log: Log,
   everyMs = EVERY_MS,
 ) {
@@ -137,7 +138,7 @@ export function startWebhooks(
   const work = async () => {
     const until = Date.now() + ROUND_MS;
     if (box) {
-      await sendWebhooks({ db, box, post }, () => !stopped && Date.now() < until);
+      await sendWebhooks({ db, box, post, addonHosts }, () => !stopped && Date.now() < until);
     }
     const late = await endLateWebhookDeliveries(db);
     if (late > 0) {

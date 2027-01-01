@@ -12,6 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import {
+  addonsOf,
   addTestDelivery,
   addWebhook,
   changeWebhookEvents,
@@ -52,6 +53,7 @@ const REFUSALS: Record<WebhookRefusal, () => ApiError> = {
   already_there: () => conflict('url', 'This address is already in the list'),
   too_many: () =>
     conflict('limit', `A company can have ${WEBHOOK_LIMITS.webhooks} webhooks at most`),
+  stopped: () => conflict('addon', 'The add-on it belongs to is stopped'),
   changed_meanwhile: () => changedMeanwhile('this webhook', ['events']),
 };
 
@@ -134,7 +136,7 @@ function registerTest(api: Api, db: GetDb, webhooks: Webhooks): void {
     handler: async ({ principal, requestId, params: { id } }) => {
       const box = webhookBox(webhooks);
       const actor = actorOf(principal, requestId);
-      const taken = await addTestDelivery(db(), actor, policy, id);
+      const taken = await addTestDelivery(db(), actor, policy, id, webhooks.addonHosts);
       if (taken === 'too_many') {
         throw conflict('tests', 'Wait a few minutes before you send another test');
       }
@@ -148,7 +150,14 @@ function registerTest(api: Api, db: GetDb, webhooks: Webhooks): void {
   });
 }
 
-function registerReads(api: Api, db: GetDb, { box }: Webhooks): void {
+/** The tools that are told nothing now. */
+async function stoppedTools(db: Database, organisationId: string, { addonHosts = [] }: Webhooks) {
+  const addons = await addonsOf(db, organisationId, addonHosts);
+  return new Set(addons.flatMap(({ stopped, toolId }) => (stopped ? toolId : [])));
+}
+
+function registerReads(api: Api, db: GetDb, webhooks: Webhooks): void {
+  const { box } = webhooks;
   api.route({
     method: 'get',
     path: PATH,
@@ -157,9 +166,13 @@ function registerReads(api: Api, db: GetDb, { box }: Webhooks): void {
     handler: async ({ principal: { organisationId } }) => {
       const rows = await listWebhooks(db(), organisationId);
       const tools = await listLtiTools(db(), organisationId);
+      const stopped = await stoppedTools(db(), organisationId, webhooks);
       const directory = await usesDirectorySync(db(), organisationId);
       return {
-        items: rows.map((row) => toWebhook(row, box)),
+        items: rows.map((row) => ({
+          ...toWebhook(row, box),
+          ...(stopped.has(row.toolId ?? '') && { stopped: true as const }),
+        })),
         ...(!box && { needsKey: true as const }),
         ...(tools.length > 0 && { tools: tools.map(({ id, name }) => ({ id, name })) }),
         ...(directory && { directory: true as const }),

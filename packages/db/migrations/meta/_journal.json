@@ -946,6 +946,34 @@
       "when": 1798791257442,
       "tag": "0136_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798791258442,
+      "tag": "0137_lti_roster",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798791259442,
+      "tag": "0138_lti_addons",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798791260442,
+      "tag": "0139_addon_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798791261442,
+      "tag": "0140_addon_icon",
+      "breakpoints": true
     }
   ]
 }

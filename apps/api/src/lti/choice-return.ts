@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Request, type Response } from 'express';
 import { errors, type JWTVerifyGetKey } from 'jose';
+import { isStopped } from '../addons/stopped.js';
 import { codeOf } from '../errors.js';
 import { ContentUrl } from '@open-lms/contracts';
 import { type ChoiceLaunch, authenticateChoice, finishChoice, readChoice } from '@open-lms/db';
@@ -59,7 +60,7 @@ function pickerKeys(ctx: LtiContext, tool: Parameters<LtiContext['toolKeys']>[0]
 
 async function accept(ctx: LtiContext, launchId: string, jwt: string) {
   const seen = await readChoice(ctx.db(), launchId);
-  if (!seen) {
+  if (!seen || (await isStopped(ctx, seen.tool.id, 'choice'))) {
     return false;
   }
   const { tool, choice } = seen;

@@ -1,6 +1,8 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { seenAddon, type SeenAddon } from '../addons/seen.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { groupsOfEnrolment } from './groups/of-enrolment.js';
 import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
@@ -95,6 +97,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
     durationSeconds: number | null;
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: string | null;
+    /** Left out unless it opens an add-on. */
+    addon?: SeenAddon;
     completion: LearnerCompletion | null;
     video?: VideoBefore;
   };
@@ -115,6 +119,8 @@ interface MyCourseRow {
   countedAs: CountedAs;
   pathDay?: string | null;
   groups?: string[] | null;
+  /** Left out where it was not looked up. */
+  addon?: SeenAddon | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -176,7 +182,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
-    course: toSeenCourse(course, attempt),
+    course: { ...toSeenCourse(course, attempt), ...(row.addon ? { addon: row.addon } : {}) },
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),
     ...(row.groups ? { groups: row.groups } : {}),
@@ -186,12 +192,6 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
 export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
-
-/** The names alone, never who else is in them. For a read of `enrolments`. */
-const groupsOfEnrolment = sql<string[] | null>`(
-  select json_agg(g.name order by lower(g.name))
-  from course_group_members m join course_groups g on g.id = m.group_id
-  where m.user_id = ${enrolments.userId} and m.course_id = ${enrolments.courseId})`;
 
 const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
   and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
@@ -209,6 +209,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       countedAs,
       pathDay: pathDayOfEnrolment,
       groups: groupsOfEnrolment,
+      addon: seenAddon(courses.ltiToolId),
     })
     .from(courses)
     .leftJoin(

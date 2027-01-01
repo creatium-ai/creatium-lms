@@ -2,20 +2,25 @@
 
 import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ADD_COPY as C, TITLE } from './add-copy';
+import { useAddonOf } from '../../_addons/LessonAddons';
+import { ADD_COPY as C, ADDON, TITLE } from './add-copy';
 import * as S from './add-styles';
-import type { Choice } from './choices';
+import { addonIdOf, type Choice } from './choices';
 import type { Steps } from './useSteps';
 
-const titleOf = (choice: Choice | null): string =>
-  choice === null || choice === 'page' ? C.ask : TITLE[choice];
+const isTitled = (choice: Choice | null): choice is keyof typeof TITLE =>
+  choice !== null && choice in TITLE;
 
 /** What the dialog asks, or what is being added. */
-export const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
-  <S.Title ref={title} tabIndex={-1}>
-    {titleOf(choice)}
-  </S.Title>
-);
+export function Title({ steps: { title, choice } }: { steps: Steps }): JSX.Element {
+  const addon = useAddonOf(addonIdOf(choice));
+  const ours = isTitled(choice) ? TITLE[choice] : C.ask;
+  return (
+    <S.Title ref={title} tabIndex={-1}>
+      {addon ? ADDON.title(addon.name) : ours}
+    </S.Title>
+  );
+}
 
 interface BackProps {
   onClick: () => void;

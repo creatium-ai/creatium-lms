@@ -134,7 +134,10 @@ export async function serverWith(
       post: () => Promise.resolve({ httpStatus: 204 }),
       resolve: outsideAddress,
     },
-    lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
+    lti: ltiOptions({
+      fetch: () => Promise.reject(new Error('no network in this test')),
+      addonHosts: ['addon.example.test'],
+    }),
     mcp: testAccess(authenticate),
     media,
     scorm: {

@@ -3,9 +3,9 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_LABEL, ADD_TOOL, ADDON, addChosen } from './add-copy';
 import * as S from './add-styles';
-import { isLinked, type Choice } from './choices';
+import { isLinked, opensTool, type Choice } from './choices';
 import type { CourseParts } from './parts/useCourseParts';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
@@ -57,8 +57,9 @@ function addLabelOf({
   if (direct.review) {
     return 'Add lesson';
   }
-  if (choice === 'tool') {
-    return tool.view?.kind === 'list' ? ADD_TOOL : null;
+  if (opensTool(choice)) {
+    const label = choice === 'tool' ? ADD_TOOL : ADDON.add;
+    return tool.view?.kind === 'list' ? label : null;
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;

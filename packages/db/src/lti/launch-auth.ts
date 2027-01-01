@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { isOpen } from '../courses/items/opening.js';
 import { isShown } from '../courses/items/shown.js';
-import { type LtiField } from '../schema/lti-tools.js';
+import { type LtiField, type LtiRoster } from '../schema/lti-tools.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 import { LIVE_LINE_ITEMS } from './line-items.js';
@@ -11,6 +11,7 @@ import { LIVE_LINE_ITEMS } from './line-items.js';
 export interface PendingLaunch {
   choice?: boolean;
   launchId: string;
+  toolId: string;
   clientId: string;
   redirectUris: string[];
   subject: string;
@@ -24,7 +25,7 @@ export async function findPendingLtiLaunch(
 ): Promise<PendingLaunch | undefined> {
   const [row] = await rowsIn<PendingLaunch>(
     db,
-    sql`select l.id::text as "launchId", t.client_id::text as "clientId",
+    sql`select l.id::text as "launchId", t.id::text as "toolId", t.client_id::text as "clientId",
           t.redirect_uris as "redirectUris", s.subject::text as "subject",
           l.bind_hash as "bindHash"
         from lti_launches l
@@ -51,6 +52,8 @@ export interface AuthenticatedLaunch {
   targetLinkUri: string;
   custom: Record<string, string>;
   allowedFields: LtiField[];
+  /** Whether the tool may read who is in the course. */
+  roster: LtiRoster;
   courseId: string;
   courseTitle: string;
   /** Null when the whole course is the tool. */
@@ -101,7 +104,7 @@ export async function spendLtiAuth(
             when li.lti_params::jsonb->>'toolId' = t.id::text
               and li.lti_params::jsonb->>'url' = l.target_link_uri
             then li.lti_params::jsonb->'custom' end, '{}'::jsonb) as "custom",
-          t.allowed_fields as "allowedFields", c.id::text as "courseId",
+          t.allowed_fields as "allowedFields", t.roster as "roster", c.id::text as "courseId",
           c.title as "courseTitle", li.item_id::text as "itemId", li.label as "resourceTitle",
           li.id::text as "lineItemId",
           u.display_name as "displayName", u.email as "email",

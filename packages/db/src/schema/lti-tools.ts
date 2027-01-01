@@ -18,6 +18,9 @@ import { users } from './people.js';
 /** The learner fields a tool may be sent. Anything else about a person is never sent. */
 export const LTI_FIELDS = ['name', 'email', 'roles'] as const;
 export type LtiField = (typeof LTI_FIELDS)[number];
+/** What a tool may read of who is in a course: nothing, names, or names and email addresses. */
+export const LTI_ROSTER = ['off', 'names', 'emails'] as const;
+export type LtiRoster = (typeof LTI_ROSTER)[number];
 
 const isWebAddress = (column: string) => sql.raw(`"${column}" ~ '^https?://[^\\s]+$'`);
 
@@ -49,6 +52,7 @@ export const ltiTools = pgTable(
     targetLinkUri: text('target_link_uri').notNull(),
     custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
     allowedFields: text('allowed_fields', { enum: LTI_FIELDS }).array().notNull().default([]),
+    roster: text('roster', { enum: LTI_ROSTER }).notNull().default('off'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -73,6 +77,7 @@ export const ltiTools = pgTable(
       'lti_tools_allowed_fields',
       sql`${t.allowedFields} <@ array['name', 'email', 'roles']::text[] and ${eachFieldOnce}`,
     ),
+    check('lti_tools_roster_known', sql`${t.roster} in ('off', 'names', 'emails')`),
     check('lti_tools_custom_object', sql`jsonb_typeof(${t.custom}) = 'object'`),
   ],
 );

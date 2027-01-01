@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { Changes } from '../../sign-in/_screen/useChanges';
+import { REMOVE_ADDON } from '../_addon/stop-copy';
 import { removeToolAction } from '../_actions/actions';
 import type { RemoveResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
@@ -36,7 +37,7 @@ export function RemoveTool({ open, tool, changes, onClose }: RemoveToolProps): J
       open={open}
       tone="danger"
       title={C.removeTitle(tool.name)}
-      message={C.REMOVE_TEXT}
+      message={tool.addon ? REMOVE_ADDON : C.REMOVE_TEXT}
       confirmLabel={C.REMOVE_CONFIRM}
       loading={changes.pending}
       onClose={onClose}

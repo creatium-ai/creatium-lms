@@ -6,7 +6,9 @@ import {
   type LtiToolRow,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { isStopped } from '../addons/stopped.js';
 import { type LtiContext } from './context.js';
+import { readsRoster } from './claims.js';
 import { codeOf } from '../errors.js';
 import { answerOAuthError, hashOf, newSecret, readForm, UUID } from './http.js';
 
@@ -24,9 +26,9 @@ function refuseClient(res: Response): void {
 // Read before the signature is checked, only to know whose keys to check it with.
 async function claimedTool(ctx: LtiContext, assertion: string): Promise<LtiToolRow | undefined> {
   const clientId = lti.claimedClientId(assertion);
-  return clientId && UUID.test(clientId)
-    ? await findLtiToolByClientId(ctx.db(), clientId)
-    : undefined;
+  const tool =
+    clientId && UUID.test(clientId) ? await findLtiToolByClientId(ctx.db(), clientId) : undefined;
+  return tool && !(await isStopped(ctx, tool.id, 'token')) ? tool : undefined;
 }
 
 type Verified = { tool: LtiToolRow; jti: string; expiresAt: Date };
@@ -93,7 +95,11 @@ function answerToken(res: Response, token: string, scopes: readonly string[]): v
     });
 }
 
-/** The client credentials grant (LTI Security Framework 4.1), for the grade services. */
+// Of those asked for. Who is in a course only where an admin lets this tool read it.
+const scopesFor = (ctx: LtiContext, tool: LtiToolRow, asked: readonly string[]): string[] =>
+  asked.filter((scope) => scope !== lti.ROSTER_SCOPE || readsRoster(tool, ctx.installMode));
+
+/** The client credentials grant (LTI Security Framework 4.1), for the tool's services. */
 async function issue(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   const read = lti.readTokenRequest((req.body as Record<string, unknown> | undefined) ?? {});
   if (!read.ok) {
@@ -111,6 +117,11 @@ async function issue(ctx: LtiContext, req: Request, res: Response): Promise<void
     answerOAuthError(res, 429, 'invalid_request', 'Too many token requests; try again later');
     return;
   }
+  const scopes = scopesFor(ctx, tool, read.scopes);
+  if (scopes.length === 0) {
+    answerOAuthError(res, 400, 'invalid_scope', 'An admin of the LMS has not allowed this');
+    return;
+  }
   const token = newSecret();
   const granted = await grantLtiAccessToken(ctx.db(), {
     toolId: tool.id,
@@ -119,14 +130,14 @@ async function issue(ctx: LtiContext, req: Request, res: Response): Promise<void
     jti: verified.jti,
     assertionExpiresAt: verified.expiresAt,
     tokenHash: hashOf(token),
-    scopes: read.scopes,
+    scopes,
   });
   if (granted.status !== 'issued') {
     ctx.log({ ...NOT_GRANTED[granted.status], toolId: tool.id });
     refuseClient(res);
     return;
   }
-  answerToken(res, token, read.scopes);
+  answerToken(res, token, scopes);
 }
 
 export function registerTokenEndpoint(router: Router, ctx: () => LtiContext): void {

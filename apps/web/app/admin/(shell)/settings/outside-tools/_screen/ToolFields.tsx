@@ -78,6 +78,30 @@ function KeyFields({ form, tool }: Omit<ToolFieldsProps, 'sharesPersonData'>): J
   );
 }
 
+/** Off until ticked. Email addresses are a second choice, and go with the first. */
+function Roster({ form }: Pick<ToolFieldsProps, 'form'>): JSX.Element {
+  const { roster } = form.values;
+  const isOn = roster !== 'off';
+  return (
+    <>
+      <Checkbox
+        label={C.ROSTER.label}
+        description={C.ROSTER.description}
+        checked={isOn}
+        onChange={(mayRead) => form.set({ roster: mayRead ? 'names' : 'off' })}
+      />
+      {isOn ? (
+        <Checkbox
+          label={C.ROSTER.emails}
+          description={C.ROSTER.emailsDescription}
+          checked={roster === 'emails'}
+          onChange={(withEmails) => form.set({ roster: withEmails ? 'emails' : 'names' })}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Privacy({ form, sharesPersonData }: Omit<ToolFieldsProps, 'tool'>): JSX.Element {
   const { allowedFields } = form.values;
   return (
@@ -97,8 +121,31 @@ function Privacy({ form, sharesPersonData }: Omit<ToolFieldsProps, 'tool'>): JSX
           }}
         />
       ))}
+      <Roster form={form} />
       <S.Soft>{C.PRIVACY.later}</S.Soft>
     </S.Privacy>
+  );
+}
+
+/** Where the tool is and how it proves itself. An add-on has these from its file. */
+function Connection({ form, tool }: Omit<ToolFieldsProps, 'sharesPersonData'>): JSX.Element {
+  if (tool?.addon) {
+    return <S.Soft>{C.FROM_FILE}</S.Soft>;
+  }
+  return (
+    <>
+      <AddressLine form={form} field="loginUrl" />
+      <AddressLine form={form} field="targetLinkUri" />
+      <AddressLine form={form} field="deepLinkUrl" />
+      <TextArea
+        {...about(form, 'redirectUris')}
+        rows={2}
+        spellCheck={false}
+        autoCapitalize="none"
+        onChange={(event) => form.set({ redirectUris: event.target.value })}
+      />
+      <KeyFields form={form} tool={tool} />
+    </>
   );
 }
 
@@ -111,17 +158,7 @@ export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): J
         maxLength={NAME_LENGTH}
         onChange={(event) => form.set({ name: event.target.value })}
       />
-      <AddressLine form={form} field="loginUrl" />
-      <AddressLine form={form} field="targetLinkUri" />
-      <AddressLine form={form} field="deepLinkUrl" />
-      <TextArea
-        {...about(form, 'redirectUris')}
-        rows={2}
-        spellCheck={false}
-        autoCapitalize="none"
-        onChange={(event) => form.set({ redirectUris: event.target.value })}
-      />
-      <KeyFields form={form} tool={tool} />
+      <Connection form={form} tool={tool} />
       <CustomLines form={form} tool={tool} />
       <Privacy form={form} sharesPersonData={sharesPersonData} />
       {form.problem ? (

@@ -71,3 +71,4 @@ export * from './schema/company-policies.js';
 export * from './schema/background-jobs.js';
 export * from './schema/learner-notes.js';
 export * from './schema/webhooks.js';
+export * from './schema/addons.js';

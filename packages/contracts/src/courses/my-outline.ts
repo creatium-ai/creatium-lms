@@ -5,6 +5,7 @@ import {
   ItemCounts,
   LaunchResponse,
   LearnerCompletion,
+  SeenAddon,
 } from './attempt.js';
 import { Renewing } from './certificate-renewal.js';
 import { CompletedDay } from './completion-mark.js';
@@ -26,6 +27,7 @@ export const MyItem = z.object({
   durationSeconds: z.int().nullable(),
   /** The site a link opens, for the page to name before the click. Null for other kinds. */
   linkHost: z.string().nullable(),
+  addon: SeenAddon.optional(),
   /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
   activity: LinkActivity.optional(),
   openIn: LinkOpening.optional(),

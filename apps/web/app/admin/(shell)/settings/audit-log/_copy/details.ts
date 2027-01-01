@@ -167,7 +167,7 @@ function changedText(fields: string[], subject: AuditParty): string {
 }
 
 /** Lists that say nothing when nothing is in them. */
-const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed'];
+const CAN_BE_EMPTY: readonly string[] = ['ruleIds', 'pathIds', 'changed', 'toldFields'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>

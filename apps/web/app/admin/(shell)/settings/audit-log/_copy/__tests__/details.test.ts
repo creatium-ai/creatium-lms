@@ -94,10 +94,22 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
         'targetLinkUri',
         'custom',
         'allowedFields',
+        'roster',
       ],
     },
   ],
   'lti_tool.removed': ['lti_tool', {}],
+  'lti_tool.roster_read': ['lti_tool', { courseId: ID }],
+  'addon.updated': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name'], readsPeople: 'off' },
+  ],
+  'addon.paused': ['lti_tool', {}],
+  'addon.resumed': ['lti_tool', {}],
+  'addon.installed': [
+    'lti_tool',
+    { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'], readsPeople: 'names' },
+  ],
   'lti_key.rotated': ['lti_platform_key', {}],
   'webhook.added': ['organisation', WEBHOOK],
   'webhook.changed': ['organisation', WEBHOOK],
@@ -348,6 +360,18 @@ describe('the details of a record', () => {
     ]);
     expect(linesOf({ webhookEvents: ['something_new'] })).toEqual(['Sent when: something_new']);
     expect(linesOf({ webhookIds: 'directory' })).toEqual(['Ids for people: of the directory sync']);
+  });
+
+  it('says what an add-on was allowed when it was installed', () => {
+    const agreed = { addonDomain: 'quiz.example.test', toldFields: ['name', 'email'] };
+    expect(linesOf({ ...agreed, readsPeople: 'names' }, {}, 'lti_tool')).toEqual([
+      'Add-on: quiz.example.test',
+      'Told about a learner: name, email address',
+      'People in a course: names only',
+    ]);
+    expect(linesOf({ toldFields: [], readsPeople: 'off' })).toEqual([
+      'People in a course: not allowed',
+    ]);
   });
 
   it('names the groups of tools an admin turned off and on for assistants', () => {

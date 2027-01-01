@@ -1,4 +1,4 @@
-import type { LtiField } from '@open-lms/contracts';
+import type { LtiField, LtiRoster } from '@open-lms/contracts';
 import type { KeyKind, PlainField } from '../_state/form';
 
 export const ADD = {
@@ -92,6 +92,8 @@ export const movedText = (differs: string, isOtherTicks: boolean, isOtherKey: bo
 export const KEEP_KEY =
   'A key is saved, and is not shown again. Paste a new one only to replace it.';
 
+export const FROM_FILE = 'Its addresses and its key come from the file of its maker.';
+
 export const KEY_KIND = 'The key of the tool';
 export const KEY_KINDS: readonly { value: KeyKind; label: string; description: string }[] = [
   {
@@ -117,3 +119,17 @@ export const ALLOWED: readonly { field: LtiField; label: string; description: st
   },
   { field: 'roles', label: 'Role', description: 'That this person is a learner.' },
 ];
+
+export const ROSTER = {
+  label: 'Read who is in a course',
+  description:
+    'The names of everyone in a course that uses this tool, also of people who never opened it.',
+  emails: 'Email addresses too',
+  emailsDescription: 'With them the tool can write to everyone in the course.',
+} as const;
+/** The same choice, as what somebody else saved. */
+export const ROSTER_SAID: Readonly<Record<LtiRoster, string>> = {
+  off: 'not allowed',
+  names: 'names only',
+  emails: 'names and email addresses',
+};

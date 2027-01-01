@@ -114,6 +114,10 @@ export type ItemCounts = z.infer<typeof ItemCounts>;
  */
 export const CompletedByHand = z.boolean().optional();
 
+/** What a lesson of an add-on is called, and who makes it. Left out for any other lesson. */
+export const SeenAddon = z.object({ name: z.string(), maker: z.string() });
+export type SeenAddon = z.infer<typeof SeenAddon>;
+
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
 export const MyCourse = z.object({
   enrolmentId: z.guid(),
@@ -161,6 +165,7 @@ export const MyCourse = z.object({
     durationSeconds: z.number().int().nullable(),
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: z.string().nullable(),
+    addon: SeenAddon.optional(),
     completion: LearnerCompletion.nullable(),
     /** Left out unless the course is a video. */
     video: VideoBefore.optional(),

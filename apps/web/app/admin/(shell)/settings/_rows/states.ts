@@ -83,8 +83,11 @@ async function outsideTools(): Promise<string | null> {
   if (!tools.ok) {
     return tools.kind === 'off' ? onOff(false) : null;
   }
-  const count = tools.data.items.length;
-  return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  const { items } = tools.data;
+  const count = items.length;
+  const stopped = items.filter(({ addon }) => addon?.stopped).length;
+  const text = `${count} ${count === 1 ? 'tool' : 'tools'}`;
+  return count === 0 ? NONE : `${text}${stopped > 0 ? `, ${stopped} stopped` : ''}`;
 }
 
 async function webhooks(): Promise<string | null> {

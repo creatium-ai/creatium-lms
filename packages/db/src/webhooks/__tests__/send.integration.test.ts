@@ -2,9 +2,10 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, seedEnrolment, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
+import { setAddonPaused } from '../../addons/index.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
 import { subjectOf } from '../../lti/launches.js';
-import { organisations, scimTokens, webhookDeliveries } from '../../schema.js';
+import { ltiAddons, organisations, scimTokens, webhookDeliveries } from '../../schema.js';
 import {
   addTestDelivery,
   endLateWebhookDeliveries,
@@ -147,6 +148,63 @@ describe('the id of a person in a message', () => {
     expect(await told(id)).toEqual([]);
     await revoke(null);
     expect(await told(id)).toEqual([userId]);
+  });
+});
+
+describe('a message for an add-on', () => {
+  const HOSTS = ['tool.example.test'];
+
+  it('waits while the add-on is paused or its host is not on the list', async () => {
+    const { toolId, webhookId } = await webhookOfTool(t.db, world.admin);
+    await t.db.insert(ltiAddons).values({
+      ...{ toolId, organisationId: world.org, domain: HOSTS[0], hosts: HOSTS, maker: 'A maker' },
+      asked: { fields: [], roster: 'off', events: [] },
+    });
+    await seedEnrolment(t.db, world.org);
+    const due = async (hosts?: string[]) => (await webhooksToSend(t.db, hosts)).includes(webhookId);
+    const takenWith = async (hosts?: string[]) =>
+      (await takeWebhookDeliveries(t.db, webhookId, 10, hosts)).length;
+    const testWith = (hosts?: string[]) =>
+      addTestDelivery(t.db, world.admin, ADMINS, webhookId, hosts);
+
+    // No list at all stops every add-on, and no other webhook.
+    expect([await due(), await takenWith()]).toEqual([false, 0]);
+    expect(await webhooksToSend(t.db)).toContain(world.webhook.id);
+    expect(await due(['other.example.test'])).toBe(false);
+    expect(await testWith([])).toBe('stopped');
+
+    await setAddonPaused(t.db, world.admin, ADMINS, toolId, { paused: true });
+    expect([await due(HOSTS), await takenWith(HOSTS)]).toEqual([false, 0]);
+    expect(await testWith(HOSTS)).toBe('stopped');
+
+    await setAddonPaused(t.db, world.admin, ADMINS, toolId, { paused: false });
+    expect([await due(HOSTS), await takenWith(HOSTS)]).toEqual([true, 1]);
+  });
+
+  it('is dropped when an admin chooses so, and no other message is', async () => {
+    const { toolId, webhookId } = await webhookOfTool(t.db, world.admin);
+    await t.db.insert(ltiAddons).values({
+      ...{ toolId, organisationId: world.org, domain: HOSTS[0], hosts: HOSTS, maker: 'A maker' },
+      asked: { fields: [], roster: 'off', events: [] },
+    });
+    await seedEnrolment(t.db, world.org);
+    const taken = () => takeWebhookDeliveries(t.db, webhookId, 10, HOSTS);
+    const [sent] = await taken();
+    await noteWebhookDelivery(t.db, sent, {});
+    await seedEnrolment(t.db, world.org);
+    const turn = (paused: boolean) =>
+      setAddonPaused(t.db, world.admin, ADMINS, toolId, { paused, dropWaiting: true });
+    const left = async () =>
+      (await rows()).filter((row) => row.webhookId === webhookId).map(({ state }) => state);
+
+    // It is not paused, so nothing changes.
+    await turn(false);
+    await turn(true);
+    expect((await left()).sort()).toEqual(['sent', 'waiting']);
+    await turn(false);
+    expect(await left()).toEqual(['sent']);
+    expect(await taken()).toEqual([]);
+    expect(await take()).toHaveLength(3);
   });
 });
 

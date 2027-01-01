@@ -1,5 +1,6 @@
 import './instrument.js';
 import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
+import { addonHosts } from './addons/hosts.js';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
@@ -91,12 +92,20 @@ if (!lti.ok) {
   logger.warn(`LTI is off: ${lti.problem}. LTI launches and /lti answer 503 until then.`);
 }
 
+const addons = addonHosts(process.env);
+if (addons.problem) {
+  logger.warn(`Add-ons are off: ${addons.problem}.`);
+}
+
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
 const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
-const webhooks = { box: aiProviders.box };
+const installMode = contextInstallMode(process.env);
+// A server that shares nothing about people tells add-ons nothing either.
+const toldAddons = installMode === 'connected' ? addons.hosts : [];
+const webhooks = { box: aiProviders.box, addonHosts: toldAddons };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
 const { scorm, withContent } = await startScorm(process.env, db, logTo(logger), aiProviders.box);
 
@@ -130,7 +139,7 @@ const app = createApp({
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
   launchSigningBroken: launchSigning.broken,
-  contextInstallMode: contextInstallMode(process.env),
+  contextInstallMode: installMode,
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
@@ -138,7 +147,11 @@ const app = createApp({
   coursePictures,
   pushEnabled: !!push,
   scimBaseUrl: scimBaseUrl(process.env),
-  lti: { settings: lti, installMode: contextInstallMode(process.env) },
+  lti: {
+    settings: lti,
+    installMode,
+    addonHosts: addons.hosts,
+  },
   media,
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),

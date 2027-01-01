@@ -6,6 +6,7 @@ export const TOOL_COPY = {
   tool: 'Outside tool',
   toolHint: 'An admin keeps this list in Settings, under Outside tools.',
   chooseTool: 'Choose a tool',
+  stopped: (name: string) => `${name} (stopped for now)`,
   searchTools: 'Search tools',
   toolNeeded: 'Choose the tool that this opens.',
   save: 'Save as draft',

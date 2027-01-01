@@ -1556,6 +1556,7 @@ A course can open an outside tool, such as an AI coach, over LTI 1.3. This is of
 | `LTI_KEY_ENCRYPTION_KEY`          | 32 random bytes in base64. A secret: it encrypts the LMS's signing keys                          | None                           |
 | `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` | The key before, only while [changing it](#change-the-lti-key). A secret                          | None                           |
 | `LTI_FRAME_ANCESTORS`             | Web app's origin, such as `https://learn.example.org`. More than one are separated by commas     | The origin of `LMS_PUBLIC_URL` |
+| `LTI_ADDON_HOSTS`                 | Host names of the [add-ons](add-ons.md) an admin may install, separated by commas                | None                           |
 | `CONTEXT_INSTALL_MODE`            | `connected` lets names, emails and roles reach a tool whose admin allows each. Otherwise none do | `internal-only`                |
 
 1. Send `/lti` and everything under it to the API at the address you choose. That can be the web
