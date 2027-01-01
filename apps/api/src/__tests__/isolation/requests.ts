@@ -18,6 +18,9 @@ const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 /** Parts of another course for the course with modules. */
 const PARTS = { fromRevision: 0, revision: 0, wasPublished: true };
 const partsPath = (a: Things) => `/courses/${a.dividedCourse}/modules/${a.module}/parts`;
+// A course without modules has no place for a part, and says so once the part was found.
+const NO_MODULE = crypto.randomUUID();
+const noPlacePath = (a: Things) => `/courses/${a.course}/modules/${NO_MODULE}/parts`;
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const iconPath = ({ iconVersion }: Things) => '/admin/brand/icon?version=' + iconVersion;
 const versionedIconPath = ({ iconVersion }: Things) =>
@@ -507,7 +510,11 @@ const requests: Record<string, With | With[]> = {
   ],
   'POST /courses/:courseId/modules/:moduleId/parts': [
     at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, itemIds: [a.course] })),
-    at(partsPath, (a) => ({ ...PARTS, fromCourseId: a.course, moduleIds: [a.module] })),
+    at(noPlacePath, (a) => ({
+      ...PARTS,
+      fromCourseId: a.dividedCourse,
+      moduleIds: [a.module],
+    })),
   ],
   'GET /courses/:courseId/catalog': at((a) => `/courses/${a.course}/catalog`),
   'PUT /courses/:courseId/catalog': at(
@@ -1164,10 +1171,14 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/webhooks/:id': at(
     (a) => `/admin/webhooks/${a.webhook}`,
-    () => ({ events: ['person.enrolled'], was: ['course.completed'] }),
+    () => ({ events: ['person.enrolled'], revision: 0 }),
   ),
   'DELETE /admin/webhooks/:id': at((a) => `/admin/webhooks/${a.webhook}`),
   'GET /admin/webhooks/:id/deliveries': at((a) => `/admin/webhooks/${a.webhook}/deliveries`),
+  'POST /admin/webhooks/:id/secret': at(
+    (a) => `/admin/webhooks/${a.webhook}/secret`,
+    () => ({ revision: 0 }),
+  ),
   'POST /admin/webhooks/:id/test': at((a) => `/admin/webhooks/${a.webhook}/test`),
   'POST /admin/lti/addons/read': at(
     () => '/admin/lti/addons/read',

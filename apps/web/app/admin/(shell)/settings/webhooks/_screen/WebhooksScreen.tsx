@@ -15,11 +15,12 @@ import type { RemoveResult, TestResult } from '../_state/change';
 import type { IdChoices, WebhooksView } from '../_state/load';
 import { AddWebhook } from './AddWebhook';
 import { ChangeEvents } from './ChangeEvents';
+import { NewSecret } from './NewSecret';
 import * as S from './styles';
 import { useWebhookChanges, type WebhookChanges } from './useWebhookChanges';
 import { WebhookCard, type WebhookDid } from './WebhookCard';
 
-type Asked = { kind: 'add' } | { kind: 'change' | 'remove'; webhook: Webhook };
+type Asked = { kind: 'add' } | { kind: 'change' | 'renew' | 'remove'; webhook: Webhook };
 interface AskedProps {
   asked: Asked | null;
   open: boolean;
@@ -61,6 +62,8 @@ function AskedDialog({ asked, choices, ...rest }: AskedProps): JSX.Element | nul
       return <AddWebhook {...rest} choices={choices} />;
     case 'change':
       return <ChangeEvents {...rest} webhook={asked.webhook} />;
+    case 'renew':
+      return <NewSecret {...rest} webhook={asked.webhook} />;
     case 'remove':
       return <Remove {...rest} webhook={asked.webhook} />;
     default:

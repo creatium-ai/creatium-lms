@@ -113,6 +113,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'lti_key.rotated': ['lti_platform_key', {}],
   'webhook.added': ['organisation', WEBHOOK],
   'webhook.changed': ['organisation', WEBHOOK],
+  'webhook.secret_renewed': ['organisation', { webhookHost: 'hooks.example.test' }],
   'webhook.removed': ['organisation', { webhookHost: 'hooks.example.test' }],
   'webhook.tested': ['organisation', { webhookHost: 'hooks.example.test' }],
   'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],

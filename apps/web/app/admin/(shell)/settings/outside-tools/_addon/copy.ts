@@ -1,5 +1,5 @@
 import type { AddonRead } from '@open-lms/contracts';
-import { NEEDS_KEY } from '../../webhooks/_copy';
+import { NEEDS_KEY, RENEW } from '../../webhooks/_copy';
 
 export const OPEN = 'Add from a file';
 export const CHOOSE = {
@@ -37,8 +37,7 @@ export const ASK = {
 } as const;
 
 /** Also said when the answer to an earlier try was lost, and its secret with it. */
-const NEW_SECRET =
-  'If you never got its secret, remove it and add the file again: that gives a new one.';
+const NEW_SECRET = `If you never got the secret of its webhook, go to Webhooks and choose ${RENEW.open}.`;
 
 /** What is wrong with the chosen file, with what its maker has to know. */
 export function fileProblem(read: Exclude<AddonRead, Addon>): string {

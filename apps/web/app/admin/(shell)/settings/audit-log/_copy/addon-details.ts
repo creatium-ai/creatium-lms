@@ -14,5 +14,5 @@ export const ADDON_DETAILS: Readonly<Record<string, (value: string[]) => string>
   addonDomain: ([domain]) => `Add-on: ${domain}`,
   toldFields: (fields) =>
     `Told about a learner: ${fields.map((field) => TOLD[field] ?? field).join(', ')}`,
-  readsPeople: ([people]) => `People in a course: ${PEOPLE[people] ?? people}`,
+  readsPeople: ([people = '']) => `People in a course: ${PEOPLE[people] ?? people}`,
 };

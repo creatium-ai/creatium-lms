@@ -6,7 +6,7 @@ import { type SecretOwner } from '../modules/secrets/secret-box.js';
 const SECRET_START = 'whsec_';
 const SECRET_BYTES = 32;
 
-/** What the other system checks each message with. Shown once, to the admin who adds it. */
+/** What the other system checks each message with. Shown once, to the admin who made it. */
 export const newWebhookSecret = (): string =>
   `${SECRET_START}${randomBytes(SECRET_BYTES).toString('base64')}`;
 
@@ -50,23 +50,28 @@ export function webhookBody(told: Told): string {
   return JSON.stringify(message);
 }
 
+function signatureOf(signed: string, secret: string): string {
+  const key = Buffer.from(secret.slice(SECRET_START.length), 'base64');
+  return `v1,${createHmac('sha256', key).update(signed).digest('base64')}`;
+}
+
 /**
  * The headers of the Standard Webhooks convention, so that the other system can check a message
  * with a library it has. The time is that of the try: an old message sent again by somebody else
- * can be told from a late one.
+ * can be told from a late one. One signature for each secret: while the secret changes, the other
+ * system may know the old one or the new one.
  */
 export function webhookHeaders(
-  { id, body, secret }: { id: string; body: string; secret: string },
+  { id, body, secrets }: { id: string; body: string; secrets: readonly string[] },
   now = Date.now(),
 ): Record<string, string> {
   const timestamp = String(Math.floor(now / 1000));
-  const key = Buffer.from(secret.slice(SECRET_START.length), 'base64');
-  const signature = createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64');
+  const signed = `${id}.${timestamp}.${body}`;
   return {
     'content-type': 'application/json',
     'user-agent': 'open-lms-webhooks/1',
     'webhook-id': id,
     'webhook-timestamp': timestamp,
-    'webhook-signature': `v1,${signature}`,
+    'webhook-signature': secrets.map((secret) => signatureOf(signed, secret)).join(' '),
   };
 }

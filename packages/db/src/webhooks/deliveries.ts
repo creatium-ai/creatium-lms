@@ -49,6 +49,13 @@ async function testRefused(
   return (await tx.$count(auditEvents, lately)) >= TESTS ? 'too_many' : undefined;
 }
 
+/** Where a message goes, and what it is signed with. */
+function placeOf(webhook: WebhookRow) {
+  const { url, sealedSecret, sealedWith, oldSealedSecret, oldSealedWith, oldSecretUntil } = webhook;
+  const until = oldSecretUntil?.toISOString() ?? null;
+  return { url, sealedSecret, sealedWith, oldSealedSecret, oldSealedWith, oldSecretUntil: until };
+}
+
 /** A message that is about nobody, taken already: whoever asked for it sends it. */
 export const addTestDelivery = (
   db: Database,
@@ -83,7 +90,6 @@ export const addTestDelivery = (
       targetId: organisationId,
       details: { webhookHost: hostOf(webhook.url) },
     });
-    const { url, sealedSecret, sealedWith } = webhook;
     const happenedAt = row.happenedAt.toISOString();
-    return { ...row, personId: null, happenedAt, url, sealedSecret, sealedWith };
+    return { ...row, personId: null, happenedAt, ...placeOf(webhook) };
   });

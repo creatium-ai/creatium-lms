@@ -44,8 +44,8 @@ so. Nothing about people can be allowed where `CONTEXT_INSTALL_MODE` is not `con
 Values of its own that the file wants sent back each time it opens (`custom_parameters`) are in one closed line of
 the page, **Extra values it asks for**.
 
-If the secret was lost on its way, remove the tool and add the file again. Adding the same file a second time
-changes nothing.
+If the secret was lost on its way, choose **New secret** at **Webhooks**, and give that one to its maker ([how it
+works](webhooks.md#make-a-new-secret)). Do not remove the add-on for it. Adding the same file a second time changes nothing.
 
 What the admin allowed is in the audit log (`addon.installed`). The addresses and the key of an add-on cannot be
 changed by hand. Its name, its custom parameters and what it may know can.

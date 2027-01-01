@@ -14,7 +14,7 @@ export const FULL = `You have ${WEBHOOK_LIMITS.webhooks} webhooks, which is the 
 export const NEEDS_KEY =
   'This server has no key to keep a secret with yet, so no webhook can be added. Ask whoever runs it to set CONNECTOR_SECRETS_KEY.';
 export const SECRET_LOST =
-  'Nothing is sent: the key of this server was changed, and the secret cannot be read any more. Remove this webhook and add it again.';
+  'Nothing is sent: the key of this server was changed, and the secret cannot be read any more. Make a new secret and put it into your other system.';
 export const ADDON_OFF =
   'Nothing is sent: the add-on it belongs to is paused, or your server does not allow it. Messages wait for three days.';
 export const EMPTY = { title: 'No webhooks', body: 'Nothing is sent to other systems.' } as const;
@@ -70,6 +70,18 @@ export const CHANGE = {
   busy: 'Saving',
   done: 'Saved.',
 } as const;
+export const RENEW = {
+  open: 'New secret',
+  title: 'Make a new secret?',
+  text: 'Messages are signed with the new secret at once. For 24 hours they are signed with the old one too, so you have time to change your other system.',
+  lost: 'Messages are signed with the new secret at once. Put it into your other system.',
+  again:
+    'The last change is less than 24 hours old. The secret from before it stops working at once.',
+  submit: 'Make a new secret',
+  busy: 'Making it',
+  done: 'The new secret is in use.',
+} as const;
+export const OLD_SECRET = 'Also signed with the old secret until';
 export const TEST = { open: 'Send a test', arrived: 'The test arrived.' } as const;
 export const REMOVE = {
   open: 'Remove',
@@ -119,8 +131,7 @@ export const testFailed = (delivery: WebhookDelivery): string =>
 const OWN = {
   full: FULL,
   needs_key: NEEDS_KEY,
-  duplicate:
-    'This address is already in the list. To get a new secret, remove it and add it again.',
+  duplicate: 'This address is already in the list. You can make a new secret for it there.',
   moved: 'Someone else changed this webhook, so nothing was saved. The list shows it as it is now.',
   no_tool: 'This outside tool was removed meanwhile. Choose another one or none.',
   no_directory: 'No directory sync is in use any more. Choose other ids.',

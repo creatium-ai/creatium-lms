@@ -42,7 +42,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - The brand: its look, logo, pictures and learner theme
 - The AI coach, and the AI provider and model. Never the key
 - Connectors, and the apps people connect through. Never a key or a secret
-- Webhooks: added, changed, removed and tested, with the host of the address. Never the secret
+- Webhooks: added, changed, removed, tested and given a new secret, with the host of the address. Never the secret
 - The mail server, course emails, due date reminders, and weekly emails to team managers
 - The organization itself: created, renamed, closed, reopened, and moved to or from another server
 - The sign-in service that opens the organization, set or removed by whoever runs the server. The record

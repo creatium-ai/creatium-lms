@@ -38,7 +38,7 @@ function whyNot(failure: ApiFailure): InstallResult {
     return reasonOf(failure);
   }
   const [message] = (failure.paths ?? []).flatMap((path) =>
-    Object.hasOwn(NOT_ADDED, path) ? NOT_ADDED[path] : [],
+    Object.hasOwn(NOT_ADDED, path) ? (NOT_ADDED[path] ?? []) : [],
   );
   return { kind: 'not_added', message: message ?? NOT_ADDED.other };
 }

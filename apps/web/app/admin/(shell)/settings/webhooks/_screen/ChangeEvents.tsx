@@ -20,7 +20,7 @@ export interface ChangeEventsProps {
 export function ChangeEvents({ open, webhook, changes, onClose }: ChangeEventsProps): JSX.Element {
   const [events, setEvents] = useState(webhook.events);
   const save = async (): Promise<void> => {
-    const body = { events, was: webhook.events };
+    const body = { events, revision: webhook.revision };
     const result = await changes.send<ChangeResult>(() => changeWebhookAction(webhook.id, body));
     // Also when it was refused: the page says why, and the list may no longer be what is here.
     onClose();

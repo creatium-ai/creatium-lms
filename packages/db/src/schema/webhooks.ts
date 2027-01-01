@@ -40,6 +40,12 @@ export const webhooks = pgTable(
     /** Opens only for this row and this address. */
     sealedSecret: text('sealed_secret').notNull(),
     sealedWith: text('sealed_with').notNull(),
+    /** The secret before this one. Until then messages are signed with it too. */
+    oldSealedSecret: text('old_sealed_secret'),
+    oldSealedWith: text('old_sealed_with'),
+    oldSecretUntil: at('old_secret_until'),
+    /** One more after each change: a change made from an older one is refused. */
+    revision: integer('revision').notNull().default(0),
     createdAt: at('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -52,6 +58,10 @@ export const webhooks = pgTable(
     }).onDelete('cascade'),
     check('webhooks_one_kind_of_ids', sql`not ${t.directoryIds} or ${t.toolId} is null`),
     check('webhooks_https', sql`${t.url} like 'https://%'`),
+    check(
+      'webhooks_old_secret',
+      sql`num_nonnulls(${t.oldSealedSecret}, ${t.oldSealedWith}, ${t.oldSecretUntil}) in (0, 3)`,
+    ),
   ],
 );
 

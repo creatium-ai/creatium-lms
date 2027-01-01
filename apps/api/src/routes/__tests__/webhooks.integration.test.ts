@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +53,7 @@ const call = (method: 'get' | 'post' | 'put' | 'delete', path = '', by = admin) 
     [method](PATH + path)
     .set({ authorization: `Bearer ${by.token}` });
 const add = (body: object = NEW) => call('post').send(body);
-const round = () => sendWebhooks({ db: t.db, box, post }, () => true);
+const round = (now?: () => number) => sendWebhooks({ db: t.db, box, post, now }, () => true);
 
 describe('an address that is told', () => {
   it('is there only once an admin adds it, and shows its secret that one time', async () => {
@@ -120,16 +120,22 @@ describe('an address that is told', () => {
     const manager = await signIn.caller(org, 'manager');
     await call('get', '', manager).expect(403);
     const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
-    const body = { events: ['certificate.given'], was: NEW.events };
+    const body = { events: ['certificate.given'], revision: 0 };
     await call('put', `/${id}`, other).send(body).expect(404);
     await call('delete', `/${id}`, other).expect(404);
     await call('get', `/${id}/deliveries`, other).expect(404);
     await call('post', `/${id}/test`, other).expect(404);
+    await call('post', `/${id}/secret`, other).send({ revision: 0 }).expect(404);
+    await call('post', `/${id}/secret`, manager).send({ revision: 0 }).expect(403);
     expect(post).not.toHaveBeenCalled();
     await call('put', `/${id}`).send(body).expect(200);
-    await call('put', `/${id}`)
-      .send({ events: ['person.enrolled'], was: NEW.events })
-      .expect(409);
+    const late = { events: ['person.enrolled'], revision: 0 };
+    const refused = await call('put', `/${id}`).send(late).expect(409);
+    expect(refused.body.error.details[0].path).toBe('revision');
+    await call('post', `/${id}/secret`).send({ revision: 0 }).expect(409);
+    expect((await call('get')).body.items).toMatchObject([
+      { events: ['certificate.given'], revision: 1 },
+    ]);
     await call('delete', `/${id}`).expect(204);
   });
 });
@@ -191,6 +197,88 @@ describe('the messages', () => {
   });
 });
 
+describe('a new secret', () => {
+  const HOUR = 60 * 60 * 1000;
+  let now: number;
+  let id: string;
+  let first: string;
+  beforeEach(async () => {
+    now = Date.parse('2027-01-01T10:00:00.000Z');
+    webhooks.now = () => now;
+    ({ id, secret: first } = (await add().expect(201)).body);
+  });
+  const renew = async (revision: number) =>
+    (await call('post', `/${id}/secret`).send({ revision }).expect(200)).body;
+  const signature = (secret: string, { headers, body }: Parameters<Post>[1]) => {
+    const signed = `${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`;
+    const key = Buffer.from(secret.replace('whsec_', ''), 'base64');
+    return `v1,${createHmac('sha256', key).update(signed).digest('base64')}`;
+  };
+  /** Which of these secrets the next message is signed with, in the order of its signatures. */
+  const signers = async (...secrets: string[]) => {
+    post.mockClear();
+    await call('post', `/${id}/test`).expect(200);
+    const [[, sent]] = post.mock.calls;
+    return sent.headers['webhook-signature']
+      .split(' ')
+      .map((one) => secrets.findIndex((secret) => signature(secret, sent) === one));
+  };
+
+  it('signs at once, and the one before it for 24 hours more', async () => {
+    const renewed = await call('post', `/${id}/secret`).send({ revision: 0 }).expect(200);
+    expect(renewed.headers['cache-control']).toBe('no-store');
+    const { secret: second, ...webhook } = renewed.body;
+    expect(second).not.toBe(first);
+    expect(webhook).toMatchObject({ revision: 1, oldSecretUntil: '2027-01-02T10:00:00.000Z' });
+    expect((await call('get')).body.items).toEqual([webhook]);
+    now += 24 * HOUR - 1;
+    expect(await signers(first, second)).toEqual([1, 0]);
+    now += 1;
+    expect(await signers(first, second)).toEqual([1]);
+    expect((await call('get')).body.items[0]).not.toHaveProperty('oldSecretUntil');
+  });
+
+  it('signs what the round sends with both too', async () => {
+    const { secret: second } = await renew(0);
+    await seedEnrolment(t.db, org);
+    await round(() => now);
+    const [[, sent]] = post.mock.calls;
+    expect(sent.headers['webhook-signature']).toBe(
+      `${signature(second, sent)} ${signature(first, sent)}`,
+    );
+  });
+
+  it('ends the older of two at once', async () => {
+    const { secret: second } = await renew(0);
+    now += HOUR;
+    const { secret: third } = await renew(1);
+    expect(await signers(first, second, third)).toEqual([2, 1]);
+  });
+
+  it('is not made from an older page, so the secret another admin made stays', async () => {
+    const { secret: second } = await renew(0);
+    const refused = await call('post', `/${id}/secret`).send({ revision: 0 }).expect(409);
+    expect(refused.body.error.details[0].path).toBe('revision');
+    expect(await signers(first, second)).toEqual([1, 0]);
+  });
+
+  it('is sealed again with the one before it when the key of the server changes', async () => {
+    const { secret: second } = await renew(0);
+    const next = randomBytes(32);
+    await resealWebhooks(t.db, { box: secretBox(next, KEY) }, () => undefined);
+    webhooks.box = secretBox(next);
+    expect(await signers(first, second)).toEqual([1, 0]);
+  });
+
+  it('makes a webhook work again whose secret was lost', async () => {
+    webhooks.box = secretBox(randomBytes(32));
+    const { secret: second, ...webhook } = await renew(0);
+    expect(webhook).not.toHaveProperty('secretLost');
+    expect(webhook).not.toHaveProperty('oldSecretUntil');
+    expect(await signers(first, second)).toEqual([1]);
+  });
+});
+
 describe('a round', () => {
   const MANY = 25;
   /** Adds an address with this many messages to send. */
@@ -211,11 +299,7 @@ describe('a round', () => {
       now += 1_000;
       return { httpStatus: 200 };
     });
-    await sendWebhooks(
-      { db: t.db, box, post },
-      () => true,
-      () => now,
-    );
+    await round(() => now);
     // The two with many have one turn of ten at most before it.
     expect(calls().indexOf(urls[2])).toBeLessThanOrEqual(20);
     expect(urls.map((url) => calls().filter((called) => called === url).length)).toEqual([

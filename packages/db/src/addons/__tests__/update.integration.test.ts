@@ -6,6 +6,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { type LtiToolRow } from '../../lti/tools.js';
 import { type PeopleActor } from '../../people/index.js';
 import { ltiAddons, ltiTools, webhooks } from '../../schema.js';
+import { changeWebhookEvents } from '../../webhooks/index.js';
 import {
   addonNow,
   installAddon,
@@ -90,6 +91,9 @@ it('keeps a webhook with its secret, and changes when it is told', async () => {
   const keeps = { id, events: ['person.enrolled' as const] };
   await update({ webhooks: { ends: [], keeps } });
   expect(await itsWebhooks()).toMatchObject([{ ...keeps, sealedSecret: 'sealed' }]);
+  // A page that was open before cannot save over it.
+  const late = { id, events: ['course.completed' as const], revision: 0 };
+  expect(await changeWebhookEvents(t.db, admin, ADMINS, late)).toBe('changed_meanwhile');
 });
 
 it('is refused to somebody who may not, and for another company', async () => {

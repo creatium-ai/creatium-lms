@@ -65,6 +65,18 @@ test('an admin adds an address, tests it, changes it and removes it', async ({
     await expect(main.getByText('Course completed, Certificate given')).toBeVisible();
   });
 
+  await test.step('a new secret is shown once, and the old one works for a day', async () => {
+    await press(page, `New secret: ${HOST}`);
+    await expect(page.getByText(/For 24 hours they are signed with the old one too/)).toBeVisible();
+    await expectSound(page);
+    await press(page, 'Make a new secret');
+    await expect(page.getByText(/^whsec_/)).toBeVisible();
+    await press(page, 'Done');
+    await expect(page.getByText(/^whsec_/)).toHaveCount(0);
+    await expect(main.getByText(/Also signed with the old secret until/)).toBeVisible();
+    await expectSound(page);
+  });
+
   await test.step('it is removed after a question', async () => {
     await press(page, `Remove: ${HOST}`);
     await press(page, 'Remove webhook');

@@ -42,7 +42,20 @@ function Deliveries({ webhook, deliveries }: ShownWebhook): JSX.Element {
   );
 }
 
-export type WebhookDid = 'test' | 'change' | 'remove';
+/** Why nothing is sent to it now. */
+function WhyNot({ webhook, directory }: { webhook: Webhook; directory: boolean }): JSX.Element {
+  return (
+    <>
+      {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
+      {webhook.stopped ? <Notice tone="warning">{C.ADDON_OFF}</Notice> : null}
+      {webhook.directoryIds && !directory ? (
+        <Notice tone="warning">{C.DIRECTORY_OFF}</Notice>
+      ) : null}
+    </>
+  );
+}
+
+export type WebhookDid = 'test' | 'change' | 'renew' | 'remove';
 
 export interface WebhookCardProps {
   shown: ShownWebhook;
@@ -56,6 +69,7 @@ export interface WebhookCardProps {
 const ACTIONS = [
   ['test', C.TEST.open],
   ['change', C.CHANGE.open],
+  ['renew', C.RENEW.open],
   ['remove', C.REMOVE.open],
 ] as const;
 
@@ -71,12 +85,13 @@ export function WebhookCard({ shown, directory, busy, onDo }: WebhookCardProps):
           <S.Address>{webhook.url}</S.Address>
           <S.Soft>{webhook.events.map((event) => C.EVENT_LABELS[event]).join(', ')}</S.Soft>
           {sharedWith === undefined ? null : <S.Soft>{C.sameIds(sharedWith)}</S.Soft>}
+          {webhook.oldSecretUntil ? (
+            <S.Soft>
+              {C.OLD_SECRET} <When at={webhook.oldSecretUntil} />
+            </S.Soft>
+          ) : null}
         </Parts.TokenText>
-        {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
-        {webhook.stopped ? <Notice tone="warning">{C.ADDON_OFF}</Notice> : null}
-        {webhook.directoryIds && !directory ? (
-          <Notice tone="warning">{C.DIRECTORY_OFF}</Notice>
-        ) : null}
+        <WhyNot webhook={webhook} directory={directory} />
         <Parts.RowActions sx={{ justifyContent: 'flex-start' }}>
           {actions.map(([what, label]) => (
             <Button

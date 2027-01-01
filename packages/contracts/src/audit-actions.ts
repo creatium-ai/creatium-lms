@@ -152,6 +152,7 @@ export const AUDIT_ACTIONS = [
   'mcp.settings_updated',
   'webhook.added',
   'webhook.changed',
+  'webhook.secret_renewed',
   'webhook.removed',
   'webhook.tested',
   'context_policy.updated',
