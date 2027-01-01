@@ -48,10 +48,10 @@ beforeEach(async () => {
   webhooks = { box, post, resolve: outsideAddress };
 });
 
-const call = (method: 'get' | 'post' | 'put' | 'delete', path = '', by = admin) =>
-  request(createApp({ db: t.db, authenticate: signIn.authenticate, webhooks }))
-    [method](PATH + path)
-    .set({ authorization: `Bearer ${by.token}` });
+const call = (method: 'get' | 'post' | 'put' | 'delete', path = '', by = admin) => {
+  const app = request(createApp({ db: t.db, authenticate: signIn.authenticate, webhooks }));
+  return app[method](PATH + path).set({ authorization: `Bearer ${by.token}` });
+};
 const add = (body: object = NEW) => call('post').send(body);
 const round = (now?: () => number) => sendWebhooks({ db: t.db, box, post, now }, () => true);
 
