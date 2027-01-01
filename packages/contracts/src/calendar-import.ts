@@ -55,7 +55,7 @@ const AudienceText = z
   .pipe(CalendarAudience);
 
 const Key = z.string().regex(/^[0-9a-f]{64}$/, 'The key that a check gave');
-/** `audience` is for new events: those that are here keep theirs. `seen` is the `key` of a check. */
+/** `audience` is for new events: those that are here keep theirs, also for new times. `seen` is the `key` of a check. */
 export const CalendarImportQuery = z.strictObject({
   timeZone: TimeZone,
   audience: AudienceText,
@@ -69,8 +69,12 @@ const changes = { new: Count, changed: Count, gone: Count };
 /** What a file would do, before anything is done. */
 export const CalendarImportCheck = z.object({
   key: Key,
-  /** `same` are here already, just as the file has them. */
-  counts: z.object({ ...changes, same: Count }),
+  /**
+   * `same` are here already, just as the file has them. `following` are the new ones that are times
+   * of an event that is here: they are for the same people. `hidden` are here, but of a deleted
+   * course, so no one sees them.
+   */
+  counts: z.object({ ...changes, same: Count, following: Count, hidden: Count }),
   items: z.array(
     z.object({
       state: CalendarImportState,

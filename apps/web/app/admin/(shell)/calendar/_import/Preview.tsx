@@ -59,8 +59,9 @@ export function Summary({ seen }: { seen: Seen }): JSX.Element {
   return (
     <div>
       <Rows.Name>{seen.name}</Rows.Name>
-      {items.length === 0 ? <Soft>{C.NOTHING}</Soft> : null}
+      <Soft>{items.length === 0 ? C.NOTHING : C.countsText(counts)}</Soft>
       {counts.same > 0 ? <Soft>{C.sameText(counts.same)}</Soft> : null}
+      {counts.hidden > 0 ? <Soft>{C.hiddenText(counts.hidden)}</Soft> : null}
     </div>
   );
 }
@@ -72,8 +73,8 @@ export function Preview({ seen, form }: { seen: Seen; form: AudienceForm }): JSX
     <>
       {items.length > 0 ? <Items items={items} /> : null}
       {leftOut.length > 0 ? <LeftOut leftOut={leftOut} /> : null}
-      {counts.new > 0 ? <AudienceFields form={form} forAll /> : null}
-      {counts.changed > 0 ? <Soft>{C.KEEPS}</Soft> : null}
+      {counts.new > counts.following ? <AudienceFields form={form} forAll /> : null}
+      {counts.changed + counts.following > 0 ? <Soft>{C.KEEPS}</Soft> : null}
     </>
   );
 }

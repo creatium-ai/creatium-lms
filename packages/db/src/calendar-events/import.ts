@@ -3,7 +3,7 @@ import { recordAudit, type Transaction } from '../audit.js';
 import { type PeopleActor } from '../people/types.js';
 import { calendarEvents } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { addAudience, holdAudience } from './audience.js';
+import { addAudience, audienceKey, audiencesOf, holdAudience } from './audience.js';
 import { changedParts } from './change.js';
 import { changingEvents, refused } from './hold.js';
 import { planOf, stepsOf, type Steps } from './import-plan.js';
@@ -20,9 +20,7 @@ const e = calendarEvents;
 type Planned = { ok: true; plan: ImportPlan } | CalendarEventRefused;
 
 const planned = (steps: Steps, limit: number): Planned =>
-  steps.added.length > 0 && steps.coming > limit
-    ? refused('too_many')
-    : { ok: true, plan: planOf(steps) };
+  steps.brings && steps.coming > limit ? refused('too_many') : { ok: true, plan: planOf(steps) };
 
 /** What a file would do. Nothing is changed. */
 export async function checkCalendarImport(
@@ -51,20 +49,52 @@ interface Place {
   actor: PeopleActor;
 }
 
-async function add({ tx, actor }: Place, added: Steps['added'], audience: EventAudience) {
-  if (added.length === 0) {
-    return;
+interface NewEvents {
+  audience: EventAudience;
+  events: ImportedEvent[];
+}
+
+/** New events by who they are for: a new time of one that is here is for the same people. */
+async function forWhom(
+  { tx, actor }: Place,
+  { added, leaders }: Steps,
+  chosen: EventAudience,
+): Promise<NewEvents[]> {
+  const uids = new Set<string | null>(added.map(({ uid }) => uid));
+  const followed = [...leaders.values()].filter(({ uid }) => uids.has(uid));
+  const audiences = await audiencesOf(tx, actor.organisationId, followed);
+  const groups = new Map<string, NewEvents>();
+  for (const event of added) {
+    const audience = audiences.get(leaders.get(event.uid)?.id ?? '') ?? chosen;
+    const key = `${audience.kind} ${audienceKey(audience)}`;
+    const group = groups.get(key) ?? { audience, events: [] };
+    group.events.push(event);
+    groups.set(key, group);
   }
+  return [...groups.values()];
+}
+
+/** Whether all that they are for is there, and stays until the end. */
+async function holdAll({ tx, actor }: Place, groups: readonly NewEvents[]): Promise<boolean> {
+  for (const { audience } of groups) {
+    if (!(await holdAudience(tx, actor.organisationId, audience))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function add({ tx, actor }: Place, { audience, events }: NewEvents) {
   const { organisationId } = actor;
-  const forWhom = {
+  const columns = {
     audience: audience.kind,
     courseId: audience.kind === 'course' ? audience.courseId : null,
   };
   const made = await tx
     .insert(e)
     .values(
-      added.map((event) => ({
-        ...{ organisationId, ...columnsOf(event), ...forWhom },
+      events.map((event) => ({
+        ...{ organisationId, ...columnsOf(event), ...columns },
         ...{ importUid: event.uid, importPart: event.part },
       })),
     )
@@ -113,7 +143,7 @@ async function remove({ tx, actor }: Place, gone: Steps['gone']) {
 
 export interface ImportEvents {
   file: ImportedFile;
-  /** For new events. */
+  /** For new events, but for those that are new times of one that is here. */
   audience: EventAudience;
   /** The key of the plan that the sender saw. */
   seen: string;
@@ -137,16 +167,19 @@ export const importCalendarEvents = (
     if (!outcome.ok) {
       return outcome;
     }
-    if (steps.added.length > 0 && !(await holdAudience(tx, organisationId, audience))) {
+    const place = { tx, actor };
+    // Read before the events that say it go away.
+    const groups = await forWhom(place, steps, audience);
+    if (!(await holdAll(place, groups))) {
       return refused('no_audience');
     }
     if (outcome.plan.key !== seen) {
       return refused('changed');
     }
-    const place = { tx, actor };
-    // First, so that a new event never stands beside the one it takes the place of.
     await remove(place, steps.gone);
     await change(place, steps.changed);
-    await add(place, steps.added, audience);
+    for (const group of groups) {
+      await add(place, group);
+    }
     return outcome;
   });

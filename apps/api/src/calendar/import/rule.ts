@@ -3,11 +3,9 @@ const WEEK = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 const [MOST_BETWEEN, MOST_TIMES] = [1000, 100_000];
 
-/** `-1FR`: the last Friday. Every one of them without a number. */
-export interface RuleDay {
-  day: number;
-  nth: number | null;
-}
+/** One number for `-1FR`, the last Friday, and for `FR`, every one of them: that is the 0th. */
+export const ruleDay = (day: number, nth = 0): number => nth * WEEK.length + day;
+const hasPlace = (day: number): boolean => day < 0 || day >= WEEK.length;
 
 /** How an event repeats (RFC 5545, 3.3.10), as far as it is read here. */
 export interface Rule {
@@ -16,11 +14,12 @@ export interface Rule {
   count: number | null;
   /** As it is written, in the form of a time. */
   until: string | null;
-  days: RuleDay[];
-  monthDays: number[];
-  months: number[];
+  /** See `ruleDay`. */
+  days: ReadonlySet<number>;
+  monthDays: ReadonlySet<number>;
+  months: ReadonlySet<number>;
   /** Which ones of a month or a year, once the others are known. `-1` is the last. */
-  places: number[];
+  places: ReadonlySet<number>;
   weekStart: number;
 }
 
@@ -38,30 +37,38 @@ function numberOf(text: string, most: number, isFromEnd = false): number {
   return size >= 1 && size <= most ? number : Number.NaN;
 }
 
-const list = (text: string | undefined): string[] => (text ? text.split(',') : []);
+/** As many as there are different ones. A longer list is not one that a calendar app writes. */
+const MOST = { days: 77, monthDays: 62, months: 12, places: 732 } as const;
 
-function dayOf(text: string): RuleDay {
+/** What a list names, each once. */
+function list(text: string | undefined, most: number, read: (one: string) => number) {
+  const all = text ? text.split(',', most + 1) : [];
+  return new Set(all.length > most ? [Number.NaN] : all.map(read));
+}
+
+function dayOf(text: string): number {
   const found = DAY.exec(text);
   const day = WEEK.indexOf(found?.[2] ?? '');
-  const nth = found?.[1] === undefined ? null : numberOf(found[1], 5, true);
-  return { day: day < 0 ? Number.NaN : day, nth };
+  const nth = found?.[1] === undefined ? 0 : numberOf(found[1], 5, true);
+  return day < 0 ? Number.NaN : ruleDay(day, nth);
 }
 
 const isRead = ({ interval, count, weekStart, ...lists }: Rule): boolean =>
+  !hasPlace(weekStart) &&
   ![
-    ...[interval, count ?? 1, weekStart, ...lists.months, ...lists.monthDays, ...lists.places],
-    ...lists.days.flatMap(({ day, nth }) => [day, nth ?? 1]),
+    ...[interval, count ?? 1, weekStart],
+    ...[...lists.days, ...lists.months, ...lists.monthDays, ...lists.places],
   ].some((number) => Number.isNaN(number));
 
 /** What each part means depends on how often it is. The rare mixes are not guessed at. */
 function isUsual({ every, days, monthDays, months, places }: Rule): boolean {
   const isInMonths = every === 'MONTHLY' || every === 'YEARLY';
-  const hasNth = days.some(({ nth }) => nth !== null);
+  const hasNth = [...days].some(hasPlace);
   return [
-    isInMonths || (!hasNth && places.length === 0),
-    every !== 'WEEKLY' || monthDays.length === 0,
-    every !== 'YEARLY' || days.length === 0 || months.length > 0,
-    !hasNth || monthDays.length === 0,
+    isInMonths || (!hasNth && places.size === 0),
+    every !== 'WEEKLY' || monthDays.size === 0,
+    every !== 'YEARLY' || days.size === 0 || months.size > 0,
+    !hasNth || monthDays.size === 0,
   ].every(Boolean);
 }
 
@@ -85,11 +92,11 @@ export function ruleOf(value: string): Rule | undefined {
     interval: numberOf(parts.get('INTERVAL') ?? '1', MOST_BETWEEN),
     count: count === undefined ? null : numberOf(count, MOST_TIMES),
     until: parts.get('UNTIL') ?? null,
-    days: list(parts.get('BYDAY')).map(dayOf),
-    monthDays: list(parts.get('BYMONTHDAY')).map((one) => numberOf(one, 31, true)),
-    months: list(parts.get('BYMONTH')).map((one) => numberOf(one, 12)),
-    places: list(parts.get('BYSETPOS')).map((one) => numberOf(one, 366, true)),
-    weekStart: dayOf(parts.get('WKST') ?? 'MO').day,
+    days: list(parts.get('BYDAY'), MOST.days, dayOf),
+    monthDays: list(parts.get('BYMONTHDAY'), MOST.monthDays, (one) => numberOf(one, 31, true)),
+    months: list(parts.get('BYMONTH'), MOST.months, (one) => numberOf(one, 12)),
+    places: list(parts.get('BYSETPOS'), MOST.places, (one) => numberOf(one, 366, true)),
+    weekStart: dayOf(parts.get('WKST') ?? 'MO'),
   };
   return isRead(rule) && isUsual(rule) ? rule : undefined;
 }

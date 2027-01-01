@@ -1,9 +1,7 @@
-import { TimeZone } from '@open-lms/contracts';
-import { clockAt, momentOf } from './clock.js';
+import { type Zones } from './clock.js';
 import { type Property } from './lines.js';
-import { WINDOWS_ZONES } from './windows-zones.js';
 
-/** A day, or what the clocks of a zone show. See `clockAt` for what `clock` is. */
+/** A day, or what the clocks of a zone show. See `Zones` for what `clock` is. */
 export interface FileTime {
   isDay: boolean;
   clock: number;
@@ -17,15 +15,6 @@ export type NoTime = 'time' | 'zone';
 const UTC = 'UTC';
 const VALUE = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/;
 const [FIRST_YEAR, LAST_YEAR] = [1900, 2200];
-/** `/freeassociation.sourceforge.net/Europe/Berlin`: some write who made the name before it. */
-const AT_THE_END = /\/([A-Za-z]+\/[A-Za-z_]+)$/;
-
-const known = (name: string | undefined): string | undefined =>
-  name !== undefined && TimeZone.safeParse(name).success ? name : undefined;
-
-/** The zone as the rest of the LMS names it, or nothing for one that only this file knows. */
-export const zoneOf = (name: string): string | undefined =>
-  WINDOWS_ZONES.get(name) ?? known(name) ?? known(AT_THE_END.exec(name)?.[1]);
 
 /** What the digits say, or nothing for a day or an hour there is not, such as February 30. */
 function clockOf([, year, month, day, hour = '00', minute = '00', second = '00']: string[]) {
@@ -41,7 +30,8 @@ function clockOf([, year, month, day, hour = '00', minute = '00', second = '00']
 export function timeOf(
   value: string,
   tzid: string | undefined,
-  ownZone: string,
+  zones: Zones,
+  ownZone = zones.own,
 ): FileTime | NoTime {
   const found = VALUE.exec(value.trim());
   const clock = found ? clockOf([...found]) : undefined;
@@ -53,23 +43,25 @@ export function timeOf(
     const isDay = hour === undefined;
     return { isDay, clock, zone: UTC, isMoment: !isDay };
   }
-  const zone = tzid === undefined ? ownZone : zoneOf(tzid);
+  const zone = tzid === undefined ? ownZone : zones.named(tzid);
   return zone === undefined ? 'zone' : { isDay: false, clock, zone, isMoment: false };
 }
 
 /** All times of a property: `EXDATE` and `RDATE` can have several. */
-export const timesOf = ({ value, params }: Property, ownZone: string): (FileTime | NoTime)[] =>
-  value.split(',').map((one) => timeOf(one, params.TZID, ownZone));
+export const timesOf = ({ value, params }: Property, zones: Zones): (FileTime | NoTime)[] =>
+  value.split(',').map((one) => timeOf(one, params.TZID, zones));
 
 export const isTime = (time: FileTime | NoTime): time is FileTime => typeof time === 'object';
 
 /** The moment of a time. A day starts at midnight in UTC, as every whole day here does. */
-export const momentOfTime = ({ clock, zone }: Pick<FileTime, 'clock' | 'zone'>): number =>
-  zone === UTC ? clock : momentOf(clock, zone);
+export const momentOfTime = ({ clock, zone }: FileTime, zones: Zones): number =>
+  zone === UTC ? clock : zones.momentOf(clock, zone);
 
 /** The same time as the clocks of another one show it. */
-export function inZoneOf({ isDay, zone }: FileTime, time: FileTime): number {
-  return isDay || time.isDay || time.zone === zone ? time.clock : clockAt(momentOfTime(time), zone);
+export function inZoneOf({ isDay, zone }: FileTime, time: FileTime, zones: Zones): number {
+  return isDay || time.isDay || time.zone === zone
+    ? time.clock
+    : zones.clockAt(momentOfTime(time, zones), zone);
 }
 
 const UNITS = { W: 7 * 24 * 60 * 60, D: 24 * 60 * 60, H: 60 * 60, M: 60, S: 1 } as const;

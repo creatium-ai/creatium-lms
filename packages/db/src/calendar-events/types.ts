@@ -77,6 +77,8 @@ export interface ImportedFile {
   events: readonly ImportedEvent[];
   /** The events that the file tells all of. What is here of them and not in the file goes away. */
   whole: readonly string[];
+  /** Whether the file has this time of an event as over. Such a time never goes away. */
+  isOver: (one: Pick<ImportedEvent, 'uid' | 'part'>) => boolean;
 }
 
 /** An event that a file adds, changes or takes away. Others are here already. */
@@ -87,6 +89,10 @@ export interface ImportStep {
 export interface ImportPlan {
   /** Of all that it would do. It is another one once the calendar was changed. */
   key: string;
-  counts: Record<ImportStep['state'] | 'same', number>;
+  /**
+   * `following`: of the new ones, those of an event that is here already. They are for whom it is.
+   * `hidden`: of all in the file, those here that no one sees, as their course was deleted.
+   */
+  counts: Record<ImportStep['state'] | 'same' | 'following' | 'hidden', number>;
   steps: ImportStep[];
 }

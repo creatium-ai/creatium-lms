@@ -1,3 +1,4 @@
+import { type Zones } from './clock.js';
 import { first, textOf, type Properties } from './lines.js';
 import { isTime, momentOfTime, timeOf } from './times.js';
 
@@ -12,7 +13,7 @@ export interface Told {
 }
 
 interface Names {
-  ownZone: string;
+  zones: Zones;
   short: (words: string) => string;
   partOf: (moment: number) => string;
 }
@@ -26,12 +27,7 @@ export class Versions {
   readonly unsure = new Set<string>();
   private readonly events = new Map<string, Map<string, Properties>>();
 
-  constructor(
-    events: readonly Properties[],
-    private readonly names: Names,
-  ) {
-    events.forEach((event) => this.add(event));
-  }
+  constructor(private readonly names: Names) {}
 
   uids(): string[] {
     return [...this.events.keys()];
@@ -44,7 +40,7 @@ export class Versions {
     });
   }
 
-  private add(event: Properties): void {
+  add(event: Properties): void {
     const uid = this.uidOf(event);
     const parts = this.events.get(uid) ?? new Map<string, Properties>();
     this.events.set(uid, parts);
@@ -72,9 +68,10 @@ export class Versions {
     if (!at) {
       return '';
     }
-    const time = timeOf(at.value, at.params.TZID, this.names.ownZone);
+    const { zones } = this.names;
+    const time = timeOf(at.value, at.params.TZID, zones);
     return isTime(time) && at.params.RANGE === undefined
-      ? this.names.partOf(momentOfTime(time))
+      ? this.names.partOf(momentOfTime(time, zones))
       : undefined;
   }
 }

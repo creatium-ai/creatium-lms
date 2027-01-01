@@ -35,8 +35,19 @@ export const STATES: Readonly<Record<CalendarImportState, string>> = {
 };
 export const CHANGES = 'What changes';
 export const LEFT_OUT = 'Not imported';
-export const KEEPS = 'Events that are here already keep who they are for.';
+export const KEEPS =
+  'Events that are here already keep who they are for. New times of them are for the same people.';
 export const NOTHING = 'Nothing in this file is new, so there is nothing to import.';
+/** "Goes away: 12. New: 3." Each with its number, as a long list shows only its start. */
+export const countsText = (counts: CalendarImportDone): string =>
+  (['gone', 'changed', 'new'] as const)
+    .filter((state) => counts[state] > 0)
+    .map((state) => `${STATES[state]}: ${counts[state]}.`)
+    .join(' ');
+export const hiddenText = (count: number): string =>
+  count === 1
+    ? '1 event of this file belongs to a deleted course, so nobody sees it.'
+    : `${count} events of this file belong to deleted courses, so nobody sees them.`;
 export const sameText = (count: number): string =>
   count === 1 ? '1 event is here already.' : `${count} events are here already.`;
 export const moreText = (count: number): string => `And ${count} more.`;

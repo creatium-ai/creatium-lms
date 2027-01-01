@@ -1,4 +1,5 @@
 import { type Budget, fileFault } from './fault.js';
+import { inTurns } from './turns.js';
 
 /** One property of RFC 5545, such as `DTSTART;TZID=Europe/Berlin:20270504T100000`. */
 export interface Property {
@@ -112,6 +113,7 @@ class Reader {
   }
 }
 
+const LINES_AT_ONCE = 2000;
 const LINE_COST = 5;
 // Times in other zones are what takes long: an event has two, and some lines have a list of them.
 const EVENT_COST = 200;
@@ -126,16 +128,16 @@ function costOf({ name, value }: Property): number {
 }
 
 /** The events of a file and what is said of the whole calendar. */
-export function partsOf(text: string, budget: Budget): CalendarParts {
+export async function partsOf(text: string, budget: Budget): Promise<CalendarParts> {
   const reader = new Reader();
-  for (const line of unfolded(text)) {
+  await inTurns(unfolded(text), LINES_AT_ONCE, (line) => {
     budget.spend(LINE_COST);
     const property = propertyOf(line);
     if (property) {
       budget.spend(costOf(property));
       reader.take(property);
     }
-  }
+  });
   if (!reader.isWhole) {
     throw fileFault('file.not_calendar', 'This is not a whole calendar file');
   }

@@ -61,11 +61,13 @@ export function ImportDialog({ changes, onClose }: { changes: Changes; onClose: 
   const run = useCalendarImport(changes, onClose);
   const { busy, problem, seen, form } = run;
   const top = useRef<HTMLDivElement>(null);
+  const isFirst = useRef(true);
   // What was pressed is gone by now, so the focus goes to what came in its place.
   useEffect(() => {
-    if (seen !== null || problem !== null) {
+    if (!isFirst.current || seen !== null || problem !== null) {
       top.current?.focus();
     }
+    isFirst.current = false;
   }, [seen, problem]);
   return (
     <Dialog

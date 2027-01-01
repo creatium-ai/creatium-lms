@@ -1,5 +1,5 @@
 import { type Budget } from './fault.js';
-import { type Rule, type RuleDay } from './rule.js';
+import { ruleDay, type Rule } from './rule.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_DAYS = 7;
@@ -7,69 +7,68 @@ const WEEK_DAYS = 7;
 const weekdayOf = (day: number): number => new Date(day).getUTCDay();
 const startOfDay = (clock: number): number => clock - (((clock % DAY_MS) + DAY_MS) % DAY_MS);
 
+const daysIn = (year: number, month: number): number =>
+  Math.round((Date.UTC(year, month + 1, 1) - Date.UTC(year, month, 1)) / DAY_MS);
+
 /** The days of a month, in order. `month` counts from 0 and can go on into later years. */
 function daysOfMonth(year: number, month: number): number[] {
-  const [from, to] = [Date.UTC(year, month, 1), Date.UTC(year, month + 1, 1)];
-  return Array.from({ length: Math.round((to - from) / DAY_MS) }, (_, i) => from + i * DAY_MS);
+  const from = Date.UTC(year, month, 1);
+  return Array.from({ length: daysIn(year, month) }, (_, i) => from + i * DAY_MS);
 }
 
 /** Whether a day of a month is one of these, such as the 31st or the last. */
-const isMonthDay = (wanted: readonly number[], index: number, length: number): boolean =>
-  wanted.includes(index + 1) || wanted.includes(index - length);
+const isMonthDay = (wanted: ReadonlySet<number>, index: number, length: number): boolean =>
+  wanted.has(index + 1) || wanted.has(index - length);
 
 /** Whether a day of a month is one of these, such as a Friday or the last Friday. */
-const isRuleDay = (wanted: readonly RuleDay[], day: number, index: number, length: number) =>
-  wanted.some(
-    (one) =>
-      one.day === weekdayOf(day) &&
-      (one.nth === null ||
-        one.nth === Math.floor(index / WEEK_DAYS) + 1 ||
-        one.nth === -(Math.floor((length - 1 - index) / WEEK_DAYS) + 1)),
-  );
+function isRuleDay(wanted: ReadonlySet<number>, day: number, index: number, length: number) {
+  const fromStart = Math.floor(index / WEEK_DAYS) + 1;
+  const fromEnd = -(Math.floor((length - 1 - index) / WEEK_DAYS) + 1);
+  return [0, fromStart, fromEnd].some((nth) => wanted.has(ruleDay(weekdayOf(day), nth)));
+}
 
 /** The days of one month that a rule names. With none named, it is the day it started on. */
 function inMonth({ days, monthDays }: Rule, year: number, month: number, start: Date): number[] {
   const all = daysOfMonth(year, month);
-  const numbers = days.length + monthDays.length > 0 ? monthDays : [start.getUTCDate()];
+  const numbers = days.size + monthDays.size > 0 ? monthDays : new Set([start.getUTCDate()]);
   return all.filter(
     (day, index) =>
-      (numbers.length === 0 || isMonthDay(numbers, index, all.length)) &&
-      (days.length === 0 || isRuleDay(days, day, index, all.length)),
+      (numbers.size === 0 || isMonthDay(numbers, index, all.length)) &&
+      (days.size === 0 || isRuleDay(days, day, index, all.length)),
   );
 }
 
 function monthsOfYear({ months, monthDays }: Rule, start: Date): number[] {
-  if (months.length > 0) {
-    return [...new Set(months)].sort((a, b) => a - b).map((month) => month - 1);
+  if (months.size > 0) {
+    return [...months].sort((a, b) => a - b).map((month) => month - 1);
   }
-  return monthDays.length > 0 ? Array.from({ length: 12 }, (_, i) => i) : [start.getUTCMonth()];
+  return monthDays.size > 0 ? Array.from({ length: 12 }, (_, i) => i) : [start.getUTCMonth()];
 }
 
 const inMonths = ({ months }: Rule, day: number): boolean =>
-  months.length === 0 || months.includes(new Date(day).getUTCMonth() + 1);
+  months.size === 0 || months.has(new Date(day).getUTCMonth() + 1);
 
 /** The days of the week that starts here. */
 function inWeek(rule: Rule, week: number, start: number): number[] {
-  const wanted = rule.days.length > 0 ? rule.days.map(({ day }) => day) : [weekdayOf(start)];
+  const wanted = rule.days.size > 0 ? rule.days : new Set([weekdayOf(start)]);
   return Array.from({ length: WEEK_DAYS }, (_, i) => week + i * DAY_MS).filter(
-    (day) => wanted.includes(weekdayOf(day)) && inMonths(rule, day),
+    (day) => wanted.has(weekdayOf(day)) && inMonths(rule, day),
   );
 }
 
 function onDay(rule: Rule, day: number): number[] {
   const date = new Date(day);
-  const month = daysOfMonth(date.getUTCFullYear(), date.getUTCMonth());
+  const length = daysIn(date.getUTCFullYear(), date.getUTCMonth());
   const isOne =
     inMonths(rule, day) &&
-    (rule.days.length === 0 || rule.days.some((one) => one.day === weekdayOf(day))) &&
-    (rule.monthDays.length === 0 ||
-      isMonthDay(rule.monthDays, date.getUTCDate() - 1, month.length));
+    (rule.days.size === 0 || rule.days.has(weekdayOf(day))) &&
+    (rule.monthDays.size === 0 || isMonthDay(rule.monthDays, date.getUTCDate() - 1, length));
   return isOne ? [day] : [];
 }
 
 /** Of the days of a month or a year only some, counted from its start or its end. */
 const placed = ({ places }: Rule, days: number[]): number[] =>
-  places.length === 0 ? days : days.filter((_, index) => isMonthDay(places, index, days.length));
+  places.size === 0 ? days : days.filter((_, index) => isMonthDay(places, index, days.length));
 
 interface Turn {
   /** The first day it can have. */
@@ -112,11 +111,35 @@ function turnOf(rule: Rule, startDay: number, nth: number): Turn {
 
 const TURN_DAYS = { DAILY: 1, WEEKLY: WEEK_DAYS, MONTHLY: 31, YEARLY: 366 } as const;
 
-/** The first turn worth a look. With a number of times, all of them have to be counted. */
-function firstTurn({ count, every, interval }: Rule, start: number, from: number): number {
-  const turns = Math.floor((from - start) / (TURN_DAYS[every] * interval * DAY_MS)) - 1;
-  return count === null ? Math.max(0, turns) : 0;
+/** How often it is in each of its turns, where that is the same for all of them. */
+function timesInTurn({ every, days, monthDays, months }: Rule): number | undefined {
+  if (months.size + monthDays.size > 0) {
+    return undefined;
+  }
+  if (every === 'WEEKLY') {
+    return Math.max(1, days.size);
+  }
+  return every === 'DAILY' && days.size === 0 ? 1 : undefined;
 }
+
+/**
+ * The first turn worth a look, and how often it was before. With a number of times all of them are
+ * counted, one turn after another where they are not all alike.
+ */
+function firstTurn(rule: Rule, from: number, startDay: number, later: (nth: number) => number) {
+  const length = TURN_DAYS[rule.every] * rule.interval * DAY_MS;
+  const nth = Math.max(0, Math.floor((from - startDay) / length) - 1);
+  const each = timesInTurn(rule);
+  if (nth === 0 || rule.count === null) {
+    return { nth, counted: 1 };
+  }
+  return each === undefined
+    ? { nth: 0, counted: 1 }
+    : { nth, counted: 1 + later(0) + (nth - 1) * each };
+}
+
+const sizeOf = ({ days, monthDays, months, places }: Rule): number =>
+  days.size + monthDays.size + months.size + places.size;
 
 export interface Window {
   /** No earlier than this, and no later than that. Both as clocks show them. */
@@ -135,18 +158,25 @@ export function repeatsOf(
   const ofDay = start - startDay;
   const most = rule.count ?? Number.POSITIVE_INFINITY;
   const found = start >= from && start <= to ? [start] : [];
-  let counted = 1;
-  for (let nth = firstTurn(rule, start, from); ; nth += 1) {
+  const laterIn = ({ days }: Turn): number[] =>
+    days()
+      .map((day) => day + ofDay)
+      .filter((clock) => clock > start);
+  budget.spend(sizeOf(rule));
+  const first = firstTurn(
+    rule,
+    from,
+    startDay,
+    (nth) => laterIn(turnOf(rule, startDay, nth)).length,
+  );
+  let { counted } = first;
+  for (let { nth } = first; ; nth += 1) {
     budget.spend(TURN_DAYS[rule.every]);
     const turn = turnOf(rule, startDay, nth);
     if (turn.from > to || counted >= most) {
       return found;
     }
-    const later = turn
-      .days()
-      .map((day) => day + ofDay)
-      .filter((clock) => clock > start)
-      .slice(0, most - counted);
+    const later = laterIn(turn).slice(0, most - counted);
     counted += later.length;
     found.push(...later.filter((clock) => clock >= from && clock <= to));
   }

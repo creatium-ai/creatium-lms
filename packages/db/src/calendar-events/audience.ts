@@ -65,6 +65,35 @@ export async function addAudience(
   }
 }
 
+/** Who these events are for, by their names. */
+export async function audiencesOf(
+  tx: Transaction,
+  organisationId: string,
+  events: readonly { id: string; audience: EventAudience['kind']; courseId: string | null }[],
+): Promise<Map<string, EventAudience>> {
+  const a = calendarEventAudience;
+  const ids = events.map(({ id }) => id);
+  const named = await tx
+    .select({ eventId: a.eventId, groupId: a.groupId, unitId: a.orgUnitId })
+    .from(a)
+    .where(and(eq(a.organisationId, organisationId), inArray(a.eventId, ids)));
+  const found = new Map<string, EventAudience>();
+  for (const { id, audience, courseId } of events) {
+    found.set(id, courseId === null ? { kind: 'everyone' } : { kind: 'course', courseId });
+    if (audience === 'chosen') {
+      found.set(id, { kind: 'chosen', groupIds: [], unitIds: [] });
+    }
+  }
+  for (const { eventId, groupId, unitId } of named) {
+    const audience = found.get(eventId);
+    if (audience?.kind === 'chosen') {
+      audience.groupIds.push(...(groupId === null ? [] : [groupId]));
+      audience.unitIds.push(...(unitId === null ? [] : [unitId]));
+    }
+  }
+  return found;
+}
+
 /** The groups and teams of an event, in place of those it had. */
 export async function keepAudience(
   tx: Transaction,

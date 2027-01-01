@@ -21,13 +21,13 @@ const ITEM: CalendarImportCheck['items'][number] = {
 };
 const NEW: CalendarImportCheck = {
   key: KEY,
-  counts: { new: 1, changed: 0, gone: 0, same: 2 },
+  counts: { new: 1, changed: 0, gone: 0, same: 2, following: 0, hidden: 0 },
   items: [ITEM],
   leftOut: [{ reason: 'over', count: 3, titles: ['Picnic'] }],
 };
 const SAME: CalendarImportCheck = {
   ...{ key: KEY, items: [], leftOut: [] },
-  counts: { new: 0, changed: 0, gone: 0, same: 3 },
+  counts: { new: 0, changed: 0, gone: 0, same: 3, following: 0, hidden: 0 },
 };
 
 const changes = { pending: false, said: null, say: vi.fn(), run: vi.fn() };
@@ -75,6 +75,23 @@ it('imports what was shown, for everyone if nothing else is chosen', async () =>
   expect(changes.say).toHaveBeenCalledWith({
     ...{ tone: 'done', text: 'Your file was imported: 1 added.' },
   });
+});
+
+it('says how many go away, and asks nobody who new times of an event here are for', async () => {
+  save.mockResolvedValue({ ok: true, answer: { new: 2, changed: 0, gone: 120 } });
+  const counts = { new: 2, changed: 0, gone: 120, same: 0, following: 2, hidden: 1 };
+  await shown({ ...NEW, counts });
+  expect(screen.getByText('Goes away: 120. New: 2.')).toBeTruthy();
+  expect(screen.getByText(C.KEEPS)).toBeTruthy();
+  expect(screen.getByText(C.hiddenText(1))).toBeTruthy();
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+it('keeps the focus in the window when another file is asked for', async () => {
+  await shown(SAME);
+  press(C.OTHER_FILE);
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
 });
 
 it('offers nothing to import when all of it is here', async () => {

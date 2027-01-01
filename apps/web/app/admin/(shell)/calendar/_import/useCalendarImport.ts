@@ -98,8 +98,8 @@ export function useCalendarImport(changes: Changes, onClose: () => void) {
   const { busy, problem, setProblem, during } = sending;
 
   const save = async (): Promise<void> => {
-    // Nobody is asked who it is for when nothing is new.
-    const isAsked = seen !== null && seen.check.counts.new > 0;
+    // Nobody is asked who it is for when no new event needs it.
+    const isAsked = seen !== null && seen.check.counts.new > seen.check.counts.following;
     const audience = isAsked ? checked() : ({ kind: 'everyone' } as const);
     if (!seen || !audience) {
       return;

@@ -1,8 +1,11 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCourse } from '../../__tests__/course-seeds.js';
 import { seedGroup } from '../../__tests__/groups.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
+import { courses } from '../../schema.js';
 import { checkCalendarImport, importCalendarEvents } from '../import.js';
 import { listCalendarEvents } from '../read.js';
 import { type EventAudience, type ImportedEvent, type ImportedFile } from '../types.js';
@@ -33,6 +36,7 @@ function one(uid: string, more: Partial<ImportedEvent> = {}): ImportedEvent {
 const file = (...events: ImportedEvent[]): ImportedFile => ({
   events,
   whole: [...new Set(events.map(({ uid }) => uid))],
+  isOver: () => false,
 });
 const check = (given: ImportedFile, limit = LIMIT, organisationId = org) =>
   checkCalendarImport(t.db, organisationId, given, limit);
@@ -50,7 +54,7 @@ const list = (past = false, organisationId = org) =>
 const titles = async () => (await list()).map(({ title }) => title);
 const counts = (more: object) => ({
   ok: true,
-  plan: { counts: { new: 0, changed: 0, gone: 0, same: 0, ...more } },
+  plan: { counts: { new: 0, changed: 0, gone: 0, same: 0, following: 0, hidden: 0, ...more } },
 });
 
 describe('a file', () => {
@@ -96,7 +100,7 @@ describe('a file', () => {
 
   it('takes nothing away of an event it does not tell all of', async () => {
     await bring(file(one('a', { part: '1' }), one('a', { part: '2', title: 'second' })));
-    const partly = { events: [one('a', { part: '1' })], whole: [] };
+    const partly = { events: [one('a', { part: '1' })], whole: [], isOver: () => false };
     expect(await bring(partly)).toMatchObject(counts({ same: 1 }));
     expect(await titles()).toHaveLength(2);
   });
@@ -106,6 +110,41 @@ describe('a file', () => {
     await bring(file(one('a', { part: '1', ...past }), one('a', { part: '2' })));
     expect(await bring(file(one('a', { part: '2' })))).toMatchObject(counts({ same: 1 }));
     expect(await list(true)).toHaveLength(1);
+  });
+
+  it('keeps an event that is over in the file, but was put off by hand', async () => {
+    await bring(file(one('a')));
+    const [event] = await list();
+    await save(t.db, admin, event!, { startsAt: at(60), endsAt: at(60, 10) });
+    const over = { events: [], whole: ['a'], isOver: () => true };
+    expect(await bring(over)).toMatchObject(counts({}));
+    expect(await list()).toMatchObject([{ id: event!.id, startsAt: at(60) }]);
+  });
+
+  it('has new times of an event for the people it is for, and shows first what goes away', async () => {
+    const groupIds = [await seedGroup(t.db, org, { name: 'Drivers' })];
+    await bring(file(one('a', { part: '1' })), { kind: 'chosen', groupIds, unitIds: [] });
+    const later = file(one('a', { part: '2' }), one('b'));
+    const outcome = await bring(later);
+    expect(outcome).toMatchObject(counts({ new: 2, gone: 1, following: 1 }));
+    expect(outcome.ok && outcome.plan.steps.map(({ state }) => state)).toEqual([
+      ...['gone', 'new', 'new'],
+    ]);
+    const kinds = (await list()).map(({ title, audience }) => [title, audience.kind]);
+    expect(new Map(kinds as [string, string][])).toEqual(
+      new Map([
+        ['a', 'chosen'],
+        ['b', 'everyone'],
+      ]),
+    );
+  });
+
+  it('says which of its events are of a deleted course', async () => {
+    const courseId = await seedCourse(t.db, org);
+    await bring(file(one('a')), { kind: 'course', courseId });
+    const deleted = { deletedAt: new Date(), published: false };
+    await t.db.update(courses).set(deleted).where(eq(courses.id, courseId));
+    expect(await check(file(one('a')))).toMatchObject(counts({ same: 1, hidden: 1 }));
   });
 
   it('keeps a change made by hand when the same file comes again', async () => {
@@ -132,7 +171,9 @@ describe('a file is refused', () => {
     await bring(file(one('a', { part: '1' }), one('a', { part: '2' }), one('a', { part: '3' })));
     expect(await check(file(one('b')))).toEqual(refused('too_many'));
     expect(await sent(file(one('b')), 'any')).toEqual(refused('too_many'));
-    expect(await bring(file(one('a', { part: '4' })))).toMatchObject(counts({ new: 1, gone: 3 }));
+    expect(await bring(file(one('a', { part: '4' })))).toMatchObject(
+      counts({ new: 1, gone: 3, following: 1 }),
+    );
   });
 
   it('from somebody who may not plan for everybody, and for a group that is gone', async () => {

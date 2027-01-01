@@ -66,7 +66,7 @@ const countsOf = (steps: readonly Step[]) => ({
 function check(text: string, list: readonly Kept[]): CalendarImportCheck {
   const { steps, key, same } = stepsOf(text, list);
   const items = steps.map(({ state, given: { sent: _sent, ...words } }) => ({ state, ...words }));
-  return { key, counts: { ...countsOf(steps), same }, items, leftOut: [] };
+  return { key, counts: { ...countsOf(steps), same, following: 0, hidden: 0 }, items, leftOut: [] };
 }
 
 function save(text: string, list: Kept[], { seen, audience }: CalendarImportQuery): Answer {

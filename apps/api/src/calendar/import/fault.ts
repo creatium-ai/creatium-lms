@@ -11,6 +11,10 @@ const MOST_STEPS = 2_000_000;
 export class Budget {
   private left = MOST_STEPS;
 
+  get spent(): number {
+    return MOST_STEPS - this.left;
+  }
+
   spend(steps: number): void {
     this.left -= steps;
     if (this.left < 0) {
