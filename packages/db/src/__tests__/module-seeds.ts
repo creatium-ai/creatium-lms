@@ -107,14 +107,15 @@ export interface SeededModule {
 /** A module at the given place of a course. The course is marked as made of modules. */
 export async function seedModule(
   db: Database,
-  course: { organisationId: string; courseId: string },
+  { organisationId, courseId }: { organisationId: string; courseId: string },
   position = 0,
   title = `Module ${position + 1}`,
 ): Promise<SeededModule> {
-  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, course.courseId));
+  await db.update(courses).set({ hasModules: true }).where(eq(courses.id, courseId));
   const [row] = await db
     .insert(courseModules)
-    .values({ ...course, position, title })
+    // Only these two: a module of the same course may be given, and has an id of its own.
+    .values({ organisationId, courseId, position, title })
     .returning();
   return { id: row.id, organisationId: row.organisationId, courseId: row.courseId };
 }

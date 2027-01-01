@@ -41,6 +41,7 @@ export function useLearnerList(
   const [fields, setFields] = useState<readonly LearnerFileField[]>();
   const file = useFileExport(learnersFileHref(course.id, status, among, fields), fileNameOf(words));
   return {
+    courseId: course.id,
     address,
     pages,
     file,

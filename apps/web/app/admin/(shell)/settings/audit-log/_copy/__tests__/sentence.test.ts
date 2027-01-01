@@ -241,6 +241,7 @@ describe('who is named', () => {
     ['person.calendar_link_made', 'made a calendar link for'],
     ['person.calendar_link_renewed', 'replaced the calendar link of'],
     ['person.calendar_link_ended', 'turned off the calendar link of'],
+    ['person.notice_choice_changed', 'changed the emails and alerts of'],
   ] as const)('says %s about the person themselves', (action, did) => {
     const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;
     const own = row({ action, actor: self, subject: self, details: {} });

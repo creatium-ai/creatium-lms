@@ -12,9 +12,10 @@ import {
 } from './assign';
 import { addCourse, addToolCourse } from './add-course';
 import { changeCourse, sendPicture, type SaveResult } from './change';
-import { makeCopy, type CopyResult } from './copy';
+import { readCatalogSetting } from '../_catalog/actions';
+import type { CatalogRead } from '../_catalog/use-catalog';
+import { makeAgain, makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
-import { applyBulkDue, checkBulkDue, type BulkCheckResult, type BulkSaveResult } from './bulk-due';
 import { setDates, type DatesResult } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import { markLearner, unmarkLearner, type MarkResult } from './mark';
@@ -95,6 +96,19 @@ export async function copyCourseAction(
   return makeCopy(id, shownPhoto, key);
 }
 
+/** Whether people can enroll themselves in the course. */
+export async function readJoiningAction(id: string): Promise<CatalogRead> {
+  return readCatalogSetting(id);
+}
+
+export async function startAgainAction(
+  id: string,
+  copy: { shownPhoto?: string; key?: string },
+  endJoining: boolean,
+): Promise<CopyResult> {
+  return makeAgain(id, copy.shownPhoto, copy.key, endJoining);
+}
+
 export async function deleteCourseAction(id: string, wasPublished: boolean): Promise<DeleteResult> {
   return removeCourse(id, wasPublished);
 }
@@ -132,20 +146,6 @@ export async function changeDatesAction(
   change: unknown,
 ): Promise<DatesResult> {
   return setDates(courseId, userId, change);
-}
-
-export async function checkBulkDueAction(
-  courseId: unknown,
-  change: unknown,
-): Promise<BulkCheckResult> {
-  return checkBulkDue(courseId, change);
-}
-
-export async function applyBulkDueAction(
-  courseId: unknown,
-  change: unknown,
-): Promise<BulkSaveResult> {
-  return applyBulkDue(courseId, change);
 }
 
 export async function changeOwnDueAction(

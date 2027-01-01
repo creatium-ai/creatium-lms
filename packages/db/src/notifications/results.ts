@@ -147,6 +147,6 @@ export function remindNotification(
       targetId: id,
       details: { title: copy.title },
     });
-    return (await listNotifications(tx, org, { limit: 1 }, copy.id))[0];
+    return (await listNotifications(tx, org, { limit: 1, id: copy.id }))[0];
   });
 }

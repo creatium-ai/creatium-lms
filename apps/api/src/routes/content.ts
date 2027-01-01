@@ -11,14 +11,19 @@ import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerCourseParts } from './course-parts.js';
+import { registerCourseSkillRoutes } from './course-skills.js';
 import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
+import { registerCourseGroupRoutes } from './course-groups.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
+import { registerEnrolmentList } from './enrolment-list.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerDraftCourses } from './draft-courses.js';
+import { registerCategoryRuleRoutes } from './category-rules.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerBulkDue } from './bulk-due.js';
 import { registerCompletionMark } from './completion-mark.js';
@@ -82,6 +87,16 @@ function registerAwards(api: Api, db: () => Database): void {
   registerCertificateRenewalRoute(api, db);
 }
 
+/** How far people are, and the groups of a course it can be asked for. */
+function registerReports(api: Api, db: () => Database): void {
+  registerProgressReportRoutes(api, db);
+  registerCourseSkillRoutes(api, db);
+  registerLessonReport(api, db);
+  registerPollReport(api, db);
+  registerCourseGroupRoutes(api, db);
+  registerProgressSummaryRoutes(api, db);
+}
+
 /** SCORM and cmi5 packages: whether they are taken, and where they go. */
 function registerPackages(
   api: Api,
@@ -101,6 +116,7 @@ function registerPackages(
 function registerManyAtOnce(api: Api, db: () => Database): void {
   registerAssignFile(api, db);
   registerBulkDue(api, db);
+  registerEnrolmentList(api, db);
 }
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -124,6 +140,7 @@ export function registerContentRoutes(
   const stores = { packages: scorm?.store, videos: media };
   registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
+  registerCourseParts(api, db, lti);
   registerRemovedItems(api, db, lti);
   registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
@@ -136,11 +153,9 @@ export function registerContentRoutes(
   registerCompletionMark(api, db);
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
-  registerProgressReportRoutes(api, db);
-  registerLessonReport(api, db);
-  registerPollReport(api, db);
-  registerProgressSummaryRoutes(api, db);
+  registerReports(api, db);
   registerEnrolmentRuleRoutes(api, db);
+  registerCategoryRuleRoutes(api, db);
   registerPaths(api, db);
   registerAwards(api, db);
 }

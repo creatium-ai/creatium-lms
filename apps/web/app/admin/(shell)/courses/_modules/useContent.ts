@@ -173,6 +173,7 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // With nothing to save first nothing asks, so the last thing known is said.
   const isLive = saving.isLive || (isReady && options.isLive);
   return {
+    courseId,
     note: packageNote(isReady, isLive),
     isDraft: !saving.isLive,
     isLive,

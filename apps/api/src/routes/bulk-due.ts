@@ -63,7 +63,8 @@ async function askedFor(
     throw noSuchCourse();
   }
   if (!('people' in who)) {
-    await mustSeeAmong(db, { principal, scope: wholeOrganisation(organisationId) }, who);
+    const reader = { principal, scope: wholeOrganisation(organisationId) };
+    await mustSeeAmong(db, reader, courseId, who);
   }
   return { courseId, dueAt: due.kind === 'fixed' ? new Date(due.at) : null, who };
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { OwnDueDate } from '../due-date.js';
-import { LearnersWho } from './attempt.js';
+import { LearnersWho } from './course-learners-query.js';
 
 export const BULK_DUE_LIMITS = {
   /** People named one by one. */

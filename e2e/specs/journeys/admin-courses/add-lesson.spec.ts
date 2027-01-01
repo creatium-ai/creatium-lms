@@ -13,7 +13,7 @@ const CODE = `<iframe src="${CALL}" allow="microphone"></iframe>`;
 const KINDS: readonly LessonKind[] = [
   ...(['Page', 'Video', 'File', 'Web page', 'SCORM or cmi5'] as const),
   ...(['Coach', 'Roleplay', 'Assessment', 'Simulation', 'Poll', 'Assignment'] as const),
-  ...(['Outside tool', 'From the library'] as const),
+  ...(['Outside tool', 'From the library', 'From another course'] as const),
 ];
 
 /** All of it in the window: a browser's rounding can leave a hair of it out. */

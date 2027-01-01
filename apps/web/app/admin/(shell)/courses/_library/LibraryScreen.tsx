@@ -3,6 +3,7 @@
 import { PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
+import { useOpened } from '../../../_list/useOpened';
 import { refreshAfterChange } from '../../../../_update/old-page';
 import { PageStack } from '../../../_ui/parts';
 import type { SectionMessage } from '../_course/section-parts';
@@ -13,7 +14,7 @@ import { useItemChanges } from './change/useItemChanges';
 import { addedText, LIBRARY_COPY as C } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
 import { LibraryList } from './LibraryList';
-import type { LibraryView } from './load';
+import type { LibraryCard, LibraryView } from './load';
 import { Said } from './Said';
 import { useAdding } from './useAdding';
 
@@ -22,6 +23,8 @@ export interface LibraryScreenProps {
   refusedSearch?: boolean;
   /** There are courses that open one thing of their own, to show the way to. */
   hasOwn?: boolean;
+  /** The address asked for this item. */
+  opened?: LibraryCard;
 }
 
 /** What is open over the list, what was said last, and what each action does. */
@@ -57,8 +60,14 @@ function useScreen(view: LibraryView) {
 
 /** The library: its heading and the way to add to it, then the items. */
 export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
-  const { view, refusedSearch = false, hasOwn = false } = props;
+  const { view, refusedSearch = false, hasOwn = false, opened } = props;
   const { adding, said, changes, ask } = useScreen(view);
+  useOpened(opened, libraryHref(view.state), (item) => {
+    // A package has nothing to fill in: the list shows it.
+    if (item.content || item.pageId || item.assessment) {
+      ask('edit', item);
+    }
+  });
   return (
     <PageStack>
       <PageHeader title={C.title} description={C.intro} actions={<AddButton adding={adding} />} />

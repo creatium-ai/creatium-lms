@@ -41,6 +41,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
+  'person.notice_choice_changed': [
+    'person',
+    { notice: 'course_due', channel: 'email', choice: 'off' },
+  ],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -48,7 +52,17 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.updated': [
     'person',
     {
-      changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite', 'ownFields'],
+      changed: [
+        'displayName',
+        'email',
+        'userName',
+        'name',
+        'externalId',
+        'invite',
+        'ownFields',
+        'directManager',
+        'startDate',
+      ],
       ownFields: [ID],
     },
   ],
@@ -100,7 +114,13 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'reminders.changed': [
     'organisation',
-    { reminders: 'on', daysBefore: ['7', '1'], daysAfter: [], managerEmails: 'off' },
+    {
+      reminders: 'on',
+      daysBefore: ['7', '1'],
+      daysAfter: [],
+      managerEmails: 'off',
+      completionEmails: 'on',
+    },
   ],
   'ai_coach.changed': [
     'organisation',
@@ -151,12 +171,30 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_changed': [
+    'course',
+    {
+      courseGroup: 'Morning class',
+      previousCourseGroup: 'Early class',
+      peopleAdded: '2',
+      peopleRemoved: '1',
+    },
+  ],
+  'course.group_deleted': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_set_added': ['course', { groupSet: 'Day classes', groups: '2' }],
+  'course.group_set_changed': [
+    'course',
+    { groupSet: 'Day classes', previousGroupSet: 'Classes', groups: '3' },
+  ],
+  'course.group_set_deleted': ['course', { groupSet: 'Day classes', groups: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
   ],
   'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
+  'enrolment.several_added': ['organisation', { people: '12', courses: '3', enrolments: '30' }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],
@@ -174,6 +212,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
+  'enrolment_rule.category_added': ['organisation', { category: 'Safety', kind: 'group' }],
+  'enrolment_rule.category_removed': ['organisation', { category: 'Safety', kind: 'group' }],
   'learning_path.created': ['learning_path', {}],
   'learning_path.updated': ['learning_path', { changed: ['title', 'description'] }],
   'learning_path.deleted': ['learning_path', { name: 'Field sales' }],
@@ -291,6 +331,11 @@ describe('the details of a record', () => {
       'Changed: key',
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
+    expect(linesOf({ notice: 'course_due', channel: 'email', choice: 'off' })).toEqual([
+      'About: Due dates',
+      'Sent by: email',
+      'Now: off',
+    ]);
     expect(linesOf({})).toEqual([]);
   });
 
@@ -492,9 +537,11 @@ describe('the details of a record', () => {
     ]);
   });
 
-  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (managerEmails) => {
-    expect(linesOf({ managerEmails }, {}, 'organisation')).toEqual([
-      `Weekly emails to team managers: ${managerEmails}`,
+  it.each(['on', 'off'])('says when weekly emails to team managers are %s', (stands) => {
+    const details = { managerEmails: stands, completionEmails: stands };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      `Weekly emails to team managers about who is late: ${stands}`,
+      `Weekly emails to team managers about who finished: ${stands}`,
     ]);
   });
 

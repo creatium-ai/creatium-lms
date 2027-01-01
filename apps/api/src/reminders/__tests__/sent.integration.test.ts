@@ -12,7 +12,13 @@ import { fillReminders } from '../fill.js';
 
 // From an admin who gives a due date, through the API, to the email at a real mail server.
 const ORIGIN = 'https://learn.example.test';
-const ON = { enabled: true, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const ON = {
+  enabled: true,
+  managers: false,
+  completions: false,
+  daysBefore: [7, 1],
+  daysAfter: [1, 7],
+};
 const { dueReminderSettings, enrolments, mailQueue } = schema;
 
 let catcher: Catcher;

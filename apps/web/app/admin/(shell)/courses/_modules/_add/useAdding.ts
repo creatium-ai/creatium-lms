@@ -17,6 +17,7 @@ import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
 import { useSteps, type Steps } from './useSteps';
+import { useCourseParts } from './parts/useCourseParts';
 import type { AddDialogProps } from './AddDialog';
 
 /** Why nothing more goes into this module, or null. */
@@ -135,6 +136,7 @@ export function useAdding(props: AddDialogProps) {
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const parts = useCourseParts(props);
   const limit = limitOf(draft, module);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
@@ -144,9 +146,7 @@ export function useAdding(props: AddDialogProps) {
     ...made,
     form,
     tool,
-    picking,
-    direct,
-    library,
+    ...{ picking, direct, parts, library },
     steps,
     limit,
     onSubmit: submitOf({ steps, form, direct, ...made, tool, limit }),
@@ -154,9 +154,10 @@ export function useAdding(props: AddDialogProps) {
   return {
     ...state,
     /** Nothing is on its way, and no package or video is in. */
-    isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
+    isChoosing: !file.isSending && !parts.isBusy && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),
-    isBusy: direct.library.busy || library.isBusy,
+    /** Nothing closes the dialog until this is over. */
+    isBusy: direct.library.busy || library.isBusy || parts.isBusy,
     closing: closingOf(steps.choice, uploads, file),
     ...movesOf({ ...state, onWrite }),
   };

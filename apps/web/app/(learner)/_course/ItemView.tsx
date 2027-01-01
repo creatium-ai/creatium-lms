@@ -10,16 +10,19 @@ import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
+import { NoteMoments } from '../_notes/moments';
 import { FramedCertificate, FramedNews, Survey } from './AfterCourse';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
-import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
+import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LessonStage, type StageProps } from './LessonStage';
+import { canRetry, NotesOn } from './NotesOn';
 import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isSingle,
+  isWords,
   requiredItems,
   placeOf,
   playableOf,
@@ -32,8 +35,6 @@ import { useOutline } from './use-item';
 import type { Midway } from './midway';
 import { PlayedContext } from './words';
 
-/** What is read, and so begins with its title. */
-const WORDS: readonly MyItem['kind'][] = ['page', 'assignment', 'poll'];
 const GONE: Midway = { kind: 'item_not_found', requestId: null };
 
 export interface ItemViewProps {
@@ -57,8 +58,13 @@ function useBack(outline: MyOutline): { title: string; href: string } {
   return isSingle(outline) ? home : { title, href: coursePath(courseId) };
 }
 
+interface Placed {
+  outline: MyOutline;
+  place: Place;
+}
+
 /** Under the title: where it is in the course. Alone, what it is. */
-function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+function Where({ outline, place }: Placed): JSX.Element {
   const { item } = place;
   if (item.optional) {
     return <p>Optional</p>;
@@ -81,20 +87,14 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
   );
 }
 
-function StillCompleted({
-  outline,
-  place,
-}: {
-  outline: MyOutline;
-  place: Place;
-}): JSX.Element | null {
+function StillCompleted({ outline, place }: Placed): JSX.Element | null {
   const isFinished = outline.state === 'completed' && !outline.completedByHand;
   return isFinished && !place.item.optional && place.item.state !== 'completed' ? (
     <Notice tone="info">Even if you skip this lesson, your course stays completed.</Notice>
   ) : null;
 }
 
-const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
+const ItemTitle = ({ outline, place }: Placed): JSX.Element => (
   <Title>
     <h1>{isSingle(outline) ? outline.title : place.item.title}</h1>
     <Where outline={outline} place={place} />
@@ -105,10 +105,6 @@ interface OpenItemProps extends StageProps {
   about: string | null;
   openFailed: boolean;
 }
-
-/** A closed course or a locked lesson says why in place of the player: another try cannot help. */
-const canRetry = (outline: MyOutline, item: MyItem): boolean =>
-  canTryAgain(outline) && !item.opensAfter;
 
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
@@ -141,6 +137,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
+      notes={<NotesOn outline={outline} item={item} />}
       after={<Survey outline={outline} place={place} />}
     >
       {player}
@@ -157,8 +154,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const single = isSingle(outline);
   const text = about ?? item.description;
   // What is played has its title under it. What is read, or still locked, begins with it.
-  const isWords = WORDS.includes(item.kind) || item.hasPage === true;
-  const isRead = isWords || item.opensAfter !== undefined;
+  const isRead = isWords(item) || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column className={parts.column}>
@@ -170,6 +166,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
         {isRead ? <span /> : title}
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
+      <NotesOn outline={outline} item={item} />
       <AfterItem outline={outline} place={place} />
       <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
@@ -197,14 +194,16 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
   const isFramed = useLessonFrame() !== null;
   return (
     <PlayedContext value={isSingle(outline) ? 'course' : 'item'}>
-      {isFramed ? (
-        <Opened {...open} />
-      ) : (
-        <Split>
-          <OpenItem {...open} />
-          {outline.available ? <Beside outline={outline} item={open.place.item} /> : null}
-        </Split>
-      )}
+      <NoteMoments>
+        {isFramed ? (
+          <Opened {...open} />
+        ) : (
+          <Split>
+            <OpenItem {...open} />
+            {outline.available ? <Beside outline={outline} item={open.place.item} /> : null}
+          </Split>
+        )}
+      </NoteMoments>
     </PlayedContext>
   );
 }

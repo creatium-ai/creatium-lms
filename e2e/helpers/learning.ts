@@ -36,6 +36,7 @@ export type Control =
         | 'fail-names'
         | 'fail-connectors'
         | 'fail-calendar'
+        | 'fail-notices'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'

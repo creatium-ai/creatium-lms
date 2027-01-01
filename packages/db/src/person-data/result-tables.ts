@@ -11,7 +11,7 @@ const OF_A_TOOL = columns(
 
 /** Somebody else is not given what a person picked in a poll that told them no name is shown. */
 const pollAnswersOf = (person: PersonKey) =>
-  person.isSelf
+  person.isOneself
     ? ofAttempt(person)
     : sql`${ofAttempt(person)} and attempt_id in (select a.id from attempts a
         join course_items i on i.id = coalesce(a.item_id, a.past_item_id)

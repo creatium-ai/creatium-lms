@@ -3,7 +3,7 @@
 import type { BulkDueCheck, BulkDueCheckBody, OwnDueDate } from '@open-lms/contracts';
 import { useState } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
-import { applyBulkDueAction, checkBulkDueAction } from '../_actions/actions';
+import { applyBulkDueAction, checkBulkDueAction } from '../_actions/bulk-due-actions';
 import { dueOf, NO_DUE } from '../_due/model';
 import { BULK_COPY, refusedText, savedText } from './bulk-due-copy';
 

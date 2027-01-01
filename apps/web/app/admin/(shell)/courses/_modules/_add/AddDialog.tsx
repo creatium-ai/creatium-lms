@@ -28,6 +28,8 @@ import { PackageStep } from './PackageStep';
 import { PollFields } from '../PollFields';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
+import { PartsStep } from './parts/PartsStep';
+import type { CourseParts } from './parts/useCourseParts';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddPoll } from './useAddPoll';
@@ -71,6 +73,7 @@ interface BodyProps extends AddDialogProps {
   poll: AddPoll;
   picking: Picking;
   direct: DirectState;
+  parts: CourseParts;
   library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -128,6 +131,7 @@ function Body(props: BodyProps): JSX.Element {
       {/* A screen reader has it from the bar at the bottom. */}
       {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
       <Step {...props} />
+      {steps.choice === 'course' ? <PartsStep parts={props.parts} into={intoOf(props)} /> : null}
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
         <div data-library hidden={steps.choice !== 'library'}>

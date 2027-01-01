@@ -106,6 +106,7 @@ export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptPr
   attempt === null ? null : toAttemptProgress(attempt);
 
 export function toMyCourse(item: MyCourseRow): MyCourse {
+  const { state, countedAs, available, course } = item;
   return {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
@@ -114,12 +115,11 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     ...toAccessDay(item),
-    ...{ state: item.state, countedAs: item.countedAs },
+    ...{ state, countedAs, available, course },
     ...(item.renewing ? { renewing: true } : {}),
-    available: item.available,
-    course: item.course,
     attempt: toAttemptProgressOrNull(item.attempt),
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
+    ...(item.groups ? { groups: item.groups } : {}),
   };
 }
 

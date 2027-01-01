@@ -3,6 +3,7 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { learningSummary, myCourse } from '../../../../test/learning';
 import { signedInAs } from '../../../../test/me';
+import { learnerNote } from '../../../../test/notes';
 import { resetRequest } from '../../../../test/next-headers';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
@@ -10,6 +11,7 @@ import type { ApiFailure } from '../../../_api/call';
 import { listMyCourses, readMyCourse, readMySummary } from '../../../_api/learning';
 import { loadMe } from '../../../_api/me';
 import { loadBrand } from '../../../_api/brand';
+import { readMyNotes } from '../../../_api/my-notes';
 import { listMyPaths } from '../../../_api/my-paths';
 import { GET as more } from '../../../learner-api/me/courses/route';
 import CoursesPage, { generateMetadata } from '../(list)/page';
@@ -26,6 +28,7 @@ vi.mock('../../../_api/learning', () => ({
   readMySummary: vi.fn(),
 }));
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../../../_api/my-notes', () => ({ readMyNotes: vi.fn() }));
 vi.mock('../../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
 const OWN = 'Fire safety at work';
@@ -60,6 +63,9 @@ beforeEach(() => {
     .mockResolvedValue({ ok: true, data: { items: [myCourse()], nextCursor: 'more' } });
   vi.mocked(readMySummary).mockReset().mockResolvedValue({ ok: true, data: learningSummary() });
   vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
+  vi.mocked(readMyNotes)
+    .mockReset()
+    .mockResolvedValue({ ok: true, data: { items: [] } });
 });
 afterEach(cleanup);
 
@@ -133,6 +139,33 @@ describe('course pages and saved choices', () => {
     await open();
     expect(listMyPaths).not.toHaveBeenCalled();
   });
+});
+
+describe('the way to the notes', () => {
+  const link = () => screen.queryByRole('link', { name: 'My notes' });
+
+  it('is beside the name of the page in Paper, and asks for no notes', async () => {
+    await open();
+    expect(link()?.getAttribute('href')).toBe('/learner/notes');
+    expect(readMyNotes).not.toHaveBeenCalled();
+  });
+
+  it.each(LEARNER_THEMES)(
+    'is there in %s for whoever lost all courses but wrote',
+    async (theme) => {
+      useTheme(theme);
+      vi.mocked(listMyCourses).mockResolvedValue({
+        ok: true,
+        data: { items: [], nextCursor: null },
+      });
+      await open();
+      expect(link()).toBeNull();
+      cleanup();
+      vi.mocked(readMyNotes).mockResolvedValue({ ok: true, data: { items: [learnerNote()] } });
+      await open();
+      expect(link()).toBeTruthy();
+    },
+  );
 });
 
 describe('when the course list cannot load', () => {

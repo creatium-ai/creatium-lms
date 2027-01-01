@@ -40,7 +40,10 @@ import { usePublish } from './usePublish';
 export type { Mark };
 export { MissingCourse } from './MissingCourse';
 
-export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
+export interface CourseScreenProps extends Pick<
+  DetailsPanelProps,
+  'catalog' | 'announcements' | 'skills'
+> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
@@ -96,6 +99,7 @@ function People({ course, learners, handIns, abilities, mark }: OneCourseProps):
       base={coursePath(course.id)}
       abilities={course.published ? { ...abilities, enrol: false } : abilities}
       enrolNow={mark === 'enrol'}
+      withGroups
     >
       {handIns === undefined ? null : <HandInsSection courseId={course.id} view={handIns} />}
     </LearnersSection>
@@ -134,6 +138,7 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
       certificates={abilities.manageCourses ? props.certificates : null}
       grades={abilities.manageCourses ? props.grades : null}
       catalog={props.catalog}
+      skills={props.skills}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

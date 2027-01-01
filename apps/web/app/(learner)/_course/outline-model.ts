@@ -178,3 +178,9 @@ export const requiredItems = (outline: MyOutline): MyItem[] =>
 
 export const doneIn = (items: readonly Pick<MyItem, 'state'>[]): number =>
   items.filter(({ state }) => state === 'completed').length;
+
+const WORDS: readonly MyItem['kind'][] = ['page', 'assignment', 'poll'];
+
+/** What is read, and so begins with its title. */
+export const isWords = ({ kind, hasPage }: MyItem): boolean =>
+  WORDS.includes(kind) || hasPage === true;

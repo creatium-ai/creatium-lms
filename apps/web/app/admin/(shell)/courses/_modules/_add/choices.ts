@@ -5,7 +5,7 @@ export type LinkedKind = LinkActivity | 'link';
 
 /** What the first step asks. */
 export type Choice =
-  LinkedKind | 'page' | 'file' | 'package' | 'tool' | 'poll' | 'assignment' | 'library';
+  LinkedKind | 'page' | 'file' | 'package' | 'tool' | 'poll' | 'assignment' | 'library' | 'course';
 
 export const TO_READ = [
   'page',
@@ -35,6 +35,7 @@ const OTHERS: readonly Choice[] = [
   'poll',
   'assignment',
   'library',
+  'course',
 ];
 
 export const isLinked = (choice: Choice | null): choice is LinkedKind =>
