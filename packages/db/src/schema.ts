@@ -60,4 +60,5 @@ export * from './schema/mail-queue.js';
 export * from './schema/course-emails.js';
 export * from './schema/due-reminders.js';
 export * from './schema/notifications.js';
+export * from './schema/company-policies.js';
 export * from './schema/background-jobs.js';

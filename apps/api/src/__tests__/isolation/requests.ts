@@ -51,6 +51,13 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const policies = '/company-policies';
+const POLICY = {
+  title: 'Travel',
+  content: { kind: 'text', text: 'Take the train.' },
+  mustAccept: true,
+  publish: true,
+};
 const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
 
@@ -212,6 +219,28 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /company-policies': at(() => policies),
+  'POST /company-policies': at(
+    () => policies,
+    () => ({ ...POLICY, key: LAUNCH }),
+  ),
+  'GET /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}`),
+  'PUT /company-policies/:id': at(
+    (a) => `${policies}/${a.companyPolicy}`,
+    () => ({ ...POLICY, revision: 0, acceptAgain: true }),
+  ),
+  'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
+  'GET /company-policies/:id/people/export': at(
+    (a) => `${policies}/${a.companyPolicy}/people/export`,
+  ),
+  'GET /me/company-policies': at(() => '/me/company-policies'),
+  'GET /me/company-policies/open': at(() => '/me/company-policies/open'),
+  'GET /me/company-policies/:id': at((a) => `/me/company-policies/${a.companyPolicy}`),
+  'POST /me/company-policies/:id/accept': at(
+    (a) => `/me/company-policies/${a.companyPolicy}/accept`,
+    () => ({ version: 1 }),
+  ),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',

@@ -5,6 +5,7 @@ import { saveCalendarLink } from '../calendar-links.js';
 import { recordConsent } from '../consents.js';
 import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
+import { seedCompanyPolicy } from './company-policy-seeds.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
 import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
@@ -97,6 +98,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
+  await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
   await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
   await recordConsent(db, { ...answer, actorId: admin.id });

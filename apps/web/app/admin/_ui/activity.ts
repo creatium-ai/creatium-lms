@@ -122,6 +122,7 @@ const ENDS = new Set([
   'course.deleted_for_good',
   'learning_path.deleted',
   'own_field.deleted',
+  'company_policy.deleted',
   'job_role.deleted',
   'notification.deleted',
   'notification_group.deleted',
