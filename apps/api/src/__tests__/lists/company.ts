@@ -37,6 +37,8 @@ export interface SeededRows {
   notifications: string[];
   /** Course files that the LMS made by itself. */
   backups: string[];
+  /** What the learner added to the collection. */
+  entries: string[];
 }
 
 /** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
@@ -190,17 +192,16 @@ async function seedEntries(db: Db, organisationId: string, userId: string) {
     .returning();
   const first = await seedEntry(db, { organisationId, enrolmentId, itemId });
   await db.delete(s.collectionEntries).where(sql`id = ${first.entryId}`);
-  await db.insert(s.collectionEntries).values(
-    each((i) => ({
-      id: crypto.randomUUID(),
-      organisationId,
-      attemptId: first.attemptId,
-      answers: [{ fieldId: ENTRY_FIELDS.name, label: 'Word', value: nameOf(i) }],
-      approvedAt: at(i),
-      createdAt: at(i),
-    })),
-  );
-  return { course, attempt: first.attemptId };
+  const rows = each((i) => ({
+    id: crypto.randomUUID(),
+    organisationId,
+    attemptId: first.attemptId,
+    answers: [{ fieldId: ENTRY_FIELDS.name, label: 'Word', value: nameOf(i) }],
+    approvedAt: at(i),
+    createdAt: at(i),
+  }));
+  await db.insert(s.collectionEntries).values(rows);
+  return { place: { course, attempt: first.attemptId }, ids: idsOf(rows) };
 }
 
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
@@ -309,9 +310,11 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const { items, events } = await seedLibraryAndLog(db, organisationId);
   const questions = await seedQuestions(db, organisationId);
   const backups = await seedBackups(db, organisationId);
+  const added = await seedEntries(db, organisationId, learner.id);
   const rows: SeededRows = {
     ...{ people, groups, courses, deleted, enrolled, paths, items, questions, events, backups },
     notifications: [],
+    entries: added.ids,
   };
   const acceptedBy = people.filter((_, i) => i % 2 === 0);
   const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
@@ -333,7 +336,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     rows,
     removedItemsCourse,
     session: await seedSession(db, organisationId, people),
-    entries: await seedEntries(db, organisationId, learner.id),
+    entries: added.place,
     ...about,
   };
   await seedSurvey(db, company, people);

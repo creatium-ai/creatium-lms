@@ -78,3 +78,4 @@ export * from './schema/company-policies.js';
 export * from './schema/course-backups.js';
 export * from './schema/background-jobs.js';
 export * from './schema/learner-notes.js';
+export * from './schema/pending-import-codes.js';

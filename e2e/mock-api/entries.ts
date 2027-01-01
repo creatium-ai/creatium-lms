@@ -203,6 +203,18 @@ function approve(entry: CourseEntry, raw: unknown): Answer {
   return { status: 200, body: entry };
 }
 
+const isPublished = (token: string, courseId: string): boolean =>
+  courseNow(token, courseId)?.published === true;
+
+/** Lets an entry in. A draft lets nothing in, as nobody would see it. */
+async function approveIn(
+  req: IncomingMessage,
+  entry: CourseEntry,
+  isOpen: boolean,
+): Promise<Answer> {
+  return isOpen ? approve(entry, await readJson(req)) : failure('course_not_published');
+}
+
 async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -223,11 +235,7 @@ async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('not_found');
   }
   if (approves) {
-    // A draft lets nothing in, as nobody would see it.
-    if (!courseNow(caller.token, courseId)?.published) {
-      return failure('course_not_published');
-    }
-    return approve(entry, await readJson(req));
+    return approveIn(req, entry, isPublished(caller.token, courseId));
   }
   entries.splice(entries.indexOf(entry), 1);
   return { status: 204, body: null };

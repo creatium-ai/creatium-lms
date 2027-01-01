@@ -139,7 +139,7 @@ describe('a content package', () => {
     const courseId = await newCourse(w);
     const ruleNow = async () =>
       (await w.author.call('get', `/courses/${courseId}`)).body as { content: object };
-    expect((await send(courseId)).status).toBe(200);
+    expect((await send(courseId)).status).toBe(201);
     expect(await ruleNow()).toMatchObject({ content: { untracked: true } });
     await upload(w, courseId, packageZip());
     expect((await ruleNow()).content).toEqual({ kind: 'scorm' });

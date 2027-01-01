@@ -1,6 +1,6 @@
 {
-  "id": "1308537e-082b-4a09-b292-4d5f8be653b3",
-  "prevId": "231dc2c2-fb15-4dac-b34e-928fd83144da",
+  "id": "c99cbaec-b2aa-4206-b789-8c74e8cdad64",
+  "prevId": "4989daee-9a0a-4587-aba9-a73233a43adb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5946,12 +5946,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "opens_when": {
-          "name": "opens_when",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -6410,10 +6404,6 @@
           "name": "course_items_opens_one_way",
           "value": "\"course_items\".\"opens_at\" is null or \"course_items\".\"opens_after_days\" is null"
         },
-        "course_items_opens_when_lists": {
-          "name": "course_items_opens_when_lists",
-          "value": "\"course_items\".\"opens_when\" is null or coalesce(jsonb_typeof(\"course_items\".\"opens_when\"->'conditions') = 'array', false)"
-        },
         "course_items_lti_tool_fits_kind": {
           "name": "course_items_lti_tool_fits_kind",
           "value": "(\"course_items\".\"lti_tool_id\" is not null) = (\"course_items\".\"kind\" = 'lti')"
@@ -6519,12 +6509,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "opens_when": {
-          "name": "opens_when",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6621,10 +6605,6 @@
         "course_modules_opens_one_way": {
           "name": "course_modules_opens_one_way",
           "value": "\"course_modules\".\"opens_at\" is null or \"course_modules\".\"opens_after_days\" is null"
-        },
-        "course_modules_opens_when_lists": {
-          "name": "course_modules_opens_when_lists",
-          "value": "\"course_modules\".\"opens_when\" is null or coalesce(jsonb_typeof(\"course_modules\".\"opens_when\"->'conditions') = 'array', false)"
         }
       },
       "isRLSEnabled": false
@@ -19966,6 +19946,90 @@
           "value": "\"learner_notes\".\"version\" >= 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

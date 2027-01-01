@@ -38,7 +38,9 @@ beforeEach(async () => {
   for (const table of [courseBackupSettings, courseBackupChecks, courseBackups]) {
     await w.db.delete(table);
   }
-  await w.db.update(courses).set({ deletedAt: new Date() }).where(isNull(courses.deletedAt));
+  // Only a draft can be deleted.
+  const gone = { published: false, deletedAt: new Date() };
+  await w.db.update(courses).set(gone).where(isNull(courses.deletedAt));
   for (const key of stored()) {
     await w.media.delete(key);
   }

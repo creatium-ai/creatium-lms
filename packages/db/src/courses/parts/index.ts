@@ -1,7 +1,7 @@
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../content-values.js';
-import { type Opening, openingOf } from '../items/opening.js';
+import { type Opening } from '../items/opening.js';
 import { overHttps, type MayOpenAt } from '../modules/tools.js';
 import { holdForItems } from '../modules/publish.js';
 import { readModules, type ReadModules } from '../modules/read.js';
@@ -61,9 +61,22 @@ export interface Chosen {
   lessons: SourceModule['items'];
 }
 
-/** A lesson taken without its module opens as it did: by its own rule, or else by the module's. */
-const openingIn = (module: Opening, item: Opening): Opening =>
-  openingOf((item.opensAt ?? item.opensAfterDays ?? item.opensWhen) === null ? module : item);
+const isLater = (one: Opening, other: Opening): boolean =>
+  (one.opensAt !== null && other.opensAt !== null && one.opensAt > other.opensAt) ||
+  (one.opensAfterDays !== null &&
+    other.opensAfterDays !== null &&
+    one.opensAfterDays > other.opensAfterDays);
+
+/**
+ * A lesson taken without its module opens as it did: on the later of the two days, and after what
+ * it waits for, or else its module. A day and a number of days cannot be compared, and then its own
+ * counts.
+ */
+const openingIn = (module: Opening, item: Opening): Opening => {
+  const hasOwn = item.opensAt !== null || item.opensAfterDays !== null;
+  const { opensAt, opensAfterDays } = hasOwn && !isLater(module, item) ? item : module;
+  return { opensAt, opensAfterDays, opensWhen: item.opensWhen ?? module.opensWhen };
+};
 
 /** Undefined when something chosen is not in the course. */
 function chosenOf(

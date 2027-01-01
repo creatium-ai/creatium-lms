@@ -81,7 +81,10 @@ describe('the dates of a classroom session', () => {
     const id = idOf(await course.add());
     const changed = { revision: 0, ...DATE, place: 'Room 6' };
     expect((await author.call('put', `${course.dates}/${id}`, changed)).status).toBe(200);
-    expect(codeOf(await author.call('put', `${course.dates}/${id}`, changed))).toEqual([
+    // Sent twice, as after a lost answer, it is one change. Another one has to know of the first.
+    expect((await author.call('put', `${course.dates}/${id}`, changed)).status).toBe(200);
+    const late = { ...changed, place: 'Room 7' };
+    expect(codeOf(await author.call('put', `${course.dates}/${id}`, late))).toEqual([
       409,
       'conflict',
     ]);

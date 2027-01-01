@@ -28,7 +28,7 @@ beforeEach(() => {
 describe('copying a course', () => {
   it('puts the copy on both lists of courses', async () => {
     expect(await makeCopy(COURSE_ID, undefined)).toEqual({ kind: 'copied', id: COPY_ID });
-    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, undefined);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, {});
     expect(updateCourse).not.toHaveBeenCalled();
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
       ['/admin/courses'],
@@ -60,7 +60,7 @@ describe('copying a course', () => {
 
   it('sends the key of the press on to the API', async () => {
     await makeCopy(COURSE_ID, undefined, COPY_ID);
-    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, COPY_ID);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, { key: COPY_ID });
   });
 
   it('tells a copy that was deleted since from any other refusal', async () => {
@@ -104,7 +104,7 @@ describe('starting again with new people', () => {
 
   it('only makes the copy, unless asked to end the joining', async () => {
     expect(await makeAgain(COURSE_ID, undefined, COPY_ID, false)).toEqual(copied);
-    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, COPY_ID);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, { key: COPY_ID, forNewPeople: true });
     expect(changeCatalogSetting).not.toHaveBeenCalled();
   });
 

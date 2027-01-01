@@ -70,9 +70,9 @@ export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(as
 class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
-/** Different in every answer, whoever asks. */
+/** Different in every answer, whoever asks. A calendar file says when it was made. */
 const CHANGES =
-  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
+  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\.|DTSTAMP:\w+/g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
 const FIXED = new Set([
   'audit_events',
@@ -280,6 +280,10 @@ export async function openTwoOrganisations(
   await setApart(t.db, lastOrg);
   const theirRows = await rowsOf(t.db, tables, theirOrg);
   const theirIds = new Set(theirRows.join('\n').match(UUID));
+  const pointingAtThem = (rows: string[]) =>
+    rows.filter((row) => row.match(UUID)?.some((id) => theirIds.has(id)));
+  /** None, or what a request leaves behind could not be told from what was there before it. */
+  const sharedAtFirst = pointingAtThem(await rowsOf(t.db, tables, mineOrg));
 
   const ask = (one: Ask, things: Things = mine): Promise<Outcome> =>
     undone(server, one, things, async (reply) => {
@@ -324,8 +328,8 @@ export async function openTwoOrganisations(
     swapEach,
     theirRows,
     /** The caller's rows that hold an id only the other organisation has. */
-    pointingAtThem: (rows: string[]) =>
-      rows.filter((row) => row.match(UUID)?.some((id) => theirIds.has(id))),
+    pointingAtThem,
+    sharedAtFirst,
     close: () => t.close(),
   };
 }

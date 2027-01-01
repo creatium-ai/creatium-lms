@@ -65,9 +65,11 @@ export const isOver = sql`(s.mark is null and (not ${mayAttend}
     where later.attempt_id = s.attempt_id and later.id <> s.id and later.state = 'going'
       and later.signed_up_at > s.signed_up_at and ${isComing(sql`ahead`)})))`;
 
+// The name is written out: in a select from one table a column is put in without its table, and
+// would be the sign-up's own id here.
 export const countOf = (state: SignUpRow['state']) =>
   sql<number>`(select count(*)::int from session_sign_ups counted
-    where counted.date_id = ${sessionDates.id} and counted.state = ${sql.raw(`'${state}'`)})`;
+    where counted.date_id = session_dates.id and counted.state = ${sql.raw(`'${state}'`)})`;
 
 /** The dates of a lesson that is in a course of this company now, and its titles. */
 export const ofLesson = (organisationId: string, courseId: string) =>

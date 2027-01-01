@@ -45,7 +45,7 @@ Open **Details**, turn on **Let people enroll themselves**, and choose **Save ch
 
 ## Run a course again
 
-Open the course, choose the button with three dots, then **Start again with new people**. You get a fresh copy as a draft, with nobody in it. The first course keeps its people, scores and certificates, so your reports stay as they are. If people can enroll themselves in the first course, with or without a code, you can stop that in the same step. The copy has no code until you turn it on there. A team or group that has the first course keeps getting it until you take it away.
+Open the course, choose the button with three dots, then **Start again with new people**. You get a fresh copy as a draft, with nobody in it and no category, because a category that is assigned to people would give them the copy too. The first course keeps its people, scores and certificates, so your reports stay as they are. If people can enroll themselves in the first course, with or without a code, you can stop that in the same step. The copy has no code until you turn it on there. A team or group that has the first course keeps getting it until you take it away.
 
 ## Change a published course
 

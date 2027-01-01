@@ -19,7 +19,8 @@ export const QUESTION = {
   category: 'Safety',
 } satisfies Omit<NewQuestion, 'organisationId'>;
 
-const SEEDED_ID = '7d0c9c43-8f0e-4c5a-9a55-0c5a3f6f1a03';
+/** The question inside `questionTry`. */
+export const SEEDED_QUESTION = '7d0c9c43-8f0e-4c5a-9a55-0c5a3f6f1a03';
 
 /** A finished try with that one question, answered right. */
 export const questionTry = (organisationId: string, attemptId: string) =>
@@ -29,7 +30,7 @@ export const questionTry = (organisationId: string, attemptId: string) =>
     number: 1,
     questions: [
       {
-        id: SEEDED_ID,
+        id: SEEDED_QUESTION,
         kind: QUESTION.kind,
         text: QUESTION.text,
         options: QUESTION.options,

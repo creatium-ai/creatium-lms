@@ -161,6 +161,18 @@ const shownOf = ({ rightIds, accepted, explanation }: Known, right: boolean): An
   explanation,
 });
 
+/** False when it is not about the question that is next. The same answer may come twice. */
+function keepAnswer({ answers }: Try, place: number, answer: Try['answers'][number]): boolean {
+  if (answers[place - 1]?.given === answer.given) {
+    return true;
+  }
+  if (answers.length !== place - 1) {
+    return false;
+  }
+  answers.push(answer);
+  return true;
+}
+
 /** Takes the answer to the question that is next. */
 export function answerMyQuestion(
   session: Session,
@@ -178,13 +190,9 @@ export function answerMyQuestion(
   }
   const { place, answer } = body.data;
   const known = QUESTIONS[place - 1];
-  const given = JSON.stringify(answer);
   const right = isRight(known, answer);
-  if (one.answers[place - 1]?.given !== given) {
-    if (one.answers.length !== place - 1) {
-      return refuse(409, 'conflict');
-    }
-    one.answers.push({ given, right });
+  if (!keepAnswer(one, place, { given: JSON.stringify(answer), right })) {
+    return refuse(409, 'conflict');
   }
   const now = mine(attemptId, held.set);
   const { attempt } = held.item;
