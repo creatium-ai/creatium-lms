@@ -19,6 +19,7 @@ import { actorOf } from '../people/answer.js';
 import { rulesOf, withGrades } from '../progress/course-grades.js';
 import { noSuchCourse } from './course-shapes.js';
 import { registerGradeCorrections } from './grade-corrections.js';
+import { registerGradeFile } from './grade-file.js';
 import { registerGradebookRoutes } from './gradebook.js';
 import { REFUSED } from './learning-refusals.js';
 
@@ -109,5 +110,6 @@ export function registerCourseGradeRoutes(api: Api, db: () => Database): void {
   registerGradeSettings(api, db);
   registerGradebookRoutes(api, db);
   registerGradeCorrections(api, db);
+  registerGradeFile(api, db);
   registerMyGrades(api, db);
 }

@@ -11,6 +11,7 @@ import {
   readLessonGrade,
   saveGrading,
 } from './grades.ts';
+import { checkGradeFile, saveGradeFile, type GradeCall } from './grade-file.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   endOfDay,
@@ -886,6 +887,14 @@ const onePage =
     );
   };
 
+/** What a file of scores is held against: the people of this course the caller sees. */
+const gradeFile = (call: Call, id: string | undefined, run: (asked: GradeCall) => Answer): Answer =>
+  withCourse(call, id, (course) =>
+    learnersOf(call, course, (rows) =>
+      run({ token: call.token, courseId: course.id, rows, text: call.text ?? '' }),
+    ),
+  );
+
 /** The people of a course by name, each with their scores. */
 function gradebook(call: Call, course: Course): Answer {
   const typed = call.query.get('search')?.toLowerCase() ?? '';
@@ -1257,6 +1266,21 @@ const ROUTES: readonly Route[] = [
           correctLessonGrade({ token: call.token, courseId, userId, lessonId, rows }, call.body),
         ),
       ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`/progress${ONE}/gradebook/spreadsheet/check`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) => gradeFile(call, id, checkGradeFile),
+  },
+  {
+    method: 'POST',
+    pattern: at(`/progress${ONE}/gradebook/spreadsheet`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) =>
+      gradeFile(call, id, (asked) => saveGradeFile(asked, call.query.get('seen'))),
   },
   {
     method: 'GET',

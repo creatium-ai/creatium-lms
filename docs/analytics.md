@@ -139,6 +139,13 @@ pass grade and the lessons are done, the course is completed. No correction take
 A lesson has to be started first, and an assignment accepted. For a course without lessons, `<lesson>`
 is the id of the course.
 
+Many scores are corrected at once from a CSV file with the columns `email`, `lesson` (its title),
+`score` and `reason`, up to 1,000 lines. `POST /progress/courses/<id>/gradebook/spreadsheet/check`
+takes the file as `text/csv`, saves nothing, and says of each line what it would do or why it cannot
+be used. Its `seen` goes with the same file to `POST .../gradebook/spreadsheet?seen=<seen>`, which
+saves all good lines in one go. A 409 says that a score was changed since the check. A file that is
+sent twice corrects nothing twice.
+
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
 caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not
