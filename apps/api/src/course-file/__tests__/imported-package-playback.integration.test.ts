@@ -23,6 +23,7 @@ import {
 import { createContentApp } from '../../scorm/content/app.js';
 import { loadPlayerScript } from '../../scorm/content/player-script.js';
 import { type CourseWorld, EMPTY, openCourseWorld, twoLessons } from './course-world.js';
+import { checkCopyCleanup } from './imported-copy-cleanup.js';
 
 let w: CourseWorld;
 let author: Actor;
@@ -56,7 +57,7 @@ async function publishInAnotherCompany(source: string) {
     `/courses/${courseId}/enrolments/${learner.id}`,
   );
   expect(enrolled.status).toBe(200);
-  return { courseId, learner };
+  return { courseId, learner, archive };
 }
 
 it('launches the imported second SCO and completes only that lesson', async () => {
@@ -190,9 +191,21 @@ it.each(['scorm', 'cmi5'] as const)(
     const [first, second] = (await outline()).modules.flatMap(({ items }) => items);
     expect(new Set(copies.map((row) => row.itemId))).toEqual(new Set([first.id, second.id]));
     await completeSecond(kind, seat, second.id);
-    expect((await outline()).modules.flatMap(({ items }) => items)).toMatchObject([
+    const progress = [
       { id: first.id, state: 'not_started' },
       { id: second.id, state: 'completed' },
-    ]);
+    ];
+    expect((await outline()).modules.flatMap(({ items }) => items)).toMatchObject(progress);
+    await checkCopyCleanup(w, receivingAdmin, {
+      kind,
+      archive: seat.archive,
+      courseId: seat.courseId,
+      sourcePrefix: original[0].storagePrefix,
+      activePrefix: copies[0].storagePrefix,
+    });
+    expect(await holder()).toEqual(original);
+    expect(await w.download(author, source)).toEqual(seat.archive);
+    expect(await w.download(receivingAdmin, seat.courseId)).toEqual(seat.archive);
+    expect((await outline()).modules.flatMap(({ items }) => items)).toMatchObject(progress);
   },
 );
