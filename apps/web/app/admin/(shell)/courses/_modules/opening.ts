@@ -1,4 +1,4 @@
-import { LessonOpening, MAX_OPENS_AFTER_DAYS } from '@open-lms/contracts';
+import { LessonOpening, MAX_OPENS_AFTER_DAYS, USUAL_YEARS } from '@open-lms/contracts';
 
 /** When a lesson or a module opens, as a draft has it. Null or left out: from the start. */
 export type DraftOpening = LessonOpening | null | undefined;
@@ -7,6 +7,7 @@ export const OPENING_COPY = {
   label: 'Opens',
   day: 'Day and time',
   dayNeeded: 'Choose a day and a time.',
+  dayWrong: `Use a day ${USUAL_YEARS}.`,
   days: 'Days after the start',
   daysExample: 'For example, 7',
   daysHint: 'Counted from the day each learner was enrolled.',
@@ -68,9 +69,13 @@ export function checkOpening(values: OpeningValues, was: DraftOpening): OpeningC
     return { ok: true, opens: was };
   }
   const date = new Date(values.local);
-  return Number.isNaN(date.getTime())
-    ? { ok: false, error: OPENING_COPY.dayNeeded }
-    : { ok: true, opens: { at: date.toISOString() } };
+  if (Number.isNaN(date.getTime())) {
+    return { ok: false, error: OPENING_COPY.dayNeeded };
+  }
+  const read = LessonOpening.safeParse({ at: date.toISOString() });
+  return read.success
+    ? { ok: true, opens: read.data }
+    : { ok: false, error: OPENING_COPY.dayWrong };
 }
 
 export const sameOpening = (one: DraftOpening, other: DraftOpening): boolean =>

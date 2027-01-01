@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasUsualYear, USUAL_YEARS } from '../due-date.js';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
 import { Course, CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
@@ -47,7 +48,9 @@ export const MAX_OPENS_AFTER_DAYS = 730;
 /** When learners can open a lesson, or those of a module. When both say it, the later one counts. */
 export const LessonOpening = z.union([
   /** At this moment, for everyone. */
-  z.strictObject({ at: z.iso.datetime() }),
+  z.strictObject({
+    at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+  }),
   /** So many days of 24 hours after the learner was enrolled. */
   z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS) }),
 ]);

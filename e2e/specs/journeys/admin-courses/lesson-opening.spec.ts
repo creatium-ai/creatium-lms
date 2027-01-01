@@ -25,14 +25,14 @@ test('an author gives a lesson and a module the day they open', async ({ page, s
   await modules.open(ID);
 
   await test.step('a lesson opens on a day', async () => {
-    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Lesson settings');
+    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Change');
     await pick('On a day');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByText('Choose a day and a time.')).toBeVisible();
     await dialog.getByLabel('Day and time').fill('2095-01-05T09:00');
     await expectSound(page);
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(row.getByText('Opens 5 Jan 2095')).toBeVisible();
+    await expect(row.getByText('\u00b7 Opens 5 Jan 2095')).toBeVisible();
   });
 
   await test.step('a module opens some days after the start', async () => {

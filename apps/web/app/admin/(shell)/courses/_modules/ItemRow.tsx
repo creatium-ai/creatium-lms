@@ -183,7 +183,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
               &middot; <span>Optional</span>
             </>
           )}
-          <OpeningLine opens={item.opens} before=" \u00b7 " />
+          <OpeningLine opens={item.opens} before={' \u00b7 '} />
           {about && <S.Description> &middot; {about}</S.Description>}
         </S.Soft>
         {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}

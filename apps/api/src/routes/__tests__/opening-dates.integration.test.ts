@@ -107,6 +107,7 @@ describe('an author', () => {
     { afterDays: -1 },
     { afterDays: 1.5 },
     { at: 'soon' },
+    { at: '1999-12-31T09:00:00.000Z' },
     { ...DAY, ...WEEK },
     {},
   ])('cannot save %j', async (opens) => {

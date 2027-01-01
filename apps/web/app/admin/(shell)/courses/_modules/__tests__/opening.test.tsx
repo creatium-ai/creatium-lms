@@ -43,6 +43,13 @@ describe('what an author types', () => {
     });
   });
 
+  it.each(['0202-01-05T09:00', '3000-06-05T09:00'])('takes no day in a year like %s', (local) => {
+    expect(checkOpening(typed({ way: 'day', local }), null)).toEqual({
+      ok: false,
+      error: C.dayWrong,
+    });
+  });
+
   it('says that a day was taken away only when there was one', () => {
     expect(checkOpening(typed({}), { afterDays: 3 })).toEqual({ ok: true, opens: null });
     expect(checkOpening(typed({}), undefined)).toEqual({ ok: true, opens: undefined });

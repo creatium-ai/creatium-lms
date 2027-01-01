@@ -85,7 +85,11 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
 function Go({ course }: { course: Course }): JSX.Element | null {
   const next = nextItemOf(course);
   if (next === undefined) {
-    return <NextOpening course={course} />;
+    return (
+      <div className={styles.opens}>
+        <NextOpening course={course} />
+      </div>
+    );
   }
   return (
     <div className={styles.go}>
