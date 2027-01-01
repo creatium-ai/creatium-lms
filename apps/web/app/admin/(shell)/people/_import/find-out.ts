@@ -14,7 +14,7 @@ const FINAL = new Set([
 ]);
 
 export type Found =
-  | { kind: 'saved' }
+  | { kind: 'saved'; rechecked: ImportCheckResponse }
   | { kind: 'not_saved' }
   | { kind: 'different_rows' }
   | { kind: 'unknown'; why: Refused };
@@ -73,7 +73,9 @@ async function look(file: Asked, signal: AbortSignal, expected: Expected): Promi
   if (!samePeople(expected, end.answer)) {
     return { kind: 'different_rows' };
   }
-  return { kind: counts.new + counts.changed === 0 ? 'saved' : 'not_saved' };
+  return counts.new + counts.changed === 0
+    ? { kind: 'saved', rechecked: end.answer }
+    : { kind: 'not_saved' };
 }
 
 /**
