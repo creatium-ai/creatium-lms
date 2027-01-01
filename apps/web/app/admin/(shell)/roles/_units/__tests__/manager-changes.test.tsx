@@ -43,7 +43,11 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const change = vi.mocked(changeUnitRoleAction);
 
 async function pick(person: Person) {
-  vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
+  vi.mocked(findPeopleAction).mockImplementation(async (text) => ({
+    kind: 'found',
+    items: text === 'Sam' ? [person] : [],
+    next: null,
+  }));
   await userEvent.click(button(/^Make someone a manager/));
   await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), 'Sam');
   await userEvent.click(await screen.findByRole('option', { name: /Sam Lee/ }));
