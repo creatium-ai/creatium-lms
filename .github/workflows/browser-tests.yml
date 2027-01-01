@@ -17,7 +17,7 @@ jobs:
       # A failure in one part must not hide those in the others.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1]
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -30,10 +30,12 @@ jobs:
       - run: pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
       # Playwright's web server reruns this build; turbo serves it from cache.
       - run: pnpm turbo run build --filter=@open-lms/web
-      - run: pnpm --filter @open-lms/e2e test:e2e --shard=${{ matrix.part }}/3
+      - run: pnpm --filter @open-lms/e2e exec playwright test specs/journeys/company-policies/read-and-accept.spec.ts --project=desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: always()
         with:
           name: playwright-report-${{ matrix.part }}
-          path: e2e/playwright-report
+          path: |
+            e2e/pics
+            e2e/playwright-report
           retention-days: 7

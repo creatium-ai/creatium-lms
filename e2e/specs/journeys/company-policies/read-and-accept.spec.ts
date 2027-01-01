@@ -106,3 +106,31 @@ test('whoever does not manage the company has no way to its policies', async ({
   await page.goto(PLACE);
   await expect(page.getByText('You do not have access to this page')).toBeVisible();
 });
+
+const RICH = `<h2 style="color:#10515A">Working from home</h2><p>Everyone may work from home <b>two days</b> a week. <span style="background-color:#F3D28B">Agree the days with your manager first.</span></p><ul><li>Be online from <b>10 to 3</b></li><li>Keep your laptop locked</li><li>Read the <a href="https://example.org/security">security guide</a></li></ul><table><tr><th>Day</th><th>Where</th></tr><tr><td>Monday</td><td>Office</td></tr><tr><td>Friday</td><td><span style="color:#A4361F">Home</span></td></tr></table><p style="text-align:center"><i>Last changed in January.</i></p><script>alert(1)</script>`;
+const shot = async (page: Page, name: string) => {
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `pics/${name}.png`, fullPage: true });
+};
+test('pictures', async ({ page, signInAs }) => {
+  test.setTimeout(4 * A_MINUTE);
+  await signInAs('it-admin');
+  await page.goto(PLACE);
+  await press(page, 'Add a policy');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Working from home');
+  await shot(page, '0-empty');
+  await page.getByRole('textbox', { name: 'Text' }).click();
+  await paste(page, RICH);
+  await shot(page, '1-pasted');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, '2-pasted-phone');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await press(page, 'Publish');
+  await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
+  await expect(page).toHaveURL(/policies\/[0-9a-f-]{36}$/);
+  await signInAs('learner');
+  await openUntilAsked(page, WANTED);
+  await shot(page, '3-learner');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, '4-learner-phone');
+});
