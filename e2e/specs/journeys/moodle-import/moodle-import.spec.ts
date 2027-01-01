@@ -10,6 +10,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 test('an author makes a draft from a Moodle backup, and sees what was left out', async ({
   page,
   signInAs,
+  isMobile,
 }, testInfo) => {
   const moodle = new MoodleImportPage(page);
   await signInAs('author');
@@ -17,7 +18,9 @@ test('an author makes a draft from a Moodle backup, and sees what was left out',
   await test.step('the page is one press from a new course', async () => {
     await moodle.openFromNewCourse();
     await expect(page).toHaveTitle('Course from Moodle \u00b7 Your LMS admin');
-    await expect(moodle.main.getByText(/Learners and their results are never read/)).toBeVisible();
+    // A phone shows no words under the title of a page.
+    const lead = moodle.main.getByText(/Learners and their results are never read/);
+    await expect(lead).toBeVisible({ visible: !isMobile });
     await expectSound(page);
   });
 
