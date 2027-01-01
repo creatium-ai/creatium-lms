@@ -56,6 +56,17 @@ export const CreateNotificationBody = z.strictObject({
 });
 export type CreateNotificationBody = z.infer<typeof CreateNotificationBody>;
 
+/** Asked before a message with a link goes out. */
+export const NotificationReachBody = z.strictObject({ audience, courseId: id });
+export type NotificationReachBody = z.infer<typeof NotificationReachBody>;
+export const NotificationReach = z.object({
+  published: z.boolean(),
+  recipients: count,
+  /** Of these, the ones who are not on the linked course and get no link to it. */
+  notOnCourse: count,
+});
+export type NotificationReach = z.infer<typeof NotificationReach>;
+
 export const NotificationParams = z.object({ id });
 export const NotificationsQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),

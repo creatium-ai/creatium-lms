@@ -337,6 +337,7 @@ describe('the routes', () => {
       'post /admin/notifications/groups': 'platform.manage',
       'put /admin/notifications/groups/:id': 'platform.manage',
       'delete /admin/notifications/groups/:id': 'platform.manage',
+      'post /admin/notifications/reach': 'platform.manage',
       'get /admin/notifications/:id/result': 'platform.manage',
       'post /admin/notifications/:id/remind': 'platform.manage',
       'get /admin/notifications': 'platform.manage',

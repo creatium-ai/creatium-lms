@@ -2,6 +2,7 @@
 import {
   NotificationParams,
   NotificationPeopleQuery,
+  NotificationReachBody,
   RenameNotificationGroup,
   SaveNotificationGroup,
 } from '@open-lms/contracts';
@@ -15,6 +16,14 @@ export async function peopleAction(input: unknown) {
     return null;
   }
   const answer = await api.notificationPeople(q.data);
+  return answer.ok ? answer.data : null;
+}
+export async function reachAction(input: unknown) {
+  const body = NotificationReachBody.safeParse(input);
+  if (!body.success) {
+    return null;
+  }
+  const answer = await api.notificationReach(body.data);
   return answer.ok ? answer.data : null;
 }
 export async function groupsAction() {
