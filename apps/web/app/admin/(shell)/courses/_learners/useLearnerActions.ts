@@ -11,12 +11,7 @@ import { isUnconfirmed } from '../_enrol/rounds';
 import { useMarks, type Markable } from '../_mark/useMarks';
 import { LEARNERS_COPY } from './learners-copy';
 import type { LearnerRow } from './model';
-
-export interface LearnerMessage {
-  text: string;
-  /** False when the change did not happen. */
-  ok: boolean;
-}
+import { useLearnerMessage, type LearnerMessage } from './useLearnerMessage';
 
 const UNREACHABLE: LearnerMessage = { ok: false, text: failureText({ kind: 'unreachable' }, '') };
 
@@ -30,7 +25,8 @@ async function removed(courseId: string, row: LearnerRow): Promise<LearnerMessag
     return reviewAgain;
   }
   if (result.kind === 'done') {
-    return { ok: true, text: `${row.name} was removed. What they did is kept.` };
+    const text = `${row.name} was removed. What they did is kept.`;
+    return { ok: true, text, removed: row.userId };
   }
   if (result.kind === 'kept') {
     return { ok: false, text: `${row.name} is still enrolled. ${LEARNERS_COPY.keptByRule}` };
@@ -56,6 +52,7 @@ async function enrolledAgain(courseId: string, row: LearnerRow): Promise<Learner
 export interface LearnersShown {
   /** The learners the page has now. */
   view: unknown;
+  rows?: readonly LearnerRow[];
   /** Where they are listed. */
   list: RefObject<HTMLElement | null>;
 }
@@ -95,7 +92,7 @@ export function useLearnerActions(courseId: string, shown: LearnersShown) {
   const router = useRouter();
   const { asking, ask, answered, dating, changeDue, closeDates, ...opened } = useOpened(shown);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<LearnerMessage | null>(null);
+  const [message, setMessage] = useLearnerMessage(shown.rows);
   const sending = useRef(false);
   const marks = useMarks(courseId, setMessage, opened.marks);
 

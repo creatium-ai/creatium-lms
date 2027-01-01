@@ -85,6 +85,29 @@ test('an admin removes a learner and enrols them again, with their progress kept
   await expect(courses.learners).toContainText('34%');
 });
 
+test('the words about a removed learner go once "Enroll people" brings them back', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.watched);
+  await courses.openTab('People');
+  await courses.openLearner('Grace Mbeki');
+  await courses.dialogButton('Remove from course').click();
+  await courses.confirm('Remove').click();
+  const said = courses.main.getByRole('status').filter({ hasText: 'Grace Mbeki was removed' });
+  await expect(said).toBeVisible();
+  await expect(courses.learners.getByText('Removed')).toBeVisible();
+
+  await courses.button('Enroll people').first().click();
+  const people = page.getByRole('dialog', { name: /^Enroll people in/ });
+  await people.getByRole('checkbox', { name: /Grace Mbeki/ }).check();
+  await people.getByRole('button', { name: 'Enroll 1 person' }).click();
+  await expect(courses.learners.getByText('Removed')).toHaveCount(0);
+  await expect(said).toHaveCount(0);
+});
+
 test('a manager reads the report but cannot change anything', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   await signInAs('manager');
