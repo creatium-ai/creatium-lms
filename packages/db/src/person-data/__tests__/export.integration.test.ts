@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anyone } from '../../__tests__/every-table-seeds.js';
+import { PDF_BYTES } from '../../__tests__/prior-learning-seeds.js';
 import { seedPersonData, type SeededPersonData } from '../../__tests__/person-data-seeds.js';
 import {
   openTestDb,
@@ -207,6 +208,9 @@ describe("one person's data", () => {
     );
     expect(added).toHaveLength(5);
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
+    expect(data.learning_from_elsewhere).toMatchObject([{ title: 'First aid', state: 'waiting' }]);
+    const [file] = data.files_from_elsewhere;
+    expect(Buffer.from(String(file.bytes), 'base64')).toEqual(PDF_BYTES);
   });
 
   it('says for which day a course was marked as completed, and not why or by whom', async () => {

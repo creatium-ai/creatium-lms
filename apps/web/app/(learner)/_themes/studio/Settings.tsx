@@ -8,9 +8,11 @@ import {
   Connectors,
   DownloadMyData,
   GoogleSignIn,
+  MyBadges,
   MyLms,
   MyPolicies,
   NoticeSwitches,
+  PriorLearning,
 } from './parts';
 import ui from './ui.module.css';
 
@@ -20,7 +22,9 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  badges,
   policies,
+  priorLearning,
   notices,
   ...own
 }: SettingsProps): JSX.Element {
@@ -34,8 +38,10 @@ export function Settings({
       <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
+      {badges ? <MyBadges {...badges} /> : null}
       {notices ? <NoticeSwitches items={notices} /> : null}
       {policies ? <MyPolicies items={policies} /> : null}
+      {priorLearning ? <PriorLearning items={priorLearning} /> : null}
       {desktopApp ? <DesktopLink /> : null}
       <DownloadMyData />
       <RememberEmpty screen="settings" isEmpty={!lms && !google && own.connectors.length === 0} />

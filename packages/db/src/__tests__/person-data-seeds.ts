@@ -5,7 +5,9 @@ import { saveCalendarLink } from '../calendar-links.js';
 import { recordConsent } from '../consents.js';
 import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
+import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
 import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
@@ -13,6 +15,7 @@ import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { seedItem, seedModule, SESSION_ITEM } from './module-seeds.js';
+import { seedPriorLearning } from './prior-learning-seeds.js';
 import { questionTry } from './question-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedSessionDate, seedSignUp } from './session-seeds.js';
@@ -110,8 +113,16 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
+  await seedPriorLearning(db, place);
+  await seedBadge(db, place.organisationId, { heldBy: [place.userId] });
   await fillWork(db, place);
   await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
+  const report = await seedSavedReport(db, place.organisationId, place.userId);
+  await seedReportEmail(db, {
+    organisationId: place.organisationId,
+    userId: place.userId,
+    reportId: report,
+  });
   await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
   await recordConsent(db, { ...answer, actorId: admin.id });
@@ -149,6 +160,7 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
 async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
+  await db.insert(schema.learningEvents).values({ ...place, courseId, kind: 'started' });
   const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
   // Since when a rule is for somebody is only kept for a rule with a due date.
   await db

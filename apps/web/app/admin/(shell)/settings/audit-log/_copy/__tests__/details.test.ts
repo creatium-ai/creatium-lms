@@ -72,12 +72,27 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.deactivated': ['person', {}],
   'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
+  'badge.created': ['badge', {}],
+  'badge.changed': ['badge', { changed: ['name', 'about', 'shape', 'active', 'goal'] }],
+  'badge.deleted': ['badge', { name: 'First aid' }],
+  'badge.given': ['person', { badgeId: ID }],
+  'badge.taken_back': ['person', { badgeId: ID }],
+  'badge.page_opened': ['person', { badgeId: ID }],
+  'badge.page_closed': ['person', { badgeId: ID }],
   'company_policy.created': ['company_policy', {}],
   'company_policy.published': ['company_policy', { policyVersion: '2', acceptAgain: 'yes' }],
   'company_policy.changed': ['company_policy', { changed: ['title', 'content', 'mustAccept'] }],
   'company_policy.stopped': ['company_policy', {}],
   'company_policy.deleted': ['company_policy', { name: 'Code of conduct' }],
   'company_policy.people_exported': ['company_policy', { lines: '4' }],
+  'saved_report.created': ['saved_report', {}],
+  'saved_report.changed': ['saved_report', { changed: ['name', 'unitId', 'fields', 'shared'] }],
+  'saved_report.deleted': ['saved_report', {}],
+  'saved_report.exported': ['saved_report', { lines: '4' }],
+  'saved_report.email_changed': ['saved_report', { every: 'week' }],
+  'calendar_event.created': ['calendar_event', {}],
+  'calendar_event.changed': ['calendar_event', { changed: ['title', 'time', 'where'] }],
+  'calendar_event.deleted': ['calendar_event', { name: 'Town hall' }],
   'role.exported': ['organisation', { lines: '4' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
@@ -176,6 +191,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
+  'course.wiki_started': ['course', {}],
   'course.announcement_added': ['course', { title: 'New lesson' }],
   'course.announcement_changed': ['course', { title: 'New lesson' }],
   'course.announcement_deleted': ['course', { title: 'New lesson' }],
@@ -274,6 +290,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'job_role.deleted': ['job_role', { name: 'Dock worker' }],
   'job_role.targets_updated': ['job_role', {}],
   'person.job_title_changed': ['person', {}],
+  'person.prior_learning_added': ['person', { priorLearningId: ID }],
+  'person.prior_learning_file_added': ['person', { priorLearningId: ID }],
+  'person.prior_learning_removed': ['person', { priorLearningId: ID }],
+  'person.prior_learning_accepted': ['person', { priorLearningId: ID }],
+  'person.prior_learning_declined': ['person', { priorLearningId: ID }],
   'own_field.created': ['own_field', {}],
   'own_field.updated': [
     'own_field',
@@ -298,6 +319,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
   'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
+  'ai_provider.lesson_explanations_set': ['organisation', { explanations: 'on' }],
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
   'creatium.course_asked': ['organisation', {}],
@@ -336,6 +358,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.moved_here': ['organisation', {}],
   'organisation.sign_in_service_set': ['organisation', {}],
   'organisation.sign_in_service_removed': ['organisation', {}],
+  'organisation.registration_changed': [
+    'organisation',
+    { changed: ['registration', 'approval', 'domains'] },
+  ],
+  'organisation.registration_declined': ['organisation', {}],
+  'person.joined': ['person', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
@@ -691,6 +719,15 @@ describe('the details of a record', () => {
     expect(linesOf({ added: '1', updated: '2', existing: '0' }, {}, 'organisation')).toEqual([
       '1 person added',
       '2 people changed',
+    ]);
+  });
+
+  it('says how often somebody gets a report by email', () => {
+    const said = ['week', 'month', 'never'].map((every) => linesOf({ every }, {}, 'saved_report'));
+    expect(said).toEqual([
+      ['They get it by email every week'],
+      ['They get it by email every month'],
+      ['They get no more emails about it'],
     ]);
   });
 

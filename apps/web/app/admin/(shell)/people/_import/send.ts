@@ -40,9 +40,9 @@ export async function bytesOf(file: File): Promise<Blob | null> {
 
 /** Sends a file to one of the web's own routes, and reads the answer or why there is none. */
 export const sender =
-  <T>(url: string, shape: z.ZodType<T>): Send<T> =>
+  <T>(url: string, shape: z.ZodType<T>, type: string = IMPORT_MEDIA_TYPE): Send<T> =>
   async (bytes, signal) => {
-    const end = await putFile({ url, type: IMPORT_MEDIA_TYPE, bytes }, () => undefined, signal);
+    const end = await putFile({ url, type, bytes }, () => undefined, signal);
     if (end.kind !== 'answered') {
       return refusal(end.kind === 'lost' ? 'unreachable' : 'file_unreadable');
     }

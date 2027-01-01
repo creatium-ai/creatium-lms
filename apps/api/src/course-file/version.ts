@@ -9,20 +9,29 @@ export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
 const HIDDEN_VERSION = 7;
 const OPENING_VERSION = 8;
+const SEVERAL_FILES_VERSION = 9;
 const SESSION_VERSION = 10;
 const MEETING_ROOM_VERSION = 11;
 const QUESTIONS_VERSION = 12;
 const COLLECTION_VERSION = 13;
 /** What a lesson or a module waits for, besides a day. */
 const CONDITIONS_VERSION = 14;
+const TEXTS_VERSION = 16;
 /** The newest that is read here. */
-export const NEWEST_VERSION = CONDITIONS_VERSION;
+export const NEWEST_VERSION = TEXTS_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
 
 const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
   content?.kind === 'scorm' && content.prerequisites === true;
+
+/** The kinds that one version brought, whatever is in them. */
+const KIND_VERSIONS: Readonly<Partial<Record<ItemContentInFile['kind'], number>>> = {
+  'video-file': VIDEO_LESSON_VERSION,
+  questions: QUESTIONS_VERSION,
+  collection: COLLECTION_VERSION,
+};
 
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
@@ -34,26 +43,25 @@ function versionOf(content: ItemContentInFile): number {
       ? MEETING_ROOM_VERSION
       : SESSION_VERSION;
   }
-  if (content.kind === 'questions') {
-    return QUESTIONS_VERSION;
-  }
-  if (content.kind === 'collection') {
-    return COLLECTION_VERSION;
-  }
   if (content.kind === 'file') {
-    return FILE_LESSON_VERSION;
+    return content.more ? SEVERAL_FILES_VERSION : FILE_LESSON_VERSION;
   }
-  if (content.kind === 'video-file') {
-    return VIDEO_LESSON_VERSION;
+  if (content.kind === 'scorm' && content.page) {
+    return WRAPPED_SCORM_VERSION;
   }
-  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
+  return KIND_VERSIONS[content.kind] ?? HEADER.version;
 }
 
 type LessonInFile = NonNullable<CourseFile['modules']>[number]['lessons'][number];
-type Marks = Partial<Pick<LessonInFile, 'optional' | 'hidden' | 'opens'>>;
+type Marks = Partial<Pick<LessonInFile, 'optional' | 'hidden' | 'opens' | 'textAbove'>> & {
+  textBelow?: string;
+};
 
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number {
+  if (all.some(({ textAbove, textBelow }) => textAbove || textBelow)) {
+    return TEXTS_VERSION;
+  }
   const openings = all.flatMap(({ opens }) => opens ?? []);
   if (openings.length > 0) {
     return openings.some(({ when }) => when) ? CONDITIONS_VERSION : OPENING_VERSION;

@@ -39,7 +39,7 @@ function libraryContentOf(item: LibraryItemRecord): LibraryItem['content'] {
   if (item.kind === 'scorm' || item.kind === 'cmi5') {
     return packageContent(item.kind, { completionRule: item.completionRule });
   }
-  return LibraryContent.parse(toContent(item, undefined, item.file ?? undefined));
+  return LibraryContent.parse(toContent(item, undefined, item.file ? [item.file] : []));
 }
 
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({

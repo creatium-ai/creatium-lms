@@ -19,9 +19,9 @@ import { SESSION_VALUES, toDateValues } from '../routes/session-shapes.js';
 
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
-import { type ComingAlong, type CourseFile, isTool } from './format.js';
+import { type ComingAlong, type CourseFile, isTool, type NamedFile } from './format.js';
 import { type UploadedVideo } from './check-videos.js';
-import { openingFromFile } from './opening.js';
+import { newlyNumbered, openingFromFile } from './opening.js';
 import { NewQuestions } from './questions.js';
 import { type Place, type Places, type Uploaded } from './store-uploads.js';
 
@@ -68,7 +68,7 @@ class Lessons {
       case 'video-file':
         return this.videoValues(content);
       case 'file':
-        return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+        return this.fileValues(content);
       case 'session':
         return SESSION_VALUES;
       case 'questions':
@@ -85,6 +85,12 @@ class Lessons {
     const completionRule = this.addPackage(content.package, itemId);
     const pageId = 'page' in content && content.page ? this.addPage(content.page) : null;
     return { kind, contentUrl: null, completionRule, pageId };
+  }
+
+  private fileValues({ file, more }: { file: string; more?: NamedFile[] }) {
+    const idOf = (one: { file: string }) => placeOf(this.made.places.lessonFiles, one.file).id;
+    const fileId = idOf({ file });
+    return toFileValues({ fileId, ...(more && { moreFileIds: more.map(idOf) }) });
   }
 
   private videoValues({ file, completionPercent }: UploadedVideo): ItemContentValues {
@@ -148,15 +154,11 @@ function modulesOf({ modules }: CourseFile, lessons: Lessons): CourseFromFile['m
   if (!modules) {
     return null;
   }
-  const numbered = {
-    lessons: modules.flatMap((module) => module.lessons).map(() => randomUUID()),
-    modules: modules.map(() => randomUUID()),
-  };
+  const numbered = newlyNumbered(modules);
   const ids = numbered.lessons.values();
-  return modules.map(({ title, hidden, opens, lessons: all }, at) => ({
+  return modules.map(({ opens, lessons: all, ...module }, at) => ({
     id: numbered.modules[at],
-    title,
-    ...(hidden && { hidden }),
+    ...module,
     ...openingFromFile(opens, numbered),
     items: all.flatMap(({ content, title, description, opens: own, ...marks }): NewCourseItem[] => {
       const id = ids.next().value as string;

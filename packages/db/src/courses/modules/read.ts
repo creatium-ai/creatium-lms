@@ -5,6 +5,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
 import { linkColumns } from '../content-values.js';
+import { filesOfItem } from '../../lesson-files/of-item.js';
 import { lessonFilesById } from '../../lesson-files/read.js';
 import { type LessonFileRow } from '../../lesson-files/upload.js';
 import { videoFiles } from '../../videos/files.js';
@@ -32,6 +33,7 @@ export interface ReadModule extends Partial<Opening> {
   /** Null for the one part of a course that was never divided. */
   title: string | null;
   hidden?: boolean;
+  textBelow?: string | null;
   items: ShownItem[];
 }
 
@@ -53,6 +55,7 @@ export interface ReadModules {
 const ITS_OWN = {
   pageId: courseItems.pageId,
   fileId: courseItems.fileId,
+  moreFileIds: courseItems.moreFileIds,
   videoId: courseItems.videoId,
   questionSet: courseItems.questionSet,
   collection: courseItems.collection,
@@ -78,6 +81,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,
+        textAbove: courseItems.textAbove,
         contentUrl: courseItems.contentUrl,
         completionRule: courseItems.completionRule,
         completionPercent: courseItems.completionPercent,
@@ -109,6 +113,7 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
       opensAfterDays: courseModules.opensAfterDays,
       opensWhen: courseModules.opensWhen,
       opensFor: courseModules.opensFor,
+      textBelow: courseModules.textBelow,
     })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))
@@ -138,7 +143,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), ...ONLY_AN_ITEM_HAS };
   const marks = { optional: false, hidden: false, ...NO_OPENING };
-  const item = { id, title, description: null, ...marks, ...shown, started };
+  const item = { id, title, description: null, textAbove: null, ...marks, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 
@@ -150,7 +155,7 @@ async function filesOf(
 ): Promise<ItemFiles> {
   const items = modules.flatMap((module) => module.items);
   const videoIds = items.flatMap(({ videoId }) => videoId ?? []);
-  const fileIds = items.flatMap(({ fileId }) => fileId ?? []);
+  const fileIds = items.flatMap(filesOfItem);
   return {
     videos: await videoFiles(tx, organisationId, videoIds),
     lessonFiles: await lessonFilesById(tx, organisationId, fileIds),

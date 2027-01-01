@@ -8,6 +8,10 @@ const LARGE = 20;
 /** What people did, and the record of who changed what. */
 export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
+    table: schema.badgeGoals,
+    moves: columns('badge_id organisation_id course_id path_id'),
+  },
+  {
     table: schema.attempts,
     moves: columns(
       `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress
@@ -27,6 +31,10 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
       `id organisation_id date_id attempt_id state signed_up_at joined_at mark marked_at
        marked_by lesson_done_at course_done_at`,
     ),
+  },
+  {
+    table: schema.learningEvents,
+    moves: columns('id organisation_id user_id course_id item_id kind happened_at'),
   },
   {
     table: schema.courseCertificates,
@@ -141,6 +149,17 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.notificationReceipts,
     moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
+  },
+  {
+    table: schema.calendarEvents,
+    moves: columns(
+      `id organisation_id title all_day starts_at ends_at time_zone place link note audience
+       course_id revision import_uid import_part import_hash created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.calendarEventAudience,
+    moves: columns('id organisation_id event_id group_id org_unit_id'),
   },
   {
     table: schema.auditEvents,

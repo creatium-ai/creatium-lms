@@ -56,6 +56,7 @@ function toItem(item: CourseItem, module: CourseModule): MyItem {
     title,
     description,
     optional: item.optional,
+    textAbove: item.textAbove,
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -87,6 +88,7 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     modules: shownModules(held.modules).map((module) => ({
       id: module.id,
       title: module.title,
+      textBelow: module.textBelow,
       items: module.items.map((item) => toItem(item, module)),
     })),
   };

@@ -172,6 +172,10 @@ export const PageDraft = z.object({
 });
 export type PageDraft = z.infer<typeof PageDraft>;
 
+/** A written lesson in short, for whoever is reading it. Nobody keeps it. */
+export const PageExplanation = PageDraft;
+export type PageExplanation = z.infer<typeof PageExplanation>;
+
 export const LessonPictureParams = z.object({ pictureId: z.guid() });
 export type LessonPictureParams = z.infer<typeof LessonPictureParams>;
 

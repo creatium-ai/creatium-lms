@@ -7,6 +7,8 @@ export const CAPTION = 'Audit records';
 
 export const ACTIONS_LABEL = 'Actions';
 export const ALL_ACTIONS = 'All actions';
+export const ONE_ACTION_LABEL = 'One kind of change';
+export const ALL_OF_THESE = 'All of these';
 export const WHO_LABEL = 'Who made the change';
 export const ALL_PEOPLE = 'All people';
 export const MADE_BY = 'Made by';

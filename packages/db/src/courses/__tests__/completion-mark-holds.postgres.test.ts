@@ -9,7 +9,7 @@ import {
 import { seedRule, standing } from '../../__tests__/enrolment-rules.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { type Database } from '../../sign-in.js';
 import { markComplete, takeBackMark } from '../completion-mark.js';
@@ -46,8 +46,10 @@ describe.skipIf(!url)('a course finished but not saved yet', { timeout: 60_000 }
   });
 
   const mark = () => markComplete(db, actor, { ...who, ...MARK });
-  const finish = async (on: Database) =>
-    expect(await confirmCompletion(on, { ...who, attemptId })).toMatchObject({ status: 'ok' });
+  const finish = async (on: TestDb) => {
+    const finished = await confirmCompletion(partOf(on), { ...who, attemptId });
+    expect(finished).toMatchObject({ status: 'ok' });
+  };
   /** The enrolment has the date of the person's own attempt, and no mark. */
   async function expectOwnDate() {
     const [{ completedAt }] = await stored.attemptsOf(db, who.id);

@@ -13,9 +13,11 @@ import {
   MAX_CAPTION_LANGUAGES,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
+  MAX_FILES_OF_LESSON,
   MAX_MODULE_ITEMS,
   MAX_SESSION_DATES,
   NewTitle,
+  OutlineText,
   SessionDateInFile,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
@@ -38,7 +40,7 @@ const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
 export const PictureFile = inFolder(/^pictures\/[1-9]\d{0,4}\.(webp|jpg|png)$/);
 const VideoName = inFolder(/^videos\/[1-9]\d{0,2}\.(mp4|webm)$/);
 const CaptionsFile = inFolder(/^videos\/[1-9]\d{0,2}\.[A-Za-z0-9-]{2,12}\.vtt$/);
-const LessonFileName = inFolder(/^files\/[1-9]\d{0,2}\.(pdf|docx|pptx)$/);
+const LessonFileName = inFolder(/^files\/[1-9]\d{0,3}\.(pdf|docx|pptx)$/);
 const PackageFolder = inFolder(/^packages\/[1-9]\d{0,2}$/);
 
 const [Link] = CourseContentInput.options;
@@ -76,12 +78,24 @@ const UploadedVideo = z.strictObject({
 });
 
 /** A PDF, Word file or slide deck. What it is, is told from its bytes and not from its name. */
-const UploadedFile = z.strictObject({
-  kind: z.literal('file'),
+const NamedFile = z.strictObject({
   file: LessonFileName,
   /** What its author called it. */
   name: UploadLessonFileQuery.shape.fileName,
 });
+export type NamedFile = z.infer<typeof NamedFile>;
+const UploadedFile = NamedFile.extend({
+  kind: z.literal('file'),
+  /** The files after the first, of a lesson with several. */
+  more: z
+    .array(NamedFile)
+    .min(1)
+    .max(MAX_FILES_OF_LESSON - 1)
+    .optional(),
+}).refine(
+  ({ file, more = [] }) => new Set([file, ...more.map((one) => one.file)]).size === more.length + 1,
+  'A file is in this lesson twice',
+);
 
 /** A sealed choice can be restored only where its original registration is still live. */
 const Tool = z.strictObject({
@@ -140,12 +154,14 @@ const Lesson = z.strictObject({
   opens: OpeningInFile.optional(),
   title: NewTitle,
   description: ItemDescription,
+  textAbove: OutlineText.unwrap().optional(),
   content: ItemContent,
 });
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
   opens: OpeningInFile.optional(),
+  textBelow: OutlineText.unwrap().optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z

@@ -1,7 +1,9 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
 import {
+  filesOfItem,
   findPage,
   lessonFilesById,
+  lessonFilesIn,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
@@ -22,11 +24,9 @@ async function writtenIn(db: Database, { organisationId }: Owner, pageId: string
   return page ? { page: PageDoc.parse(page.doc) } : {};
 }
 
-/** The PDF, Word file or slide deck that an item is. */
-async function fileOf(db: Database, { organisationId }: Owner, item: Launched['item']) {
-  const fileId = item?.fileId;
-  return fileId ? (await lessonFilesById(db, organisationId, [fileId])).get(fileId) : undefined;
-}
+/** The PDFs, Word files and slide decks that an item is. */
+const filesOf = async (db: Database, { organisationId }: Owner, item: Launched['item']) =>
+  item ? lessonFilesIn(await lessonFilesById(db, organisationId, filesOfItem(item)), item) : [];
 
 /** Undefined when the file was replaced since the launch: the answer is about the one from before. */
 async function playbackOf(
@@ -52,9 +52,9 @@ export async function launchAnswer(
   const opened = item ?? course;
   const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
-  const lessonFile = await fileOf(db, owner, item);
+  const lessonFiles = await filesOf(db, owner, item);
   const content = forLearner(
-    toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile),
+    toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFiles),
   );
   if (!content) {
     return undefined;

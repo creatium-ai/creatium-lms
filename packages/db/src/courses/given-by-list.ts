@@ -23,6 +23,21 @@ export const latestOf = (organisationId: string): SQL => sql`
   order by change.target_id, change.details ->> 'courseId',
     change.created_at desc, change.id desc`;
 
+/**
+ * Whether the record `ev` of an assignment only says that someone in the LMS keeps a course which a
+ * list had given: the person had it all along.
+ */
+export const onlyKeeps = (ev: SQL): SQL => sql`(${ev}.details ->> 'givenBy' is distinct from 'list'
+  and coalesce((
+    select earlier.action = 'enrolment.added' and earlier.details ->> 'givenBy' = 'list'
+    from audit_events earlier
+    where earlier.organisation_id = ${ev}.organisation_id and earlier.target_type = 'person'
+      and earlier.target_id = ${ev}.target_id
+      and earlier.action in ('enrolment.added', 'enrolment.removed')
+      and earlier.details ->> 'courseId' = ${ev}.details ->> 'courseId'
+      and (earlier.created_at, earlier.id) < (${ev}.created_at, ${ev}.id)
+    order by earlier.created_at desc, earlier.id desc limit 1), false))`;
+
 type Given = PersonAndCourse & { dueAt: string | null };
 
 /** Those of `asked` who have the course now, and only because a list gave it. */

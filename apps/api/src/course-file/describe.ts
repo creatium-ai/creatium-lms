@@ -1,8 +1,9 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, filesOfItem, type PlayedPackage } from '@open-lms/db';
 import { toDateInFile } from '../routes/session-shapes.js';
 import { addressed, formOf, type InFile, type Row, sealedChoice } from './describe-row.js';
 import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
+import { marked } from './marked.js';
 import { headerOf } from './version.js';
 import {
   foldersOf,
@@ -12,7 +13,6 @@ import {
   namedVideos,
   pagesOf,
 } from './names.js';
-import { type Numbered, openingToFile } from './opening.js';
 import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
 
@@ -70,9 +70,12 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
 
 /** A video, PDF, Word file or slide deck that someone uploaded. */
 function uploaded(row: Row, names: Names): InFile | undefined {
-  const file = 'fileId' in row ? names.files.get(row.fileId ?? '') : undefined;
-  if (file) {
-    return { kind: 'file', file: file.file, name: file.fileName };
+  const ids = 'fileId' in row ? filesOfItem(row) : [];
+  const [first, ...more] = ids
+    .flatMap((id) => names.files.get(id) ?? [])
+    .map(({ file, fileName: name }) => ({ file, name }));
+  if (first) {
+    return { kind: 'file', ...first, ...(more.length > 0 && { more }) };
   }
   const video = names.videos.get(row.videoId ?? '');
   return video && uploadedVideo(row, video);
@@ -128,18 +131,6 @@ interface FoundOut {
   cover?: string;
   identifiers?: Identifiers;
 }
-
-type Marked = { title: string; optional?: boolean; hidden?: boolean };
-
-const marked = (
-  { title, optional, hidden, ...opening }: Marked & Partial<Opening>,
-  numbered: Numbered,
-) => ({
-  title,
-  ...(optional && { optional }),
-  ...(hidden && { hidden }),
-  ...openingToFile(opening, numbered),
-});
 
 function namesOf(
   { items, played, uploads, videos, lessonFiles, questions, sessionDates }: CourseContents,

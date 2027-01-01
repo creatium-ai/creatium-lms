@@ -1,0 +1,162 @@
+.agenda {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 760px);
+  align-content: start;
+  color: var(--teal, var(--ink));
+  overflow-wrap: anywhere;
+}
+
+.agenda h1 {
+  font-size: clamp(28px, 9vw, 36px);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: var(--title-spacing, -0.03em);
+}
+
+.agenda h2 {
+  margin-bottom: 10px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.back,
+.card,
+.empty {
+  background: var(--panel, var(--glass));
+  border: 1px solid var(--line);
+  backdrop-filter: blur(22px);
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--button-large, var(--corner-small));
+}
+
+.card,
+.empty {
+  min-width: 0;
+  padding: 0 22px;
+  border-radius: var(--corner);
+}
+
+.empty {
+  padding-block: 18px;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.day {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.day b {
+  color: var(--teal, var(--ink));
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.words {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: var(--words-weight, 400);
+}
+
+.words h3 {
+  color: var(--teal, var(--ink));
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.note {
+  white-space: pre-wrap;
+}
+
+.open,
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--teal, var(--ink));
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .back:hover {
+    background: var(--hover, var(--panel));
+  }
+
+  .open:hover,
+  .foot a:hover {
+    text-decoration: underline;
+  }
+}
+
+:global([data-learner-theme='studio']) .agenda {
+  padding: clamp(12px, 3vw, 24px);
+  background: var(--panel);
+  border-radius: var(--corner);
+  backdrop-filter: blur(22px);
+}
+
+@media (width < 700px) {
+  .agenda {
+    gap: 14px;
+  }
+
+  .agenda h1 {
+    font-size: 24px;
+  }
+
+  .card {
+    padding-inline: 16px;
+  }
+
+  .row {
+    gap: 12px;
+    padding-block: 14px;
+  }
+
+  .words h3 {
+    font-size: 16px;
+  }
+
+  .words {
+    font-size: 14px;
+  }
+}

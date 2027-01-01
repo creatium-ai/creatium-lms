@@ -11,11 +11,11 @@ import {
   type DraftItem,
   type DraftModule,
 } from './draft';
-import { menuOf, type Desk } from './desk';
 import { markOf, type Drag } from './drop';
+import { menuOf, type Desk } from './desk';
 import { LIMIT_COPY, SAID } from './editor-copy';
+import { markActions } from './mark-actions';
 import type { Written } from '../_write/useWriting';
-import { hideActions } from './hide-actions';
 import { asksFirst } from './module-asked';
 import { pageItem } from './page-item';
 import { REASON, useFocusAfter } from './useFocusAfter';
@@ -184,7 +184,7 @@ export function useEditor(draft: Draft, apply: (change: Change) => void) {
   const actions = {
     ...moduleActions(desk),
     ...itemActions(desk),
-    ...hideActions(desk),
+    ...markActions(desk),
     ...writeActions(desk),
   };
   const drop = (drag: Drag) => {

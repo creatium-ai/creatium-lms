@@ -47,6 +47,9 @@ These need no sign-in. A test compares this list with the routes themselves.
 - `/media/videos/{token}`, where the token in the address is the credential
 - `/calendar/{key}`, a person's due dates for their calendar app: the key in the address is the
   credential
+- `/public/badges/{key}`, a badge its owner made public: the key in the address is the credential,
+  and it ends when the owner turns the page off
+- `/public/badges/{key}/logo`, the company's logo on that page, with the same key
 
 With [company addresses](deploy.md#company-addresses) turned on, two more public routes
 serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.

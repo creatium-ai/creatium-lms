@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
+import { fetchBadges } from '../../../../../_api/badges';
 import { fetchPolicies } from '../../../../../_api/company-policies';
 import { fetchBackupSettings } from '../../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
@@ -16,6 +17,7 @@ import { rowStatesOf } from '../states';
 
 vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
+vi.mock('../../../../../_api/badges', () => ({ fetchBadges: vi.fn() }));
 vi.mock('../../../../../_api/company-policies', () => ({ fetchPolicies: vi.fn() }));
 vi.mock('../../../../../_api/course-backups', () => ({ fetchBackupSettings: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
@@ -30,6 +32,7 @@ vi.mock('../../../../../_api/webhooks', () => ({ fetchWebhooks: vi.fn() }));
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
   policies: fetchPolicies,
+  badges: fetchBadges,
   email: loadMailSettings,
   'course-files': fetchBackupSettings,
   ai: fetchAiProviders,
@@ -56,6 +59,9 @@ describe('how a settings page stands', () => {
     ['policies', { items: [] }, 'None'],
     ['policies', { items: [{ version: 0 }, { version: 2 }] }, '1 published'],
     ['policies', { items: [{ version: 2, stoppedAt: '2027-01-01T10:00:00Z' }] }, 'None'],
+    ['badges', { items: [] }, 'None'],
+    ['badges', { items: [{}] }, '1 badge'],
+    ['badges', { items: [{}, {}] }, '2 badges'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

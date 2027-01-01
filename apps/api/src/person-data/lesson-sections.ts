@@ -14,6 +14,10 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['completed_at', 'Completed'],
     ],
   },
+  learning_log: {
+    title: 'When they started, came back and completed',
+    columns: [['happened_at', 'When'], ['kind', 'What'], COURSE, ['lesson', 'Lesson']],
+  },
   lesson_notes: {
     title: 'Your own notes',
     columns: [

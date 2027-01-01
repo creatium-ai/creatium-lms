@@ -1,3 +1,4 @@
+export { filesOfItem, lessonFilesIn } from './of-item.js';
 export {
   lessonFileFor,
   lessonFilesById,

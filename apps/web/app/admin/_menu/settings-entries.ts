@@ -1,11 +1,9 @@
 import type { AdminMenuEntry } from './menu';
+import { OWN_ENTRIES } from './own-entries';
 
 const PLATFORM = 'platform.manage';
 
-/** The person's own page. It opens from their picture and is not one of the Settings pages. */
-export const ACCOUNT_PATH = '/admin/settings/account';
-/** Where a person connects an assistant. It opens from their picture too. */
-export const CONNECT_PATH = '/admin/connect';
+export { ACCOUNT_PATH, CONNECT_PATH } from './own-entries';
 
 /**
  * The person's own pages, then the Settings pages in the order of the tabs that list them. A new
@@ -13,24 +11,7 @@ export const CONNECT_PATH = '/admin/connect';
  * `(shell)/settings/_rows/states.ts`.
  */
 export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
-  {
-    key: 'account',
-    label: 'Your account',
-    path: ACCOUNT_PATH,
-    icon: 'lock',
-    permission: null,
-    fromPicture: true,
-    summary: 'How you sign in.',
-  },
-  {
-    key: 'connect',
-    label: 'Claude and ChatGPT',
-    path: CONNECT_PATH,
-    icon: 'sparkle',
-    permission: null,
-    fromPicture: true,
-    summary: 'Connect an assistant of your own.',
-  },
+  ...OWN_ENTRIES,
   {
     key: 'general',
     label: 'Company name',
@@ -60,6 +41,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     section: 'settings',
     tab: 'company',
     summary: 'What people have to read and accept.',
+  },
+  {
+    key: 'badges',
+    label: 'Badges',
+    path: '/admin/settings/badges',
+    icon: 'award',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'What people get for a course they finished, or from you.',
   },
   {
     key: 'email',

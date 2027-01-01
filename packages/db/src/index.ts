@@ -10,6 +10,7 @@ import * as schema from './schema.js';
 
 export { schema };
 export * from './ai-provider.js';
+export * from './lesson-explanations.js';
 export * from './creatium.js';
 export * from './creatium-courses.js';
 export * from './creatium-drafts.js';
@@ -38,6 +39,7 @@ export * from './courses/index.js';
 export * from './db-fault.js';
 export * from './category-rules/index.js';
 export * from './enrolment-rules/index.js';
+export * from './learning-log/index.js';
 export * from './learner-notes/index.js';
 export * from './learning-paths/index.js';
 export * from './lesson-files/index.js';
@@ -50,7 +52,11 @@ export * from './company-count.js';
 export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './company-storage.js';
 export * from './company-access.js';
+export * from './badges/index.js';
 export * from './company-policies/index.js';
+export * from './company-registration/index.js';
+export * from './saved-reports/index.js';
+export * from './calendar-events/index.js';
 export * from './people/index.js';
 export * from './person-data/index.js';
 export * from './invites/index.js';
@@ -75,6 +81,7 @@ export * from './job-roles.js';
 export * from './job-delete.js';
 export * from './job-read.js';
 export * from './job-write.js';
+export * from './prior-learning/index.js';
 export * from './own-fields/index.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first
 // asks whether the actor may change the person. The unchecked functions stay in the package.

@@ -1,7 +1,8 @@
 import type { ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { withKnown } from './conditions';
-import { marksOf, sameMarks } from './marks';
+import { partsOf } from './files-of';
+import { marksOf, sameMarks, textsOf } from './marks';
 import { draftOpening, type DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 import { sentContent } from './sent-content';
@@ -17,6 +18,8 @@ export interface DraftItem {
   id: string | null;
   title: string;
   description: string | null;
+  /** What is written before it in the outline. */
+  textAbove?: string | null;
   content: ShownContent;
   /** Someone has opened it, so its type stays as it is. */
   started: boolean;
@@ -33,6 +36,8 @@ export interface DraftModule {
   title: string;
   hidden?: boolean;
   opens?: DraftOpening;
+  /** What is written after its last lesson. */
+  textBelow?: string | null;
   items: readonly DraftItem[];
 }
 
@@ -87,12 +92,13 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, hidden, opens, opensFor, items }) => ({
+  return modules.map(({ id, title, hidden, opens, opensFor, textBelow, items }) => ({
     key: id,
     id,
     title: ownName(title),
     ...(hidden && { hidden }),
     ...draftOpening(opens, opensFor),
+    ...(textBelow && { textBelow }),
     items: items.map(({ opens: own, opensFor: whom, ...item }) => ({
       key: item.id,
       ...item,
@@ -100,10 +106,6 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
     })),
   }));
 }
-
-/** An uploaded file never changes: another one has another id. */
-const partsOf = (content: ShownContent): object =>
-  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
 
 const textOf = (content: ShownContent): string =>
   JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
@@ -219,6 +221,7 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
     title: item.title,
     description: item.description,
     ...marksOf(item, was),
+    ...textsOf(item, was),
   };
   if (item.id === null && item.libraryItemId) {
     return { ...saved, libraryItemId: item.libraryItemId };
@@ -231,13 +234,14 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
 export function savedOf(draft: Draft, was: Draft): SavedModule[] {
   const before = itemsById(was);
   const known = withKnown(draft, was);
-  return draft.map(known).map((module) => ({
-    ...(module.id === null ? {} : { id: module.id }),
-    title: nameOf(module),
-    ...marksOf(
-      module,
-      was.find(({ id }) => id !== null && id === module.id),
-    ),
-    items: module.items.map(known).map((item) => savedItem(item, before.get(item.id ?? ''))),
-  }));
+  return draft.map(known).map((module) => {
+    const stored = was.find(({ id }) => id !== null && id === module.id);
+    return {
+      ...(module.id === null ? {} : { id: module.id }),
+      title: nameOf(module),
+      ...marksOf(module, stored),
+      ...textsOf(module, stored),
+      items: module.items.map(known).map((item) => savedItem(item, before.get(item.id ?? ''))),
+    };
+  });
 }

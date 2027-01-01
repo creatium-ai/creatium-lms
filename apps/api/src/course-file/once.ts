@@ -14,6 +14,15 @@ export function deletedSince(): ApiError {
   return new ApiError('conflict', message, [{ path: 'query.key', message }]);
 }
 
+/** Whether the course of this key is there, as after an answer that was lost. */
+export async function isMadeWith(db: Database, actor: AuditActor, key?: string): Promise<boolean> {
+  const before =
+    key === undefined
+      ? undefined
+      : await madeBefore(db, actor.organisationId, fromFileId(actor, key));
+  return before !== undefined && before !== 'deleted';
+}
+
 /** The id of the course to be made, and the course itself when it was made with this key before. */
 export async function idOfTry(
   db: Database,

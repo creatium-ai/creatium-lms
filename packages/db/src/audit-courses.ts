@@ -21,6 +21,7 @@ import {
   pictureOrdered,
 } from './audit-course-files.js';
 import { ENTRY_DETAILS, ENTRY_TARGETS, type EntryAudit } from './audit-collections.js';
+import { type CourseChange, courseChange } from './audit-course-fields.js';
 import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
@@ -44,7 +45,6 @@ import {
   type SeveralGiven,
   severalGiven,
 } from './audit-courses-given.js';
-import { oneOf } from './audit-roles.js';
 import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import {
   type CategoryRenamed,
@@ -54,36 +54,10 @@ import {
 } from './audit-category.js';
 import { SESSION_DETAILS, SESSION_TARGETS, type SessionAudit } from './audit-sessions.js';
 
+export { COURSE_FIELDS, type CourseField } from './audit-course-fields.js';
 export { countsToRecord, type ModulesChanged, modulesChanged };
 
-/** `content` is all that a course without modules plays: its kind, address and completion rule. */
-export const COURSE_FIELDS = [
-  'title',
-  'description',
-  'objectives',
-  'category',
-  'thumbnailUrl',
-  'content',
-  'inOrder',
-] as const;
-export type CourseField = (typeof COURSE_FIELDS)[number];
-// These are on rows of their own, outside the editable course columns.
-const ON_OWN_ROWS = [
-  'catalog',
-  'joining',
-  'joinCode',
-  'certificates',
-  'glossary',
-  'grades',
-  'skills',
-] as const;
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, ...ON_OWN_ROWS] as const;
-type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
-
 const none = (): Record<string, never> => ({});
-const courseChange = ({ changed }: CourseChange): CourseChange => ({
-  changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
-});
 
 export interface CourseAudit
   extends
@@ -105,6 +79,7 @@ export interface CourseAudit
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
   'course.item_restored': ItemRestored;
+  'course.wiki_started': Record<string, never>;
   'course.exported': FileCounts;
   /** Someone took one of the files that the LMS makes by itself. */
   'course.backup_downloaded': Record<string, never>;
@@ -144,6 +119,7 @@ export const COURSE_DETAILS = {
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
   'course.item_restored': itemRestored,
+  'course.wiki_started': none,
   'course.exported': fileCounts,
   'course.backup_downloaded': none,
   'course.learners_exported': learnersExported,
@@ -184,6 +160,7 @@ export const COURSE_TARGETS = {
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
   'course.item_restored': 'course',
+  'course.wiki_started': 'course',
   'course.exported': 'course',
   'course.backup_downloaded': 'course',
   'course.learners_exported': 'course',

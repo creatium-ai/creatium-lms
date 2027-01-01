@@ -19,6 +19,7 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.session_date_added': 'added a classroom date to',
   'course.session_date_changed': 'changed a classroom date of',
   'course.session_date_canceled': 'canceled a classroom date of',
+  'course.wiki_started': 'started the wiki of',
   'course.exported': 'exported',
   'course.backup_downloaded': 'downloaded an automatic file of',
   'course.backup_deleted': 'deleted an automatic file of',

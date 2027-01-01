@@ -274,6 +274,13 @@ const linked = (): MockEnrolment =>
 
 const kept = ({ file }: { file: LessonFile }): CourseContent => ({ kind: 'file', file });
 
+/** A lesson with several files, which is done once it is opened. */
+const folder: CourseContent = {
+  kind: 'file',
+  file: LESSON_FILES.pdf.file,
+  more: [LESSON_FILES.word.file, LESSON_FILES.slides.file],
+};
+
 const files = (): MockEnrolment =>
   made('files', { title: 'Renewal calls' }, [
     {
@@ -282,6 +289,7 @@ const files = (): MockEnrolment =>
         { title: 'Price list 2027', content: kept(LESSON_FILES.pdf) },
         { title: 'Call notes template', content: kept(LESSON_FILES.word) },
         { title: 'The renewal deck', content: kept(LESSON_FILES.slides) },
+        { title: 'Everything for a call', content: folder },
       ],
     },
   ]);

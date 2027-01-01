@@ -61,6 +61,7 @@ const RECORDED = new Set([
   'GET /progress/courses/:courseId/learners/export',
   'GET /progress/courses/:courseId/gradebook/export',
   'GET /company-policies/:id/people/export',
+  'GET /saved-reports/:id/export',
   'GET /people/:id/data-export',
   'GET /me/data-export',
   'GET /progress/learners/export',
@@ -89,8 +90,9 @@ const callerOf = (organisationId: string, { lead }: Things): Principal => ({
   organisationId,
   email: 'caller@example.test',
   displayName: 'Caller',
-  roles: ['it_admin'],
-  permissions: permissionsOf(['it_admin']),
+  // The lead holds the second one. Some changes count only roles that are both held and signed in with.
+  roles: ['it_admin', 'admin'],
+  permissions: permissionsOf(['it_admin', 'admin']),
 });
 
 /** The app keeps one database for its life. This one is whichever `now` says. */

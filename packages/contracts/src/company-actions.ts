@@ -14,4 +14,6 @@ export const COMPANY_ACTIONS = [
   'organisation.sign_in_service_set',
   'organisation.sign_in_service_removed',
   'organisation.account_released',
+  'organisation.registration_changed',
+  'organisation.registration_declined',
 ] as const;

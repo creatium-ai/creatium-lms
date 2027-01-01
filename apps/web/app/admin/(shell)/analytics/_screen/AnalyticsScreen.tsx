@@ -10,6 +10,7 @@ import { Controls } from './Controls';
 import * as C from './copy';
 import { FiguresRow } from './FiguresRow';
 import type { AnalyticsView, FiguresView, TeamPick } from './load';
+import { MoreLinks } from './MoreLinks';
 import { Previews } from './Previews';
 import * as S from './styles';
 import { WholeListScreen } from './WholeListScreen';
@@ -90,7 +91,7 @@ export function AnalyticsScreen({
   }
   return (
     <PageStack>
-      <PageHeader title={C.TITLE} description={intro} />
+      <PageHeader title={C.TITLE} description={intro} actions={<MoreLinks team={state.team} />} />
       {nothing ? null : (
         <Controls {...{ state, everyone }} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}

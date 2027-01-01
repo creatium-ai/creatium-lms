@@ -69,18 +69,19 @@ export function cleanSaved(value: unknown, email: string, depth = 0): unknown {
   return Object.fromEntries(cleaned);
 }
 
-const cleanColumn =
-  (...columns: string[]) =>
+/** For words that somebody typed or a lesson saved, in these columns. */
+export const cleanColumns =
+  (...names: string[]) =>
   (row: PersonRow, email: string): PersonRow => ({
     ...row,
-    ...Object.fromEntries(columns.map((column) => [column, cleanSaved(row[column], email)])),
+    ...Object.fromEntries(names.map((name) => [name, cleanSaved(row[name], email)])),
   });
-export const cleanState = cleanColumn('state');
-export const cleanLive = cleanColumn('live');
-export const cleanRecord = cleanColumn('record');
-export const cleanAnswers = cleanColumn('answers');
-export const cleanNote = cleanColumn('text');
-export const cleanTerm = cleanColumn('term', 'meaning');
+export const cleanState = cleanColumns('state');
+export const cleanLive = cleanColumns('live');
+export const cleanRecord = cleanColumns('record');
+export const cleanAnswers = cleanColumns('answers');
+export const cleanNote = cleanColumns('text');
+export const cleanTerm = cleanColumns('term', 'meaning');
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {

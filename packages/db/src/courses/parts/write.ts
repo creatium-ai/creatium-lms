@@ -51,12 +51,13 @@ async function placed(
   }));
   if (added.length > 0) {
     await tx.insert(courseModules).values(
-      added.map(({ module: { title, hidden, ...module }, at, id }) => ({
+      added.map(({ module: { title, hidden, textBelow, ...module }, at, id }) => ({
         id,
         organisationId,
         courseId,
         title,
         hidden,
+        textBelow,
         ...openingOf(module),
         opensWhen: renamed(module.opensWhen, ids),
         position: modules.length + at,

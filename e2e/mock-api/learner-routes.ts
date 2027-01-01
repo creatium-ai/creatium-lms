@@ -33,7 +33,7 @@ import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { itemsOf, withItems, type MockEnrolment } from './courses.ts';
-import { contentToRead, launchItem, readOutline } from './outline.ts';
+import { contentToRead, explainItem, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
   answerCalendarLink,
@@ -42,6 +42,7 @@ import {
 } from './calendar-link.ts';
 import { chooseNotice, readNotices } from './notice-choices.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
+import { addMine, keepMyFile, listMine, removeMine } from './prior-learning.ts';
 import {
   disconnectOwnGoogle,
   readOwnSignIn,
@@ -178,6 +179,30 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    path: /^\/me\/prior-learning$/,
+    name: 'priorLearning',
+    run: (c) => listMine(c.session),
+  },
+  {
+    method: 'POST',
+    path: /^\/me\/prior-learning$/,
+    name: 'priorLearning',
+    run: (c) => addMine(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: new RegExp(`^/me/prior-learning/${ID}$`),
+    name: 'priorLearning',
+    run: (c) => removeMine(c.session, c.id),
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/me/prior-learning/${ID}/file$`),
+    name: 'priorLearning',
+    run: (c) => keepMyFile(c.session, c.id),
+  },
+  {
+    method: 'GET',
     path: new RegExp(`^/me/skills/${ID}/courses$`),
     name: 'skillCourses',
     run: (c) => mySkillCourses(c.session, c.id),
@@ -250,6 +275,12 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/courses/${ANY}/items/${ANY}/launch$`),
     name: 'launch',
     run: withId((c) => launchItem(c.session, c.id, c.itemId)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/courses/${ANY}/items/${ANY}/explanation$`),
+    name: 'explain',
+    run: withId((c) => explainItem(c.session, c.id, c.itemId)),
   },
   {
     method: 'POST',
@@ -435,6 +466,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
   'paths-down': (session) => void (session.pathsDown = true),
   'packages-off': (session) => void (session.packagesOff = true),
+  'explain-lessons': (session) => void (session.explains = true),
   // The next launch asks for a report as seldom as the real API does.
   'slow-reports': (session) => void (session.reportEverySeconds = REAL_REPORT_EVERY_SECONDS),
   'slow-answers': (session, { count }) => void (session.answerAfterMs = count ?? 0),

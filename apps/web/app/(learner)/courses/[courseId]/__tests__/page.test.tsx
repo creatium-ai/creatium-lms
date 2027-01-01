@@ -21,6 +21,7 @@ vi.mock('next/headers', async () => (await import('../../../../../test/next-head
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_glossary/load', () => ({ loadMyGlossary: () => Promise.resolve(null) }));
 vi.mock('../../../_grades/load', () => ({ loadMyGrades: () => Promise.resolve(null) }));
+vi.mock('../../../_wiki/load', () => ({ loadWikiLink: () => Promise.resolve(null) }));
 vi.mock('../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
 vi.mock('../../../_announcements/latest', () => ({ latestNews: vi.fn() }));
 vi.mock('../../../../_api/learning', () => ({

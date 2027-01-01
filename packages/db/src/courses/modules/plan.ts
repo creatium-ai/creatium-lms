@@ -11,6 +11,7 @@ export interface PlacedModule extends Opening {
   id: string;
   title: string;
   hidden: boolean;
+  textBelow: string | null;
   position: number;
 }
 
@@ -64,6 +65,7 @@ const MODULE_FIELDS = [
   'opensAfterDays',
   'opensWhen',
   'opensFor',
+  'textBelow',
   'position',
 ] as const;
 const ITEM_FIELDS = [
@@ -78,6 +80,7 @@ const ITEM_FIELDS = [
   'kind',
   'title',
   'description',
+  'textAbove',
   'contentUrl',
   'completionRule',
   'completionPercent',
@@ -90,6 +93,7 @@ const ITEM_FIELDS = [
   'mayRecord',
   'pageId',
   'fileId',
+  'moreFileIds',
   'videoId',
   'questionSet',
   'collection',
@@ -103,8 +107,9 @@ const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: st
 function placedNow(stored: readonly StoredModule[]) {
   const modules = new Map<string, PlacedModule>();
   const items = new Map<string, PlacedItem>();
-  stored.forEach(({ id, title, hidden = false, items: held, ...opening }, position) => {
-    modules.set(id, { id, title, hidden, ...openingOf(opening), position });
+  stored.forEach((module, position) => {
+    const { id, title, hidden = false, textBelow = null, items: held } = module;
+    modules.set(id, { id, title, hidden, ...openingOf(module), textBelow, position });
     held.forEach((item, place) => {
       // Where it is stored, not where it comes: the two differ once an API that did not know a kind
       // of lesson put another in its place, and a save then puts them right.
@@ -120,9 +125,9 @@ function placedAs(incoming: readonly IncomingModule[], newId: NewId) {
   const items: Sent<PlacedItem>[] = [];
   incoming.forEach((module, position) => {
     const moduleId = module.id ?? newId();
-    const { title, hidden = false } = module;
+    const { title, hidden = false, textBelow = null } = module;
     modules.push({
-      row: { id: moduleId, title, hidden, ...openingOf(module), position },
+      row: { id: moduleId, title, hidden, ...openingOf(module), textBelow, position },
       kept: module.id !== undefined,
     });
     module.items.forEach((item, place) => {
@@ -145,6 +150,10 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
+/** No files after the first is the same as an empty list of them. */
+const comparable = (value: unknown): unknown =>
+  Array.isArray(value) && value.length === 0 ? undefined : value;
+
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,
   after: Sent<Row>[],
@@ -152,7 +161,9 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => !isDeepStrictEqual(was[field], row[field]));
+    return fields.some(
+      (field) => !isDeepStrictEqual(comparable(was[field]), comparable(row[field])),
+    );
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

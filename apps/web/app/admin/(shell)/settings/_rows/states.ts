@@ -2,6 +2,7 @@ import 'server-only';
 import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
+import { fetchBadges } from '../../../../_api/badges';
 import { fetchPolicies } from '../../../../_api/company-policies';
 import { fetchBackupSettings } from '../../../../_api/course-backups';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
@@ -121,6 +122,15 @@ async function policies(): Promise<string | null> {
   return count === 0 ? NONE : `${count} published`;
 }
 
+async function badges(): Promise<string | null> {
+  const answer = await fetchBadges();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'badge' : 'badges'}`;
+}
+
 const HOW_OFTEN = { off: 'Off', weekly: 'Weekly', monthly: 'Monthly' } as const;
 async function courseFiles(): Promise<string | null> {
   const answer = await fetchBackupSettings();
@@ -131,6 +141,7 @@ async function courseFiles(): Promise<string | null> {
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
+  badges,
   email,
   'course-files': courseFiles,
   ai: aiProvider,

@@ -4,7 +4,7 @@ import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
-import { isSingle, itemsOf } from '../../../_course/outline-model';
+import { opensAs } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
@@ -17,6 +17,7 @@ import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
 import { currentTheme } from '../../../_themes/current';
 import { LearnerMessage } from '../../../_ui/LearnerMessage';
+import { loadWikiLink } from '../../../_wiki/load';
 
 interface Props {
   params: Promise<{ courseId: string }>;
@@ -52,7 +53,7 @@ async function modulesOf({ course, groups }: MyCourse, openFailed: boolean) {
   }
   const outline = result.data;
   const { Course, Panel } = await currentTheme();
-  const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
+  const only = opensAs(outline);
   if (only === undefined) {
     return <Course course={{ ...toCourse(outline, course.description), groups }} />;
   }
@@ -76,9 +77,13 @@ async function wholeOf(course: MyCourse, openFailed: boolean) {
 
 /** What stands under a course, each part where the course has it. None of them ever fails. */
 async function underOf(courseId: string) {
-  const [grades, glossary] = await Promise.all([loadMyGrades(courseId), loadMyGlossary(courseId)]);
+  const [wiki, grades, glossary] = await Promise.all([
+    loadWikiLink(courseId),
+    loadMyGrades(courseId),
+    loadMyGlossary(courseId),
+  ]);
   const card = glossary && <GlossaryCard key={courseId} {...{ courseId, glossary }} />;
-  return { terms: glossary?.terms ?? [], grades, card };
+  return { terms: glossary?.terms ?? [], wiki, grades, card };
 }
 
 // The page only reads. A course starts, and completes, on what the learner does on it.
@@ -101,10 +106,11 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     (course.available || course.ended) && hasLessons
       ? modulesOf(course, openFailed)
       : wholeOf(course, openFailed);
-  const [page, { terms, grades, card }] = await Promise.all([shown, under]);
+  const [page, { terms, wiki, grades, card }] = await Promise.all([shown, under]);
   return (
     <NewsProvider news={news}>
       <TermsFrom terms={terms}>{page}</TermsFrom>
+      {wiki}
       {grades}
       {card}
     </NewsProvider>

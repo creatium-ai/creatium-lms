@@ -4,7 +4,8 @@ import { sql } from 'drizzle-orm';
 export const AWAITED_SINCE = sql`(now() - interval '24 hours')`;
 
 /** Whether an item of a course or of the library, archived ones too, has the file `f`. */
-export const NAMED = sql`(exists (select 1 from course_items i where i.file_id = f.id)
+export const NAMED = sql`(exists (select 1 from course_items i
+    where i.file_id = f.id or i.more_file_ids @> array[f.id])
   or exists (select 1 from library_items l where l.file_id = f.id))`;
 
 /**

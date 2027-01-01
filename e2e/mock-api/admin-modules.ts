@@ -237,11 +237,16 @@ function contentRefusal(
 const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
   (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
 
+/** Not sent is unchanged, and null is none. */
+const textOf = (sent?: string | null, known?: string): string | undefined =>
+  sent === undefined ? known : (sent ?? undefined);
+
 const markOf = (token: string, saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
   hidden: saved.hidden ?? known?.hidden,
   opens: openingOf(saved, known),
   opensFor: opensForOf(token, saved.opensFor, known?.opensFor),
+  textAbove: textOf(saved.textAbove, known?.textAbove),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -279,7 +284,9 @@ function storedModules(
     const hidden = module.hidden ?? known?.hidden;
     const opens = openingOf(module, known);
     const opensFor = opensForOf(token, module.opensFor, known?.opensFor);
-    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, opensFor, items };
+    const textBelow = textOf(module.textBelow, known?.textBelow);
+    const marks = { hidden, opens, opensFor, textBelow };
+    return { id: module.id ?? randomUUID(), title: module.title, ...marks, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)

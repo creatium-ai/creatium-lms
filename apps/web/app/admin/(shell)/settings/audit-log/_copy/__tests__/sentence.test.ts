@@ -229,6 +229,8 @@ describe('who is named', () => {
     ['person.calendar_link_made', 'made a calendar link for'],
     ['person.calendar_link_renewed', 'replaced the calendar link of'],
     ['person.calendar_link_ended', 'turned off the calendar link of'],
+    ['badge.page_opened', 'made a badge public on'],
+    ['badge.page_closed', 'took a badge off its public page on'],
     ['person.notice_choice_changed', 'changed the emails and alerts of'],
   ] as const)('says %s about the person themselves', (action, did) => {
     const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;

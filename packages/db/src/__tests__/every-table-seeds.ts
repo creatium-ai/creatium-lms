@@ -5,7 +5,10 @@ import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
 import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
+import { seedCalendarEvent } from './calendar-event-seeds.js';
+import { seedBadge } from './badge-seeds.js';
 import { seedCompanyPolicy } from './company-policy-seeds.js';
+import { seedReportEmail, seedSavedReport } from './saved-report-seeds.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { seedCourseBackup } from './course-backup-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
@@ -22,6 +25,7 @@ import {
 } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
+import { seedPriorLearning } from './prior-learning-seeds.js';
 import { QUESTION, questionTry } from './question-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedSessionDate, seedSignUp } from './session-seeds.js';
@@ -66,6 +70,11 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
     expiresAt: new Date(Date.now() + 60_000),
   });
   await seedCaptions(db, org, videoId);
+}
+
+async function seedWiki(db: TestDb, organisationId: string, courseId: string) {
+  const { pageId } = await seedPage(db, organisationId, 'What the authors know');
+  await db.insert(schema.courseWikis).values({ organisationId, courseId, pageId });
 }
 
 async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
@@ -234,6 +243,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     text: 'The second lesson has a new video.',
   });
   await seedGlossary(db, { organisationId: org, courseId: course.id, suggestedBy: lead });
+  await seedWiki(db, org, course.id);
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })
@@ -312,6 +322,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     lastActiveAt: new Date(),
   });
   await db
+    .insert(schema.learningEvents)
+    .values({ organisationId: org, userId: lead, courseId: course.id, kind: 'started' });
+  await db
     .insert(schema.enrolmentRules)
     .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
   await db
@@ -339,7 +352,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.roleSkillTargets)
     .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
   await seedOwnField(db, org, lead);
+  await seedBadge(db, org, { heldBy: [lead], courseId: course.id });
   await seedCompanyPolicy(db, org, { acceptedBy: [lead] });
+  const report = await seedSavedReport(db, org, lead, { shared: true });
+  await seedReportEmail(db, { organisationId: org, userId: lead, reportId: report });
+  await seedCalendarEvent(db, org, { unitIds: [unit] });
+  await seedPriorLearning(db, { organisationId: org, userId: lead });
   await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
   await db
     .insert(schema.learnerSkillLevels)
@@ -487,6 +505,17 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     email: `${lead}@example.test`,
     codeHash: createHash('sha256').update(lead).digest('hex'),
     expiresAt: new Date('2026-12-21T00:00:00Z'),
+  });
+  await db
+    .insert(schema.companyRegistrations)
+    .values({ organisationId: org, domains: ['example.test'] });
+  await db.insert(schema.companyJoinRequests).values({
+    id: randomUUID(),
+    organisationId: org,
+    email: `joins-${org}@example.test`,
+    codeHash: createHash('sha256').update(org).digest('hex'),
+    expiresAt: new Date('2036-01-01T00:00:00Z'),
+    confirmedAt: new Date(),
   });
   await db.insert(schema.calendarLinks).values({
     organisationId: org,

@@ -14,6 +14,7 @@ import {
   seedCourse,
   seedCourseFile,
   seedItem,
+  seedPriorLearning,
   seedQuestion,
   unnamed,
   VIDEO_CONTENT,
@@ -54,7 +55,13 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  badge: string;
+  badgeAward: string;
   companyPolicy: string;
+  /** Somebody who waits for an admin's yes. */
+  joinRequest: string;
+  savedReport: string;
+  calendarEvent: string;
   ownField: string;
   /** A choice of that field, which is a list. */
   ownOption: string;
@@ -89,6 +96,8 @@ export interface Things {
   /** A course file the LMS made by itself. It is in storage. */
   backup: string;
   pageVersion: string;
+  /** On the page that the authors of `course` write together. */
+  wikiPicture: string;
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
@@ -122,6 +131,9 @@ export interface Things {
   deletedCourse: string;
   /** One that was taken out of `dividedCourse`, and can be brought back. */
   removedItem: string;
+  /** A certificate from elsewhere of the caller, and one of `person`. Nobody reviewed them. */
+  priorLearning: string;
+  theirPriorLearning: string;
   ltiTool: string;
   ltiChoice: string;
   lineItem: string;
@@ -143,6 +155,7 @@ type Found = Omit<
   | 'deletedCourse'
   | 'removedItem'
   | 'libraryPackage'
+  | 'theirPriorLearning'
   | 'otherCourseGroup'
   | 'acceptedTerm'
   | 'questionAttempt'
@@ -195,7 +208,12 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    badge: (await first(schema.badges)).id,
+    badgeAward: (await first(schema.badgeAwards)).id,
     companyPolicy: (await first(schema.companyPolicies)).id,
+    joinRequest: (await first(schema.companyJoinRequests)).id,
+    savedReport: (await first(schema.savedReports)).id,
+    calendarEvent: (await first(schema.calendarEvents)).id,
     ownField: (await first(schema.ownFields)).id,
     ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,
@@ -214,6 +232,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     backup: (await first(schema.courseBackups)).id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    wikiPicture: ((await pageOf(await first(schema.courseWikis))).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
@@ -232,6 +251,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     sessionAttempt: signUp.attemptId as string,
     signUp: signUp.id,
     video: video.id,
+    priorLearning: (await first(schema.priorLearning)).id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
@@ -464,7 +484,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .where(eq(schema.creatiumCourses.organisationId, organisationId));
   // A category is there once a course has it. A draft is given to nobody.
   await seedCourse(db, organisationId, { category: 'Real category', published: false });
-  const { lead } = things;
+  const { lead, person } = things;
   await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
@@ -476,6 +496,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
     acceptedTerm: await acceptedTerm(db, organisationId, things.course),
+    theirPriorLearning: await seedPriorLearning(db, { organisationId, userId: person }),
     otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }

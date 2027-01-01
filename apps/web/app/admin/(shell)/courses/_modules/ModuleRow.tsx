@@ -4,6 +4,7 @@ import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Button, Menu, PlusIcon, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { moduleName, ownName } from '../../../../_api/module-name';
+import { Between } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import type { DraftModule } from './draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
@@ -36,6 +37,12 @@ function entriesOf({ module, place, count, editor }: ModuleRowProps): MenuEntry[
     { id: 'up', label: C.up, disabled: place === 1, onSelect: () => move(place - 2) },
     { id: 'down', label: C.down, disabled: place === count, onSelect: () => move(place) },
     { kind: 'divider', id: 'removing' },
+    {
+      id: 'text',
+      label: C.textBelow(Boolean(module.textBelow)),
+      disabled: module.items.length === 0 && !module.textBelow,
+      onSelect: () => editor.askText('module', module.key),
+    },
     hideEntry(module.hidden, (hidden) => editor.startHideModule(module, hidden)),
     {
       id: 'remove',
@@ -108,6 +115,7 @@ function Items(row: ModuleRowProps): JSX.Element {
         {module.items.map((item) => (
           <ItemRow key={item.key} {...row} item={item} />
         ))}
+        {module.textBelow && <Between>{module.textBelow}</Between>}
       </S.Items>
       {isFull ? <S.Soft>{LIMIT_COPY.module}</S.Soft> : null}
       <S.FootAdd>

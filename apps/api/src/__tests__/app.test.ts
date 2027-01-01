@@ -20,7 +20,7 @@ import { loadPrincipal } from '../auth/principal.js';
 import { createTokenVerifier } from '../auth/token.js';
 import { ensureFirstAdmin } from '../first-admin.js';
 import { testAccess } from '../mcp/__tests__/access-fixture.js';
-import { type RouteInfo } from '../http/route.js';
+import { overUnits, type RouteInfo } from '../http/route.js';
 
 const up = () => Promise.resolve(true);
 const down = () => Promise.resolve(false);
@@ -147,8 +147,9 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too, and so does that of a person's calendar.
-  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
+  // address carries its own proof too, and so do that of a person's calendar and of a badge that its
+  // owner made public.
+  it('are public only for the status checks and for addresses that are a key themselves', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
@@ -156,6 +157,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/public/badges/:key',
+      '/public/badges/:key/logo',
       '/media/videos/:token',
     ]);
   });
@@ -172,6 +175,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/public/badges/:key',
+      '/public/badges/:key/logo',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -349,6 +354,35 @@ describe('the routes', () => {
       'put /me/devices': 'signed-in',
       'delete /me/devices': 'signed-in',
       'get /me/notifications': 'signed-in',
+      'get /company-registration': 'platform.manage',
+      'put /company-registration': 'platform.manage',
+      'get /company-registration/requests': 'people.manage',
+      'post /company-registration/requests/:id/approve': 'people.manage',
+      'delete /company-registration/requests/:id': 'people.manage',
+      'get /saved-reports': overUnits('progress.read'),
+      'get /saved-reports/:id': overUnits('progress.read'),
+      'get /saved-reports/:id/rows': overUnits('progress.read'),
+      'get /saved-reports/:id/export': overUnits('progress.read'),
+      'get /calendar-events': 'courses.manage',
+      'post /calendar-events': 'courses.manage',
+      'put /calendar-events/:id': 'courses.manage',
+      'post /calendar-events/import': 'platform.manage',
+      'post /calendar-events/import/check': 'platform.manage',
+      'delete /calendar-events/:id': 'courses.manage',
+      'get /me/calendar': 'signed-in',
+      'get /badges': 'platform.manage',
+      'post /badges': 'platform.manage',
+      'get /badges/:id': 'platform.manage',
+      'put /badges/:id': 'platform.manage',
+      'delete /badges/:id': 'platform.manage',
+      'get /badges/:id/people': 'platform.manage',
+      'put /badges/:id/people/:userId': 'platform.manage',
+      'delete /badges/:id/people/:userId': 'platform.manage',
+      'get /me/badges': 'signed-in',
+      'post /me/badges/:id/page': 'signed-in',
+      'delete /me/badges/:id/page': 'signed-in',
+      'get /public/badges/:key': 'public',
+      'get /public/badges/:key/logo': 'public',
       'get /company-policies': 'platform.manage',
       'post /company-policies': 'platform.manage',
       'get /company-policies/:id': 'platform.manage',
@@ -357,6 +391,10 @@ describe('the routes', () => {
       'post /company-policies/:id/stop': 'platform.manage',
       'get /company-policies/:id/people': 'platform.manage',
       'get /company-policies/:id/people/export': 'platform.manage',
+      'post /me/saved-reports': 'signed-in',
+      'put /me/saved-reports/:id': 'signed-in',
+      'delete /me/saved-reports/:id': 'signed-in',
+      'put /me/saved-reports/:id/email': 'signed-in',
       'get /me/company-policies': 'signed-in',
       'get /me/company-policies/open': 'signed-in',
       'get /me/company-policies/:id': 'signed-in',
@@ -374,6 +412,8 @@ describe('the routes', () => {
       'post /admin/mail/test': 'platform.manage',
       'get /admin/course-picture-settings': 'platform.manage',
       'put /admin/course-picture-settings': 'platform.manage',
+      'get /admin/lesson-explanations': 'platform.manage',
+      'put /admin/lesson-explanations': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',
@@ -450,6 +490,7 @@ describe('the routes', () => {
       'get /courses/:courseId': 'courses.manage',
       'patch /courses/:courseId': 'courses.manage',
       'get /courses/:courseId/export': 'courses.manage',
+      'post /courses/import/check': 'courses.manage',
       'post /courses/import': 'courses.manage',
       'post /courses/import/moodle': 'courses.manage',
       'get /course-backups/settings': 'platform.manage',
@@ -524,6 +565,10 @@ describe('the routes', () => {
       'put /courses/:courseId/announcements/:announcementId': 'courses.manage',
       'delete /courses/:courseId/announcements/:announcementId': 'courses.manage',
       'get /me/courses/:courseId/announcements': 'signed-in',
+      'get /courses/:courseId/wiki': 'courses.manage',
+      'post /courses/:courseId/wiki': 'courses.manage',
+      'get /me/courses/:courseId/wiki': 'signed-in',
+      'get /me/courses/:courseId/wiki/pictures/:pictureId': 'signed-in',
       'get /courses/:courseId/groups': { permission: 'progress.read', over: 'unit' },
       'post /courses/:courseId/groups': 'enrolments.manage',
       'patch /courses/:courseId/groups/:groupId': 'enrolments.manage',
@@ -627,6 +672,12 @@ describe('the routes', () => {
         over: 'unit',
         changes: true,
       },
+      'get /learning-events': { permission: 'progress.read', over: 'unit' },
+      'get /me/prior-learning': 'signed-in',
+      'post /me/prior-learning': 'signed-in',
+      'delete /me/prior-learning/:priorLearningId': 'signed-in',
+      'get /me/prior-learning/:priorLearningId/file': 'signed-in',
+      'put /me/prior-learning/:priorLearningId/file': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
@@ -648,6 +699,17 @@ describe('the routes', () => {
       'get /me/courses/:courseId/grades': 'signed-in',
       'get /progress/learners/export': { permission: 'progress.read', over: 'unit' },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
+      'get /progress/at-risk': { permission: 'progress.read', over: 'unit' },
+      'get /progress/people/:id/prior-learning': { permission: 'progress.read', over: 'unit' },
+      'get /progress/people/:id/prior-learning/:priorLearningId/file': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
+      'post /progress/people/:id/prior-learning/:priorLearningId/review': {
+        permission: 'progress.read',
+        over: 'unit',
+        changes: true,
+      },
       'get /progress/people/:id/skill-evidence': { permission: 'progress.read', over: 'unit' },
       'get /progress/summary': { permission: 'progress.read', over: 'unit' },
       'get /progress/units': { permission: 'progress.read', over: 'unit' },
@@ -719,6 +781,7 @@ describe('the routes', () => {
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/page': 'signed-in',
+      'post /me/courses/:courseId/items/:itemId/explanation': 'signed-in',
     });
   });
 

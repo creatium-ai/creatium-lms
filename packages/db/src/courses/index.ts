@@ -22,7 +22,7 @@ export {
   type CourseSeenToDelete,
   type DeleteSeenResult,
 } from './delete.js';
-export { type DueCourse } from './due-courses.js';
+export { myDueCourses, type DueCourse } from './due-courses.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';
@@ -30,6 +30,7 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './certificates.js';
 export * from './course-grades.js';
+export * from './at-risk.js';
 export * from './gradebook.js';
 export { findGradedCourse, type GradedCourse } from './graded-lessons.js';
 export { readCourseSkills, saveCourseSkills } from './course-skills.js';
@@ -104,6 +105,7 @@ export * from './launch-result.js';
 export * from './collections/index.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
+export * from './report-page.js';
 export * from './lesson-report.js';
 export { type LearnerStatus } from './learner-status.js';
 export { lessonHistory } from './lesson-history.js';
@@ -139,3 +141,4 @@ export * from './scorm/index.js';
 export * from './survey/index.js';
 export * from './announcements/index.js';
 export * from './glossary/index.js';
+export * from './wiki/index.js';

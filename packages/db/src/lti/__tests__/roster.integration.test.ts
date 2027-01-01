@@ -10,9 +10,18 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { auditEvents, courses, enrolments, ltiSubjects, ltiTools, users } from '../../schema.js';
+import {
+  auditEvents,
+  courseItems,
+  courses,
+  enrolments,
+  ltiSubjects,
+  ltiTools,
+  users,
+} from '../../schema.js';
 import { readLtiRoster, type RosterAsk } from '../roster.js';
 
+const DAY_MS = 86_400_000;
 let t: OpenTestDb;
 let org: string;
 
@@ -107,6 +116,21 @@ describe('the courses it reads', () => {
     expect(await read(draft)).toEqual({ status: 'not_found' });
   });
 
+  it('are not those of a lesson whose day has not come, for everyone or for one person', async () => {
+    const lessons = await lessonsAllowed();
+    const all = eq(courseItems.courseId, lessons.courseId);
+    const old = await enrol(lessons.courseId, { createdAt: new Date(Date.now() - 3 * DAY_MS) });
+    const fresh = await enrol(lessons.courseId);
+    const both = await emailsIn(lessons);
+    expect(both).toEqual(expect.arrayContaining([old.email, fresh.email]));
+    await t.db.update(courseItems).set({ opensAfterDays: 2 }).where(all);
+    const early = await emailsIn(lessons);
+    expect([early.includes(old.email), early.includes(fresh.email)]).toEqual([true, false]);
+    const tomorrow = { opensAt: new Date(Date.now() + DAY_MS), opensAfterDays: null };
+    await t.db.update(courseItems).set(tomorrow).where(all);
+    expect(await read(lessons)).toEqual({ status: 'not_found' });
+  });
+
   it('can be asked for one lesson, which has to be one of its own', async () => {
     const lessons = await lessonsAllowed();
     const [one] = lessons.items;
@@ -136,15 +160,16 @@ describe('the people in it', () => {
     await enrol(lessons.courseId);
     const groupId = await seedGroup(t.db, org);
     await seedMember(t.db, { organisationId: org, groupId, userId: inGroup.userId });
-    const some = { opensFor: { match: 'all', conditions: [{ group: groupId }] } } as const;
-    await setOpening(t.db, one, some);
+    await setOpening(t.db, one, { opensFor: { match: 'all', conditions: [{ group: groupId }] } });
     const emailsOf = async (ask: Partial<RosterAsk> = {}) =>
       (await found(lessons, ask)).people.map(({ email }) => email);
     expect(await emailsOf({ resourceLinkId: one })).toEqual([inGroup.email]);
     expect(await emailsOf({ resourceLinkId: two })).toHaveLength(3);
     expect(await emailsOf()).toHaveLength(3);
-    await setOpening(t.db, two, some);
-    expect(await emailsOf()).toEqual([inGroup.email]);
+    await setOpening(t.db, two, { opensWhen: { match: 'all', conditions: [{ lesson: one }] } });
+    // It waits for a lesson that is for the group only, which the others need not do.
+    expect(await emailsOf({ resourceLinkId: two })).not.toContain(inGroup.email);
+    expect(await emailsOf()).toHaveLength(3);
   });
 
   it('have the id of their launches, and one of their own before any launch', async () => {

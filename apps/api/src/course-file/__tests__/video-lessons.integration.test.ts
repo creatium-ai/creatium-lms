@@ -99,7 +99,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 10 with a classroom session, 11 with one in the meeting room, 12 with questions and 13 with a collection', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 9 with several files in one, 10 with a classroom session, 11 with one in the meeting room, 12 with questions and 13 with a collection', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -116,6 +116,12 @@ describe('lessons that play uploaded videos', () => {
     expect(versionWith(file, film, wrapped)).toBe(4);
     const ordered = { ...wrapped, identifier: 'one', prerequisites: true };
     expect(versionWith(ordered, file, film)).toBe(5);
+    const more = [{ file: 'files/2.pdf', name: 'b.pdf' }];
+    expect(versionWith({ ...file, more }, ordered)).toBe(9);
+    const dated = { ...lesson(wrapped), opens: { at: '2027-03-01T09:00:00.000Z' } };
+    const withDate = (...contents: Json[]) =>
+      headerOf([{ title: 'All', lessons: [dated, ...contents.map(lesson)] }] as never).version;
+    expect([withDate(ordered), withDate({ ...file, more })]).toEqual([8, 9]);
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
     expect(versionWith({ kind: 'session', dates: [] }, ordered)).toBe(10);

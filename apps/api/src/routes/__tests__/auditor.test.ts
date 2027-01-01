@@ -72,6 +72,7 @@ describe('an auditor', () => {
       '/groups',
       '/groups/:id',
       '/groups/:id/members',
+      '/learning-events',
       '/org-units',
       '/org-units/:id',
       '/org-units/:id/members',
@@ -81,6 +82,7 @@ describe('an auditor', () => {
       '/people/:id',
       '/people/:id/groups',
       '/people/:id/job-title',
+      '/progress/at-risk',
       '/progress/courses',
       // The scores of the lesson lists below, side by side.
       '/progress/courses/:courseId/gradebook',
@@ -94,9 +96,15 @@ describe('an auditor', () => {
       '/progress/learning-paths/:pathId',
       '/progress/learning-paths/:pathId/learners',
       '/progress/people/:id/courses',
+      '/progress/people/:id/prior-learning',
+      '/progress/people/:id/prior-learning/:priorLearningId/file',
       '/progress/people/:id/skill-evidence',
       '/progress/summary',
       '/progress/units',
+      '/saved-reports',
+      '/saved-reports/:id',
+      '/saved-reports/:id/export',
+      '/saved-reports/:id/rows',
     ]);
   });
 });

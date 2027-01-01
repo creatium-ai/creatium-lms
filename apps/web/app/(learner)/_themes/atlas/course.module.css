@@ -119,6 +119,15 @@
     min-height: 72px;
   }
 
+  /* What the author wrote between two lessons. */
+  .between {
+    padding-block: 16px;
+    line-height: 1.5;
+    color: var(--ink);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
   .mark {
     display: grid;
     flex: none;

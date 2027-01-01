@@ -21,6 +21,7 @@ export type CallName =
   | 'classroom'
   | 'questions'
   | 'entries'
+  | 'explain'
   | 'coach'
   | 'result'
   | 'paths'
@@ -29,6 +30,7 @@ export type CallName =
   | 'skillCourses'
   | 'summary'
   | 'calendarLink'
+  | 'priorLearning'
   | 'noticeChoices'
   | 'certificate'
   | 'grades'
@@ -85,6 +87,8 @@ export interface Session {
   launchLastsSeconds: number;
   /** True for a server that is not set up to play packages. */
   packagesOff: boolean;
+  /** The company's AI provider can explain a written lesson. */
+  explains: boolean;
   calls: Record<CallName, number>;
 }
 
@@ -137,6 +141,7 @@ function newSession(person: PersonKey): Session {
     failNotices: 0,
     launchLastsSeconds: TWELVE_HOURS,
     packagesOff: false,
+    explains: false,
     calls: {
       list: 0,
       read: 0,
@@ -148,6 +153,7 @@ function newSession(person: PersonKey): Session {
       classroom: 0,
       questions: 0,
       entries: 0,
+      explain: 0,
       choice: 0,
       connections: 0,
       certificate: 0,
@@ -158,6 +164,7 @@ function newSession(person: PersonKey): Session {
       profile: 0,
       summary: 0,
       calendarLink: 0,
+      priorLearning: 0,
       noticeChoices: 0,
       readName: 0,
       ownSignIn: 0,

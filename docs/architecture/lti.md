@@ -306,11 +306,12 @@ A tool can read the people of a course it is used in, with Names and Role Provis
 - **Turning it off** works at once. The choice is read again for every page, so a token from
   before does not help. What the tool has read already stays with it.
 - **Which courses.** Only published ones where a learner can open this tool now: as a lesson that
-  is neither hidden nor taken out, or as the whole course. Any other is answered 404.
-- **Who.** The people who can open the course now: enrolled, access not ended, and active. When its
-  lesson opens for some people only, the others are not named. All of them are told of as learners:
-  who teaches or manages is not said. `user_id` is the `sub` of their launches. Someone who never
-  opened the tool gets that id here.
+  is not hidden, not taken out and not still waiting for its day, or as the whole course. Any other is
+  answered 404.
+- **Who.** The people who can open the tool there now: enrolled, access not ended, active, and its
+  lesson is open to them: its day has come, what comes before it is done, and it is for them. All of
+  them are told of as learners: who teaches or manages is not said. `user_id` is the `sub` of their
+  launches. Someone who never opened the tool gets that id here.
 - **Scope.** `contextmembership.readonly`, left out of a token when the tool may not have it. The
   address is in the launch only when it may.
 - **Pages.** 100 people at most, fewer with `limit`, and the next page in a `Link` header. The

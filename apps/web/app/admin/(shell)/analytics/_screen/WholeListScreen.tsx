@@ -6,7 +6,7 @@ import type { PageLoad } from '../../../_list/load-page';
 import type { ListNavigation } from '../../../_list/navigation';
 import { PageStack, ShellLink } from '../../../_ui/parts';
 import { analyticsHref, OVERVIEW, type AnalyticsState } from './address';
-import { TeamFilter } from './Controls';
+import { TeamFilter, toTeam } from './Controls';
 import { COURSES, COURSES_OF_TEAMS, TEAMS, TITLE } from './copy';
 import type { AnalyticsView, TeamPick } from './load';
 import { barOf, teamBarOf, type ProgressBar } from './numbers';
@@ -54,7 +54,7 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
         }
         title={words.title}
         description={intro}
-        actions={hasTeams ? <TeamFilter team={team} go={nav.go} /> : undefined}
+        actions={hasTeams ? <TeamFilter team={team} onTeam={toTeam(nav.go)} /> : undefined}
       />
       {notices}
       <WholeList

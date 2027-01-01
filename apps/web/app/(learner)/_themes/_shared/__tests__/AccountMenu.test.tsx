@@ -84,6 +84,7 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
 
     it.each([
       [link.name, link.icon],
+      ['Calendar', 'calendar'],
       ['Admin area', 'shield'],
       ['Sign out', 'signOut'],
     ])('gives %s an icon that a screen reader does not hear', (text, icon) => {

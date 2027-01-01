@@ -119,13 +119,17 @@ const keptFile = (token: string, id: string): Kept | undefined =>
 /** What is stored for what was sent: a file is named by its id. Undefined when it is gone. */
 export function withFile(
   token: string,
-  content: { kind: string; fileId?: string } | null | undefined,
+  content: { kind: string; fileId?: string; moreFileIds?: string[] } | null | undefined,
 ): CourseContent | undefined {
   if (content?.kind !== 'file' || content.fileId === undefined) {
     return (content ?? undefined) as CourseContent | undefined;
   }
-  const file = keptFile(token, content.fileId)?.file;
-  return file && { kind: 'file', file };
+  const ids = [content.fileId, ...(content.moreFileIds ?? [])];
+  const found = ids.map((id) => keptFile(token, id)?.file);
+  const [file, ...more] = found.filter((one) => one !== undefined);
+  return file && found.length === more.length + 1
+    ? { kind: 'file', file, ...(more.length > 0 && { more }) }
+    : undefined;
 }
 
 function no(code: Refused): Answer {
@@ -206,6 +210,12 @@ function sendKept(
   });
 }
 
+/** The files of a lesson, in their order. */
+const idsIn = (content: CourseContent | null): string[] =>
+  content?.kind === 'file'
+    ? [content.file, ...(content.more ?? [])].map(({ fileId }) => fileId)
+    : [];
+
 /**
  * Answers the file of a lesson for its learner. False when it is not one.
  * `contentOf` finds what an item holds, if this learner may open it.
@@ -220,13 +230,14 @@ export function answerLearnerFile(
   if (courseId === undefined || itemId === undefined) {
     return false;
   }
-  const content = contentOf(courseId, itemId);
-  const id = content?.kind === 'file' ? content.file.fileId : null;
-  const opened = url.searchParams.get('fileId');
-  if (id !== null && opened !== null && opened !== id) {
-    send(res, no('conflict'));
+  const ids = idsIn(contentOf(courseId, itemId));
+  const opened = url.searchParams.get('fileId') ?? ids[0];
+  if (ids.length === 0) {
+    sendKept(req, res, url, undefined);
+  } else if (ids.includes(opened)) {
+    sendKept(req, res, url, seededFile(opened));
   } else {
-    sendKept(req, res, url, id === null ? undefined : seededFile(id));
+    send(res, no('conflict'));
   }
   return true;
 }

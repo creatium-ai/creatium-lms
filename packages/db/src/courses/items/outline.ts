@@ -32,6 +32,8 @@ export interface MyItem {
   id: string;
   title: string;
   description: string | null;
+  /** Shown before it. Left out when there is none. */
+  textAbove?: string;
   kind: CourseKindName;
   durationSeconds: number | null;
   linkHost: string | null;
@@ -55,6 +57,8 @@ export interface MyItem {
 export interface MyModule {
   id: string;
   title: string | null;
+  /** Shown after its last lesson. Left out when there is none. */
+  textBelow?: string;
   items: MyItem[];
 }
 
@@ -79,6 +83,7 @@ const toMyItem = (
   ...(item.optional && { optional: true }),
   title: item.title,
   description: item.description,
+  ...(item.textAbove !== null && { textAbove: item.textAbove }),
   kind: item.kind,
   durationSeconds: item.durationSeconds,
   linkHost: linkHostOf(item),
@@ -90,6 +95,15 @@ const toMyItem = (
   ...videoBeforeOf(item, attempt),
   state: stateOf(attempt),
   attempt: attemptStateOf(attempt),
+});
+
+const toMyModule = ({
+  id,
+  title,
+  textBelow,
+}: Pick<typeof courseModules.$inferSelect, 'id' | 'title' | 'textBelow'>): MyModule => ({
+  ...{ id, title, items: [] },
+  ...(textBelow !== null && { textBelow }),
 });
 
 /** The modules with, on each lesson that has to wait, what it opens after. */
@@ -111,8 +125,11 @@ async function rowsOf(
   return db
     .select({
       ...orderColumns(await rulesIn(db, courseId)),
-      moduleId: courseModules.id,
-      moduleTitle: courseModules.title,
+      module: {
+        id: courseModules.id,
+        title: courseModules.title,
+        textBelow: courseModules.textBelow,
+      },
       isInOrder: courses.inOrder,
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
@@ -152,9 +169,9 @@ export async function modulesOf(
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
-  for (const { moduleId, moduleTitle, item, attempt, addon, opensAt, ...rule } of rows) {
-    const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
-    modules.set(moduleId, module);
+  for (const { module: row, item, attempt, addon, opensAt, ...rule } of rows) {
+    const module = modules.get(row.id) ?? toMyModule(row);
+    modules.set(row.id, module);
     if (item) {
       const lesson = toMyItem(item, attempt, addon);
       module.items.push({

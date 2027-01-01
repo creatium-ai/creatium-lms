@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { haveSkills } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
+import { filesOfItem } from '../../lesson-files/of-item.js';
 import { isWrittenSince } from '../../lesson-files/page-since.js';
 import { holdLessonFiles } from '../../lesson-files/read.js';
 import { holdPages } from '../../lesson-pages/hold.js';
@@ -21,7 +22,7 @@ const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
 
 const filesOf = ({ items }: ModulePlan): string[] =>
-  [...items.added, ...items.changed].flatMap(({ fileId }) => fileId ?? []);
+  [...items.added, ...items.changed].flatMap(filesOfItem);
 
 /** Refuses items that nobody could open or finish. */
 export function refusalOfItems(

@@ -18,7 +18,8 @@ interface Unused {
 }
 
 const isUnnamed = sql`not exists (select 1 from course_items i where i.page_id = p.id)
-  and not exists (select 1 from library_items l where l.page_id = p.id)`;
+  and not exists (select 1 from library_items l where l.page_id = p.id)
+  and not exists (select 1 from course_wikis w where w.page_id = p.id)`;
 
 const unusedPages: Unused = {
   held: sql`select p.id::text as "id" from lesson_pages p
@@ -60,8 +61,9 @@ const sweep = (db: Database, { held, remove }: Unused): Promise<number> =>
   });
 
 /**
- * Deletes pages that no lesson names, and then pictures that no page has. A page is written before
- * its lesson is saved, and a picture before its page is, so both are left alone for a month.
+ * Deletes pages that no lesson and no course names, and then pictures that no page has. A page is
+ * written before its lesson is saved, and a picture before its page is, so both are left alone for
+ * a month.
  * Reports the page count after that transaction commits, before versions and pictures are swept.
  */
 export async function sweepPages(

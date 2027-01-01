@@ -42,7 +42,11 @@ export const MAX_COURSE_MODULES = 50;
 export const MAX_MODULE_ITEMS = 100;
 export const MAX_COURSE_ITEMS = 200;
 
-const lastPlace = (count: number) => sql.raw(String(count - 1));
+const inPlace = (position: AnyPgColumn, count: number) =>
+  sql`${position} between 0 and ${sql.raw(String(count - 1))}`;
+
+/** As long as the API lets a text in the outline be. An empty one is none. */
+const outlineText = (column: AnyPgColumn) => sql`char_length(${column}) between 1 and 1000`;
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -67,6 +71,8 @@ export const courseModules = pgTable(
     /** Learners see neither it nor what is in it. */
     hidden: boolean('hidden').notNull().default(false),
     ...openingColumns(),
+    /** Shown after its last lesson. It is no lesson: nothing counts it. */
+    textBelow: text('text_below'),
     ...timestamps,
   },
   (t) => [
@@ -79,10 +85,8 @@ export const courseModules = pgTable(
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
     check('course_modules_title_length', sql`char_length(${t.title}) between 1 and 200`),
-    check(
-      'course_modules_position_in_range',
-      sql`${t.position} between 0 and ${lastPlace(MAX_COURSE_MODULES)}`,
-    ),
+    check('course_modules_text_length', outlineText(t.textBelow)),
+    check('course_modules_position_in_range', inPlace(t.position, MAX_COURSE_MODULES)),
     ...openingChecks('course_modules', t),
   ],
 );
@@ -98,6 +102,16 @@ const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', A
   index('course_items_library_item')
     .on(t.libraryItemId, t.courseId)
     .where(sql`${t.libraryItemId} is not null`),
+];
+
+/** A lesson with several files. The sweep of files looks for them here, by the index. */
+const moreFiles = (t: Record<'moreFileIds' | 'kind', AnyPgColumn>) => [
+  index('course_items_more_files').using('gin', t.moreFileIds),
+  check(
+    'course_items_more_files_fit',
+    sql`cardinality(${t.moreFileIds}) = 0
+      or (${t.kind} = 'file' and cardinality(${t.moreFileIds}) <= 19)`,
+  ),
 ];
 
 /** The uploaded file an item plays. It belongs to the same organisation. */
@@ -157,6 +171,8 @@ export const courseItems = pgTable(
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),
+    /** Shown before it in the outline, and moves with it. It is no lesson: nothing counts it. */
+    textAbove: text('text_above'),
     /** Its place in the module, from 0. */
     position: integer('position').notNull(),
     contentUrl: text('content_url'),
@@ -164,6 +180,11 @@ export const courseItems = pgTable(
     pageId: uuid('page_id'),
     /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
     fileId: uuid('file_id'),
+    /** The files after the first, in order. `holdLessonFiles` sees that they are the company's. */
+    moreFileIds: uuid('more_file_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     /** Only an uploaded video has one, in place of an address. Several items can share one file. */
     videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
@@ -203,17 +224,16 @@ export const courseItems = pgTable(
     }).onDelete('cascade'),
     ...copiedFrom(t),
     ...playedFile(t),
+    ...moreFiles(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
+    check('course_items_text_length', outlineText(t.textAbove)),
     check(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
     ),
     ...takenOut(t),
-    check(
-      'course_items_position_in_range',
-      sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,
-    ),
+    check('course_items_position_in_range', inPlace(t.position, MAX_MODULE_ITEMS)),
     check('course_items_grade_weight_in_range', sql`${t.gradeWeight} between 0 and 100`),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),

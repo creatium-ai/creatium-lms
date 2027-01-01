@@ -37,6 +37,7 @@ const CONTENT = [
   courseItems.mayRecord,
   courseItems.pageId,
   courseItems.fileId,
+  courseItems.moreFileIds,
   courseItems.videoId,
   courseItems.questionSet,
   courseItems.collection,
@@ -97,13 +98,14 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
         opensAfterDays: sent(courseModules.opensAfterDays),
         opensWhen: sent(courseModules.opensWhen),
         opensFor: sent(courseModules.opensFor),
+        textBelow: sent(courseModules.textBelow),
         position: sent(courseModules.position),
         updatedAt: sql`now()`,
       },
     });
 }
 
-/** Where an item is, and what learners get of it. */
+/** Where an item is, and what is said about it. */
 const PLACED = {
   moduleId: sent(courseItems.moduleId),
   position: sent(courseItems.position),
@@ -115,6 +117,9 @@ const PLACED = {
   groupSetId: sent(courseItems.groupSetId),
   opensWhen: sent(courseItems.opensWhen),
   opensFor: sent(courseItems.opensFor),
+  title: sent(courseItems.title),
+  description: sent(courseItems.description),
+  textAbove: sent(courseItems.textAbove),
 };
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {
@@ -135,8 +140,6 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
       set: {
         ...PLACED,
         kind: sent(courseItems.kind),
-        title: sent(courseItems.title),
-        description: sent(courseItems.description),
         contentUrl: sent(courseItems.contentUrl),
         completionRule: sent(courseItems.completionRule),
         completionPercent: sent(courseItems.completionPercent),
@@ -149,6 +152,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
         fileId: sent(courseItems.fileId),
+        moreFileIds: sent(courseItems.moreFileIds),
         videoId: sent(courseItems.videoId),
         questionSet: sent(courseItems.questionSet),
         collection: sent(courseItems.collection),

@@ -41,13 +41,17 @@ function enoughEntries({
   return `Done when ${entries} of the learner ${approval ? 'were approved' : 'are in'}`;
 }
 
+/** One thing to read is done when its learner says so, and several files once they are opened. */
+const readOf = (content: Extract<Addressed, { kind: 'page' | 'file' }>): string =>
+  content.kind === 'file' && content.more?.length ? ON_OPEN : ON_CONFIRM;
+
 /** When a course with an address or a file is done, saved or still being made, as a full thought. */
 export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'video') {
     return `Done when ${content.completionPercent}% of it has been watched`;
   }
   if (content.kind === 'page' || content.kind === 'file') {
-    return ON_CONFIRM;
+    return readOf(content);
   }
   if (content.kind === 'session') {
     return 'Done when a trainer marks the learner present';

@@ -40,3 +40,19 @@ export const Retry = styled('div')(({ theme }) => ({
   marginTop: theme.maker.space.sm,
   '& > button': { minHeight: 44 },
 }));
+
+/** The files of one lesson, with a thin line between them. */
+export const Files = styled('ul')(({ theme }) => ({
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+  '& > li': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.maker.space.sm,
+    paddingBlock: theme.maker.space.xs,
+    borderBottom: `1px solid ${theme.maker.border.default}`,
+  },
+  '& > li > div': { minWidth: 0 },
+}));

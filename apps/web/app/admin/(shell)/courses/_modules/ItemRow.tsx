@@ -11,7 +11,7 @@ import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { LIBRARY_COPY } from '../_library/copy';
 import type { KindIcon } from '../_outline/KindIcon';
-import { KindTile } from '../_outline/outline-styles';
+import { Between, KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { UPLOAD_COPY } from '../_upload/upload-copy';
 import { isPackage, isUploadedVideo, pageOf, type DraftItem, type DraftModule } from './draft';
@@ -78,7 +78,7 @@ const typeOf = ({ content }: DraftItem): string =>
 /** What the menu calls putting another file in its place, or null where that cannot be done. */
 function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): string | null {
   if (content.kind === 'file') {
-    return FILE_COPY.replace;
+    return content.more?.length ? null : FILE_COPY.replace;
   }
   if (isUploadedVideo(content)) {
     // One just picked from the library is no lesson yet to upload to.
@@ -102,20 +102,27 @@ interface ItemRowProps extends RowProps {
   module: DraftModule;
 }
 
-/** For what came from an upload: another one in its place. A file can be looked at here too. */
-function uploadEntries(
-  item: DraftItem,
-  takesPackages: boolean,
-  askReplace: () => void,
-): MenuEntry[] {
-  const { content } = item;
-  const label = replaceLabel(item, takesPackages);
-  const replace: MenuEntry[] = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+/** For a file: looking at it, and more of them. Several have a dialog of their own for all that. */
+function fileEntries({ key, content }: DraftItem, { ask }: Editor): MenuEntry[] {
   if (content.kind !== 'file') {
-    return replace;
+    return [];
   }
-  const { fileId } = content.file;
-  return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
+  const { file, more = [] } = content;
+  const askFiles = () => ask({ kind: 'files', key });
+  return more.length > 0
+    ? [{ id: 'files', label: FILE_COPY.changeFiles, onSelect: askFiles }]
+    : [
+        { id: 'open', label: FILE_COPY.open, onSelect: () => openFile(file.fileId) },
+        { id: 'files', label: FILE_COPY.addMore, onSelect: askFiles },
+      ];
+}
+
+/** For what came from an upload: another one in its place. */
+function uploadEntries(item: DraftItem, takesPackages: boolean, editor: Editor): MenuEntry[] {
+  const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
+  const label = replaceLabel(item, takesPackages);
+  const replace = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+  return [...fileEntries(item, editor), ...replace];
 }
 
 function editEntries(item: DraftItem, module: DraftModule, editor: Editor): MenuEntry[] {
@@ -136,8 +143,7 @@ function entriesOf(
 ): MenuEntry[] {
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
-  const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const uploaded = uploadEntries(item, takesPackages, askReplace);
+  const uploaded = uploadEntries(item, takesPackages, editor);
   const isLast = at === module.items.length - 1;
   return [
     ...editEntries(item, module, editor),
@@ -152,6 +158,11 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
+    {
+      id: 'text',
+      label: C.textAbove(Boolean(item.textAbove)),
+      onSelect: () => editor.askText('item', item.key),
+    },
     hideEntry(item.hidden, (hidden) => editor.startHideItem(item, module, hidden)),
     {
       id: 'remove',
@@ -162,42 +173,53 @@ function entriesOf(
   ];
 }
 
+/** Under its name: whether learners see it, what it is, and what is said about it. */
+function About({ item, type }: { item: DraftItem; type: string }): JSX.Element {
+  const about = aboutItem(item);
+  return (
+    <S.Soft>
+      {item.hidden && (
+        <>
+          <span>{C.hidden}</span> &middot;{' '}
+        </>
+      )}
+      {type}
+      {item.optional && (
+        <>
+          {' '}
+          &middot; <span>Optional</span>
+        </>
+      )}
+      <OpeningLine opens={item.opens} before={' \u00b7 '} />
+      {about && <S.Description> &middot; {about}</S.Description>}
+    </S.Soft>
+  );
+}
+
 /** One item of a module, with everything that can be done with it in its menu. */
 export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, module, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
-  const about = aboutItem(item);
   const addon = useAddonOf(toolOf(item));
-  const type = addon?.name ?? typeOf(item);
   return (
-    <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
-      <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
-      <KindTile>
-        <AddonIcon addon={addon} kind={signOf(item)} />
-      </KindTile>
-      <S.ItemText>
-        <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>{item.title}</S.ItemName>
-        <S.Soft>
-          {item.hidden && (
-            <>
-              <span>{C.hidden}</span> &middot;{' '}
-            </>
-          )}
-          {type}
-          {item.optional && (
-            <>
-              {' '}
-              &middot; <span>Optional</span>
-            </>
-          )}
-          <OpeningLine opens={item.opens} before={' \u00b7 '} />
-          {about && <S.Description> &middot; {about}</S.Description>}
-        </S.Soft>
-        {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
-      </S.ItemText>
-      <span data-menu={item.key}>
-        <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />
-      </span>
-    </S.Item>
+    <>
+      {item.textAbove && <Between>{item.textAbove}</Between>}
+      <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
+        <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
+        <KindTile>
+          <AddonIcon addon={addon} kind={signOf(item)} />
+        </KindTile>
+        <S.ItemText>
+          <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>
+            {item.title}
+          </S.ItemName>
+          <About item={item} type={addon?.name ?? typeOf(item)} />
+          {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
+        </S.ItemText>
+        <span data-menu={item.key}>
+          <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />
+        </span>
+      </S.Item>
+    </>
   );
 }

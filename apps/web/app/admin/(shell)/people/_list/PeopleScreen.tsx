@@ -15,6 +15,7 @@ import { IMPORT_PATH } from './list-state';
 import type { ListView } from './load';
 import { PeopleList } from './PeopleList';
 import * as S from './styles';
+import { WaitingNotice } from './WaitingNotice';
 
 const MORE_WAYS = 'More ways to add people';
 
@@ -26,6 +27,8 @@ export interface PeopleScreenProps {
    * bring people in. The API decides who may.
    */
   invite: InviteSetup | null;
+  /** How many people wait for an admin to let them in. */
+  waiting?: number;
   /** From `/me`: the person sees only the people of the teams they manage. The API decides who. */
   teamsOnly?: boolean;
   /** The address asked for a search the API would refuse. */
@@ -65,7 +68,7 @@ function AddingPeople({ setup }: { setup: InviteSetup }): JSX.Element {
 
 /** The People page: its heading, then the list. */
 export function PeopleScreen(props: PeopleScreenProps): JSX.Element {
-  const { title, view, invite, teamsOnly = false, refusedSearch, may } = props;
+  const { title, view, invite, waiting = 0, teamsOnly = false, refusedSearch, may } = props;
   const head = (
     <PageHeader
       tabs={<SectionNav current="people" everyone={!teamsOnly} />}
@@ -77,6 +80,7 @@ export function PeopleScreen(props: PeopleScreenProps): JSX.Element {
   return (
     <PageStack>
       {teamsOnly ? <TeamsHead>{head}</TeamsHead> : head}
+      {waiting > 0 ? <WaitingNotice count={waiting} /> : null}
       <PeopleList view={view} refusedSearch={refusedSearch} may={may} />
     </PageStack>
   );

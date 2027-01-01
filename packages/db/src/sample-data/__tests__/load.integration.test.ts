@@ -226,6 +226,8 @@ describe('loading', () => {
       // None, as for attempts: it notes when someone last learned.
       learner_activity: 0,
       // None, as for attempts.
+      learning_events: 0,
+      // None, as for attempts.
       launch_results: 0,
       question_tries: 0,
       collection_entries: 0,
@@ -236,6 +238,7 @@ describe('loading', () => {
       brand_icons: 0,
       brand_logos: 0,
       course_announcements: 0,
+      course_wikis: 0,
       course_catalog_settings: 0,
       course_requests: 0,
       // None: a course takes suggestions once its author says so.
@@ -286,9 +289,16 @@ describe('loading', () => {
       course_backup_settings: 0,
       course_backups: 0,
       course_backup_checks: 0,
+      calendar_events: 0,
+      calendar_event_audience: 0,
+      badges: 0,
+      badge_goals: 0,
+      badge_awards: 0,
       company_policies: 0,
       company_policy_versions: 0,
       company_policy_acceptances: 0,
+      saved_reports: 0,
+      report_schedules: 0,
       notifications: 0,
       notification_group_members: 0,
       notification_groups: 0,
@@ -312,6 +322,9 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // None: no lesson of the sample opens an outside tool.
       assessment_skills: 0,
+      // None: people bring their own certificates from elsewhere.
+      prior_learning: 0,
+      prior_learning_files: 0,
       // None: a course supports the skills its author says.
       course_skills: 0,
       // None: a field is what a company wants to know besides what the LMS keeps itself.
@@ -322,6 +335,8 @@ describe('loading', () => {
       work_details: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_registrations: 0,
+      company_join_requests: 0,
       company_arrivals: 0,
       company_moves: 0,
       // None: an invite ends in a link someone could open.

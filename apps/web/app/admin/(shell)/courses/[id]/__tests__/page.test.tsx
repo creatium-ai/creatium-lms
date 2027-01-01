@@ -26,6 +26,7 @@ vi.mock('../../../../../_api/lti-tools', () => ({ fetchToolChoices: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_announcements/load', () => ({ loadAnnouncementsCard: () => null }));
 vi.mock('../../_glossary/load', () => ({ loadGlossaryCard: () => null }));
+vi.mock('../../_wiki/load', () => ({ loadWikiCard: () => null }));
 vi.mock('../../_assigned/load', () => ({ loadAssigned: vi.fn() }));
 vi.mock('../../_certificates/load', () => ({ loadCertificateCard: () => null }));
 vi.mock('../../_grades/load', () => ({ loadGradesCard: () => null }));

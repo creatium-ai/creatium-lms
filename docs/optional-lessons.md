@@ -4,6 +4,8 @@ Only required lessons count toward progress. Optional attempts still record comp
 
 A hidden lesson, or any lesson in a hidden module, does not count and does not exist for learners. `items/shown` is the one rule for both; every learner query uses it. Hiding goes through the same save as `optional`, so it can finish a course in the same way. Nothing a learner did is deleted.
 
+A text between lessons is no lesson. It is stored as `text_above` of the lesson after it, or as `text_below` of the module when it comes last, so no count, order or report can see it. It is plain text of up to 1,000 characters. It moves, hides and comes back with its lesson.
+
 ## When a lesson opens
 
 A lesson or a module can open on a fixed day and time (`opens_at`), or some days after the learner starts the course (`opens_after_days`, 0 to 730). A day has to be between the years 2000 and 2999. With a date on both, the later one counts. `items/opening` is the one rule for it; every place that opens or reads a lesson for a learner uses it beside `items/shown`.

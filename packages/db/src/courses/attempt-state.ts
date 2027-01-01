@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
 import { type ChangeSeen, type LearningEvent, learningEvents } from './events.js';
 import { addUpEnrolment, FIRST_COMPLETION } from './items/total.js';
+import { KEEP_STEPS } from './keep-events.js';
 import { rowsOf, timeText } from './raw.js';
 
 /** How far one attempt is. `positionSeconds` is where a video was left; 0 for other kinds. */
@@ -103,9 +104,9 @@ const WHAT_CHANGED = sql`
 export type ChangedBy = 'learner' | 'trainer';
 
 /**
- * Changes one attempt, copies a first completion to the enrolment and notes that the learner was
- * active, in one statement. An item's attempt then moves the course's own row on: the caller has
- * both held with `holdAttempt`, in the transaction it passes.
+ * Changes one attempt, copies a first completion to the enrolment, notes that the learner was active
+ * and keeps what they did in the learning log, in one statement. An item's attempt then moves the
+ * course's own row on: the caller has both held with `holdAttempt`, in the transaction it passes.
  */
 export async function changeAttempt(
   db: Database,
@@ -117,7 +118,8 @@ export async function changeAttempt(
     sql`with changed as (${change}),
         ${FIRST_COMPLETION},
         ${LEARNER_OF_CHANGE}
-        ${by === 'learner' ? NOTE_ACTIVITY : sql``}
+        ${by === 'learner' ? NOTE_ACTIVITY : sql``},
+        ${KEEP_STEPS}
         ${WHAT_CHANGED}`,
   );
   if (!row) {
@@ -130,5 +132,6 @@ export async function changeAttempt(
 }
 
 export const RETURNING_ATTEMPT: SQL = sql`returning ${ATTEMPT_COLUMNS},
-  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.xmax = 0 as is_new,
+  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.last_activity_at,
+  attempts.xmax = 0 as is_new,
   attempts.state->>'videoId' as video_id`;

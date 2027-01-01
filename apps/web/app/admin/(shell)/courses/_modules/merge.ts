@@ -9,6 +9,7 @@ import {
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { sameText } from './marks';
 import { notMoved } from './not-moved';
 import {
   MODULE_ASPECTS,
@@ -31,8 +32,6 @@ export interface Sides {
 
 const moduleAt = (draft: Draft, key: string): DraftModule | undefined =>
   draft.find((module) => module.key === key);
-
-const itemsOf = (draft: Draft): DraftItem[] => draft.flatMap(({ items }) => items);
 
 /** Only what was changed here is this side's. For the rest, theirs is the newer one. */
 const newerOf = <T>(mine: T, was: T, theirs: T): T => (mine === was ? theirs : mine);
@@ -72,6 +71,26 @@ function hiddenAgain({ base, stored }: Sides, change: Adding<'hide'>): boolean {
     : change.hidden;
 }
 
+/** Undefined where the lesson or the module is not there. */
+function textIn(
+  draft: Draft,
+  { of, key }: { of: 'module' | 'item'; key: string },
+): string | null | undefined {
+  if (of === 'module') {
+    const module = moduleAt(draft, key);
+    return module && (module.textBelow || null);
+  }
+  const item = itemAt(draft, key);
+  return item && (item.textAbove || null);
+}
+
+function textAgain({ base, stored }: Sides, change: Adding<'write_text'>): string | null {
+  const [was, theirs] = [textIn(base, change), textIn(stored, change)];
+  return was === undefined || theirs === undefined
+    ? change.text
+    : newerOf(change.text, was, theirs);
+}
+
 const canGo = (now: Draft, item: DraftItem): boolean =>
   !isPackage(item.content) && sameItem(item, itemAt(now, item.key));
 
@@ -93,6 +112,9 @@ function itemOnce(now: Draft, change: Adding<'add_item'>): Change | null {
   return arrivedAs(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
 }
 
+const itemGone = (now: Draft, change: Adding<'remove_item'>): Change | null =>
+  canGo(now, change.item) ? change : null;
+
 /**
  * A change as it is done again on `now`; null when there is nothing left of it to do. A removal
  * takes away only what is still as it was, and never a package: nothing here tells whether someone
@@ -110,12 +132,14 @@ function changeAgain(sides: Sides, now: Draft, change: Change): Change | null {
       return { ...change, hidden: hiddenAgain(sides, change) };
     case 'open_module':
       return { ...change, opens: openedAgain(change.opens, ...bothOf(sides, change.key)) };
+    case 'write_text':
+      return { ...change, text: textAgain(sides, change) };
     case 'change_item':
       return { ...change, item: itemAgain(sides, change.item) };
     case 'remove_module':
       return { ...change, holding: change.holding.filter(({ content }) => !isPackage(content)) };
     case 'remove_item':
-      return canGo(now, change.item) ? change : null;
+      return itemGone(now, change);
     default:
       return change;
   }
@@ -147,6 +171,7 @@ const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
   sameHidden,
   sameOpens,
+  sameText,
   (one, other) => one.moduleKey === other.moduleKey,
   (one, other) => Boolean(one.optional) === Boolean(other.optional),
   (one, other) => one.description === other.description,
@@ -208,40 +233,4 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
   const names = (things: readonly { title: string }[]) => things.map(({ title }) => title);
   const unmoved = notMoved({ base, stored, mine, draft });
   return { shown: names(shown), gone: names(gone), unmoved: names(unmoved) };
-}
-
-const newThings = <T extends { key: string; id: string | null }>(list: readonly T[]): T[] =>
-  list.filter(({ id }) => id === null);
-
-/**
- * The ids of what was new in saves that never got an answer, where it is stored now. One of them
- * may have arrived before someone else's save, and adding it again would put it there twice.
- */
-export function idsOfArrived(sent: readonly Draft[], { base, stored }: Sides): Map<string, string> {
-  const ids = new Map<string, string>();
-  const known = new Set([...base, ...itemsOf(base)].map(({ key }) => key));
-  const pair = <T extends { key: string }>(
-    mine: readonly T[],
-    theirs: readonly T[],
-    same: (one: T, other: T) => boolean,
-  ) => {
-    for (const one of mine.filter(({ key }) => !ids.has(key))) {
-      const other = theirs.find((two) => !known.has(two.key) && same(one, two));
-      if (other) {
-        ids.set(one.key, other.key);
-        known.add(other.key);
-      }
-    }
-  };
-  const items = newThings(sent.flatMap(itemsOf));
-  pair(items, itemsOf(stored), arrivedAs);
-  // Renamed by them: the same content says it is that one. A tool sent without a link has no
-  // content to go by, so another lesson in the same tool is never taken for it.
-  pair(items, itemsOf(stored), (one, other) => sameContent(one.content, other.content));
-  const modules = newThings(sent.flat());
-  const holds = (one: DraftModule, other: DraftModule) =>
-    one.items.some(({ key }) => other.items.some((item) => item.key === ids.get(key)));
-  pair(modules, stored, holds);
-  pair(modules, stored, sameTitle);
-  return ids;
 }

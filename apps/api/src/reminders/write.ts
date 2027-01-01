@@ -13,8 +13,8 @@ export const writeReminder =
     return letter && reminderMessage(letter, await linksFor(db, webOrigin, letter.company.slug));
   };
 
-/** A company address opens the right LMS before taking the manager to Analytics. */
-async function managerLinks(
+/** A company address opens the right LMS before taking somebody to Analytics. */
+export async function analyticsLinks(
   db: Database,
   webOrigin: string,
   slug: string | null,
@@ -32,7 +32,9 @@ export const writeManagerReminder =
   (webOrigin: string): WriteEmail =>
   async (db, email) => {
     const letter = await readManagerLetter(db, email);
-    return letter && managerMessage(letter, await managerLinks(db, webOrigin, letter.company.slug));
+    return (
+      letter && managerMessage(letter, await analyticsLinks(db, webOrigin, letter.company.slug))
+    );
   };
 
 /** The weekly email that tells a manager who on their teams finished a course last week. */
@@ -41,6 +43,6 @@ export const writeFinished =
   async (db, email) => {
     const letter = await readFinishedLetter(db, email);
     return (
-      letter && finishedMessage(letter, await managerLinks(db, webOrigin, letter.company.slug))
+      letter && finishedMessage(letter, await analyticsLinks(db, webOrigin, letter.company.slug))
     );
   };

@@ -30,18 +30,25 @@ function LessonNotice({ text, lessons }: { text: string; lessons: readonly Named
   );
 }
 
+interface ToolsLeftOutProps extends Pick<ImportedCourse, 'toolsLeftOut'> {
+  /** What is said of a course that was one tool, and of lessons that open one. */
+  words?: { course: string; lessons: string };
+}
+const MADE = { course: C.toolGone, lessons: C.toolsGone };
+
 /** The lessons that opened a tool, by name, so that someone can add them again. */
 export function ToolsLeftOut({
   toolsLeftOut,
-}: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
+  words = MADE,
+}: ToolsLeftOutProps): JSX.Element | null {
   const [first] = toolsLeftOut;
   if (!first) {
     return null;
   }
   return first.module === null ? (
-    <Notice tone="warning">{C.toolGone}</Notice>
+    <Notice tone="warning">{words.course}</Notice>
   ) : (
-    <LessonNotice text={C.toolsGone} lessons={toolsLeftOut} />
+    <LessonNotice text={words.lessons} lessons={toolsLeftOut} />
   );
 }
 

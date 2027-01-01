@@ -115,6 +115,14 @@ export function contentToRead(
   return isClosed || !item ? null : item.course.content;
 }
 
+/** A written lesson in short, for a learner who may open it. */
+export function explainItem(session: Session, courseId: string, itemId: string): Answer {
+  const isPage = contentToRead(session, courseId, itemId)?.kind === 'page';
+  return isPage && session.explains
+    ? { ok: true, body: { paragraphs: ['It is about trees.', 'Leaves, needles and bark differ.'] } }
+    : NOT_FOUND;
+}
+
 export function launchItem(session: Session, courseId: string, itemId: string): Answer {
   const course = byCourse(session, courseId);
   const refused = courseRefusal(course, courseId);

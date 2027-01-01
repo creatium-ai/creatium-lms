@@ -50,9 +50,9 @@ async function addModules(
 ): Promise<void> {
   if (rows.length > 0) {
     await tx.insert(courseModules).values(
-      rows.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...module }) => ({
+      rows.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, ...module }) => ({
         ...module,
-        id: ids.modules.get(module.id),
+        id: ids.modules.get(id),
         courseId,
         opensWhen: renamed(module.opensWhen, ids),
       })),

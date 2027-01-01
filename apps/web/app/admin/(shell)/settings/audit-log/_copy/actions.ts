@@ -19,8 +19,13 @@ const startingWith = (...prefixes: string[]): AuditAction[] =>
 const IN_COURSE_GROUPS = startingWith('course.group_');
 const ON_SESSIONS = startingWith('course.session_date_');
 const IN_GLOSSARIES = startingWith('course.term_');
+/** What was uploaded into a course, and the files that were made of one. */
+const COURSE_FILES = startingWith(
+  ...['course.exported', 'course.backup_', 'course_backups.', 'course.scorm_', 'course.cmi5_'],
+  ...['course.video_', 'video_upload.'],
+);
 /** Filters of their own: the log is asked for 30 actions at most. */
-const APART = [...IN_COURSE_GROUPS, ...ON_SESSIONS, ...IN_GLOSSARIES];
+const APART = [...IN_COURSE_GROUPS, ...ON_SESSIONS, ...IN_GLOSSARIES, ...COURSE_FILES];
 
 /** The kinds of change the log can be filtered by. Every action is in exactly one. */
 export const ACTION_GROUPS = {
@@ -28,24 +33,27 @@ export const ACTION_GROUPS = {
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'course_backups.', 'video_upload.').filter(
-    (action) => !APART.includes(action),
-  ),
+  courses: startingWith('course.').filter((action) => !APART.includes(action)),
+  courseFiles: COURSE_FILES,
   courseGroups: IN_COURSE_GROUPS,
   sessions: ON_SESSIONS,
   glossaries: IN_GLOSSARIES,
   library: startingWith('library_item.', 'question.'),
   captions: startingWith('video_captions.'),
   files: startingWith('lesson_file.'),
-  // Learning paths have no pages any more. What was done to them gave people courses.
-  enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
+  enrolment: startingWith('enrolment.'),
+  // Learning paths have no pages any more. They gave people courses, as the rules do.
+  enrolmentRules: startingWith('enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),
   coach: startingWith('ai_coach.'),
   brand: startingWith('brand.'),
   connectors: startingWith('connector.', 'connector_app.', 'meeting_server.'),
   tools: startingWith('lti_', 'addon.'),
   webhooks: startingWith('webhook.'),
-  organisation: startingWith('organisation.', 'skill.', 'own_field.', 'company_policy.'),
+  organisation: startingWith('organisation.', 'skill.', 'own_field.', 'calendar_event.'),
+  policies: startingWith('company_policy.'),
+  badges: startingWith('badge.'),
+  reports: startingWith('saved_report.'),
   notifications: startingWith('notification.', 'notification_group.'),
   jobs: startingWith('background_job.'),
   email: startingWith('mail_settings.', 'course_emails.', 'reminders.'),
@@ -59,6 +67,7 @@ export const GROUP_KEYS = [
   'units',
   'groups',
   'courses',
+  'courseFiles',
   'courseGroups',
   'sessions',
   'glossaries',
@@ -66,6 +75,7 @@ export const GROUP_KEYS = [
   'captions',
   'files',
   'enrolment',
+  'enrolmentRules',
   'directory',
   'coach',
   'brand',
@@ -73,6 +83,9 @@ export const GROUP_KEYS = [
   'tools',
   'webhooks',
   'organisation',
+  'policies',
+  'badges',
+  'reports',
   'notifications',
   'jobs',
   'email',
@@ -86,6 +99,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   units: 'Teams, divisions, and job titles',
   groups: 'Groups',
   courses: 'Courses',
+  courseFiles: 'Course files and uploads',
   courseGroups: 'Groups in courses',
   sessions: 'Classroom sessions',
   glossaries: 'Glossaries',
@@ -93,6 +107,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   captions: 'Video captions',
   files: 'Files for lessons',
   enrolment: 'Enrollment',
+  enrolmentRules: 'Enrollment rules',
   directory: 'Directory connections',
   coach: 'AI coach',
   brand: 'Brand',
@@ -100,6 +115,9 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   tools: 'Outside tools',
   webhooks: 'Webhooks',
   organisation: 'Organization',
+  policies: 'Policies',
+  badges: 'Badges',
+  reports: 'Saved reports',
   notifications: 'Notifications',
   jobs: 'Background jobs',
   email: 'Email',

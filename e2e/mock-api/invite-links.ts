@@ -41,6 +41,10 @@ const FIXED: Readonly<Record<string, FoundLink>> = {
     organisationName: 'North School',
     company: 'north-school',
   }),
+  [INVITE_TOKENS.joining]: waiting(undefined, {
+    organisationName: 'Lake School',
+    company: 'lake-school',
+  }),
   [INVITE_TOKENS.passwordSet]: waiting('has_password'),
   [INVITE_TOKENS.passwordNone]: waiting('no_account'),
   [INVITE_TOKENS.passwordExpired]: waiting('expired'),

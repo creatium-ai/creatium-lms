@@ -105,6 +105,18 @@
   display: none;
 }
 
+/* What the author wrote between two lessons. */
+.between {
+  padding: 14px 8px;
+  margin-block: 6px;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink);
+  white-space: pre-line;
+  border-block: 1px solid var(--line);
+}
+
 .lesson {
   position: relative;
   display: flex;

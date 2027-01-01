@@ -9,6 +9,7 @@ import {
   type Database,
   findCourseModules,
   type ItemFiles,
+  lessonFilesIn,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
@@ -37,13 +38,17 @@ import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+function toItem(
+  { id, title, description, started, textAbove, ...columns }: ShownItem,
+  files: ItemFiles,
+) {
   const video = files.videos.get(columns.videoId ?? '');
-  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
+  const content = toContent(columns, video, lessonFilesIn(files.lessonFiles, columns));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  return { id, title, description, content, started, ...shownMarks(columns) };
+  const about = { id, title, description, ...(textAbove && { textAbove }) };
+  return { ...about, content, started, ...shownMarks(columns) };
 }
 
 export async function toCourseModules(
@@ -58,10 +63,11 @@ export async function toCourseModules(
   const whom = await peopleTeller(db, organisationId, modules, sees);
   return {
     ...course,
-    modules: modules.map(({ hidden, opensAt, opensAfterDays, opensWhen, opensFor, ...module }) => ({
+    modules: modules.map(({ hidden, opensAt, opensAfterDays, opensWhen, opensFor, textBelow, ...module }) => ({
       ...module,
       ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
       ...whom(opensFor),
+      ...(textBelow && { textBelow }),
       items: module.items.map((item) => ({
         ...toItem(item, files),
         ...whom(item.opensFor),
@@ -80,6 +86,7 @@ const toSentItem = ({ id, title = '', description, content, ...marks }: SavedIte
   hidden: marks.hidden,
   ...sentOpening(marks.opens),
   ...sentOpensFor(marks.opensFor),
+  textAbove: marks.textAbove,
   title,
   description: description || null,
   ...(content ? { content: toItemContent(content) } : {}),
@@ -87,23 +94,25 @@ const toSentItem = ({ id, title = '', description, content, ...marks }: SavedIte
 
 const toSentCopy = (
   libraryItemId: string,
-  { title, description, optional, hidden, opens, opensFor }: SavedItem,
+  { title, description, optional, hidden, opens, opensFor, textAbove }: SavedItem,
 ): SentCopy => ({
   optional,
   hidden,
   ...sentOpening(opens),
   ...sentOpensFor(opensFor),
+  textAbove,
   libraryItemId: libraryItemId.toLowerCase(),
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
 });
 
-const toSentModule = ({ id, title, hidden, opens, opensFor, items }: SavedModule): SentModule => ({
+const toSentModule = ({ id, title, hidden, opens, opensFor, textBelow, items }: SavedModule): SentModule => ({
   ...known(id),
   title,
   hidden,
   ...sentOpening(opens),
   ...sentOpensFor(opensFor),
+  textBelow,
   items: items.map((item) =>
     item.libraryItemId ? toSentCopy(item.libraryItemId, item) : toSentItem(item),
   ),

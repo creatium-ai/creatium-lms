@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPolicy, savePolicy } from './certificates.ts';
+import { listTheirs, reviewTheirs } from './prior-learning.ts';
 import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
 import {
   listAssessmentSkills,
@@ -1358,6 +1359,18 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at('/progress/people/([^/]+)/prior-learning'),
+    access: REPORT,
+    run: (call, [id]) => listTheirs(call.token, id),
+  },
+  {
+    method: 'POST',
+    pattern: at('/progress/people/([^/]+)/prior-learning/([^/]+)/review'),
+    access: REPORT,
+    run: (call, [id, one]) => reviewTheirs(call.token, [id, one], call.body),
+  },
+  {
+    method: 'GET',
     pattern: at('/progress/people/([^/]+)/skill-evidence'),
     access: REPORT,
     run: (call, [id]) => skillEvidence(call.token, coursesOf(call, id)),
@@ -1418,6 +1431,24 @@ export const enrolledNow = (token: string, courseId: string): Enrolled[] =>
 export function teamEnrolments(token: string, unit?: string): Enrolled[] {
   const mine = idsOf(peopleOfUnits(token, unit));
   return stateFor(token).enrolments.filter((row) => mine?.has(row.userId));
+}
+
+/** Everyone's enrollments for who reads the whole organization, else those of their own people. */
+export const enrolmentsSeen = (token: string): Enrolled[] =>
+  progressReach(token) === 'all' ? stateFor(token).enrolments : teamEnrolments(token);
+
+/** Who has each course now and by when, for the people the caller reads about or one unit of them. */
+export function dueNow(token: string, unit?: string): { row: Enrolled; title: string }[] {
+  const state = stateFor(token);
+  const among = idsOf(peopleOfUnits(token, unit));
+  const titles = new Map(state.courses.map(({ id, title }) => [id, title]));
+  return state.enrolments
+    .filter((row) => among === null || among.has(row.userId))
+    .map((row) => withDue({ token, ...state }, state.courses, row))
+    .flatMap((row) => {
+      const title = titles.get(row.courseId);
+      return title === undefined ? [] : [{ row, title }];
+    });
 }
 
 readLearningWith((token, personId) => {

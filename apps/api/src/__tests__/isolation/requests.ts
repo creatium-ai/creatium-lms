@@ -1,6 +1,8 @@
 import { ENTRY_FIELDS, RIGHT_OPTION } from '@open-lms/db/testing';
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
+import { createHash } from 'node:crypto';
+import { readCalendarFile } from '../../calendar/import/read-file.js';
 import { listKey } from '../../enrolment-list/changes.js';
 import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
@@ -83,12 +85,52 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const registration = '/company-registration';
+const savedReports = '/saved-reports';
+const REPORT = {
+  name: 'Overdue',
+  status: 'late',
+  unitId: null,
+  groupId: null,
+  courseId: null,
+  fields: ['name', 'course'],
+  shared: false,
+};
+const badges = '/badges';
+const BADGE = { name: 'First aid', about: 'Did it.', shape: 'round', goal: { kind: 'hand' } };
 const policies = '/company-policies';
+const priorLearning = '/me/prior-learning';
 const POLICY = {
   title: 'Travel',
   content: { kind: 'text', text: 'Take the train.' },
   mustAccept: true,
   publish: true,
+};
+const events = '/calendar-events';
+const ICS = [
+  ...['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:town-hall', 'SUMMARY:Town hall'],
+  ...['DTSTART;VALUE=DATE:20350107', 'END:VEVENT', 'END:VCALENDAR'],
+].join('\r\n');
+const read = await readCalendarFile(ICS, { ownZone: 'UTC', now: new Date() });
+/** What the check of that file answers as its key: one new event, and nothing else. */
+const SEEN = createHash('sha256')
+  .update(
+    JSON.stringify([
+      read.events.map(({ uid, part, hash }) => [`${uid} ${part}`, hash, 'new']),
+      [],
+      [],
+    ]),
+  )
+  .digest('hex');
+const EVENT = {
+  title: 'Town hall',
+  allDay: true,
+  startsAt: '2030-01-07T00:00:00Z',
+  endsAt: '2030-01-08T00:00:00Z',
+  timeZone: 'UTC',
+  place: null,
+  link: null,
+  note: null,
 };
 const inbox = '/me/notifications';
 const announcements = (course: string) => `/courses/${course}/announcements`;
@@ -135,6 +177,20 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/prior-learning': at(() => priorLearning),
+  'POST /me/prior-learning': at(
+    () => priorLearning,
+    () => ({ title: 'First aid', issuer: 'Northwind Training', issuedOn: '2026-03-01' }),
+  ),
+  'DELETE /me/prior-learning/:priorLearningId': at((a) => `${priorLearning}/${a.priorLearning}`),
+  'GET /me/prior-learning/:priorLearningId/file': at(
+    (a) => `${priorLearning}/${a.priorLearning}/file`,
+  ),
+  'PUT /me/prior-learning/:priorLearningId/file': at(
+    (a) => `${priorLearning}/${a.priorLearning}/file`,
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
   'GET /me/sign-in': at(() => '/me/sign-in'),
   'PUT /me/password': at(
     () => '/me/password',
@@ -263,6 +319,80 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /company-registration': at(() => registration),
+  'PUT /company-registration': at(
+    () => registration,
+    () => ({ enabled: false, needsApproval: false, domains: ['other.test'], revision: 0 }),
+  ),
+  'GET /company-registration/requests': at(() => `${registration}/requests`),
+  'POST /company-registration/requests/:id/approve': at(
+    (a) => `${registration}/requests/${a.joinRequest}/approve`,
+  ),
+  'DELETE /company-registration/requests/:id': at(
+    (a) => `${registration}/requests/${a.joinRequest}`,
+  ),
+  'GET /saved-reports': at(() => savedReports),
+  'POST /me/saved-reports': at(
+    () => `/me${savedReports}`,
+    () => ({ ...REPORT, key: LAUNCH }),
+  ),
+  'GET /saved-reports/:id': at((a) => `${savedReports}/${a.savedReport}`),
+  'PUT /me/saved-reports/:id': at(
+    (a) => `/me${savedReports}/${a.savedReport}`,
+    () => ({ ...REPORT, revision: 0 }),
+  ),
+  'DELETE /me/saved-reports/:id': at((a) => `/me${savedReports}/${a.savedReport}?revision=0`),
+  'PUT /me/saved-reports/:id/email': at(
+    (a) => `/me${savedReports}/${a.savedReport}/email`,
+    () => ({ every: 'month' }),
+  ),
+  'GET /saved-reports/:id/rows': at((a) => `${savedReports}/${a.savedReport}/rows`),
+  'GET /saved-reports/:id/export': at((a) => `${savedReports}/${a.savedReport}/export`),
+  'GET /calendar-events': at(() => events),
+  'POST /calendar-events': at(
+    () => events,
+    (a) => ({
+      ...EVENT,
+      id: LAUNCH,
+      audience: { kind: 'chosen', groupIds: [a.group], unitIds: [a.unit] },
+    }),
+  ),
+  'PUT /calendar-events/:id': at(
+    (a) => `${events}/${a.calendarEvent}`,
+    (a) => ({ ...EVENT, revision: 0, audience: { kind: 'course', courseId: a.course } }),
+  ),
+  'DELETE /calendar-events/:id': at((a) => `${events}/${a.calendarEvent}?revision=0`),
+  'POST /calendar-events/import/check': at(
+    () => `${events}/import/check?timeZone=UTC`,
+    () => ICS,
+    'text/calendar',
+  ),
+  'POST /calendar-events/import': at(
+    (a) => {
+      const audience = JSON.stringify({ kind: 'course', courseId: a.course });
+      return `${events}/import?timeZone=UTC&seen=${SEEN}&audience=${encodeURIComponent(audience)}`;
+    },
+    () => ICS,
+    'text/calendar',
+  ),
+  'GET /me/calendar': at(() => '/me/calendar'),
+  'GET /badges': at(() => badges),
+  'POST /badges': at(
+    () => badges,
+    () => ({ ...BADGE, key: LAUNCH }),
+  ),
+  'GET /badges/:id': at((a) => `${badges}/${a.badge}`),
+  'PUT /badges/:id': at(
+    (a) => `${badges}/${a.badge}`,
+    () => ({ ...BADGE, active: true, revision: 0 }),
+  ),
+  'DELETE /badges/:id': at((a) => `${badges}/${a.badge}?revision=0`),
+  'GET /badges/:id/people': at((a) => `${badges}/${a.badge}/people`),
+  'PUT /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'DELETE /badges/:id/people/:userId': at((a) => `${badges}/${a.badge}/people/${a.person}`),
+  'GET /me/badges': at(() => '/me/badges'),
+  'POST /me/badges/:id/page': at((a) => `/me/badges/${a.badgeAward}/page`),
+  'DELETE /me/badges/:id/page': at((a) => `/me/badges/${a.badgeAward}/page`),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,
@@ -434,6 +564,11 @@ const requests: Record<string, With | With[]> = {
     ),
   ],
   'GET /courses/:courseId/export': at((a) => `/courses/${a.course}/export`),
+  'POST /courses/import/check': at(
+    () => '/courses/import/check',
+    () => FILE,
+    'application/zip',
+  ),
   'POST /courses/import': at(
     () => '/courses/import',
     () => FILE,
@@ -491,6 +626,11 @@ const requests: Record<string, With | With[]> = {
   'GET /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
   // Its own company has a key that does not open here, so nothing is asked of a provider.
   'POST /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  'GET /admin/lesson-explanations': at(() => '/admin/lesson-explanations'),
+  'PUT /admin/lesson-explanations': at(
+    () => '/admin/lesson-explanations',
+    () => ({ forLearners: true }),
+  ),
   'GET /admin/course-picture-settings': at(() => '/admin/course-picture-settings'),
   'PUT /admin/course-picture-settings': at(
     () => '/admin/course-picture-settings',
@@ -616,6 +756,12 @@ const requests: Record<string, With | With[]> = {
     (a) => `${announcements(a.course)}/${a.announcement}`,
   ),
   'GET /me/courses/:courseId/announcements': at((a) => `/me${announcements(a.course)}`),
+  'GET /courses/:courseId/wiki': at((a) => `/courses/${a.course}/wiki`),
+  'POST /courses/:courseId/wiki': at((a) => `/courses/${a.course}/wiki`),
+  'GET /me/courses/:courseId/wiki': at((a) => `/me/courses/${a.course}/wiki`),
+  'GET /me/courses/:courseId/wiki/pictures/:pictureId': at(
+    (a) => `/me/courses/${a.course}/wiki/pictures/${a.wikiPicture}`,
+  ),
   'GET /courses/:courseId/groups': at((a) => `/courses/${a.course}/groups`),
   'POST /courses/:courseId/groups': at(
     (a) => `/courses/${a.course}/groups`,
@@ -1026,6 +1172,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/items/:itemId/page': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
   ),
+  'POST /me/courses/:courseId/items/:itemId/explanation': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/explanation`,
+  ),
   'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,
   ),
@@ -1153,6 +1302,11 @@ const requests: Record<string, With | With[]> = {
     at(() => '/audit-events/export'),
     at((a) => `/audit-events/export?subjectType=person&subjectId=${a.lead}`),
   ],
+  'GET /learning-events': [
+    at(() => '/learning-events'),
+    at((a) => `/learning-events?personId=${a.lead}`),
+    at((a) => `/learning-events?courseId=${a.course}`),
+  ],
   'GET /progress/courses': [
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),
@@ -1192,6 +1346,20 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/learners/export?unit=${a.unit}`),
   ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
+  'GET /progress/at-risk': [
+    at(() => '/progress/at-risk'),
+    at((a) => `/progress/at-risk?unit=${a.unit}`),
+  ],
+  'GET /progress/people/:id/prior-learning': at(
+    (a) => `/progress/people/${a.person}/prior-learning`,
+  ),
+  'GET /progress/people/:id/prior-learning/:priorLearningId/file': at(
+    (a) => `/progress/people/${a.person}/prior-learning/${a.theirPriorLearning}/file`,
+  ),
+  'POST /progress/people/:id/prior-learning/:priorLearningId/review': at(
+    (a) => `/progress/people/${a.person}/prior-learning/${a.theirPriorLearning}/review`,
+    () => ({ revision: 1, decision: 'accept' }),
+  ),
   'GET /progress/people/:id/skill-evidence': at(
     (a) => `/progress/people/${a.person}/skill-evidence`,
   ),
@@ -1447,6 +1615,8 @@ export const leftOut: Record<string, string> = {
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
   'GET /calendar/:key': 'the secret link is the credential',
+  'GET /public/badges/:key': 'the secret link is the credential',
+  'GET /public/badges/:key/logo': 'the secret link is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

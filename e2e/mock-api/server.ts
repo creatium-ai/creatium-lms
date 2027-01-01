@@ -8,9 +8,11 @@ import { answerEntries, isEntriesPath } from './entries.ts';
 import { answerCreatium, isCreatiumPath } from './creatium.ts';
 import { answerMeetingServer, isMeetingServerPath } from './meeting-server.ts';
 import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
+import { answerWiki, isWikiPath } from './course-wiki.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
+import { answerRegistration, isRegistrationPath } from './company-registration.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
@@ -37,14 +39,18 @@ import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
+import { answerSavedReports, isSavedReportsPath } from './saved-reports.ts';
+import { answerBadges, isBadgesPath } from './badges.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
+import { answerCalendarEvents, isCalendarEventsPath } from './calendar-events.ts';
 import { answerNotes, isNotesPath } from './notes.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
 import { answerPackages, isPackagesPath } from './package-uploads.ts';
 import { answerPeople, isPeoplePath, meNow, peopleNow } from './people.ts';
-import { answerSummary, answerUnitProgress } from './progress-summary.ts';
+import { answerLearningLog } from './learning-log.ts';
+import { answerAtRisk, answerSummary, answerUnitProgress } from './progress-summary.ts';
 import { sessionFor, tokenOf } from './sessions.ts';
 import { answerSignIn, isSignInPath } from './sign-in.ts';
 import {
@@ -78,6 +84,8 @@ const FIXED_ROUTES = new Map<string, Handler>([
   ['/me/two-step', answerMySignIn],
   ['/admin/overview', answerOverview],
   ['/admin/setup', answerSetup],
+  ['/learning-events', answerLearningLog],
+  ['/progress/at-risk', answerAtRisk],
   ['/progress/summary', answerSummary],
   ['/progress/units', answerUnitProgress],
 ]);
@@ -150,7 +158,11 @@ const AREAS: readonly Area[] = [
   { holds: isLibraryPackagesPath, answer: answerLibraryPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isRegistrationPath, answer: answerRegistration },
+  { holds: isSavedReportsPath, answer: answerSavedReports },
+  { holds: isBadgesPath, answer: answerBadges },
   { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
+  { holds: isCalendarEventsPath, answer: answerCalendarEvents },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseBackupsPath, answer: answerCourseBackups },
   { holds: isCourseFilePath, answer: answerCourseFile },
@@ -159,6 +171,7 @@ const AREAS: readonly Area[] = [
   { holds: isSurveyPath, answer: answerSurvey },
   { holds: isClassroomPath, answer: answerClassroom },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
+  { holds: isWikiPath, answer: answerWiki },
   { holds: isNotesPath, answer: answerNotes },
   { holds: isCourseGroupsPath, answer: answerCourseGroups },
   { holds: isGlossaryPath, answer: answerGlossary },

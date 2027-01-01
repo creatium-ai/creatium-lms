@@ -12,6 +12,7 @@ export type AdminOwnIconName =
   | 'bars'
   | 'bookOpen'
   | 'books'
+  | 'award'
   | 'shieldCheck'
   | 'building'
   | 'lock'
@@ -89,6 +90,8 @@ export function sectionPathOf(
   return first && second ? ADMIN_SECTIONS[section].path : (first?.path ?? null);
 }
 
+const MANAGE_COURSES = 'courses.manage';
+
 const CORE_ENTRIES: readonly AdminMenuEntry[] = [
   {
     key: 'overview',
@@ -103,7 +106,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     label: 'Courses',
     path: '/admin/courses',
     icon: 'bookOpen',
-    permission: 'courses.manage',
+    permission: MANAGE_COURSES,
     summary: 'The courses your people take, and the lessons in them.',
   },
   {
@@ -111,8 +114,16 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     label: 'Library',
     path: '/admin/courses/library',
     icon: 'books',
-    permission: 'courses.manage',
+    permission: MANAGE_COURSES,
     summary: 'The videos, web pages, coaches and roleplays you can put in a course.',
+  },
+  {
+    key: 'calendar',
+    label: 'Calendar',
+    path: '/admin/calendar',
+    icon: 'calendar',
+    permission: MANAGE_COURSES,
+    summary: 'Your own events, beside the days courses are due.',
   },
   {
     key: 'people',

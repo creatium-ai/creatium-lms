@@ -14,8 +14,11 @@ const missing = 'This page does not exist';
 const heading = 'heading';
 const continueLabel = 'Continue';
 const button = 'button';
-const page = (company = slug, to?: string) =>
-  CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
+const page = (company = slug, to?: string, report?: string) =>
+  CompanyPage({
+    params: Promise.resolve({ company }),
+    searchParams: Promise.resolve({ to, report }),
+  });
 
 const unknownCompany = () =>
   send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
@@ -59,6 +62,19 @@ describe('company sign-in details', () => {
     expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(
       '/learner-api/companies/north-1/icon?v=' + VERSION,
     );
+  });
+});
+
+describe('joining with a work email', () => {
+  const link = () => screen.queryByRole('link', { name: 'Join with your work email' });
+
+  it('is offered only where the company has it on', async () => {
+    await show();
+    expect(link()).toBeNull();
+    cleanup();
+    send.mockResolvedValue(Response.json({ ...COMPANY, joining: true }));
+    await show();
+    expect(link()?.getAttribute('href')).toBe('/north-1/join');
   });
 });
 
@@ -127,6 +143,7 @@ describe('company sign-in redirects and access', () => {
     await expect(page(slug, 'analytics')).rejects.toThrow(
       /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
     );
+    await expect(page(slug, 'analytics', 'r1')).rejects.toThrow(/to=analytics&report=r1$/);
   });
 });
 

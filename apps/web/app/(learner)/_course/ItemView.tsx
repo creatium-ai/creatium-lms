@@ -21,7 +21,7 @@ import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isRead,
-  isSingle,
+  isWhole,
   requiredItems,
   placeOf,
   playableOf,
@@ -52,11 +52,11 @@ export interface ItemViewProps {
 const dueOf = (outline: MyOutline, { item }: Place) =>
   dueOfCourse(outline, [outline.state, item.state].includes('completed'));
 
-/** Where a lesson was opened from: its course, or, where it is all of it, what is around that. */
+/** Where a lesson was opened from: the list of its course, or what is around a course without one. */
 function useBack(outline: MyOutline): { title: string; href: string } {
   const { coursePath, home } = useCalls();
   const { title, courseId } = outline;
-  return isSingle(outline) ? home : { title, href: coursePath(courseId) };
+  return isWhole(outline) ? home : { title, href: coursePath(courseId) };
 }
 
 /** Under the title: where it is in the course. Alone, what it is. */
@@ -66,7 +66,7 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
     return <p>Optional</p>;
   }
   const all = requiredItems(outline);
-  if (isSingle(outline)) {
+  if (isWhole(outline)) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return (
       <p>
@@ -85,7 +85,7 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 
 const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
   <Title>
-    <h1>{isSingle(outline) ? outline.title : place.item.title}</h1>
+    <h1>{isWhole(outline) ? outline.title : place.item.title}</h1>
     <Where outline={outline} place={place} />
   </Title>
 );
@@ -101,7 +101,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const { noteOn } = useCalls();
   const outline = live.now;
   const back = useBack(outline);
-  const single = isSingle(outline);
+  const single = isWhole(outline);
   const { item } = place;
   const player = (
     <>
@@ -140,7 +140,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const outline = live.now;
   const { item } = place;
   const back = useBack(outline);
-  const single = isSingle(outline);
+  const single = isWhole(outline);
   const text = about ?? textUnder(item);
   const isFirst = isRead(item);
   const title = <ItemTitle outline={outline} place={place} />;
@@ -171,7 +171,7 @@ interface ItemPageProps extends OpenItemProps {
 function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element {
   const { coursePath } = useCalls();
   const { title, courseId } = outline;
-  if (isSingle(outline)) {
+  if (isWhole(outline)) {
     return <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
   }
   return <Curriculum outline={outline} currentId={item.id} />;
@@ -181,7 +181,7 @@ function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.El
 function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
   const isFramed = useLessonFrame() !== null;
   return (
-    <PlayedContext value={isSingle(outline) ? 'course' : 'item'}>
+    <PlayedContext value={isWhole(outline) ? 'course' : 'item'}>
       <NoteMoments>
         {isFramed ? (
           <Opened {...open} />

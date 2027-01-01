@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { LessonOpening, MAX_OPENING_CONDITIONS, OpensWhen } from '@open-lms/contracts';
 import {
   hasCircle,
@@ -35,6 +36,12 @@ export interface Numbered {
   lessons: readonly string[];
   modules: readonly string[];
 }
+
+/** A new id for each lesson and module of a file, by its number there. */
+export const newlyNumbered = (modules: readonly { lessons: readonly unknown[] }[]): Numbered => ({
+  lessons: modules.flatMap(({ lessons }) => lessons).map(() => randomUUID()),
+  modules: modules.map(() => randomUUID()),
+});
 
 function whenInFile(when: Stored | null | undefined, { lessons, modules }: Numbered) {
   const conditions = (when?.conditions ?? []).flatMap((condition): When['conditions'] => {

@@ -68,8 +68,8 @@ export const Nothing = styled('p')(({ theme }) => ({
 
 const TILE = 36;
 
-/** On the menu of a low window there is room for its places only. The keys still open the search. */
-export const LOW_WINDOW = '@media (max-height: 639.95px)';
+/** On the menu of a low window there is room for its places only. The account menu has the search there. */
+export const LOW_WINDOW = '@media (max-height: 669.95px)';
 
 export const Tile = styled('button')(({ theme }) => ({
   position: 'relative',

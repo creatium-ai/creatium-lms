@@ -250,6 +250,7 @@ describe('an audit record as a sentence', () => {
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
     ['course.item_restored', 'Asha Rao brought a lesson back into Safety basics'],
     ['course.survey_changed', 'Asha Rao changed the feedback asked for in Safety basics'],
+    ['course.wiki_started', 'Asha Rao started the wiki of Safety basics'],
     ['course.announcement_added', 'Asha Rao added an announcement to Safety basics'],
     ['course.announcement_changed', 'Asha Rao changed an announcement in Safety basics'],
     ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
@@ -450,6 +451,15 @@ describe('an audit record as a sentence', () => {
   ])('says which group a person was put in or taken out of (%s, %s)', (action, name, expected) => {
     const within = { ...PERSON, type: 'group', name };
     const details = { groupId: within.id };
+    expect(sentence(event({ action, details, within }))).toBe(expected);
+  });
+
+  it.each([
+    ['badge.given', 'Asha Rao gave Li Wei the badge First aid'],
+    ['badge.taken_back', 'Asha Rao took back from Li Wei the badge First aid'],
+  ])('says which badge a person was given or lost (%s)', (action, expected) => {
+    const within = { ...PERSON, type: 'badge', name: 'First aid' };
+    const details = { badgeId: within.id };
     expect(sentence(event({ action, details, within }))).toBe(expected);
   });
 });

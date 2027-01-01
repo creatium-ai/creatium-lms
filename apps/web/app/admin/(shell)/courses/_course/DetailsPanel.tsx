@@ -24,6 +24,8 @@ export interface DetailsPanelProps {
   announcements?: ReactNode;
   /** The words it explains. */
   glossary?: ReactNode;
+  /** The page its authors write together. */
+  wiki?: ReactNode;
   certificates?: ReactNode;
   /** Whether the course gives a grade, for someone who may change it. */
   grades?: ReactNode;
@@ -38,6 +40,12 @@ export interface DetailsPanelProps {
   /** Which groups and teams get it. Left out for someone who may not change that. */
   assigned?: ReactNode;
 }
+
+/** What the page loads for someone who may change the course, and shows as it is. */
+export type AuthorCards = Pick<
+  DetailsPanelProps,
+  'catalog' | 'announcements' | 'glossary' | 'wiki' | 'certificates' | 'grades' | 'skills'
+>;
 
 function Facts({
   course,
@@ -83,6 +91,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
         </S.PanelCard>
         {props.announcements}
         {props.glossary}
+        {props.wiki}
         {props.certificates}
         {props.grades}
         {props.skills}

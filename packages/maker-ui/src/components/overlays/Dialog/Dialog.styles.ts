@@ -137,15 +137,16 @@ export const dividedSections = (theme: Theme, inset: number) => {
 };
 
 // Phone, filling in: Cancel keeps its width and the main button takes the rest. Phone, asking:
-// both fill the width, the action over the way out.
+// both fill the width, the action over the way out. Buttons that do not fit beside each other
+// go on to a second line, so the dialog is never wider than the screen.
 export const DialogFoot = styled(OverlayFoot)(
   ({ theme }) => ({
     [theme.breakpoints.down('sm')]: {
-      flexWrap: 'nowrap',
       // `&&`: over the button's own size, whichever of the two styles is added to the page first.
       '&& > *': phoneAction(theme),
       '& > :last-child': { flex: '1 1 auto' },
       '[data-phone="sheet"] &': {
+        flexWrap: 'nowrap',
         flexDirection: 'column-reverse',
         '& > *': { flex: 'none', width: '100%' },
       },

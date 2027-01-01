@@ -2,31 +2,22 @@
 
 import type { JSX } from 'react';
 import { AddDialog } from './_add/AddDialog';
-import { ChangeItem } from './ChangeItem';
-import { itemAt } from './changes';
-import {
-  changedTo,
-  hasPage,
-  isUploadedVideo,
-  pageOf,
-  type Draft,
-  type DraftItem,
-  type DraftModule,
-} from './draft';
 import { AskHideItem, AskHideModule } from './AskHide';
 import { AskRemoveItem, AskRemoveModule } from './AskRemove';
-import { EDITOR_COPY as C } from './editor-copy';
-import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
+import { ChangeFiles } from './ChangeFiles';
+import { ChangeItem } from './ChangeItem';
+import { itemAt } from './changes';
+import { hasPage, pageOf, type Draft, type DraftItem, type DraftModule } from './draft';
+import { ReplaceItem } from './ReplaceItem';
 import { ModuleSettings } from './ModuleSettings';
 import { askedAbout } from './module-asked';
 import { MoveDialog } from './MoveDialog';
-import { ReplaceDialog } from './ReplaceDialog';
-import { VideoDialog } from './VideoDialog';
+import { TextDialog } from './TextDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import { usePacking } from './usePacking';
 import { useWritingEnd } from './useWritingEnd';
-import { atItem, type PackageHost } from './usePackageItem';
+import type { PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   /** Of the stored course. Left out while there is none yet. */
@@ -70,27 +61,6 @@ function WritePage(props: WriteProps): JSX.Element {
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 type ModuleProps = AskedProps & { module: DraftModule };
 
-/** Puts another package, video or file in the place of the one the lesson has. */
-function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
-  const dialog = { onClose: editor.close, returnFocus: editor.back };
-  const onReplaced = () => editor.replaced(item);
-  if (isUploadedVideo(item.content)) {
-    return <VideoDialog {...{ packages, ...dialog }} place={atItem(item)} onAdded={onReplaced} />;
-  }
-  if (item.content.kind !== 'file') {
-    return <ReplaceDialog {...{ item, packages, onReplaced, ...dialog }} />;
-  }
-  return (
-    <ReplaceFileDialog
-      lead={C.replaceFileLead(item.title)}
-      onReplace={(file) =>
-        editor.changeItem(changedTo(item, { ...item, content: { kind: 'file', file } }), module)
-      }
-      {...dialog}
-    />
-  );
-}
-
 function AboutItem(props: ItemProps): JSX.Element {
   const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
@@ -108,8 +78,10 @@ function AboutItem(props: ItemProps): JSX.Element {
       return <AskRemoveItem {...props} />;
     case 'hide_item':
       return <AskHideItem {...props} />;
+    case 'files':
+      return <ChangeFiles {...{ editor, item, module }} />;
     default:
-      return <Replace {...props} />;
+      return <ReplaceItem {...props} />;
   }
 }
 
@@ -155,6 +127,9 @@ export function dialogFor(props: AskedProps): JSX.Element | null {
   const { asking } = editor;
   if (asking === null) {
     return null;
+  }
+  if (asking.kind === 'text') {
+    return <TextDialog {...{ draft, editor, asking }} />;
   }
   const { module, item, isGone } = askedAbout(draft, asking);
   if (!module || isGone) {

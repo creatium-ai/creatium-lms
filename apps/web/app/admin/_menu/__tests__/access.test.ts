@@ -17,6 +17,7 @@ const ALL = [
   'overview',
   'courses',
   'library',
+  'calendar',
   'people',
   'organisation',
   'analytics',
@@ -27,6 +28,7 @@ const ALL = [
   'general',
   'people-fields',
   'policies',
+  'badges',
   'email',
   'course-files',
   'jobs',
@@ -48,11 +50,12 @@ describe('the menu each role sees', () => {
     expect(keys(menuFor(person(role)))).toEqual(ALL);
   });
 
-  it('shows an author home, courses, the library and their own pages', () => {
+  it('shows an author home, courses, the library, the calendar and their own pages', () => {
     expect(keys(menuFor(person('author')))).toEqual([
       'overview',
       'courses',
       'library',
+      'calendar',
       'account',
       'connect',
     ]);
@@ -86,6 +89,7 @@ describe('the menu each role sees', () => {
       'overview',
       'courses',
       'library',
+      'calendar',
       'people',
       'organisation',
       'analytics',

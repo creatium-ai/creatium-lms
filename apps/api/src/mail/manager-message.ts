@@ -4,7 +4,7 @@ import { oneLine } from './escape.js';
 import { button, DETAIL_TYPE, layout, type MailLinks, type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
-import { plainName, withPlainTitles } from './names.js';
+import { learnerName, withPlainTitles } from './names.js';
 import { sentenceText } from './sentence.js';
 import { teamPeopleTable, type TeamPerson } from './team-people-html.js';
 
@@ -14,16 +14,10 @@ export interface ManagerLinks extends MailLinks {
 
 const OPEN = 'Open Analytics';
 
-/** A directory can put an address in the display name too. */
-function learnerName(value: string | null): string {
-  const name = plainName(value ?? '');
-  return name && !name.normalize('NFKC').includes('@') ? name : 'Learner';
-}
-
 const howLate = (days: number): string =>
   days === 0 ? 'Less than 1 day' : `${days} ${days === 1 ? 'day' : 'days'}`;
 
-const andMore = (count: number, one: string, many: string): string[] =>
+export const andMore = (count: number, one: string, many: string): string[] =>
   count > 0 ? [`And ${count} more ${count === 1 ? one : many}`] : [];
 
 type Letter = ManagerLetter | FinishedLetter;
@@ -50,7 +44,7 @@ const peopleOf = <Course extends { title: string }>(
   }));
 
 /** The room above the button. Outlook ignores the margin of a table, and would join the two. */
-const SPACE =
+export const SPACE =
   '<div aria-hidden="true" style="height:24px;font-size:1px;line-height:24px">&nbsp;</div>';
 
 /** What one of the two emails says about its people. */

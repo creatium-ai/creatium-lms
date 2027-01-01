@@ -13,7 +13,10 @@ const ownDate = (row: SQL, enrolment: SQL): SQL => sql`coalesce(${row}.opens_at,
   coalesce(${enrolment}.created_at, now()) + make_interval(hours => 24 * ${row}.opens_after_days))`;
 
 /** When a lesson opens for a learner: the later of its own date and its module's. Null without any. */
-const opensAt = (item: SQL, enrolment: SQL): SQL => sql`greatest(${ownDate(item, enrolment)}, (
+export const opensAt = (
+  item: SQL,
+  enrolment: SQL,
+): SQL => sql`greatest(${ownDate(item, enrolment)}, (
   select ${ownDate(sql`opening`, enrolment)} from course_modules opening
   where opening.id = ${item}.module_id))`;
 

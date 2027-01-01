@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
 import { CollectionContent, CollectionInput } from './collection-form.js';
-import { LessonFile } from './lesson-file.js';
+import { LessonFile, MAX_FILES_OF_LESSON } from './lesson-file.js';
 import { QuestionSetContent, QuestionSetInput } from './question-set.js';
 import { SessionContent, SessionInput } from './session-content.js';
 
@@ -157,6 +157,20 @@ export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.gui
 /** An uploaded PDF, Word file or slide deck. `fileId` is that of a `LessonFile`. */
 export const FileInput = z.strictObject({ kind: z.literal('file'), fileId: z.guid() });
 
+const areDifferent = ({ fileId, moreFileIds = [] }: { fileId: string; moreFileIds?: string[] }) =>
+  new Set([fileId, ...moreFileIds].map((id) => id.toLowerCase())).size === moreFileIds.length + 1;
+
+/**
+ * For one item of a course: it can hold several files, in this order after the first. Left out, the
+ * others stay as they are while the first is the same.
+ */
+export const ItemFilesInput = FileInput.extend({
+  moreFileIds: z
+    .array(z.guid())
+    .max(MAX_FILES_OF_LESSON - 1)
+    .optional(),
+}).refine(areDifferent, { path: ['moreFileIds'], message: 'A file is in this lesson twice' });
+
 /**
  * For an item that already has an uploaded SCORM package: the page around it. The package itself
  * only comes from an upload.
@@ -169,7 +183,7 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   // Without an address the item keeps its uploaded file, as a course does.
   CourseVideoInput,
   PageInput,
-  FileInput,
+  ItemFilesInput,
   PackagedPageInput,
   LtiInput,
   SessionInput,
@@ -182,8 +196,14 @@ export type ItemContentInput = z.infer<typeof ItemContentInput>;
 const launchedContent = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.object({ kind: z.literal(kind), url: z.string(), targetId: z.string().min(1) });
 
-/** Only an item can be one. It is done when the learner says so. */
-export const FileContent = z.object({ kind: z.literal('file'), file: LessonFile });
+/** Only an item can be one. It is done when the learner says so, and with more files once opened. */
+export const FileContent = z.object({
+  kind: z.literal('file'),
+  file: LessonFile,
+  /** The files after the first, in order. Only an item of a course can have them. */
+  more: z.array(LessonFile).optional(),
+});
+export type FileContent = z.infer<typeof FileContent>;
 
 export const CourseContent = z.discriminatedUnion('kind', [
   z.object({

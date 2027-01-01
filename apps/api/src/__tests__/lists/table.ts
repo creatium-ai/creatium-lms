@@ -83,6 +83,7 @@ export const LISTS: readonly List[] = [
     of: ({ course, question }) => [course, question],
     key: 'text',
   },
+  { route: '/badges/:id/people', counted: 'always', who: 'admin', of: ({ badge }) => badge },
   {
     route: '/company-policies/:id/people',
     counted: 'always',
@@ -115,6 +116,7 @@ export const LISTS: readonly List[] = [
     key: 'skillId',
     cursor: 'targetCursor',
   },
+  { route: '/learning-events', who: 'admin', filters: ['kind=started'] },
   { route: '/learning-paths', who: 'admin', filters: ['search=emile'] },
   { route: '/learning-paths/:pathId/assignments', who: 'admin', of: path },
   {
@@ -185,8 +187,15 @@ export const LISTS: readonly List[] = [
     filters: ['status=overdue'],
   },
   { route: '/progress/people/:id/courses', who: 'admin', of: learner, key: 'enrolmentId' },
+  { route: '/progress/at-risk', who: 'admin', key: 'enrolmentId' },
   { route: '/progress/units', who: 'admin', query: inUnit },
   { route: '/assessment-skills', who: 'admin' },
+  {
+    route: '/saved-reports/:id/rows',
+    who: 'admin',
+    of: ({ report }) => report,
+    key: 'enrolmentId',
+  },
   { route: '/skills', who: 'admin' },
 ];
 

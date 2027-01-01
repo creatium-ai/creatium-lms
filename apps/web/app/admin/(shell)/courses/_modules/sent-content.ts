@@ -1,5 +1,6 @@
 import type { CollectionContent, ItemContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
+import { sentFiles } from './files-of';
 
 const SENT_WHOLE = ['link', 'page', 'session', 'questions'] as const;
 type Whole = Extract<ShownContent, { kind: (typeof SENT_WHOLE)[number] }>;
@@ -33,7 +34,7 @@ export function sentContent(
     return sentCollection(content, was);
   }
   if (content.kind === 'file') {
-    return { kind: 'file', fileId: content.file.fileId };
+    return sentFiles(content);
   }
   if (content.kind === 'scorm' && content.pageId) {
     return { kind: content.kind, pageId: content.pageId };

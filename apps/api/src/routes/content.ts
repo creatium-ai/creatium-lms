@@ -24,6 +24,7 @@ import { registerCourseGlossaryRoutes } from './course-glossary.js';
 import { registerCourseGroupRoutes } from './course-groups.js';
 import { registerCourseSessions } from './course-sessions.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
+import { registerCourseWikiRoutes } from './course-wiki.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerEnrolmentList } from './enrolment-list.js';
 import { registerCourseRoutes } from './courses.js';
@@ -35,11 +36,13 @@ import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerJoinRequestRoutes } from './join-requests.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
+import { registerLearningLog } from './learning-log.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerCertificateDownloadRoutes } from './certificate-download.js';
 import { registerCourseCertificateRoutes } from './course-certificates.js';
 import { registerCertificateRenewalRoute } from './certificate-renewal.js';
+import { registerPriorLearningRoutes } from './prior-learning.js';
 import { registerCourseGradeRoutes } from './course-grades.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
@@ -88,6 +91,7 @@ function registerFeedbackAndNews(api: Api, db: () => Database): void {
   registerCourseAnnouncementRoutes(api, db);
   registerCourseGlossaryRoutes(api, db);
   registerMyGlossaryRoutes(api, db);
+  registerCourseWikiRoutes(api, db);
 }
 
 /** Whether a course gives a certificate or a grade, and the learner's own ones. */
@@ -96,6 +100,7 @@ function registerAwards(api: Api, db: () => Database): void {
   registerCourseGradeRoutes(api, db);
   registerCertificateDownloadRoutes(api, db);
   registerCertificateRenewalRoute(api, db);
+  registerPriorLearningRoutes(api, db);
 }
 
 /** How far people are, and the groups of a course it can be asked for. */
@@ -106,6 +111,7 @@ function registerReports(api: Api, db: () => Database, meetings?: Meetings): voi
   registerCourseGroupRoutes(api, db);
   registerCourseSessions(api, db, meetings);
   registerProgressSummaryRoutes(api, db);
+  registerLearningLog(api, db);
 }
 
 /** SCORM and cmi5 packages: whether they are taken, and where they go. */
@@ -170,7 +176,7 @@ export function registerContentRoutes(
   registerPages(api, db);
   registerEnrolments(api, db);
   registerPackages(api, db, options);
-  registerLearningRoutes(api, db, lti, scorm);
+  registerLearningRoutes(api, db, lti, scorm, maker.ai);
   registerReports(api, db, options.meetings);
   registerEnrolmentRuleRoutes(api, db);
   registerCategoryRuleRoutes(api, db);

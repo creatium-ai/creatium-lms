@@ -7,7 +7,7 @@ import {
   type QuestionSet,
   type VideoRow,
 } from '@open-lms/db';
-import { toLessonFile } from '../lesson-files/shape.js';
+import { toFileContent } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
 import { toCollection, toLessonGroups } from './collection-values.js';
 import { isPageBeside, packageContent, toLinkShown, toolContent } from './link-shown.js';
@@ -65,7 +65,7 @@ const hasNoAddress = (kind: CourseRow['kind']): kind is (typeof NO_ADDRESS)[numb
   NO_ADDRESS.some((one) => one === kind);
 
 /** What has no address: a page or a form written here, questions of the bank, or an uploaded file. */
-function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent | null {
+function ownContent(course: ContentColumns, files?: readonly LessonFileRow[]): CourseContent | null {
   const { kind, pageId } = course;
   if (kind === 'questions') {
     return toQuestionSet(course.questionSet);
@@ -77,23 +77,23 @@ function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent
   if (kind === 'page') {
     return pageId ? { kind, pageId } : null;
   }
-  return file ? { kind: 'file', file: toLessonFile(file) } : null;
+  return toFileContent(files);
 }
 
 /**
  * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
- * `lessonFile` the PDF, Word file or slide deck that it is.
+ * `lessonFiles` the PDFs, Word files and slide decks that it is.
  */
 export function toContent(
   course: ContentColumns,
   file?: VideoRow,
-  lessonFile?: LessonFileRow,
+  lessonFiles?: readonly LessonFileRow[],
 ): CourseContent | null {
   if (isPageBeside(course.kind)) {
     return packageContent(course.kind, course);
   }
   if (hasNoAddress(course.kind)) {
-    return ownContent(course, lessonFile);
+    return ownContent(course, lessonFiles);
   }
   if (course.kind === 'video') {
     return {

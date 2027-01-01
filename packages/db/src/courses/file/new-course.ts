@@ -52,6 +52,7 @@ export interface NewVideoFile extends ProbedVideo {
 export interface NewCourseItem extends Partial<Opening> {
   optional?: boolean;
   hidden?: boolean;
+  textAbove?: string | null;
   id: string;
   title: string;
   description: string | null;
@@ -68,6 +69,7 @@ interface NewCourseModule extends Partial<Opening> {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: NewCourseItem[];
 }
 

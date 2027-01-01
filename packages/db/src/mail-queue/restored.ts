@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
+import { nextAt } from '../saved-reports/next-at.js';
 import { type Database } from '../sign-in.js';
 import { STANDSTILL_HOURS, type EndedRow } from './over.js';
 
@@ -28,6 +29,9 @@ export const endRestoredEmails = (db: Database): Promise<EndedRow[]> =>
         -- Use 24 hours so a local clock change cannot move the start of Monday past midnight UTC.
         update due_reminder_settings set looked_at = date_trunc('day', now(), 'UTC') + interval '24 hours'
         from before where before."dump"
+      ), reports as (
+        update report_schedules s set next_at = ${nextAt(sql`s.every`)}
+        from before where before."dump" and s.next_at <= now()
       ), noted as (
         insert into mail_queue_look (looked_at, written_by)
         -- Counts the row first, so that it is read before it is written.

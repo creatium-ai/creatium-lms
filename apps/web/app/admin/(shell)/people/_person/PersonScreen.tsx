@@ -31,6 +31,8 @@ import type { JobView } from './JobTitle';
 import { SkillEvidence } from './SkillEvidence';
 import type { SkillEvidenceView } from './skill-evidence';
 import { PersonNumbers } from './PersonNumbers';
+import { PriorLearning } from './PriorLearning';
+import type { PriorLearningView } from './prior-learning';
 import { SideCard } from './SideCard';
 import type { TeamRolesView } from './team-roles';
 import { useAddedMark } from './useAddedMark';
@@ -94,6 +96,7 @@ interface OnePersonProps {
   groups?: PersonGroupsView | null;
   courses?: PersonCoursesView | null;
   job?: JobView;
+  priorLearning?: PriorLearningView | null;
   evidence?: SkillEvidenceView | null;
   ownFields?: OwnFieldsView | null;
 }
@@ -110,9 +113,13 @@ function useOwnFields(view: OwnFieldsView | null | undefined) {
   };
 }
 
-function hasMain({ person, courses, job }: OnePersonProps) {
+function hasMain({ person, courses, job, priorLearning, evidence }: OnePersonProps) {
   return (
-    courses || isWaiting(person) || (job && job !== 'error' && (job.title || job.skills.length > 0))
+    courses ||
+    priorLearning ||
+    evidence ||
+    isWaiting(person) ||
+    (job && job !== 'error' && (job.title || job.skills.length > 0))
   );
 }
 
@@ -124,7 +131,6 @@ function OnePerson(props: OnePersonProps): JSX.Element {
   // A role or a deactivation ends the invite, and a new email its link.
   const changes = usePersonChanges(person, invites.forget);
   const abilities = abilitiesFor(viewer, person);
-  const note = accessNote(abilities);
   const { beside, ...form } = useOwnFields(ownFields);
   useAddedMark(added);
   if (changes.outcome?.result.kind === 'gone') {
@@ -138,13 +144,14 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         canEdit={abilities.canEdit}
         {...{ changes, ...form }}
         back={BACK}
-        notes={<Notes added={added} stale={changes.stale} note={note} />}
+        notes={<Notes added={added} stale={changes.stale} note={accessNote(abilities)} />}
       />
       {person.learning ? <PersonNumbers learning={person.learning} /> : null}
       <L.Columns data-single={!hasMain({ ...props, job: skills.job }) || undefined}>
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}
           <PersonSkills {...skills} />
+          <PriorLearning personId={person.id} view={props.priorLearning} />
           {props.evidence ? <SkillEvidence view={props.evidence} /> : null}
           <InviteSection {...invite} />
         </L.Main>
@@ -171,6 +178,8 @@ export interface PersonScreenProps {
   /** The courses the person has; null or left out when the viewer may not see them. */
   courses?: PersonCoursesView | null;
   job?: JobView;
+  /** What they learned elsewhere; null or left out when there is none the viewer may see. */
+  priorLearning?: PriorLearningView | null;
   /** What they finished for a skill; null or left out when there is none the viewer may see. */
   evidence?: SkillEvidenceView | null;
   /** The company's own fields; null or left out when there is none the viewer may see. */
@@ -179,7 +188,7 @@ export interface PersonScreenProps {
 
 /** One person's page: the person, or why there is none to show. */
 export function PersonScreen(props: PersonScreenProps): JSX.Element {
-  const { view, viewer, added, teamRoles, groups, courses, job, evidence, ownFields } = props;
+  const { view, ...shared } = props;
   // A person this page has shown and now cannot find was removed while it was open.
   const [shown, setShown] = useState(view.kind === 'person');
   if (view.kind === 'person' && !shown) {
@@ -196,6 +205,5 @@ export function PersonScreen(props: PersonScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  const shared = { viewer, added, teamRoles, groups, courses, job, evidence, ownFields };
   return <OnePerson person={view.person} {...shared} />;
 }
