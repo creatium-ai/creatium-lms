@@ -1,3 +1,8 @@
+/* Room's thin words would be lost over the photo: as strong as the title beside them. */
+:global([data-learner-theme='studio']) .count {
+  font-weight: 500;
+}
+
 /* In the window, which has the colors of every window of the LMS. */
 .all,
 .form {

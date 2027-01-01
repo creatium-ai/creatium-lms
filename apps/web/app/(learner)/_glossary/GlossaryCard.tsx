@@ -5,6 +5,7 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useRef, useState, type JSX } from 'react';
 import { Head, Root } from '../_ui/under-course';
 import { countOf, GLOSSARY_COPY as C } from './copy';
+import styles from './glossary.module.css';
 import { SuggestTerm } from './SuggestTerm';
 import { TermList } from './TermList';
 
@@ -34,7 +35,7 @@ export function GlossaryCard({ courseId, glossary }: GlossaryCardProps): JSX.Ele
     <Root aria-labelledby={title} data-glossary>
       <Head>
         <h2 id={title}>{C.title}</h2>
-        <p>{countOf(now.terms.length)}</p>
+        <p className={styles.count}>{countOf(now.terms.length)}</p>
         <Button ref={button} variant="secondary" onClick={() => setView('list')}>
           {C.open}
         </Button>

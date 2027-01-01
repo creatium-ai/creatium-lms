@@ -1,5 +1,6 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import { MAX_MEANING_LENGTH, MAX_TERM_LENGTH, type MyGlossary } from '@open-lms/contracts';
 import { Button, Notice, TextArea, TextField } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
@@ -7,6 +8,11 @@ import { newId } from '../../_ui/new-id';
 import { suggestTerm } from '../_client/glossary';
 import { GLOSSARY_COPY as C, notSentText } from './copy';
 import styles from './glossary.module.css';
+
+/** Its counter stands on the window, which can be dark. */
+const Meaning = styled(TextArea)(({ theme }) => ({
+  '& [aria-live]': { color: theme.maker.text.secondary },
+}));
 
 interface Props {
   courseId: string;
@@ -55,7 +61,7 @@ export function SuggestTerm(props: Props): JSX.Element {
         disabled={sending}
         onChange={(event) => form.setTerm(event.target.value)}
       />
-      <TextArea
+      <Meaning
         label={C.meaning}
         placeholder={C.meaningHint}
         rows={4}
