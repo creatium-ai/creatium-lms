@@ -19,6 +19,61 @@ export interface OrderCase {
   prerequisite?: [number, number];
 }
 
+/** Lessons with a day to come, by the number of days from now. All of them are in order. */
+export interface DayCase {
+  name: string;
+  lessons: { state: 'new' | 'begun' | 'done'; opensIn?: number; optional?: true }[];
+  /** What each lesson that waits says: which lesson it is for, and in how many days, if in any. */
+  waits: Record<number, [after: number, opensIn?: number]>;
+}
+
+export const DAY_CASES: DayCase[] = [
+  {
+    name: 'the ones behind a closed lesson say its day',
+    lessons: [{ state: 'done' }, { state: 'new', opensIn: 5 }, { state: 'new' }],
+    waits: { 2: [1, 5] },
+  },
+  {
+    name: 'the latest day before it counts',
+    lessons: [{ state: 'new', opensIn: 9 }, { state: 'new', opensIn: 5 }, { state: 'new' }],
+    waits: { 1: [0, 9], 2: [1, 9] },
+  },
+  {
+    name: 'a lesson that is open waits to be finished, with no day',
+    lessons: [{ state: 'new' }, { state: 'new', opensIn: 5 }, { state: 'new' }],
+    waits: { 1: [0], 2: [1, 5] },
+  },
+  {
+    name: 'an optional one that is closed holds up none',
+    lessons: [{ state: 'new', opensIn: 5, optional: true }, { state: 'new' }],
+    waits: {},
+  },
+  {
+    name: 'a finished one that was closed again holds up none',
+    lessons: [{ state: 'done', opensIn: 5 }, { state: 'new' }],
+    waits: {},
+  },
+];
+
+/** The day of a case as the server writes one. */
+const dayIn = (days: number): string => `2095-01-${String(days).padStart(2, '0')}T00:00:00.000Z`;
+
+const DAY_STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;
+
+/** The lessons of a case, and what each that waits says of it. */
+export const dayCase = ({ lessons: given, waits }: DayCase) => ({
+  lessons: given.map(({ state, optional = false, opensIn }, at) => ({
+    ...{ id: String(at), title: `Lesson ${at}`, optional, state: DAY_STATE[state] },
+    opensAt: opensIn === undefined ? null : dayIn(opensIn),
+  })),
+  waits: Object.fromEntries(
+    Object.entries(waits).map(([at, [after, day]]) => [
+      at,
+      { id: String(after), title: `Lesson ${after}`, ...(day && { opensAt: dayIn(day) }) },
+    ]),
+  ),
+});
+
 export const ORDER_CASES: OrderCase[] = [
   {
     name: 'nothing done: all but the first wait',

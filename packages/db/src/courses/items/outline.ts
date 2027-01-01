@@ -24,9 +24,11 @@ import {
   type OrderedLesson,
 } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, waitingIn, stateOf } from './in-order.js';
+import { closedUntil } from './opening.js';
 import { isShown, THE_ITEM } from './shown.js';
 
-const { attempts, courseItems, courseModules, courses, scormPackages, scormAttempts } = schema;
+const { attempts, courseItems, courseModules, courses, enrolments } = schema;
+const { scormPackages, scormAttempts } = schema;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
@@ -47,6 +49,8 @@ export interface MyItem {
   state: LearnerState;
   hasPrerequisites?: boolean;
   opensAfter?: LessonBefore;
+  /** Only without an enrolment: when it would open for a learner who starts now. */
+  opensAt?: string;
   attempt: AttemptState | null;
 }
 
@@ -100,12 +104,14 @@ function rowsOf(
   { courseId, enrolmentId }: { courseId: string; enrolmentId: string | null },
 ) {
   const isTheirs = enrolmentId === null ? sql`false` : eq(attempts.enrolmentId, enrolmentId);
+  const isTheirEnrolment = enrolmentId === null ? sql`false` : eq(enrolments.id, enrolmentId);
   return db
     .select({
       ...orderColumns,
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
       isInOrder: courses.inOrder,
+      opensAt: closedUntil(THE_ITEM, sql`enrolments`),
       item: courseItems,
       attempt: attempts,
     })
@@ -119,6 +125,7 @@ function rowsOf(
         isShown(THE_ITEM),
       ),
     )
+    .leftJoin(enrolments, isTheirEnrolment)
     .leftJoin(attempts, and(isTheirs, eq(attempts.itemId, courseItems.id)))
     .leftJoin(scormPackages, currentPackage)
     .leftJoin(scormAttempts, ownRun)
@@ -137,13 +144,17 @@ export async function modulesOf(
   const rows = await rowsOf(db, of);
   const modules = new Map<string, MyModule>();
   const lessons: OrderedLesson[] = [];
-  for (const { moduleId, moduleTitle, item, attempt, order, upload, status } of rows) {
+  for (const { moduleId, moduleTitle, item, attempt, opensAt, ...rule } of rows) {
     const module = modules.get(moduleId) ?? { id: moduleId, title: moduleTitle, items: [] };
     modules.set(moduleId, module);
     if (item) {
       const lesson = toMyItem(item, attempt);
-      module.items.push(order?.rule ? { ...lesson, hasPrerequisites: true } : lesson);
-      lessons.push({ ...lesson, optional: item.optional, order, upload, status });
+      module.items.push({
+        ...lesson,
+        ...(rule.order?.rule && { hasPrerequisites: true }),
+        ...(of.enrolmentId === null && opensAt && { opensAt }),
+      });
+      lessons.push({ ...lesson, ...rule, optional: item.optional, opensAt });
     }
   }
   const waiting = of.rulesOnly

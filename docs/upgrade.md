@@ -177,6 +177,8 @@ course can stay unfinished for somebody who has done every required lesson.
 **Don't hide a lesson or a module until no older API is running.** An older API still shows it to
 learners and counts it.
 
+**Don't set when a lesson or a module opens until no older API is running.** An older API opens it at once.
+
 **Don't send or schedule a notification for chosen people or a saved group, and don't send a
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
 gets it. It also cannot show the notification list while such a notification or a reminder is in it.

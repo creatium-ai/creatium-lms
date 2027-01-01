@@ -876,6 +876,13 @@
       "when": 1798788070233,
       "tag": "0126_course_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798788117678,
+      "tag": "0127_opening_dates",
+      "breakpoints": true
     }
   ]
 }

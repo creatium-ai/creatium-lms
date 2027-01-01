@@ -3,6 +3,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { NextOpening } from '../../_learning/LockReason';
 import { lessonsText } from '../../_learning/lessons-text';
 import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { CourseAward } from '../../_certificates/CourseAward';
@@ -86,7 +87,11 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
 function Go({ course }: { course: Course }): JSX.Element | null {
   const next = nextItemOf(course);
   if (next === undefined) {
-    return null;
+    return (
+      <div className={styles.opens}>
+        <NextOpening course={course} />
+      </div>
+    );
   }
   return (
     <div className={styles.go}>

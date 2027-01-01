@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { NO_OPENING, type Opening } from '../courses/items/opening.js';
 import { settleCourse } from '../courses/items/total.js';
 import { cleanOldItems } from '../courses/modules/removed.js';
 import * as schema from '../schema.js';
@@ -47,6 +48,19 @@ export const setHidden = (db: Database, itemId: string, hidden = true) =>
 
 export const setModuleHidden = (db: Database, moduleId: string, hidden = true) =>
   db.update(courseModules).set({ hidden }).where(eq(courseModules.id, moduleId));
+
+/** When a lesson opens; without anything, from the start. A course file's words for it. */
+export const setOpening = (db: Database, itemId: string, opening: Partial<Opening> = {}) =>
+  db
+    .update(courseItems)
+    .set({ ...NO_OPENING, ...opening })
+    .where(eq(courseItems.id, itemId));
+
+export const setModuleOpening = (db: Database, moduleId: string, opening: Partial<Opening> = {}) =>
+  db
+    .update(courseModules)
+    .set({ ...NO_OPENING, ...opening })
+    .where(eq(courseModules.id, moduleId));
 
 /** Changes a course's items as a save does: the locks in its order, then everyone is settled. */
 export const saveItems = (

@@ -6,12 +6,16 @@ export const MAX_DUE_DAYS = 3650;
 const FIRST_YEAR = 2000;
 const LAST_YEAR = 2999;
 
-// The database and the pages ordered by due date take these years, whatever the offset says.
+/** The years every day that somebody chooses can have, whatever its offset says. */
+export function hasUsualYear(at: string): boolean {
+  const year = new Date(at).getUTCFullYear();
+  return year >= FIRST_YEAR && year <= LAST_YEAR;
+}
+export const USUAL_YEARS = `between the years ${FIRST_YEAR} and ${LAST_YEAR}`;
+
+// The database and the pages ordered by due date take these years.
 const instantOf = (what: string) =>
-  z.iso.datetime({ offset: true }).refine((at) => {
-    const year = new Date(at).getUTCFullYear();
-    return year >= FIRST_YEAR && year <= LAST_YEAR;
-  }, `${what} has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
+  z.iso.datetime({ offset: true }).refine(hasUsualYear, `${what} has to be ${USUAL_YEARS}`);
 
 /** The moment a day ends, as every page and email shows it: in UTC. `day` is "2027-01-14". */
 export const endOfDay = (day: string): string => `${day}T23:59:59.000Z`;
