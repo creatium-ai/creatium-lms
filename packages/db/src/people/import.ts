@@ -20,6 +20,7 @@ import {
 import { takenEmails } from './import-here.js';
 import { giveOwnValues, refusalOfValues } from './import-own-values.js';
 import { giveWork, WorkMoved, type ImportedWork, type WorkWritten } from './import-work.js';
+import { recordPendingImportCodes } from './pending-import-codes.js';
 import { type PeopleActor } from './types.js';
 import { workRefusal } from './work-write.js';
 
@@ -151,6 +152,8 @@ interface ImportBatch {
   changes?: readonly ImportedChange[];
   existing: number;
   skipRefused?: boolean;
+  /** Records pending setup only for new people whose roles pass this policy. */
+  needsCode?: (role: string) => boolean;
 }
 
 interface Written {
@@ -192,7 +195,7 @@ async function importAll(
   tx: Transaction,
   actor: PeopleActor,
   rules: ImportRules,
-  { people, changes = [], existing, skipRefused = false }: ImportBatch,
+  { people, changes = [], existing, skipRefused = false, needsCode }: ImportBatch,
 ): Promise<ImportOutcome> {
   const { organisationId } = actor;
   const refused = await mayImport(tx, actor, rules, { people, changes });
@@ -203,6 +206,10 @@ async function importAll(
   const added = fitting.length ? await addPeople(tx, organisationId, fitting) : [];
   const here = existing + people.length - added.length - (skipped.overLimit ?? 0);
   await write(tx, actor, { added, changes, existing: here });
+  if (needsCode) {
+    const pending = added.flatMap(({ id, role }) => (role && needsCode(role) ? [id] : []));
+    await recordPendingImportCodes(tx, organisationId, pending);
+  }
   return { ok: true, added, changed: changes.length, ...skipped };
 }
 

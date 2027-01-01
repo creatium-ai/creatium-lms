@@ -1,6 +1,6 @@
 {
-  "id": "c3ad80ff-a810-44f0-b1a1-1c9e4cbadcbf",
-  "prevId": "edbb1959-0d9e-4384-b7be-09f1fb5838d6",
+  "id": "f4000f07-01ae-4aea-ae23-e7e2dd90a6e1",
+  "prevId": "a6da2abf-ee04-4cba-a184-daba20b19ecb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17594,58 +17594,21 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.learner_notes": {
-      "name": "learner_notes",
+    "public.pending_import_codes": {
+      "name": "pending_import_codes",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
         "organisation_id": {
           "name": "organisation_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "user_id": {
-          "name": "user_id",
+        "person_id": {
+          "name": "person_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at_seconds": {
-          "name": "at_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         },
         "created_at": {
           "name": "created_at",
@@ -17653,18 +17616,11 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "learner_notes_mine": {
-          "name": "learner_notes_mine",
+        "pending_import_codes_overdue": {
+          "name": "pending_import_codes_overdue",
           "columns": [
             {
               "expression": "organisation_id",
@@ -17673,43 +17629,13 @@
               "nulls": "last"
             },
             {
-              "expression": "user_id",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "learner_notes_course": {
-          "name": "learner_notes_course",
-          "columns": [
-            {
-              "expression": "course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "learner_notes_item": {
-          "name": "learner_notes_item",
-          "columns": [
-            {
-              "expression": "item_id",
+              "expression": "person_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -17722,25 +17648,12 @@
         }
       },
       "foreignKeys": {
-        "learner_notes_organisation_id_organisations_id_fk": {
-          "name": "learner_notes_organisation_id_organisations_id_fk",
-          "tableFrom": "learner_notes",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "learner_notes_user_organisation_fk": {
-          "name": "learner_notes_user_organisation_fk",
-          "tableFrom": "learner_notes",
+        "pending_import_codes_person_organisation_fk": {
+          "name": "pending_import_codes_person_organisation_fk",
+          "tableFrom": "pending_import_codes",
           "tableTo": "users",
           "columnsFrom": [
-            "user_id",
+            "person_id",
             "organisation_id"
           ],
           "columnsTo": [
@@ -17749,55 +17662,20 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "learner_notes_course_organisation_fk": {
-          "name": "learner_notes_course_organisation_fk",
-          "tableFrom": "learner_notes",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "learner_notes_item_organisation_fk": {
-          "name": "learner_notes_item_organisation_fk",
-          "tableFrom": "learner_notes",
-          "tableTo": "course_items",
-          "columnsFrom": [
-            "item_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "pending_import_codes_organisation_id_person_id_pk": {
+          "name": "pending_import_codes_organisation_id_person_id_pk",
+          "columns": [
+            "organisation_id",
+            "person_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "learner_notes_text_length": {
-          "name": "learner_notes_text_length",
-          "value": "char_length(\"learner_notes\".\"text\") between 1 and 2000"
-        },
-        "learner_notes_at_seconds": {
-          "name": "learner_notes_at_seconds",
-          "value": "\"learner_notes\".\"at_seconds\" between 0 and 359999"
-        },
-        "learner_notes_version": {
-          "name": "learner_notes_version",
-          "value": "\"learner_notes\".\"version\" >= 1"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
