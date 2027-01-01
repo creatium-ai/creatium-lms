@@ -52,8 +52,8 @@ async function addModules(
   { id: courseId, organisationId }: CourseRow,
   modules: NonNullable<CourseFromFile['modules']>,
 ): Promise<void> {
-  const placed = modules.map(({ title, hidden, items }, position) => ({
-    row: { id: crypto.randomUUID(), organisationId, courseId, title, hidden, position },
+  const placed = modules.map(({ items, ...module }, position) => ({
+    row: { ...module, id: crypto.randomUUID(), organisationId, courseId, position },
     items,
   }));
   if (placed.length > 0) {

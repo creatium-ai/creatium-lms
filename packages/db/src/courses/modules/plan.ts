@@ -9,6 +9,7 @@ export interface PlacedModule {
   id: string;
   title: string;
   hidden: boolean;
+  textBelow: string | null;
   position: number;
 }
 
@@ -55,7 +56,7 @@ interface Sent<Row> {
 
 type NewId = () => string;
 
-const MODULE_FIELDS = ['title', 'hidden', 'position'] as const;
+const MODULE_FIELDS = ['title', 'hidden', 'textBelow', 'position'] as const;
 const ITEM_FIELDS = [
   'moduleId',
   'optional',
@@ -64,6 +65,7 @@ const ITEM_FIELDS = [
   'kind',
   'title',
   'description',
+  'textAbove',
   'contentUrl',
   'completionRule',
   'completionPercent',
@@ -85,8 +87,8 @@ const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: st
 function placedNow(stored: readonly StoredModule[]) {
   const modules = new Map<string, PlacedModule>();
   const items = new Map<string, PlacedItem>();
-  stored.forEach(({ id, title, hidden = false, items: held }, position) => {
-    modules.set(id, { id, title, hidden, position });
+  stored.forEach(({ id, title, hidden = false, textBelow = null, items: held }, position) => {
+    modules.set(id, { id, title, hidden, textBelow, position });
     held.forEach((item, place) => {
       // Where it is stored, not where it comes: the two differ once an API that did not know a kind
       // of lesson put another in its place, and a save then puts them right.
@@ -102,8 +104,9 @@ function placedAs(incoming: readonly IncomingModule[], newId: NewId) {
   const items: Sent<PlacedItem>[] = [];
   incoming.forEach((module, position) => {
     const moduleId = module.id ?? newId();
+    const { title, hidden = false, textBelow = null } = module;
     modules.push({
-      row: { id: moduleId, title: module.title, hidden: module.hidden ?? false, position },
+      row: { id: moduleId, title, hidden, textBelow, position },
       kept: module.id !== undefined,
     });
     module.items.forEach((item, place) => {

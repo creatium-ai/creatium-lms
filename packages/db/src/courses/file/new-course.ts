@@ -49,10 +49,18 @@ export interface NewVideoFile extends ProbedVideo {
 export interface NewCourseItem {
   optional?: boolean;
   hidden?: boolean;
+  textAbove?: string | null;
   id: string;
   title: string;
   description: string | null;
   content: ItemContentValues;
+}
+
+export interface NewCourseModule {
+  title: string;
+  hidden?: boolean;
+  textBelow?: string | null;
+  items: NewCourseItem[];
 }
 
 /** Only an uploaded video has `videoId`, and no address. */
@@ -71,7 +79,7 @@ export interface CourseFromFile {
   cover?: Later<NewCoursePicture>;
   /** What a course without modules plays. */
   content: OwnContent | null;
-  modules: { title: string; hidden?: boolean; items: NewCourseItem[] }[] | null;
+  modules: NewCourseModule[] | null;
   pictures: Later<NewCoursePicture>[];
   pages: Later<WrittenPage>[];
   packages: NewPackageRow[];

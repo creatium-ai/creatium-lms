@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronDownIcon, LockIcon, PlayIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { Fragment, useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
 import styles from './course.module.css';
@@ -67,7 +67,7 @@ interface ModuleProps {
 function Module({ module, next, closed }: ModuleProps): JSX.Element {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const { title, items, opensAfter } = module;
+  const { title, items, opensAfter, textBelow } = module;
   const required = items.filter((item) => !item.optional);
   const done = required.filter((item) => item.done).length;
   const count = required.length ? `${done} of ${required.length}` : 'Optional';
@@ -87,14 +87,12 @@ function Module({ module, next, closed }: ModuleProps): JSX.Element {
       </h3>
       <ul id={id} hidden={!open}>
         {items.map((item) => (
-          <Lesson
-            key={item.id}
-            item={item}
-            current={next === item.id}
-            closed={closed}
-            after={opensAfter}
-          />
+          <Fragment key={item.id}>
+            {item.textAbove && <li className={styles.between}>{item.textAbove}</li>}
+            <Lesson item={item} current={next === item.id} closed={closed} after={opensAfter} />
+          </Fragment>
         ))}
+        {textBelow && <li className={styles.between}>{textBelow}</li>}
       </ul>
     </section>
   );

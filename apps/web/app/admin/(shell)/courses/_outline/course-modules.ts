@@ -17,6 +17,8 @@ export interface CurriculumItem {
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
+  /** What is written before it. */
+  textAbove?: string;
   /** Its length when it has one, and when it is done. */
   about: string;
   /** Set when it can be opened from here. */
@@ -30,6 +32,8 @@ export interface CurriculumModule {
   /** Null for the one part of a course that is not divided, empty for a module without a name. */
   title: string | null;
   hidden?: boolean;
+  /** What is written after its last lesson. */
+  textBelow?: string;
   items: readonly CurriculumItem[];
 }
 
@@ -107,10 +111,12 @@ interface Module {
   key: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    textAbove?: string | null;
     optional?: boolean;
     hidden?: boolean;
     content: ShownContent;
@@ -119,16 +125,18 @@ interface Module {
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, hidden: isHidden, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, textBelow, items }) => ({
     key,
     title,
     ...(isHidden && { hidden: true }),
-    items: items.map(({ key: itemKey, title: name, description, content, optional, hidden }) => ({
-      key: itemKey,
-      ...(optional && { optional }),
-      ...(hidden && { hidden }),
-      name,
-      ...(description ? { description } : {}),
-      ...factsOf(content),
+    ...(textBelow && { textBelow }),
+    items: items.map((item) => ({
+      key: item.key,
+      ...(item.optional && { optional: true }),
+      ...(item.hidden && { hidden: true }),
+      name: item.title,
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.textAbove ? { textAbove: item.textAbove } : {}),
+      ...factsOf(item.content),
     })),
   }));

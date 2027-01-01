@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import type { Asking } from './desk';
 import type { Draft } from './draft';
-import type { Asking } from './useEditor';
 
 /** Where the page says why a save did not work. It is over the list, often out of sight. */
 export const REASON = '[role="alert"][tabindex="-1"]';

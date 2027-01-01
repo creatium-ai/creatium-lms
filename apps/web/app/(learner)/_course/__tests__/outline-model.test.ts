@@ -11,6 +11,7 @@ import {
   isSingle,
   itemsOf,
   openNext,
+  opensAs,
   opensAfterIn,
   placeOf,
   withAttemptAt,
@@ -166,4 +167,14 @@ describe('the lessons that waited for the one just finished', () => {
     const now = withAttemptAt(beganAhead(), ITEMS.pricing, attemptProgress());
     expect(waitsFor(now, ITEMS.game)).toBe(ITEMS.pricing);
   });
+});
+
+it('opens a course of one lesson as that lesson, unless there is a text around it', () => {
+  const one = only(ITEMS.welcome);
+  expect(opensAs(one)?.title).toBe('Welcome');
+  expect(opensAs(outline())).toBeUndefined();
+  const above = changed(one, (item) => ({ ...item, textAbove: 'Read on.' }));
+  expect(opensAs(above)).toBeUndefined();
+  const modules = one.modules.map((module) => ({ ...module, textBelow: 'Well done.' }));
+  expect(opensAs({ ...one, modules })).toBeUndefined();
 });

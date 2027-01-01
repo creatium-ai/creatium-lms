@@ -17,10 +17,12 @@ export interface RowData {
   opensAfter: string | null;
   /** The person's access ended: nothing opens. */
   isClosed?: boolean;
+  /** What the author wrote after it, on the last lesson of a module. */
+  below?: string;
 }
 
 /** What opens it. A lesson that waits for another one says so under its name. */
-function Way({ item, opensAfter, isClosed }: Omit<RowData, 'number' | 'module'>) {
+function Way({ item, opensAfter, isClosed }: Omit<RowData, 'number' | 'module' | 'below'>) {
   if (isClosed || (item.opensAfter && !item.done)) {
     return null;
   }
@@ -65,26 +67,41 @@ function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
   );
 }
 
+interface RowProps extends RowData {
+  /** Show what the author wrote around it too. */
+  withTexts: boolean;
+}
+
 /** One lesson: its number, its name, whether it is done, and what opens it. */
-export function CourseRow({ item, number, module, ...way }: RowData): JSX.Element {
+function Row({ item, number, ...way }: Omit<RowData, 'module' | 'below'>): JSX.Element {
+  return (
+    <div className={styles.row}>
+      <span className={styles.number}>{number}</span>
+      <span className={styles.title}>
+        {item.title}
+        {item.opensAfter && !item.done ? (
+          <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
+        ) : null}
+      </span>
+      {item.optional || item.done ? (
+        <span className={styles.note}>
+          {[item.optional && 'Optional', item.done && 'Done'].filter(Boolean).join(' · ')}
+        </span>
+      ) : null}
+      <Way item={item} {...way} />
+    </div>
+  );
+}
+
+/** A lesson, under the name of its module when it is the first one, with the texts around it. */
+export function CourseRow({ module, below, withTexts, ...row }: RowProps): JSX.Element {
+  const above = row.item.textAbove;
   return (
     <li>
       {module === null ? null : <h2>{module}</h2>}
-      <div className={styles.row}>
-        <span className={styles.number}>{number}</span>
-        <span className={styles.title}>
-          {item.title}
-          {item.opensAfter && !item.done ? (
-            <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
-          ) : null}
-        </span>
-        {item.optional || item.done ? (
-          <span className={styles.note}>
-            {[item.optional && 'Optional', item.done && 'Done'].filter(Boolean).join(' · ')}
-          </span>
-        ) : null}
-        <Way item={item} {...way} />
-      </div>
+      {withTexts && above && <p className={styles.between}>{above}</p>}
+      <Row {...row} />
+      {withTexts && below && <p className={styles.between}>{below}</p>}
     </li>
   );
 }

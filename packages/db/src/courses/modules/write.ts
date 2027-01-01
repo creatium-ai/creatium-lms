@@ -82,6 +82,7 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
       set: {
         title: sent(courseModules.title),
         hidden: sent(courseModules.hidden),
+        textBelow: sent(courseModules.textBelow),
         position: sent(courseModules.position),
         updatedAt: sql`now()`,
       },
@@ -94,6 +95,7 @@ const PLACED = {
   position: sent(courseItems.position),
   optional: sent(courseItems.optional),
   hidden: sent(courseItems.hidden),
+  textAbove: sent(courseItems.textAbove),
 };
 
 async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Promise<void> {

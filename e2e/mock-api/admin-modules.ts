@@ -217,9 +217,14 @@ function contentRefusal(
     : toolRefusal(token, sent);
 }
 
+/** Not sent is unchanged, and null is none. */
+const textOf = (sent?: string | null, known?: string): string | undefined =>
+  sent === undefined ? known : (sent ?? undefined);
+
 const markOf = (saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
   hidden: saved.hidden ?? known?.hidden,
+  textAbove: textOf(saved.textAbove, known?.textAbove),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -253,8 +258,10 @@ function storedModules(
     id === undefined || now.modules.some((known) => known.id === id);
   const modules = sent.map((module) => {
     const items = module.items.map((item) => storedItem(token, before, item));
-    const { hidden } = { ...now.modules.find(({ id }) => id === module.id), ...module };
-    return { id: module.id ?? randomUUID(), title: module.title, hidden, items };
+    const known = now.modules.find(({ id }) => id === module.id);
+    const { hidden } = { ...known, ...module };
+    const textBelow = textOf(module.textBelow, known?.textBelow);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, textBelow, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)

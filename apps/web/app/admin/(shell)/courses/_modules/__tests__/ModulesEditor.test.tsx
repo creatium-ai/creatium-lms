@@ -469,3 +469,46 @@ describe('a course that is full, or being saved', () => {
     expect(button(C.itemActions('Data safety'))).toHaveProperty('disabled', true);
   });
 });
+
+describe('a text between lessons', () => {
+  const [guide, review] = [anItem(1, 'Guide'), anItem(2, 'Review')];
+  const written = async (menu: string, entry: string, text: string) => {
+    await fromMenu(menu, entry);
+    type(/^Text/, text);
+    await press(C.save);
+  };
+  const lines = () => screen.getAllByRole('listitem').map((row) => row.textContent);
+
+  it('is written above a lesson and at the end of a module, and does not become a lesson', async () => {
+    show(opened(guide, review));
+    await written(C.itemActions('Review'), 'Add text above', ' Read on.\r\nThen talk. ');
+    await written(C.moduleActions(1, 'One'), 'Add text at the end', 'Well done.');
+    const [module] = latest;
+    expect(module).toMatchObject({
+      textBelow: 'Well done.',
+      items: [{}, { textAbove: 'Read on.\nThen talk.' }],
+    });
+    expect(module?.items).toHaveLength(2);
+    expect(lines().join('|')).toMatch(/Guide.*Read on\.\nThen talk\..*Review.*Well done\./s);
+  });
+
+  it('goes away when it is left empty', async () => {
+    show(opened(guide, { ...review, textAbove: 'Read on.' }));
+    await written(C.itemActions('Review'), 'Change the text above', '  ');
+    expect(latest[0]?.items[1]?.textAbove).toBeNull();
+    expect(screen.queryByText('Read on.')).toBeNull();
+  });
+
+  it('cannot be at the end of a module without lessons', async () => {
+    show(opened());
+    await press(C.moduleActions(1, 'One'));
+    const entry = screen.getByRole('menuitem', { name: 'Add text at the end' });
+    expect(entry.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('can still be changed there once the lessons are gone', async () => {
+    show(draftOf({ modules: [{ id: moduleId(1), title: 'One', textBelow: 'Bye.', items: [] }] }));
+    await written(C.moduleActions(1, 'One'), 'Change the text at the end', '');
+    expect(latest[0]?.textBelow).toBeNull();
+  });
+});

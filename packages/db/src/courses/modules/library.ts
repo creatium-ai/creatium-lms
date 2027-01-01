@@ -16,6 +16,8 @@ const MAX_DESCRIPTION = 500;
 export interface SentItem {
   optional?: boolean;
   hidden?: boolean;
+  /** What is left out stays, and null takes it away. */
+  textAbove?: string | null;
   id?: string;
   title: string;
   description: string | null;
@@ -26,6 +28,7 @@ export interface SentItem {
 export interface SentCopy {
   optional?: boolean;
   hidden?: boolean;
+  textAbove?: string | null;
   libraryItemId: string;
   title?: string;
   description?: string | null;
@@ -35,6 +38,7 @@ export interface SentModule {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: (SentItem | SentCopy)[];
 }
 
@@ -179,7 +183,8 @@ export async function copiedIn(
         return { module, item };
       }
       const copy = 'item' in found ? copyOf(found.item, each) : copyOfUpload(found.course, each);
-      items.push({ ...copy, optional: each.optional, hidden: each.hidden });
+      const { optional, hidden, textAbove } = each;
+      items.push({ ...copy, optional, hidden, textAbove });
     }
     modules.push({ ...rest, items });
   }

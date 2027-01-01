@@ -38,6 +38,9 @@ export const MAX_COURSE_ITEMS = 200;
 
 const lastPlace = (count: number) => sql.raw(String(count - 1));
 
+/** As long as the API lets a text in the outline be. An empty one is none. */
+const outlineText = (column: AnyPgColumn) => sql`char_length(${column}) between 1 and 1000`;
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -60,6 +63,8 @@ export const courseModules = pgTable(
     position: integer('position').notNull(),
     /** Learners see neither it nor what is in it. */
     hidden: boolean('hidden').notNull().default(false),
+    /** Shown after its last lesson. It is no lesson: nothing counts it. */
+    textBelow: text('text_below'),
     ...timestamps,
   },
   (t) => [
@@ -72,6 +77,7 @@ export const courseModules = pgTable(
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete('cascade'),
     check('course_modules_title_length', sql`char_length(${t.title}) between 1 and 200`),
+    check('course_modules_text_length', outlineText(t.textBelow)),
     check(
       'course_modules_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_COURSE_MODULES)}`,
@@ -127,6 +133,8 @@ export const courseItems = pgTable(
     kind: text('kind', { enum: ITEM_KINDS }).notNull(),
     title: text('title').notNull(),
     description: text('description'),
+    /** Shown before it in the outline, and moves with it. It is no lesson: nothing counts it. */
+    textAbove: text('text_above'),
     /** Its place in the module, from 0. */
     position: integer('position').notNull(),
     contentUrl: text('content_url'),
@@ -171,6 +179,7 @@ export const courseItems = pgTable(
     ...playedFile(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
+    check('course_items_text_length', outlineText(t.textAbove)),
     check(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,

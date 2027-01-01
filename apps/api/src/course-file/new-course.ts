@@ -125,9 +125,8 @@ function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['c
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
-  modules?.map(({ title, hidden, lessons: all }) => ({
-    title,
-    ...(hidden && { hidden }),
+  modules?.map(({ lessons: all, ...module }) => ({
+    ...module,
     items: all.flatMap(({ content, title, description, ...marks }): NewCourseItem[] => {
       const id = randomUUID();
       const about = { id, title, ...marks, description: description || null };

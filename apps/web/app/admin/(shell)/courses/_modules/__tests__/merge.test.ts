@@ -2,7 +2,8 @@ import { MAX_MODULE_ITEMS } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyChange, type Change } from '../changes';
 import { FIRST_DRAFT, type Draft, type DraftItem } from '../draft';
-import { clashesOf, idsOfArrived, NO_CLASHES, redo } from '../merge';
+import { idsOfArrived } from '../arrived';
+import { clashesOf, NO_CLASHES, redo } from '../merge';
 
 const item = (key: string, more: Partial<DraftItem> = {}): DraftItem => ({
   key,

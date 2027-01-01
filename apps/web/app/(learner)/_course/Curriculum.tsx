@@ -1,12 +1,12 @@
 'use client';
 
 import { CheckIcon, ChevronDownIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { Fragment, useId, useState, type JSX } from 'react';
 import type { MyModule, MyOutline } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { percentOf } from '../_courses/course-row';
 import { useCalls } from './calls';
-import { Aside, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
+import { Aside, BetweenLessons, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
 import { CurriculumRow, type Lesson } from './CurriculumRow';
 import { CurriculumSheet } from './CurriculumSheet';
 import { doneIn, requiredItems, visibleModules } from './outline-model';
@@ -73,13 +73,16 @@ function Module({ module, number, courseId, currentId, alone }: ModuleProps): JS
       </ModuleTitle>
       <Rows id={list} hidden={!open && !alone}>
         {module.items.map((item) => (
-          <CurriculumRow
-            key={item.id}
-            lesson={item}
-            href={itemPath(courseId, item.id)}
-            isCurrent={item.id === currentId}
-          />
+          <Fragment key={item.id}>
+            {item.textAbove && <BetweenLessons>{item.textAbove}</BetweenLessons>}
+            <CurriculumRow
+              lesson={item}
+              href={itemPath(courseId, item.id)}
+              isCurrent={item.id === currentId}
+            />
+          </Fragment>
         ))}
+        {module.textBelow && <BetweenLessons>{module.textBelow}</BetweenLessons>}
       </Rows>
     </section>
   );

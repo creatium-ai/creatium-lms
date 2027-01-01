@@ -14,6 +14,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
   NewTitle,
+  OutlineText,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -32,8 +33,9 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-/** The newest that is read here. It knows what is hidden. */
-export const NEWEST_VERSION = 7;
+const HIDDEN_VERSION = 7;
+/** The newest that is read here. It knows the texts between lessons. */
+export const NEWEST_VERSION = 8;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -123,11 +125,13 @@ const Lesson = z.strictObject({
   hidden: z.boolean().optional(),
   title: NewTitle,
   description: ItemDescription,
+  textAbove: OutlineText.unwrap().optional(),
   content: ItemContent,
 });
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
+  textBelow: OutlineText.unwrap().optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z
@@ -189,9 +193,13 @@ function versionOf(content: ItemContentInFile): number {
 
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
-  const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
+  const all = modules ?? [];
+  const lessons = all.flatMap((module) => module.lessons);
+  if (all.some((module) => module.textBelow) || lessons.some((lesson) => lesson.textAbove)) {
     return { ...HEADER, version: NEWEST_VERSION };
+  }
+  if ([...all, ...lessons].some(({ hidden }) => hidden)) {
+    return { ...HEADER, version: HIDDEN_VERSION };
   }
   if (lessons.some((lesson) => lesson.optional)) {
     return { ...HEADER, version: OPTIONAL_VERSION };

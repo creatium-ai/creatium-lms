@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { Cmi5Package } from './cmi5.js';
+import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { Course, CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, manyLines, NO_CONTROL, oneLine, Title } from './course.js';
 import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
@@ -10,6 +11,7 @@ export const MAX_MODULE_ITEMS = 100;
 /** Over all modules together. */
 export const MAX_COURSE_ITEMS = 200;
 export const MAX_ITEM_DESCRIPTION_LENGTH = 500;
+export const MAX_OUTLINE_TEXT_LENGTH = 1000;
 
 /** One or two plain lines, for an item of a course and of the library. */
 export const ItemDescription = z
@@ -17,6 +19,19 @@ export const ItemDescription = z
   .trim()
   .max(MAX_ITEM_DESCRIPTION_LENGTH)
   .refine(oneLine, NO_CONTROL)
+  .nullable();
+
+/**
+ * A plain text between two lessons of the outline, with its line breaks. It is no lesson: nobody
+ * finishes it and nothing counts it.
+ */
+export const OutlineText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_OUTLINE_TEXT_LENGTH)
+  .refine(manyLines, NO_CONTROL)
+  .refine(canBeSeen, NOT_SEEN)
   .nullable();
 
 const Revision = z.int().min(0);
@@ -49,6 +64,8 @@ export const CourseItem = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
+  /** A text that is shown before it. Left out when there is none. */
+  textAbove: z.string().optional(),
   content: CourseContent,
   /** Someone has opened it: its kind is then fixed. */
   started: z.boolean(),
@@ -63,6 +80,8 @@ export const CourseModule = z.object({
   title: z.string().nullable(),
   /** Learners see neither it nor the items in it. Left out when they do. */
   hidden: z.boolean().optional(),
+  /** A text that is shown after its last item. Left out when there is none. */
+  textBelow: z.string().optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
@@ -112,6 +131,8 @@ export const SavedItem = z
     title: Title.optional(),
     /** Left out, an item has none, and a copy from the library has the one from there. */
     description: ItemDescription.optional(),
+    /** Left out, it stays as it is. Null takes it away. The same for `textBelow` of a module. */
+    textAbove: OutlineText.optional(),
     content: ItemContentInput.optional(),
     /**
      * For a new item, in place of `content`: this item of the library is copied into the course.
@@ -143,6 +164,7 @@ export const SavedModule = z.strictObject({
   id: z.guid().optional(),
   title: Title,
   hidden: z.boolean().optional(),
+  textBelow: OutlineText.optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;

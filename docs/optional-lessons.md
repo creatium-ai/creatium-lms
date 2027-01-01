@@ -4,6 +4,8 @@ Only required lessons count toward progress. Optional attempts still record comp
 
 A hidden lesson, or any lesson in a hidden module, does not count and does not exist for learners. `items/shown` is the one rule for both; every learner query uses it. Hiding goes through the same save as `optional`, so it can finish a course in the same way. Nothing a learner did is deleted.
 
+A text between lessons is no lesson. It is stored as `text_above` of the lesson after it, or as `text_below` of the module when it comes last, so no count, order or report can see it. It is plain text of up to 1,000 characters. It moves, hides and comes back with its lesson.
+
 ## Database
 
 Under `packages/db/src/courses`

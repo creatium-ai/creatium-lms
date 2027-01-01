@@ -11,12 +11,15 @@ const Id = Text.nullable();
 const Name = Text.transform(ownName);
 
 const Hidden = z.boolean().optional();
+const Written = Text.nullable().optional();
+const Of = z.enum(['module', 'item']);
 
 const Item = z.object({
   key: Text,
   id: Id,
   title: Text,
   description: Text.nullable(),
+  textAbove: Written,
   content: Content,
   started: z.boolean(),
   optional: z.boolean().optional(),
@@ -24,8 +27,15 @@ const Item = z.object({
   libraryItemId: Text.optional(),
   package: ItemPackage.nullable().optional(),
 });
-const Module = z.object({ key: Text, id: Id, title: Name, hidden: Hidden, items: z.array(Item) });
-const Home = z.object({ key: Text, title: Name, hidden: Hidden });
+const Module = z.object({
+  key: Text,
+  id: Id,
+  title: Name,
+  hidden: Hidden,
+  textBelow: Written,
+  items: z.array(Item),
+});
+const Home = z.object({ key: Text, title: Name, hidden: Hidden, textBelow: Written });
 const Index = z.int().min(0);
 
 const Change = z.discriminatedUnion('do', [
@@ -34,10 +44,11 @@ const Change = z.discriminatedUnion('do', [
   z.object({ do: z.literal('move_module'), key: Text, index: Index }),
   z.object({
     do: z.literal('hide'),
-    of: z.enum(['module', 'item']),
+    of: Of,
     key: Text,
     hidden: z.boolean(),
   }),
+  z.object({ do: z.literal('write_text'), of: Of, key: Text, text: Text.nullable() }),
   z.object({ do: z.literal('remove_module'), key: Text, holding: z.array(Item) }),
   z.object({ do: z.literal('add_item'), home: Home, item: Item }),
   z.object({ do: z.literal('change_item'), home: Home, item: Item }),

@@ -2,23 +2,28 @@ import type { CopiedItem, CopiedModule } from './library.js';
 import type { ReadItem, ReadModule } from './read.js';
 import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from './values.js';
 
+/** Nothing sent keeps the text there is, and null takes it away. */
+const textOf = (sent?: string | null, before?: string | null): string | null =>
+  (sent === undefined ? before : sent) ?? null;
+
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
-type Marked = Pick<CopiedItem, 'optional' | 'hidden'>;
+type Marked = Pick<CopiedItem, 'optional' | 'hidden' | 'textAbove'>;
 
 const marksOf = (sent: Marked, before: Marked = {}) => ({
   optional: sent.optional ?? before.optional ?? false,
   hidden: sent.hidden ?? before.hidden ?? false,
+  textAbove: textOf(sent.textAbove, before.textAbove),
 });
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn(
-  { content, optional, hidden, ...item }: CopiedItem,
+  { content, optional, hidden, textAbove, ...item }: CopiedItem,
   held: HeldItems,
 ): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
-  const marks = marksOf({ optional, hidden }, before);
+  const marks = marksOf({ optional, hidden, textAbove }, before);
   if (content && !keepsFile(content)) {
     return { ...item, ...marks, ...itemColumns(content) };
   }
@@ -38,17 +43,19 @@ function filledIn(
 export function allFilledIn(
   sent: readonly CopiedModule[],
   held: HeldItems,
-  current: readonly Pick<ReadModule, 'id' | 'hidden'>[],
+  current: readonly Pick<ReadModule, 'id' | 'hidden' | 'textBelow'>[],
 ): IncomingModule[] | undefined {
-  const hiddenNow = new Set(current.filter((module) => module.hidden).map(({ id }) => id));
+  const now = new Map(current.map((module) => [module.id, module]));
   const modules: IncomingModule[] = [];
   for (const module of sent) {
     const items = module.items.map((item) => filledIn(item, held));
     if (items.includes(undefined)) {
       return undefined;
     }
-    const hidden = module.hidden ?? hiddenNow.has(module.id ?? '');
-    modules.push({ ...module, hidden, items: items as IncomingItem[] });
+    const before = now.get(module.id ?? '');
+    const hidden = module.hidden ?? before?.hidden ?? false;
+    const textBelow = textOf(module.textBelow, before?.textBelow);
+    modules.push({ ...module, hidden, textBelow, items: items as IncomingItem[] });
   }
   return modules;
 }

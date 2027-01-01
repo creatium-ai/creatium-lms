@@ -39,6 +39,7 @@ function toItem(item: CourseItem): MyItem {
     title,
     description,
     optional: item.optional,
+    textAbove: item.textAbove,
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -66,9 +67,10 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     ...(course.inOrder && { inOrder: true }),
-    modules: shownModules(held.modules).map(({ id, title, items }) => ({
+    modules: shownModules(held.modules).map(({ id, title, textBelow, items }) => ({
       id,
       title,
+      textBelow,
       items: items.map((item) => toItem(item)),
     })),
   };

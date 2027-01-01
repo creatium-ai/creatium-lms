@@ -1,17 +1,14 @@
 'use client';
 
-import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
+import { AskRemoveItem, AskRemoveModule } from './AskRemove';
 import { itemAt, placeOf } from './changes';
 import {
-  calledIn,
   changedTo,
   hasPage,
-  isPackage,
   isUploadedVideo,
-  needsUpload,
   pageOf,
   type Draft,
   type DraftItem,
@@ -24,6 +21,7 @@ import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
+import { TextDialog } from './TextDialog';
 import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
@@ -81,54 +79,7 @@ function WritePage(props: WriteProps): JSX.Element {
 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 
-const inOneLine = (sentences: readonly (string | false)[]): string =>
-  sentences.filter(Boolean).join(' ');
-
-function removeWarning(item: DraftItem, takesPackages: boolean): string | false {
-  if (item.id !== null) {
-    return C.comesBack;
-  }
-  if (!needsUpload(item)) {
-    return false;
-  }
-  return isPackage(item.content) ? C.removePackage(takesPackages) : C.removeVideo;
-}
-
-function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
-  const takesPackages = useTakesPackages();
-  return (
-    <ConfirmDialog
-      open
-      tone="danger"
-      title={C.removeItemTitle(item.title)}
-      message={inOneLine([item.started && C.openedItem, removeWarning(item, takesPackages)])}
-      confirmLabel={C.remove}
-      onClose={editor.close}
-      onConfirm={() => editor.removeItem(item)}
-    />
-  );
-}
-
 type ModuleProps = AskedProps & { module: DraftModule };
-
-function AskRemoveModule({ draft, editor, module }: ModuleProps): JSX.Element {
-  const { items } = module;
-  return (
-    <ConfirmDialog
-      open
-      tone="danger"
-      title={C.removeModuleTitle(calledIn(draft, module))}
-      message={inOneLine([
-        C.removeModule(items.length),
-        items.some(({ started }) => started) && C.openedModule,
-        items.some(({ id }) => id !== null) && C.comeBack,
-      ])}
-      confirmLabel={C.remove}
-      onClose={editor.close}
-      onConfirm={() => editor.removeModule(module)}
-    />
-  );
-}
 
 /** Puts another package, video or file in the place of the one the lesson has. */
 function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
@@ -206,6 +157,9 @@ export function dialogFor(props: AskedProps): JSX.Element | null {
   const { asking } = editor;
   if (asking === null) {
     return null;
+  }
+  if (asking.kind === 'text') {
+    return <TextDialog {...{ draft, editor, asking }} />;
   }
   if (asking.kind === 'write' || asking.kind === 'add' || asking.kind === 'remove_module') {
     const key = asking.kind === 'remove_module' ? asking.key : asking.moduleKey;

@@ -1,6 +1,7 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
+import { marksOf, sameMarks, textsOf } from './marks';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
@@ -12,6 +13,8 @@ export interface DraftItem {
   id: string | null;
   title: string;
   description: string | null;
+  /** What is written before it in the outline. */
+  textAbove?: string | null;
   content: ShownContent;
   /** Someone has opened it, so its type stays as it is. */
   started: boolean;
@@ -27,6 +30,8 @@ export interface DraftModule {
   /** Empty while it has no name. */
   title: string;
   hidden?: boolean;
+  /** What is written after its last lesson. */
+  textBelow?: string | null;
   items: readonly DraftItem[];
 }
 
@@ -86,11 +91,12 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, hidden, items }) => ({
+  return modules.map(({ id, title, hidden, textBelow, items }) => ({
     key: id,
     id,
     title: ownName(title),
     ...(hidden && { hidden }),
+    ...(textBelow && { textBelow }),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
@@ -132,12 +138,6 @@ export const placeOf = (draft: Draft, { key }: Pick<DraftModule, 'key'>): number
 /** What a module of the draft is called where it is spoken of. */
 export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'>): string =>
   moduleName(module.title, placeOf(draft, module));
-
-type Marked = Pick<DraftItem, 'optional' | 'hidden'>;
-
-const sameMarks = (one: Marked, other: Marked): boolean =>
-  Boolean(one.optional) === Boolean(other.optional) &&
-  Boolean(one.hidden) === Boolean(other.hidden);
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
@@ -231,12 +231,6 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     : { ...video, url };
 }
 
-/** Left out while they never were set, as the API keeps what it is not told. */
-const marksOf = (now: Marked, was: Marked | undefined): Marked => ({
-  ...((now.optional || was?.optional) && { optional: Boolean(now.optional) }),
-  ...((now.hidden || was?.hidden) && { hidden: Boolean(now.hidden) }),
-});
-
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
   const isNewFile = item.id === null && isUploadedVideo(item.content);
@@ -246,6 +240,7 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
     title: item.title,
     description: item.description,
     ...marksOf(item, was),
+    ...textsOf(item, was),
   };
   if (item.id === null && item.libraryItemId) {
     return { ...saved, libraryItemId: item.libraryItemId };
@@ -257,13 +252,14 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
 /** The draft as the API takes it. `was` is what the course had when the draft was started. */
 export function savedOf(draft: Draft, was: Draft): SavedModule[] {
   const before = itemsById(was);
-  return draft.map((module) => ({
-    ...(module.id === null ? {} : { id: module.id }),
-    title: nameOf(module),
-    ...marksOf(
-      module,
-      was.find(({ id }) => id !== null && id === module.id),
-    ),
-    items: module.items.map((item) => savedItem(item, before.get(item.id ?? ''))),
-  }));
+  return draft.map((module) => {
+    const stored = was.find(({ id }) => id !== null && id === module.id);
+    return {
+      ...(module.id === null ? {} : { id: module.id }),
+      title: nameOf(module),
+      ...marksOf(module, stored),
+      ...textsOf(module, stored),
+      items: module.items.map((item) => savedItem(item, before.get(item.id ?? ''))),
+    };
+  });
 }

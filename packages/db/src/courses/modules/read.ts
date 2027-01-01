@@ -31,6 +31,7 @@ export interface ReadModule {
   /** Null for the one part of a course that was never divided. */
   title: string | null;
   hidden?: boolean;
+  textBelow?: string | null;
   items: ShownItem[];
 }
 
@@ -62,6 +63,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,
+        textAbove: courseItems.textAbove,
         contentUrl: courseItems.contentUrl,
         completionRule: courseItems.completionRule,
         completionPercent: courseItems.completionPercent,
@@ -87,7 +89,12 @@ const itemsOf = (tx: Transaction, courseId: string) =>
 
 async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModule[]> {
   const modules = await tx
-    .select({ id: courseModules.id, title: courseModules.title, hidden: courseModules.hidden })
+    .select({
+      id: courseModules.id,
+      title: courseModules.title,
+      hidden: courseModules.hidden,
+      textBelow: courseModules.textBelow,
+    })
     .from(courseModules)
     .where(eq(courseModules.courseId, courseId))
     .orderBy(asc(courseModules.position));
@@ -110,7 +117,8 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
-  const item = { id, title, description: null, optional: false, hidden: false, ...shown, started };
+  const plain = { description: null, textAbove: null, optional: false, hidden: false };
+  const item = { id, title, ...plain, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 

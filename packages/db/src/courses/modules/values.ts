@@ -113,6 +113,8 @@ export interface ItemValues extends Selection {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
+  /** Shown before it in the outline. Null when there is none. */
+  textAbove?: string | null;
   /** Null for an uploaded package, video or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
@@ -149,6 +151,8 @@ export interface StoredModule {
   id: string;
   title: string;
   hidden?: boolean;
+  /** Shown after its last lesson. Null when there is none. */
+  textBelow?: string | null;
   items: StoredItem[];
 }
 
@@ -163,6 +167,7 @@ export interface IncomingModule {
   id?: string;
   title: string;
   hidden?: boolean;
+  textBelow?: string | null;
   items: IncomingItem[];
 }
 

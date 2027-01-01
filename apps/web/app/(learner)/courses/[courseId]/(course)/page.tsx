@@ -3,7 +3,7 @@ import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
-import { isSingle, itemsOf } from '../../../_course/outline-model';
+import { opensAs } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
@@ -49,7 +49,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   }
   const outline = result.data;
   const { Course, Panel } = await currentTheme();
-  const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
+  const only = opensAs(outline);
   if (only === undefined) {
     return <Course course={toCourse(outline, course.description)} />;
   }

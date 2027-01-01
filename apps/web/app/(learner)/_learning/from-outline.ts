@@ -27,6 +27,12 @@ interface Places {
   coverOf: typeof coverOf;
 }
 
+/** What its author set: that nobody has to take it, and what is written before it. */
+const marksOf = ({ optional, textAbove }: MyItem) => ({
+  ...(optional && { optional: true }),
+  ...(textAbove && { textAbove }),
+});
+
 const toItem = (
   { courseId, ended }: MyOutline,
   item: MyItem,
@@ -34,7 +40,7 @@ const toItem = (
 ): CourseItem => ({
   id: item.id,
   title: item.title,
-  ...(item.optional && { optional: true }),
+  ...marksOf(item),
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
@@ -99,11 +105,12 @@ export function toCourse(
     marked: outline.completedByHand,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.
-    modules: visibleModules(modules).map(({ id, title: name, items }) => ({
+    modules: visibleModules(modules).map(({ id, title: name, items, textBelow }) => ({
       id,
       title: name ?? title,
       opensAfter: null,
       items: items.map((item) => toItem(outline, item, places)),
+      ...(textBelow && { textBelow }),
     })),
   };
 }

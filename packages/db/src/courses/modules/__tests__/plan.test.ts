@@ -62,7 +62,7 @@ describe('planning a change of modules', () => {
   it('gives a module without an id a new one, at its place in the list', () => {
     const plan = planned([...asSent(stored), { title: 'More', items: [] }]);
     expect(plan.modules.added).toEqual([
-      { id: 'new-1', title: 'More', hidden: false, position: 2 },
+      { id: 'new-1', title: 'More', hidden: false, textBelow: null, position: 2 },
     ]);
     expect(isUnchanged(plan)).toBe(false);
   });
@@ -70,7 +70,7 @@ describe('planning a change of modules', () => {
   it('puts a new item under its new module', () => {
     const plan = planned([{ title: 'Only', items: [page(undefined)] }], []);
     expect(plan.modules.added).toEqual([
-      { id: 'new-1', title: 'Only', hidden: false, position: 0 },
+      { id: 'new-1', title: 'Only', hidden: false, textBelow: null, position: 0 },
     ]);
     expect(plan.items.added).toMatchObject([{ id: 'new-2', moduleId: 'new-1', position: 0 }]);
   });
@@ -79,7 +79,7 @@ describe('planning a change of modules', () => {
     const [first, second] = asSent(stored);
     const plan = planned([{ ...first, title: 'Foundations' }, second]);
     expect(plan.modules.changed).toEqual([
-      { id: 'm1', title: 'Foundations', hidden: false, position: 0 },
+      { id: 'm1', title: 'Foundations', hidden: false, textBelow: null, position: 0 },
     ]);
     expect(plan.modules.added).toEqual([]);
   });
@@ -113,6 +113,7 @@ describe('planning a change of modules', () => {
     ['kind', 'assessment'],
     ['durationSeconds', 60],
     ['completionPercent', 80],
+    ['textAbove', 'Read this first'],
   ])('sees a change of %s', (field, value) => {
     const [first, second] = asSent(stored);
     const items = [{ ...first.items[0], [field]: value }, first.items[1]];
