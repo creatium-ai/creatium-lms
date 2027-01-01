@@ -165,7 +165,8 @@ function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Eleme
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const { course, view, base, abilities, enrolNow = false, everyone } = props;
   const list = useLearnerList(course, view, base);
-  const actions = useLearnerActions(course.id, { view, list: list.pages.list });
+  const rows = view.kind === 'learners' ? view.rows : [];
+  const actions = useLearnerActions(course.id, { view, rows, list: list.pages.list });
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
@@ -186,7 +187,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
-      <MarkDialogs marks={actions.marks} rows={view.kind === 'learners' ? view.rows : []} />
+      <MarkDialogs marks={actions.marks} rows={rows} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

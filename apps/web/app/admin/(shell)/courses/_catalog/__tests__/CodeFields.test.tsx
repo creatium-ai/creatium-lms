@@ -25,7 +25,7 @@ const sent = () => api.mock.lastCall?.[0];
 
 async function show(settings: object) {
   answer(settings);
-  renderInTheme(await loadCatalogCard(COURSE_ID));
+  renderInTheme(await loadCatalogCard(COURSE_ID, false));
 }
 
 beforeEach(() => {
