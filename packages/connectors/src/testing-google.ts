@@ -18,13 +18,19 @@ export interface FakePick {
   bytes: Buffer;
   /** What Google says of its size, when that is not what it is. Null for a document of its own. */
   size?: number | null;
+  /** Left out, it is a file with bytes. One of Google's own gives its bytes only as a PDF. */
+  mimeType?: string;
   trashed?: boolean;
 }
 
-const ONE = /^\/drive\/v3\/files\/([\w-]+)$/;
+const ONE = /^\/drive\/v3\/files\/([\w-]+)(\/export)?$/;
+const OWN = 'application/vnd.google-apps.';
 
-function described(id: string, { name, bytes, size = bytes.length, trashed = false }: FakePick) {
-  return { id, name, trashed, ...(size === null ? {} : { size: String(size) }) };
+function described(
+  id: string,
+  { name, bytes, size = bytes.length, mimeType = 'application/pdf', trashed = false }: FakePick,
+) {
+  return { id, name, mimeType, trashed, ...(size === null ? {} : { size: String(size) }) };
 }
 
 // Pages are kept small whatever is asked, so that every test goes through paging.
@@ -40,8 +46,11 @@ export async function startFakeGoogle(): Promise<FakeGoogle> {
     return pick && { id, pick };
   };
   const content: FakeAccounts['content'] = (_account, url) => {
-    const found = url.searchParams.get('alt') === 'media' ? pickAt(url) : undefined;
-    return found && { bytes: found.pick.bytes };
+    const isExport = url.pathname.endsWith('/export');
+    const wants = url.searchParams.get(isExport ? 'mimeType' : 'alt');
+    const found = wants === (isExport ? 'application/pdf' : 'media') ? pickAt(url) : undefined;
+    const isOwn = found?.pick.mimeType?.startsWith(OWN) ?? false;
+    return found && isOwn === isExport ? { bytes: found.pick.bytes } : undefined;
   };
   const data: FakeAccounts['data'] = (account, url) => {
     const found = pickAt(url);

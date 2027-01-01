@@ -140,6 +140,18 @@ describe('a file from Google Drive', () => {
     expect([await kept(), store.keys().length]).toEqual(before);
   });
 
+  it('is a PDF when it was written in Google’s own editor', async () => {
+    const mimeType = 'application/vnd.google-apps.presentation';
+    google.picks.set('slides', { name: 'Welcome', bytes: pdf(), mimeType });
+    const ticket = await ticketFor(google, 'google_drive');
+    const res = await post('copy', { ticket, fileId: 'slides' });
+    expect(res.body).toMatchObject({
+      fileName: 'Welcome.pdf',
+      byteSize: pdf().length,
+      contentType: PDF_TYPE,
+    });
+  });
+
   it('belongs to the person who signed in, with the app it began with', async () => {
     const other = await w.actor(['author']);
     const back = google.approve(await urlFor('google_drive'), 'ada');

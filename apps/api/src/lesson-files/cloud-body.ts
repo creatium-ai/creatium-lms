@@ -19,14 +19,13 @@ function exactly(length: number): Transform {
 }
 
 /** A file that arrives from somewhere else, in the shape of one that was sent here. */
-export const cloudBody = (stream: ReadableStream<Uint8Array>, length: number): RawBody => ({
-  length,
+export const cloudBody = (stream: ReadableStream<Uint8Array>, length: number | null): RawBody => ({
+  length: length ?? undefined,
   open: (via = new PassThrough()) => {
     const source = Readable.fromWeb(stream as WebStream);
     // What breaks off on the way is said in one way, whatever the provider's own error holds.
-    pipeline(source, exactly(length), (err) => (err ? via.destroy(stopped()) : undefined)).pipe(
-      via,
-    );
+    const checked = length === null ? new PassThrough() : exactly(length);
+    pipeline(source, checked, (err) => (err ? via.destroy(stopped()) : undefined)).pipe(via);
     via.once('close', () => source.destroy());
     return via;
   },

@@ -37,7 +37,7 @@ export const unsupportedFile = (): ApiError =>
     'This file cannot be a lesson. Upload a PDF, a Word file (.docx) or a PowerPoint file (.pptx), without macros or a password.',
   );
 
-const tooLarge = (maxBytes: number): ApiError =>
+export const tooLarge = (maxBytes: number): ApiError =>
   new ApiError(
     'payload_too_large',
     `The file is larger than the ${Math.floor(maxBytes / 1024 ** 2)} MB allowed`,
