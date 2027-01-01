@@ -71,6 +71,8 @@ describe('a course from before modules', () => {
               pageId: null,
               fileId: null,
               videoId: null,
+              handInWays: null,
+              instructions: null,
               started: false,
             },
           ],
@@ -196,8 +198,8 @@ describe('dividing a course of each kind', () => {
     return { kind: 'lti', contentUrl, completionRule: 'tool_reports', ltiToolId } as const;
   };
   const PACKAGE = { contentUrl: null, completionRule: 'content_reports' } as const;
-  // A page and an uploaded file are only ever a lesson of a course, never all of one.
-  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page' | 'file'>;
+  // These are only ever a lesson of a course, never all of one.
+  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page' | 'file' | 'assignment'>;
   // Every other kind there is: one added later fails here until someone says what dividing it does.
   const CONTENT = {
     link: () => LINK_CONTENT,
@@ -215,8 +217,10 @@ describe('dividing a course of each kind', () => {
     return { id, canChange, result };
   };
 
-  // A page or a document is never a whole course, and one that is a tool stays that.
-  const whole = OPENED_ITEM_KINDS.filter((kind) => !['page', 'file', 'lti'].includes(kind));
+  // The others are never a whole course, and one that is a tool stays that.
+  const whole = (Object.keys(CONTENT) as WholeKind[]).filter(
+    (kind) => kind !== 'lti' && (OPENED_ITEM_KINDS as readonly string[]).includes(kind),
+  );
   it.each(whole)('makes %s its first item', async (kind) => {
     const { id, canChange, result } = await divided(kind);
     expect(canChange).toBe(true);
