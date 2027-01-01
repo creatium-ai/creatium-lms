@@ -3,13 +3,14 @@ import { addonStop } from '../addons/stopped.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { hostOf } from '../audit-webhooks.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
-import { webhookDeliveries as deliveries } from '../schema.js';
+import { auditEvents, webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { LEASE_MINUTES, type TakenDelivery } from './send.js';
 import { changingWebhooks, findWebhook, type WebhookRefusal, type WebhookRow } from './settings.js';
 
 const TEST = 'test';
-/** Tests of a company in ten minutes. The address is somebody else's server. */
+const TESTED = 'webhook.tested';
+/** Tests are counted for the company, in ten minutes. The address is somebody else's server. */
 const TESTS = 5;
 
 export type WebhookDeliveryRow = typeof deliveries.$inferSelect;
@@ -41,11 +42,11 @@ async function testRefused(
     return 'stopped';
   }
   const lately = and(
-    eq(deliveries.organisationId, organisationId),
-    eq(deliveries.event, TEST),
-    gt(deliveries.createdAt, sql`now() - interval '10 minutes'`),
+    eq(auditEvents.organisationId, organisationId),
+    eq(auditEvents.action, TESTED),
+    gt(auditEvents.createdAt, sql`now() - interval '10 minutes'`),
   );
-  return (await tx.$count(deliveries, lately)) >= TESTS ? 'too_many' : undefined;
+  return (await tx.$count(auditEvents, lately)) >= TESTS ? 'too_many' : undefined;
 }
 
 /** A message that is about nobody, taken already: whoever asked for it sends it. */
@@ -78,7 +79,7 @@ export const addTestDelivery = (
       })
       .returning();
     await recordAudit(tx, actor, {
-      action: 'webhook.tested',
+      action: TESTED,
       targetId: organisationId,
       details: { webhookHost: hostOf(webhook.url) },
     });

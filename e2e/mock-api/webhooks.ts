@@ -11,8 +11,8 @@ import type { Call, Route, State } from './people.ts';
 
 const access = 'platform.manage';
 const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
-/** As an address inside a private network. Nothing is ever sent from here. */
-const INSIDE = /^https:\/\/(?:10\.|127\.|192\.168\.|localhost)/;
+/** As an address that cannot be reached. Nothing is ever sent from here. */
+const NOT_REACHED = /^https:\/\/(?:10\.|127\.|192\.168\.|localhost)/;
 
 /** The outside tools of the company, as far as this page names them. */
 const TOOLS = [{ id: '5a5f0f5e-5a3c-4f0e-9f0c-3b7a5a0e7c11', name: 'Typing practice' }];
@@ -29,7 +29,7 @@ const refused = (code: 'conflict' | 'validation_failed', path: string): Answer =
 
 function add({ state, body }: Call): Answer {
   const given = NewWebhookBody.safeParse(body);
-  if (!given.success || INSIDE.test(given.data.url)) {
+  if (!given.success || NOT_REACHED.test(given.data.url)) {
     return refused('validation_failed', 'body.url');
   }
   const all = list(state);

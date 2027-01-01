@@ -54,11 +54,11 @@ describe('a change to the webhooks', () => {
     expect(api).not.toHaveBeenCalled();
   });
 
-  it('says at the address that it is inside a private network', async () => {
+  it('says at the address that it cannot be reached', async () => {
     fails('validation_failed', 400, 'body.url');
     expect(await addWebhookAction({ url: 'https://10.0.0.1/', events: EVENTS })).toEqual({
       kind: 'invalid',
-      message: ADD.inside,
+      message: ADD.notReached,
     });
   });
 

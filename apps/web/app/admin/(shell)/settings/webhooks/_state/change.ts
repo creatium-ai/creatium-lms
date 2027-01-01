@@ -80,7 +80,7 @@ export async function addOne(input: unknown): Promise<AddResult> {
   }
   const answer = await createWebhook(body.data);
   if (!answer.ok && answer.kind === 'invalid') {
-    return { kind: 'invalid', message: ADD.inside };
+    return { kind: 'invalid', message: ADD.notReached };
   }
   return made(answer, ({ secret }) => ({ kind: 'added', secret }));
 }

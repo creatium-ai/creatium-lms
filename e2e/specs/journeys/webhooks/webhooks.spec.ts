@@ -23,11 +23,11 @@ test('an admin adds an address, tests it, changes it and removes it', async ({
   await expect(main.getByText('No webhooks')).toBeVisible();
   await expectSound(page);
 
-  await test.step('an address inside a private network is refused', async () => {
+  await test.step('an address that cannot be reached is refused', async () => {
     await press(page, 'Add webhook');
     await page.getByRole('textbox', { name: 'Address' }).fill('https://10.0.0.1/lms');
     await press(page, 'Add');
-    await expect(page.getByText(/inside a private network/)).toBeVisible();
+    await expect(page.getByText(/cannot be reached from the internet/)).toBeVisible();
     await expectSound(page);
   });
 

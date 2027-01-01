@@ -92,13 +92,13 @@ describe('adding a webhook', () => {
 
   it('says what is wrong in the dialog, and keeps what was typed', async () => {
     vi.mocked(addWebhookAction)
-      .mockResolvedValueOnce({ kind: 'invalid', message: C.ADD.inside })
+      .mockResolvedValueOnce({ kind: 'invalid', message: C.ADD.notReached })
       .mockResolvedValueOnce({ kind: 'refused', reason: 'duplicate', requestId: null });
     show();
     await press(C.ADD.open);
     await actor.type(address(), 'https://10.0.0.1/');
     await press(C.ADD.submit);
-    expect(screen.getByText(C.ADD.inside)).toBeTruthy();
+    expect(screen.getByText(C.ADD.notReached)).toBeTruthy();
     await press(C.ADD.submit);
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('already');
     expect(address()).toHaveProperty('value', 'https://10.0.0.1/');
@@ -202,7 +202,9 @@ describe('a webhook', () => {
     await press(`${C.TEST.open}: ${HOST}`);
     expect(screen.getAllByText(C.TEST.arrived).length).toBeGreaterThan(0);
     await press(`${C.TEST.open}: ${HOST}`);
-    expect(screen.getByRole('alert').textContent).toContain('did not arrive. No answer.');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'did not arrive. This address cannot be reached from the internet.',
+    );
   });
 
   it('sends the events it had with a change, and says when somebody else was first', async () => {
