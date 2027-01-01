@@ -58,6 +58,17 @@ const POLICY = {
   mustAccept: true,
   publish: true,
 };
+const events = '/calendar-events';
+const EVENT = {
+  title: 'Town hall',
+  allDay: true,
+  startsAt: '2030-01-07T00:00:00Z',
+  endsAt: '2030-01-08T00:00:00Z',
+  timeZone: 'UTC',
+  place: null,
+  link: null,
+  note: null,
+};
 const inbox = '/me/notifications';
 const APP = '/admin/connector-apps/google_drive';
 
@@ -219,6 +230,21 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /calendar-events': at(() => events),
+  'POST /calendar-events': at(
+    () => events,
+    (a) => ({
+      ...EVENT,
+      id: LAUNCH,
+      audience: { kind: 'chosen', groupIds: [a.group], unitIds: [a.unit] },
+    }),
+  ),
+  'PUT /calendar-events/:id': at(
+    (a) => `${events}/${a.calendarEvent}`,
+    (a) => ({ ...EVENT, revision: 0, audience: { kind: 'course', courseId: a.course } }),
+  ),
+  'DELETE /calendar-events/:id': at((a) => `${events}/${a.calendarEvent}?revision=0`),
+  'GET /me/calendar': at(() => '/me/calendar'),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,

@@ -71,7 +71,8 @@ const titlesOf =
       | typeof learningPaths
       | typeof libraryItems
       | typeof schema.notifications
-      | typeof schema.companyPolicies,
+      | typeof schema.companyPolicies
+      | typeof schema.calendarEvents,
   ): Lookup =>
   async (tx, organisationId, ids) => {
     const { id, title, organisationId: owner } = table;
@@ -168,6 +169,7 @@ const LOOKUPS = new Map<string, Lookup>([
   ['notification_group', namesOf(schema.notificationGroups)],
   ['notification', titlesOf(schema.notifications)],
   ['company_policy', titlesOf(schema.companyPolicies)],
+  ['calendar_event', titlesOf(schema.calendarEvents)],
   ['scim_token', tokens],
   ['lti_tool', tools],
   ['lti_platform_key', platformKeys],

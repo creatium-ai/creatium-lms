@@ -96,6 +96,17 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     moves: columns('organisation_id notification_id user_id sent_at opened_at pushed_at'),
   },
   {
+    table: schema.calendarEvents,
+    moves: columns(
+      `id organisation_id title all_day starts_at ends_at time_zone place link note audience
+       course_id revision created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.calendarEventAudience,
+    moves: columns('id organisation_id event_id group_id org_unit_id'),
+  },
+  {
     table: schema.auditEvents,
     moves: columns(
       `id organisation_id actor_id actor_type action target_type target_id details request_id

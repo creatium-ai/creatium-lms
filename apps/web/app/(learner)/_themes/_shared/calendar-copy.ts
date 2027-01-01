@@ -2,9 +2,9 @@ import { isTransient, type ClientFailure } from '../../_client/learner-api';
 
 export const CALENDAR_COPY = {
   title: 'Due dates in your calendar',
-  offer: 'Give your calendar app a link, and it shows when each course is due.',
+  offer: 'Give your calendar app a link, and it shows your events and when each course is due.',
   /** In sight wherever a link is made or shown. */
-  anyone: 'Anyone with the link can see the course titles and dates.',
+  anyone: 'Anyone with the link can see your events, course titles and dates.',
   since: 'On since',
   field: 'Your calendar link',
   once: 'Copy it now: it is shown only this once. In your calendar app, add a calendar by its link.',
@@ -41,7 +41,7 @@ export const QUESTIONS: Readonly<
   },
   end: {
     title: 'Turn off your calendar link?',
-    message: 'Your calendar app can no longer read your due dates. You can make a new link later.',
+    message: 'Your calendar app can no longer read your dates. You can make a new link later.',
     confirmLabel: 'Turn off',
   },
 };

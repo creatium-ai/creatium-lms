@@ -5,6 +5,7 @@ import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
+import { EVENT_FIELDS } from './event-fields';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
@@ -66,6 +67,7 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   organisation: ORGANISATION_FIELDS,
   own_field: OWN_FIELD_PARTS,
   company_policy: POLICY_FIELDS,
+  calendar_event: EVENT_FIELDS,
   ai_provider: { endpoint: 'address' },
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {

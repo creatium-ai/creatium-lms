@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../test/render';
 import { loadMe, type MeResult } from '../../../_api/me';
 import * as analytics from '../analytics/page';
 import * as brand from '../brand/page';
+import * as calendar from '../calendar/page';
 import * as connect from '../connect/page';
 import * as courses from '../courses/page';
 import AdminShellLayout from '../layout';
@@ -51,6 +52,7 @@ const PAGES: Record<string, PageUnderTest> = {
   people: { module: people, title: 'People' },
   organisation: { module: organisation, title: 'Teams', layout: OrganisationLayout },
   courses: { module: courses, title: 'Courses' },
+  calendar: { module: calendar, title: 'Calendar' },
   analytics: { module: analytics, title: 'Analytics' },
   roles: { module: roles, title: 'Roles' },
   brand: { module: brand, title: 'Brand' },
@@ -70,6 +72,7 @@ const FULL_RAIL = [
   'Home',
   'Courses',
   'Library',
+  'Calendar',
   'People',
   'Teams',
   'Analytics',
@@ -136,7 +139,7 @@ describe('which pages each role can open by typing the address', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], KEYS],
     ['an admin', ['admin'], KEYS],
-    ['an author', ['author'], ['overview', 'courses', 'account', 'connect']],
+    ['an author', ['author'], ['overview', 'courses', 'calendar', 'account', 'connect']],
     [
       'a manager',
       ['manager'],
@@ -180,7 +183,7 @@ describe('the shell around the pages', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
-    ['an author', ['author'], ['Home', 'Courses', 'Library']],
+    ['an author', ['author'], ['Home', 'Courses', 'Library', 'Calendar']],
     ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));
