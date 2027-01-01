@@ -42,6 +42,8 @@ export const MODULE_COURSES = {
   assignment: course('13'),
   /** A poll, then a page elsewhere. */
   poll: course('14'),
+  /** Work that other learners review. */
+  peers: course('15'),
 } as const;
 
 const NUMBER = {
@@ -58,6 +60,7 @@ const NUMBER = {
   book: 11,
   assignment: 13,
   poll: 14,
+  peers: 15,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -344,6 +347,28 @@ export const assignmentCourses = (): MockEnrolment[] => [
           },
         },
         { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+  made('peers', { title: 'Giving feedback' }, [
+    {
+      title: 'Each other',
+      items: [
+        {
+          title: 'A short note',
+          content: {
+            kind: 'assignment',
+            instructions: 'Write a note to a colleague.',
+            accepts: ['text'],
+            peerReview: {
+              reviews: 1,
+              questions: [
+                { text: 'What is good?', answer: 'words' },
+                { text: 'How clear is it?', answer: 'points' },
+              ],
+            },
+          },
+        },
       ],
     },
   ]),

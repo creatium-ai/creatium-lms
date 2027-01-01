@@ -57,6 +57,7 @@ export { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 export * from './sign-in.js';
 export * from './first-sign-in.js';
 export * from './my-lms.js';
+export { type PeerAnswerJson, type PeerReviewJson } from './schema/peer-review-json.js';
 export { type PollJson } from './schema/poll-json.js';
 export * from './sign-in-services.js';
 export * from './vouched-accounts.js';

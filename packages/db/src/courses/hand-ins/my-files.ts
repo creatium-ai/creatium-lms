@@ -56,7 +56,7 @@ async function add(
   standing: Standing,
 ): Promise<HandInFileResult> {
   const owner = { ...file, userId };
-  const saved = async () => ({ status: 'saved' as const, ...(await mineOf(tx, owner, false)) });
+  const saved = async () => ({ status: 'saved' as const, ...(await mineOf(tx, owner, standing)) });
   const [newest] = await versionsOf(tx, owner);
   if (standing.past || !takes(standing, 'file') || !canHandIn(newest)) {
     return { status: 'closed' };
@@ -91,9 +91,9 @@ export const removeHandInFile = (
   { id, ...owner }: AttemptOwner & { id: string },
 ): Promise<({ status: 'saved' } & Mine) | { status: StandingRefusal }> =>
   db.transaction((tx) =>
-    whileHeld(tx, owner, async ({ past }) => {
+    whileHeld(tx, owner, async (standing) => {
       await tx.delete(handInFiles).where(and(waitingAt(owner), eq(handInFiles.id, id)));
-      return { status: 'saved' as const, ...(await mineOf(tx, owner, past)) };
+      return { status: 'saved' as const, ...(await mineOf(tx, owner, standing)) };
     }),
   );
 

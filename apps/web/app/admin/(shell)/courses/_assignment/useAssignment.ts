@@ -10,8 +10,11 @@ import {
   type AssignmentValues,
   assignmentValuesOf,
   checkAssignment,
-  EMPTY_ASSIGNMENT,
+  emptyAssignment,
 } from './assignment-lesson';
+
+/** The id of a question of the review on the page. */
+export const questionId = (id: string): string => `review-question-${id}`;
 
 const FIELDS = ['title', 'instructions', 'accepts', 'opens'] as const;
 
@@ -20,7 +23,7 @@ const focusField = (name: keyof AssignmentValues): void =>
 
 /** What is typed about an assignment, and what is missing. `was` is null for a new one. */
 export function useAssignment(was: DraftItem | null) {
-  const [values, setValues] = useState(() => (was ? assignmentValuesOf(was) : EMPTY_ASSIGNMENT));
+  const [values, setValues] = useState(() => (was ? assignmentValuesOf(was) : emptyAssignment()));
   const [errors, setErrors] = useState<AssignmentErrors>({});
   const set = (change: Partial<AssignmentValues>) => {
     setErrors({});
@@ -34,7 +37,13 @@ export function useAssignment(was: DraftItem | null) {
       return checked.item;
     }
     setErrors(checked.errors);
-    focusField(FIELDS.find((name) => checked.errors[name]) ?? 'title');
+    const field = FIELDS.find((name) => checked.errors[name]);
+    const [question] = Object.keys(checked.errors.peers ?? {});
+    if (field === undefined && question !== undefined) {
+      document.getElementById(questionId(question))?.focus();
+    } else {
+      focusField(field ?? 'title');
+    }
     return null;
   };
   const isTyped = values.title.trim() !== '' || values.instructions.trim() !== '';
@@ -59,7 +68,7 @@ export function useAddAssignment({ draft, form, onSave }: AddOptions) {
     if (item) {
       onSave(item);
       form.wentIn([item.title]);
-      assignment.set(EMPTY_ASSIGNMENT);
+      assignment.set(emptyAssignment());
       focusField('title');
     }
   };

@@ -5,6 +5,7 @@ import { Button, ConfirmDialog, Dialog, Notice, TextArea, TextField } from '@ope
 import { useState, type JSX } from 'react';
 import { useCloseWarning } from '../../../../_ui/useCloseWarning';
 import { HAND_IN_COPY as C, learnerName } from './copy';
+import { Peers } from './Peers';
 import * as S from './styles';
 import { useReview, type Reviewing, type ReviewProps } from './useReview';
 import { Versions } from './Versions';
@@ -61,7 +62,9 @@ const Answers = ({ sending, answer }: Reviewing): JSX.Element => (
   </>
 );
 
-const Work = ({ courseId, work }: { courseId: string; work: HandInForReview }): JSX.Element => (
+type WorkProps = Pick<Reviewing, 'peers'> & { courseId: string; work: HandInForReview };
+
+const Work = ({ courseId, work, peers }: WorkProps): JSX.Element => (
   <>
     {work.earlierRound ? <S.Quiet>{C.earlierRoundSaid}</S.Quiet> : null}
     <S.Version>
@@ -69,6 +72,7 @@ const Work = ({ courseId, work }: { courseId: string; work: HandInForReview }): 
       <S.Written>{work.lesson.instructions}</S.Written>
     </S.Version>
     <Versions courseId={courseId} versions={work.versions} />
+    {work.peer ? <Peers peer={work.peer} {...peers} /> : null}
   </>
 );
 
@@ -92,12 +96,12 @@ function useLeaving({ isTyped }: Reviewing, leave: () => void) {
 }
 
 const Body = ({ courseId, ...review }: Reviewing & Pick<ReviewProps, 'courseId'>): JSX.Element => {
-  const { work, problem } = review;
+  const { work, problem, peers } = review;
   return (
     <S.Parts>
       {work === undefined ? <S.Quiet role="status">{C.loading}</S.Quiet> : null}
       {work === null ? <Notice tone="warning">{C.gone}</Notice> : null}
-      {work ? <Work courseId={courseId} work={work} /> : null}
+      {work ? <Work courseId={courseId} work={work} peers={peers} /> : null}
       {work?.canReview ? <Fields {...review} /> : null}
       <div role="alert">{problem ? <Notice tone="warning">{problem}</Notice> : null}</div>
     </S.Parts>

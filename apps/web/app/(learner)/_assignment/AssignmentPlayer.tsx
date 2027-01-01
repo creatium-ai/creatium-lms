@@ -1,6 +1,11 @@
 'use client';
 
-import type { AssignmentContent, LaunchResponse } from '@open-lms/contracts';
+import type {
+  AssignmentContent,
+  LaunchResponse,
+  MyPeerReviews,
+  PeerReviewContent,
+} from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../admin/_ui/parts';
@@ -13,8 +18,10 @@ import { Stage } from '../_course/Video.styles';
 import { ASSIGNMENT_COPY as C, TROUBLE } from './copy';
 import { HandedIn } from './HandedIn';
 import { HandInForm } from './HandInForm';
+import { PeerPart } from './PeerPart';
 import * as S from './styles';
 import { useHandIns, type HandIns } from './use-hand-ins';
+import { usePeerReview } from './use-peer-review';
 
 const taskOf = ({ content }: LaunchResponse): AssignmentContent | undefined =>
   content.kind === 'assignment' ? content : undefined;
@@ -45,15 +52,64 @@ interface MineProps extends Pick<PlayerProps, 'live'> {
   readTask: () => void;
 }
 
+interface ReviewsProps extends Omit<MineProps, 'task'> {
+  peer: MyPeerReviews;
+  peerReview: PeerReviewContent;
+  work: HandIns;
+}
+
+/** The reviews that the learner gives to others. */
+function Reviews({ peer, peerReview: { questions }, ...about }: ReviewsProps): JSX.Element {
+  const review = usePeerReview({ ...about, questions });
+  return <PeerPart peer={peer} questions={questions} review={review} />;
+}
+
+interface FoundProps extends MineProps {
+  work: HandIns;
+  mine: NonNullable<HandIns['mine']>;
+}
+
+/** The next version, where one can be handed in. */
+const Form = ({ mine, task, work, attemptId }: FoundProps): JSX.Element | null =>
+  mine.canHandIn ? (
+    <HandInForm
+      work={work}
+      accepts={task.accepts}
+      filesAt={task.files ? attemptId : null}
+      isForPeers={mine.peer?.next === 'hand_in'}
+    />
+  ) : null;
+
 /**
  * What the learner handed in, and the next version where one is asked for: under what the trainer
  * said of the last one, so that is read first.
  */
-function Mine({ live, attemptId, task, readTask }: MineProps): JSX.Element {
+function Found(props: FoundProps): JSX.Element {
+  const { mine, task, ...about } = props;
+  const { work, attemptId } = about;
+  const { peer } = mine;
+  const result = useResultFocus(work.handedIn);
+  const asksForChanges = mine.items.at(0)?.review?.decision === 'revise';
+  return (
+    <>
+      <Trouble trouble={work.trouble} />
+      <VisuallyHidden role="status">{work.handedIn > 0 ? C.handedIn : null}</VisuallyHidden>
+      {asksForChanges ? null : <Form {...props} />}
+      {peer && task.peerReview && peer.next !== 'hand_in' ? (
+        <Reviews {...about} peer={peer} peerReview={task.peerReview} />
+      ) : null}
+      <HandedIn versions={mine.items} attemptId={attemptId} newestState={result} peer={peer} />
+      {asksForChanges ? <Form {...props} /> : null}
+    </>
+  );
+}
+
+/** The learner's own work, once it is read. */
+function Mine(props: MineProps): JSX.Element {
+  const { live, attemptId, task, readTask } = props;
   const { accepts, files } = task;
   const work = useHandIns(attemptId, live, { accepts, files, readTask });
-  const { mine, read, trouble, handedIn } = work;
-  const result = useResultFocus(handedIn);
+  const { mine, read } = work;
   if (mine === undefined) {
     return <S.Quiet role="status">{C.loading}</S.Quiet>;
   }
@@ -69,19 +125,7 @@ function Mine({ live, attemptId, task, readTask }: MineProps): JSX.Element {
       </Notice>
     );
   }
-  const form = mine.canHandIn ? (
-    <HandInForm work={work} accepts={accepts} filesAt={files ? attemptId : null} />
-  ) : null;
-  const asksForChanges = mine.items.at(0)?.review?.decision === 'revise';
-  return (
-    <>
-      <Trouble trouble={trouble} />
-      <VisuallyHidden role="status">{handedIn > 0 ? C.handedIn : null}</VisuallyHidden>
-      {asksForChanges ? null : form}
-      <HandedIn versions={mine.items} attemptId={attemptId} newestState={result} />
-      {asksForChanges ? form : null}
-    </>
-  );
+  return <Found {...props} work={work} mine={mine} />;
 }
 
 /** Work to hand in: what to do, the learner's own work, and what the trainer said of it. */

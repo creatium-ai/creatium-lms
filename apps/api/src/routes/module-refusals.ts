@@ -25,6 +25,10 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
     'People answered this poll, so its answers and whether names are shown stay as they are',
     'poll',
   ),
+  reviews_begun: conflict(
+    'Learners already review each other for this assignment, so how they do that stays as it is',
+    'peerReview',
+  ),
   no_such_skill: conflict('There is no such skill', 'skillIds'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
   no_package: conflict('This item has no package, so upload one first'),

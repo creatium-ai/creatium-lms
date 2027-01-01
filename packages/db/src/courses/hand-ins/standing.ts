@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
+import { type PeerReviewJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAccess, stillOpen } from '../access.js';
 import { isOpen } from '../items/opening.js';
@@ -14,6 +15,8 @@ export type StandingRefusal =
 
 export interface Standing {
   enrolmentId: string;
+  courseId: string;
+  itemId: string;
   removed: boolean;
   published: boolean;
   open: boolean;
@@ -21,15 +24,19 @@ export interface Standing {
   /** A renewal set it aside: to read, and not to add to. */
   past: boolean;
   ways: string | null;
+  /** Null where a trainer reviews. */
+  peerReview: PeerReviewJson | null;
 }
 
 /** The caller's own attempt at an item. Anyone else's is as if it did not exist. */
 export async function standingOf(db: Database, owner: AttemptOwner): Promise<Standing | undefined> {
   const [found] = await rowsOf<Standing>(
     db,
-    sql`select e.id::text as "enrolmentId", e.removed_at is not null as "removed",
+    sql`select e.id::text as "enrolmentId", e.course_id::text as "courseId", i.id::text as "itemId",
+               e.removed_at is not null as "removed",
                c.published and c.deleted_at is null as "published", ${stillOpen()} as "open",
                (${isShown()} and ${isOpen()}) as "there", i.hand_in_ways as "ways",
+               i.peer_review as "peerReview",
                a.past_item_id is not null as "past"
         from attempts a
         join enrolments e on e.id = a.enrolment_id

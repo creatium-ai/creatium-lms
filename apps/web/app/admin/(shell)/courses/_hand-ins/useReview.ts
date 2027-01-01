@@ -8,7 +8,7 @@ import type {
 } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { failureText } from '../_copy/reasons';
-import { answerHandIn, readHandIn, type ReviewOutcome } from './actions';
+import { answerHandIn, changePeers, readHandIn, type ReviewOutcome } from './actions';
 import { HAND_IN_COPY as C, learnerName, saidAccepted, saidRevise } from './copy';
 import { checkReview, type ReviewDraft, type ReviewErrors } from './review-draft';
 
@@ -26,9 +26,18 @@ function whyNot(outcome: Exclude<ReviewOutcome, { kind: 'saved' }>): string {
   return outcome.kind === 'gone' ? C.gone : failureText(outcome, C.changed);
 }
 
-function stateOf({ versions }: HandInForReview): HandInState {
-  const decision = versions[0]?.review?.decision;
-  return decision === 'accept' ? 'accepted' : (decision ?? 'waiting');
+/** Learners review what was handed in first. What comes after that is for the trainer. */
+function isReviewedByLearners({ versions, peer }: HandInForReview): boolean {
+  const sent = peer?.reviews.filter(({ sentAt, takenAway }) => sentAt !== null && !takenAway) ?? [];
+  return peer !== undefined && versions.length === 1 && sent.length >= peer.asked;
+}
+
+function stateOf(work: HandInForReview): HandInState {
+  const decision = work.versions[0]?.review?.decision;
+  if (decision) {
+    return decision === 'accept' ? 'accepted' : 'revise';
+  }
+  return isReviewedByLearners(work) ? 'reviewed' : 'waiting';
 }
 
 /** Whether what the list says of this work is no longer so. */
@@ -53,7 +62,7 @@ function useWork(courseId: string, handInId: string) {
       isHere.current = false;
     };
   }, [read]);
-  return { work, read };
+  return { work, read, show: setWork };
 }
 
 /** What the trainer typed, and what is wrong with it. */
@@ -72,9 +81,41 @@ function useDraft() {
   return { draft, errors, change, check };
 }
 
+/** The reviews of learners: one is taken away, or one more person is asked. */
+function usePeers({ courseId, row }: ReviewProps, show: (work: HandInForReview) => void) {
+  /** The id of the review that is taken away, or `give`. */
+  const [changing, setChanging] = useState<string | null>(null);
+  const [hasChanged, setHasChanged] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const change = async (reviewId?: string): Promise<void> => {
+    if (changing !== null) {
+      return;
+    }
+    setChanging(reviewId ?? 'give');
+    setTrouble(null);
+    const unsure = { kind: 'unreachable' } as const;
+    const asked = { courseId, handInId: row.id, ...(reviewId && { reviewId }) };
+    const outcome = await changePeers(asked).catch(() => unsure);
+    if (outcome.kind === 'changed') {
+      show(outcome.work);
+      setHasChanged(true);
+    } else {
+      setTrouble(outcome.kind === 'nobody' ? C.nobody : failureText(outcome, C.changed));
+    }
+    setChanging(null);
+  };
+  return { changing, hasChanged, trouble, change };
+}
+
+/** An answer is begun and can still be sent. */
+const isBegun = (work: HandInForReview | null | undefined, { comment, score }: ReviewDraft) =>
+  work?.canReview === true && `${comment}${score}`.trim() !== '';
+
 /** Reading one hand-in and answering it. What was typed stays when the answer is not kept. */
-export function useReview({ courseId, row, onSaved }: ReviewProps) {
-  const { work, read } = useWork(courseId, row.id);
+export function useReview(props: ReviewProps) {
+  const { courseId, row, onSaved } = props;
+  const { work, read, show } = useWork(courseId, row.id);
+  const peers = usePeers(props, show);
   const { check, ...typed } = useDraft();
   const [sending, setSending] = useState<ReviewHandInBody['decision'] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -100,10 +141,16 @@ export function useReview({ courseId, row, onSaved }: ReviewProps) {
     }
     setSending(null);
   };
-  const { comment, score } = typed.draft;
-  /** An answer is begun and can still be sent. */
-  const isTyped = work?.canReview === true && `${comment}${score}`.trim() !== '';
-  return { work, isOutdated: isOutdated(row, work), ...typed, isTyped, sending, problem, answer };
+  return {
+    work,
+    isOutdated: peers.hasChanged || isOutdated(row, work),
+    ...typed,
+    isTyped: isBegun(work, typed.draft),
+    sending,
+    problem,
+    answer,
+    peers,
+  };
 }
 
 export type Reviewing = ReturnType<typeof useReview>;

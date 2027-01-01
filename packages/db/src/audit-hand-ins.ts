@@ -8,3 +8,10 @@ export const handInReviewed = ({ courseId, decision }: HandInReviewed): HandInRe
   courseId: id(courseId),
   decision: oneOf(HAND_IN_DECISIONS, decision, 'an answer to a hand-in'),
 });
+
+/** Whose work, and in which course. Who reviews it is not in the record: learners are told no names. */
+export type PeerReviewChanged = { courseId: string };
+
+export const peerReviewChanged = ({ courseId }: PeerReviewChanged): PeerReviewChanged => ({
+  courseId: id(courseId),
+});

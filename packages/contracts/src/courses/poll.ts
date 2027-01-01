@@ -1,12 +1,11 @@
 import { z } from 'zod';
-import { NO_CONTROL, oneLine } from './plain-text.js';
+import { lineUpTo } from './plain-text.js';
 
 export const MAX_POLL_QUESTION_LENGTH = 200;
 export const MIN_POLL_OPTIONS = 2;
 export const MAX_POLL_OPTIONS = 10;
 export const MAX_POLL_OPTION_LENGTH = 120;
 
-const line = (max: number) => z.string().trim().min(1).max(max).refine(oneLine, NO_CONTROL);
 const areUnique = (values: readonly string[]): boolean =>
   new Set(values.map((value) => value.toLowerCase())).size === values.length;
 
@@ -20,7 +19,7 @@ export type PollOption = z.infer<typeof PollOption>;
 /** With `id`, an answer the poll has; without, a new one. */
 const SavedOption = z.strictObject({
   id: z.guid().toLowerCase().optional(),
-  text: line(MAX_POLL_OPTION_LENGTH),
+  text: lineUpTo(MAX_POLL_OPTION_LENGTH),
 });
 
 /**
@@ -29,7 +28,7 @@ const SavedOption = z.strictObject({
  */
 export const PollInput = z.strictObject({
   kind: z.literal('poll'),
-  question: line(MAX_POLL_QUESTION_LENGTH),
+  question: lineUpTo(MAX_POLL_QUESTION_LENGTH),
   options: z
     .array(SavedOption)
     .min(MIN_POLL_OPTIONS)

@@ -1,13 +1,7 @@
 import { z } from 'zod';
-import {
-  COURSE_JSON,
-  CourseFile,
-  Header,
-  lessonsOf,
-  NEWEST_VERSION,
-  ORDER_VERSION,
-} from './format.js';
+import { COURSE_JSON, CourseFile, Header, lessonsOf } from './format.js';
 import { type Files } from './files.js';
+import { NEWEST_VERSION, ORDER_VERSION } from './lesson-version.js';
 import { MAX_COURSE_JSON, MAX_IDENTIFIER } from './limits.js';
 import { refusedFile } from './refused.js';
 

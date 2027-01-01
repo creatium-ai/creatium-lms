@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -11,16 +11,16 @@ import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { NO_OPENING, type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
+import { isAnswered, isStarted } from './used.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses, pollAnswers } = schema;
+const { courseItems, courseModules, courses } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
-  /** People answered this poll. Left out for the one item of a course that was never divided. */
+  /** People answered this poll, or got work of others to review for this assignment. Left out for the one item of a course that was never divided. */
   answered?: boolean;
 }
 
@@ -50,15 +50,6 @@ export interface ReadModules {
   canChange: boolean;
   files: ItemFiles;
 }
-
-const isAnswered = (tx: Transaction) =>
-  exists(
-    tx
-      .select({ id: attempts.id })
-      .from(pollAnswers)
-      .innerJoin(attempts, eq(attempts.id, pollAnswers.attemptId))
-      .where(isAt(courseItems.id)),
-  ).mapWith(Boolean);
 
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
@@ -91,11 +82,10 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         videoId: courseItems.videoId,
         instructions: courseItems.instructions,
         handInWays: courseItems.handInWays,
+        peerReview: courseItems.peerReview,
         poll: courseItems.poll,
         answered: isAnswered(tx),
-        started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
-        ).mapWith(Boolean),
+        started: isStarted(tx),
       },
     })
     .from(courseItems)
@@ -127,6 +117,7 @@ const ONLY_AN_ITEM_HAS = {
   fileId: null,
   instructions: null,
   handInWays: null,
+  peerReview: null,
   poll: null,
 };
 

@@ -34,3 +34,15 @@ export const Note = styled('p')(({ theme }) => ({
   margin: 0,
   color: theme.maker.text.secondary,
 }));
+
+/** A question, how it is answered, and the button that takes it out. */
+export const Question = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) 160px auto',
+  gap: theme.maker.space.sm,
+  alignItems: 'start',
+  [theme.breakpoints.down('sm')]: {
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    '& > :first-of-type': { gridColumn: '1 / -1' },
+  },
+}));

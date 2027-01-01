@@ -36,6 +36,7 @@ import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMyHandIns } from './my-hand-ins.js';
+import { registerMyPeerReviews } from './my-peer-reviews.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyNotes } from './my-notes.js';
 import { registerMyPoll } from './my-poll.js';
@@ -206,4 +207,5 @@ export function registerLearningRoutes(
   registerAttempt(api, db);
   registerMyPoll(api, db);
   registerMyHandIns(api, db);
+  registerMyPeerReviews(api, db);
 }

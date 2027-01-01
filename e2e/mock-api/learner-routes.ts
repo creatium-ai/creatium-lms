@@ -24,7 +24,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
-import { answerMyHandInFiles, answerMyHandIns, reviewFor } from './hand-ins.ts';
+import { answerMyHandInFiles, answerMyHandIns, answerMyPeers, reviewFor } from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -258,6 +258,12 @@ const ROUTES: readonly Route[] = [
     name: 'handIns',
     run: withId((c) => answerMyHandIns(c.session, c.id, { body: c.body })),
   },
+  ...[false, true].map((isSent): Route => ({
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/peer-reviews${isSent ? '/[^/]+' : ''}$`),
+    name: 'handIns',
+    run: withId((c) => answerMyPeers(c.session, c.id, { isSent, body: c.body })),
+  })),
   {
     method: 'POST',
     path: new RegExp(`^/me/attempts/${ANY}/poll$`),

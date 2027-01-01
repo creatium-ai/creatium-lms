@@ -8,6 +8,14 @@ import {
 import { itemOf, oneLine, type DraftItem } from '../_modules/draft';
 import { checkOpening, openingError, openingValues, type OpeningValues } from '../_modules/opening';
 import { ASSIGNMENT_ERRORS } from './assignment-copy';
+import {
+  noPeers,
+  peersOf,
+  peersSent,
+  questionErrors,
+  type PeerValues,
+  type QuestionErrors,
+} from './peer-lesson';
 
 const KIND = 'assignment';
 
@@ -20,24 +28,28 @@ export interface AssignmentValues {
   /** The course is done without it. */
   optional: boolean;
   opens: OpeningValues;
+  peers: PeerValues;
 }
 
 /** The id of its field on the page. */
 export const assignmentField = (name: keyof AssignmentValues): string => `assignment-${name}`;
 
-export type AssignmentErrors = Partial<Record<keyof AssignmentValues, string>>;
+export type AssignmentErrors = Partial<Record<Exclude<keyof AssignmentValues, 'peers'>, string>> & {
+  peers?: QuestionErrors;
+};
 
-export const EMPTY_ASSIGNMENT: AssignmentValues = {
+export const emptyAssignment = (): AssignmentValues => ({
   title: '',
   instructions: '',
   accepts: ['text'],
   files: false,
   optional: false,
   opens: openingValues(null),
-};
+  peers: noPeers(),
+});
 
 export const assignmentValuesOf = ({ title, content, ...item }: DraftItem): AssignmentValues => ({
-  ...EMPTY_ASSIGNMENT,
+  ...emptyAssignment(),
   title,
   optional: item.optional ?? false,
   opens: openingValues(item.opens),
@@ -45,6 +57,7 @@ export const assignmentValuesOf = ({ title, content, ...item }: DraftItem): Assi
     instructions: content.instructions,
     accepts: content.accepts,
     files: content.files ?? false,
+    peers: peersOf(content.peerReview),
   }),
 });
 
@@ -67,7 +80,9 @@ const errorsOf = (isTitled: boolean, wrong: ReadonlySet<unknown>): AssignmentErr
 });
 
 /** Said where they are on, and where they were: the server leaves what is not said as it is. */
-const filesOf = ({ files }: AssignmentValues, was: DraftItem | null) => {
+const filesOf = ({ peers, ...values }: AssignmentValues, was: DraftItem | null) => {
+  // Other learners get no files, so there are none where they review.
+  const files = values.files && !peers.byLearners;
   const had = was?.content.kind === KIND && was.content.files !== undefined;
   return files || had ? { files } : {};
 };
@@ -78,12 +93,15 @@ export function checkAssignment({ values, was, key }: Checking): Checked {
   const isTitled = isRightTitle(title, was);
   const { accepts, optional } = values;
   const instructions = withoutControl(values.instructions);
+  const peerReview = peersSent(values.peers);
   const content = AssignmentInput.safeParse({
     kind: KIND,
     instructions,
     accepts,
     ...filesOf(values, was),
+    ...(peerReview && { peerReview }),
   });
+  const peers = questionErrors(values.peers);
   const opening = checkOpening(values.opens, was?.opens);
   if (isTitled && content.success && opening.ok) {
     const description = was?.description ?? null;
@@ -91,5 +109,6 @@ export function checkAssignment({ values, was, key }: Checking): Checked {
     return { ok: true, item: itemOf(was, typed, key) };
   }
   const wrong = new Set(content.error?.issues.map(({ path }) => path[0]));
-  return { ok: false, errors: { ...errorsOf(isTitled, wrong), ...openingError(opening) } };
+  const errors = { ...errorsOf(isTitled, wrong), ...openingError(opening) };
+  return { ok: false, errors: { ...errors, ...(peers && { peers }) } };
 }

@@ -62,7 +62,11 @@ export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Sho
 export const POLL_ANSWERED =
   'People have just answered a poll in this course, so its answers and the choice about names stay as they are. Put them back, then save again.';
 
+export const REVIEWS_BEGUN =
+  'Learners have just begun to review each other in this course, so who reviews an assignment and what it asks stay as they are. Put them back, then save again.';
+
 const ALWAYS = {
+  reviews_begun: REVIEWS_BEGUN,
   poll_answered: POLL_ANSWERED,
   nothing_shown: NOTHING_SHOWN,
   required_lesson: REQUIRED_LESSON,

@@ -1,6 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
-import { type PollJson } from '../../schema.js';
+import { type PeerReviewJson, type PollJson } from '../../schema.js';
 import { type Opening } from '../items/opening.js';
 import { shownIn } from '../items/shown.js';
 import {
@@ -31,6 +31,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     /** Only an assignment has them. The ways are written as `text,link`. */
     instructions?: string | null;
     handInWays?: string | null;
+    /** Only an assignment that other learners review has it. */
+    peerReview?: PeerReviewJson | null;
     /** Only a poll has one. */
     poll?: PollJson | null;
     /** The author did not say whether files can come too: an item that is there stays as it is. */
@@ -53,6 +55,7 @@ export function itemColumns({
   videoId = null,
   instructions = null,
   handInWays = null,
+  peerReview = null,
   poll = null,
   filesNotSaid: _said,
   ...content
@@ -67,6 +70,7 @@ export function itemColumns({
     videoId,
     instructions,
     handInWays,
+    peerReview,
     poll,
     ...(skillIds.length > 0 && { skillIds }),
   };
@@ -172,6 +176,7 @@ export interface ItemValues extends Selection, Partial<Opening> {
   /** Only an assignment has them. The ways are written as `text,link`. */
   instructions?: string | null;
   handInWays?: string | null;
+  peerReview?: PeerReviewJson | null;
   /** Only a poll has one: what it asks. */
   poll?: PollJson | null;
 }

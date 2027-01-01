@@ -1,4 +1,9 @@
-import { HAND_IN_FILE_LIMITS as LIMITS, type HandIn, type HandInWay } from '@open-lms/contracts';
+import {
+  HAND_IN_FILE_LIMITS as LIMITS,
+  type HandIn,
+  type HandInWay,
+  type MyPeerReviews,
+} from '@open-lms/contracts';
 
 const MIB = 1024 ** 2;
 const MAX_MB = LIMITS.fileBytes / MIB;
@@ -57,6 +62,17 @@ export function stateText({ review }: Pick<HandIn, 'review'>): string {
     return 'Waiting for review';
   }
   return review.decision === 'accept' ? 'Accepted' : 'Changes asked';
+}
+
+/** The same for work that other learners review, until a trainer answers. */
+export function peerState(
+  { review, number, earlierRound }: HandIn,
+  peer: MyPeerReviews | undefined,
+): string | undefined {
+  if (!peer || review !== null || number > 1 || earlierRound) {
+    return undefined;
+  }
+  return peer.got < peer.asked ? `${peer.got} of ${peer.asked} reviewed` : 'Reviewed';
 }
 
 export const versionText = (number: number): string => `Version ${number}`;

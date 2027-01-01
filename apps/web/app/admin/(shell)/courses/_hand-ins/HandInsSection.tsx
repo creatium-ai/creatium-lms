@@ -13,7 +13,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
-import { HAND_IN_COPY as C, learnerName, STATE } from './copy';
+import { gotText, HAND_IN_COPY as C, learnerName, STATE } from './copy';
 import type { HandInsView } from './load';
 import { ReviewDialog } from './ReviewDialog';
 import * as S from './styles';
@@ -32,6 +32,7 @@ const toItem = (row: HandInRow, onOpen: (row: HandInRow) => void): RowListItem =
   caption: (
     <>
       {row.lesson.title}, <LocalDate iso={row.handedInAt} dayFirst />
+      {row.peer ? `, ${gotText(row.peer.got, row.peer.asked)}` : null}
       {row.earlierRound ? `, ${C.earlierRound}` : null}
     </>
   ),

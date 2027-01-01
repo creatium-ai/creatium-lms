@@ -5,17 +5,23 @@ import {
   HandInForReview,
   HandInParams,
   HandInsQuery,
+  PeerReviewParams,
   ReviewHandInBody,
 } from '@open-lms/contracts';
 import {
   countAssignments,
   type Database,
   findHandIn,
+  giveToSomeone,
   type HandInToReview,
   listHandIns,
+  type PeerChangeResult,
+  peersOf,
   readHandInFile,
   reviewHandIn,
   type ReviewResult,
+  takeAwayReview,
+  type UnitScope,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
@@ -24,7 +30,13 @@ import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, noSuchCourse } from './course-shapes.js';
 import { handInFile, sendingFile } from './hand-in-file.js';
-import { roundOf, toHandIn, toHandInLearner, toHandInListRow } from './hand-in-shapes.js';
+import {
+  roundOf,
+  toHandIn,
+  toHandInLearner,
+  toHandInListRow,
+  toPeersForTrainer,
+} from './hand-in-shapes.js';
 
 // Whoever may read how a person is doing reads what they handed in, and nobody else. They answer
 // it too, unless they only audit or it is their own.
@@ -40,16 +52,25 @@ const NOT_REVIEWED: Record<Exclude<ReviewResult['status'], 'saved'>, () => ApiEr
     new ApiError('conflict', 'Someone else changed this hand-in, so nothing was saved'),
 };
 
-const toForReview = (
-  { learner, lesson, instructions, versions, ...round }: HandInToReview,
-  mayAnswer: boolean,
-) => ({
-  learner: toHandInLearner(learner),
-  lesson: { ...lesson, instructions },
-  versions: versions.map(toHandIn),
-  ...roundOf(round),
-  canReview: mayAnswer && versions[0].decision === null,
-});
+interface Reader {
+  db: Database;
+  scope: UnitScope;
+  /** It is not their own work, and they may do more than read. */
+  mayAnswer: boolean;
+}
+
+async function toForReview(found: HandInToReview, { db, scope, mayAnswer }: Reader) {
+  const { learner, lesson, instructions, versions, earlierRound } = found;
+  const peers = await peersOf(db, scope, found);
+  return {
+    learner: toHandInLearner(learner),
+    lesson: { ...lesson, instructions },
+    versions: versions.map(toHandIn),
+    ...roundOf({ earlierRound }),
+    canReview: mayAnswer && versions[0].decision === null,
+    ...(peers && { peer: toPeersForTrainer(peers, found, mayAnswer) }),
+  };
+}
 
 function registerReading(api: Api, db: () => Database): void {
   /** The newest work of each learner for each assignment of the course. */
@@ -86,7 +107,57 @@ function registerReading(api: Api, db: () => Database): void {
         throw NOT_REVIEWED.not_found();
       }
       const isOwn = found.learner.id === principal.id;
-      return toForReview(found, !isOwn && allows(MAY_ANSWER, principal));
+      const mayAnswer = !isOwn && allows(MAY_ANSWER, principal);
+      return toForReview(found, { db: db(), scope, mayAnswer });
+    },
+  });
+}
+
+const NOT_CHANGED: Record<Exclude<PeerChangeResult['status'], 'saved'>, () => ApiError> = {
+  not_found: NOT_REVIEWED.not_found,
+  own: () => new ApiError('forbidden', 'You cannot change the reviews of your own work'),
+  reviewed: NOT_REVIEWED.reviewed,
+  not_assignment: () => new ApiError('conflict', 'Learners do not review this assignment'),
+  nobody: () =>
+    new ApiError('conflict', 'Nobody else can review this yet', [
+      { path: 'reviewer', message: 'Nobody else who handed in can review this' },
+    ]),
+};
+
+/** What a trainer changes of the reviews that learners write for each other. */
+function registerPeers(api: Api, db: () => Database): void {
+  api.route({
+    method: 'post',
+    path: `${PATH}/:handInId/peer-reviews`,
+    access: MAY_ANSWER,
+    params: HandInParams,
+    response: HandInForReview,
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, scope, params, requestId }) => {
+      const result = await giveToSomeone(db(), actorOf(principal, requestId), { scope, ...params });
+      if (result.status !== 'saved') {
+        throw NOT_CHANGED[result.status]();
+      }
+      return toForReview(result.found, { db: db(), scope, mayAnswer: true });
+    },
+  });
+
+  /** It is kept and counts for nothing, so the work waits for another one. */
+  api.route({
+    method: 'post',
+    path: `${PATH}/:handInId/peer-reviews/:reviewId/take-away`,
+    access: MAY_ANSWER,
+    params: PeerReviewParams,
+    response: HandInForReview,
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, scope, params, requestId, log }) => {
+      const asked = { scope, ...params };
+      const result = await takeAwayReview(db(), actorOf(principal, requestId), asked);
+      if (result.status !== 'saved') {
+        throw NOT_CHANGED[result.status]();
+      }
+      await afterLearning(log, result.events, giveNextIn(db()));
+      return toForReview(result.found, { db: db(), scope, mayAnswer: true });
     },
   });
 }
@@ -126,7 +197,8 @@ export function registerHandIns(api: Api, db: () => Database): void {
         throw NOT_REVIEWED[result.status]();
       }
       await afterLearning(log, result.events, giveNextIn(db()));
-      return toForReview(result.found, true);
+      return toForReview(result.found, { db: db(), scope, mayAnswer: true });
     },
   });
+  registerPeers(api, db);
 }

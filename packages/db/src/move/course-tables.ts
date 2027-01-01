@@ -126,7 +126,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id organisation_id course_id module_id optional hidden opens_at opens_after_days kind title
        description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
-       instructions hand_in_ways poll activity open_in may_record page_id file_id video_id
+       instructions hand_in_ways peer_review poll activity open_in may_record page_id file_id video_id
        library_item_id grade_weight grade_category_id removed_at created_at
        updated_at`,
     ),

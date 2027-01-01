@@ -85,6 +85,8 @@ describe('what the log calls each change', () => {
       'enrolment.lesson_marked',
       'enrolment.mark_removed',
       'enrolment.marked_complete',
+      'enrolment.peer_review_given',
+      'enrolment.peer_review_removed',
       'enrolment.removed',
       'enrolment.renewed',
       'enrolment.several_added',

@@ -90,6 +90,8 @@ export const AUDIT_ACTIONS = [
   'enrolment.renewed',
   'enrolment.grade_corrected',
   'enrolment.hand_in_reviewed',
+  'enrolment.peer_review_given',
+  'enrolment.peer_review_removed',
   'enrolment.end_changed',
   'enrolment.exported',
   'enrolment_rule.created',

@@ -50,6 +50,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       ltiParams: item.ltiParams ?? null,
       instructions: item.instructions ?? null,
       handInWays: item.handInWays ?? null,
+      peerReview: item.peerReview ?? null,
       poll: item.poll ?? null,
       optional: false,
       hidden: false,

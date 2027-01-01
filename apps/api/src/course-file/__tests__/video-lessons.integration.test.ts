@@ -118,14 +118,20 @@ describe('lessons that play uploaded videos', () => {
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
     const task = { kind: 'assignment', instructions: 'Plan a talk.', accepts: ['text'] };
-    expect(versionWith(task, ordered)).toBe(9);
+    expect(versionWith(task, ordered)).toBe(17);
     const later = { ...lesson(film), opens: { afterDays: 7 } };
     const both = (content: Json) =>
       headerOf([{ title: 'All', lessons: [later, lesson(content)] }] as CourseFile['modules']);
-    expect([both(film).version, both(task).version]).toEqual([8, 9]);
+    expect([both(film).version, both(task).version]).toEqual([8, 17]);
     const poll = { kind: 'poll', question: 'Which?', options: [{ text: 'One' }, { text: 'Two' }] };
-    expect(versionWith(poll, task)).toBe(10);
-    expect(versionWith({ ...task, files: true }, poll)).toBe(11);
+    expect(versionWith(poll, task)).toBe(18);
+    expect(versionWith({ ...task, files: true }, poll)).toBe(19);
+    const questions = [
+      { text: 'What is good?', answer: 'words' },
+      { text: 'How clear is it?', answer: 'points' },
+    ];
+    const byPeers = { ...task, peerReview: { reviews: 2, questions } };
+    expect(versionWith(byPeers, poll)).toBe(20);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

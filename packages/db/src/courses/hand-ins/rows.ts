@@ -52,10 +52,16 @@ export async function versionsInAllRounds(
   return rows.map(({ version, earlierRound }) => ({ ...version, earlierRound }));
 }
 
-/** The newest version that a trainer answered: the only one whose score is the lesson's. */
+/** What a trainer gave, or else the points of the learners who reviewed it. */
+export const scoreOf: SQL<number | null> = sql<
+  number | null
+>`coalesce(hand_ins.score, hand_ins.peer_score)`;
+
+/** The newest version that was answered: the only one whose score is the lesson's. */
 export const isNewestAnswer = (attemptId: SQL | typeof attempts.id): SQL => sql`hand_ins.number = (
   select max(answered.number) from hand_ins answered
-  where answered.attempt_id = ${attemptId} and answered.decision is not null)`;
+  where answered.attempt_id = ${attemptId}
+    and (answered.decision is not null or answered.peers_done_at is not null))`;
 
 /** Nothing waits for a trainer and nothing was accepted. `newest` is undefined for a first one. */
 export const canHandIn = (newest: HandInRow | undefined): boolean =>

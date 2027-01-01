@@ -69,15 +69,16 @@ export function cleanSaved(value: unknown, email: string, depth = 0): unknown {
   return Object.fromEntries(cleaned);
 }
 
-const cleanColumn =
-  (column: string) =>
+/** For a table with typed text: these columns, without the email of anybody else. */
+export const cleanColumns =
+  (...names: readonly string[]) =>
   (row: PersonRow, email: string): PersonRow => ({
     ...row,
-    [column]: cleanSaved(row[column], email),
+    ...Object.fromEntries(names.map((name) => [name, cleanSaved(row[name], email)])),
   });
-export const cleanState = cleanColumn('state');
-export const cleanLive = cleanColumn('live');
-export const cleanRecord = cleanColumn('record');
+export const cleanState = cleanColumns('state');
+export const cleanLive = cleanColumns('live');
+export const cleanRecord = cleanColumns('record');
 
 /** An object can be a person too. Only a thing to learn from is kept, by its id and its names. */
 function activityOf(object: unknown): unknown {

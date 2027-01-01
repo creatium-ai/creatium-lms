@@ -107,6 +107,50 @@ test('a learner hands in a file beside the answer', async ({ page, signInAs }) =
   await expect(learner.main.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
 });
 
+test('a learner hands in, reviews the work of somebody else, and is told what they wait for', async ({
+  page,
+  signInAs,
+}) => {
+  const learner = new LearnerPage(page);
+  await signInAs('assignment-learner');
+  await learner.open(`/courses/${MODULE_COURSES.peers}/items/${itemId('peers', 1)}`);
+  await expect(
+    learner.main.getByText(/Other learners review this without your name/),
+  ).toBeVisible();
+  await learner.main.getByRole('textbox', { name: 'Your answer' }).fill('Dear Sam, well done.');
+  await learner.button('Hand in').click();
+
+  await learner.button('Review a work').click();
+  await expect(learner.main.getByText('Review 1 of 1')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoA11yViolations(page);
+  await learner.button('Send review').click();
+  await expect(learner.main.getByText('Write a few words.')).toBeVisible();
+  await learner.main.getByRole('textbox', { name: 'What is good?' }).fill('It is warm.');
+  await learner.main.getByRole('radio', { name: '4' }).click();
+  await learner.button('Send review').click();
+  await expect(learner.main.getByText(/Your work has 0 of 1 review\./)).toBeVisible();
+  await expect(learner.button('Review a work')).toHaveCount(0);
+});
+
+test('an author lets other learners review an assignment', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await courses.startItem(D.practice, 'Assignment');
+  await courses.dialogField('Title').fill('A short note');
+  await courses.dialogField('Instructions').fill('Write a note to a colleague.');
+  await courses.dialog.getByRole('radio', { name: 'Other learners' }).click();
+  await courses.dialogButton('Add assignment').click();
+  await expect(courses.dialog.getByText('Write this question.').first()).toBeVisible();
+  await courses.dialog.getByRole('textbox', { name: 'Question 1' }).fill('What is good?');
+  await courses.dialog.getByRole('textbox', { name: 'Question 2' }).fill('How clear is it?');
+  await expectNoA11yViolations(page);
+  await courses.dialogButton('Add assignment').click();
+  await expect(courses.dialog.getByRole('status').getByText(/A short note/)).toBeVisible();
+});
+
 test('a trainer opens the work of a learner and accepts it', async ({
   page,
   signInAs,

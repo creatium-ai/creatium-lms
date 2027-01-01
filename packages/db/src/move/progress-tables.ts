@@ -55,7 +55,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.handIns,
     moves: columns(
       `id organisation_id attempt_id number format body handed_in_at decision comment score
-       reviewed_at reviewed_by`,
+       reviewed_at reviewed_by peers_done_at peer_score`,
     ),
     atATime: LARGE,
   },
@@ -67,6 +67,13 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.handInFiles,
     moves: columns('id organisation_id attempt_id hand_in_id name content_type bytes created_at'),
     atATime: 2,
+  },
+  {
+    table: schema.peerReviews,
+    moves: columns(
+      `id organisation_id hand_in_id reviewer_attempt_id given_at answers sent_at taken_away_at
+       taken_away_by`,
+    ),
   },
   {
     table: schema.scormAttempts,

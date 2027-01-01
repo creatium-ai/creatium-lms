@@ -148,7 +148,7 @@ export function useHandIns(attemptId: string, live: LivePlayable, task: Task) {
     setSending(false);
   };
   const { handedIn } = typing;
-  return { mine, read, draft, change, files, trouble, isSending, handedIn, send };
+  return { mine, read, show, draft, change, files, trouble, isSending, handedIn, send };
 }
 
 export type HandIns = ReturnType<typeof useHandIns>;

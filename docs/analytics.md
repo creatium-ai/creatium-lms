@@ -61,8 +61,9 @@ own page under **People**. When the content reported a score for somebody on the
 
 Only SCORM and cmi5 packages, LTI tools and assignments have scores. A tool never says whether
 someone passed. An assignment has the score its trainer gave, from 0 to 100: "so far" while the work
-has to be handed in again, and final once it is accepted. Without a score from the trainer it has none,
-as a video, a page or a PDF.
+has to be handed in again, and final once it is accepted. Where other learners review it, it has
+their points in percent once it has all its reviews, unless a trainer gives a score. Without points or
+a score it has none, as a video, a page or a PDF.
 
 The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
 overdue while the due date is past and the course is not done, so a person whose score says

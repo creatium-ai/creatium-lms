@@ -3,6 +3,12 @@ import { type Transaction } from '../../audit.js';
 import { handIns } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState, changeAttempt, RETURNING_ATTEMPT } from '../attempt-state.js';
+import {
+  type PeerStanding,
+  peerStandingOf,
+  type Received,
+  receivedOf,
+} from '../peer-reviews/mine.js';
 import { type AttemptOwner } from '../progress.js';
 import { handInDrafts } from './draft-files.js';
 import { type HandInFile, type WithFiles, withFiles } from './file-list.js';
@@ -35,6 +41,10 @@ export interface Mine {
   /** Kept for the next version, and not handed in. */
   files: HandInFile[];
   canHandIn: boolean;
+  /** What other learners said of them. Left out without any. */
+  received?: Received[];
+  /** Where they are with the reviews. Left out where a trainer reviews. */
+  peer?: PeerStanding;
 }
 
 export type MyHandInsResult = ({ status: 'found' } & Mine) | { status: StandingRefusal };
@@ -42,12 +52,20 @@ export type MyHandInsResult = ({ status: 'found' } & Mine) | { status: StandingR
 export type HandInResult =
   ({ status: 'handed_in_now'; attempt: AttemptState | null } & Mine) | { status: HandInRefusal };
 
-export async function mineOf(db: Database, owner: AttemptOwner, past: boolean): Promise<Mine> {
+export async function mineOf(
+  db: Database,
+  owner: AttemptOwner,
+  { past, itemId, peerReview }: Pick<Standing, 'past' | 'itemId' | 'peerReview'>,
+): Promise<Mine> {
   const versions = await versionsInAllRounds(db, owner);
   const newest = versions.find(({ earlierRound }) => !earlierRound);
+  const received = await receivedOf(db, versions);
+  const task = peerReview && { organisationId: owner.organisationId, itemId, peerReview };
   return {
     ...(await withFiles(db, owner, versions)),
     canHandIn: !past && canHandIn(newest),
+    ...(received.length > 0 && { received }),
+    ...(task && !past && { peer: await peerStandingOf(db, task, owner.attemptId, versions) }),
   };
 }
 
@@ -55,9 +73,9 @@ export async function mineOf(db: Database, owner: AttemptOwner, past: boolean): 
 export async function myHandIns(db: Database, owner: AttemptOwner): Promise<MyHandInsResult> {
   const found = await standingOf(db, owner);
   const refused = refusalOf(found);
-  return refused
-    ? { status: refused }
-    : { status: 'found', ...(await mineOf(db, owner, found?.past ?? false)) };
+  return !found || refused
+    ? { status: refused ?? 'not_found' }
+    : { status: 'found', ...(await mineOf(db, owner, found)) };
 }
 
 /** What someone hands in. `id` stands for one press: sent again with it, nothing is added. */
@@ -79,6 +97,7 @@ async function keep(
   tx: Transaction,
   sent: NewHandIn,
   before: readonly HandInRow[],
+  standing: Standing,
 ): Promise<HandInResult> {
   const { id, organisationId, attemptId, format, body, files = [] } = sent;
   const drafts = handInDrafts(tx, sent);
@@ -97,7 +116,7 @@ async function keep(
   }
   await drafts.handIn(added.id, files);
   const attempt = (await noteActivity(tx, attemptId)) ?? null;
-  return { status: 'handed_in_now', ...(await mineOf(tx, sent, false)), attempt };
+  return { status: 'handed_in_now', ...(await mineOf(tx, sent, standing)), attempt };
 }
 
 /** Everything that is sent is what this assignment asks for. */
@@ -110,13 +129,13 @@ async function add(tx: Transaction, sent: NewHandIn, standing: Standing): Promis
   const same = before.find((version) => version.id === id.toLowerCase());
   if (same) {
     return same.format === format && same.body === body
-      ? { status: 'handed_in_now', ...(await mineOf(tx, sent, standing.past)), attempt: null }
+      ? { status: 'handed_in_now', ...(await mineOf(tx, sent, standing)), attempt: null }
       : { status: 'handed_in' };
   }
   if (standing.past || !canHandIn(before.at(0)) || !isAskedFor(sent, standing)) {
     return { status: 'handed_in' };
   }
-  return keep(tx, sent, before);
+  return keep(tx, sent, before, standing);
 }
 
 /** Hands in one version of the caller's work, with the files that were kept for it. */

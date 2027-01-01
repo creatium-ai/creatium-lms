@@ -95,6 +95,9 @@ export interface Things {
   handInLesson: string;
   /** The file of `handIn`. */
   handInFile: string;
+  /** What the caller said of the work of somebody else, and that work. */
+  peerReview: string;
+  reviewedWork: string;
   /** At an assignment nothing was handed in for. */
   openAttempt: string;
   /** The caller's, playing a file that is in storage. */
@@ -148,7 +151,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
   const asked = await first(schema.courseRequests);
-  const handIn = await first(schema.handIns);
+  const review = await first(schema.peerReviews);
+  const handIn = await first(schema.handIns, ({ id }) => id !== review.handInId);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -207,7 +211,9 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     handIn: handIn.id,
     handInAttempt: handIn.attemptId as string,
     handInLesson: (await first(schema.courseItems, ({ kind }) => kind === 'assignment')).id,
-    handInFile: (await first(schema.handInFiles)).id,
+    handInFile: (await first(schema.handInFiles, (row) => row.handInId === handIn.id)).id,
+    peerReview: review.id,
+    reviewedWork: review.handInId as string,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,

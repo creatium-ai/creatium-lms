@@ -16,7 +16,12 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
-import { type HandInReviewed, handInReviewed } from './audit-hand-ins.js';
+import {
+  type HandInReviewed,
+  handInReviewed,
+  type PeerReviewChanged,
+  peerReviewChanged,
+} from './audit-hand-ins.js';
 import { type CategoryRenamed, categoryRenamed } from './audit-course-categories.js';
 import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
@@ -36,6 +41,8 @@ import {
   enrolmentEnd,
   type EnrolmentGiven,
   enrolmentGiven,
+  type RequestAnswered,
+  requestAnswered,
   type SeveralGiven,
   severalGiven,
 } from './audit-courses-given.js';
@@ -81,12 +88,6 @@ const KEEPERS = ['rule', 'path'] as const;
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
-/** A request for a course. The reason is for the person, and is in their notification only. */
-type RequestAnswered = { courseId: string };
-const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
-  courseId: id(courseId),
-});
-
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
   courseId: id(courseId),
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
@@ -123,6 +124,8 @@ export interface CourseAudit
   'enrolment.waitlisted': RequestAnswered;
   'enrolment.declined': RequestAnswered;
   'enrolment.hand_in_reviewed': HandInReviewed;
+  'enrolment.peer_review_given': PeerReviewChanged;
+  'enrolment.peer_review_removed': PeerReviewChanged;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -160,6 +163,8 @@ export const COURSE_DETAILS = {
   'enrolment.declined': requestAnswered,
   ...COMPLETION_DETAILS,
   'enrolment.hand_in_reviewed': handInReviewed,
+  'enrolment.peer_review_given': peerReviewChanged,
+  'enrolment.peer_review_removed': peerReviewChanged,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -197,6 +202,8 @@ export const COURSE_TARGETS = {
   'enrolment.declined': 'person',
   ...COMPLETION_TARGETS,
   'enrolment.hand_in_reviewed': 'person',
+  'enrolment.peer_review_given': 'person',
+  'enrolment.peer_review_removed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

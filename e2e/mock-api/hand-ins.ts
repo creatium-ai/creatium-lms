@@ -10,6 +10,7 @@ import {
   type HandInForReview,
   type HandInRow,
   type MyHandIns,
+  type PeerReviewContent,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { answerHandInFiles, draftsOf, takeDrafts } from './hand-in-files.ts';
@@ -23,6 +24,7 @@ import {
   refuse,
   type Answer as LearnerAnswer,
 } from './learning.ts';
+import { changePeers, peerStanding } from './peer-reviews.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import type { Session } from './sessions.ts';
 
@@ -35,12 +37,16 @@ const id = (last: number): string => `6e6e6e6e-0000-4000-8000-${String(last).pad
 const versions = new Map<string, HandIn[]>();
 const of = (attemptId: string): HandIn[] => versions.get(attemptId) ?? [];
 
-const mine = (attemptId: string): MyHandIns => {
+const mine = (attemptId: string, peerReview?: PeerReviewContent): MyHandIns => {
   const items = of(attemptId);
   const files = draftsOf(attemptId);
   const newest = items.at(0);
-  const canHandIn = newest === undefined || newest.review?.decision === 'revise';
-  return { items, canHandIn, ...(files.length > 0 && { files }) };
+  return {
+    items,
+    canHandIn: newest === undefined || newest.review?.decision === 'revise',
+    ...(files.length > 0 && { files }),
+    ...(peerReview && { peer: peerStanding(attemptId, peerReview, items) }),
+  };
 };
 
 const itemOf = (session: Session, attemptId: string): MockEnrolment | undefined =>
@@ -92,14 +98,34 @@ export function answerMyHandIns(
   if (refused || item?.course.content?.kind !== 'assignment') {
     return refused ?? NOT_FOUND;
   }
+  const { peerReview } = item.course.content;
   if (!sent) {
-    return told(mine(attemptId));
+    return told(mine(attemptId, peerReview));
   }
   const body = HandInWorkBody.safeParse(sent.body);
   if (!body.success) {
     return NOT_VALID;
   }
-  return takeVersion(attemptId, body.data) ? told(mine(attemptId)) : refuse(409, 'conflict');
+  return takeVersion(attemptId, body.data)
+    ? told(mine(attemptId, peerReview))
+    : refuse(409, 'conflict');
+}
+
+/** Gives a learner the work of somebody else, or takes what they say of it. */
+export function answerMyPeers(
+  session: Session,
+  attemptId: string,
+  { isSent, body }: { isSent: boolean; body: unknown },
+): LearnerAnswer {
+  const item = itemOf(session, attemptId);
+  const content = item?.course.content;
+  const refused = courseRefusal(item);
+  if (refused || content?.kind !== 'assignment' || !content.peerReview) {
+    return refused ?? NOT_FOUND;
+  }
+  return changePeers(attemptId, isSent, body)
+    ? told(mine(attemptId, content.peerReview))
+    : NOT_VALID;
 }
 
 const answered = (version: HandIn, { decision, comment, score }: ReviewHandInBody): HandIn => ({

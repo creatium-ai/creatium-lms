@@ -5,7 +5,7 @@ import { courses, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { wholeOrganisation } from '../unit-scope.js';
 import { findGradedCourse, type GradedCourse, type GradeExtras } from './graded-lessons.js';
-import { isNewestAnswer } from './hand-ins/rows.js';
+import { isNewestAnswer, scoreOf } from './hand-ins/rows.js';
 import { isRequired } from './items/shown.js';
 import { settleCourse } from './items/total.js';
 import { notDeleted } from './not-deleted.js';
@@ -86,7 +86,7 @@ async function hasScores(db: Database, { organisationId, courseId }: CourseKey):
             and g.score is not null)
           or r.record::text ~ '"scaled": ?-?[0-9]'
           or exists (select 1 from hand_ins where hand_ins.attempt_id = a.id
-            and hand_ins.score is not null and ${isNewestAnswer(sql`a.id`)}))
+            and ${scoreOf} is not null and ${isNewestAnswer(sql`a.id`)}))
     ) as "any"`,
   );
   return found.any;

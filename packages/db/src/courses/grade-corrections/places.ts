@@ -60,7 +60,9 @@ export const placesOf = (
           coalesce(a.item_id, a.past_item_id, e.course_id)::text as "lessonId",
           case
             when a.number < 0 then 'not_started'
-            when i.kind = 'assignment' and (select h.decision from hand_ins h
+            when i.kind = 'assignment' and (select
+              coalesce(h.decision, case when h.peers_done_at is not null then 'accept' end)
+              from hand_ins h
               where h.attempt_id = a.id order by h.number desc limit 1)
               is distinct from 'accept' then 'not_accepted'
           end as "notYet",

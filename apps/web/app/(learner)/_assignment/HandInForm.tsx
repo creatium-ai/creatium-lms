@@ -5,6 +5,7 @@ import { Button, RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { ASSIGNMENT_COPY as C, TROUBLE, WAY_LABEL } from './copy';
 import { FilesPart } from './FilesPart';
+import { PEER_COPY } from './peer-copy';
 import * as S from './styles';
 import type { HandIns } from './use-hand-ins';
 
@@ -48,10 +49,13 @@ interface HandInFormProps {
   accepts: readonly HandInWay[];
   /** Where files can come beside the answer. */
   filesAt: string | null;
+  /** Other learners read it, and are not told whose it is. */
+  isForPeers?: boolean;
 }
 
 /** One version to hand in. Where there is more than one way, the learner chooses. */
-export function HandInForm({ work, accepts, filesAt }: HandInFormProps): JSX.Element {
+export function HandInForm(props: HandInFormProps): JSX.Element {
+  const { work, accepts, filesAt, isForPeers } = props;
   const { draft, change, isSending, mine, files } = work;
   const Field = FIELD[draft.way];
   const submit = (event: FormEvent) => {
@@ -70,6 +74,7 @@ export function HandInForm({ work, accepts, filesAt }: HandInFormProps): JSX.Ele
           onChange={(value) => change({ way: value === 'link' ? 'link' : 'text' })}
         />
       ) : null}
+      {isForPeers ? <S.Quiet>{PEER_COPY.hint}</S.Quiet> : null}
       <Field {...work} />
       {filesAt === null ? null : (
         <FilesPart files={files} attemptId={filesAt} disabled={isSending} />

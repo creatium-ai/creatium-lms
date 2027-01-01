@@ -127,6 +127,38 @@ async function askForCourse(db: TestDb, { organisationId, person }: Around) {
     .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
 }
 
+/** The person reviewed the work of the other one, and the other one theirs. */
+async function reviewEachOther(
+  db: TestDb,
+  {
+    organisationId,
+    courseId,
+    attemptId,
+    handInId,
+  }: Record<'organisationId' | 'courseId' | 'attemptId' | 'handInId', string>,
+  other: { id: string; name: string },
+): Promise<void> {
+  const [{ id: enrolmentId }] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId: other.id, courseId })
+    .returning();
+  const [theirs] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId })
+    .returning();
+  const work = { id: randomUUID(), organisationId, attemptId: theirs.id, number: 1 } as const;
+  await db.insert(schema.handIns).values({ ...work, format: 'text', body: `By ${other.name}` });
+  const said = (words: string) => ({
+    organisationId,
+    answers: [{ question: 'What is good?', words }],
+    sentAt: new Date(),
+  });
+  await db.insert(schema.peerReviews).values([
+    { ...said('What I wrote'), handInId: work.id, reviewerAttemptId: attemptId },
+    { ...said('What I was told'), handInId, reviewerAttemptId: theirs.id },
+  ]);
+}
+
 async function giveCourses(
   db: TestDb,
   { organisationId, person, admin, mentor }: Around,
@@ -236,6 +268,7 @@ async function giveCourses(
     contentType: 'application/pdf',
     bytes: HANDED_IN_PDF,
   });
+  await reviewEachOther(db, { organisationId, courseId, attemptId: attempt.id, handInId }, mentor);
   return { courseId, attemptId: attempt.id };
 }
 

@@ -46,3 +46,9 @@ export const dueDatesChanged = ({ people, due }: DueDatesChanged): DueDatesChang
   people: count(people),
   ...dueKind(due),
 });
+
+/** A request for a course. The reason is for the person, and is in their notification only. */
+export type RequestAnswered = { courseId: string };
+export const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
+  courseId: id(courseId),
+});

@@ -42,6 +42,10 @@ export const handIns = pgTable(
     score: integer('score'),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    /** When it had as many reviews of other learners as it gets. Empty where a trainer reviews. */
+    peersDoneAt: timestamp('peers_done_at', { withTimezone: true }),
+    /** Their points in percent. A score that a trainer gave comes before it. */
+    peerScore: integer('peer_score'),
   },
   (t) => [
     unique('hand_ins_attempt_number_unique').on(t.attemptId, t.number),
@@ -62,6 +66,7 @@ export const handIns = pgTable(
     check('hand_ins_decision_known', sql`${t.decision} in ('accept', 'revise')`),
     check('hand_ins_comment_length', sql`char_length(${t.comment}) between 1 and 5000`),
     check('hand_ins_score_in_range', sql`${t.score} between 0 and 100`),
+    check('hand_ins_peer_score_in_range', sql`${t.peerScore} between 0 and 100`),
     check(
       'hand_ins_review_is_whole',
       sql`(${t.decision} is null) = (${t.reviewedAt} is null)

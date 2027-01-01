@@ -10,7 +10,7 @@ import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { withOwnPages } from './own-pages.js';
-import { breaksPoll } from './answered-poll.js';
+import { breaksPoll, breaksReviews } from './answered-poll.js';
 import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
@@ -39,7 +39,7 @@ function prepare(
   current: readonly HeldModule[],
   sent: readonly CopiedModule[],
   held: HeldItems,
-): Ready | 'unknown' | 'kind_in_use' | 'poll_answered' {
+): Ready | 'unknown' | 'kind_in_use' | 'poll_answered' | 'reviews_begun' {
   const modules = allFilledIn(sent, held, current);
   // The one part of a course that was never divided gets its name now, which is a change.
   const stored = current.map((module) => ({ ...module, title: module.title ?? '' }));
@@ -54,8 +54,11 @@ function prepare(
   if (kindFixed) {
     return 'kind_in_use';
   }
-  return plan.items.changed.some((item) => breaksPoll(item, held))
-    ? 'poll_answered'
+  if (plan.items.changed.some((item) => breaksPoll(item, held))) {
+    return 'poll_answered';
+  }
+  return plan.items.changed.some((item) => breaksReviews(item, held))
+    ? 'reviews_begun'
     : { plan, modules };
 }
 
