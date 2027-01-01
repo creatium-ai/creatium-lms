@@ -54,6 +54,25 @@ beforeEach(() => vi.mocked(changeToolAction).mockReset());
 afterEach(cleanup);
 
 describe('saving a tool that someone else saved meanwhile', () => {
+  it('keeps a typed name for review before replacing a newer name', async () => {
+    const now = { ...OPENED, name: 'Their name' };
+    vi.mocked(changeToolAction)
+      .mockResolvedValueOnce({ kind: 'meanwhile', now })
+      .mockResolvedValue({ kind: 'changed' });
+    await edit(HOME);
+    const name = dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    await actor.clear(name);
+    await actor.paste('My name');
+    await save();
+    expect((await dialog().findByRole('alert')).textContent).toContain(now.name);
+    expect(name.value).toBe('My name');
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]?.[1]).toEqual({ name: 'My name', was: { name: OPENED.name } });
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent()[1]?.[1]).toEqual({ name: 'My name', was: { name: now.name } });
+  });
+
   it('keeps the typed content picker address and waits for confirmation after a conflict', async () => {
     vi.mocked(changeToolAction)
       .mockResolvedValueOnce({ kind: 'meanwhile', now: { ...OPENED, deepLinkUrl: PICKER } })

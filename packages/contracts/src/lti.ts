@@ -67,6 +67,7 @@ export const LtiToolChange = z
     /** What the caller saw before: if a changed field no longer matches, nothing is saved (409). */
     was: z
       .strictObject({
+        name: toolFields.name,
         allowedFields: toolFields.allowedFields,
         redirectUris: toolFields.redirectUris,
         custom: toolFields.custom,

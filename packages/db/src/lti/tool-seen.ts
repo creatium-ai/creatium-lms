@@ -3,6 +3,7 @@ import { type LtiToolRow } from './tools.js';
 
 /** The fields compared before a save from an older page. */
 const SEEN_FIELDS = [
+  'name',
   'allowedFields',
   'redirectUris',
   'custom',

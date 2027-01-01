@@ -189,7 +189,10 @@ describe('editing a tool', () => {
     const view: ToolsView = { kind: 'list', tools: [aTool()], sharesPersonData: true };
     rerender(<ToolsScreen entry={ENTRY} view={view} canMakeCourse={false} />);
     await press('Save');
-    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual({ name: 'Practice coach 2' });
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual({
+      name: 'Practice coach 2',
+      was: { name: 'Practice coach' },
+    });
   });
 
   it('says with a change of the personal fields what they were when it opened', async () => {

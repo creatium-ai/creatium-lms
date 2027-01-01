@@ -452,6 +452,26 @@ async function registeredTool(overrides: Record<string, unknown> = {}) {
   };
 }
 
+it('guards a rename without blocking other edits, retries or older clients', async () => {
+  const t = await registeredTool({ name: 'Original', loginUrl: priorUrl });
+  const rename = { name: 'First rename', was: { name: 'Original' } };
+  expect((await t.save(rename, t.colleague)).status).toBe(200);
+  expect((await t.save(rename)).status).toBe(200);
+  expect((await t.save({ loginUrl: newerUrl, was: { loginUrl: priorUrl } })).status).toBe(200);
+  const before = await t.row();
+  expect(before).toMatchObject({ name: 'First rename', loginUrl: newerUrl });
+  expect(await t.changes()).toHaveLength(2);
+
+  const stale = await t.save({ name: 'Stale rename', loginUrl: staleUrl, was: rename.was });
+  expect(stale.status).toBe(409);
+  expect(stale.body.error.details).toContainEqual(expect.objectContaining({ path: 'name' }));
+  expect(await t.row()).toEqual(before);
+  expect(await t.changes()).toHaveLength(2);
+
+  expect((await t.save({ name: 'Legacy rename' })).status).toBe(200);
+  expect((await t.row()).name).toBe('Legacy rename');
+});
+
 it.each(urlFields)('refuses a stale change to %s and leaves the newer URL', async (field) => {
   const t = await registeredTool({ [field]: priorUrl });
   expect(

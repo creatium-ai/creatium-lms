@@ -31,6 +31,7 @@ describe('what an admin saw before changing an outside tool', () => {
 
   it.each([
     {},
+    { was: { name: 'Earlier' } },
     { was: { redirectUris: ['https://example.test/launch'] } },
     { was: { custom: {} } },
   ])('accepts a change without was or with one previously seen value: %j', (seen) => {
@@ -38,7 +39,7 @@ describe('what an admin saw before changing an outside tool', () => {
     expect(LtiToolChange.parse(change)).toEqual(change);
   });
 
-  it.each([[{ was }], [{ name: 'x', was: {} }], [{ name: 'x', was: { ...was, name: 'y' } }]])(
+  it.each([[{ was }], [{ name: 'x', was: {} }], [{ name: 'x', was: { ...was, unknown: 'y' } }]])(
     'are no change of their own, and nothing else: %j',
     (body) => {
       expect(LtiToolChange.safeParse(body).success).toBe(false);
