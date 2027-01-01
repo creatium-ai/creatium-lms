@@ -54,9 +54,8 @@ afterEach(cleanup);
 describe('the question bank', () => {
   it('shows each question with what it is', () => {
     show();
-    const row = screen.getByRole('listitem');
-    expect(within(row).getByRole('heading').textContent).toBe('Who do you call first?');
-    expect(row.textContent).toContain('One right answer, Safety');
+    const row = screen.getByRole('heading', { name: 'Who do you call first?' }).closest('li');
+    expect(row?.textContent).toContain('One right answer, Safety');
   });
 
   it('adds a question once its right answer is ticked', async () => {

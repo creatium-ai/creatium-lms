@@ -49,6 +49,7 @@ const show = (isFramed = false) => {
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => new EventTarget());
   resetNavigation('/');
+  window.history.replaceState(null, '', '/');
   [launchItem, confirmFinished].forEach((call) => vi.mocked(call).mockReset());
   vi.mocked(readOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
 });

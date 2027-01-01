@@ -1,8 +1,8 @@
 'use client';
 
 import type { CourseSurvey } from '@open-lms/contracts';
-import { SectionCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { LinkCard } from '../_course/LinkCard';
 import { feedbackPath } from '../_course/model';
 import { EditLink } from '../_outline/details-styles';
 import { answersText, askedText, averageText, FEEDBACK_COPY as C } from './copy';
@@ -36,16 +36,16 @@ export function FeedbackSection({ courseId, view }: FeedbackSectionProps): JSX.E
   }
   const survey = view.kind === 'survey' ? view.survey : null;
   return (
-    <SectionCard
+    <LinkCard
       title={C.title}
-      description={survey === null ? C.unread : askedText(survey)}
-      actions={
+      words={survey === null ? C.unread : askedText(survey)}
+      change={
         <EditLink href={feedbackPath(courseId)} aria-label={`${C.change} feedback`}>
           {C.change}
         </EditLink>
       }
     >
       {survey !== null && survey.answers > 0 ? <SoFar courseId={courseId} survey={survey} /> : null}
-    </SectionCard>
+    </LinkCard>
   );
 }

@@ -30,6 +30,10 @@ const emailOf = (person: XmlElement): string =>
 const titleOf = (group: XmlElement): string =>
   textAt(group, 'description', 'short') || textAt(group, 'description', 'long') || idOf(group);
 
+const isLearner = (member: XmlElement, role: XmlElement): boolean =>
+  textAt(member, 'idtype') !== GROUP_MEMBER &&
+  LEARNER.has(attribute(role, 'roletype')?.trim().toLowerCase() ?? '');
+
 /** What one role of a member asks for. */
 function changeOf(member: XmlElement, role: XmlElement): Pick<ListLine, 'change' | 'reason'> {
   const state = attribute(role, 'recstatus')?.trim() ?? '';
@@ -38,10 +42,7 @@ function changeOf(member: XmlElement, role: XmlElement): Pick<ListLine, 'change'
   if (!RECORD_STATES.has(state) || !MEMBER_STATES.has(status)) {
     return { change, reason: 'bad_change' };
   }
-  const isLearner =
-    textAt(member, 'idtype') !== GROUP_MEMBER &&
-    LEARNER.has(attribute(role, 'roletype')?.trim().toLowerCase() ?? '');
-  return isLearner ? { change } : { change, reason: 'not_learner' };
+  return isLearner(member, role) ? { change } : { change, reason: 'not_learner' };
 }
 
 function linesIn(root: XmlElement): ListLine[] {

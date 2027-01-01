@@ -101,6 +101,7 @@ const show = async (now: MyQuestions) => {
 const press = (name: string) =>
   act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+const isPicked = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked');
 const heading = (name: string) => screen.findByRole('heading', { name });
 
 beforeEach(() => {
@@ -146,7 +147,7 @@ describe('a lesson of questions', () => {
 
     await press(C.next);
     expect(await heading('Question text 2')).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: PRESS.text }).checked).toBe(false);
+    expect(isPicked(PRESS.text)).toBe('false');
   });
 
   it('goes to the result after the last one, and reads the course again', async () => {
@@ -209,7 +210,7 @@ describe('a lesson of questions', () => {
     pick(LEAD.text);
     await press(C.answer);
     expect(screen.getByText(TROUBLE.failed)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: LEAD.text }).checked).toBe(true);
+    expect(isPicked(LEAD.text)).toBe('true');
   });
 
   it('shows where the learner is when another window was first', async () => {

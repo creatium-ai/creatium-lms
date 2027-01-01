@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { WithMenu } from '../PackageMenu';
 
@@ -14,6 +14,8 @@ const show = () =>
   );
 const frame = () => screen.getByTitle('The page');
 const line = (name: string) => screen.getByRole('button', { name });
+
+afterEach(cleanup);
 
 it('begins with the first page, and a heading is no page to open', () => {
   show();

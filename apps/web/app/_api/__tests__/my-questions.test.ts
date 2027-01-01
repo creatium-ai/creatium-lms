@@ -22,9 +22,9 @@ describe('the questions of a lesson', () => {
     const { context, sent } = api(MINE);
     expect(await readMyQuestions(ATTEMPT_ID, context)).toEqual({ ok: true, data: MINE });
     await beginMyTry(ATTEMPT_ID, context);
-    expect(sent()).toMatchObject([
-      ['GET', PATH],
-      ['POST', PATH],
+    expect(sent()).toEqual([
+      ['GET', PATH, undefined],
+      ['POST', PATH, undefined],
     ]);
   });
 

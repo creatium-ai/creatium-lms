@@ -51,8 +51,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/course-backups/settings', 'platform.manage'],
   ['get', '/course-backups', 'platform.manage'],
   // What is in a course is for who manages courses, also in a file of it.
-  ['delete', '/course-backups/:id', 'platform.manage'],
   ['get', '/course-backups/:id/file', 'courses.manage'],
+  ['delete', '/course-backups/:id', 'platform.manage'],
   ['post', '/course-backups/:id/restore', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
@@ -120,19 +120,9 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/sessions/:dateId/calendar', 'signed-in'],
   ['get', '/me/attempts/:attemptId/sessions', 'signed-in'],
   ['put', '/me/attempts/:attemptId/sessions', 'signed-in'],
-  ['get', '/me/attempts/:attemptId/sessions/:dateId/calendar', 'signed-in'],
-  ['get', '/courses/:courseId/sessions', anyOf('courses.manage', OVER_UNITS)],
-  ['post', '/courses/:courseId/sessions/:itemId/dates', 'courses.manage'],
-  ['put', '/courses/:courseId/session-dates/:dateId', 'courses.manage'],
-  ['post', '/courses/:courseId/session-dates/:dateId/cancel', 'courses.manage'],
-  ['get', '/courses/:courseId/session-dates/:dateId/people', OVER_UNITS],
-  [
-    'post',
-    '/courses/:courseId/session-dates/:dateId/attendance',
-    changesOverUnits('progress.read'),
-  ],
   ['get', '/me/attempts/:attemptId/question-tries', 'signed-in'],
   ['post', '/me/attempts/:attemptId/question-tries', 'signed-in'],
   ['post', '/me/attempts/:attemptId/question-tries/:tryId/answers', 'signed-in'],
@@ -161,6 +151,16 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/group-sets', 'enrolments.manage'],
   ['patch', '/courses/:courseId/group-sets/:setId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/group-sets/:setId', 'enrolments.manage'],
+  ['get', '/courses/:courseId/sessions', anyOf('courses.manage', OVER_UNITS)],
+  ['get', '/courses/:courseId/session-dates/:dateId/people', OVER_UNITS],
+  ['post', '/courses/:courseId/sessions/:itemId/dates', 'courses.manage'],
+  ['put', '/courses/:courseId/session-dates/:dateId', 'courses.manage'],
+  ['post', '/courses/:courseId/session-dates/:dateId/cancel', 'courses.manage'],
+  [
+    'post',
+    '/courses/:courseId/session-dates/:dateId/attendance',
+    changesOverUnits('progress.read'),
+  ],
   ['get', '/progress/summary', OVER_UNITS],
   ['get', '/progress/units', OVER_UNITS],
   ['get', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],
@@ -221,7 +221,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|skills|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|category-rules|course-backups|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|skills|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;
