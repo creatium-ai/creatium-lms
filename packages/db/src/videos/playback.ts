@@ -26,11 +26,12 @@ export interface PlaybackRequest {
 
 /**
  * `no_file`: the course or item plays an address, not an uploaded file. `item_not_found`: the item
- * was taken out of the course, hidden, or closed until a later day.
+ * was taken out of the course, or hidden. `opens_after`: it is closed until a later day.
  */
 export type PlaybackRefusal =
   | 'not_found'
   | 'item_not_found'
+  | 'opens_after'
   | 'not_enrolled'
   | 'not_published'
   | 'deactivated'
@@ -146,6 +147,7 @@ interface Standing {
   open: boolean;
   current: boolean;
   there: boolean;
+  due: boolean;
   file: boolean;
 }
 
@@ -156,7 +158,9 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
                u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
                a.item_id is null or exists (select 1 from course_items i
-                 where i.id = a.item_id and ${isShown()} and ${isOpen()}) as "there",
+                 where i.id = a.item_id and ${isShown()}) as "there",
+               a.item_id is null or exists (select 1 from course_items i
+                 where i.id = a.item_id and ${isOpen()}) as "due",
                ${FILE_OF_ATTEMPT} is not null as "file"
         from attempts a
         join enrolments e on e.id = a.enrolment_id
@@ -174,6 +178,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
     [!found.there, 'item_not_found'],
+    [!found.due, 'opens_after'],
     [!found.file, 'no_file'],
     [!found.current, 'superseded'],
   ];

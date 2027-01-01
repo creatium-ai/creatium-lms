@@ -14,6 +14,7 @@ export const pageItem = (key: string, was: DraftItem | undefined, written: Writt
   id: was?.id ?? null,
   title: written.title,
   optional: was?.optional,
+  hidden: was?.hidden,
   opens: was?.opens,
   description: was?.description ?? null,
   content: contentOf(was, written),

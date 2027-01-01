@@ -34,7 +34,7 @@ const Module = z.object({
   opens: Opens,
   items: z.array(Item),
 });
-const Home = z.object({ key: Text, title: Name });
+const Home = z.object({ key: Text, title: Name, hidden: Hidden, opens: Opens });
 const Index = z.int().min(0);
 
 const Change = z.discriminatedUnion('do', [

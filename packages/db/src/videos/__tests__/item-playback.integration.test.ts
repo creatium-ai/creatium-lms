@@ -137,7 +137,7 @@ describe('playing an item with an uploaded file', () => {
     const status = {
       'item taken out': 'item_not_found',
       'item hidden': 'item_not_found',
-      'item closed': 'item_not_found',
+      'item closed': 'opens_after',
       'enrolment removed': 'not_enrolled',
       'course unpublished': 'not_published',
     }[what];

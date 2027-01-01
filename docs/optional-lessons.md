@@ -8,7 +8,7 @@ A hidden lesson, or any lesson in a hidden module, does not count and does not e
 
 A lesson or a module can open on a fixed day and time (`opens_at`), or some days after the learner starts the course (`opens_after_days`, 0 to 730). With a date on both, the later one counts. `items/opening` is the one rule for it; every place that opens or reads a lesson for a learner uses it beside `items/shown`.
 
-- A closed lesson stays in its place and still counts as required, so nobody finishes the course before it opens. It answers `opens_after`, as a lesson does that waits for another one, and `opensAfter.opensAt` says when.
+- A closed lesson stays in its place and still counts as required, so nobody finishes the course before it opens. It answers `opens_after`, as a lesson does that waits for another one, and `opensAfter.opensAt` says when. An uploaded video that is playing at that moment gets the same answer with its next address.
 - In a course that opens in order, a lesson needs its turn and its date. The ones behind a closed lesson give its date.
 - Days are 24 hours each, counted from the enrollment (`enrolments.created_at`). A course that is taken again for a new certificate keeps its enrollment, so its days are still counted from the first time.
 - A date that is moved later closes the lesson again, also for somebody who opened it. What they did is kept. A lesson that is open in a browser at that moment can still save its progress.

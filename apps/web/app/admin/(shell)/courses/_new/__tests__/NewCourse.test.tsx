@@ -21,6 +21,7 @@ import type { SaveResult } from '../../_actions/change';
 import { addCourse } from '../../_actions/add-course';
 import { createCourse } from '../../../../../_api/courses';
 import { shrink } from '../../../brand/_screen/shrink';
+import { NOTHING_SHOWN } from '../../_copy/reasons';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
@@ -583,6 +584,16 @@ describe('saving a new course', () => {
     noButton('Add content');
     expect(isMainButton(NEW_COPY.draft.full)).toBe(true);
     expect(stepsShown()[1]).toBe('Content');
+  });
+
+  it('asks for a lesson that learners see before it can be published', () => {
+    const item = { ...anItem(1, 'Guide', { hidden: true }), id: null, key: 'new-2' };
+    const home = NEW_EDIT.draft[0]!;
+    const edit = withChange(NEW_EDIT, { do: 'add_item', home, item });
+    keepCourse(ADMIN, { step: 'preview', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText(NOTHING_SHOWN)).toBeTruthy();
+    noButton(/^Publish/);
   });
 
   it('leads to the draft when publishing fails, so nothing is created twice', async () => {

@@ -19,7 +19,7 @@ import { type Stores } from './entries.js';
 import { Files } from './files.js';
 import { type LtiSettings } from '../lti/settings.js';
 import { restoreChoices } from './tool-choices.js';
-import { isTool, toolsIn } from './format.js';
+import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
 import { InnerPackageRefused, refusedFile, refusedZip } from './refused.js';
@@ -67,13 +67,11 @@ async function fromFile(
   if (before) {
     return { course: before, toolsLeftOut, isNew: false };
   }
+  // A tool may be left out. Its lesson counts here: the course had one, and the answer names it.
   const lessons = shownIn(
     checked.course.modules?.map(({ hidden, lessons: items }) => ({ hidden, items })) ?? [],
   );
-  const kept = lessons.filter(
-    ({ content }) => !isTool(content) || (content.choice && checked.tools?.has(content.choice)),
-  );
-  if (kept.length && kept.every((lesson) => lesson.optional)) {
+  if (lessons.length > 0 && lessons.every((lesson) => lesson.optional)) {
     throw refusedFile('Keep at least one required lesson in the course.');
   }
   requireStores(stores, checked);

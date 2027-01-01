@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import type { Change } from '../changes';
+import { homeOf, type Change } from '../changes';
 import { draftOf, savedOf } from '../draft';
 import { editOf, reconcile, withChange } from '../edit';
 import { ModuleSettings } from '../ModuleSettings';
@@ -85,6 +85,25 @@ describe('two authors', () => {
     expect(now?.opens).toEqual({ afterDays: 3 });
     expect(now?.items[0]).toMatchObject({ title: 'New guide', opens: { at: AT } });
   });
+
+  it.each(['change_item', 'add_item'] as const)(
+    'stay on a module that somebody else removed, made again for %s',
+    (did) => {
+      const mine = edited(moduleOpens({ afterDays: 3 }));
+      const change = {
+        change_item: { key: guide.id, ...guide, title: 'New guide' },
+        add_item: { key: 'new', ...anItem(3, 'Extra'), id: null },
+      }[did];
+      const again: Change = { do: did, home: homeOf(mine.draft[0]!), item: change };
+      const { draft } = reconcile(withChange(mine, again), {
+        ...start,
+        revision: start.revision + 1,
+        modules: [],
+      }).edit;
+      expect(draft).toMatchObject([{ id: null, title: 'Basics', opens: { afterDays: 3 } }]);
+      expect(savedOf(draft, [])).toMatchObject([{ opens: { afterDays: 3 } }]);
+    },
+  );
 
   it('send nothing of days that were never there, and null for one taken away', () => {
     const was = draftOf(start);
