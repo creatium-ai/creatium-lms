@@ -1,3 +1,4 @@
+import type { SkillPlan } from '@open-lms/contracts';
 import type { Access } from '../_courses/access';
 import { openFirst } from './open-first';
 
@@ -171,6 +172,8 @@ export interface Upskill {
   title: string;
   /** Left out for a course: only a skill has a level. */
   standing?: Standing;
+  /** The plan for a skill, or null when there is none yet. Left out where there cannot be one. */
+  plan?: SkillPlan | null;
   courses: readonly UpskillItem[];
   coaches: readonly UpskillItem[];
   roleplays: readonly UpskillItem[];

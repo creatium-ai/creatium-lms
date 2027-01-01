@@ -8,6 +8,7 @@ import {
   type UpskillItem,
 } from '../../_learning/model';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { MyPlan } from '../_shared/MyPlan';
 import ui from './ui.module.css';
 import styles from './upskill.module.css';
 
@@ -44,6 +45,19 @@ function standingText({ level, target }: Standing): string {
   return target === null ? now : `${now} · Target ${target}`;
 }
 
+/** What it is, where the person stands and their plan. */
+function Name({ upskill }: { upskill: UpskillData }): JSX.Element {
+  return (
+    <div className={styles.name}>
+      <h1>{upskill.title}</h1>
+      {upskill.standing ? <p>{standingText(upskill.standing)}</p> : null}
+      {upskill.plan ? (
+        <MyPlan skill={upskill} plan={upskill.plan} className={`${ui.button} ${styles.plan}`} />
+      ) : null}
+    </div>
+  );
+}
+
 /** Everything that helps with one skill, or is in one course, by kind. It opens on the first with items. */
 export function Upskill({ upskill }: { upskill: UpskillData }): JSX.Element {
   const [tab, setTab] = useState<(typeof TABS)[number]>(
@@ -53,10 +67,7 @@ export function Upskill({ upskill }: { upskill: UpskillData }): JSX.Element {
   return (
     <div className={`${ui.pane} ${styles.upskill}`}>
       <header className={styles.head}>
-        <div className={styles.name}>
-          <h1>{upskill.title}</h1>
-          {upskill.standing ? <p>{standingText(upskill.standing)}</p> : null}
-        </div>
+        <Name upskill={upskill} />
         <div className={`${ui.pills} ${styles.tabs}`} role="group" aria-label="Show">
           {TABS.map((each) => (
             <button

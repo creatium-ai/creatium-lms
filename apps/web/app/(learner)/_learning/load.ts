@@ -7,6 +7,7 @@ import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { readMySkillCourses } from '../../_api/my-skill-courses';
+import { readMySkillPlan } from '../../_api/skill-plans';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
 import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
@@ -35,22 +36,35 @@ export const sampleCourse = (id: string): Course | undefined =>
 // The page and its browser-tab title both need the profile; one request asks the API once.
 export const loadProfile = cache(() => readMyProfile());
 const loadSkillCourses = cache(readMySkillCourses);
+const loadSkillPlan = cache(readMySkillPlan);
+
+// An id of no skill has no courses either, and the profile says there is no such skill. An API that
+// is not updated yet has no such address.
+const isMissing = (result: ApiResult<unknown>): boolean =>
+  !result.ok && result.failure.code === 'not_found';
 
 /** One skill of the person's profile. `undefined` says there is no such skill in it. */
 export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | undefined>> {
   if (usesSample()) {
     return { ok: true, data: SAMPLE_UPSKILL.find(({ id }) => id === skillId) };
   }
-  const [profile, found] = await Promise.all([loadProfile(), loadSkillCourses(skillId)]);
+  const [profile, found, plan] = await Promise.all([
+    loadProfile(),
+    loadSkillCourses(skillId),
+    loadSkillPlan(skillId),
+  ]);
   if (!profile.ok) {
     return profile;
   }
-  // An id of no skill has no courses either, and the profile says there is no such skill.
-  if (!found.ok && found.failure.code !== 'not_found') {
+  if (!found.ok && !isMissing(found)) {
     return found;
   }
+  if (!plan.ok && !isMissing(plan)) {
+    return plan;
+  }
   const courses = found.ok ? found.data.courses : [];
-  return { ok: true, data: upskillOf(profile.data, skillId, courses) };
+  const mine = plan.ok ? plan.data.plan : undefined;
+  return { ok: true, data: upskillOf(profile.data, skillId, courses, mine) };
 }
 
 /** What the person's courses add up to. */

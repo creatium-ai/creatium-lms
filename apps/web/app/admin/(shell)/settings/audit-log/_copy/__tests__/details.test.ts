@@ -189,6 +189,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'job_role.deleted': ['job_role', { name: 'Dock worker' }],
   'job_role.targets_updated': ['job_role', {}],
   'person.job_title_changed': ['person', {}],
+  'person.skill_plan_changed': ['person', {}],
   'own_field.created': ['own_field', {}],
   'own_field.updated': [
     'own_field',
