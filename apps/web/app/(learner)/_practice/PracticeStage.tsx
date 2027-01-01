@@ -93,7 +93,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (
-    <Stage className={useLessonParts().stage}>
+    <Stage className={useLessonParts().stage} data-practice-stage="">
       <Frame
         ref={frame}
         src={launch.launchUrl}
