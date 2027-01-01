@@ -132,7 +132,7 @@ async function seedHandIns(db: Db, organisationId: string, userId: string): Prom
   const place = { organisationId, courseId, moduleId };
   const items = await db
     .insert(s.courseItems)
-    .values(each((i) => ({ ...ASSIGNMENT_ITEM, ...place, title: nameOf(i), position: i })))
+    .values(each((i) => ({ ...ASSIGNMENT_ITEM, ...place, title: nameOf(i), position: 0 })))
     .returning({ id: s.courseItems.id });
   const [enrolment] = await db
     .insert(s.enrolments)

@@ -93,13 +93,18 @@ export async function countAssignments(
   db: Database,
   { scope, courseId }: OfCourse,
 ): Promise<number | undefined> {
-  const ofCourse = and(
-    eq(courseItems.courseId, courses.id),
-    eq(courseItems.kind, 'assignment'),
-    isNull(courseItems.removedAt),
-  );
   const [found] = await db
-    .select({ count: db.$count(courseItems, ofCourse) })
+    .select({
+      count: db.$count(
+        courseItems,
+        and(
+          eq(courseItems.courseId, courses.id),
+          eq(courseItems.kind, 'assignment'),
+          isNull(courseItems.removedAt),
+          notDeleted,
+        ),
+      ),
+    })
     .from(courses)
     .where(
       and(
