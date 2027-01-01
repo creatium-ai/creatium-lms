@@ -42,6 +42,7 @@ export interface Things {
   mapping: string;
   jobRole: string;
   badge: string;
+  badgeAward: string;
   companyPolicy: string;
   /** Somebody who waits for an admin's yes. */
   joinRequest: string;
@@ -158,6 +159,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
     badge: (await first(schema.badges)).id,
+    badgeAward: (await first(schema.badgeAwards)).id,
     companyPolicy: (await first(schema.companyPolicies)).id,
     joinRequest: (await first(schema.companyJoinRequests)).id,
     savedReport: (await first(schema.savedReports)).id,

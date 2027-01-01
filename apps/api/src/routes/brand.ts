@@ -54,7 +54,7 @@ function iconConflict(version?: string) {
 }
 
 /** Neither the first name of an install nor that of the sample data is a company's own. */
-async function brandOf(db: Database, organisationId: string): Promise<Brand> {
+export async function brandOf(db: Database, organisationId: string): Promise<Brand> {
   const brand = await findBrand(db, organisationId);
   const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && !isUnnamedOrganisation(brand.name);
   return { ...brand, name: isNamed ? brand.name : null };

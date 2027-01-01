@@ -59,6 +59,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'badge.deleted': ['badge', { name: 'First aid' }],
   'badge.given': ['person', { badgeId: ID }],
   'badge.taken_back': ['person', { badgeId: ID }],
+  'badge.page_opened': ['person', { badgeId: ID }],
+  'badge.page_closed': ['person', { badgeId: ID }],
   'company_policy.created': ['company_policy', {}],
   'company_policy.published': ['company_policy', { policyVersion: '2', acceptAgain: 'yes' }],
   'company_policy.changed': ['company_policy', { changed: ['title', 'content', 'mustAccept'] }],

@@ -147,8 +147,9 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too, and so does that of a person's calendar.
-  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
+  // address carries its own proof too, and so do that of a person's calendar and of a badge that its
+  // owner made public.
+  it('are public only for the status checks and for addresses that are a key themselves', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
@@ -156,6 +157,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/public/badges/:key',
+      '/public/badges/:key/logo',
       '/media/videos/:token',
     ]);
   });
@@ -172,6 +175,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/public/badges/:key',
+      '/public/badges/:key/logo',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -370,6 +375,10 @@ describe('the routes', () => {
       'put /badges/:id/people/:userId': 'platform.manage',
       'delete /badges/:id/people/:userId': 'platform.manage',
       'get /me/badges': 'signed-in',
+      'post /me/badges/:id/page': 'signed-in',
+      'delete /me/badges/:id/page': 'signed-in',
+      'get /public/badges/:key': 'public',
+      'get /public/badges/:key/logo': 'public',
       'get /company-policies': 'platform.manage',
       'post /company-policies': 'platform.manage',
       'get /company-policies/:id': 'platform.manage',

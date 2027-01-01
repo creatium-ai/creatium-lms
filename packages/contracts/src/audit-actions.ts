@@ -120,6 +120,8 @@ export const AUDIT_ACTIONS = [
   'badge.deleted',
   'badge.given',
   'badge.taken_back',
+  'badge.page_opened',
+  'badge.page_closed',
   'company_policy.created',
   'company_policy.published',
   'company_policy.changed',

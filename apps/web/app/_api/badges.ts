@@ -1,15 +1,17 @@
 import 'server-only';
 import {
   Badge,
+  BadgePage,
+  BadgeParams,
   BadgePeople,
   Badges,
   MyBadges,
   type BadgeChangesBody,
   type NewBadgeBody,
 } from '@open-lms/contracts';
-import { z } from 'zod';
+import { z, type ZodType } from 'zod';
 import { callAdminApi } from './admin-call';
-import { callApi, type ApiCallContext } from './call';
+import { callApi, type ApiCallContext, type ApiResult } from './call';
 
 const BADGES = '/badges';
 const one = (id: string): string => `${BADGES}/${encodeURIComponent(id)}`;
@@ -19,6 +21,23 @@ const holder = (id: string, userId: string): string =>
 /** The badges the signed-in person has. */
 export const readMyBadges = (context?: ApiCallContext) =>
   callApi({ method: 'GET', path: '/me/badges', shape: MyBadges }, context);
+
+const UNKNOWN = {
+  ok: false,
+  failure: { code: 'not_found', status: 404, requestId: null },
+} as const;
+
+/** The public page of one badge the signed-in person has: made with POST, taken away with DELETE. */
+async function ownPage<T>(
+  method: 'POST' | 'DELETE',
+  id: string,
+  shape: ZodType<T>,
+): Promise<ApiResult<T>> {
+  const own = BadgeParams.safeParse({ id });
+  return own.success ? callApi({ method, path: `/me/badges/${own.data.id}/page`, shape }) : UNKNOWN;
+}
+export const openBadgePage = (id: string) => ownPage('POST', id, BadgePage);
+export const closeBadgePage = (id: string) => ownPage('DELETE', id, z.null());
 
 export const fetchBadges = () => callAdminApi({ path: BADGES, shape: Badges });
 
