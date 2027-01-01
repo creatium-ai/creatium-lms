@@ -24,6 +24,7 @@ vi.mock(
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_policies/open-policy', () => ({ openPolicy: async () => null }));
 
 const base = 'https://api.example.test';
 const api = base + '/admin/jobs';
@@ -179,17 +180,44 @@ it('shows that a worker is off after the last result', async () => {
   expect(button()).toBeNull();
 });
 
-it('offers another try when the run that was asked again has failed again', async () => {
-  const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+it.each([false, true])(
+  'returns focus to Try again after a refresh (new run: %s)',
+  async (newRun) => {
+    const { rerender } = renderInTheme(<Jobs items={[failedMail]} />);
+    send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const receipt = await screen.findByText(pending);
+    expect(document.activeElement).toBe(receipt);
+    // The same results drawn again change nothing.
+    rerender(<Jobs items={[failedMail]} />);
+    expect(button()).toBeNull();
+    if (newRun) {
+      rerender(<Jobs items={[{ ...failedMail, retryRequested: true, canRetry: false }]} />);
+      expect(document.activeElement).toBe(receipt);
+    }
+    const next = newRun ? crypto.randomUUID() : failedMail.runId;
+    rerender(<Jobs items={[{ ...failedMail, runId: next }]} />);
+    expect(button()).toBeTruthy();
+    expect(screen.queryByText(pending)).toBeNull();
+    expect(document.activeElement).toBe(button());
+  },
+);
+
+it('keeps focus on another job when the retry message clears', async () => {
+  const other = job('notifications', failed);
+  const { rerender } = renderInTheme(<Jobs items={[failedMail, other]} />);
   send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
   await userEvent.click(button()!);
-  expect(await screen.findByText(pending)).toBeTruthy();
-  // The same results drawn again change nothing.
-  rerender(<Jobs items={[failedMail]} />);
-  expect(button()).toBeNull();
-  rerender(<Jobs items={[{ ...failedMail, runId: crypto.randomUUID() }]} />);
+  const receipt = await screen.findByText(pending);
+  rerender(<Jobs items={[{ ...failedMail, retryRequested: true, canRetry: false }, other]} />);
+  expect(document.activeElement).toBe(receipt);
+  const moved = screen.getByRole(buttonRole, { name: `Try again for ${JOB_LABELS.notifications}` });
+  moved.focus();
+  rerender(<Jobs items={[{ ...failedMail }, other]} />);
   expect(button()).toBeTruthy();
-  expect(screen.queryByText(pending)).toBeNull();
+  expect(document.activeElement).toBe(moved);
 });
 
 it('ignores a late retry receipt when a newer run has already failed', async () => {
@@ -236,6 +264,7 @@ it('shows an unconfirmed retry after a thrown action and unlocks on refresh', as
   expect(await screen.findByText(/Could not confirm/)).toBeTruthy();
   expect(send).not.toHaveBeenCalled();
   rerender(<Jobs items={[{ ...failedMail }]} />);
+  expect(document.activeElement).toBe(button());
   send.mockResolvedValueOnce(Response.json({ result: 'requested' }));
   await userEvent.click(button()!);
   expect(await screen.findByText(pending)).toBeTruthy();

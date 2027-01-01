@@ -147,6 +147,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
+  accepted_policies: {
+    title: 'Accepted policies',
+    columns: [
+      ['policy', 'Policy'],
+      ['version', 'Version'],
+      ['accepted_at', 'Accepted'],
+    ],
+  },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },
   devices: {

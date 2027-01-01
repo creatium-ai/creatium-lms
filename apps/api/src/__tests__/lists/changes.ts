@@ -152,6 +152,13 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
       sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,
     add: addTexts,
   },
+  '/company-policies/:id/people': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id) =>
+      sql`update users set status = 'deactivated', deactivated_at = now() where id = ${id}`,
+    ...addNamed('users', 'display_name', person),
+  },
   '/deleted-courses': {
     remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,
     add: (company) => [

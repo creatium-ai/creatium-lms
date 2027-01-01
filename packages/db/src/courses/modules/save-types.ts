@@ -36,6 +36,7 @@ export type SaveRefusal =
   | 'shown_lesson'
   | 'no_such_skill'
   | 'no_such_page'
+  | 'ordered_package_already_in_course'
   | 'no_package';
 
 /**
