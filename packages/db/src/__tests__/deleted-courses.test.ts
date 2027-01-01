@@ -131,6 +131,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'category-rules/lock.ts lockBeforeMove',
     'category-rules/lock.ts lockBeforePublishing',
     'enrolment-rules/change.ts holdEnrolling',
+    // `openEnrolment` has the condition, and nothing is read from the lock itself.
+    'courses/glossary/suggest.ts holdCourse',
   ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
@@ -182,6 +184,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
+    // Its automatic files say whether it is gone for good. One that can come back is still there.
+    'course-backups/list.ts listCourseBackups',
     'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
     'lesson-pages/gone.ts pagesAreGone',

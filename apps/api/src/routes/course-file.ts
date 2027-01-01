@@ -4,6 +4,8 @@ import {
   type ErrorCode,
   ImportCourseQuery,
   ImportedCourse,
+  ImportedMoodleCourse,
+  MOODLE_FILE_TYPE,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { z } from 'zod';
@@ -11,6 +13,7 @@ import { type TakenHere } from '../course-file/check-videos.js';
 import { type Stores } from '../course-file/entries.js';
 import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
+import { importMoodle } from '../course-file/moodle/import-moodle.js';
 import { type LtiSettings } from '../lti/settings.js';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
@@ -23,6 +26,14 @@ const ERRORS: ErrorCode[] = [
   'too_many_requests',
   'content_unavailable',
   'storage_unavailable',
+];
+
+const IMPORT_ERRORS: ErrorCode[] = [
+  'package_refused',
+  'company_storage_limit',
+  'company_categories_limit',
+  'conflict',
+  ...ERRORS,
 ];
 
 interface AskedBy extends Asked {
@@ -76,13 +87,7 @@ function registerCourseImport(
     rawBody: COURSE_FILE_TYPE,
     response: ImportedCourse,
     status: 201,
-    errors: [
-      'package_refused',
-      'company_storage_limit',
-      'company_categories_limit',
-      'conflict',
-      ...ERRORS,
-    ],
+    errors: IMPORT_ERRORS,
     handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const context = { db: db(), stores, actor, log, here, settings };
@@ -91,6 +96,35 @@ function registerCourseImport(
         log({ level: 'info', msg: 'course made from a file', courseId: course.id });
       }
       return { course: await describeCourse(db(), course), ...leftOut };
+    },
+  });
+}
+
+/** Makes a new draft from the backup of a course in Moodle. */
+function registerMoodleImport(
+  api: Api,
+  db: () => Database,
+  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+): void {
+  const here = { maxVideoBytes, maxLessonFileBytes };
+  api.route({
+    method: 'post',
+    path: '/courses/import/moodle',
+    access: ACCESS,
+    query: ImportCourseQuery,
+    rawBody: MOODLE_FILE_TYPE,
+    response: ImportedMoodleCourse,
+    status: 201,
+    errors: IMPORT_ERRORS,
+    handler: async ({ principal, requestId, query, raw, log }) => {
+      const actor = actorOf(principal, requestId);
+      const context = { db: db(), stores, actor, log, here, settings };
+      const { course, leftOut, isNew } = await importMoodle(context, raw, query.key);
+      if (isNew) {
+        const { count } = leftOut;
+        log({ level: 'info', msg: 'course made from Moodle', courseId: course.id, leftOut: count });
+      }
+      return { course: await describeCourse(db(), course), leftOut };
     },
   });
 }
@@ -104,4 +138,5 @@ export function registerCourseFileRoutes(
 ): void {
   registerCourseExport(api, db, options);
   registerCourseImport(api, db, options);
+  registerMoodleImport(api, db, options);
 }
