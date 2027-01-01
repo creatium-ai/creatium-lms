@@ -168,17 +168,21 @@ function Collection(props: CollectionProps): JSX.Element {
   );
 }
 
-/** A list that the people of a course fill together: one form, and everything that came in. */
+/**
+ * A list that the people of a course fill together: one form, and everything that came in.
+ * `data-task` tells a theme that entries are still asked for, which comes before the next lesson.
+ */
 export function CollectionPlayer({ live }: PlayerProps): JSX.Element {
   const { opened: form, failed, again } = useArrival(live, formOf);
   const isFramed = useLessonFrame() !== null;
   const attemptId = live.course.attempt?.attemptId;
+  const isDone = live.course.state === 'completed';
   if (form === null || attemptId === undefined) {
     return <NotOpen what="collection" failed={failed} again={again} />;
   }
   return (
     <Stage>
-      <Sheet data-framed={isFramed || undefined}>
+      <Sheet data-task={isDone ? undefined : ''} data-framed={isFramed || undefined}>
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <S.Parts>
           <Collection

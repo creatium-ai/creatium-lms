@@ -19,7 +19,7 @@ test('an author lets each group fill a collection by itself', async ({
 }) => {
   const modules = new ModulesPage(page);
   const { courses } = modules;
-  const groups = courses.dialog.getByRole('combobox', { name: 'Groups' });
+  const groups = courses.dialog.getByRole('combobox', { name: 'Groups', exact: true });
   await makeGroupSet(request, await signInAs('admin'), COURSES.divided, 'Classes');
 
   await modules.open(COURSES.divided);
@@ -58,14 +58,19 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
       main.getByText('You add for North garden. The other groups can read it.'),
     ).toBeVisible();
     await expect(main.getByText('Marigold')).toBeVisible();
+    const filter = main.getByRole('combobox', { name: 'Group', exact: true });
     const show = async (group: string) => {
-      await main.getByRole('combobox', { name: 'Group' }).click();
+      await filter.click();
       await page.getByRole('option', { name: group, exact: true }).click();
     };
     await show('North garden (your group)');
     await expect(main.getByText('No entries yet')).toBeVisible();
     await show('South garden');
     await expect(main.getByText('Marigold')).toBeVisible();
+    // The entries start where the fields above them do, in each theme.
+    const first = main.getByRole('listitem').filter({ hasText: 'Marigold' });
+    const [entryAt, filterAt] = [await first.boundingBox(), await filter.boundingBox()];
+    expect(entryAt?.x).toBeCloseTo(filterAt?.x ?? 0, 0);
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
   });

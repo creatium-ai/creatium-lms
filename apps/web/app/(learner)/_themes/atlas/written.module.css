@@ -73,7 +73,7 @@
   }
 
   .column article figure > a,
-  .column:has(article) button[data-variant='primary']:not([data-cover] + button) {
+  .column:has(article:not([data-task])) button[data-variant='primary']:not([data-cover] + button) {
     color: var(--teal);
     background: transparent;
     border: 1px solid var(--teal);

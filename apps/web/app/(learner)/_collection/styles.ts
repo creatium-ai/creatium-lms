@@ -49,7 +49,13 @@ export const Buttons = styled('div')(({ theme }) => ({
   gap: theme.maker.space.sm,
 }));
 
-export const List = styled('ul')({ display: 'grid', margin: 0, padding: 0, listStyle: 'none' });
+export const List = styled('ul')({
+  display: 'grid',
+  margin: 0,
+  listStyle: 'none',
+  // Twice, as a theme can give each list on a written page room at its start.
+  '&&': { padding: 0 },
+});
 
 export const Entry = styled('li')(({ theme }) => ({
   display: 'grid',
