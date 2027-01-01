@@ -64,9 +64,10 @@ beforeEach(async () => {
   await as(ada).put(`/me/catalog/${course}`).expect(200, { status: 'requested' });
 });
 
-it('is set by who runs the platform, and is off before', async () => {
+it('is set by an admin of either kind, and is off before', async () => {
   await owner().get(SETTING).expect(200, { managersAnswer: false });
-  for (const role of ['learner', 'manager', 'author', 'admin']) {
+  await as(admin, 'admin').get(SETTING).expect(200, { managersAnswer: false });
+  for (const role of ['learner', 'manager', 'author', 'auditor']) {
     await as(ada, role).get(SETTING).expect(403);
     await as(ada, role).put(SETTING).send(ON).expect(403);
   }
