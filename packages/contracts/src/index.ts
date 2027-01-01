@@ -31,6 +31,7 @@ export * from './notifications.js';
 export * from './devices.js';
 export * from './groups.js';
 export * from './lti.js';
+export * from './lti-shared.js';
 export * from './people.js';
 export * from './people-import.js';
 export * from './invites.js';

@@ -159,5 +159,7 @@ export const MeResponse = z.object({
   hasCatalog: z.literal(true).optional(),
   /** The catalog check failed. Ask for the list on the Courses page. */
   catalogCheckFailed: z.literal(true).optional(),
+  /** Set for somebody who came from another LMS: the one course they can open. */
+  onlyCourse: z.guid().optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;
