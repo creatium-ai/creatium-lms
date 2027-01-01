@@ -1,4 +1,4 @@
-// The add-on routes of the mock API: outside tools that come as one file. It allows one host.
+// The add-on routes of the mock API: outside tools that come as one file. It allows two hosts.
 import {
   addonAbout,
   addonAsks,
@@ -16,7 +16,7 @@ import {
 import { failure, type Answer } from './answers.ts';
 import { iconOf, keepFile, update, updateOf } from './lti-addon-updates.ts';
 
-const LISTED = 'quiz.example.org';
+const LISTED = ['quiz.example.org', 'lab.example.org'];
 const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
 const PATH = /^\/admin\/lti\/addons(?:\/read|\/([^/]+)\/paused)?$/;
 export const isAddonsPath = (pathname: string): boolean => PATH.test(pathname);
@@ -46,7 +46,7 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
     return { kind: 'wrong', parts: ['initiate_login_uri'] };
   }
   const about = addonAbout(file);
-  if (about.domain !== LISTED) {
+  if (!LISTED.includes(about.domain)) {
     return { kind: 'not_listed', hosts: [about.domain] };
   }
   const there = ofDomain(tools, file);
@@ -61,6 +61,15 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
 
 const ofDomain = (tools: readonly LtiTool[], file: AddonFile): LtiTool | undefined =>
   tools.find(({ addon }) => addon?.domain === addonAbout(file).domain);
+
+/** Whoever runs the server takes one host off its list. */
+export function delist(tools: readonly LtiTool[], domain: string): void {
+  for (const { addon } of tools) {
+    if (addon?.domain === domain) {
+      addon.stopped = 'not_listed';
+    }
+  }
+}
 
 /** An admin stops an add-on, or turns it back on. */
 function pause(id: string, body: unknown, tools: readonly LtiTool[]): Answer {

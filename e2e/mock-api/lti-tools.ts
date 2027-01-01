@@ -3,7 +3,7 @@ import { browser, browserPath, picker, pickerPath } from './tool-picker.ts';
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
-import { isAddonsPath, lessonAddonsOf, onAddons } from './lti-addons.ts';
+import { delist, isAddonsPath, lessonAddonsOf, onAddons } from './lti-addons.ts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { movedFields } from './lti-tool-seen.ts';
@@ -216,8 +216,13 @@ export async function answerLtiTools(
     return browser(req, res, url);
   }
   if (url.pathname === CONTROL_PATH) {
-    const { install } = (await readJson(req)) as { install: LtiToolsControl };
+    const body = (await readJson(req)) as { install: LtiToolsControl } | { delist: string };
     const token = url.searchParams.get('token') ?? '';
+    if ('delist' in body) {
+      delist(toolsOf(token), body.delist);
+      return send(res, { status: 200, body: { status: 'ok' } });
+    }
+    const { install } = body;
     installs.set(token, install);
     if (install === 'no_tools') {
       states.set(token, []);

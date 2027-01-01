@@ -5,6 +5,7 @@ import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
 import { MOCK_API_PORT } from './personas.ts';
+import { ADDON_TOOL_ID } from './seen-addon.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -37,6 +38,8 @@ export const MODULE_COURSES = {
   files: course('10'),
   /** A page written as a book. */
   book: course('11'),
+  /** A page, then a lesson of an add-on. */
+  withAddon: course('12'),
 } as const;
 
 const NUMBER = {
@@ -51,6 +54,7 @@ const NUMBER = {
   filmed: 9,
   files: 10,
   book: 11,
+  withAddon: 12,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -296,6 +300,20 @@ const withTool = (): MockEnrolment =>
     },
   ]);
 
+const withAddon = (): MockEnrolment =>
+  made('withAddon', { title: 'Talking about prices' }, [
+    { title: 'Read first', items: [{ title: 'What a price says', content: page('a-price') }] },
+    {
+      title: 'Check yourself',
+      items: [
+        {
+          title: 'Price quiz',
+          content: { kind: 'lti', toolId: ADDON_TOOL_ID, url: 'https://quiz.example.org/launch' },
+        },
+      ],
+    },
+  ]);
+
 const wholeTool = (): MockEnrolment => {
   const about = { title: 'Hard conversations', description: null, content: call('whole') };
   return enrolled({ id: MODULE_COURSES.wholeTool, published: true, ...about }, null);
@@ -310,7 +328,12 @@ export const bookCourses = (): MockEnrolment[] => [
   ]),
 ];
 
-export const linkedCourses = (): MockEnrolment[] => [linked(), withTool(), wholeTool()];
+export const linkedCourses = (): MockEnrolment[] => [
+  linked(),
+  withTool(),
+  wholeTool(),
+  withAddon(),
+];
 
 /** Done at a tenth of a minute: a test can watch it complete while it is still playing. */
 const uploaded = (): CourseContent => ({

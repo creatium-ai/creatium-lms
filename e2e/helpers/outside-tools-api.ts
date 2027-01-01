@@ -16,6 +16,19 @@ export async function controlOutsideTools(
   expect(response.ok(), 'mock API took the command').toBe(true);
 }
 
+/** The server no longer allows the add-ons that run at this host. */
+export async function delistAddon(
+  request: APIRequestContext,
+  token: string,
+  host: string,
+): Promise<void> {
+  const response = await request.post(`http://localhost:${MOCK_API_PORT}/__lti-tools/control`, {
+    params: { token },
+    data: { delist: host },
+  });
+  expect(response.ok(), 'mock API took the command').toBe(true);
+}
+
 /** Someone else changes the tool with this name. */
 export async function changeToolElsewhere(
   request: APIRequestContext,

@@ -23,6 +23,7 @@ import {
 } from './learning.ts';
 import { opensAfter } from './lesson-order.ts';
 import { pathDayOf } from './my-paths.ts';
+import { seenAddon } from './seen-addon.ts';
 import type { Session } from './sessions.ts';
 
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
@@ -46,6 +47,7 @@ function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
     ...linkShown(content),
+    ...seenAddon(content),
     completion,
     ...videoBefore(enrolment),
     state: stateOf(enrolment),
