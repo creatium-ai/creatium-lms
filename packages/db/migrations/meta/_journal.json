@@ -1219,6 +1219,13 @@
       "when": 1798800619579,
       "tag": "0175_course_outline_layout",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798800679579,
+      "tag": "0176_learner_layout",
+      "breakpoints": true
     }
   ]
 }

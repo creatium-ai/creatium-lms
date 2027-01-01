@@ -13,6 +13,7 @@ import {
   organisations,
   signInPictures,
 } from './schema.js';
+import { type LearnerLayoutRow } from './schema/organisations.js';
 import { type Database } from './sign-in.js';
 
 /** The organisation's pictures. */
@@ -52,6 +53,7 @@ export type BrandRow = {
   look: BrandLookRow | null;
   desktopApp?: true;
   theme: LearnerThemeRow;
+  layout?: LearnerLayoutRow;
 } & Record<BrandPictureKind, { version: string } | null>;
 
 export interface OrganisationBySlug extends Pick<

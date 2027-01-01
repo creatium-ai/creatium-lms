@@ -33,7 +33,11 @@ test('one settings card, named palettes and thumbnails fit at every size', async
   const brand = new BrandPage(page);
   await signInAs('it-admin');
   await brand.open();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Learner theme', 'Pictures']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Learner theme',
+    'Learner pages',
+    'Pictures',
+  ]);
   await atEverySize(page, async () => {
     for (const color of [
       'Teal and gold',

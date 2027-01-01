@@ -509,6 +509,10 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),
   ),
+  'PUT /admin/brand/layout': at(
+    () => '/admin/brand/layout',
+    () => ({ text: 'large' }),
+  ),
   'POST /admin/brand/website': at(() => '/admin/brand/website', NO_WEBSITE),
   'POST /admin/brand/website/pictures': at(() => '/admin/brand/website/pictures', NO_WEBSITE),
   'GET /me/ai-coach': at(() => '/me/ai-coach'),

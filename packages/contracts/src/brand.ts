@@ -56,6 +56,29 @@ export type LearnerThemeId = z.infer<typeof LearnerThemeId>;
 export const LearnerThemeChoice = z.strictObject({ theme: LearnerThemeId.nullable() });
 export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 
+/** What a company can adjust on its learner screens, whatever their theme. */
+export const LearnerLayout = z.strictObject({
+  /** Behind every learner screen: the picture, or the color of the theme alone. */
+  ground: z.enum(['picture', 'plain']),
+  /** The words of a written lesson. */
+  text: z.enum(['standard', 'large']),
+  /** Between the lines and paragraphs of a written lesson. */
+  spacing: z.enum(['standard', 'roomy']),
+});
+export type LearnerLayout = z.infer<typeof LearnerLayout>;
+export const STANDARD_LAYOUT: LearnerLayout = {
+  ground: 'picture',
+  text: 'standard',
+  spacing: 'standard',
+};
+
+/** What is left out keeps its value. */
+export const LearnerLayoutChange = LearnerLayout.partial().refine(
+  (change) => Object.values(change).some((value) => value !== undefined),
+  'Choose at least one',
+);
+export type LearnerLayoutChange = z.infer<typeof LearnerLayoutChange>;
+
 const PictureVersion = z.object({ version: z.uuid() });
 
 /** Whether learners may see the desktop downloads page. */
@@ -84,6 +107,8 @@ export const Brand = z.object({
   adminHome: PictureVersion.nullable(),
   /** Null: never chosen, or one that is not known here, such as a theme that was taken out. */
   theme: LearnerThemeId.nullable().catch(null),
+  /** Left out: the standard one. */
+  layout: LearnerLayout.optional().catch(undefined),
 });
 export type Brand = z.infer<typeof Brand>;
 

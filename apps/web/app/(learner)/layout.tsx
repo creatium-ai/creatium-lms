@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { loadBrand, type BrandView } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
+import { LearnerLayoutScope } from '../_brand/LearnerLayoutScope';
 import { companyFrame, companyPictures } from '../_brand/company-frame';
 import { PhoneCode } from '../_phone/Code';
 import { phoneHome } from '../_phone/home';
@@ -39,7 +40,8 @@ function loadEarly(picture: string | null): void {
 /** Public theme pictures can load before the company is known. */
 async function brandWithPicture() {
   const [brand, theme] = await Promise.all([loadBrand(), currentTheme()]);
-  if (!brand.background) {
+  // A plain background has no picture to wait for.
+  if (!brand.background && brand.layout?.ground !== 'plain') {
     loadEarly(theme.picture);
   }
   return { brand, theme };
@@ -139,24 +141,27 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const { me } = decision;
   const { logo, icon, background } = companyPictures(view, me.organisationId);
   loadEarly(background);
-  const brand = brandOf(ground, view.name);
   // Before the frame, so that it is there before anything in the page asks the server.
   return companyFrame(
     me.organisationId,
     <>
       <LmsTab id={me.organisationId} />
-      <Shell
-        {...frame}
-        person={policy ? null : personOf(me)}
-        brand={{ ...brand, picture: logo ?? brand.picture }}
-        look={view.look}
-        background={background}
-        coach={policy ? null : coach}
-        phone={policy ? undefined : PHONE}
-      >
-        <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
-        <FrameTheme value={id}>{policy ? <LearnerPolicy policy={policy} /> : children}</FrameTheme>
-      </Shell>
+      <LearnerLayoutScope layout={view.layout}>
+        <Shell
+          {...frame}
+          person={policy ? null : personOf(me)}
+          brand={{ ...brandOf(ground, view.name), ...(logo ? { picture: logo } : {}) }}
+          look={view.look}
+          background={background}
+          coach={policy ? null : coach}
+          phone={policy ? undefined : PHONE}
+        >
+          <Unseen key={me.organisationId} icon={icon} logo={logo} id={id} />
+          <FrameTheme value={id}>
+            {policy ? <LearnerPolicy policy={policy} /> : children}
+          </FrameTheme>
+        </Shell>
+      </LearnerLayoutScope>
     </>,
   );
 }

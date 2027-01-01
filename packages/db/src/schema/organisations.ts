@@ -1,8 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Same list as in @open-lms/contracts; a test in the API keeps them equal.
 export const LEARNER_THEME_IDS = ['atlas', 'paper', 'studio'] as const;
+
+/** As `LearnerLayout` in @open-lms/contracts, which every reader checks it with. */
+export interface LearnerLayoutRow {
+  ground: 'picture' | 'plain';
+  text: 'standard' | 'large';
+  spacing: 'standard' | 'roomy';
+}
 
 export const organisations = pgTable(
   'organisations',
@@ -20,6 +27,8 @@ export const organisations = pgTable(
     /** Learners may have a written lesson explained by the company's AI provider. */
     lessonExplanations: boolean('lesson_explanations').notNull().default(false),
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
+    /** Null: the standard background, text size and spacing. */
+    learnerLayout: jsonb('learner_layout').$type<LearnerLayoutRow>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

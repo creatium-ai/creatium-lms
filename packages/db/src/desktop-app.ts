@@ -29,15 +29,20 @@ export async function desktopLinkFor(
 
 /** The company's name and theme, and whether its people are offered the desktop app. */
 export async function companyShown(db: Database, organisationId: string) {
-  const [{ desktopApp, ...company }] = await db
+  const [{ desktopApp, layout, ...company }] = await db
     .select({
       name: organisations.name,
       theme: organisations.learnerTheme,
       desktopApp: organisations.desktopApp,
+      layout: organisations.learnerLayout,
     })
     .from(organisations)
     .where(eq(organisations.id, organisationId));
-  return { ...company, ...(desktopApp && { desktopApp: true as const }) };
+  return {
+    ...company,
+    ...(desktopApp && { desktopApp: true as const }),
+    ...(layout && { layout }),
+  };
 }
 
 export async function showDesktopApp(

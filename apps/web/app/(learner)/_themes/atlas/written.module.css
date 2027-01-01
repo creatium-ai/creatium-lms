@@ -29,12 +29,12 @@
 
   .column article > div {
     max-width: 100%;
-    font-size: 1.0625rem;
-    line-height: 1.75rem;
+    font-size: calc(1.0625rem * var(--lesson-scale, 1));
+    line-height: calc(1.75rem * var(--lesson-scale, 1) * var(--lesson-room, 1));
   }
 
   .column article :is(h2, h3) {
-    font-size: 1.25rem;
+    font-size: calc(1.25rem * var(--lesson-scale, 1));
     line-height: 1.3;
     margin-block: 22px 10px;
   }
@@ -90,7 +90,7 @@
   }
 
   .column article :is(figcaption, small) {
-    font-size: 0.875rem;
+    font-size: calc(0.875rem * var(--lesson-scale, 1));
     line-height: 1.45;
   }
 
