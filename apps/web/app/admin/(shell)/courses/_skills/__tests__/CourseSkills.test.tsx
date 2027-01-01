@@ -25,7 +25,7 @@ async function show(skills: object[] = [FORECASTING, NEGOTIATION], skillIds: str
 }
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 async function add(name: string) {
-  fireEvent.click(screen.getByRole('combobox', { name: /Skills it supports/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Skills it supports/ }));
   fireEvent.click(await screen.findByRole('option', { name }));
 }
 
@@ -78,5 +78,5 @@ it.each(['chosen', 'all'])('says so when the %s skills could not be read', async
   );
   renderInTheme(<>{await loadSkillsCard(COURSE_ID)}</>);
   expect(screen.getByRole('group', { name: 'Skills' }).textContent).toMatch(/could not be loaded/);
-  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Skills it supports/ })).toBeNull();
 });
