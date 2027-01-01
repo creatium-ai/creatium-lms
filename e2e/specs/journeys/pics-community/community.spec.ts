@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { COMMUNITY, reply, turnOn, write } from '../../../helpers/community';
+import { COMMUNITY, expectEmpty, reply, turnOn, write } from '../../../helpers/community';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { noMockApi } from '../../../helpers/mock-api';
 import { MODULE_COURSES } from '../../../mock-api/module-courses';
@@ -34,7 +34,7 @@ for (const theme of ['atlas', 'paper'] as const) {
 
     await signInAs('modules-learner');
     await open(page, COMMUNITY, 'Community');
-    await expect(page.getByText(/Nothing here yet/)).toBeVisible();
+    await expectEmpty(page);
     await takePicture(page, `empty-${theme}`);
     await write(page, 'What does lesson two mean by a handover?', 'I read it twice.', DISCUSSION);
     await write(page, 'Is there a test at the end?', 'And how long does it take?', DISCUSSION);
