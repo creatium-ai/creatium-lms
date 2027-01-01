@@ -14,7 +14,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { ApiError } from '../../errors.js';
 import type { Api } from '../../http/route.js';
@@ -211,20 +211,48 @@ describe('private course certificate', () => {
     await as().get(download(id)).expect(200);
   });
 
-  it('keeps the original day but refuses an expired or undone manual award', async () => {
+  it('expires the same award on both reads and denies its PDF at UTC midnight', async () => {
     await name();
     await enable(1);
     const actor = unnamed(who.organisationId);
     await markComplete(t.db, actor, { ...who, day: '2020-01-31', reason: 'Completed in class' });
-    const url = download((await awards())[0].id);
-    const reply = await as().get(lookup()).expect(200);
-    expect(reply.body).toMatchObject({
-      status: 'expired',
-      completedOn: '2020-01-31',
-      expiresOn: '2020-02-29',
-    });
-    await as().get(url).expect(404);
+    const [{ id }] = await awards();
+    const details = `/me/certificates/${id}`;
+    const url = download(id);
+    const snapshot = async () => {
+      const { rows } = await t.db.execute(
+        sql`select id, expires_on::text, withdrawn_at is not null as withdrawn
+            from course_certificates where enrolment_id = ${who.id}`,
+      );
+      return rows;
+    };
+    const dates = { completedOn: '2020-01-31', expiresOn: '2020-02-29' };
+    const issued = { id, expires_on: dates.expiresOn, withdrawn: false };
+    expect(await snapshot()).toEqual([issued]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const cases = [
+        ['2020-02-28T23:59:59.999Z', 'valid', 200],
+        ['2020-02-29T00:00:00.000Z', 'expired', 404],
+      ] as const;
+      for (const [instant, status, pdf] of cases) {
+        vi.setSystemTime(new Date(instant));
+        const courseAward = await as().get(lookup()).expect(200);
+        expect(courseAward.body).toMatchObject({ ...dates, certificateId: id, status });
+        const byId = await as().get(details).expect(200);
+        expect(byId.body).toMatchObject({ ...dates, status });
+        await as().get(url).expect(pdf);
+        expect(await snapshot()).toEqual([issued]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
     await takeBackMark(t.db, actor, who);
+    expect((await as().get(details).expect(200)).body).toMatchObject({
+      ...dates,
+      status: 'withdrawn',
+    });
+    expect(await snapshot()).toEqual([{ ...issued, withdrawn: true }]);
     await as().get(lookup()).expect(404);
     await as().get(url).expect(404);
   });

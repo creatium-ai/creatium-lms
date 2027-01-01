@@ -11,7 +11,7 @@ import { type Log } from '../http/request-context.js';
 import { uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
-import { listZip } from '../scorm/package/zip.js';
+import { listZip, type ZipListing } from '../scorm/package/zip.js';
 import { addCourse } from './add-course.js';
 import { checkFile } from './check-file.js';
 import { type TakenHere } from './check-videos.js';
@@ -57,11 +57,11 @@ export interface MadeFromFile {
 
 async function fromFile(
   context: ImportContext,
-  path: string,
+  files: Files,
   { id, before }: Awaited<ReturnType<typeof idOfTry>>,
 ): Promise<MadeFromFile> {
   const { db, stores, here, actor } = context;
-  const checked = await checkFile(new Files(await listZip(path, COURSE_FILE_LIMITS)), here);
+  const checked = await checkFile(files, here);
   checked.tools = await restoreChoices(context, checked.course);
   const toolsLeftOut = toolsIn(checked.course, checked.tools);
   if (before) {
@@ -79,14 +79,20 @@ async function fromFile(
   return { ...(await addCourse(context, id, checked)), toolsLeftOut };
 }
 
+/** What is in an upload, as the files of a course file. */
+type ListUpload = (path: string) => Promise<ZipListing>;
+const listCourseFile: ListUpload = (path) => listZip(path, COURSE_FILE_LIMITS);
+
 /**
  * Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays.
  * `key` stands for one press: asked again with it, the answer is the course that was made.
+ * `list` can read a file of another LMS as one of ours: every check of ours then holds for it.
  */
 export async function importCourse(
   context: ImportContext,
   raw: RawBody,
   key?: string,
+  list = listCourseFile,
 ): Promise<MadeFromFile> {
   const { db, log, actor } = context;
   const { organisationId } = actor;
@@ -97,7 +103,7 @@ export async function importCourse(
   try {
     const received = await receiveUpload(raw, uploadRules(organisationId));
     try {
-      return await fromFile(context, received.path, asked);
+      return await fromFile(context, new Files(await list(received.path)), asked);
     } finally {
       await received.discard();
     }
