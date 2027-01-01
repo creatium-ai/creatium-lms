@@ -61,7 +61,8 @@ The page says what changes before anything is updated:
   before stays ticked. An update that you agree to without a new tick gives the add-on nothing new.
 - **It asks for less.** What it no longer asks for goes, also where an admin had allowed it by hand.
 - **Other addresses, another key or another maker.** Every address has to be on the list of the server, as at the
-  first time. With another key, the access it holds ends.
+  first time. With another key, the access it holds ends. Lessons, courses and library items that open at its old
+  address move to the new one. Those that were chosen in the tool keep theirs.
 - **Another address for its webhook.** The webhook is replaced, and its maker needs the new secret, which is shown once.
   Messages that wait for the old one are deleted. With the same address the secret stays.
 

@@ -15,6 +15,7 @@ import {
   writeWebhookEvents,
 } from '../webhooks/settings.js';
 import { type NewAddon } from './install.js';
+import { holdWhatOpens, moveLessons } from './move-lessons.js';
 import { addonNow, type AddonNow } from './now.js';
 
 /** What becomes of its webhooks. Each is one of those that were seen. */
@@ -43,6 +44,7 @@ async function heldNow(
   if (!before) {
     return undefined;
   }
+  await holdWhatOpens(tx, before.tool);
   await tx
     .select({ id: ltiTools.id })
     .from(ltiTools)
@@ -99,6 +101,7 @@ export const updateAddon = (
       return refused;
     }
     const tool = await writeTool(tx, actor, now.tool, values);
+    await moveLessons(tx, now.tool, tool.targetLinkUri);
     const { description = null, icon = null, ...rest } = about;
     await tx
       .update(ltiAddons)
