@@ -139,17 +139,15 @@ const hasBar = ({ status, among, rows, after }: Listed): boolean =>
   rows.length > 0 || after !== null || status !== 'all' || Boolean(among);
 
 interface TopProps extends Pick<LearnersSectionProps, 'view' | 'abilities' | 'everyone'> {
-  courseId: string;
   list: LearnerList;
   /** Enrolling, for who may and where the page has no picture to offer it on. */
   children: ReactNode;
 }
 
-function Top({ children, ...props }: TopProps): JSX.Element | null {
-  const { courseId, list, view, abilities, everyone } = props;
+function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Element | null {
   if (view.kind === 'learners' && hasBar(view)) {
     return (
-      <LearnersBar {...{ courseId, list, view, everyone }} groups={abilities.readGroups}>
+      <LearnersBar {...{ list, view, everyone }} groups={abilities.readGroups}>
         {children}
       </LearnersBar>
     );
@@ -165,7 +163,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
-      <Top courseId={course.id} {...{ list, view, abilities, everyone }}>
+      <Top {...{ list, view, abilities, everyone }}>
         {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}

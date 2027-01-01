@@ -10,7 +10,6 @@ export const LEARNERS_COPY = {
   everyone: 'Everyone enrolled, now or before.',
   teams: 'People of your teams who are enrolled, now or before.',
   pages: 'Pages of learners',
-  gradebook: 'Gradebook',
   emptyTitle: 'Nobody is enrolled yet',
   emptyCanEnrol: 'Enroll people, and their progress shows here.',
   emptyReadOnly: 'Progress shows here once people are enrolled.',
