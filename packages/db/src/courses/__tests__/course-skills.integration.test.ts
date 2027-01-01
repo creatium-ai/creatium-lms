@@ -50,6 +50,12 @@ beforeEach(async () => {
   forecasting = await seedSkill(t.db, org, 'Forecasting');
 });
 
+// Only a draft can be deleted.
+const removeCourse = () =>
+  t.db
+    .update(courses)
+    .set({ published: false, deletedAt: new Date() })
+    .where(eq(courses.id, who.courseId));
 const save = (skillIds: string[], was: string[] = [], courseId = who.courseId) =>
   saveCourseSkills(t.db, unnamed(org), { courseId, skillIds, was });
 const read = (courseId = who.courseId, organisationId = org) =>
@@ -102,7 +108,7 @@ describe('the skills of a course', () => {
   });
 
   it('cannot be read or changed once the course is deleted', async () => {
-    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, who.courseId));
+    await removeCourse();
     expect(await read()).toBeNull();
     expect(await save([negotiation])).toBe('not_found');
   });
@@ -214,7 +220,7 @@ describe('what finished courses show for a skill', () => {
     expect([await mine(), (await evidence())?.courses]).toEqual([[], []]);
     await set(null);
     expect(await mine()).toHaveLength(1);
-    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, who.courseId));
+    await removeCourse();
     expect([await mine(), (await evidence())?.courses]).toEqual([[], []]);
   });
 
