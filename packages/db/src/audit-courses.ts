@@ -30,18 +30,26 @@ import {
   type ScormPackage,
   scormPackage,
 } from './audit-packages.js';
-import { count as countOf } from './audit-people.js';
 import {
   type EnrolmentEnd,
   enrolmentEnd,
   type EnrolmentGiven,
   enrolmentGiven,
+  type EnrolmentTaken,
+  enrolmentTaken,
+  type RequestAnswered,
+  requestAnswered,
   type SeveralGiven,
   severalGiven,
 } from './audit-courses-given.js';
 import { id, oneOf } from './audit-roles.js';
 import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
-import { categoryName, type RuleOnCategory, ruleOnCategory } from './audit-category.js';
+import {
+  type CategoryRenamed,
+  categoryRenamed,
+  type RuleOnCategory,
+  ruleOnCategory,
+} from './audit-category.js';
 import { SESSION_DETAILS, SESSION_TARGETS, type SessionAudit } from './audit-sessions.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
@@ -77,30 +85,6 @@ const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted
   ...deleted({ name }),
   ...(ruleIds && { ruleIds: ruleIds.map(id) }),
   ...(pathIds && { pathIds: pathIds.map(id) }),
-});
-
-/** A category has no id and no row of its own: its names are all there is to record. */
-export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
-
-const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
-  category: categoryName(given.category),
-  previousCategory: categoryName(given.previousCategory),
-  courses: countOf(given.courses),
-});
-
-const KEEPERS = ['rule', 'path'] as const;
-/** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
-export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
-
-/** A request for a course. The reason is for the person, and is in their notification only. */
-type RequestAnswered = { courseId: string };
-const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
-  courseId: id(courseId),
-});
-
-const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
-  courseId: id(courseId),
-  ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
 
 const none = (): Record<string, never> => ({});

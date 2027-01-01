@@ -38,3 +38,18 @@ export const severalGiven = (given: SeveralGiven): SeveralGiven => ({
   courses: count(given.courses),
   enrolments: count(given.enrolments),
 });
+
+const KEEPERS = ['rule', 'path'] as const;
+/** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
+export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
+
+/** A request for a course. The reason is for the person, and is in their notification only. */
+export type RequestAnswered = { courseId: string };
+export const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
+  courseId: id(courseId),
+});
+
+export const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
+  courseId: id(courseId),
+  ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
+});

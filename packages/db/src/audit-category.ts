@@ -1,3 +1,4 @@
+import { count } from './audit-people.js';
 import { oneOf } from './audit-roles.js';
 import { CATEGORY_RULE_KINDS } from './schema/category-rules.js';
 
@@ -16,4 +17,13 @@ export type RuleOnCategory = { category: string; kind: (typeof CATEGORY_RULE_KIN
 export const ruleOnCategory = ({ category, kind }: RuleOnCategory): RuleOnCategory => ({
   category: categoryName(category),
   kind: oneOf(CATEGORY_RULE_KINDS, kind, 'a rule kind'),
+});
+
+/** A category has no id and no row of its own: its names are all there is to record. */
+export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
+
+export const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
+  category: categoryName(given.category),
+  previousCategory: categoryName(given.previousCategory),
+  courses: count(given.courses),
 });

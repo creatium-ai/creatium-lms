@@ -1,6 +1,5 @@
 'use client';
 
-import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
@@ -32,6 +31,7 @@ import {
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
+import { StillCompleted } from './StillCompleted';
 import { useOutline } from './use-item';
 import type { Midway } from './midway';
 import { PlayedContext } from './words';
@@ -81,19 +81,6 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
       Lesson {all.indexOf(item) + 1} of {all.length}
     </p>
   );
-}
-
-function StillCompleted({
-  outline,
-  place,
-}: {
-  outline: MyOutline;
-  place: Place;
-}): JSX.Element | null {
-  const isFinished = outline.state === 'completed' && !outline.completedByHand;
-  return isFinished && !place.item.optional && place.item.state !== 'completed' ? (
-    <Notice tone="info">Even if you skip this lesson, your course stays completed.</Notice>
-  ) : null;
 }
 
 const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (

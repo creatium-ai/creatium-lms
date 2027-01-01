@@ -1,10 +1,8 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
-import { seal } from '../lti/sealing.js';
 import { shownOpening } from '../routes/lesson-opening.js';
-import { toCollection, withShownFields } from '../routes/collection-values.js';
-import { toLinkShown } from '../routes/link-shown.js';
 import { toDateInFile } from '../routes/session-shapes.js';
+import { addressed, formOf, type InFile, type Row, sealedChoice } from './describe-row.js';
 import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
 import { headerOf } from './version.js';
 import {
@@ -17,9 +15,6 @@ import {
 } from './names.js';
 import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
-
-type InFile = ContentInFile | ItemContentInFile;
-type Row = CourseContents['course'] | CourseContents['items'][number];
 
 /** The names that the lessons of one course have for what they play. */
 interface Names {
@@ -62,31 +57,6 @@ function packageContent(
   };
 }
 
-/** What is at an address: the columns that say how it is opened and when it is done. */
-function addressed(row: Row, url: string): InFile | null {
-  switch (row.kind) {
-    case 'link': {
-      const completionRule = row.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
-      const shown = 'openIn' in row ? toLinkShown(row) : {};
-      return { kind: 'link', url, completionRule, ...shown };
-    }
-    case 'video': {
-      const { durationSeconds, completionPercent } = row;
-      return {
-        kind: 'video',
-        url,
-        durationSeconds,
-        completionPercent: completionPercent as number,
-      };
-    }
-    case 'coach':
-    case 'roleplay':
-      return { kind: row.kind, url, targetId: row.launchTargetId as string };
-    default:
-      return null;
-  }
-}
-
 function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
   return {
     ...{ kind: 'video-file', file: video.file, name: video.fileName },
@@ -96,12 +66,6 @@ function uploadedVideo({ completionPercent }: Row, video: NamedVideo): InFile {
       file,
     })),
   };
-}
-
-/** The form of a collection. What people added to it stays here. */
-function formOf(row: Row): InFile | null {
-  const form = 'collection' in row ? toCollection(row.collection) : null;
-  return form && withShownFields(form);
 }
 
 /** A video, PDF, Word file or slide deck that someone uploaded. */
@@ -117,18 +81,6 @@ function uploaded(row: Row, names: Names): InFile | undefined {
 /** The name of the page that is written in a lesson. */
 const pageOf = (row: Row, { pages }: Names): string | undefined =>
   'pageId' in row && row.pageId ? pages.get(row.pageId) : undefined;
-
-function sealedChoice(row: Row, key?: Buffer) {
-  if (!key || !row.ltiParams) {
-    return undefined;
-  }
-  // During upgrades an older server can change just the tool or address.
-  const saved = JSON.parse(row.ltiParams) as { toolId: string; url: string };
-  if (saved.toolId !== row.ltiToolId || saved.url !== row.contentUrl) {
-    return undefined;
-  }
-  return seal(row.ltiParams, 'choice:' + row.organisationId, key);
-}
 
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
