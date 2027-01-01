@@ -8,6 +8,8 @@ interface Props {
   count?: number;
   initiallyOpen?: boolean;
   inline?: boolean;
+  /** The card inside begins with the same words: under the row they are only read out. */
+  titled?: boolean;
   children: ReactNode;
 }
 
@@ -17,12 +19,13 @@ export function Disclosure({
   count,
   initiallyOpen = false,
   inline,
+  titled,
   children,
 }: Props): JSX.Element {
   const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${titled ? styles.titled : ''}`}>
       {!inline && (
         <button
           type="button"

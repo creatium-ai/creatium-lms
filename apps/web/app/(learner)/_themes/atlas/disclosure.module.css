@@ -53,4 +53,13 @@
   .row > div {
     padding-bottom: 20px;
   }
+
+  .titled > div > section > :first-child > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

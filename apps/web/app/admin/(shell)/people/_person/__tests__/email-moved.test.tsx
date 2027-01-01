@@ -35,6 +35,28 @@ const sent = (call: number) => action.mock.calls[call]?.[1];
 beforeEach(() => action.mockReset());
 afterEach(cleanup);
 
+it('keeps a typed name for review and sends the new baseline on a second save', async () => {
+  action.mockResolvedValueOnce({ kind: 'refused', reason: 'name_moved', person: THEIRS });
+  action.mockResolvedValueOnce({ kind: 'done', person: { ...THEIRS, displayName: 'My name' } });
+  await open();
+  await userEvent.clear(field('Name'));
+  await userEvent.type(field('Name'), 'My name');
+  await click('Save');
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Name is now “Their name”.');
+  expect(field('Name').value).toBe('My name');
+  expect(field('Email').value).toBe(THEIRS.email);
+  expect(action).toHaveBeenCalledTimes(1);
+  await click('Save');
+  expect(await screen.findByText('Saved.')).toBeTruthy();
+  expect(action.mock.calls).toEqual(
+    [INVITED.displayName, THEIRS.displayName].map((displayName) => [
+      PERSON_ID,
+      { kind: 'edit', changes: { displayName: 'My name', was: { displayName } } },
+    ]),
+  );
+});
+
 describe('an email that someone else changed while the form was open', () => {
   it('is told beside what was typed, and the next save goes over it on purpose', async () => {
     action.mockResolvedValueOnce(moved(THEIRS));
