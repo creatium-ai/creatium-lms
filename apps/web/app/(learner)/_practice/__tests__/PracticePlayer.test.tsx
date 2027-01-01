@@ -176,7 +176,7 @@ describe('a coach that is open', () => {
       data: { analytics: { status: 'ready', skill_report: { objectives } } },
     });
     expect(sendLaunchResult).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText(NOT_SAVED)).toBeNull();
+    expect(screen.queryByText(UNCONFIRMED)).toBeNull();
     expect(screen.getByText(COMPLETED)).toBeTruthy();
   });
 
@@ -184,7 +184,7 @@ describe('a coach that is open', () => {
     await says(ENDED);
     vi.mocked(sendLaunchResult).mockResolvedValueOnce(refused('offline', 0));
     await says(REPORT);
-    expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+    expect(screen.getByText(UNCONFIRMED)).toBeTruthy();
   });
 
   it('sends the same news once', async () => {
