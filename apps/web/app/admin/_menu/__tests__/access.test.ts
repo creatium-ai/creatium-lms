@@ -30,6 +30,7 @@ const ALL = [
   'email',
   'jobs',
   'notifications',
+  'messages',
   'audit',
   'sign-in',
   'ai',

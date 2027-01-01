@@ -2,6 +2,7 @@
 export * from './schema/organisations.js';
 export * from './schema/organisation-setups.js';
 export * from './schema/mcp-settings.js';
+export * from './schema/messages.js';
 export * from './schema/mail-settings.js';
 export * from './schema/people.js';
 export * from './schema/invites.js';
@@ -62,6 +63,7 @@ export * from './schema/mail-queue.js';
 export * from './schema/course-emails.js';
 export * from './schema/due-reminders.js';
 export * from './schema/notifications.js';
+export * from './schema/push-devices.js';
 export * from './schema/company-policies.js';
 export * from './schema/background-jobs.js';
 export * from './schema/pending-import-codes.js';

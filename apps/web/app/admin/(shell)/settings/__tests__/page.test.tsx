@@ -63,6 +63,7 @@ describe('the Settings address', () => {
         [email, '/admin/settings/email'],
         [jobs, '/admin/settings/jobs'],
         ['Notifications', '/admin/settings/notifications'],
+        ['Messages', '/admin/settings/messages'],
         ['Audit log', '/admin/settings/audit-log'],
         ['Desktop app', '/admin/settings/general/desktop'],
       ],

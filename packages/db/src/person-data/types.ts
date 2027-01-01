@@ -7,6 +7,11 @@ export interface PersonKey {
   userId: string;
 }
 
+/** Whose data is read. `byOther`: somebody else asks for it, such as an admin. */
+export interface PersonAsked extends PersonKey {
+  byOther?: boolean;
+}
+
 /** The files the rows go into, by name. */
 export const PERSON_FILES = ['person', 'learning', 'lesson-data', 'services', 'log'] as const;
 export type PersonFile = (typeof PERSON_FILES)[number];
@@ -32,6 +37,8 @@ export interface GivenTable {
   whose: (person: PersonKey) => SQL;
   /** Takes out of a row what is not the person's. `email` is their own address. */
   clean?: (row: PersonRow, email: string) => PersonRow;
+  /** Only in the file a person asks for themselves. An admin who asks for it doesn't get these. */
+  ownOnly?: true;
   /** Its rows can be large, so only this many are read at once. */
   large?: number;
 }

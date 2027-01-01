@@ -29,7 +29,9 @@ export async function exportPersonData<File>(
   if (typeof before === 'string') {
     return { ok: false, refused: before };
   }
-  await readPersonData(db, { organisationId: actor.organisationId, userId: targetId }, take);
+  const byOther = targetId !== actor.id.toLowerCase();
+  const person = { organisationId: actor.organisationId, userId: targetId, byOther };
+  await readPersonData(db, person, take);
   const file = await finish();
   return db.transaction(async (tx) => {
     const after = await standingOver(tx, actor, policy, targetId);

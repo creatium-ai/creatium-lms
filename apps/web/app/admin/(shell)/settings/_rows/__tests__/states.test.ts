@@ -8,6 +8,7 @@ import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
+import { fetchMessageSettings } from '../../../../../_api/messages';
 import { fetchSetup } from '../../../../../_api/setup';
 import { rowStatesOf } from '../states';
 
@@ -19,11 +20,13 @@ vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
+vi.mock('../../../../../_api/messages', () => ({ fetchMessageSettings: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
   policies: fetchPolicies,
+  messages: fetchMessageSettings,
   email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
@@ -47,6 +50,9 @@ describe('how a settings page stands', () => {
     ['policies', { items: [] }, 'None'],
     ['policies', { items: [{ version: 0 }, { version: 2 }] }, '1 published'],
     ['policies', { items: [{ version: 2, stoppedAt: '2027-01-01T10:00:00Z' }] }, 'None'],
+    ['messages', { enabled: false, reports: 0 }, 'Off'],
+    ['messages', { enabled: true, reports: 0 }, 'On'],
+    ['messages', { enabled: false, reports: 2 }, '2 reported'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

@@ -1,0 +1,165 @@
+/* Rows of text between thin lines, in the colors of the look around them. */
+.rows > li {
+  border-top: 1px solid var(--line);
+}
+
+.rows[class] {
+  gap: 0;
+}
+
+.row {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px 4px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+.row strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--teal, var(--ink));
+}
+
+.row time,
+.soft {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.link {
+  display: inline-grid;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.talk {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.talk ol {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.message {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 32px;
+  justify-content: start;
+  max-width: 88%;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink);
+}
+
+.message[data-mine='true'] {
+  justify-self: end;
+}
+
+.message p {
+  margin: 0;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.message[data-mine='true'] p {
+  background: var(--panel, var(--glass));
+}
+
+.message a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.message time {
+  padding-inline: 12px;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-soft);
+}
+
+.write {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.write > :first-child {
+  width: 100%;
+}
+
+.write textarea {
+  min-height: 84px;
+  max-height: 240px;
+  field-sizing: content;
+}
+
+/* The three dots beside a message, light on Room's dark glass. */
+:global([data-learner-theme='studio']) .message [aria-haspopup='menu'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio'])
+  .message
+  [aria-haspopup='menu']:is(:focus-visible, [aria-expanded='true']) {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* The menu is outside the page's own part. Red does not read in Room's dark one. */
+:root:has([data-learner-theme='studio'] .talk) [role='menuitem'][data-danger='true'] {
+  color: #fff;
+}
+
+/* What is under the field stands on Room's dark glass. */
+:global([data-learner-theme='studio']) .write [id$='-hint'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio']) .write [id$='-error'] {
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .link:hover,
+  .row:hover strong {
+    text-decoration: underline;
+  }
+
+  :global([data-learner-theme='studio']) .message [aria-haspopup='menu']:hover {
+    color: var(--ink);
+    background: var(--line);
+  }
+}

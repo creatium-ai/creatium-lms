@@ -20,6 +20,7 @@ export * from './notifications/index.js';
 export * from './mail-queue/index.js';
 export * from './mail-settings.js';
 export * from './mcp-settings.js';
+export * from './messages/index.js';
 export * from './audit-log/index.js';
 export * from './ai-coach.js';
 export * from './desktop-app.js';

@@ -13,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { courses } from './courses.js';
+import { messageConversations } from './messages.js';
 import { organisations } from './organisations.js';
 import { orgUnits } from './org-units.js';
 import { users } from './people.js';
@@ -45,6 +46,8 @@ export const notifications = pgTable(
     reminded: boolean('reminded').notNull().default(false),
     /** Sent by the LMS itself about one course. Not in the list of what admins sent. */
     automatic: boolean('automatic').notNull().default(false),
+    /** Set for the notice of a new message between two people. Admins never see those. */
+    conversationId: uuid('conversation_id'),
   },
   (t) => [
     unique('notifications_company').on(t.id, t.organisationId),
@@ -64,6 +67,11 @@ export const notifications = pgTable(
       columns: [t.courseId, t.organisationId],
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete(unlink),
+    foreignKey({
+      name: 'notifications_conversation_company_fk',
+      columns: [t.conversationId, t.organisationId],
+      foreignColumns: [messageConversations.id, messageConversations.organisationId],
+    }).onDelete(cascade),
     check(
       'notifications_audience',
       sql`${t.audience} in ('everyone','team','course','people','group')`,
@@ -77,6 +85,9 @@ export const notifications = pgTable(
     index('notifications_team').on(t.teamId),
     index('notifications_audience_course').on(t.audienceCourseId),
     index('notifications_course').on(t.courseId),
+    index('notifications_conversation')
+      .on(t.conversationId)
+      .where(sql`${t.conversationId} is not null`),
   ],
 );
 
@@ -112,33 +123,6 @@ export const notificationReceipts = pgTable(
     index('notification_receipts_last_push')
       .on(t.userId, t.pushedAt)
       .where(sql`${t.pushedAt} is not null`),
-  ],
-);
-
-export const pushDevices = pgTable(
-  'push_devices',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    organisationId: company(),
-    userId: uuid('user_id').notNull(),
-    token: text('token').notNull(),
-    keyHash: text('key_hash').notNull(),
-    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
-    timeZone: text('time_zone').notNull(),
-    createdAt: at('created_at').notNull().defaultNow(),
-    seenAt: at('seen_at').notNull().defaultNow(),
-  },
-  (t) => [
-    foreignKey({
-      name: 'push_devices_user_company_fk',
-      columns: [t.userId, t.organisationId],
-      foreignColumns: [users.id, users.organisationId],
-    }).onDelete(cascade),
-    check('push_devices_platform', sql`${t.platform} in ('android', 'ios')`),
-    check('push_devices_token_length', sql`length(${t.token}) between 1 and 4096`),
-    // A 4096 byte token can exceed the size of a Postgres index entry.
-    uniqueIndex('push_devices_token').on(sql`md5(${t.token})`),
-    index('push_devices_owner').on(t.organisationId, t.userId, t.seenAt),
   ],
 );
 
