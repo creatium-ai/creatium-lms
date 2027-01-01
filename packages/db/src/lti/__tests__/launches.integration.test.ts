@@ -102,6 +102,7 @@ describe('the tool’s sign-in request', () => {
       redirectUris: tool.redirectUris,
       subject: started.subject,
       bindHash: digest(started.bind),
+      opensAt: 'https://tool.example.test/launch?activity=1',
     });
     expect(await spend(started.launchId, started.bind)).toBeDefined();
     expect(await findPendingLtiLaunch(t.db, started.launchId)).toBeUndefined();

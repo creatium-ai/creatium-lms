@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AddonRead } from '@open-lms/contracts';
+import type { AddonRead, AddonUpdate } from '@open-lms/contracts';
 import { aTool } from '../../../../../../../test/outside-tools';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { ShellEntry } from '../../../../../_ui/shell-model';
@@ -130,17 +130,14 @@ it('stays on the question when it was not added, and says why', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain(message);
 });
 
-const UPDATE: AddonRead = {
-  ...ADDON,
-  name: 'A new name',
-  update: {
-    name: 'Our quiz',
-    has: { fields: ['name', 'email'], roster: 'names', events: [] },
-    wants: { fields: [], roster: 'emails', events: ['course.completed'] },
-    changes: ['addresses'],
-    seen: 'as it was',
-  },
+const CHANGES: AddonUpdate = {
+  name: 'Our quiz',
+  has: { fields: ['name', 'email'], roster: 'names', events: [] },
+  wants: { fields: [], roster: 'emails', events: ['course.completed'] },
+  changes: ['addresses'],
+  seen: 'as it was',
 };
+const UPDATE: AddonRead = { ...ADDON, name: 'A new name', update: CHANGES };
 
 it('says what a new file changes, and ticks only what was allowed before', async () => {
   await choose(UPDATE);
@@ -164,6 +161,13 @@ it('says what a new file changes, and ticks only what was allowed before', async
   // Once to be read out, and once to be seen.
   expect((await screen.findAllByText('The tool was updated.')).length).toBeGreaterThan(0);
   expect(installAddonAction).not.toHaveBeenCalled();
+});
+
+it('says where it opens', async () => {
+  const opensAt = ['next.example.test', 'login.example.test'];
+  await choose({ ...ADDON, update: { ...CHANGES, opensAt } });
+  const line = 'It opens at other addresses: next.example.test, login.example.test.';
+  expect(await screen.findByText(line)).toBeTruthy();
 });
 
 it('shows the new secret of an update once, and does not lose it to a press beside it', async () => {

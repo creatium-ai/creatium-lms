@@ -34,7 +34,7 @@ export async function readSignIn(ctx: LtiContext, req: Request, res: Response): 
   if (!pending) {
     return { ok: false };
   }
-  if (await isStopped(ctx, pending.toolId, 'sign_in')) {
+  if (await isStopped(ctx, pending.toolId, 'sign_in', { opensAt: pending.opensAt })) {
     return { ok: false, isStopped: true };
   }
   const read = lti.readAuthRequest(params, pending);

@@ -91,6 +91,15 @@ describe('another file of an add-on', () => {
       wants: { fields: ['roles'], roster: 'off', events: ['person.enrolled'] },
       changes: ['addresses'],
     });
+    // Another page of the same host.
+    expect(found).not.toHaveProperty('opensAt');
+  });
+
+  it('says where it opens', async () => {
+    const next = 'next.addon.example.test';
+    const moved = fileOf({ target_link_uri: `https://${next}/start` });
+    const { update: found } = await read(moved);
+    expect(found).toMatchObject({ changes: ['addresses'], opensAt: [next] });
   });
 
   it('gives nothing that was not allowed, and keeps the secret of the same address', async () => {

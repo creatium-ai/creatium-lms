@@ -1,6 +1,6 @@
 import { addonAbout, AddonFile, addonTool, type AddonRead } from '@open-lms/contracts';
 import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
-import { isListed } from './hosts.js';
+import { hostsIn, isListed } from './hosts.js';
 import { addonIcon } from './icon.js';
 
 export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_listed' }>;
@@ -27,8 +27,7 @@ function hostsOf(file: AddonFile): string[] {
   const { loginUrl, redirectUris, targetLinkUri, deepLinkUrl, key } = addonTool(file);
   const webhook = file.open_lms_addon.webhook?.url;
   const addresses = [loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl, key.url, webhook];
-  const named = addresses.flatMap((address) => (address ? new URL(address).hostname : []));
-  return [...new Set([addonAbout(file).domain, ...named])];
+  return [...new Set([addonAbout(file).domain, ...hostsIn(addresses)])];
 }
 
 /** Reads its icon last: an add-on that is not allowed costs no work on pictures. */
