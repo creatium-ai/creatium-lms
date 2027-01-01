@@ -78,7 +78,11 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
   });
 }
 
-test('a learner hands in a file beside the answer', async ({ page, signInAs }) => {
+// A file that is not what its name says is refused.
+const NO_PDF = [/^HTTP 415: \S+\/hand-in-files\//, /^console error: .* status of 415 /];
+
+test('a learner hands in a file beside the answer', async ({ pageExpecting, signInAs }) => {
+  const page = await pageExpecting(NO_PDF);
   const learner = new LearnerPage(page);
   await signInAs('assignment-learner');
   await learner.open(LESSON);
