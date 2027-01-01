@@ -46,16 +46,17 @@ export function CloudButtons({ sources, cloud }: CloudButtonsProps): JSX.Element
 
 interface CloudOpenProps {
   view: Exclude<CloudView, { kind: 'closed' }>;
-  cloud: Pick<CloudPicking, 'cancel' | 'pick'>;
+  cloud: Pick<CloudPicking, 'api' | 'cancel' | 'pick'>;
 }
 
 /** In place of the area for a file of this computer, while a file is picked elsewhere. */
-export function CloudOpen({ view, cloud: { cancel, pick } }: CloudOpenProps): JSX.Element {
+export function CloudOpen({ view, cloud: { api, cancel, pick } }: CloudOpenProps): JSX.Element {
   const { name: from, listed } = view.source;
   if (view.kind === 'list') {
     const { ticket } = view;
     return (
       <CloudList
+        api={api}
         from={from}
         ticket={ticket}
         onPick={({ id: fileId, name: fileName }) => pick({ from, ticket, fileId, fileName })}

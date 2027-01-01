@@ -7,13 +7,20 @@ import {
   ConnectorSignIn,
   CopyCloudFileBody,
   LessonFile,
+  MyHandInFileParams,
+  MyHandIns,
   ListCloudFilesBody,
   OpenCloudFilesBody,
 } from '@open-lms/contracts';
 import type { z } from 'zod';
 import { callApi, type ApiCall, type ApiCallContext, type ApiResult } from './call';
 
-const PATH = '/cloud-files';
+/** Whose routes: those for a course, or those for the work of a learner. */
+export type CloudUse = 'lesson' | 'hand-in';
+const PATHS: Readonly<Record<CloudUse, string>> = {
+  lesson: '/cloud-files',
+  'hand-in': '/me/cloud-files',
+};
 const NOT_FOUND = 404;
 // The API gives a provider 25 seconds, and a copy four minutes. Giving up before it would leave
 // the person without its answer.
@@ -25,9 +32,10 @@ const refused = (code: 'not_found' | 'validation_failed', status: number) =>
 
 /** Where files can be copied from. Nowhere when this install has connectors turned off. */
 export async function listCloudSources(
+  use: CloudUse,
   context?: ApiCallContext,
 ): Promise<ApiResult<CloudFileSources>> {
-  const call = { method: 'GET', path: PATH, shape: CloudFileSources } as const;
+  const call = { method: 'GET', path: PATHS[use], shape: CloudFileSources } as const;
   const result = await callApi(call, context);
   return !result.ok && result.failure.status === NOT_FOUND
     ? { ok: true, data: { items: [] } }
@@ -36,6 +44,7 @@ export async function listCloudSources(
 
 /** Where to send the new window so that the person can sign in for one file. */
 export async function startCloudSignIn(
+  use: CloudUse,
   given: string,
   context?: ApiCallContext,
 ): Promise<ApiResult<ConnectorSignIn>> {
@@ -43,7 +52,7 @@ export async function startCloudSignIn(
   if (!provider.success) {
     return refused('not_found', NOT_FOUND);
   }
-  const path = `${PATH}/${provider.data}/sign-in`;
+  const path = `${PATHS[use]}/${provider.data}/sign-in`;
   return callApi({ method: 'POST', path, shape: ConnectorSignIn }, context);
 }
 
@@ -61,19 +70,19 @@ async function post<T>(
 }
 
 /** Hands over what the provider added to the return address. */
-export const openCloudFiles = (given: unknown, context?: ApiCallContext) =>
+export const openCloudFiles = (use: CloudUse, given: unknown, context?: ApiCallContext) =>
   post(
     OpenCloudFilesBody,
     given,
-    { path: `${PATH}/open`, shape: CloudFilesOpened, timeoutMs: PROVIDER_TIMEOUT_MS },
+    { path: `${PATHS[use]}/open`, shape: CloudFilesOpened, timeoutMs: PROVIDER_TIMEOUT_MS },
     context,
   );
 
-export const listCloudFiles = (given: unknown, context?: ApiCallContext) =>
+export const listCloudFiles = (use: CloudUse, given: unknown, context?: ApiCallContext) =>
   post(
     ListCloudFilesBody,
     given,
-    { path: `${PATH}/list`, shape: CloudFileList, timeoutMs: PROVIDER_TIMEOUT_MS },
+    { path: `${PATHS[use]}/list`, shape: CloudFileList, timeoutMs: PROVIDER_TIMEOUT_MS },
     context,
   );
 
@@ -82,6 +91,22 @@ export const copyCloudFile = (given: unknown, signal: AbortSignal, context?: Api
   post(
     CopyCloudFileBody,
     given,
-    { path: `${PATH}/copy`, shape: LessonFile, timeoutMs: COPY_TIMEOUT_MS, signal },
+    { path: `${PATHS.lesson}/copy`, shape: LessonFile, timeoutMs: COPY_TIMEOUT_MS, signal },
     context,
   );
+
+/** The same for the work of a learner. Only ids get into the address. */
+export async function copyHandInCloudFile(
+  rawParams: unknown,
+  given: unknown,
+  signal: AbortSignal,
+  context?: ApiCallContext,
+): Promise<ApiResult<MyHandIns>> {
+  const { data } = MyHandInFileParams.safeParse(rawParams);
+  if (!data) {
+    return refused('not_found', NOT_FOUND);
+  }
+  const path = `/me/attempts/${data.attemptId}/hand-in-files/${data.fileId}/copy`;
+  const call = { path, shape: MyHandIns, timeoutMs: COPY_TIMEOUT_MS, signal };
+  return post(CopyCloudFileBody, given, call, context);
+}

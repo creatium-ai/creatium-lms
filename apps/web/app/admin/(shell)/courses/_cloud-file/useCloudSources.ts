@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { readSources, type CloudSource } from './cloud-api';
+import { LESSON_CLOUD, type CloudApi, type CloudSource } from './cloud-api';
 
 /** Where a file can be copied from. Nothing while that is not known: a computer always works. */
-export function useCloudSources(): CloudSource[] {
+export function useCloudSources({ readSources }: CloudApi = LESSON_CLOUD): CloudSource[] {
   const [sources, setSources] = useState<CloudSource[]>([]);
   useEffect(() => {
     let isHere = true;
@@ -16,6 +16,6 @@ export function useCloudSources(): CloudSource[] {
     return () => {
       isHere = false;
     };
-  }, []);
+  }, [readSources]);
   return sources;
 }

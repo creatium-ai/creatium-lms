@@ -18,6 +18,7 @@ export const ASSIGNMENT_COPY = {
   files: 'Files',
   filesHint: `PDF, Word, PowerPoint, Excel, PNG or JPG. Up to ${LIMITS.files} files, ${MAX_MB} MB each.`,
   addFile: 'Add a file',
+  addFrom: (place: string): string => `From ${place}`,
   addingFile: 'Adding',
   remove: 'Remove',
   send: 'Hand in',
@@ -43,6 +44,12 @@ export const TROUBLE: Readonly<Record<Trouble, string>> = {
 };
 
 export type FileTrouble = 'type' | 'size' | 'too_many' | 'full' | 'no_room' | 'closed' | 'failed';
+
+/** What a drive says of its files here. */
+export const DRIVE_WORDS = {
+  empty: 'No file here that you can hand in.',
+  tooLarge: `More than ${MAX_MB} MB`,
+} as const;
 
 export const FILE_TROUBLE: Readonly<Record<FileTrouble, string>> = {
   type: 'Choose a PDF, Word, PowerPoint, Excel, PNG or JPG file.',

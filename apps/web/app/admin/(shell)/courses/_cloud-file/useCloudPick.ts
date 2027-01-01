@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { hearAnswer, type CloudAnswer } from '../../../../_cloud-file/answer';
 import { refusalText } from '../_lesson-file/refusals';
-import { openFiles, startSignIn, type CloudPick, type CloudSource } from './cloud-api';
+import { LESSON_CLOUD, type CloudApi, type CloudPick, type CloudSource } from './cloud-api';
 import { CLOUD_COPY as C } from './cloud-copy';
 
 export type CloudView =
@@ -13,6 +13,8 @@ export type CloudView =
   | { kind: 'list'; source: CloudSource; ticket: string };
 
 interface CloudPickOptions {
+  /** Left out, the file is for a lesson. */
+  api?: CloudApi;
   onPick: (pick: CloudPick) => void;
   /** Why the last file was not taken is over. */
   onStart: () => void;
@@ -22,11 +24,12 @@ const CLOSED: CloudView = { kind: 'closed' };
 
 /** Sends the new window to the provider, and waits for what it comes back with. */
 async function signIn(
+  api: CloudApi,
   { provider }: CloudSource,
   popup: Window,
   signal: AbortSignal,
 ): Promise<CloudAnswer | string | null> {
-  const started = await startSignIn(provider);
+  const started = await api.startSignIn(provider);
   if (!started.ok) {
     return refusalText(started);
   }
@@ -40,7 +43,11 @@ async function signIn(
 }
 
 /** What the answer opens: a pick, a list to pick from, or why it is neither. */
-async function opened(source: CloudSource, answer: CloudAnswer): Promise<CloudPick | string> {
+async function opened(
+  api: CloudApi,
+  source: CloudSource,
+  answer: CloudAnswer,
+): Promise<CloudPick | string> {
   const { state, code, fileId, refused } = answer;
   if (refused || !code) {
     return C.refused(source.name);
@@ -48,7 +55,7 @@ async function opened(source: CloudSource, answer: CloudAnswer): Promise<CloudPi
   if (!source.listed && !fileId) {
     return C.nothing;
   }
-  const open = await openFiles({ state, code });
+  const open = await api.openFiles({ state, code });
   return open.ok
     ? { from: source.name, ticket: open.data.ticket, fileId, fileName: null }
     : refusalText(open);
@@ -64,14 +71,14 @@ function newWindow(): Window | null {
 }
 
 /** From the sign-in to what it opens. The window goes as soon as it has answered. */
-async function wentTo(source: CloudSource, popup: Window, signal: AbortSignal) {
-  const answer = await signIn(source, popup, signal);
+async function wentTo(api: CloudApi, source: CloudSource, popup: Window, signal: AbortSignal) {
+  const answer = await signIn(api, source, popup, signal);
   popup.close();
-  return answer === null || typeof answer === 'string' ? answer : opened(source, answer);
+  return answer === null || typeof answer === 'string' ? answer : opened(api, source, answer);
 }
 
 /** Picking a file elsewhere: signing in for it, and choosing it there or in our list. */
-export function useCloudPick({ onPick, onStart }: CloudPickOptions) {
+export function useCloudPick({ api = LESSON_CLOUD, onPick, onStart }: CloudPickOptions) {
   const [view, setView] = useState<CloudView>(CLOSED);
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef<AbortController | null>(null);
@@ -84,7 +91,7 @@ export function useCloudPick({ onPick, onStart }: CloudPickOptions) {
   };
 
   const go = async (source: CloudSource, popup: Window, signal: AbortSignal) => {
-    const result = await wentTo(source, popup, signal);
+    const result = await wentTo(api, source, popup, signal);
     if (signal.aborted || result === null) {
       return;
     }
@@ -113,7 +120,7 @@ export function useCloudPick({ onPick, onStart }: CloudPickOptions) {
     setView({ kind: 'waiting', source });
     void go(source, popup, mine.signal);
   };
-  return { view, problem, start, cancel: () => end(), pick: onPick };
+  return { api, view, problem, start, cancel: () => end(), pick: onPick };
 }
 
 export type CloudPicking = ReturnType<typeof useCloudPick>;

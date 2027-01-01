@@ -3,7 +3,7 @@
 import type { CloudFileEntry } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { refusalText } from '../_lesson-file/refusals';
-import { listFiles } from './cloud-api';
+import type { CloudApi } from './cloud-api';
 
 type Folder = Pick<CloudFileEntry, 'id' | 'name'>;
 
@@ -16,7 +16,7 @@ interface Shown {
 const LOADING: Shown = { items: [], next: null, isLoading: true, problem: null };
 
 /** The folders and files of a drive, one folder at a time. */
-export function useCloudList(ticket: string) {
+export function useCloudList(api: CloudApi, ticket: string) {
   const [path, setPath] = useState<Folder[]>([]);
   const [shown, setShown] = useState(LOADING);
   const asked = useRef(0);
@@ -26,7 +26,7 @@ export function useCloudList(ticket: string) {
     // An answer for a folder that was left meanwhile is dropped.
     const mine = ++asked.current;
     setShown({ items: before, next, isLoading: true, problem: null });
-    const answer = await listFiles({ ticket, folderId, ...(next === null ? {} : { next }) });
+    const answer = await api.listFiles({ ticket, folderId, ...(next === null ? {} : { next }) });
     if (mine !== asked.current) {
       return;
     }

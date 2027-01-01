@@ -98,6 +98,28 @@ export const Files = styled('div')(({ theme }) => ({
   '& > :empty': { display: 'none' },
 }));
 
+/** The ways to add one, beside each other while there is room. */
+export const Ways = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.maker.space.sm,
+  minWidth: 0,
+  [theme.breakpoints.down('sm')]: {
+    justifySelf: 'stretch',
+    '& > button': { flex: '1 1 auto', minHeight: 44 },
+  },
+}));
+
+/** What is open while a file is picked in a drive. Its rows stand out on a dark sheet too. */
+export const Drive = styled('div')({
+  justifySelf: 'stretch',
+  minWidth: 0,
+  '& > div': { border: GLASS_EDGE, borderRadius: 'var(--corner, 12px)' },
+  '& li > button:hover:not(:disabled)': {
+    background: 'color-mix(in srgb, currentColor 10%, transparent)',
+  },
+});
+
 /** On the color of the sheet, which can be dark: it is a sentence, and not only red. */
 export const Problem = styled('p')(({ theme }) => ({
   ...theme.typography.body,

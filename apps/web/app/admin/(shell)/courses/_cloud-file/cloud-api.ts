@@ -12,8 +12,6 @@ import type { z } from 'zod';
 import { UploadRefusal } from '../../../../_api/upload-refusal';
 import type { FileRefusal } from '../_lesson-file/refusals';
 
-const PATH = '/admin-api/cloud-files';
-
 /** A place the company has set up. */
 export type CloudSource = CloudFileSources['items'][number];
 
@@ -26,19 +24,20 @@ export interface CloudPick {
   fileName: string | null;
 }
 
-export type CloudResult<T> = { ok: true; data: T } | ({ ok: false } & FileRefusal);
+type CloudResult<T> = { ok: true; data: T } | ({ ok: false } & FileRefusal);
 
 const isProblem = (path: string): path is CloudFileProblem =>
   CLOUD_FILE_PROBLEMS.some((one) => one === path);
 
-async function call<T>(
+/** One call to a route of this site. */
+async function callCloud<T>(
   path: string,
   shape: z.ZodType<T>,
   init: RequestInit = {},
 ): Promise<CloudResult<T>> {
   let response: Response;
   try {
-    response = await fetch(`${PATH}${path}`, { cache: 'no-store', ...init });
+    response = await fetch(path, { cache: 'no-store', ...init });
   } catch {
     return { ok: false, code: 'unreachable' };
   }
@@ -62,15 +61,23 @@ const send = (body: object, signal?: AbortSignal): RequestInit => ({
   signal,
 });
 
-export const readSources = () => call('', CloudFileSources);
+/** Picking a file, at the routes of one use of it. `words` are about the files of that use. */
+export const cloudApi = (path: string, words: { empty: string; tooLarge: string }) => ({
+  words,
+  readSources: () => callCloud(path, CloudFileSources),
+  startSignIn: (provider: CloudSource['provider']) =>
+    callCloud(`${path}/${provider}/sign-in`, ConnectorSignIn, { method: 'POST' }),
+  openFiles: (answer: { state: string; code: string }) =>
+    callCloud(`${path}/open`, CloudFilesOpened, send(answer)),
+  listFiles: (asked: ListCloudFilesBody) => callCloud(`${path}/list`, CloudFileList, send(asked)),
+});
+export type CloudApi = ReturnType<typeof cloudApi>;
 
-export const startSignIn = (provider: CloudSource['provider']) =>
-  call(`/${provider}/sign-in`, ConnectorSignIn, { method: 'POST' });
-
-export const openFiles = (answer: { state: string; code: string }) =>
-  call('/open', CloudFilesOpened, send(answer));
-
-export const listFiles = (asked: ListCloudFilesBody) => call('/list', CloudFileList, send(asked));
+const PATH = '/admin-api/cloud-files';
+export const LESSON_CLOUD = cloudApi(PATH, {
+  empty: 'No PDF, Word or PowerPoint file here.',
+  tooLarge: 'Too large for this LMS',
+});
 
 export const copyFile = ({ ticket, fileId }: CloudPick, signal: AbortSignal) =>
-  call('/copy', LessonFile, send({ ticket, fileId }, signal));
+  callCloud(`${PATH}/copy`, LessonFile, send({ ticket, fileId }, signal));
