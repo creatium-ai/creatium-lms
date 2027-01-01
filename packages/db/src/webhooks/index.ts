@@ -1,5 +1,6 @@
 export { type WebhookEventName } from '../audit-webhooks.js';
 export {
+  companiesOfWebhooks,
   endLateWebhookDeliveries,
   noteWebhookDelivery,
   removeOldWebhookDeliveries,

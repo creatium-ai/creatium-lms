@@ -1,7 +1,7 @@
 import { createServer, request as requestHttp, type RequestListener, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { leadsTo, outsideAddress } from '../../__tests__/webhooks.js';
+import { leadsTo, outsideAddress, unknownName } from '../../__tests__/webhooks.js';
 import { checkedWebhookUrl } from '../settings.js';
 import { webhookPost } from '../post.js';
 
@@ -70,7 +70,7 @@ describe('an address inside', () => {
   it.each(INSIDE)('is not called at a send: %s', async (host) => {
     const request = vi.fn();
     const strict = webhookPost({ request });
-    expect(await strict(`https://${host}/in`, MESSAGE)).toEqual({ failure: 'NOT_ALLOWED' });
+    expect(await strict(`https://${host}/in`, MESSAGE)).toEqual({ failure: 'NO_ANSWER' });
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -83,7 +83,7 @@ describe('an address inside', () => {
     // The rules of a real send: the lookup of the connection refuses it.
     const strict = webhookPost({ request: requestHttp });
     const named = url.replace('127.0.0.1', 'localhost');
-    expect(await strict(named, MESSAGE)).toEqual({ failure: 'NOT_ALLOWED' });
+    expect(await strict(named, MESSAGE)).toEqual({ failure: 'NO_ANSWER' });
     expect(hit).not.toHaveBeenCalled();
   });
 
@@ -95,7 +95,11 @@ describe('an address inside', () => {
 
   it('is not saved by a name, and one outside is, as it is kept', async () => {
     const url = 'https://Hooks.example.test';
-    await expect(checkedWebhookUrl(url, leadsTo('10.1.2.3'))).rejects.toThrow('private network');
+    for (const dns of [leadsTo('10.1.2.3'), unknownName]) {
+      await expect(checkedWebhookUrl(url, dns)).rejects.toThrow(
+        /^This address cannot be reached from the internet$/,
+      );
+    }
     expect(await checkedWebhookUrl(url, outsideAddress)).toBe('https://hooks.example.test/');
   });
 });

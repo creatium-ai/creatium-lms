@@ -10,6 +10,7 @@ import {
   endLateWebhookDeliveries,
   noteWebhookDelivery,
   removeOldWebhookDeliveries,
+  removeWebhook,
   takeWebhookDeliveries,
   webhooksToSend,
 } from '../index.js';
@@ -165,5 +166,19 @@ describe('a test', () => {
       expect(await test()).toMatchObject({ event: 'test' });
     }
     expect(await test()).toBe('too_many');
+  });
+
+  it('is counted for the company, also of an address that was removed', async () => {
+    for (let n = 0; n < 5; n += 1) {
+      await test();
+    }
+    await removeWebhook(t.db, world.admin, ADMINS, world.webhook.id);
+    const made = await add(t.db, world.admin);
+    const next = typeof made === 'string' ? made : made.id;
+    expect(await addTestDelivery(t.db, world.admin, ADMINS, next)).toBe('too_many');
+    const other = await companyWithWebhook(t.db);
+    expect(await addTestDelivery(t.db, other.admin, ADMINS, other.webhook.id)).toMatchObject({
+      event: 'test',
+    });
   });
 });

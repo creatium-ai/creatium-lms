@@ -2,7 +2,7 @@ import { lookup } from 'node:dns';
 import { allWebhookSecrets, resealWebhookSecret, type Database } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
-import { AddressNotAllowed, checkedLookup, mayCall } from '../lti/tool-address.js';
+import { checkedLookup, mayCall } from '../lti/tool-address.js';
 import { INSTALL_KEY_VAR } from '../modules/secrets/install-key.js';
 import { type SecretBox } from '../modules/secrets/secret-box.js';
 import { webhookSecretOwner } from './message.js';
@@ -28,8 +28,8 @@ const refused = (message: string) =>
   new ApiError('validation_failed', message, [{ path: 'body.url', message }]);
 
 /**
- * The address as it is kept, or a refusal when it leads to this server or a private network. A name
- * that is not known yet is taken: every message checks it again, and a test shows how it goes.
+ * The address as it is kept. One answer for an address that cannot be used. Every message checks it
+ * again.
  */
 export async function checkedWebhookUrl(text: string, resolve = lookup): Promise<string> {
   const url = new URL(text);
@@ -39,16 +39,14 @@ export async function checkedWebhookUrl(text: string, resolve = lookup): Promise
       ? await leadsOutside(url.hostname, resolve)
       : mayCall(numbers, WEBHOOK_RULES);
   if (!allowed) {
-    throw refused('This address is inside a private network. Use one that is on the internet.');
+    throw refused('This address cannot be reached from the internet');
   }
   return url.href;
 }
 
 const leadsOutside = (host: string, resolve: typeof lookup): Promise<boolean> =>
   new Promise((answer) => {
-    checkedLookup(WEBHOOK_RULES, resolve)(host, { all: true }, (error) =>
-      answer(!(error instanceof AddressNotAllowed)),
-    );
+    checkedLookup(WEBHOOK_RULES, resolve)(host, { all: true }, (error) => answer(!error));
   });
 
 /** Seals every secret again after the install key changed, so the previous one can go. */

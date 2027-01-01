@@ -91,8 +91,11 @@ it arrived or was given up.
 
 ## Where it may send
 
-Only to addresses on the internet. One that leads to this server or to a private network is refused when
-you add it, and again each time a message is sent, in case the name leads somewhere else by then.
+Only to addresses on the internet. Any other one is refused when you add it, and again each time a message
+is sent. There is one answer for an address that cannot be used: "This address cannot be reached from the
+internet".
+
+Each company has its own share of a round.
 
 Adding, changing, removing and testing a webhook is in the [audit log](audit-log.md), with the host of the
 address, and with whose ids it has when they are not its own. The rest of the address and the secret are

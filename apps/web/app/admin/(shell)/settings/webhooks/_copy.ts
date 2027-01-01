@@ -27,6 +27,8 @@ export const EVENT_LABELS: Readonly<Record<WebhookEvent | 'test', string>> = {
 export const EVENTS = 'Send when';
 export const NO_EVENTS = 'Choose one or more.';
 
+const NOT_REACHED = 'This address cannot be reached from the internet';
+
 export const ADD = {
   open: 'Add webhook',
   title: 'Add a webhook',
@@ -36,7 +38,7 @@ export const ADD = {
   submit: 'Add',
   busy: 'Adding',
   invalid: 'Enter an address that starts with https:// and has no password in it.',
-  inside: 'This address is inside a private network. Use one that is on the internet.',
+  notReached: `${NOT_REACHED}.`,
 } as const;
 export const IDS = {
   label: 'Ids for people',
@@ -75,8 +77,8 @@ export const REMOVE = {
 } as const;
 
 const FAILURES: Readonly<Record<WebhookFailure, string>> = {
-  NOT_ALLOWED: 'The address leads inside a private network',
-  NO_ANSWER: 'No answer',
+  NOT_ALLOWED: NOT_REACHED,
+  NO_ANSWER: NOT_REACHED,
   REDIRECTED: 'The address sends visitors on to another one',
   REFUSED: 'The other system refused it',
   SECRET_LOST: 'The secret cannot be read',
@@ -97,7 +99,7 @@ export const LAST = 'Last messages';
 export const NOTHING_SENT = 'Nothing was sent yet.';
 export const NOT_LOADED = 'The last messages could not be loaded.';
 
-/** How a message stands, in words: "Arrived" or "Not sent. No answer". */
+/** How a message stands, in words: "Arrived" or "Did not arrive. It waited too long". */
 export function stateText(delivery: WebhookDelivery): string {
   const { state, tries } = delivery;
   const why = whyText(delivery);

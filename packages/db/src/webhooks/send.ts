@@ -1,7 +1,7 @@
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
-import { webhookDeliveries as deliveries } from '../schema.js';
+import { webhookDeliveries as deliveries, webhooks } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { syncsPeople } from './directory.js';
 import { webhookPersonIds } from './person-ids.js';
@@ -58,6 +58,19 @@ export const webhooksToSend = async (db: Database): Promise<string[]> => {
   );
   return found.map(({ id }) => id);
 };
+
+/** The company of each of these webhooks, by the id of the webhook. */
+export async function companiesOfWebhooks(
+  db: Database,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const { id, organisationId } = webhooks;
+  const rows = await db
+    .select({ id, organisationId })
+    .from(webhooks)
+    .where(inArray(id, [...ids]));
+  return new Map(rows.map((row) => [row.id, row.organisationId]));
+}
 
 type TakenRow = Omit<TakenDelivery, 'personId'> & {
   userId: string | null;

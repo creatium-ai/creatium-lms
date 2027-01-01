@@ -2,13 +2,14 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { hostOf } from '../audit-webhooks.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
-import { webhookDeliveries as deliveries } from '../schema.js';
+import { auditEvents, webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { LEASE_MINUTES, type TakenDelivery } from './send.js';
 import { changingWebhooks, findWebhook, type WebhookRefusal } from './settings.js';
 
 const TEST = 'test';
-/** Tests of a company in ten minutes. The address is somebody else's server. */
+const TESTED = 'webhook.tested';
+/** Tests are counted for the company, in ten minutes. The address is somebody else's server. */
 const TESTS = 5;
 
 export type WebhookDeliveryRow = typeof deliveries.$inferSelect;
@@ -44,11 +45,11 @@ export const addTestDelivery = (
       return 'not_found';
     }
     const lately = and(
-      eq(deliveries.organisationId, organisationId),
-      eq(deliveries.event, TEST),
-      gt(deliveries.createdAt, sql`now() - interval '10 minutes'`),
+      eq(auditEvents.organisationId, organisationId),
+      eq(auditEvents.action, TESTED),
+      gt(auditEvents.createdAt, sql`now() - interval '10 minutes'`),
     );
-    if ((await tx.$count(deliveries, lately)) >= TESTS) {
+    if ((await tx.$count(auditEvents, lately)) >= TESTS) {
       return 'too_many';
     }
     const [row] = await tx
@@ -63,7 +64,7 @@ export const addTestDelivery = (
       })
       .returning();
     await recordAudit(tx, actor, {
-      action: 'webhook.tested',
+      action: TESTED,
       targetId: organisationId,
       details: { webhookHost: hostOf(webhook.url) },
     });

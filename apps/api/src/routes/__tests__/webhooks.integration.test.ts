@@ -191,6 +191,69 @@ describe('the messages', () => {
   });
 });
 
+describe('a round', () => {
+  const MANY = 25;
+  /** Adds an address with this many messages to send. */
+  async function busy(name: string, messages = MANY): Promise<string> {
+    const url = `https://${name}.example.test/${randomUUID()}`;
+    const { id } = (await add({ ...NEW, url }).expect(201)).body;
+    const one = { organisationId: org, webhookId: id, event: 'person.enrolled' };
+    const values = Array.from({ length: messages }, () => ({ ...one, happenedAt: new Date() }));
+    await t.db.insert(schema.webhookDeliveries).values(values);
+    return url;
+  }
+  const calls = () => post.mock.calls.map(([url]) => url);
+
+  it('has a share for each address, and one with more goes on after the others', async () => {
+    const urls = [await busy('one'), await busy('two'), await busy('three', 1)];
+    let now = 0;
+    post.mockImplementation(async () => {
+      now += 1_000;
+      return { httpStatus: 200 };
+    });
+    await sendWebhooks(
+      { db: t.db, box, post },
+      () => true,
+      () => now,
+    );
+    // The two with many have one turn of ten at most before it.
+    expect(calls().indexOf(urls[2])).toBeLessThanOrEqual(20);
+    expect(urls.map((url) => calls().filter((called) => called === url).length)).toEqual([
+      MANY,
+      MANY,
+      1,
+    ]);
+  });
+
+  it('tells two addresses of a company at the same time, and another company beside them', async () => {
+    const first = new Set<string>();
+    for (const name of ['one', 'two', 'three', 'four']) {
+      first.add(await busy(name, 1));
+    }
+    org = await seedOrganisation(t.db);
+    admin = await signIn.caller(org, 'it_admin');
+    const other = await busy('other', 1);
+    let letGo: () => void = () => undefined;
+    const held = new Promise<void>((done) => (letGo = done));
+    let open = 0;
+    let most = 0;
+    post.mockImplementation(async (url) => {
+      if (url === other) {
+        letGo();
+        return { httpStatus: 200 };
+      }
+      open += 1;
+      most = Math.max(most, open);
+      await held;
+      open -= 1;
+      return { httpStatus: 200 };
+    });
+    await round();
+    expect(most).toBe(2);
+    expect(new Set(calls())).toEqual(new Set([...first, other]));
+  });
+});
+
 describe('the key of the server', () => {
   it('can change: the secrets are sealed again, and without the old key nothing is sent', async () => {
     const { id } = (await add()).body;
