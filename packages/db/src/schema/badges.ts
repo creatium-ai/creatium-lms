@@ -101,6 +101,8 @@ export const badgeAwards = pgTable(
     earnedBy: uuid('earned_by'),
     givenAt: at('given_at').notNull().defaultNow(),
     takenBackAt: at('taken_back_at'),
+    /** An admin took it, so it comes again only by hand, and not by a course or a path. */
+    takenBackByAdmin: boolean('taken_back_by_admin').notNull().default(false),
   },
   (t) => [
     // No cascade: a badge that somebody has, or had, is not deleted.
@@ -117,6 +119,7 @@ export const badgeAwards = pgTable(
     uniqueIndex('badge_awards_held')
       .on(t.badgeId, t.userId)
       .where(sql`${t.takenBackAt} is null`),
+    check('badge_awards_by_admin', sql`not ${t.takenBackByAdmin} or ${t.takenBackAt} is not null`),
     index('badge_awards_of_person').on(t.userId),
     index('badge_awards_of_company').on(t.organisationId),
   ],

@@ -28,6 +28,8 @@ export const peopleText = (total: number): string =>
 export const holdersText = (total: number): string =>
   `${peopleText(total)} ${total === 1 ? 'has' : 'have'} it`;
 
+/** Stands in the form for what gave a badge until it was deleted. */
+export const DELETED = 'A deleted course';
 const FINISHING = 'For finishing';
 export function goalText({ goal }: Pick<Badge, 'goal'>): string {
   if (goal.kind === 'hand') {
@@ -82,7 +84,7 @@ export const WRONG = {
 export const REMOVE = {
   button: 'Delete badge',
   title: 'Delete this badge?',
-  message: 'Nobody was ever given it. You cannot get it back.',
+  message: 'This works only if nobody was ever given it. You cannot get it back.',
 } as const;
 export const SAID = 'Saved.';
 

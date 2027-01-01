@@ -102,7 +102,10 @@ export const giveBadge = (
     return { ok: true };
   });
 
-/** Takes a badge back. That it was given stays recorded. Nobody had it: nothing changes. */
+/**
+ * Takes a badge back: from now on it comes only by hand. That it was given stays recorded. Nobody
+ * had it: nothing changes.
+ */
 export const takeBadgeBack = (
   db: Database,
   actor: PeopleActor,
@@ -113,7 +116,7 @@ export const takeBadgeBack = (
     const { organisationId } = actor;
     const taken = await tx
       .update(a)
-      .set({ takenBackAt: new Date() })
+      .set({ takenBackAt: new Date(), takenBackByAdmin: true })
       .where(and(held({ organisationId, badgeId }), eq(a.userId, userId)))
       .returning({ id: a.id });
     if (taken.length > 0) {

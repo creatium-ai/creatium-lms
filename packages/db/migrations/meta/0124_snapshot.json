@@ -17001,6 +17001,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "taken_back_by_admin": {
+          "name": "taken_back_by_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -17092,7 +17099,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "badge_awards_by_admin": {
+          "name": "badge_awards_by_admin",
+          "value": "not \"badge_awards\".\"taken_back_by_admin\" or \"badge_awards\".\"taken_back_at\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.badge_goals": {

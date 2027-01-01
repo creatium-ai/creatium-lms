@@ -1,5 +1,5 @@
 import { NewBadgeBody, type Badge, type BadgeGoal, type BadgeShape } from '@open-lms/contracts';
-import { WRONG } from '../_copy';
+import { DELETED, WRONG } from '../_copy';
 
 export interface Finished {
   id: string;
@@ -35,10 +35,11 @@ export function draftOf(badge: Badge | null): BadgeDraft {
   }
   const { name, about, shape, active, goal } = badge;
   const words = { ...EMPTY, name, about, shape, active, kind: goal.kind };
-  // A course that was deleted has no title, and has to be chosen again.
-  return goal.kind === 'hand' || goal.title === null
+  // A course that was deleted has no title. It stays until another is chosen, so that the badge can
+  // still be renamed or turned off.
+  return goal.kind === 'hand'
     ? words
-    : { ...words, [goal.kind]: { id: goal.id, title: goal.title } };
+    : { ...words, [goal.kind]: { id: goal.id, title: goal.title ?? DELETED } };
 }
 
 /** Null while the course or the path is not chosen. */

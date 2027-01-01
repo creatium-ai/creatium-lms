@@ -173,7 +173,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     file: 'person',
     as: 'badges',
     why: 'the badges they were given',
-    gives: columns('given_at taken_back_at'),
+    gives: columns('given_at taken_back_at taken_back_by_admin'),
     leaves: [...PLACE, 'id', 'badge_id', 'earned_by'],
     reads: {
       badge: sql`(select b.name from badges b where b.id = badge_awards.badge_id)`,

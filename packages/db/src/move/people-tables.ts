@@ -71,7 +71,9 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.badgeAwards,
-    moves: columns('id organisation_id badge_id user_id earned_by given_at taken_back_at'),
+    moves: columns(
+      `id organisation_id badge_id user_id earned_by given_at taken_back_at taken_back_by_admin`,
+    ),
   },
   {
     table: schema.learnerActivity,

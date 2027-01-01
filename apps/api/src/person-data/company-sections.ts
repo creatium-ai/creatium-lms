@@ -9,6 +9,7 @@ export const COMPANY_SECTIONS: Readonly<Record<'badges' | 'accepted_policies', S
       ['for', 'For'],
       ['given_at', 'Given'],
       ['taken_back_at', 'Taken back'],
+      ['taken_back_by_admin', 'Taken back by an admin'],
     ],
   },
   accepted_policies: {

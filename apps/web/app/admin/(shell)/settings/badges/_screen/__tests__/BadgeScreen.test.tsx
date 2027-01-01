@@ -107,12 +107,14 @@ describe('a badge that is there', () => {
     });
   });
 
-  it('asks for another course once its own was deleted', async () => {
-    show({ ...BADGE, goal: { kind: 'course', id: PATH.id, title: null } });
+  it('can be turned off though its course was deleted', async () => {
+    const goal = { kind: 'course', id: PATH.id } as const;
+    show({ ...BADGE, goal: { ...goal, title: null } });
     expect(screen.getByText('For finishing a deleted course')).toBeTruthy();
+    expect(screen.getByText('A deleted course')).toBeTruthy();
+    await actor.click(screen.getByRole('switch', { name: 'People can get this badge' }));
     await press('Save');
-    expect(screen.getByText('Choose the course.')).toBeTruthy();
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledWith(ID, expect.objectContaining({ goal, active: false }));
   });
 
   it('keeps what was typed when someone else changed it', async () => {
@@ -132,6 +134,8 @@ describe('a badge that is there', () => {
     show(UNUSED);
     await press('Delete badge');
     expect(deleteBadgeAction).not.toHaveBeenCalled();
+    // Nobody has it now, but it may have been taken back from somebody, and then it stays.
+    expect(screen.getByRole('alertdialog').textContent).toContain('only if nobody was ever given');
     await confirm('Delete badge');
     expect(deleteBadgeAction).toHaveBeenCalledWith(ID, 4);
     expect(navigation.replace).toHaveBeenCalledWith('/admin/settings/badges');
