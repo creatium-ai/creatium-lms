@@ -10,7 +10,7 @@ import type {
   EnrolmentRuleTarget,
   Person,
 } from '@open-lms/contracts';
-import { circleIn, courseIn, finishedIn } from './after-course.ts';
+import { circleIn, courseIn, finishedIn, inCourse } from './after-course.ts';
 import { failure, type Answer } from './answers.ts';
 import { enrolled, type Enrolled } from './courses-data.ts';
 import { dueProblem } from './due-body.ts';
@@ -77,7 +77,7 @@ export const covered = (token: string, target: MemberTarget): Covered[] =>
 /** Whoever a rule gives its course to now. */
 export const coveredBy = (book: RuleBook, target: EnrolmentRuleTarget): Covered[] =>
   target.kind === 'course'
-    ? active(finishedIn(book, target.afterCourseId))
+    ? active((target.enrolled ? inCourse : finishedIn)(book, target.afterCourseId))
     : covered(book.token, target);
 
 /** True while a rule of the course covers the person, so they cannot be removed by hand. */

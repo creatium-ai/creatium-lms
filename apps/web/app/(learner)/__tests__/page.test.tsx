@@ -32,6 +32,7 @@ vi.mock('../../_api/ai-coach', async (load) => ({
   ...(await load<object>()),
   readAiCoach: vi.fn(),
 }));
+vi.mock('../../_api/my-notes', () => ({ readMyNotes: async () => ({ ok: false }) }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../_announcements/latest', () => ({ latestNews: async () => null }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));

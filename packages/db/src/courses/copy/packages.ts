@@ -12,14 +12,20 @@ interface Copied {
   items: CopiedItems;
 }
 
+/** The ids of the course a package is played in, and of the one that gets it. */
+interface Between {
+  from: string;
+  to: string;
+}
+
 /** Where a package is played, and where its copy will be. Null: by the course itself. */
-interface Place {
+export interface PackagePlayed {
   kind: string | null;
   itemId: string | null;
   newItemId: string | null;
 }
 
-const placesOf = ({ from, items }: Copied): Place[] => [
+const placesOf = ({ from, items }: Copied): PackagePlayed[] => [
   { kind: from.kind, itemId: null, newItemId: null },
   ...[...items].map(([itemId, { id, kind }]) => ({ kind, itemId, newItemId: id })),
 ];
@@ -27,10 +33,10 @@ const placesOf = ({ from, items }: Copied): Place[] => [
 async function copyLatest(
   tx: Transaction,
   actor: AuditActor,
-  { from, to }: Copied,
-  { kind, itemId, newItemId }: Place & { kind: PackageKind },
+  { from, to }: Between,
+  { kind, itemId, newItemId }: PackagePlayed & { kind: PackageKind },
 ): Promise<void> {
-  const latest = await packageNow(tx, kind, from.id, itemId);
+  const latest = await packageNow(tx, kind, from, itemId);
   if (!latest) {
     return;
   }
@@ -39,7 +45,7 @@ async function copyLatest(
   await tx.insert(PACKAGES[kind] as typeof scormPackages).values({
     ...kept,
     id,
-    courseId: to.id,
+    courseId: to,
     itemId: newItemId,
     version: 1,
     uploadedBy: actor.type === 'scim_token' ? null : actor.id,
@@ -48,17 +54,23 @@ async function copyLatest(
 }
 
 /**
- * Gives the copy a record of each package that the course plays now. It keeps the storage prefix,
- * so both play the same stored files. Older versions are only there for attempts at them.
+ * Gives the other course a record of the package played now at each of these places, where there is
+ * one. It keeps the storage prefix, so both play the same stored files. Older versions are only
+ * there for attempts at them.
  */
-export async function copyPackages(
+export async function copyPackagesAt(
   tx: Transaction,
   actor: AuditActor,
-  copied: Copied,
+  between: Between,
+  places: readonly PackagePlayed[],
 ): Promise<void> {
-  for (const { kind, ...place } of placesOf(copied)) {
+  for (const { kind, ...place } of places) {
     if (isPackageKind(kind)) {
-      await copyLatest(tx, actor, copied, { kind, ...place });
+      await copyLatest(tx, actor, between, { kind, ...place });
     }
   }
 }
+
+/** Gives the copy of a whole course a record of each package that the course plays now. */
+export const copyPackages = (tx: Transaction, actor: AuditActor, copied: Copied): Promise<void> =>
+  copyPackagesAt(tx, actor, { from: copied.from.id, to: copied.to.id }, placesOf(copied));

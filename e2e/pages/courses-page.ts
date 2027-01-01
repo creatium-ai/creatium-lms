@@ -20,7 +20,8 @@ export type LessonKind =
   | 'Assessment'
   | 'Simulation'
   | 'Outside tool'
-  | 'From the library';
+  | 'From the library'
+  | 'From another course';
 
 /** Page object for the admin course screens: the list, one course, the form and the report. */
 export class CoursesPage {

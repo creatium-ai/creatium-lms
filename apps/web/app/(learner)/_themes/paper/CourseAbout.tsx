@@ -3,6 +3,8 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { AccessLine } from '../../_courses/AccessLine';
 import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { yourGroups } from '../../_course/YourGroups';
+import { NextOpening } from '../../_learning/LockReason';
 import { lessonsText } from '../../_learning/lessons-text';
 import { isBegun, nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { CourseAward } from '../../_certificates/CourseAward';
@@ -29,6 +31,7 @@ function Facts({ course }: { course: Course }): JSX.Element {
     due === null ? null : <DueDay due={{ at: due, overdue }} />,
     course.access ? <AccessLine access={course.access} /> : null,
     certificateAt === null ? null : `Certificate at ${certificateAt}%`,
+    yourGroups(course.groups),
   ].filter(Boolean);
   return (
     <ul className={styles.facts}>
@@ -86,7 +89,11 @@ function Finished({ course }: { course: Course }): JSX.Element | null {
 function Go({ course }: { course: Course }): JSX.Element | null {
   const next = nextItemOf(course);
   if (next === undefined) {
-    return null;
+    return (
+      <div className={styles.opens}>
+        <NextOpening course={course} />
+      </div>
+    );
   }
   return (
     <div className={styles.go}>

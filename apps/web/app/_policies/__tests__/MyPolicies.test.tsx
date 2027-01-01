@@ -18,11 +18,12 @@ const read = vi.mocked(readPolicyAction);
 const ID = '11111111-1111-4111-8111-111111111111';
 const ITEMS: MyCompanyPolicy[] = [
   {
-    ...{ id: ID, title: 'Code of conduct', url: null },
+    ...{ id: ID, title: 'Code of conduct', url: null, version: 1 },
     ...{ acceptedAt: '2026-12-31T08:00:00.000Z', acceptedVersion: 1 },
   },
   {
     ...{ id: ID.replace('1', '2'), title: 'Privacy', url: 'https://example.test/privacy' },
+    version: 1,
     ...{ acceptedAt: null, acceptedVersion: null },
   },
 ];
@@ -46,6 +47,13 @@ describe.each([
     await actor.click(within(first).getByRole('button', { name: /Read/ }));
     expect(read).toHaveBeenCalledWith(ID);
     expect(within(screen.getByRole('dialog')).getByText('Be kind.')).toBeTruthy();
+  });
+
+  it('say that an older version was accepted, when the words are newer', () => {
+    renderInTheme(<List items={[{ ...(ITEMS[0] as MyCompanyPolicy), version: 2 }]} />);
+    expect(screen.getByRole('listitem').textContent).toContain(
+      'Accepted an earlier version, Dec 31, 2026',
+    );
   });
 
   it('say when the words could not be read', async () => {

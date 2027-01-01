@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
+import { COURSE_PEOPLE_TABLES } from './course-people-tables.js';
 import { columns, type MovedTable } from './types.js';
 
 /** What a page of pictures or documents holds, as each can be large. */
@@ -7,7 +8,7 @@ const LARGE = 10;
 
 const PACKAGE_FILE = columns('package_id path_key path size content_type');
 
-/** What people can learn, and who is given it. */
+/** What people can learn, and then who is given it. */
 export const COURSE_TABLES: readonly MovedTable[] = [
   {
     // As it is, so courses keep their tool. It refuses to open until its owner adds the new address.
@@ -50,7 +51,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.courseCatalogSettings,
-    moves: columns('course_id organisation_id enabled'),
+    moves: columns(
+      `course_id organisation_id enabled ask_first places requests_told_at
+       join_code join_code_until join_code_listed`,
+    ),
   },
   {
     table: schema.coursePictures,
@@ -71,7 +75,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.courseModules,
-    moves: columns('id organisation_id course_id title position hidden created_at updated_at'),
+    moves: columns(
+      `id organisation_id course_id title position hidden opens_at opens_after_days created_at
+       updated_at`,
+    ),
   },
   {
     table: schema.lessonPictures,
@@ -116,11 +123,16 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseItems,
     moves: columns(
-      `id organisation_id course_id module_id optional hidden kind title description position content_url
+      `id organisation_id course_id module_id optional hidden opens_at opens_after_days kind title
+       description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
        activity open_in may_record page_id file_id video_id library_item_id grade_weight removed_at created_at
        updated_at`,
     ),
+  },
+  {
+    table: schema.courseSkills,
+    moves: columns('course_id skill_id organisation_id'),
   },
   {
     table: schema.assessmentSkills,
@@ -154,46 +166,5 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     whose: (organisationId) =>
       sql`package_id in (select id from cmi5_packages where organisation_id = ${organisationId})`,
   },
-  {
-    table: schema.enrolments,
-    moves: columns(
-      `id user_id course_id organisation_id completed_at completed_reason completed_day
-       completed_by removed_at by_hand due_at ends_at created_at`,
-    ),
-  },
-  { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
-  {
-    table: schema.enrolmentRules,
-    moves: columns(
-      `id organisation_id course_id kind group_id org_unit_id after_course_id include_descendants
-       due_at due_days created_at`,
-    ),
-  },
-  {
-    table: schema.enrolmentRuleCoverage,
-    moves: columns('rule_id user_id organisation_id since ended_at'),
-  },
-  {
-    table: schema.learningPaths,
-    moves: columns('id organisation_id title description created_at updated_at'),
-  },
-  {
-    table: schema.learningPathCourses,
-    moves: columns('path_id course_id organisation_id position'),
-  },
-  {
-    table: schema.learningPathAssignments,
-    moves: columns(
-      `id organisation_id path_id kind user_id group_id org_unit_id include_descendants due_at
-       due_days created_at`,
-    ),
-  },
-  {
-    table: schema.learningPathCoverage,
-    moves: columns('assignment_id user_id organisation_id since ended_at'),
-  },
-  {
-    table: schema.learningPathLearners,
-    moves: columns('id organisation_id path_id user_id assigned_at due_at removed_at'),
-  },
+  ...COURSE_PEOPLE_TABLES,
 ];

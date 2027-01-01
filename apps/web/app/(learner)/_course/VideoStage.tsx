@@ -7,6 +7,7 @@ import { refreshAfterChange } from '../../_update/old-page';
 import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
+import { useMomentsOfVideo } from '../_notes/moments';
 import { guardPlayback, openTabChannel } from '../_player/takeover';
 import { startVideoSession, type VideoSession } from '../_player/video-session';
 import { useCalls, type LessonCalls } from './calls';
@@ -154,6 +155,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
   const calls = useCalls();
   const video = useRef<HTMLVideoElement>(null);
   const { view, flags, session, reload } = useStage(video, props);
+  useMomentsOfVideo(video);
   const playback = flags.replacedBy ?? launch.playback;
   const cannotPlay = flags.broken === 'cannot_play';
   const done = live.course.state === 'completed';

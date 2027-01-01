@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DAY_CASES, dayCase } from '../../../__tests__/lesson-order-cases.js';
 import type { OrderedLesson, ScormOrder } from '../../scorm/order.js';
 import { waitingIn, opensAfterIn, type LessonInOrder } from '../in-order.js';
 
@@ -46,6 +47,13 @@ describe('lessons that open in order', () => {
         expect(waits[firstToDo], drawn).toBeUndefined();
       }
     }
+  });
+});
+
+describe('lessons in order with a day to come', () => {
+  it.each(DAY_CASES)('$name', (row) => {
+    const { lessons: held, waits } = dayCase(row);
+    expect(Object.fromEntries(opensAfterIn(held))).toEqual(waits);
   });
 });
 

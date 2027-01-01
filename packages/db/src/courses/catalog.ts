@@ -3,6 +3,7 @@ import { recordAudit } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import type { Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
+import { lockFollowers } from './followers.js';
 import { notDeletedIn } from './not-deleted.js';
 import { rowsOf } from './raw.js';
 
@@ -68,7 +69,7 @@ export async function catalogCourses(
 export type CatalogResult = 'joined' | 'already_enrolled' | 'unavailable';
 
 /** An existing rule, path or manual enrolment must never be rewritten by a learner. */
-async function existing(
+export async function existing(
   db: Database,
   learner: CatalogLearner,
   courseId: string,
@@ -96,6 +97,7 @@ export async function joinCatalogCourse(
     if (!(await isHeldOpen(tx, learner.organisationId))) {
       return 'unavailable' as const;
     }
+    await lockFollowers(tx, { organisationId: learner.organisationId, courseId });
     const [row] = await rowsOf<{ id: string }>(
       tx,
       sql`insert into enrolments (organisation_id, user_id, course_id)

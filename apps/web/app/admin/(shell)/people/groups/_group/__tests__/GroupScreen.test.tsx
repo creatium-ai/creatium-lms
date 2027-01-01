@@ -525,11 +525,13 @@ describe('giving the group a course', () => {
   it('is offered to someone who may assign courses, also where the members cannot be changed', () => {
     show({ view: view({ source: 'scim' }), canGiveCourse: true });
     expect(button('Give a course')).toBeTruthy();
+    expect(button('Give several courses')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
   });
 
   it('is not offered to anyone else', () => {
     show();
     expect(screen.queryByRole('button', { name: 'Give a course' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give several courses' })).toBeNull();
   });
 });

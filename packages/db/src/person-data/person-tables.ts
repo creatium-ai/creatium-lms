@@ -5,6 +5,9 @@ import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const ofAttempt = ({ userId }: PersonKey) =>
+  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
 /** Who a person is in the company, and what they connected and agreed to. */
@@ -63,6 +66,20 @@ export const PERSON_TABLES: readonly GivenTable[] = [
       field: sql`(select f.name from own_fields f where f.id = field_id)`,
       value: sql`coalesce(text_value, trim_scale(number_value)::text, date_value::text,
         (select o.name from own_field_options o where o.id = option_id))`,
+    },
+    whose: own,
+  },
+  {
+    table: schema.workDetails,
+    time: schema.workDetails.updatedAt,
+    file: 'person',
+    as: 'work',
+    why: 'whether they have a direct manager, and since when they work here',
+    gives: columns('start_date updated_at'),
+    leaves: [...PLACE, 'direct_manager_id'],
+    reads: {
+      // The file names nobody else, so it says only that there is one.
+      direct_manager: sql`case when direct_manager_id is not null then 'a colleague' end`,
     },
     whose: own,
   },

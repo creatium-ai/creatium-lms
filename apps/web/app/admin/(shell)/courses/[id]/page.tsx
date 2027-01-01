@@ -16,11 +16,14 @@ import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
 import { amongOf, statusOf } from '../_learners/learner-filter';
+import { FullCourse } from '../_joining/FullCourse';
+import { loadJoining } from '../_joining/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
 import { loadRemoved } from '../_removed/load';
+import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -30,7 +33,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'again', 'offered', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -47,11 +50,12 @@ const asksLearners = (query: AddressParams): boolean =>
   typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
 
 /** Who gets the course and who is on it, each only for someone who may see it. */
-function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
+function loadPeople({ id, published }: Course, abilities: Abilities, query: AddressParams) {
   const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
-    abilities.remove ? loadCatalogCard(id) : null,
+    abilities.remove ? loadCatalogCard(id, published) : null,
+    abilities.remove ? loadJoining(id) : null,
     abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
@@ -72,53 +76,79 @@ async function loadNumbers(course: Course, abilities: Abilities) {
 
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
-    await Promise.all([
-      loadPeople(course.id, abilities, query),
-      openAddress(),
-      loadOtherTools(course),
-      loadAssistants(course),
-      loadFeedback(course.id),
-      abilities.manageCourses ? loadCertificateCard(course, lms) : null,
-      abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
-    ]);
-  const [assigned, catalog, learners] = people;
-  const own = { assigned, catalog, learners, certificates, grades, announcements };
+  const [
+    people,
+    address,
+    tools,
+    assistants,
+    feedback,
+    certificates,
+    grades,
+    announcements,
+    skills,
+  ] = await Promise.all([
+    loadPeople(course, abilities, query),
+    openAddress(),
+    loadOtherTools(course),
+    loadAssistants(course),
+    loadFeedback(course.id),
+    abilities.manageCourses ? loadCertificateCard(course, lms) : null,
+    abilities.manageCourses ? loadGradesCard(course.id) : null,
+    abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+    abilities.manageCourses ? loadSkillsCard(course.id) : null,
+  ]);
+  const [assigned, catalog, joining, learners] = people;
+  const cards = (
+    <>
+      {catalog}
+      {joining?.card}
+    </>
+  );
+  const about = { certificates, grades, announcements, skills };
+  const own = { assigned, catalog: cards, joining, learners, ...about };
   return { ...own, address, tools, assistants, feedback };
 }
 
-export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
+/** The course in the address, and what else the address asks for. */
+async function askedFor(props: PageProps | undefined) {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
-  const view = await loadCourseView(params?.id);
+  return { id: params?.id, query: query ?? {} };
+}
+
+export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
+  const { id, query } = await askedFor(props);
+  const view = await loadCourseView(id);
   const abilities = abilitiesOf(me.permissions);
   const shared = { view, abilities, ...reasonsOf(query) };
   if (view.kind !== 'course') {
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [parts, content, removed, numbers, mayRead, coming] = await Promise.all([
-    loadParts(course, abilities, query ?? {}, me.organisationId),
-    loadModules(course),
-    loadRemoved(course),
-    loadNumbers(course, abilities),
-    loadMayRead(course, me.permissions),
-    isPictureComing(course),
-  ]);
+  const [{ catalog, joining, ...parts }, content, removed, numbers, mayRead, coming] =
+    await Promise.all([
+      loadParts(course, abilities, query, me.organisationId),
+      loadModules(course),
+      loadRemoved(course),
+      loadNumbers(course, abilities),
+      loadMayRead(course, me.permissions),
+      isPictureComing(course),
+    ]);
   return (
-    <>
+    <FullCourse full={joining?.full ?? false}>
       <CourseScreen
         {...shared}
         // Deleted between the reads: the course itself was asked for first.
         view={parts.assigned?.kind === 'missing' ? parts.assigned : view}
         {...parts}
+        catalog={catalog}
+        requests={joining?.requests}
         content={content}
         removed={removed}
         {...numbers}
-        atLearners={asksLearners(query ?? {})}
+        atLearners={asksLearners(query)}
         mayRead={mayRead}
       />
       {coming ? <ComingPicture courseId={course.id} /> : null}
-    </>
+    </FullCourse>
   );
 });

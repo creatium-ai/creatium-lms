@@ -179,6 +179,16 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   expect(main().getByText(/is disconnected/)).toBeTruthy();
 });
 
+it('keeps the names of the cards under a row that says the same', () => {
+  const items = [{ notice: 'course_due', channel: 'email', on: true }];
+  renderInTheme(page({ notices: items, policies: [] }));
+  for (const name of ['Emails and alerts', 'Policies']) {
+    press(name);
+    const card = within(main().getByRole('region', { name }));
+    expect(card.getByRole('heading', { name })).toBeTruthy();
+  }
+});
+
 it('keeps calendar recovery, sign-in, LMS switching and the desktop download', () => {
   const { rerender } = renderInTheme(
     page({ calendar: 'failed', google: AT, desktopApp: true, lms: LMS }),

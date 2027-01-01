@@ -1,8 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { soonestDuesOf } from '../courses/due.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
+import { isMuted } from '../notices/muted.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, remindersOver, TODAY } from './days.js';
 import { COURSE_DUE } from './settings.js';
@@ -49,6 +50,13 @@ const isAsked = (claim: string) => sql`exists (select 1 from mail_queue q
   cross join lateral ${RECENT_REMINDERS} reminder
   where q.claim = ${claim} and q.key = ${keyOf(sql`enrolments.id`)})`;
 
+const muted = (): SQL =>
+  isMuted(
+    { organisationId: sql`enrolments.organisation_id`, userId: sql`enrolments.user_id` },
+    COURSE_DUE,
+    'email',
+  );
+
 const readRows = (db: Database, { claim, organisationId, userId }: TakenEmail): Promise<Row[]> =>
   rowsOf<Row>(
     db,
@@ -68,6 +76,7 @@ const readRows = (db: Database, { claim, organisationId, userId }: TakenEmail): 
         where enrolments.user_id = ${userId} and due.at is not null
           and enrolments.removed_at is null and enrolments.completed_at is null
           and ${stillOpen(sql`enrolments`)}
+          and not ${muted()}
           and not ${remindedToday(sql`enrolments.user_id`, COURSE_DUE)}
       ) found
       where "isAsked" or "isNear" order by "dueAt", title, id`,

@@ -10,7 +10,7 @@ type Writer = 'manual' | 'scim';
 const distinct = (ids: string[]): string[] => [...new Set(ids.map((id) => id.toLowerCase()))];
 
 // Sent as one value: Drizzle would turn a list into one parameter for each id.
-const listOf = (ids: string[]): SQL => sql`${`{${ids.join(',')}}`}::uuid[]`;
+export const listOf = (ids: string[]): SQL => sql`${`{${ids.join(',')}}`}::uuid[]`;
 const asked = (ids: string[]): SQL =>
   sql`asked as (select id from unnest(${listOf(ids)}) as given (id))`;
 

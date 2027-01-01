@@ -49,6 +49,7 @@ describe('how a settings page stands', () => {
     ['general', { name: 'North School' }, 'North School'],
     ['policies', { items: [] }, 'None'],
     ['policies', { items: [{ version: 0 }, { version: 2 }] }, '1 published'],
+    ['policies', { items: [{ version: 2, stoppedAt: '2027-01-01T10:00:00Z' }] }, 'None'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

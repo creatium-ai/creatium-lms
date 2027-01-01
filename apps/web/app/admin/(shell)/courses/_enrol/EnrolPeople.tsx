@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX, type RefObject } from 'react';
 import { AssignDialog } from '../_assigned/AssignDialog';
+import { FullNotice } from '../_joining/FullCourse';
 import { ASSIGN_COPY, assignedText } from '../_assigned/assign-copy';
 import { ChoosePeople } from './ChoosePeople';
 import { ENROL_COPY as C, enrolLabel, enrolTitle, runningText } from './enrol-copy';
@@ -71,6 +72,7 @@ function Body({ enrolment, onToGroup }: Pick<EnrolDialogProps, 'enrolment' | 'on
         // Only hidden, so it is still as it was filled in when nothing could be sent.
         <div hidden={isRunning}>
           <S.Stack>
+            <FullNotice />
             <S.ToGroup>
               <Button variant="tertiary" onClick={onToGroup}>
                 {ASSIGN_COPY.fromEnrol}

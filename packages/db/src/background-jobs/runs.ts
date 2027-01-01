@@ -7,6 +7,7 @@ export const JOB_NAMES = [
   'company-import',
   'mail',
   'next-courses',
+  'course-places',
   'connector-sync',
   'overdue-moves',
   'course-previews',

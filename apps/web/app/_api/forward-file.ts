@@ -12,11 +12,13 @@ export const refusedHere = (code: 'validation_failed' | 'payload_too_large', sta
 interface FileCall<T> extends Pick<ApiCall<T>, 'path' | 'query' | 'shape'> {
   /** The most the API takes. */
   bytes: number;
+  /** What the API calls the file. A CSV file when left out. */
+  type?: string;
 }
 
 /** Hands on the file the browser sent, unless it says it is empty or larger than the API takes. */
 export async function forwardFile<T>(
-  { bytes, ...call }: FileCall<T>,
+  { bytes, type = IMPORT_MEDIA_TYPE, ...call }: FileCall<T>,
   request: Request,
   context?: ApiCallContext,
 ): Promise<ApiResult<T>> {
@@ -28,6 +30,6 @@ export async function forwardFile<T>(
   if (length > bytes) {
     return refusedHere('payload_too_large', 413);
   }
-  const file = { type: IMPORT_MEDIA_TYPE, bytes: await request.arrayBuffer() };
+  const file = { type, bytes: await request.arrayBuffer() };
   return callApi({ ...call, method: 'POST', file, timeoutMs: TIMEOUT_MS }, context);
 }

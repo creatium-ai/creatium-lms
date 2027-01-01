@@ -11,6 +11,7 @@ import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
 import { ConnectedCount } from '../_shared/ConnectorNews';
+import { NOTICES_COPY } from '../_shared/notice-copy';
 import { RememberEmpty } from '../known-empty';
 import {
   CalendarCard,
@@ -19,6 +20,7 @@ import {
   GoogleSignIn,
   MyLms,
   MyPolicies,
+  NoticeSwitches,
 } from '../paper/parts';
 import { Profile } from '../paper/Profile';
 import paper from '../paper/settings.module.css';
@@ -87,17 +89,18 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
-function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts): JSX.Element {
+function Services(props: Parts): JSX.Element {
+  const { google, lms, calendar, desktopApp, policies, notices, phone } = props;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
       {showSignIn && (
-        <Disclosure label="Sign-in" inline={!phone}>
+        <Disclosure label="Sign-in" inline={!phone} titled>
           <GoogleSignIn since={google} />
         </Disclosure>
       )}
       {lms && (
-        <Disclosure label={MY_LMS_TITLE} inline={!phone}>
+        <Disclosure label={MY_LMS_TITLE} inline={!phone} titled>
           <MyLms items={lms} />
         </Disclosure>
       )}
@@ -106,8 +109,13 @@ function Services({ google, lms, calendar, desktopApp, policies, phone }: Parts)
           <CalendarCard calendar={calendar} />
         </Disclosure>
       )}
+      {notices && (
+        <Disclosure label={NOTICES_COPY.title} inline={!phone} titled>
+          <NoticeSwitches items={notices} />
+        </Disclosure>
+      )}
       {policies && (
-        <Disclosure label={MINE.title} inline={!phone}>
+        <Disclosure label={MINE.title} inline={!phone} titled>
           <MyPolicies items={policies} />
         </Disclosure>
       )}

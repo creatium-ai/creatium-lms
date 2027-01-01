@@ -1,11 +1,14 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { marksOf, sameMarks } from './marks';
+import type { DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
 
 /** An item while the course is being put together. */
 export interface DraftItem {
   optional?: boolean;
   hidden?: boolean;
+  opens?: DraftOpening;
   /** Tells it apart on the page: its id, or a made-up one until it is saved. */
   key: string;
   /** Null until it is saved. */
@@ -27,6 +30,7 @@ export interface DraftModule {
   /** Empty while it has no name. */
   title: string;
   hidden?: boolean;
+  opens?: DraftOpening;
   items: readonly DraftItem[];
 }
 
@@ -86,11 +90,12 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
     return FIRST_DRAFT;
   }
-  return modules.map(({ id, title, hidden, items }) => ({
+  return modules.map(({ id, title, hidden, opens, items }) => ({
     key: id,
     id,
     title: ownName(title),
     ...(hidden && { hidden }),
+    ...(opens && { opens }),
     items: items.map((item) => ({ key: item.id, ...item })),
   }));
 }
@@ -132,12 +137,6 @@ export const placeOf = (draft: Draft, { key }: Pick<DraftModule, 'key'>): number
 /** What a module of the draft is called where it is spoken of. */
 export const calledIn = (draft: Draft, module: Pick<DraftModule, 'key' | 'title'>): string =>
   moduleName(module.title, placeOf(draft, module));
-
-type Marked = Pick<DraftItem, 'optional' | 'hidden'>;
-
-const sameMarks = (one: Marked, other: Marked): boolean =>
-  Boolean(one.optional) === Boolean(other.optional) &&
-  Boolean(one.hidden) === Boolean(other.hidden);
 
 export const saysTheSame = (one: DraftItem, other: DraftItem | undefined): boolean =>
   one.title === other?.title &&
@@ -188,23 +187,27 @@ const itemsById = (draft: Draft): ReadonlyMap<string, DraftItem> =>
     draft.flatMap(({ items }) => items.flatMap((item) => (item.id ? [[item.id, item]] : []))),
   );
 
+type Typed = Pick<DraftItem, 'optional' | 'opens' | 'title' | 'description' | 'content'>;
+
 /** The item as someone changed it. With other content it is no longer the one from the library. */
-export function changedTo(
-  was: DraftItem,
-  now: Pick<DraftItem, 'optional' | 'title' | 'description' | 'content'>,
-): DraftItem {
+export function changedTo(was: DraftItem, now: Typed): DraftItem {
   const { libraryItemId, ...item } = was;
   const isCopy = libraryItemId !== undefined && sameContent(was.content, now.content);
   const { title, description, content } = now;
   return {
     ...item,
     ...(now.optional !== undefined && { optional: now.optional }),
+    ...(now.opens !== undefined && { opens: now.opens }),
     title,
     description,
     content,
     ...(isCopy ? { libraryItemId } : {}),
   };
 }
+
+/** What was typed about an item: a new one with this key, or what an item becomes. */
+export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftItem =>
+  was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
@@ -230,12 +233,6 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
     ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
     : { ...video, url };
 }
-
-/** Left out while they never were set, as the API keeps what it is not told. */
-const marksOf = (now: Marked, was: Marked | undefined): Marked => ({
-  ...((now.optional || was?.optional) && { optional: Boolean(now.optional) }),
-  ...((now.hidden || was?.hidden) && { hidden: Boolean(now.hidden) }),
-});
 
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {

@@ -3,10 +3,12 @@
 import { useState, type JSX } from 'react';
 import { CourseNews } from '../../_announcements/CourseNews';
 import { CourseAward } from '../../_certificates/CourseAward';
+import { YourGroups } from '../../_course/YourGroups';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
+import { NextOpening } from '../../_learning/LockReason';
 import { progressOf, type Course as CourseData } from '../../_learning/model';
 import { CourseRow, type RowData } from './CourseRow';
 import styles from './course.module.css';
@@ -72,7 +74,9 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
         <div className={styles.name}>
           <h1>{course.title}</h1>
           <Standing course={course} />
+          <YourGroups groups={course.groups} />
           <CourseNews line />
+          <NextOpening course={course} />
           <CourseAward course={course} />
         </div>
         <div className={styles.tabs} role="group" aria-label="Show">

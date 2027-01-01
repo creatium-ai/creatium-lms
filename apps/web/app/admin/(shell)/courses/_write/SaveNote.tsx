@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { usePictures } from './usePictures';
 import type { WritingScreenProps } from './WritingScreen';
 import {
@@ -18,6 +18,8 @@ interface SaveNoteProps extends WritingScreenProps {
   isStuck: boolean;
   /** Why something else that was asked for did not happen. */
   told: string | null;
+  /** Something else there is to say beside it. */
+  children?: ReactNode;
 }
 
 const WITH_COURSE = 'Kept when you save the course';
@@ -110,6 +112,7 @@ export function SaveNote(props: SaveNoteProps): JSX.Element {
         {text}
       </S.Note>
       {hint ? <span>{hint}</span> : null}
+      {props.children}
       {choices ? (
         <>
           <S.Quiet type="button" onClick={choices.theirs}>

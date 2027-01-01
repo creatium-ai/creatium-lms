@@ -3,6 +3,7 @@ import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { homeOf, type Change } from '../changes';
 import { draftOf, savedOf } from '../draft';
 import { editOf, reconcile, withChange } from '../edit';
+import { pageItem } from '../page-item';
 
 const [guide, review] = [anItem(1, 'Guide'), anItem(2, 'Review')];
 const module = { id: moduleId(1), title: 'Basics', items: [guide, review] };
@@ -58,6 +59,25 @@ it('makes a hidden module that somebody else removed again as a hidden one', () 
     modules: [],
   });
   expect(edit.draft).toMatchObject([{ title: 'Basics', hidden: true }]);
+});
+
+it('writes on in a hidden lesson with a day that somebody else removed, and keeps both', () => {
+  const page = anItem(3, 'Plan', { content: { kind: 'page', pageId: 'first' } });
+  const marks = { hidden: true, opens: { afterDays: 7 } };
+  const from = theModules({
+    modules: [{ ...module, items: [guide, { ...page, ...marks }] }],
+  });
+  const mine = editOf(from);
+  const was = mine.draft[0]!.items[1]!;
+  const item = pageItem(was.key, was, { title: was.title, pageId: 'second' });
+  const home = homeOf(mine.draft[0]!);
+  const { edit } = reconcile(withChange(mine, { do: 'change_item', home, item }), {
+    ...from,
+    revision: from.revision + 1,
+    modules: [{ ...module, items: [guide] }],
+  });
+  const again = { id: null, title: 'Plan', content: { pageId: 'second' }, ...marks };
+  expect(edit.draft[0]?.items[1]).toMatchObject(again);
 });
 
 it('says of a module and its lesson only what was ever hidden, so nothing else changes', () => {

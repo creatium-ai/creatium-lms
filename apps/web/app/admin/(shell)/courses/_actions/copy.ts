@@ -4,12 +4,14 @@ import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import type { Course } from '../../../../_api/course-shape';
 import { copyCourse, updateCourse } from '../../../../_api/courses';
+import { changeCatalogSetting, readCatalogSetting } from '../_catalog/actions';
 import { loadedPictureOf } from '../_cover/picture';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
 import { failureOf, type Failure } from './outcome';
 
 export type CopyResult =
-  | { kind: 'copied'; id: string }
+  /** `stillOffered`: people can still join the first course, though that was to end. */
+  | { kind: 'copied'; id: string; stillOffered?: true }
   /** The company may store no more, or is being moved to another LMS: said by the API. */
   | { kind: 'no_room'; why: string }
   /** The copy this key made has been deleted since. */
@@ -56,4 +58,35 @@ export async function makeCopy(
   revalidatePath(COURSES_PATH);
   revalidatePath(OWN_PATH);
   return { kind: 'copied', id: answer.data.id };
+}
+
+/** From then on nobody can join the course by themselves, with or without a code. */
+async function endJoiningOf(id: string): Promise<boolean> {
+  const now = await readCatalogSetting(id);
+  if (now === null || now === 'refused') {
+    return false;
+  }
+  const { enabled: was, code } = now;
+  const codeWas = code && { until: code.until, listed: code.listed };
+  const change = { enabled: false, was, ...(codeWas && { codeWas }) };
+  return (await changeCatalogSetting(id, change)) !== null;
+}
+
+/**
+ * A copy for new people. The first course keeps its people and all they did. When asked, nobody can
+ * join it by themselves from then on. The copy comes first, so there is always a course to go on
+ * with. Asked again with the same key, it is the same copy, and a course closed before stays closed.
+ */
+export async function makeAgain(
+  id: string,
+  shownPhoto: unknown,
+  key: unknown,
+  endJoining: unknown,
+): Promise<CopyResult> {
+  const result = await makeCopy(id, shownPhoto, key);
+  if (result.kind !== 'copied' || endJoining !== true) {
+    return result;
+  }
+  const hasEnded = await endJoiningOf(id).catch(() => false);
+  return hasEnded ? result : { ...result, stillOffered: true };
 }

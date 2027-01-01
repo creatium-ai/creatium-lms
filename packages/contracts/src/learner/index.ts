@@ -6,3 +6,4 @@ export * from './launch-result.js';
 export * from './learning-result.js';
 export * from './profile.js';
 export * from './skills.js';
+export * from './notes.js';

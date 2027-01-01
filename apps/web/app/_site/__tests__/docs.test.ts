@@ -77,6 +77,13 @@ describe('a page of the docs', () => {
     expect(html).toContain('<code>${{api.LMS_NAME}}</code>');
   });
 
+  it('says what works with a keyboard or a screen reader, and what does not yet', async () => {
+    const html = await (await open('accessibility')).text();
+    expect(html).toContain('<title>Accessibility | Example LMS docs</title>');
+    expect(html).toContain('We do not claim that every page meets all of it.');
+    expect(html).toContain('Captions are not made for you.');
+  });
+
   it('starts with the introduction', async () => {
     const html = await (await open()).text();
     expect(html).toContain('<link rel="canonical" href="https://learn.example.org/docs">');

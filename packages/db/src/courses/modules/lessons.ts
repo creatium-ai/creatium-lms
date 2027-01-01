@@ -3,6 +3,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
+import { type Opening, openingOf } from '../items/opening.js';
 import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { itemTitle, type PackagePlace, type PlaceRefusal, uploaded } from './packages.js';
@@ -34,7 +35,7 @@ export type LessonsRefusal = PlaceRefusal | 'modules_full';
 export type PlacedLessons =
   { status: 'placed'; course: CourseRow; itemIds: string[] } | { status: LessonsRefusal };
 
-type Module = Pick<typeof courseModules.$inferSelect, 'id' | 'position' | 'hidden'>;
+type Module = Pick<typeof courseModules.$inferSelect, 'id' | 'position' | 'hidden'> & Opening;
 
 /** What stands in the way, asked before anything is written. */
 async function noRoom(
@@ -55,7 +56,7 @@ async function noRoom(
   return modules + more > MAX_COURSE_MODULES ? 'modules_full' : undefined;
 }
 
-/** Makes the new modules right after the one uploaded to, hidden like it, and gives their ids. */
+/** Makes the new modules right after the one uploaded to, hidden and dated like it, and gives their ids. */
 async function addModules(
   tx: Transaction,
   { organisationId, courseId, kind = 'scorm' }: LessonsPlace,
@@ -80,6 +81,7 @@ async function addModules(
     title: itemTitle(title, kind),
     position: after.position + 1 + at,
     hidden: after.hidden,
+    ...openingOf(after),
   }));
   await tx.insert(courseModules).values(rows);
   return rows.map(({ id }) => id);
@@ -128,6 +130,8 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
       id: courseModules.id,
       position: courseModules.position,
       hidden: courseModules.hidden,
+      opensAt: courseModules.opensAt,
+      opensAfterDays: courseModules.opensAfterDays,
     })
     .from(courseModules)
     .where(and(eq(courseModules.id, moduleId), eq(courseModules.courseId, courseId)));

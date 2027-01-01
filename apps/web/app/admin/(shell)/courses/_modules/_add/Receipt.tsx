@@ -7,10 +7,13 @@ import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
+import { PARTS_COPY as P } from './parts/parts-copy';
+import type { CourseParts } from './parts/useCourseParts';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
@@ -21,6 +24,8 @@ interface ReceiptProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  parts: CourseParts;
+  library: LibraryPackage;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -32,10 +37,15 @@ interface About {
   where: string;
 }
 
+const aboutPackage = ({ target }: LibraryPackage, into: string): About => ({
+  what: target ? R.libraryPackage : R.package,
+  where: R.place(R.allLessons, into),
+});
+
 /** Of a step that adds one lesson. */
-function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
+function aboutLesson({ choice, form, tool, file, library, into }: ReceiptProps): About {
   if (choice === 'package') {
-    return { what: R.package, where: R.place(R.allLessons, into) };
+    return aboutPackage(library, into);
   }
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
@@ -52,11 +62,26 @@ function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
   return { what: '', where: '' };
 }
 
+/** Modules stay modules, and single lessons go in the module that was opened. */
+function aboutParts({ parts: { ticked, count }, into }: ReceiptProps): About {
+  if (count === 0) {
+    return { what: P.choose, where: '' };
+  }
+  const lessons = ticked.modules.length > 0 ? P.mixed(into) : P.only(into);
+  return {
+    what: R.chosen(count),
+    where: ticked.lessons.length > 0 ? lessons : P.atTheEnd,
+  };
+}
+
 /** What is about to be added, and where. */
 function about(props: ReceiptProps): About {
   const { choice, picking, direct, into } = props;
   if (choice === null) {
     return { what: into, where: direct.review ? '' : 'What you add belongs to this course only' };
+  }
+  if (choice === 'course') {
+    return aboutParts(props);
   }
   if (choice === 'library') {
     const { chosen } = picking;
@@ -68,7 +93,7 @@ function about(props: ReceiptProps): About {
 }
 
 const isTiled = (choice: Choice | null): choice is Tiled =>
-  choice !== null && choice !== 'tool' && choice !== 'library';
+  choice !== null && !['tool', 'library', 'course'].includes(choice);
 
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
@@ -87,7 +112,8 @@ function saidOf(props: ReceiptProps): string {
   if (choice === 'library' && picking.chosen.length > 0) {
     return limit ?? (picking.overLimit ? R.overLimit(picking.room) : '');
   }
-  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
+  const isChoosing = choice === 'course' && props.parts.count > 0;
+  return limit ?? (isChoosing || isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
 }
 
 function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {

@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react';
 import {
+  noneText,
   TOP_LEVEL,
   type Standing,
   type Upskill as UpskillData,
@@ -72,7 +73,7 @@ export function Upskill({ upskill }: { upskill: UpskillData }): JSX.Element {
         </div>
       </header>
       {items.length === 0 ? (
-        <p className={ui.empty}>{tab.empty}</p>
+        <p className={ui.empty}>{noneText(upskill, tab)}</p>
       ) : (
         <ol className={ui.rows} aria-label={tab.label}>
           {items.map((item, index) => (

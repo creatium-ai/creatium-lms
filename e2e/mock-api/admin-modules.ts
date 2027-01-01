@@ -217,9 +217,14 @@ function contentRefusal(
     : toolRefusal(token, sent);
 }
 
+/** What was sent, or what is there when nothing was. Null takes it away. */
+const openingOf = (saved: Pick<SavedItem, 'opens'>, known?: Pick<CourseItem, 'opens'>) =>
+  (saved.opens === undefined ? known?.opens : saved.opens) ?? undefined;
+
 const markOf = (saved: SavedItem, known?: CourseItem) => ({
   optional: saved.optional ?? known?.optional,
   hidden: saved.hidden ?? known?.hidden,
+  opens: openingOf(saved, known),
 });
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
@@ -253,8 +258,10 @@ function storedModules(
     id === undefined || now.modules.some((known) => known.id === id);
   const modules = sent.map((module) => {
     const items = module.items.map((item) => storedItem(token, before, item));
-    const { hidden } = { ...now.modules.find(({ id }) => id === module.id), ...module };
-    return { id: module.id ?? randomUUID(), title: module.title, hidden, items };
+    const known = now.modules.find(({ id }) => id === module.id);
+    const hidden = module.hidden ?? known?.hidden;
+    const opens = openingOf(module, known);
+    return { id: module.id ?? randomUUID(), title: module.title, hidden, opens, items };
   });
   const isWhole = modules.every(({ items }) => !items.includes(null));
   return isWhole && sent.every(isKnown)
@@ -317,7 +324,7 @@ export function saveModules(
   }
   return isRefused(course, now, next)
     ? failure('conflict')
-    : keep(token, course, { revision: now.revision + 1, modules: next });
+    : keepModules(token, course, { revision: now.revision + 1, modules: next });
 }
 
 /** Refuses to publish other modules than the ones that were seen. */
@@ -328,7 +335,7 @@ export function publishedUnseen(token: string, course: Course, given: unknown): 
   return isUnseen ? failure('modules_changed') : null;
 }
 
-function keep(token: string, course: Course, divided: Divided): Answer {
+export function keepModules(token: string, course: Course, divided: Divided): Answer {
   const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
   const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
   const gone = before.filter(({ id }) => !kept.has(id));
@@ -363,14 +370,14 @@ export function restoreItem(
   takeRemoved(token, course.id, id);
   const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
   const next = [...modules, { ...last, items: [...last.items, item] }];
-  return keep(token, course, { revision: revision + 1, modules: next });
+  return keepModules(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */
 export function addModuleBehind(token: string, course: Course, title: string): void {
   const { revision, modules } = readModules(token, course, false);
   const added = { id: randomUUID(), title, items: [] };
-  keep(token, course, { revision: revision + 1, modules: [...modules, added] });
+  keepModules(token, course, { revision: revision + 1, modules: [...modules, added] });
 }
 
 /** What an item plays now. Nothing for a place in a module, which gets a new one. */
@@ -412,7 +419,7 @@ export function putPackage(
   } else {
     Object.assign(itemsOf(modules).find(({ id }) => id === place.id) ?? {}, { content });
   }
-  keep(token, course, { revision: revision + 1, modules });
+  keepModules(token, course, { revision: revision + 1, modules });
   return { itemId, course: readModules(token, course, false) };
 }
 
@@ -445,7 +452,7 @@ export function putLessons(
   const loose = packed.filter(({ title }) => title === null);
   modules[at]?.items.push(...itemsOf(loose));
   modules.splice(at + 1, 0, ...packed.filter(({ title }) => title !== null));
-  keep(token, course, { revision: revision + 1, modules });
+  keepModules(token, course, { revision: revision + 1, modules });
   const itemIds = itemsOf(packed).map(({ id }) => id);
   return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
 }
