@@ -8,6 +8,7 @@ import {
   ItemLaunchResponse,
   MyHandIns,
   MyOutline,
+  type Role,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { peerItem, seedCourse, seedItem, seedModule } from '@open-lms/db/testing';
@@ -34,12 +35,12 @@ const codeOf = (res: { status: number; body: unknown }) => [
 const mineIn = ({ body }: { body: unknown }) => MyHandIns.parse(body);
 
 /** Two people who handed in, where each reviews the other. */
-async function pair() {
+async function pair(first: Role[] = []) {
   const courseId = await seedCourse(w.db, w.org, EMPTY);
   const module = await seedModule(w.db, { organisationId: w.org, courseId });
   const itemId = await seedItem(w.db, module, 0, peerItem(1));
-  const handedIn = async () => {
-    const who = await w.actor();
+  const handedIn = async (roles: Role[] = []) => {
+    const who = await w.actor(roles);
     await w.db
       .insert(schema.enrolments)
       .values({ organisationId: w.org, userId: who.id, courseId });
@@ -55,7 +56,7 @@ async function pair() {
     return { who, me, id, content, take, send };
   };
   const course = `/progress/courses/${courseId}`;
-  return { courseId, course, ann: await handedIn(), ben: await handedIn() };
+  return { courseId, course, ann: await handedIn(first), ben: await handedIn() };
 }
 
 describe('reviews of learners', () => {
@@ -130,4 +131,25 @@ describe('reviews of learners', () => {
     expect(mine.items[0]).not.toHaveProperty('reviews');
     expect(mine.peer).toMatchObject({ got: 0 });
   });
+
+  it.each<Role>(['manager', 'auditor'])(
+    'do not tell a learner who is also %s who reviewed their own work',
+    async (role) => {
+      const { course, ann, ben } = await pair([role]);
+      await ben.send((await ben.take()).peer?.toReview?.id);
+      const one = `${course}/hand-ins/${ann.id}`;
+      const own = await ann.who.call('get', one);
+      expect(HandInForReview.parse(own.body).peer).toMatchObject({
+        reviews: [{ reviewer: null, sentAt: expect.any(String), answers: ANSWERS }],
+        canTakeAway: false,
+        canGive: false,
+      });
+      const theirs = await ann.who.call('get', `${ann.me}/hand-ins`);
+      for (const { body } of [own, theirs]) {
+        expect(JSON.stringify(body)).not.toContain(ben.who.id);
+      }
+      const seen = HandInForReview.parse((await trainer.call('get', one)).body);
+      expect(seen.peer?.reviews).toMatchObject([{ reviewer: { id: ben.who.id } }]);
+    },
+  );
 });

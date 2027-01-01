@@ -122,16 +122,19 @@ export const toHandInListRow = ({
   ...(asked !== null && handIn.number === 1 && { peer: { got, asked } }),
 });
 
-/** The reviews of learners, with who wrote them, for a trainer who may change them or not. */
+/**
+ * The reviews of learners, for a trainer who may change them or not. With who wrote them, unless
+ * the work is the trainer's own: then they are a learner here too.
+ */
 export const toPeersForTrainer = (
   { peerReview, reviews }: PeersOfWork,
   { versions }: HandInToReview,
-  mayChange: boolean,
+  { mayChange, isOwn = false }: { mayChange: boolean; isOwn?: boolean },
 ) => ({
   asked: peerReview.reviews,
   reviews: reviews.map(({ reviewer, sentAt, ...review }) => ({
     ...review,
-    reviewer: reviewer && toHandInLearner(reviewer),
+    reviewer: isOwn || !reviewer ? null : toHandInLearner(reviewer),
     sentAt: sentAt && iso(sentAt),
   })),
   canTakeAway: mayChange,
