@@ -76,6 +76,7 @@ const ITEM_FIELDS = [
   'mayRecord',
   'pageId',
   'fileId',
+  'moreFileIds',
   'videoId',
   'skillsChanged',
 ] as const;
@@ -126,6 +127,10 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
+/** A list of ids as one text, to compare. An empty one is the same as none. */
+const comparable = (value: unknown): unknown =>
+  Array.isArray(value) ? value.join() || undefined : value;
+
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,
   after: Sent<Row>[],
@@ -133,7 +138,7 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => was[field] !== row[field]);
+    return fields.some((field) => comparable(was[field]) !== comparable(row[field]));
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

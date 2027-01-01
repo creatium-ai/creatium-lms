@@ -131,3 +131,13 @@ uploaded or refused.
 With the API, send the file itself to `POST /lesson-files?fileName=...` as `application/octet-stream`,
 with its size in `Content-Length`. Name the `fileId` of the answer in the `content` of an item within a
 day: `{ "kind": "file", "fileId": "..." }`. `GET /lesson-files/{fileId}/file` gives the file back.
+
+## Several files in one lesson
+
+A lesson of a course can hold up to 20 files. Open the menu of a file lesson and choose **Add more files**.
+Learners see the files in the order you give them, and open or download each one. Such a lesson is done
+as soon as the learner opens it. With one file it is done when the learner says so.
+
+Over the API the others go in `moreFileIds`: `{ "kind": "file", "fileId": "...", "moreFileIds": ["..."] }`.
+Left out, they stay as they are while `fileId` is the same. An empty list takes them out. An item of the
+library has one file.

@@ -71,7 +71,7 @@ const typeOf = ({ content }: DraftItem): string =>
 /** What the menu calls putting another file in its place, or null where that cannot be done. */
 function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): string | null {
   if (content.kind === 'file') {
-    return FILE_COPY.replace;
+    return content.more?.length ? null : FILE_COPY.replace;
   }
   if (isUploadedVideo(content)) {
     // One just picked from the library is no lesson yet to upload to.
@@ -95,20 +95,27 @@ interface ItemRowProps extends RowProps {
   module: DraftModule;
 }
 
-/** For what came from an upload: another one in its place. A file can be looked at here too. */
-function uploadEntries(
-  item: DraftItem,
-  takesPackages: boolean,
-  askReplace: () => void,
-): MenuEntry[] {
-  const { content } = item;
-  const label = replaceLabel(item, takesPackages);
-  const replace: MenuEntry[] = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+/** For a file: looking at it, and more of them. Several have a dialog of their own for all that. */
+function fileEntries({ key, content }: DraftItem, { ask }: Editor): MenuEntry[] {
   if (content.kind !== 'file') {
-    return replace;
+    return [];
   }
-  const { fileId } = content.file;
-  return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
+  const { file, more = [] } = content;
+  const askFiles = () => ask({ kind: 'files', key });
+  return more.length > 0
+    ? [{ id: 'files', label: FILE_COPY.changeFiles, onSelect: askFiles }]
+    : [
+        { id: 'open', label: FILE_COPY.open, onSelect: () => openFile(file.fileId) },
+        { id: 'files', label: FILE_COPY.addMore, onSelect: askFiles },
+      ];
+}
+
+/** For what came from an upload: another one in its place. */
+function uploadEntries(item: DraftItem, takesPackages: boolean, editor: Editor): MenuEntry[] {
+  const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
+  const label = replaceLabel(item, takesPackages);
+  const replace = label ? [{ id: 'replace', label, onSelect: askReplace }] : [];
+  return [...fileEntries(item, editor), ...replace];
 }
 
 function editEntries(item: DraftItem, module: DraftModule, editor: Editor): MenuEntry[] {
@@ -129,8 +136,7 @@ function entriesOf(
 ): MenuEntry[] {
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
-  const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const uploaded = uploadEntries(item, takesPackages, askReplace);
+  const uploaded = uploadEntries(item, takesPackages, editor);
   const isLast = at === module.items.length - 1;
   return [
     ...editEntries(item, module, editor),

@@ -110,7 +110,8 @@ The LMS writes the lowest version that says what the course has, so that older i
 an update. Version 2 has a SCORM package inside a written lesson. Version 3 has an uploaded video as a
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
-hidden lesson or module. Other courses still use version 1. All seven can be imported.
+hidden lesson or module. Version 8 has a lesson with several files. Other courses still use version 1.
+All eight can be imported.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

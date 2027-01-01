@@ -16,13 +16,23 @@ export const MAX_LESSON_FILE_BYTES = 1024 * 1024 * 1024;
 /** What a list knows of a lesson that is a file, to say its type. */
 export interface FileShown {
   fileType?: LessonFileType;
+  /** Set for a lesson with several, in place of the type. */
+  fileCount?: number;
 }
 
-type FileContent = { kind: 'file'; file: Pick<LessonFile, 'contentType'> };
+type Typed = Pick<LessonFile, 'contentType'>;
+type FileContent = { kind: 'file'; file: Typed; more?: readonly Typed[] };
+
+const shownOf = ({ file, more = [] }: FileContent): FileShown =>
+  more.length > 0 ? { fileCount: more.length + 1 } : { fileType: file.contentType };
 
 /** Nothing for what is not a lesson file. A video can have a file too, of another type. */
 export const fileShownOf = (content: FileContent | { kind: string }): FileShown =>
-  content.kind === 'file' && 'file' in content ? { fileType: content.file.contentType } : {};
+  content.kind === 'file' && 'file' in content ? shownOf(content) : {};
+
+/** What a list calls it: its type, or how many there are. */
+export const fileLabel = ({ fileType, fileCount }: FileShown): string | undefined =>
+  fileCount ? `${fileCount} files` : fileType && FILE_LABEL[fileType];
 
 /** Where its author opens an uploaded file. */
 export const authorFilePath = (fileId: string): string =>

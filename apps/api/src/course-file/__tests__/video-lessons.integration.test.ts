@@ -98,7 +98,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file and 5 with an order', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order and 8 with several files in one', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -115,6 +115,8 @@ describe('lessons that play uploaded videos', () => {
     expect(versionWith(file, film, wrapped)).toBe(4);
     const ordered = { ...wrapped, identifier: 'one', prerequisites: true };
     expect(versionWith(ordered, file, film)).toBe(5);
+    const more = [{ file: 'files/2.pdf', name: 'b.pdf' }];
+    expect(versionWith({ ...file, more }, ordered)).toBe(8);
     const { page: _, ...alone } = ordered;
     expect(headerOf(null, alone as CourseFile['content']).version).toBe(5);
   });

@@ -29,6 +29,7 @@ const ON_RESULT = {
   lti: 'Done when the tool sends back a result',
 } as const;
 
+const ON_OPEN = 'Done as soon as the learner opens it';
 const ON_CONFIRM = 'Done when the learner says they have finished';
 
 /** When a course with an address or a file is done, saved or still being made, as a full thought. */
@@ -36,11 +37,14 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'video') {
     return `Done when ${content.completionPercent}% of it has been watched`;
   }
-  if (content.kind === 'page' || content.kind === 'file') {
+  if (content.kind === 'page') {
     return ON_CONFIRM;
+  }
+  if (content.kind === 'file') {
+    return content.more?.length ? ON_OPEN : ON_CONFIRM;
   }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }
-  return content.completionRule === 'on_open' ? 'Done as soon as the learner opens it' : ON_CONFIRM;
+  return content.completionRule === 'on_open' ? ON_OPEN : ON_CONFIRM;
 }

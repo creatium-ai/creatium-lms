@@ -21,8 +21,9 @@ export const DELETED_COURSE_DAYS = 30;
  * other.
  */
 async function hideFilesOf(tx: Transaction, courseId: string): Promise<void> {
+  const { fileId, moreFileIds } = courseItems;
   const itsFiles = tx
-    .select({ id: courseItems.fileId })
+    .select({ id: sql<string>`unnest(array_append(${moreFileIds}, ${fileId}))`.as('id') })
     .from(courseItems)
     .where(eq(courseItems.courseId, courseId));
   const held = await tx

@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
+import { ChangeFiles } from './ChangeFiles';
 import { itemAt, placeOf } from './changes';
 import {
   calledIn,
@@ -170,6 +171,8 @@ function AboutItem(props: ItemProps): JSX.Element {
       );
     case 'remove_item':
       return <AskRemoveItem {...props} />;
+    case 'files':
+      return <ChangeFiles {...{ editor, item, module }} />;
     default:
       return <Replace {...props} />;
   }

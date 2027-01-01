@@ -24,6 +24,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     pageId?: string | null;
     /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
     fileId?: string | null;
+    /** The files after the first. Left out, what the item has stays while the first is the same. */
+    moreFileIds?: string[];
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
   };
@@ -41,6 +43,7 @@ export function itemColumns({
   kind,
   pageId = null,
   fileId = null,
+  moreFileIds = [],
   videoId = null,
   ...content
 }: ItemContentValues) {
@@ -51,6 +54,7 @@ export function itemColumns({
     kind,
     pageId,
     fileId,
+    moreFileIds,
     videoId,
     ...(skillIds.length > 0 && { skillIds }),
   };
@@ -134,6 +138,8 @@ export interface ItemValues extends Selection {
   pageId: string | null;
   /** Only an uploaded PDF, Word file or slide deck has one. Several items can share it. */
   fileId: string | null;
+  /** The files after the first, in order. Left out for none. */
+  moreFileIds?: string[];
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
 }

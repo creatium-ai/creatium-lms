@@ -12,6 +12,7 @@ import {
   MAX_CAPTION_LANGUAGES,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
+  MAX_FILES_OF_LESSON,
   MAX_MODULE_ITEMS,
   NewTitle,
   UploadLessonFileQuery,
@@ -32,8 +33,9 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-/** The newest that is read here. It knows what is hidden. */
-export const NEWEST_VERSION = 7;
+const HIDDEN_VERSION = 7;
+/** The newest that is read here. It knows lessons with several files. */
+export const NEWEST_VERSION = 8;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -41,7 +43,7 @@ const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
 export const PictureFile = inFolder(/^pictures\/[1-9]\d{0,4}\.(webp|jpg|png)$/);
 const VideoName = inFolder(/^videos\/[1-9]\d{0,2}\.(mp4|webm)$/);
 const CaptionsFile = inFolder(/^videos\/[1-9]\d{0,2}\.[A-Za-z0-9-]{2,12}\.vtt$/);
-const LessonFileName = inFolder(/^files\/[1-9]\d{0,2}\.(pdf|docx|pptx)$/);
+const LessonFileName = inFolder(/^files\/[1-9]\d{0,3}\.(pdf|docx|pptx)$/);
 const PackageFolder = inFolder(/^packages\/[1-9]\d{0,2}$/);
 
 const [Link] = CourseContentInput.options;
@@ -79,12 +81,24 @@ const UploadedVideo = z.strictObject({
 });
 
 /** A PDF, Word file or slide deck. What it is, is told from its bytes and not from its name. */
-const UploadedFile = z.strictObject({
-  kind: z.literal('file'),
+const NamedFile = z.strictObject({
   file: LessonFileName,
   /** What its author called it. */
   name: UploadLessonFileQuery.shape.fileName,
 });
+export type NamedFile = z.infer<typeof NamedFile>;
+const UploadedFile = NamedFile.extend({
+  kind: z.literal('file'),
+  /** The files after the first, of a lesson with several. */
+  more: z
+    .array(NamedFile)
+    .min(1)
+    .max(MAX_FILES_OF_LESSON - 1)
+    .optional(),
+}).refine(
+  ({ file, more = [] }) => new Set([file, ...more.map((one) => one.file)]).size === more.length + 1,
+  'A file is in this lesson twice',
+);
 
 /** A sealed choice can be restored only where its original registration is still live. */
 const Tool = z.strictObject({
@@ -179,7 +193,7 @@ function versionOf(content: ItemContentInFile): number {
     return ORDER_VERSION;
   }
   if (content.kind === 'file') {
-    return FILE_LESSON_VERSION;
+    return content.more ? NEWEST_VERSION : FILE_LESSON_VERSION;
   }
   if (content.kind === 'video-file') {
     return VIDEO_LESSON_VERSION;
@@ -190,13 +204,13 @@ function versionOf(content: ItemContentInFile): number {
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
+  const versions = lessons.map(({ content }) => versionOf(content));
   if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
-    return { ...HEADER, version: NEWEST_VERSION };
+    versions.push(HIDDEN_VERSION);
   }
   if (lessons.some((lesson) => lesson.optional)) {
-    return { ...HEADER, version: OPTIONAL_VERSION };
+    versions.push(OPTIONAL_VERSION);
   }
-  const versions = lessons.map(({ content }) => versionOf(content));
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
   return { ...HEADER, version: Math.max(ownVersion, ...versions) };
 }

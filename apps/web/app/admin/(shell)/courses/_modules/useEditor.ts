@@ -33,7 +33,7 @@ export type Asking =
   | { kind: 'add'; moduleKey: string; as?: Choice }
   /** `key`: of the page to go on with, or the one a new page gets. */
   | { kind: 'write'; moduleKey: string; key: string }
-  | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
+  | { kind: 'change' | 'move' | 'remove_item' | 'replace' | 'files'; key: string }
   | { kind: 'remove_module'; key: string };
 
 const menuOf = (key: string): string => `[data-menu="${key}"] button`;

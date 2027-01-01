@@ -14,6 +14,8 @@ export interface CurriculumItem {
   activity?: LinkShown['activity'];
   /** What a file is. */
   fileType?: FileShown['fileType'];
+  /** How many files it has, when it is more than one. */
+  fileCount?: FileShown['fileCount'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
@@ -60,7 +62,7 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'preview'> & FileShown;
 
 /** What only a link has: what it is, when it is more than a page, and whether it shows here. */
 const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
@@ -77,8 +79,9 @@ function factsOf(content: ShownContent): Facts {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {
-    const href = authorFilePath(content.file.fileId);
-    return { kind, ...fileShownOf(content), about: completionOf(content), href };
+    // Several files have no one address: each opens from the dialog with all of them.
+    const href = content.more?.length ? undefined : authorFilePath(content.file.fileId);
+    return { kind, ...fileShownOf(content), about: completionOf(content), ...(href && { href }) };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
