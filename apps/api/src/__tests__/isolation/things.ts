@@ -68,6 +68,7 @@ export interface Things {
   /** The caller's own, on `course`. They have one on `item` too. */
   note: string;
   libraryItem: string;
+  question: string;
   /** A SCORM package in the library, for any course. */
   libraryPackage: string;
   /** Kept in the library, so nobody is reading it. */
@@ -191,6 +192,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
     libraryItem: (await first(schema.libraryItems)).id,
+    question: (await first(schema.questions)).id,
     attempt: attempt.id,
     sessionItem: (await first(schema.courseItems, ({ kind }) => kind === 'session')).id,
     sessionDate: signUp.dateId as string,

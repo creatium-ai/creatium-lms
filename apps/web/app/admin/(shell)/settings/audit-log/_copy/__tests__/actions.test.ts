@@ -53,6 +53,10 @@ describe('what the log calls each change', () => {
       'library_item.created',
       'library_item.restored',
       'library_item.updated',
+      'question.archived',
+      'question.created',
+      'question.restored',
+      'question.updated',
     ]);
   });
 

@@ -22,7 +22,7 @@ export const ACTION_GROUPS = {
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
   courses: startingWith('course.', 'video_upload.'),
-  library: startingWith('library_item.'),
+  library: startingWith('library_item.', 'question.'),
   captions: startingWith('video_captions.'),
   files: startingWith('lesson_file.'),
   // Learning paths have no pages any more. What was done to them gave people courses.

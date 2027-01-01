@@ -12,6 +12,7 @@ import {
 import { AI_DID } from './ai-words';
 import { BRAND_DID } from './brand-words';
 import { COURSE_DID } from './course-words';
+import { LIBRARY_AFTER, LIBRARY_DID } from './library-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -78,10 +79,7 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
   ...COURSE_DID,
-  'library_item.created': 'added',
-  'library_item.updated': 'changed',
-  'library_item.archived': 'archived',
-  'library_item.restored': 'restored',
+  ...LIBRARY_DID,
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
   ...CALENDAR_LINK_DID,
@@ -143,8 +141,6 @@ function roleName(details: AuditEvent['details']): string {
   return role ? `the ${ROLE_LABELS[role]} role` : 'a role';
 }
 
-const inTheLibrary = (): string => 'in the library';
-
 // What follows the name: "gave Daniel the Manager role", "removed Daniel from the Manager role".
 const AFTER: Readonly<Record<string, AfterName>> = {
   'role.given': (role) => role,
@@ -156,10 +152,7 @@ const AFTER: Readonly<Record<string, AfterName>> = {
   'unit.role_removed': (role) => `from ${role} in a team`,
   ...MEMBERSHIP_AFTER,
   'group_role_mapping.created': (role) => role,
-  'library_item.created': () => 'to the library',
-  'library_item.updated': inTheLibrary,
-  'library_item.archived': inTheLibrary,
-  'library_item.restored': inTheLibrary,
+  ...LIBRARY_AFTER,
 };
 const ORGANISATION = 'organisation';
 

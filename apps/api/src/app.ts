@@ -55,6 +55,7 @@ import { registerOrgTreeRoutes } from './routes/org-tree.js';
 import { registerOverviewRoutes } from './routes/overview.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
+import { registerQuestionRoutes } from './routes/questions.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
@@ -72,6 +73,12 @@ function withMail(given: AppOptions): WithMail {
   const mail = given.mail ?? { mailer: startMail({}) };
   const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
   return { ...given, mail, invites: { ...given.invites, mailer } };
+}
+
+/** What courses are put together from: the library and the question bank. */
+function registerMaterialRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
+  registerLibraryRoutes(api, db, lti);
+  registerQuestionRoutes(api, db);
 }
 
 function registerDataRoutes(
@@ -103,7 +110,7 @@ function registerDataRoutes(
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
-  registerLibraryRoutes(api, db, lti);
+  registerMaterialRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerMeetings(api, db, options.meetings);

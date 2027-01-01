@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { useOpened } from '../../../_list/useOpened';
 import { refreshAfterChange } from '../../../../_update/old-page';
-import { PageStack } from '../../../_ui/parts';
+import { ActionLink, PageStack } from '../../../_ui/parts';
 import type { SectionMessage } from '../_course/section-parts';
+import { QUESTIONS_PATH } from '../_questions/question-state';
 import { AddButton, Adding } from './Adding';
 import { AskedOfItem } from './change/AskedOfItem';
 import type { AskItem } from './change/ItemMenu';
@@ -70,7 +71,16 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
   });
   return (
     <PageStack>
-      <PageHeader title={C.title} description={C.intro} actions={<AddButton adding={adding} />} />
+      <PageHeader
+        title={C.title}
+        description={C.intro}
+        actions={
+          <>
+            <ActionLink href={QUESTIONS_PATH}>{C.questions}</ActionLink>
+            <AddButton adding={adding} />
+          </>
+        }
+      />
       {said === null ? null : <Said said={said} />}
       <LibraryList {...{ view, refusedSearch, hasOwn }} onAsk={ask} />
       <Adding adding={adding} />
