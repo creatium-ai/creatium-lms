@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { afterPosition } from '../groups/read.js';
 import { type GroupListPosition } from '../groups/types.js';
@@ -55,18 +55,13 @@ interface Given {
   userId: string;
 }
 
-async function canHold(tx: Transaction, organisationId: string, userId: string): Promise<boolean> {
+/** Undefined for a person the company does not have. */
+async function statusOf(tx: Transaction, organisationId: string, userId: string) {
   const found = await tx
-    .select({ id: users.id })
+    .select({ status: users.status })
     .from(users)
-    .where(
-      and(
-        eq(users.id, userId),
-        eq(users.organisationId, organisationId),
-        ne(users.status, 'deactivated'),
-      ),
-    );
-  return found.length > 0;
+    .where(and(eq(users.id, userId), eq(users.organisationId, organisationId)));
+  return found.at(0)?.status;
 }
 
 /** Whether it is on. Undefined for a badge the company does not have. */
@@ -95,7 +90,8 @@ export const giveBadge = (
     if (!active) {
       return refused(active === undefined ? 'not_found' : 'inactive');
     }
-    if (!(await canHold(tx, organisationId, userId))) {
+    const status = await statusOf(tx, organisationId, userId);
+    if (status === undefined || status === 'deactivated') {
       return refused('no_person');
     }
     const added = await tx
@@ -114,8 +110,8 @@ export const giveBadge = (
   });
 
 /**
- * Takes a badge back: from now on it comes only by hand. That it was given stays recorded. Nobody
- * had it: nothing changes.
+ * Takes a badge back, also from a person who was turned off: from now on it comes only by hand. That
+ * it was given stays recorded. A person without it: nothing changes.
  */
 export const takeBadgeBack = (
   db: Database,
@@ -127,6 +123,9 @@ export const takeBadgeBack = (
     const { organisationId } = actor;
     if ((await isActive(tx, organisationId, badgeId)) === undefined) {
       return refused('not_found');
+    }
+    if ((await statusOf(tx, organisationId, userId)) === undefined) {
+      return refused('no_person');
     }
     const taken = await tx
       .update(a)

@@ -9,7 +9,9 @@ interface PageProps {
   searchParams?: Promise<AddressParams>;
 }
 
-export const generateMetadata = adminTitle('analytics', { name: AT_RISK_COPY.title });
+const TITLE = AT_RISK_COPY.title;
+
+export const generateMetadata = adminTitle('analytics', { name: TITLE });
 
 export default adminPage('analytics', async ({ me }, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};

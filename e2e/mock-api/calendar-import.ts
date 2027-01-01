@@ -9,7 +9,7 @@ import {
   type CalendarImportCheck,
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
-import { audienceOf, type Kept } from './calendar-events.ts';
+import { audienceOf, type Kept } from './calendar-kept.ts';
 import { readText } from './people.ts';
 
 const IMPORT = '/calendar-events/import';

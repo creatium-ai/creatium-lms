@@ -1,7 +1,7 @@
 import { styled } from '@mui/material/styles';
 import { WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { focusRing, quick, resetButton } from '../../internal';
-import { railRoom, railSpace } from './railRoom';
+import { LOWEST, railRoom, railSpace } from './railRoom';
 import { skin } from '../../internal/skin';
 
 export const SHELL_HEIGHT = 'var(--maker-shell-height, 100dvh)';
@@ -41,6 +41,7 @@ export const SidebarPanel = styled('div')(({ theme }) => {
     '&&[data-layout="rail"]': {
       ...railRoom(SHELL_HEIGHT),
       paddingBlock: railSpace(space.xs - 2, space.lg),
+      [LOWEST]: { paddingBlock: space.xxs },
     },
   };
 }, skin('rail'));
@@ -70,12 +71,16 @@ const Rule = styled('div')(({ theme }) => {
 });
 
 export const BrandSeparator = styled(Rule)(({ theme }) => ({
-  '[data-layout="rail"] > &': { marginTop: railSpace(theme.maker.space.xs, theme.maker.space.lg) },
+  '[data-layout="rail"] > &': {
+    marginTop: railSpace(theme.maker.space.xs, theme.maker.space.lg),
+    [LOWEST]: { height: 0, marginTop: 0 },
+  },
 }));
 
 export const FootSeparator = styled(Rule)(({ theme }) => ({
   '[data-layout="rail"] > &': {
     marginBottom: railSpace(theme.maker.space.xxs, theme.maker.space.md),
+    [LOWEST]: { height: 0, marginBottom: 0 },
   },
 }));
 

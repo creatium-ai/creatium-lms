@@ -50,6 +50,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => new EventTarget());
   resetNavigation('/');
   vi.mocked(readOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
+  vi.mocked(launchItem).mockReset();
   vi.mocked(lookAtFile).mockReset().mockResolvedValue('there');
 });
 afterEach(() => {

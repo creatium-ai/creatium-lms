@@ -137,7 +137,7 @@ describe('learning from elsewhere', () => {
       .post(MINE)
       .send({ ...certificate, link: 'https://example.org/c/2' })
       .expect(201);
-    const [{ id }] = itemsOf(made.body);
+    const id = AddedPriorLearning.parse(made.body).added;
     const own = await w.as(admin).get(theirs(admin.id)).expect(200);
     expect(own.body).toMatchObject({ canReview: false });
     await w

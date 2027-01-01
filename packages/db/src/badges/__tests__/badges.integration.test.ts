@@ -153,6 +153,7 @@ describe('giving a badge by hand', () => {
     expect(await takeBadgeBack(t.db, other, RULES, whom)).toEqual(refused('not_found'));
     expect(await holders(badge.id)).toHaveLength(1);
     expect(await takeBack(crypto.randomUUID(), admin.id)).toEqual(refused('not_found'));
+    expect(await takeBack(badge.id, other.id)).toEqual(refused('no_person'));
     const asked = { organisationId: other.organisationId, userId: admin.id };
     expect(await listMyBadges(t.db, asked)).toEqual([]);
   });
