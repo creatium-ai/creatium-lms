@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCompanyPolicy } from '../../__tests__/company-policy-seeds.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
@@ -8,7 +9,7 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
-import { companyArrivals } from '../../schema.js';
+import { companyArrivals, users } from '../../schema.js';
 import {
   acceptCompanyPolicy,
   listMyPolicies,
@@ -109,6 +110,33 @@ describe('accepting', () => {
   });
 });
 
+describe('what a person sees of the policies they accepted', () => {
+  it('is their own answer, and never that of someone else in the company', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const ben = {
+      organisationId: org,
+      userId: await seedPerson(t.db, org, { displayName: 'Ben' }),
+    };
+    await accept(policy.id);
+    const unanswered = { id: policy.id, acceptedAt: null, acceptedVersion: null };
+    expect(await listMyPolicies(t.db, ben)).toMatchObject([unanswered]);
+    await save(t.db, admin, policy, { content: TEXT('Two'), acceptAgain: false });
+    await accept(policy.id, 2, ben);
+    expect(await listMyPolicies(t.db, asha)).toMatchObject([{ version: 2, acceptedVersion: 1 }]);
+    expect(await listMyPolicies(t.db, ben)).toMatchObject([{ version: 2, acceptedVersion: 2 }]);
+  });
+
+  it('has no answer once they have to accept it again', async () => {
+    const policy = await madePolicy(t.db, admin);
+    await accept(policy.id);
+    await save(t.db, admin, policy, { content: TEXT('Two'), acceptAgain: true });
+    const now = { version: 2, acceptedAt: null, acceptedVersion: null };
+    expect(await listMyPolicies(t.db, asha)).toMatchObject([now]);
+    await accept(policy.id, 2);
+    expect(await listMyPolicies(t.db, asha)).toMatchObject([{ version: 2, acceptedVersion: 2 }]);
+  });
+});
+
 it('lets a person read published policies later, and no draft', async () => {
   const policy = await madePolicy(t.db, admin);
   const draft = await madePolicy(t.db, admin, { publish: false });
@@ -144,6 +172,36 @@ describe('who accepted it', () => {
     } while (after);
     expect(seen).toHaveLength(3);
     expect(new Set(seen)).toEqual(new Set([asha.userId, admin.id, zoe]));
+  });
+
+  it('has nothing of an older version that no longer counts', async () => {
+    const policy = await madePolicy(t.db, admin);
+    await accept(policy.id);
+    await save(t.db, admin, policy, { content: TEXT('Two'), acceptAgain: true });
+    const of = { organisationId: org, policyId: policy.id };
+    const { people } = await listPolicyPeople(t.db, of, { limit: 10 });
+    expect(people.find(({ id }) => id === asha.userId)).toMatchObject({
+      acceptedAt: null,
+      acceptedVersion: null,
+    });
+    expect(await countPolicyPeople(t.db, of, true)).toBe(0);
+  });
+
+  it('can have those who accepted it and left since, with the last version they accepted', async () => {
+    const gone = { status: 'deactivated', deactivatedAt: new Date() } as const;
+    const [left, never] = [await seedPerson(t.db, org), await seedPerson(t.db, org, gone)];
+    const policy = await madePolicy(t.db, admin);
+    await accept(policy.id, 1, { organisationId: org, userId: left });
+    await t.db.update(users).set(gone).where(eq(users.id, left));
+    await save(t.db, admin, policy, { content: TEXT('Two'), acceptAgain: true });
+    const of = { organisationId: org, policyId: policy.id };
+    const all = await listPolicyPeople(t.db, of, { limit: 10, withLeft: true });
+    expect(all.people.find(({ id }) => id === left)).toMatchObject({
+      ...{ hasLeft: true, acceptedVersion: 1, acceptedAt: expect.any(Date) },
+    });
+    expect(all.people.map(({ id }) => id)).not.toContain(never);
+    const asked = await listPolicyPeople(t.db, of, { limit: 10 });
+    expect(asked.people.map(({ hasLeft }) => hasLeft)).toEqual([false, false]);
   });
 
   it('is nobody when another company asks', async () => {

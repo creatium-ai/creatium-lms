@@ -32,7 +32,7 @@ export function AccountPolicies({ items }: { items: readonly MyCompanyPolicy[] }
           <Row key={policy.id}>
             <Words>
               <strong>{policy.title}</strong>
-              {policy.acceptedAt === null ? null : <span>{acceptedText(policy.acceptedAt)}</span>}
+              {policy.acceptedAt === null ? null : <span>{acceptedText(policy)}</span>}
             </Words>
             {policy.url?.startsWith('https://') ? (
               <ActionLink href={policy.url} target="_blank" rel="noopener noreferrer">

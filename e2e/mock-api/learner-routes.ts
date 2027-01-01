@@ -29,7 +29,7 @@ import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
-import { withItems, type MockEnrolment } from './courses.ts';
+import { itemsOf, withItems, type MockEnrolment } from './courses.ts';
 import { contentToRead, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
@@ -324,6 +324,7 @@ interface Control {
   count?: number;
   dueAt?: string;
   endsAt?: string | null;
+  opensAt?: string;
   title?: string;
 }
 
@@ -413,6 +414,12 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.endsAt = endsAt ?? null)),
+  // An author gives a lesson the day it opens.
+  'opens-at': (session, { courseId, itemId, opensAt }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => void (course.opensAt = opensAt)),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

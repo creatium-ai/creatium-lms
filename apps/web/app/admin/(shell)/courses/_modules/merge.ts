@@ -10,6 +10,18 @@ import {
   type DraftModule,
 } from './draft';
 import { notMoved } from './not-moved';
+import {
+  MODULE_ASPECTS,
+  openedAgain,
+  openingAgain,
+  placedAt,
+  placedIn,
+  type Placed,
+  sameHidden,
+  sameModule,
+  sameOpens,
+  sameTitle,
+} from './merge-marks';
 
 /** The modules before anyone changed them, and as someone else saved them since. */
 export interface Sides {
@@ -35,6 +47,7 @@ function itemAgain({ base, stored }: Sides, item: DraftItem): DraftItem {
     ...item,
     title: newerOf(item.title, was.title, theirs.title),
     optional: newerOf(Boolean(item.optional), Boolean(was.optional), Boolean(theirs.optional)),
+    opens: openingAgain(item.opens, was.opens, theirs.opens),
     description: newerOf(item.description, was.description, theirs.description),
     content: sameContent(item.content, was.content) ? theirs.content : item.content,
   };
@@ -45,6 +58,9 @@ function titleAgain({ base, stored }: Sides, key: string, title: string): string
   const theirs = moduleAt(stored, key);
   return was && theirs ? newerOf(title, was.title, theirs.title) : title;
 }
+
+const bothOf = ({ base, stored }: Sides, key: string) =>
+  [moduleAt(base, key), moduleAt(stored, key)] as const;
 
 type Adding<Kind extends Change['do']> = Extract<Change, { do: Kind }>;
 
@@ -92,6 +108,8 @@ function changeAgain(sides: Sides, now: Draft, change: Change): Change | null {
       return { ...change, title: titleAgain(sides, change.key, change.title) };
     case 'hide':
       return { ...change, hidden: hiddenAgain(sides, change) };
+    case 'open_module':
+      return { ...change, opens: openedAgain(change.opens, ...bothOf(sides, change.key)) };
     case 'change_item':
       return { ...change, item: itemAgain(sides, change.item) };
     case 'remove_module':
@@ -125,29 +143,10 @@ export function redo(sides: Sides, log: readonly Change[]): { draft: Draft; log:
   return { draft: used.length > 0 ? used : draft, log: again };
 }
 
-const sameTitle = (one: { title: string }, other: { title: string }): boolean =>
-  one.title === other.title;
-
-const sameHidden = (one: { hidden?: boolean }, other: { hidden?: boolean }): boolean =>
-  Boolean(one.hidden) === Boolean(other.hidden);
-
-const sameModule = (one: DraftModule, other: DraftModule): boolean =>
-  sameTitle(one, other) && sameHidden(one, other);
-
-/** An item with the key of the module it is in. Its place among the others there is left out. */
-interface Placed extends DraftItem {
-  moduleKey: string;
-}
-
-const placedIn = (draft: Draft): Placed[] =>
-  draft.flatMap(({ key, items }) => items.map((item) => ({ ...item, moduleKey: key })));
-
-const placedAt = (draft: Draft, key: string): Placed | undefined =>
-  placedIn(draft).find((item) => item.key === key);
-
 const ASPECTS: readonly ((one: Placed, other: Placed) => boolean)[] = [
   sameTitle,
   sameHidden,
+  sameOpens,
   (one, other) => one.moduleKey === other.moduleKey,
   (one, other) => Boolean(one.optional) === Boolean(other.optional),
   (one, other) => one.description === other.description,
@@ -186,7 +185,7 @@ const asCalled = (modules: Draft, among: Draft): { title: string }[] =>
 export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): Clashes {
   const changed = draft.filter((module) => {
     const [was, theirs] = [base, stored].map((side) => moduleAt(side, module.key));
-    return isOverruled({ was, theirs, mine: module }, [sameTitle, sameHidden]);
+    return isOverruled({ was, theirs, mine: module }, MODULE_ASPECTS);
   });
   const lost = mine.filter((module) => {
     const was = moduleAt(base, module.key);

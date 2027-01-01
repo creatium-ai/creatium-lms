@@ -43,6 +43,7 @@ export const EDITOR_COPY = {
   remove: 'Remove',
   noLength: 'No length yet',
   changeTitle: 'Change the lesson',
+  moduleSettings: 'Module settings',
   kind: 'How do you add it?',
   kindFixed: 'People have opened it, so it stays what it is.',
   link: 'A link or embed code',

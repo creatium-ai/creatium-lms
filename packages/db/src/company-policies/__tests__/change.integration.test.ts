@@ -11,10 +11,13 @@ import {
 import { nameParties } from '../../audit-log/parties.js';
 import { type PeopleActor } from '../../people/types.js';
 import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
+import { type StoredPageDoc } from '../../schema/lesson-pages.js';
 import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
 import { deleteCompanyPolicyDraft } from '../delete.js';
-import { acceptCompanyPolicy } from '../mine.js';
+import { acceptCompanyPolicy, listMyPolicies, openCompanyPolicy, readMyPolicy } from '../mine.js';
 import { findCompanyPolicy, listCompanyPolicies } from '../read.js';
+import { pageOfPolicyText } from '../same-words.js';
+import { type CompanyPolicyRow } from '../types.js';
 import { LIMIT, madePolicy, newPolicy, RULES, save, TEXT } from './seeds.js';
 
 let t: OpenTestDb;
@@ -62,6 +65,34 @@ describe('a new policy', () => {
     const other = await createCompanyPolicy(t.db, admin, RULES, { ...asked, title: 'Other' });
     expect(other).toEqual({ ok: false, refused: 'made_otherwise' });
     expect(await listCompanyPolicies(t.db, admin.organisationId)).toHaveLength(1);
+  });
+
+  it('is published when a lost draft is sent again to be published', async () => {
+    const asked = newPolicy({ publish: false });
+    const draft = await createCompanyPolicy(t.db, admin, RULES, asked);
+    const again = await createCompanyPolicy(t.db, admin, RULES, { ...asked, publish: true });
+    expect(draft).toMatchObject({ ok: true, policy: { version: 0 } });
+    expect(again).toMatchObject({
+      ok: true,
+      policy: { version: 1, publishedAt: expect.any(Date) },
+    });
+    expect(await createCompanyPolicy(t.db, admin, RULES, { ...asked, publish: true })).toEqual(
+      again,
+    );
+    const [{ id }] = await listCompanyPolicies(t.db, admin.organisationId);
+    expect(await versionsOf(id)).toEqual([{ version: 1, body: 'Be kind.' }]);
+  });
+
+  it('does not publish a draft that was changed since its answer was lost', async () => {
+    const asked = newPolicy({ publish: false });
+    const made = await createCompanyPolicy(t.db, admin, RULES, asked);
+    const draft = (made as { policy: CompanyPolicyRow }).policy;
+    await save(t.db, admin, draft, { title: 'Rules', publish: false });
+    expect(await createCompanyPolicy(t.db, admin, RULES, { ...asked, publish: true })).toEqual({
+      ok: false,
+      refused: 'made_otherwise',
+    });
+    expect(await now(draft.id)).toMatchObject({ title: 'Rules', version: 0 });
   });
 
   it('is refused over the limit, and for someone who may not', async () => {
@@ -112,6 +143,19 @@ describe('new words of a published policy', () => {
     expect(await versionsOf(policy.id)).toHaveLength(1);
   });
 
+  it('of a policy to read only keep no earlier answer, should people be asked one day', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const reader = { organisationId: admin.organisationId, userId: admin.id };
+    await acceptCompanyPolicy(t.db, reader, { policyId: policy.id, version: 1 });
+    await save(t.db, admin, policy, { content: TEXT('Two'), mustAccept: false });
+    expect(await now(policy.id)).toMatchObject({ version: 2, accepted: 0 });
+    await save(t.db, admin, (await now(policy.id))!, { mustAccept: true });
+    expect(await openCompanyPolicy(t.db, reader)).toMatchObject({
+      policy: { version: 2 },
+      left: 1,
+    });
+  });
+
   it('make no version when only the switch moves, or nothing at all', async () => {
     const policy = await madePolicy(t.db, admin);
     expect(await save(t.db, admin, policy, {})).toEqual({ ok: true, policy });
@@ -132,6 +176,88 @@ describe('new words of a published policy', () => {
       refused: 'changed',
     });
     expect(await now(policy.id)).toMatchObject({ title: 'Code of conduct' });
+  });
+});
+
+describe('a save that is sent again because its answer was lost', () => {
+  const again = { content: TEXT('Two'), acceptAgain: true };
+
+  it('is answered with what it saved, and saves nothing more', async () => {
+    const policy = await madePolicy(t.db, admin);
+    const first = await save(t.db, admin, policy, again);
+    expect(first).toMatchObject({ ok: true, policy: { version: 2 } });
+    expect(await save(t.db, admin, policy, again)).toEqual(first);
+    expect(await versionsOf(policy.id)).toHaveLength(2);
+  });
+
+  it.each([
+    ['other words', { content: TEXT('Three') }],
+    ['another answer to who has to accept it', { acceptAgain: false }],
+    ['the switch the other way', { mustAccept: false }],
+    ['a draft of it', { publish: false }],
+  ])('is refused as changed when it has %s', async (_what, other) => {
+    const policy = await madePolicy(t.db, admin);
+    await save(t.db, admin, policy, again);
+    const late = await save(t.db, admin, policy, { ...again, ...other });
+    expect(late).toEqual({ ok: false, refused: 'changed' });
+    expect(await now(policy.id)).toMatchObject({ version: 2, content: TEXT('Two') });
+  });
+
+  it('is refused when something else was saved after it', async () => {
+    const policy = await madePolicy(t.db, admin);
+    await save(t.db, admin, policy, again);
+    await save(t.db, admin, (await now(policy.id))!, { mustAccept: false });
+    await save(t.db, admin, (await now(policy.id))!, { mustAccept: true });
+    expect(await save(t.db, admin, policy, again)).toEqual({ ok: false, refused: 'changed' });
+  });
+});
+
+describe('a policy that is written as a page', () => {
+  const PAGE = (doc: StoredPageDoc) => ({ kind: 'page', doc }) as const;
+  const bold = (text: string): StoredPageDoc => ({
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Rules' }] },
+      { type: 'paragraph', content: [{ type: 'text', text, marks: [{ type: 'bold' }] }] },
+    ],
+  });
+  const rowsOf = (id: string) =>
+    t.db.select().from(companyPolicyVersions).where(eq(companyPolicyVersions.policyId, id));
+
+  it('is kept whole, also in its version, and read by the people of the company', async () => {
+    const content = PAGE(bold('Always'));
+    const policy = await madePolicy(t.db, admin, { content });
+    expect(policy).toMatchObject({ content, version: 1 });
+    expect(await rowsOf(policy.id)).toMatchObject([{ doc: content.doc, body: null, url: null }]);
+    const reader = { organisationId: admin.organisationId, userId: admin.id };
+    expect((await openCompanyPolicy(t.db, reader)).policy).toMatchObject({ content });
+    expect(await readMyPolicy(t.db, admin.organisationId, policy.id)).toMatchObject({ content });
+    expect(await listMyPolicies(t.db, reader)).toMatchObject([{ id: policy.id, url: null }]);
+  });
+
+  it('is no new version when it says the same, and is one when a word is bold', async () => {
+    const policy = await madePolicy(t.db, admin, { content: PAGE(bold('Always')) });
+    const same = await save(t.db, admin, policy, { content: PAGE(bold('Always')) });
+    expect(same).toEqual({ ok: true, policy });
+    const plain = PAGE(pageOfPolicyText('Always'));
+    const changed = await save(t.db, admin, policy, { content: plain, acceptAgain: true });
+    expect(changed).toMatchObject({ ok: true, policy: { version: 2, content: plain } });
+  });
+
+  it('takes the place of plain text only when the words are others', async () => {
+    const policy = await madePolicy(t.db, admin, { content: TEXT('One\n\nTwo') });
+    const given = PAGE(pageOfPolicyText('One\n\nTwo'));
+    const moved = await save(t.db, admin, policy, { content: given, mustAccept: false });
+    expect(moved).toMatchObject({
+      ok: true,
+      policy: { version: 1, mustAccept: false, content: policy.content },
+    });
+    const next = await save(t.db, admin, (await now(policy.id))!, { content: PAGE(bold('One')) });
+    expect(next).toMatchObject({ ok: true, policy: { version: 2, content: PAGE(bold('One')) } });
+    expect(await versionsOf(policy.id)).toEqual([
+      { version: 1, body: 'One\n\nTwo' },
+      { version: 2, body: null },
+    ]);
   });
 });
 
@@ -228,5 +354,9 @@ describe('the tables', () => {
     expect(await insert({})).toBe('company_policies_one_content');
     expect(await insert({ url: 'http://example.test' })).toBe('company_policies_https');
     expect(await insert({ url: 'https://example.test' })).toBeUndefined();
+    const doc = { type: 'doc', content: [] };
+    expect(await insert({ doc })).toBeUndefined();
+    expect(await insert({ doc, body: 'One' })).toBe('company_policies_one_content');
+    expect(await insert({ doc: ['One'] })).toBe('company_policies_doc_size');
   });
 });

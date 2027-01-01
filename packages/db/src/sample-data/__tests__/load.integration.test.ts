@@ -232,6 +232,7 @@ describe('loading', () => {
       brand_logos: 0,
       course_announcements: 0,
       course_catalog_settings: 0,
+      course_requests: 0,
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,
@@ -276,6 +277,7 @@ describe('loading', () => {
       notification_receipts: 0,
       push_devices: 0,
       mail_queue: 0,
+      pending_import_codes: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.

@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import { expect, it, vi } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { cleanPaste } from '../paste';
+import { preparePaste } from '../paste';
 import { tableLimit } from '../table-limit';
 
 it('refuses a paste wider than the space left, then accepts a smaller one', () => {
@@ -12,7 +12,7 @@ it('refuses a paste wider than the space left, then accepts a smaller one', () =
     element: document.createElement('div'),
     extensions: [...EXTENSIONS, tableLimit(warn)],
     content: table(3),
-    editorProps: { transformPastedHTML: cleanPaste },
+    editorProps: { transformPastedHTML: (html) => preparePaste(html).html },
   });
   try {
     editor.commands.setTextSelection(4);
