@@ -1,3 +1,4 @@
+import { GLOSSARY_TABLES } from './glossary-tables.js';
 import { KEPT_BACK_TABLES } from './kept-back-tables.js';
 import { LEARNING_TABLES } from './learning-tables.js';
 import { NOTIFICATION_TABLES } from './notification-tables.js';
@@ -14,6 +15,7 @@ export const GIVEN_TABLES: readonly GivenTable[] = [
   ...PERSON_TABLES,
   ...NOTIFICATION_TABLES,
   ...LEARNING_TABLES,
+  ...GLOSSARY_TABLES,
   ...SAVED_TABLES,
 ].sort(
   // One file after the other, so only one is being written at a time.

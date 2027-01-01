@@ -27,6 +27,8 @@ export interface Things {
   notification: string;
   /** On the page of `course`. */
   announcement: string;
+  /** A suggestion that waits in the glossary of `course`. */
+  term: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
@@ -124,6 +126,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
     announcement: (await first(schema.courseAnnouncements)).id,
+    term: (await first(schema.courseTerms, (row) => row.state === 'waiting')).id,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,

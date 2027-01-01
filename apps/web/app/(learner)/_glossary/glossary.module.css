@@ -1,0 +1,56 @@
+/* In the window, which has the colors of every window of the LMS. */
+.all,
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.all > button {
+  justify-self: start;
+}
+
+.all h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.all dl {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+
+.all > p:empty {
+  display: none;
+}
+
+.all dt {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.all dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.all small {
+  font-size: 14px;
+}
+
+.all p,
+.form p {
+  margin: 0;
+}
+
+.ways {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}

@@ -96,3 +96,4 @@ export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
 export * from './survey/index.js';
 export * from './announcements/index.js';
+export * from './glossary/index.js';

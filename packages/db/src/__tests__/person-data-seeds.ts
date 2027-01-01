@@ -154,6 +154,11 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     },
     { organisationId, courseId, shown: true, answers: { note: { text: 'Anonymous feedback' } } },
   ]);
+  await db.insert(schema.courseTerms).values({
+    ...{ id: randomUUID(), organisationId, courseId, suggestedBy: person.id },
+    ...{ term: 'Proofing', meaning: 'Letting the dough rise.' },
+    state: 'waiting',
+  });
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })

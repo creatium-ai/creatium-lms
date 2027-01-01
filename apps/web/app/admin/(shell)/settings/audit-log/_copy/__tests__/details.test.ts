@@ -136,6 +136,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.announcement_added': ['course', { title: 'New lesson' }],
   'course.announcement_changed': ['course', { title: 'New lesson' }],
   'course.announcement_deleted': ['course', { title: 'New lesson' }],
+  'course.term_added': ['course', { title: 'Margin' }],
+  'course.term_changed': ['course', { title: 'Margin' }],
+  'course.term_deleted': ['course', { title: 'Margin' }],
+  'course.term_declined': ['course', {}],
   'course.modules_changed': [
     'course',
     {

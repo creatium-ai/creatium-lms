@@ -232,6 +232,9 @@ describe('loading', () => {
       brand_logos: 0,
       course_announcements: 0,
       course_catalog_settings: 0,
+      // None: a course takes suggestions once its author says so.
+      course_glossaries: 0,
+      course_terms: 0,
       course_pictures: 0,
       // None yet: a course asks for feedback once its author says so.
       course_surveys: 0,

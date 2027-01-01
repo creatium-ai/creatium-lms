@@ -1,4 +1,5 @@
 import * as news from './audit-course-announcements.js';
+import * as glossary from './audit-course-glossary.js';
 import {
   COMPLETION_DETAILS,
   COMPLETION_TARGETS,
@@ -68,8 +69,9 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-// A certificate policy is on its own row, outside the editable course columns.
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates', 'grades'] as const;
+// These are on rows of their own, outside the editable course columns.
+const ON_OWN_ROWS = ['catalog', 'certificates', 'glossary', 'grades'] as const;
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, ...ON_OWN_ROWS] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
@@ -133,7 +135,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
+export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit, glossary.TermAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -162,6 +164,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
 
 export const COURSE_DETAILS = {
   ...news.ANNOUNCEMENT_DETAILS,
+  ...glossary.TERM_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -191,6 +194,7 @@ export const COURSE_DETAILS = {
 
 export const COURSE_TARGETS = {
   ...news.ANNOUNCEMENT_TARGETS,
+  ...glossary.TERM_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',

@@ -1,4 +1,5 @@
 import type { MyCourse } from '../../../../_api/my-course';
+import { TermsFrom } from '../../../../_page/GlossaryMarks';
 import { NewsProvider } from '../../../_announcements/CourseNews';
 import { latestNews } from '../../../_announcements/latest';
 import { CourseView } from '../../../_course/CourseView';
@@ -7,6 +8,8 @@ import { isSingle, itemsOf } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
 import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
+import { GlossaryCard } from '../../../_glossary/GlossaryCard';
+import { loadMyGlossary } from '../../../_glossary/load';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
 import { loadMyGrades } from '../../../_grades/load';
 import { usesSample } from '../../../_home/uses-sample';
@@ -71,6 +74,13 @@ async function wholeOf(course: MyCourse, openFailed: boolean) {
   );
 }
 
+/** What stands under a course, each part where the course has it. None of them ever fails. */
+async function underOf(courseId: string) {
+  const [grades, glossary] = await Promise.all([loadMyGrades(courseId), loadMyGlossary(courseId)]);
+  const card = glossary && <GlossaryCard key={courseId} {...{ courseId, glossary }} />;
+  return { terms: glossary?.terms ?? [], grades, card };
+}
+
 // The page only reads. A course starts, and completes, on what the learner does on it.
 export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const { courseId } = await params;
@@ -82,8 +92,8 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
-  // Asked for beside the lessons, and never fails.
-  const grades = loadMyGrades(course.course.id);
+  // Asked for beside the lessons.
+  const under = underOf(course.course.id);
   const openFailed = (await searchParams).open === 'failed';
   // One that closed still lists its lessons, which open nothing.
   const hasLessons = (course.itemCounts?.total ?? 0) > 0;
@@ -91,10 +101,12 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
     (course.available || course.ended) && hasLessons
       ? modulesOf(course, openFailed)
       : wholeOf(course, openFailed);
+  const [page, { terms, grades, card }] = await Promise.all([shown, under]);
   return (
     <NewsProvider news={news}>
-      {await shown}
-      {await grades}
+      <TermsFrom terms={terms}>{page}</TermsFrom>
+      {grades}
+      {card}
     </NewsProvider>
   );
 });

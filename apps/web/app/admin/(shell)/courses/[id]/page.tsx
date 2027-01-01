@@ -12,6 +12,7 @@ import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
 import { loadFeedback } from '../_feedback/load';
+import { loadGlossaryCard } from '../_glossary/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
@@ -70,9 +71,21 @@ async function loadNumbers(course: Course, abilities: Abilities) {
     : { counts: await counting };
 }
 
+/** What an author writes around the lessons. */
+async function loadWritten(course: Course, { manageCourses, sendAnnouncements }: Abilities) {
+  if (!manageCourses) {
+    return { announcements: null, glossary: null };
+  }
+  const [announcements, glossary] = await Promise.all([
+    loadAnnouncementsCard(course, sendAnnouncements),
+    loadGlossaryCard(course.id),
+  ]);
+  return { announcements, glossary };
+}
+
 /** What the page shows besides the course itself and its lessons. */
 async function loadParts(course: Course, abilities: Abilities, query: AddressParams, lms: string) {
-  const [people, address, tools, assistants, feedback, certificates, grades, announcements] =
+  const [people, address, tools, assistants, feedback, certificates, grades, written] =
     await Promise.all([
       loadPeople(course, abilities, query),
       openAddress(),
@@ -81,10 +94,10 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       loadFeedback(course.id),
       abilities.manageCourses ? loadCertificateCard(course, lms) : null,
       abilities.manageCourses ? loadGradesCard(course.id) : null,
-      abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+      loadWritten(course, abilities),
     ]);
   const [assigned, catalog, learners] = people;
-  const own = { assigned, catalog, learners, certificates, grades, announcements };
+  const own = { assigned, catalog, learners, certificates, grades, ...written };
   return { ...own, address, tools, assistants, feedback };
 }
 

@@ -70,6 +70,14 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id course_id title text created_at edited_at'),
   },
   {
+    table: schema.courseGlossaries,
+    moves: columns('course_id organisation_id suggestions'),
+  },
+  {
+    table: schema.courseTerms,
+    moves: columns('id organisation_id course_id term meaning state suggested_by created_at'),
+  },
+  {
     table: schema.courseModules,
     moves: columns('id organisation_id course_id title position hidden created_at updated_at'),
   },
