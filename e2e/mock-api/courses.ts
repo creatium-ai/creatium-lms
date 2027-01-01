@@ -11,6 +11,7 @@ import {
   linkedCourses,
   moduleCourses,
   pathModuleCourses,
+  pollCourses,
   sampleCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
@@ -54,6 +55,8 @@ export interface MockAttempt extends AttemptProgress {
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */
   videoId: string | null;
+  /** What was picked in a poll. */
+  picked?: string[];
 }
 
 export interface MockEnrolment {
@@ -398,6 +401,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'book-learner': bookCourses,
+  'poll-learner': pollCourses,
   'assignment-learner': assignmentCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,

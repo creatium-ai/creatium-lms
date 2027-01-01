@@ -76,6 +76,9 @@ export interface Things {
   itemPicture: string;
   /** An item of the divided course that plays a file in storage. */
   videoItem: string;
+  /** A poll that shows names, and the course it is in. */
+  pollCourse: string;
+  pollItem: string;
   attempt: string;
   /** Waits for a review, in `dividedCourse`. */
   handIn: string;
@@ -133,6 +136,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
   const fileItem = await first(schema.courseItems, ({ kind }) => kind === 'file');
+  const poll = await first(schema.courseItems, ({ kind }) => kind === 'poll');
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
@@ -165,6 +169,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
     file: fileItem.fileId as string,
     fileItem: fileItem.id,
+    pollCourse: poll.courseId as string,
+    pollItem: poll.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,

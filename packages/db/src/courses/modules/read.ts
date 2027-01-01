@@ -15,11 +15,13 @@ import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { attempts, courseItems, courseModules, courses, pollAnswers } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
+  /** People answered this poll. Left out for the one item of a course that was never divided. */
+  answered?: boolean;
 }
 
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
@@ -48,6 +50,15 @@ export interface ReadModules {
   canChange: boolean;
   files: ItemFiles;
 }
+
+const isAnswered = (tx: Transaction) =>
+  exists(
+    tx
+      .select({ id: attempts.id })
+      .from(pollAnswers)
+      .innerJoin(attempts, eq(attempts.id, pollAnswers.attemptId))
+      .where(isAt(courseItems.id)),
+  ).mapWith(Boolean);
 
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
@@ -80,6 +91,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         videoId: courseItems.videoId,
         instructions: courseItems.instructions,
         handInWays: courseItems.handInWays,
+        poll: courseItems.poll,
+        answered: isAnswered(tx),
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
         ).mapWith(Boolean),
@@ -109,7 +122,13 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
   }));
 }
 
-const ONLY_AN_ITEM_HAS = { pageId: null, fileId: null, instructions: null, handInWays: null };
+const ONLY_AN_ITEM_HAS = {
+  pageId: null,
+  fileId: null,
+  instructions: null,
+  handInWays: null,
+  poll: null,
+};
 
 /** A course that was never divided, as one module with one item. Both have the course's id. */
 function asOneModule(course: CourseRow, started: boolean): ReadModule[] {

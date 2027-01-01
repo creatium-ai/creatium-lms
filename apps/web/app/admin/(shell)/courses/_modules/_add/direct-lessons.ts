@@ -10,7 +10,7 @@ import { emptyModule, nextKey, type Draft, type DraftItem } from '../draft';
 import { checkItem } from '../item-form';
 import { withScheme } from '../../_form/whole-address';
 import { addressError, shownOf, startOf, typedIn } from './adding';
-import { TO_PRACTICE, type LinkedKind } from './choices';
+import { PRACTICE_LINKS, type LinkedKind } from './choices';
 
 export interface Entry {
   raw: string;
@@ -25,7 +25,8 @@ function infer(url: URL): LinkedKind {
   }
   const segments = [...url.hostname.split('.'), ...url.pathname.split('/')];
   return (
-    TO_PRACTICE.find((kind) => segments.includes(kind) || segments.includes(kind + 's')) ?? 'link'
+    PRACTICE_LINKS.find((kind) => segments.includes(kind) || segments.includes(kind + 's')) ??
+    'link'
   );
 }
 

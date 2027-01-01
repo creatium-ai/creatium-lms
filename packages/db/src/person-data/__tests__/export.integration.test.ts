@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anyone } from '../../__tests__/every-table-seeds.js';
 import { seedPersonData, type SeededPersonData } from '../../__tests__/person-data-seeds.js';
@@ -69,6 +69,19 @@ describe("one person's data", () => {
       },
     ]);
     expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
+  });
+
+  it('gives an answer without a name only to the person who picked it', async () => {
+    const theirs = await readAs(admin, seeded.person.id);
+    expect(theirs.data.poll_answers).toMatchObject([
+      { question: 'What would help you most?', picked: ['Practice calls'] },
+    ]);
+    expect(JSON.stringify(theirs.data.poll_answers)).not.toContain('Anonymous poll');
+    const own = await readAs({ ...admin, id: seeded.person.id });
+    expect(own.data.poll_answers.map(({ question }) => question).sort()).toEqual([
+      'Anonymous poll',
+      'What would help you most?',
+    ]);
   });
 
   it('has every field of the company with its value as text, also those hidden from managers', async () => {
@@ -290,4 +303,16 @@ it('says that own fields were changed, without the ids of the fields', async () 
   const { data } = await readAs({ ...admin, id });
   const details = { changed: ['ownFields'] };
   expect(data.log.map((record) => record.details)).toEqual([details, details]);
+});
+
+it('still has what was picked in a poll before the course was renewed', async () => {
+  const picked = async (actor: typeof admin, personId?: string) =>
+    (await readAs(actor, personId)).data.poll_answers.map(({ question }) => question).sort();
+  const own = { ...admin, id: seeded.person.id };
+  const before = [await picked(own), await picked(admin, seeded.person.id)];
+  await t.db
+    .execute(sql`update attempts set past_item_id = item_id, item_id = null, number = -number
+    where id in (select attempt_id from poll_answers)`);
+  expect(before.map((questions) => questions.length)).toEqual([2, 1]);
+  expect([await picked(own), await picked(admin, seeded.person.id)]).toEqual(before);
 });

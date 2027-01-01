@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
 import { AssignmentContent, AssignmentInput } from './assignment-content.js';
 import { LessonFile } from './lesson-file.js';
+import { PollContent, PollInput } from './poll.js';
 
 export { COURSE_KINDS, CourseKind } from './course-kind.js';
 
@@ -171,6 +172,7 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   PackagedPageInput,
   LtiInput,
   AssignmentInput,
+  PollInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
@@ -206,5 +208,6 @@ export const CourseContent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('page'), pageId: z.guid() }),
   FileContent,
   AssignmentContent,
+  PollContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

@@ -32,6 +32,8 @@ import { useOutline } from './use-item';
 import type { Midway } from './midway';
 import { PlayedContext } from './words';
 
+/** What is read, and so begins with its title. */
+const WORDS: readonly MyItem['kind'][] = ['page', 'assignment', 'poll'];
 const GONE: Midway = { kind: 'item_not_found', requestId: null };
 
 export interface ItemViewProps {
@@ -155,11 +157,8 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const single = isSingle(outline);
   const text = about ?? item.description;
   // What is played has its title under it. What is read, or still locked, begins with it.
-  const isRead =
-    item.kind === 'page' ||
-    item.kind === 'assignment' ||
-    item.hasPage === true ||
-    item.opensAfter !== undefined;
+  const isWords = WORDS.includes(item.kind) || item.hasPage === true;
+  const isRead = isWords || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column className={parts.column}>

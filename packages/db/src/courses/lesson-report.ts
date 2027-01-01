@@ -65,6 +65,7 @@ function lessonRows(db: Database, request: LessonRequest) {
         kind: courses.kind,
         id: courseItems.id,
         title: courseItems.title,
+        itemKind: courseItems.kind,
         moduleTitle: courseModules.title,
         started: counts.started,
         finished: counts.finished,
@@ -108,6 +109,7 @@ export async function lessonReport(db: Database, request: LessonRequest) {
         moduleTitle: row.moduleTitle,
         started: row.started ?? 0,
         finished: row.finished ?? 0,
+        ...(row.itemKind === 'poll' && { poll: true as const }),
       },
     ];
   });

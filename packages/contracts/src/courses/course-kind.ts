@@ -11,6 +11,7 @@ export const COURSE_KINDS = [
   'page',
   'file',
   'assignment',
+  'poll',
 ] as const;
 export const CourseKind = z.enum(COURSE_KINDS);
 export type CourseKind = z.infer<typeof CourseKind>;

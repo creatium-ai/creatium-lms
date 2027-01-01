@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -17,6 +18,7 @@ import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
+import { type PollJson } from './poll-json.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
 export const ITEM_KINDS = [
@@ -30,6 +32,7 @@ export const ITEM_KINDS = [
   'file',
   'lti',
   'assignment',
+  'poll',
 ] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
@@ -182,6 +185,8 @@ export const courseItems = pgTable(
     /** Only an assignment has them: what to do, and what learners can hand in, as `text,link`. */
     instructions: text('instructions'),
     handInWays: text('hand_in_ways'),
+    /** Only a poll has one: what it asks. What people answered is in `poll_answers`. */
+    poll: jsonb('poll').$type<PollJson>(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -211,7 +216,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'assignment', 'poll')`,
     ),
     index('course_items_removed')
       .on(t.removedAt)
@@ -228,6 +233,7 @@ export const courseItems = pgTable(
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...openingChecks('course_items', t),
+    check('course_items_poll_fits_kind', sql`(${t.poll} is not null) = (${t.kind} = 'poll')`),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
     ...assignmentChecks(t),

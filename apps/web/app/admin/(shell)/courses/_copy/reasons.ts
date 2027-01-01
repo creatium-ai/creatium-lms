@@ -59,7 +59,11 @@ export const PUBLISHED_MEANWHILE =
 export const REQUIRED_LESSON = 'Keep at least one required lesson in the course.';
 export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Show at least one.';
 
+export const POLL_ANSWERED =
+  'People have just answered a poll in this course, so its answers and the choice about names stay as they are. Put them back, then save again.';
+
 const ALWAYS = {
+  poll_answered: POLL_ANSWERED,
   nothing_shown: NOTHING_SHOWN,
   required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,

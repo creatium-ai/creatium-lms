@@ -70,6 +70,24 @@ describe('completion by lesson', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('leads from a poll to its results, and from no other lesson anywhere', async () => {
+    vi.mocked(fetchLessonReport).mockResolvedValue({
+      items: [
+        { id: 'a', moduleTitle: null, title: 'Your say', started: 7, finished: 6, poll: true },
+        { id: 'b', moduleTitle: null, title: 'Review', started: 5, finished: 2 },
+      ],
+    });
+    await open(managerOfATeam());
+    await userEvent.click(toggle());
+    const table = await screen.findByRole('table', { name: 'Completion by lesson' });
+    await within(table).findByText('Your say');
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([['Your say', `/admin/analytics/${COURSE_ID}/polls/a`]]);
+  });
+
   it('shows an empty course', async () => {
     await open(personWith('manager'));
     await userEvent.click(toggle());

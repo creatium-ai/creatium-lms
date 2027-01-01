@@ -19,6 +19,8 @@ import {
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
+  pollItem,
+  pollOf,
   seedLessonFile,
   seedModule,
   seedPage,
@@ -367,6 +369,7 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     page: PAGE_ITEM,
     file: FILE_ITEM,
     assignment: ASSIGNMENT_ITEM,
+    poll: pollItem(pollOf()),
   };
 
   /** What a page and a file have in place of an address. */

@@ -24,7 +24,7 @@ function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingIt
   if (!before) {
     return undefined;
   }
-  const { started: _started, ...values } = before;
+  const { started: _started, answered: _answered, ...values } = before;
   return {
     ...values,
     ...item,

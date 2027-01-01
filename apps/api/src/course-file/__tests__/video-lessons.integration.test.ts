@@ -98,7 +98,7 @@ describe('lessons that play uploaded videos', () => {
     }
   });
 
-  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 8 with a day it opens and 9 with an assignment', () => {
+  it('say version 3 beside a package inside a written lesson, which alone says 2, 4 beside a file, 5 with an order, 8 with a day it opens, 9 with an assignment and 10 with a poll', () => {
     const lesson = (content: Json) => ({ title: 'One', description: null, content });
     const wrapped = {
       kind: 'scorm',
@@ -123,6 +123,8 @@ describe('lessons that play uploaded videos', () => {
     const both = (content: Json) =>
       headerOf([{ title: 'All', lessons: [later, lesson(content)] }] as CourseFile['modules']);
     expect([both(film).version, both(task).version]).toEqual([8, 9]);
+    const poll = { kind: 'poll', question: 'Which?', options: [{ text: 'One' }, { text: 'Two' }] };
+    expect(versionWith(poll, task)).toBe(10);
   });
 
   it('are refused where uploaded videos are not set up', async () => {

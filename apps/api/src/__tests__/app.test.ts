@@ -532,6 +532,7 @@ describe('the routes', () => {
       'post /me/courses/:courseId/items/:itemId/launch': 'signed-in',
       'post /me/attempts/:attemptId/progress': 'signed-in',
       'post /me/attempts/:attemptId/complete': 'signed-in',
+      'post /me/attempts/:attemptId/poll': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/attempts/:attemptId/hand-ins': 'signed-in',
       'post /me/attempts/:attemptId/hand-ins': 'signed-in',
@@ -550,6 +551,14 @@ describe('the routes', () => {
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/polls/:itemId': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
+      'get /progress/courses/:courseId/polls/:itemId/export': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
       'get /progress/courses/:courseId/hand-ins': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/hand-ins/:handInId': {
         permission: 'progress.read',

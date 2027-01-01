@@ -96,6 +96,7 @@ describe('the first step', () => {
       ROW.tool + 'Connected service',
       TILE.coach.name + TILE.coach.format,
       TILE.roleplay.name + TILE.roleplay.format,
+      TILE.poll.name + TILE.poll.format,
       ROW.library + 'Use again',
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();

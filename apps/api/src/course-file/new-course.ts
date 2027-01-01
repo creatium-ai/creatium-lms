@@ -14,6 +14,7 @@ import { toFileValues } from '../routes/file-values.js';
 import { sentOpening } from '../routes/lesson-opening.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
+import { toPollValues } from '../routes/poll-values.js';
 
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
@@ -66,6 +67,8 @@ class Lessons {
         return this.videoValues(content);
       case 'file':
         return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
+      case 'poll':
+        return toPollValues(content);
       case 'assignment':
         return toAssignmentValues(content);
       default:

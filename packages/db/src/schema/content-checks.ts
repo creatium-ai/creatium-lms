@@ -36,6 +36,8 @@ type ContentColumns = Record<
   instructions?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
+  /** Only an item of a course has one: what a poll asks. */
+  poll?: AnyPgColumn;
 };
 
 /** A video plays an address or an uploaded file, never both. A removed one may have neither. */
@@ -110,6 +112,14 @@ const pageFitsKind = (table: string, t: ContentColumns) =>
       when 'scorm' then true else ${t.pageId} is null end`,
   );
 
+/** The library has no polls. */
+const orPoll = (t: ContentColumns) =>
+  t.poll
+    ? sql`
+    or (${t.kind} = 'poll' and ${t.completionRule} = 'on_answer'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** Only a course has assignments, and only a trainer completes one. */
 const orAssignment = (t: ContentColumns) =>
   t.instructions
@@ -134,7 +144,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orAssignment(t)}`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orAssignment(t)}${orPoll(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

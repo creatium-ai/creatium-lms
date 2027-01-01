@@ -17,6 +17,8 @@ import {
   hideItem,
   PAGE_ITEM,
   pageDoc,
+  pollItem,
+  pollOf,
   ROLEPLAY_ITEM,
   seedCmi5Package,
   seedCourse,
@@ -94,6 +96,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
+  poll: { answer: 200, item: async () => pollItem(pollOf()) },
   assignment: { answer: 409, item: async () => ASSIGNMENT_ITEM },
 };
 

@@ -1,5 +1,6 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
+import { type PollJson } from '../../schema.js';
 import { type Opening } from '../items/opening.js';
 import { shownIn } from '../items/shown.js';
 import {
@@ -30,6 +31,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     /** Only an assignment has them. The ways are written as `text,link`. */
     instructions?: string | null;
     handInWays?: string | null;
+    /** Only a poll has one. */
+    poll?: PollJson | null;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -48,6 +51,7 @@ export function itemColumns({
   videoId = null,
   instructions = null,
   handInWays = null,
+  poll = null,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -60,12 +64,20 @@ export function itemColumns({
     videoId,
     instructions,
     handInWays,
+    poll,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file', 'assignment'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = [
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'assignment',
+  'poll',
+];
 
 interface Playing {
   kind: CourseKindName;
@@ -97,6 +109,7 @@ export const OPENED_ITEM_KINDS = [
   'file',
   'lti',
   'assignment',
+  'poll',
 ] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
@@ -156,6 +169,8 @@ export interface ItemValues extends Selection, Partial<Opening> {
   /** Only an assignment has them. The ways are written as `text,link`. */
   instructions?: string | null;
   handInWays?: string | null;
+  /** Only a poll has one: what it asks. */
+  poll?: PollJson | null;
 }
 
 export interface StoredItem extends ItemValues {

@@ -27,6 +27,11 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        issued_at withdrawn_at shared`,
     ),
   },
+  // As they are: without names, the new LMS shows no more of them than this one.
+  {
+    table: schema.pollAnswers,
+    moves: columns('attempt_id organisation_id option_ids counted_option_ids'),
+  },
   {
     table: schema.courseRenewals,
     moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),

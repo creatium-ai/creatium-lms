@@ -2,15 +2,26 @@
 
 import type { JSX } from 'react';
 import { AssignmentDialog } from '../_assignment/AssignmentDialog';
+import { itemAt } from './changes';
+import type { Draft } from './draft';
 import { ItemDialog } from './ItemDialog';
 import type { ItemDialogProps } from './LessonDialog';
+import { PollItemDialog } from './PollItemDialog';
 import { ToolItemDialog } from './ToolItemDialog';
 
-/** The dialog that has the fields of this kind of lesson. */
-export function ChangeItem(props: ItemDialogProps): JSX.Element {
-  const { kind } = props.item.content;
-  if (kind === 'assignment') {
-    return <AssignmentDialog {...props} />;
+/** Changes a lesson. Each kind has its own fields. `stored`: the modules as they are stored. */
+export function ChangeItem({
+  stored = [],
+  ...props
+}: ItemDialogProps & { stored?: Draft }): JSX.Element {
+  switch (props.item.content.kind) {
+    case 'assignment':
+      return <AssignmentDialog {...props} />;
+    case 'lti':
+      return <ToolItemDialog {...props} />;
+    case 'poll':
+      return <PollItemDialog {...props} stored={itemAt(stored, props.item.key)} />;
+    default:
+      return <ItemDialog {...props} />;
   }
-  return kind === 'lti' ? <ToolItemDialog {...props} /> : <ItemDialog {...props} />;
 }

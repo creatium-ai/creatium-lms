@@ -41,6 +41,7 @@ const OPTIONS: readonly Option[] = [
   { choice: 'tool', name: ROW.tool, format: 'Connected service', icon: <KindIcon kind="lti" /> },
   lesson('coach'),
   lesson('roleplay'),
+  lesson('poll'),
   { choice: 'library', name: ROW.library, format: 'Use again', icon: <AddIcon name="library" /> },
 ];
 

@@ -32,6 +32,7 @@ const CONTENT = [
   courseItems.videoId,
   courseItems.instructions,
   courseItems.handInWays,
+  courseItems.poll,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -63,7 +64,7 @@ export async function divide(
   if (!held) {
     return;
   }
-  const { started: _started, ...item } = held;
+  const { started: _started, answered: _answered, ...item } = held;
   const place = { ...ownedBy(course), position: 0 };
   await tx.insert(courseModules).values({ ...place, id, title });
   await tx.insert(courseItems).values({ ...place, ...item, moduleId: id });
@@ -141,6 +142,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         fileId: sent(courseItems.fileId),
         videoId: sent(courseItems.videoId),
         ...SENT_TASK,
+        poll: sent(courseItems.poll),
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },

@@ -38,7 +38,7 @@ title heading. Use an LMS version that supports books to open or import one. A b
 
 ## What is not
 
-- Learners, their progress and scores, who the course is assigned to, and due dates.
+- Learners, their progress and scores, what they answered in polls, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
@@ -111,7 +111,7 @@ an update. Version 2 has a SCORM package inside a written lesson. Version 3 has 
 lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Version 5 has a SCORM
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
 hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 9 has an
-assignment. Other courses still use version 1. All nine can be imported.
+assignment. Version 10 has a poll. Other courses still use version 1. All ten can be imported.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

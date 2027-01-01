@@ -238,6 +238,14 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  'poll-learner': {
+    id: 'be73fd89-27df-43bd-8ef0-f8b3a536092c',
+    organisationId: ORGANISATION,
+    email: 'poll.reader@example.org',
+    displayName: 'Poll Reader',
+    roles: [],
+    permissions: [],
+  },
   // In a course with work to hand in.
   'assignment-learner': {
     id: 'b1a4c8d2-7e35-4f60-9a1b-2c3d4e5f6071',

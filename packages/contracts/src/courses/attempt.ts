@@ -10,6 +10,7 @@ import { EnrolmentRemovalReview } from './enrolment.js';
 import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
+import { MyPoll } from './poll.js';
 import { ScormLaunch } from './scorm.js';
 import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
@@ -69,11 +70,17 @@ export const LaunchResponse = z.object({
   cmi5: Cmi5Launch.nullable(),
   /** What is written in a page. Left out for any other kind. */
   page: PageDoc.optional(),
+  /** What the learner answered in a poll before. Left out for any other kind. */
+  poll: MyPoll.optional(),
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
 
 // Well over what a player keeps: a report is joined, never refused, for a few too many.
 const MAX_SENT_STRETCHES = 1000;
+
+/** The attempt a poll's answer finished, with what the learner sees after it. */
+export const AnswerPollResponse = z.object({ attempt: AttemptProgress, poll: MyPoll });
+export type AnswerPollResponse = z.infer<typeof AnswerPollResponse>;
 
 /** `watchedSeconds` is the player's running total, counted on from the launch's `timeSpentSeconds`. */
 export const ProgressReportBody = z.strictObject({
@@ -99,7 +106,9 @@ export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
 /** How a course is completed, in a form a page can explain to the learner. */
 export const LearnerCompletion = z.discriminatedUnion('rule', [
-  z.object({ rule: z.enum(['on_open', 'on_confirm', 'on_result', 'content_reports']) }),
+  z.object({
+    rule: z.enum(['on_open', 'on_confirm', 'on_result', 'content_reports', 'on_answer']),
+  }),
   z.object({ rule: z.literal('watched_share'), percent: z.int().min(1).max(100) }),
   z.object({ rule: z.literal('tool_reports') }),
 ]);

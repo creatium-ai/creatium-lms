@@ -1,9 +1,9 @@
 import type { ItemContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 
-type Whole = Extract<ShownContent, { kind: 'link' | 'page' | 'assignment' }>;
+type Whole = Extract<ShownContent, { kind: 'link' | 'page' | 'assignment' | 'poll' }>;
 const isSentWhole = (content: ShownContent): content is Whole =>
-  content.kind === 'link' || content.kind === 'page' || content.kind === 'assignment';
+  ['link', 'page', 'assignment', 'poll'].includes(content.kind);
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 export function sentContent(content: ShownContent): ItemContentInput | undefined {

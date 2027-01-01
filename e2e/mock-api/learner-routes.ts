@@ -31,6 +31,7 @@ import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { itemsOf, withItems, type MockEnrolment } from './courses.ts';
+import { answerPoll } from './polls.ts';
 import { contentToRead, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
@@ -236,6 +237,12 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
     name: 'handIns',
     run: withId((c) => answerMyHandIns(c.session, c.id, { body: c.body })),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/poll$`),
+    name: 'poll',
+    run: withId((c) => answerPoll(c.session, c.id, c.body)),
   },
   {
     method: 'POST',

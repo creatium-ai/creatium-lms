@@ -41,6 +41,7 @@ import { registerLibraryPackages } from './library-packages.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
+import { registerPollReport } from './poll-report.js';
 import { registerProgressReportRoutes } from './progress-report.js';
 import { type LessonFileOptions } from './lesson-files.js';
 import { lessonFileMaxBytes } from '../lesson-files/settings.js';
@@ -137,6 +138,7 @@ export function registerContentRoutes(
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
   registerLessonReport(api, db);
+  registerPollReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);

@@ -20,6 +20,7 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
+import { PollInFile } from './poll-in-file.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -39,8 +40,9 @@ const HIDDEN_VERSION = 7;
 /** Knows when lessons open. */
 const OPENING_VERSION = 8;
 const ASSIGNMENT_VERSION = 9;
+const POLL_VERSION = 10;
 /** The newest that is read here. */
-export const NEWEST_VERSION = ASSIGNMENT_VERSION;
+export const NEWEST_VERSION = POLL_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -114,7 +116,18 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, AssignmentInput],
+  [
+    ItemLink,
+    Video,
+    UploadedVideo,
+    UploadedFile,
+    ItemScorm,
+    Cmi5,
+    Page,
+    Tool,
+    AssignmentInput,
+    PollInFile,
+  ],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -182,21 +195,20 @@ export const HEADER = { format: FORMAT, version: 1 } as const;
 const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
   content?.kind === 'scorm' && content.prerequisites === true;
 
+const KIND_VERSION: Partial<Record<ItemContentInFile['kind'], number>> = {
+  'video-file': VIDEO_LESSON_VERSION,
+  file: FILE_LESSON_VERSION,
+  assignment: ASSIGNMENT_VERSION,
+  poll: POLL_VERSION,
+};
+
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
-  if (content.kind === 'assignment') {
-    return ASSIGNMENT_VERSION;
-  }
-  if (content.kind === 'file') {
-    return FILE_LESSON_VERSION;
-  }
-  if (content.kind === 'video-file') {
-    return VIDEO_LESSON_VERSION;
-  }
-  return content.kind === 'scorm' && content.page ? WRAPPED_SCORM_VERSION : HEADER.version;
+  const isWrapped = content.kind === 'scorm' && content.page !== undefined;
+  return isWrapped ? WRAPPED_SCORM_VERSION : (KIND_VERSION[content.kind] ?? HEADER.version);
 }
 
 type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens'>>;

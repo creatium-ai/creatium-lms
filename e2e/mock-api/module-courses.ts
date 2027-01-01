@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
+import { helpPoll } from './poll-content.ts';
 import { MOCK_API_PORT } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -39,6 +40,8 @@ export const MODULE_COURSES = {
   book: course('11'),
   /** Work to hand in, then a page. */
   assignment: course('13'),
+  /** A poll, then a page elsewhere. */
+  poll: course('14'),
 } as const;
 
 const NUMBER = {
@@ -54,6 +57,7 @@ const NUMBER = {
   files: 10,
   book: 11,
   assignment: 13,
+  poll: 14,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -309,6 +313,18 @@ export const bookCourses = (): MockEnrolment[] => [
     {
       title: 'Reading',
       items: [{ title: 'Trees', content: { kind: 'page', pageId: course('12') } }],
+    },
+  ]),
+];
+
+export const pollCourses = (): MockEnrolment[] => [
+  made('poll', { title: 'Better sales calls' }, [
+    {
+      title: 'Before you start',
+      items: [
+        { title: 'What helps you', content: helpPoll() },
+        { title: 'How a call goes', content: page('a-call') },
+      ],
     },
   ]),
 ];

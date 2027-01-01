@@ -20,6 +20,7 @@ import {
 } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
+import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -255,6 +256,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .returning();
   await seedHandIn(db, { organisationId: org, enrolmentId: dividedFor.id, itemId });
   await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
+  await seedAnsweredPoll(db, enrolment, pollOf({ withNames: true }));
   await db
     .insert(schema.activeCourses)
     .values({ organisationId: org, userId: lead, courseId: course.id });

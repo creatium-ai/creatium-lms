@@ -1,9 +1,16 @@
 import { type CourseContent } from '@open-lms/contracts';
-import { type CourseRow, type LessonFileRow, type LinkShown, type VideoRow } from '@open-lms/db';
+import {
+  type CourseRow,
+  type LessonFileRow,
+  type LinkShown,
+  type PollJson,
+  type VideoRow,
+} from '@open-lms/db';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
 import { toAssignment } from './assignment-values.js';
 import { toLinkShown, toolContent } from './link-shown.js';
+import { toPollContent } from './poll-values.js';
 
 type ContentColumns = Pick<
   CourseRow,
@@ -23,6 +30,7 @@ type ContentColumns = Pick<
     skillIds?: string[];
     instructions?: string | null;
     handInWays?: string | null;
+    poll?: PollJson | null;
   };
 
 const launchedContent = (
@@ -51,13 +59,16 @@ function contentAt(
   };
 }
 
-const NO_ADDRESS = ['page', 'file', 'assignment'] as const;
+const NO_ADDRESS = ['page', 'file', 'assignment', 'poll'] as const;
 const hasNoAddress = (kind: CourseRow['kind']): kind is (typeof NO_ADDRESS)[number] =>
   NO_ADDRESS.some((one) => one === kind);
 
-/** What has no address: a page or an assignment written here, or an uploaded file. */
+/** What has no address: a page, an assignment or a poll written here, or an uploaded file. */
 function ownContent(course: ContentColumns, file?: LessonFileRow): CourseContent | null {
-  const { kind, pageId } = course;
+  const { kind, pageId, poll } = course;
+  if (kind === 'poll') {
+    return poll ? toPollContent(poll) : null;
+  }
   if (kind === 'assignment') {
     return toAssignment(course);
   }
