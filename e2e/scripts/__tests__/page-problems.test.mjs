@@ -147,6 +147,17 @@ test('leaving a page may drop the count of the bell, but nothing else of it', ()
   assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
 });
 
+test('leaving a finished course may drop what it earned, but not a refusal', () => {
+  const get = (address, options) => request(address, { method: 'GET', ...options });
+  for (const what of ['certificate', 'badges?lms=north']) {
+    const path = `/learner-api/me/courses/north-1/${what}`;
+    assert.deepEqual(problemsAfter(['requestfailed', get(path)]), []);
+    assert.equal(problemsAfter(['response', get(path), 500]).length, 1);
+  }
+  const other = '/learner-api/me/courses/north-1/badges/more';
+  assert.deepEqual(problemsAfter(['requestfailed', get(other)]), left(other));
+});
+
 test("leaving a company's sign-in page may drop its look, but not a picture or a refusal", () => {
   const path = '/learner-api/companies/north-1/look';
   const get = (address, options) => request(address, { method: 'GET', ...options });
