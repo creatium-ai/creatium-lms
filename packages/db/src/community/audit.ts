@@ -8,6 +8,9 @@ export interface CommunityAudit {
   'community.post_pinned': Record<string, never>;
   'community.post_unpinned': Record<string, never>;
   'community.reports_closed': Record<string, never>;
+  /** The space of one course. */
+  'community.course_turned_on': Record<string, never>;
+  'community.course_turned_off': Record<string, never>;
 }
 
 const none = (): Record<string, never> => ({});
@@ -21,6 +24,8 @@ export const COMMUNITY_DETAILS = {
   'community.post_pinned': none,
   'community.post_unpinned': none,
   'community.reports_closed': none,
+  'community.course_turned_on': none,
+  'community.course_turned_off': none,
 };
 
 const COMPANY = 'organisation';
@@ -33,4 +38,6 @@ export const COMMUNITY_TARGETS = {
   'community.post_pinned': COMPANY,
   'community.post_unpinned': COMPANY,
   'community.reports_closed': COMPANY,
+  'community.course_turned_on': 'course',
+  'community.course_turned_off': 'course',
 } as const;

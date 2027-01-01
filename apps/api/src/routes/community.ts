@@ -26,7 +26,9 @@ import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import { type Api } from '../http/route.js';
 import {
-  moderatesCompany,
+  communityMe,
+  courseOf,
+  moderates,
   noSuchPost,
   requireCommunity,
   tooManyPosts,
@@ -55,7 +57,10 @@ function pageOf<T extends { id: string }>(rows: T[], limit: number, at: (row: T)
 }
 
 function registerList(api: Api, db: UseDb): void {
-  /** The space of the whole company. The pinned posts come with the first page alone. */
+  /**
+   * One space: of the whole company, or of the course that is asked for. The pinned posts come with
+   * the first page alone.
+   */
   api.route({
     method: 'get',
     path: MINE,
@@ -65,15 +70,17 @@ function registerList(api: Api, db: UseDb): void {
     errors: [NOT_FOUND],
     handler: async ({ principal, query }) => {
       await requireCommunity(db(), principal);
-      const { limit, cursor, search } = query;
-      const asked = { limit: limit + 1, after: after(cursor), search };
+      const me = communityMe(principal);
+      const { limit, cursor, search, courseId } = query;
+      const course = courseId === undefined ? undefined : await courseOf(db(), me, courseId);
+      const asked = { limit: limit + 1, after: after(cursor), search, courseId };
       const isFirst = cursor === undefined && search === undefined;
       const [rows, pinned] = await Promise.all([
-        listCommunityPosts(db(), principal, asked),
-        isFirst ? pinnedCommunityPosts(db(), principal) : [],
+        listCommunityPosts(db(), me, asked),
+        isFirst ? pinnedCommunityPosts(db(), me, courseId) : [],
       ]);
       const page = pageOf(rows, limit, ({ activeAt }) => activeAt);
-      return { moderates: moderatesCompany(principal), pinned, ...page };
+      return { course, moderates: moderates(principal, course), pinned, ...page };
     },
   });
 }
@@ -90,12 +97,13 @@ function registerPost(api: Api, db: UseDb): void {
     handler: async ({ principal, params, query }) => {
       await requireCommunity(db(), principal);
       const asked = { id: params.id, limit: query.limit + 1, after: after(query.cursor) };
-      const post = await readCommunityPost(db(), principal, asked);
+      const post = await readCommunityPost(db(), communityMe(principal), asked);
       if (!post) {
         throw noSuchPost();
       }
       const page = pageOf(post.items, query.limit, ({ at }) => at);
-      return { ...post, moderates: moderatesCompany(principal), ...page };
+      const course = post.course ?? undefined;
+      return { ...post, course, moderates: moderates(principal, course), ...page };
     },
   });
 }
@@ -111,7 +119,7 @@ function registerWriting(api: Api, db: UseDb): void {
     status: 201,
     errors: [NOT_FOUND, 'conflict', TOO_MANY],
     handler: async ({ principal, body }) =>
-      writtenOr(await createCommunityPost(db(), principal, body), body.id),
+      writtenOr(await createCommunityPost(db(), communityMe(principal), body), body.id),
   });
 
   api.route({
@@ -125,7 +133,7 @@ function registerWriting(api: Api, db: UseDb): void {
     errors: [NOT_FOUND, 'conflict', TOO_MANY],
     handler: async ({ principal, params, body }) =>
       writtenOr(
-        await createCommunityReply(db(), principal, { ...body, postId: params.id }),
+        await createCommunityReply(db(), communityMe(principal), { ...body, postId: params.id }),
         body.id,
       ),
   });
@@ -142,7 +150,10 @@ function registerOwn(api: Api, db: UseDb): void {
     ...none,
     errors: [NOT_FOUND, 'conflict'],
     handler: async ({ principal, params, body }) => {
-      const outcome = await editCommunityPost(db(), principal, { ...body, id: params.id });
+      const outcome = await editCommunityPost(db(), communityMe(principal), {
+        ...body,
+        id: params.id,
+      });
       if (outcome !== 'saved') {
         throw outcome === 'changed' ? changedMeanwhile('this post', ['text']) : noSuchPost();
       }
@@ -158,7 +169,7 @@ function registerOwn(api: Api, db: UseDb): void {
     ...none,
     errors: [NOT_FOUND],
     handler: async ({ principal, params }) => {
-      if (!(await deleteCommunityPost(db(), principal, params.id))) {
+      if (!(await deleteCommunityPost(db(), communityMe(principal), params.id))) {
         throw noSuchPost();
       }
       return undefined;
@@ -176,7 +187,7 @@ function registerReport(api: Api, db: UseDb): void {
     ...none,
     errors: [NOT_FOUND, TOO_MANY],
     handler: async ({ principal, params }) => {
-      const outcome = await reportCommunityPost(db(), principal, params.id);
+      const outcome = await reportCommunityPost(db(), communityMe(principal), params.id);
       if (outcome !== 'reported') {
         throw outcome === 'limit' ? tooManyPosts() : noSuchPost();
       }

@@ -1,3 +1,9 @@
+export {
+  type DiscussionChange,
+  getCourseDiscussion,
+  updateCourseDiscussion,
+} from './course-switch.js';
+export { communityCourse, type CommunityCourse } from './courses.js';
 export * from './moderate.js';
 export { type CommunityAuthor, type CommunityMe } from './names.js';
 export { type CommunityEdit, deleteCommunityPost, editCommunityPost } from './own.js';

@@ -1098,7 +1098,15 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/community',
     () => ({ enabled: false, version: 1 }),
   ),
-  'GET /community/reports': at(() => '/community/reports'),
+  'GET /courses/:courseId/discussion': at((a) => `/courses/${a.course}/discussion`),
+  'PUT /courses/:courseId/discussion': at(
+    (a) => `/courses/${a.course}/discussion`,
+    () => ({ enabled: false, version: 0 }),
+  ),
+  'GET /community/reports': [
+    at(() => '/community/reports'),
+    at((a) => `/community/reports?courseId=${a.course}`),
+  ],
   'DELETE /community/reports/:id': at((a) => `/community/reports/${a.communityPost}`),
   'DELETE /community/posts/:id': at(runPost),
   'PUT /community/posts/:id/closed': at(
@@ -1109,7 +1117,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `${runPost(a)}/pinned`,
     () => ({ pinned: true }),
   ),
-  'GET /me/community': [at(() => COMMUNITY), at(() => `${COMMUNITY}?search=flour`)],
+  'GET /me/community': [
+    at(() => COMMUNITY),
+    at(() => `${COMMUNITY}?search=flour`),
+    at((a) => `${COMMUNITY}?courseId=${a.course}`),
+  ],
   'POST /me/community': at(
     () => COMMUNITY,
     () => ({ id: NEW_POST, title: 'Hello', text: 'Hello' }),

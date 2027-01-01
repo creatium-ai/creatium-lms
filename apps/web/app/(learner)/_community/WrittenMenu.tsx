@@ -2,7 +2,6 @@
 
 import { ConfirmDialog, Menu, type MenuItemEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { COMMUNITY_PATH } from '../_ui/routes';
 import { type Change, change } from './actions';
 import styles from './community.module.css';
 import { RemoveDialog, useAsking } from './RemoveDialog';
@@ -48,13 +47,13 @@ function itemsOf(choices: Choices): MenuItemEntry[] {
 }
 
 function useChoices(props: MenuProps) {
-  const { item } = props;
+  const { item, space } = props;
   const { busy, error, said, run } = useChange();
   const [remove, report] = [useAsking(), useAsking()];
   const isReply = item.post === undefined;
   const press = (name: Change, done: string) => void run(() => change(name, item.id), { done });
   const takeAway = async () => {
-    const to = isReply ? undefined : COMMUNITY_PATH;
+    const to = isReply ? undefined : space;
     await run(() => change(item.mine ? 'delete' : 'remove', item.id), { to });
     remove.close();
   };

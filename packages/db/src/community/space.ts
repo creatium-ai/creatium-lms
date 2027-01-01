@@ -3,6 +3,8 @@ import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { users } from '../schema.js';
+import { rolesOf } from '../people/read.js';
+import { inOpenCourse } from './courses.js';
 import { type CommunityMe } from './names.js';
 import { getCommunitySettings } from './settings.js';
 
@@ -10,22 +12,30 @@ import { getCommunitySettings } from './settings.js';
 export const COMMUNITY_LIMITS = { inMinute: 5, inDay: 100, postsInDay: 20, reportsInDay: 20 };
 
 /**
- * The one rule for who reads and writes `p`, a post or a reply: everybody of the company, while
- * the company has Community. Every read and every change asks it.
+ * The one rule for who reads and writes `p`, a post or a reply, while the company has Community:
+ * everybody in the space of the company, and in the space of a course its people and those who run
+ * courses. Every read and every change asks it.
  */
-export const mayRead = ({ organisationId }: CommunityMe): SQL =>
-  sql`p.organisation_id = ${organisationId} and p.deleted_at is null and p.course_id is null
+export const mayRead = (me: CommunityMe): SQL =>
+  sql`p.organisation_id = ${me.organisationId} and p.deleted_at is null
+    and (p.course_id is null or ${inOpenCourse(me)})
     and exists (select 1 from community_settings s
       where s.organisation_id = p.organisation_id and s.enabled)`;
 
+/** The posts `p` of one space: of a course, or of the whole company. */
+export const inSpace = (courseId: string | null): SQL =>
+  sql`p.course_id is not distinct from ${courseId}::uuid`;
+
 /**
  * Puts what one person writes in a row, so two at once can't both pass a limit, and waits for
- * whoever turns Community off. False for somebody who may not write anything here any more.
+ * whoever turns Community off. Answers the writer as they are now, with the roles they still have.
+ * Undefined for somebody who may not write anything here any more.
  */
 export async function holdWriter(
   tx: Transaction,
-  { organisationId, id }: CommunityMe,
-): Promise<boolean> {
+  writer: CommunityMe,
+): Promise<CommunityMe | undefined> {
+  const { organisationId, id } = writer;
   const [me] = await tx
     .select({ status: users.status })
     .from(users)
@@ -33,7 +43,22 @@ export async function holdWriter(
     .for('no key update');
   await holdOpenCompany(tx, organisationId, 'share');
   const { enabled } = await getCommunitySettings(tx, organisationId, 'share');
-  return enabled && (me as typeof me | undefined)?.status === 'active';
+  if (!enabled || (me as typeof me | undefined)?.status !== 'active') {
+    return undefined;
+  }
+  const runsCourses =
+    writer.runsCourses === true && (await courseRunners(tx, writer, [id])).length > 0;
+  return { ...writer, runsCourses };
+}
+
+/** Which of these people may manage courses now. */
+export async function courseRunners(
+  tx: Transaction,
+  { organisationId, courseRule }: CommunityMe,
+  ids: string[],
+): Promise<string[]> {
+  const held = await rolesOf(tx, organisationId, ids);
+  return ids.filter((id) => courseRule?.mayAct((held.get(id) ?? []).map(({ role }) => role)));
 }
 
 /** Something somebody wrote, held until the end of the change. */
@@ -41,6 +66,8 @@ export interface HeldPost {
   id: string;
   /** The post itself, or the one it is a reply to. */
   postId: string;
+  /** The course whose space it is in. Null: the space of the company. */
+  courseId: string | null;
   authorId: string | null;
   title: string | null;
   text: string;
@@ -65,7 +92,7 @@ export async function holdPost(
   const [held] = await rowsOf<HeldPost>(
     tx,
     sql`select p.id::text as id, coalesce(p.parent_id, p.id)::text as "postId",
-        p.author_id::text as "authorId", p.title, p.body as text, p.version,
+        p.course_id::text as "courseId", p.author_id::text as "authorId", p.title, p.body as text, p.version,
         p.closed_at is not null as closed, p.pinned_at is not null as pinned
       from community_posts p where p.id = ${id} and ${mayRead(me)}`,
   );

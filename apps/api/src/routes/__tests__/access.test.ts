@@ -165,6 +165,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/admin/mail/test', 'platform.manage'],
   ['get', '/admin/jobs', 'platform.manage'],
   ['post', '/admin/jobs/:job/retry', 'platform.manage'],
+  ['get', '/courses/:courseId/discussion', 'courses.manage'],
+  ['put', '/courses/:courseId/discussion', 'courses.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/video-uploads', 'courses.manage'],

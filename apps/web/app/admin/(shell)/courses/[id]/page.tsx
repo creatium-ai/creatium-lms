@@ -11,6 +11,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadDiscussionCard } from '../_discussion/load';
 import { loadFeedback } from '../_feedback/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
@@ -85,6 +86,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
     certificates,
     grades,
     announcements,
+    discussion,
     skills,
   ] = await Promise.all([
     loadPeople(course, abilities, query),
@@ -95,6 +97,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
     abilities.manageCourses ? loadCertificateCard(course, lms) : null,
     abilities.manageCourses ? loadGradesCard(course.id) : null,
     abilities.manageCourses ? loadAnnouncementsCard(course, abilities.sendAnnouncements) : null,
+    abilities.manageCourses ? loadDiscussionCard(course.id) : null,
     abilities.manageCourses ? loadSkillsCard(course.id) : null,
   ]);
   const [assigned, catalog, joining, learners] = people;
@@ -104,7 +107,7 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
       {joining?.card}
     </>
   );
-  const about = { certificates, grades, announcements, skills };
+  const about = { certificates, grades, announcements, discussion, skills };
   const own = { assigned, catalog: cards, joining, learners, ...about };
   return { ...own, address, tools, assistants, feedback };
 }

@@ -16,6 +16,9 @@ export const MAIN_ID = 'learner-main';
 
 export const coursePath = (courseId: string): string => `${MY_COURSES_PATH}/${courseId}`;
 
+/** The posts of one course. */
+export const discussionPath = (courseId: string): string => `${coursePath(courseId)}/discussion`;
+
 export const postPath = (postId: string, cursor?: string): string =>
   `${COMMUNITY_PATH}/${postId}${cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`}`;
 

@@ -13,7 +13,7 @@ import {
   PINNED,
   pinCommunityPost,
 } from '../index.js';
-import { company, posted, RULES } from './seeds.js';
+import { company, posted, RUNS } from './seeds.js';
 
 // The in-process database has one connection. This needs TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -60,7 +60,7 @@ describe.skipIf(!url)('two at once in Community', { timeout: 60_000 }, () => {
     const ids = await Promise.all(
       Array.from({ length: PINNED + 2 }, () => seedCommunityPost(db, organisationId)),
     );
-    const pins = ids.map((id) => pinCommunityPost(db, admin, RULES, { id, pinned: true }));
+    const pins = ids.map((id) => pinCommunityPost(db, admin, RUNS, { id, pinned: true }));
     const replies = [ana, ben].map((me) => createCommunityReply(db, me, reply(ids[0])));
     expect((await Promise.all(pins)).filter((one) => one === 'done')).toHaveLength(PINNED);
     expect(await Promise.all(replies)).toEqual(['written', 'written']);

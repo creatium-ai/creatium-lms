@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import { copyCourseDiscussion } from '../../community/course-switch.js';
 import { holdCompanyStorage } from '../../company-storage.js';
 import { courseCertificateSettings, coursePictures, courses, courseSurveys } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -76,6 +77,7 @@ async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Pr
   await copyCertificateSettings(tx, from, to);
   await copyCourseSkills(tx, from.id, to.id);
   await copyGroups(tx, from, to);
+  await copyCourseDiscussion(tx, from.id, to);
 }
 
 export interface CopyAsked {

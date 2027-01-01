@@ -7,6 +7,7 @@ import {
   MeResponse,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
+import { seedCourse } from '@open-lms/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openWorld, type SignedInActor, type World } from '../../__tests__/world.js';
 
@@ -129,7 +130,7 @@ describe('Community', () => {
 });
 
 describe('who runs Community', () => {
-  it('is an admin, and nobody who only may change courses', async () => {
+  it('is an admin in the company space, and nobody who only may change courses', async () => {
     await turnOn();
     const id = await posted();
     const author = await w.actor(['author']);
@@ -185,5 +186,77 @@ describe('who runs Community', () => {
     });
     expect(late.status).toBe(409);
     expect(late.body.error.details).toMatchObject([{ path: 'closed' }]);
+  });
+});
+
+describe('the space of a course', () => {
+  let courseId: string;
+  let author: SignedInActor;
+  let space: string;
+  beforeEach(async () => {
+    await w.db.delete(schema.communityCourses);
+    await turnOn();
+    author = await w.actor(['author']);
+    courseId = await seedCourse(w.db, w.org, { title: 'Baking' });
+    await w.db
+      .insert(schema.enrolments)
+      .values({ organisationId: w.org, courseId, userId: ana.id });
+    space = `${MINE}?courseId=${courseId}`;
+  });
+  const course = () => ({ id: courseId, title: 'Baking' });
+
+  it('is for its people and its authors, and no part of the company space', async () => {
+    const id = await posted(ana, { courseId });
+    await replied(id, author);
+    for (const [who, moderates] of [
+      [ana, false],
+      [author, true],
+    ] as const) {
+      const list = CommunityPosts.parse((await who.call('get', space)).body);
+      expect(list).toMatchObject({ course: course(), moderates, items: [{ id, replies: 1 }] });
+      expect(await open(id, who)).toMatchObject({ course: course(), moderates });
+    }
+    expect((await ana.call('get', MINE)).body).toMatchObject({ items: [] });
+    expect((await ana.call('get', MINE)).body).not.toHaveProperty('course');
+  });
+
+  it('is not there for somebody without the course', async () => {
+    const id = await posted(ana, { courseId });
+    expect((await ben.call('get', space)).status).toBe(404);
+    expect((await ben.call('get', `${MINE}/${id}`)).status).toBe(404);
+    expect((await ben.call('post', MINE, body({ courseId }))).status).toBe(404);
+    const reply = { id: crypto.randomUUID(), text: 'Hello' };
+    expect((await ben.call('post', `${MINE}/${id}/replies`, reply)).status).toBe(404);
+  });
+
+  it('is run by an author, who runs nothing in the company space', async () => {
+    const [mine, everybody] = [await posted(ana, { courseId }), await posted(ben)];
+    expect((await ana.call('post', `${MINE}/${everybody}/report`)).status).toBe(204);
+    expect((await author.call('post', `${MINE}/${mine}/report`)).status).toBe(204);
+    const inCourse = await author.call('get', `${REPORTS}?courseId=${courseId}`);
+    expect(CommunityReports.parse(inCourse.body).items).toMatchObject([{ id: mine }]);
+    expect((await ana.call('get', `${REPORTS}?courseId=${courseId}`)).status).toBe(403);
+    const pin = { pinned: true };
+    expect((await author.call('put', `${POSTS}/${everybody}/pinned`, pin)).status).toBe(403);
+    expect((await author.call('put', `${POSTS}/${mine}/pinned`, pin)).status).toBe(204);
+    expect((await author.call('delete', `${POSTS}/${mine}`)).status).toBe(204);
+  });
+
+  it('is turned off on the course, and back on with its posts', async () => {
+    const id = await posted(ana, { courseId });
+    const path = `/courses/${courseId}/discussion`;
+    expect((await author.call('get', path)).body).toEqual({ enabled: true, version: 0 });
+    expect((await ana.call('put', path, { enabled: false, version: 0 })).status).toBe(403);
+    const off = await author.call('put', path, { enabled: false, version: 0 });
+    expect(off.body).toEqual({ enabled: false, version: 1 });
+    expect((await author.call('put', path, { enabled: true, version: 0 })).status).toBe(409);
+    for (const who of [ana, author]) {
+      expect((await who.call('get', space)).status).toBe(404);
+      expect((await who.call('get', `${MINE}/${id}`)).status).toBe(404);
+    }
+    expect((await author.call('put', path, { enabled: true, version: 1 })).status).toBe(200);
+    expect((await open(id)).text).toBe('Where is it?');
+    await w.db.delete(schema.communitySettings);
+    expect((await author.call('get', path)).status).toBe(404);
   });
 });

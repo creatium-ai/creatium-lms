@@ -21,6 +21,8 @@ export interface WrittenProps {
   item: WrittenItem;
   /** The reader runs the space. */
   moderates: boolean;
+  /** The list it is in, to go to once the post is gone. */
+  space: string;
 }
 
 function Edit({ item, onClose }: { item: WrittenItem; onClose: () => void }): JSX.Element {
@@ -48,7 +50,7 @@ function Edit({ item, onClose }: { item: WrittenItem; onClose: () => void }): JS
 }
 
 /** What one person wrote, with who and when, and what the reader can do with it. */
-export function Written({ item, moderates }: WrittenProps): JSX.Element {
+export function Written({ item, ...rest }: WrittenProps): JSX.Element {
   const [edits, setEdits] = useState(false);
   const { author, at, edited, text } = item;
   return (
@@ -59,7 +61,7 @@ export function Written({ item, moderates }: WrittenProps): JSX.Element {
           <LocalDate iso={at} short />
           {edited ? <span>Edited</span> : null}
         </p>
-        <WrittenMenu item={item} moderates={moderates} onEdit={() => setEdits(true)} />
+        <WrittenMenu item={item} {...rest} onEdit={() => setEdits(true)} />
       </header>
       {edits ? (
         <Edit item={item} onClose={() => setEdits(false)} />

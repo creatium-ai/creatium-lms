@@ -9,13 +9,18 @@ import {
   EditCommunityBody,
   MAX_PINNED_POSTS,
 } from '@open-lms/contracts';
+import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
+import { withItems } from './courses.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { PEOPLE } from './personas.ts';
+import { sessionFor } from './sessions.ts';
 
 interface Written {
   id: string;
+  /** The course whose space it is in. Null: the one of the whole company. */
+  courseId: string | null;
   /** Null for a post. */
   postId: string | null;
   title: string;
@@ -30,12 +35,16 @@ interface Written {
 interface State {
   enabled: boolean;
   version: number;
+  /** The switch of each course where somebody used it. */
+  courses: Map<string, CommunitySettings>;
   /** The oldest first. */
   written: Written[];
 }
 interface Call {
   state: State;
   me: string;
+  courseId: string | null;
+  titleOf: (courseId: string) => string;
   moderates: boolean;
   method: string | undefined;
   rest: string[];
@@ -46,6 +55,7 @@ interface Call {
 const ADMIN = '/admin/community';
 const MINE = '/me/community';
 const RUN = '/community';
+const SWITCH = /^\/courses\/([^/]+)\/discussion$/;
 const NOTHING: Answer = { status: 204, body: null };
 const states = new Map<string, State>();
 const ok = (body: unknown, status = 200): Answer => ({ status, body });
@@ -53,9 +63,26 @@ const missing = (): Answer => failure('not_found');
 
 function stateOf(token: string): State {
   const key = keyOf(token);
-  const state = states.get(key) ?? { enabled: false, version: 0, written: [] };
+  const state = states.get(key) ?? { enabled: false, version: 0, courses: new Map(), written: [] };
   states.set(key, state);
   return state;
+}
+
+/** Who runs the space that is asked for. A post is in the one that it was written in. */
+function runsSpace(
+  state: State,
+  token: string,
+  { courseId, postId }: Record<string, string | null>,
+) {
+  const course = find(state, postId ?? undefined)?.courseId ?? courseId;
+  const needed = course === null ? 'platform.manage' : 'courses.manage';
+  return permissionsNow(token).includes(needed);
+}
+
+function titleFor(token: string, courseId: string): string {
+  const mine = withItems(sessionFor(token)?.enrolments ?? []);
+  const found = mine.find(({ course }) => course.id === courseId)?.course;
+  return found?.title ?? courseNow(token, courseId)?.title ?? 'A course';
 }
 
 /** What `/me` says while it is on, which the menu reads. */
@@ -82,29 +109,41 @@ function rowOf({ state, me }: Call, one: Written) {
   };
 }
 
+const switchOf = ({ courses }: State, courseId: string): CommunitySettings =>
+  courses.get(courseId) ?? { enabled: true, version: 0 };
+const isClosed = (state: State, courseId: string | null): boolean =>
+  courseId !== null && !switchOf(state, courseId).enabled;
+const courseOf = ({ titleOf }: Call, id: string | null) =>
+  id === null ? {} : { course: { id, title: titleOf(id) } };
+
 function list(call: Call): Answer {
-  const { state, moderates, search } = call;
+  const { state, moderates, search, courseId } = call;
+  if (isClosed(state, courseId)) {
+    return missing();
+  }
   const has = ({ id, title, text }: Written): boolean =>
     [title, text, ...repliesTo(state, id).map((reply) => reply.text)].some((words) =>
       words.toLowerCase().includes(search),
     );
   const rows = state.written
-    .filter((one) => one.postId === null && has(one))
+    .filter((one) => one.postId === null && one.courseId === courseId && has(one))
     .map((one) => rowOf(call, one))
     .sort((a, b) => b.activeAt.localeCompare(a.activeAt));
   const isTop = ({ pinned }: { pinned: boolean }): boolean => pinned && search === '';
   const items = rows.filter((row) => !isTop(row));
-  return ok({ moderates, pinned: rows.filter(isTop), items, nextCursor: null });
+  const pinned = rows.filter(isTop);
+  return ok({ ...courseOf(call, courseId), moderates, pinned, items, nextCursor: null });
 }
 
 function read(call: Call): Answer {
   const { state, me, moderates, rest } = call;
   const post = find(state, rest[0]);
-  if (!post || post.postId !== null) {
+  if (!post || post.postId !== null || isClosed(state, post.courseId)) {
     return missing();
   }
   const items = repliesTo(state, post.id).map((reply) => replyOf(reply, me));
-  return ok({ ...rowOf(call, post), ...replyOf(post, me), moderates, items, nextCursor: null });
+  const words = { ...rowOf(call, post), ...replyOf(post, me), ...courseOf(call, post.courseId) };
+  return ok({ ...words, moderates, items, nextCursor: null });
 }
 
 function write({ state, me, body, rest }: Call): Answer {
@@ -122,9 +161,11 @@ function write({ state, me, body, rest }: Call): Answer {
   if (post?.closed) {
     return failure('conflict');
   }
+  const { courseId } = post ?? CreateCommunityPostBody.parse(body);
+  const place = { courseId: courseId ?? null, postId };
   const at = new Date().toISOString();
   const rules = { version: 1, closed: false, pinned: false, reporters: new Set<string>() };
-  state.written.push({ title: '', ...input.data, ...rules, postId, by: me, at });
+  state.written.push({ title: '', ...input.data, ...rules, ...place, by: me, at });
   return ok({ id: input.data.id }, 201);
 }
 
@@ -166,8 +207,10 @@ function forPerson(call: Call): Answer {
   return method === 'POST' && rest[1] !== 'report' ? write(call) : changeMine(call);
 }
 
-const reportsOf = (state: State): Answer => {
-  const reported = state.written.filter(({ reporters }) => reporters.size > 0);
+const reportsOf = ({ state, courseId }: Call): Answer => {
+  const reported = state.written.filter(
+    (one) => one.reporters.size > 0 && one.courseId === courseId,
+  );
   const items = reported.map(({ id, postId, title, text, by, at, reporters }) => ({
     ...{ id, text, at, postId: postId ?? id, title: find(state, postId ?? id)?.title ?? title },
     ...{ isReply: postId !== null, author: authorOf(by), people: reporters.size },
@@ -180,7 +223,7 @@ function forModerator(call: Call): Answer {
   const { state, method, rest } = call;
   const [area, id] = rest;
   if (method === 'GET') {
-    return reportsOf(state);
+    return reportsOf(call);
   }
   const one = find(state, id);
   if (!one) {
@@ -221,10 +264,27 @@ function settings({ state, method, body }: Call): Answer {
   return ok({ enabled: state.enabled, version: state.version });
 }
 
+function courseSwitch({ state, method, body }: Call, courseId: string): Answer {
+  const now = switchOf(state, courseId);
+  if (method !== 'PUT') {
+    return ok(now);
+  }
+  const input = CommunitySettings.safeParse(body);
+  if (!input.success) {
+    return failure('validation_failed');
+  }
+  if (input.data.version !== now.version) {
+    return failure('conflict');
+  }
+  const next = { enabled: input.data.enabled, version: now.version + 1 };
+  state.courses.set(courseId, next);
+  return ok(next);
+}
+
 const isUnder = (path: string, start: string): boolean =>
   path === start || path.startsWith(`${start}/`);
 export const isCommunityPath = (path: string): boolean =>
-  [ADMIN, MINE, RUN].some((start) => isUnder(path, start));
+  SWITCH.test(path) || [ADMIN, MINE, RUN].some((start) => isUnder(path, start));
 
 function answerFor(path: string, call: Call): Answer {
   const isMine = isUnder(path, MINE);
@@ -236,6 +296,10 @@ function answerFor(path: string, call: Call): Answer {
   }
   if (!call.state.enabled) {
     return missing();
+  }
+  const [, course] = SWITCH.exec(path) ?? [];
+  if (course !== undefined) {
+    return courseSwitch(call, course);
   }
   return isMine ? forPerson(call) : forModerator(call);
 }
@@ -251,12 +315,17 @@ export async function answerCommunity(
     return;
   }
   const { method } = req;
+  const { token } = who;
+  const state = stateOf(token);
+  const isRun = isUnder(pathname, RUN);
+  const rest = pathname.split('/').slice(isRun ? 2 : 3);
+  const courseId = SWITCH.exec(pathname)?.[1] ?? searchParams.get('courseId');
+  const postId = (isRun ? rest[1] : rest[0]) ?? null;
   const call = {
-    state: stateOf(who.token),
+    ...{ state, method, rest, courseId },
     me: who.actorId,
-    moderates: permissionsNow(who.token).includes('platform.manage'),
-    method,
-    rest: pathname.split('/').slice(isUnder(pathname, RUN) ? 2 : 3),
+    titleOf: (id: string) => titleFor(token, id),
+    moderates: runsSpace(state, token, { courseId, postId }),
     body: method === 'PUT' || method === 'POST' ? await readJson(req) : null,
     search: (searchParams.get('search') ?? '').toLowerCase(),
   };

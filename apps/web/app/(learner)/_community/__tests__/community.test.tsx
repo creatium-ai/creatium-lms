@@ -217,3 +217,42 @@ describe('one post', () => {
 it('takes hidden characters out of what was pasted, and keeps the lines', () => {
   expect(cleaned('a\u0000b\r\nc\td\u007F')).toBe('ab\nc\td');
 });
+
+describe('the space of a course', () => {
+  const courseId = '44444444-3333-4444-8555-666666666666';
+  const course = { id: courseId, title: 'Baking' };
+  const path = `/courses/${courseId}/discussion`;
+  const to = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+
+  it('says which course it is of, and stays in it', () => {
+    showList(list({ course, nextCursor: 'n' }), [], { courseId, search: 'shift', cursor: 'c' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Discussion' })).toBeTruthy();
+    expect(screen.getByText('Baking')).toBeTruthy();
+    expect(to('Back to the course')).toBe(`/courses/${courseId}`);
+    expect(to('Newest posts')).toBe(`${path}?search=shift`);
+    expect(to('Older posts')).toBe(`${path}?search=shift&cursor=n`);
+  });
+
+  it('leads whoever runs it back to where they change the course', () => {
+    showList(list({ course, moderates: true }), [], { courseId });
+    expect(to('Back to the course')).toBe(`/admin/courses/${courseId}`);
+  });
+
+  it('gets the post that is written there', async () => {
+    showList(list({ course }), [], { courseId });
+    press('New post');
+    write('Title', 'Hello');
+    write('Text', 'One');
+    press('Post');
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ courseId })));
+  });
+
+  it('is where a post leads back to, also once it is deleted', async () => {
+    show(full({ mine: true, course }));
+    expect(to('Back to Discussion')).toBe(path);
+    press('Actions for what you wrote');
+    choose('Delete');
+    confirm('Delete');
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(path));
+  });
+});

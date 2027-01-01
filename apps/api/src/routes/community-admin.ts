@@ -2,6 +2,7 @@ import {
   ClosedCommunityPostBody,
   CommunityParams,
   CommunityReports,
+  CommunityReportsQuery,
   CommunitySettings,
   PINS_FULL,
   PinnedCommunityPostBody,
@@ -22,12 +23,24 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
-import { noSuchPost, requireCommunity, RUNS_COMPANY } from './community-access.js';
+import {
+  communityMe,
+  courseOf,
+  moderates,
+  noSuchPost,
+  requireCommunity,
+  RUNS_COMPANY,
+  RUNS_COURSES,
+  spacesOf,
+  SWITCH_REFUSED,
+} from './community-access.js';
+import { registerCourseSwitch } from './community-course.js';
 
 type UseDb = () => Database;
 
-const access = RUNS_COMPANY;
-const policy = peoplePolicy(access);
+const settingsPolicy = peoplePolicy(RUNS_COMPANY);
+/** Which of them runs a space is asked for each post: see `spacesOf`. */
+const access = RUNS_COURSES;
 const SETTINGS = '/admin/community';
 const REPORTS = '/community/reports';
 const POST = '/community/posts/:id';
@@ -53,7 +66,7 @@ function registerSwitch(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
     path: SETTINGS,
-    access,
+    access: RUNS_COMPANY,
     response: CommunitySettings,
     handler: ({ principal }) => getCommunitySettings(db(), principal.organisationId),
   });
@@ -61,19 +74,17 @@ function registerSwitch(api: Api, db: UseDb): void {
   api.route({
     method: 'put',
     path: SETTINGS,
-    access,
+    access: RUNS_COMPANY,
     body: CommunitySettings,
     response: CommunitySettings,
     errors: ['conflict'],
     handler: async ({ principal, requestId, body }) => {
       const actor = actorOf(principal, requestId);
-      const result = await updateCommunitySettings(db(), actor, policy, body);
+      const result = await updateCommunitySettings(db(), actor, settingsPolicy, body);
       if (result.status === 'updated') {
         return result.settings;
       }
-      throw result.status === NOT_ALLOWED
-        ? refusalOf(NOT_ALLOWED)
-        : new ApiError('conflict', 'Somebody else changed this. Reload and try again.');
+      throw SWITCH_REFUSED[result.status]();
     },
   });
 }
@@ -83,11 +94,19 @@ function registerReports(api: Api, db: UseDb): void {
     method: 'get',
     path: REPORTS,
     access,
+    query: CommunityReportsQuery,
     response: CommunityReports,
     errors,
-    handler: async ({ principal }) => {
+    handler: async ({ principal, query: { courseId } }) => {
       await requireCommunity(db(), principal);
-      return { items: await listCommunityReports(db(), principal) };
+      if (!moderates(principal, courseId)) {
+        throw refusalOf(NOT_ALLOWED);
+      }
+      const me = communityMe(principal);
+      if (courseId !== undefined) {
+        await courseOf(db(), me, courseId);
+      }
+      return { items: await listCommunityReports(db(), me, courseId) };
     },
   });
 
@@ -100,7 +119,9 @@ function registerReports(api: Api, db: UseDb): void {
     ...none,
     errors,
     handler: async ({ principal, requestId, params: { id } }) =>
-      done(await closeCommunityReports(db(), actorOf(principal, requestId), policy, id)),
+      done(
+        await closeCommunityReports(db(), actorOf(principal, requestId), spacesOf(principal), id),
+      ),
   });
 }
 
@@ -113,7 +134,7 @@ function registerPosts(api: Api, db: UseDb): void {
     ...none,
     errors,
     handler: async ({ principal, requestId, params: { id } }) =>
-      done(await removeCommunityPost(db(), actorOf(principal, requestId), policy, id)),
+      done(await removeCommunityPost(db(), actorOf(principal, requestId), spacesOf(principal), id)),
   });
 
   api.route({
@@ -126,7 +147,7 @@ function registerPosts(api: Api, db: UseDb): void {
     errors,
     handler: async ({ principal, requestId, params: { id }, body: { closed } }) => {
       const actor = actorOf(principal, requestId);
-      return done(await closeCommunityPost(db(), actor, policy, { id, closed }));
+      return done(await closeCommunityPost(db(), actor, spacesOf(principal), { id, closed }));
     },
   });
 
@@ -140,7 +161,7 @@ function registerPosts(api: Api, db: UseDb): void {
     errors: [...errors, 'conflict'],
     handler: async ({ principal, requestId, params: { id }, body: { pinned } }) => {
       const actor = actorOf(principal, requestId);
-      return done(await pinCommunityPost(db(), actor, policy, { id, pinned }));
+      return done(await pinCommunityPost(db(), actor, spacesOf(principal), { id, pinned }));
     },
   });
 }
@@ -148,6 +169,7 @@ function registerPosts(api: Api, db: UseDb): void {
 /** What an admin has of Community: the switch, what was reported, and order in the list. */
 export function registerCommunityAdmin(api: Api, db: UseDb): void {
   registerSwitch(api, db);
+  registerCourseSwitch(api, db);
   registerReports(api, db);
   registerPosts(api, db);
 }

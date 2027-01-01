@@ -152,6 +152,8 @@ export const AUDIT_ACTIONS = [
   'community.post_pinned',
   'community.post_unpinned',
   'community.reports_closed',
+  'community.course_turned_on',
+  'community.course_turned_off',
   'mcp.settings_updated',
   'context_policy.updated',
   'organisation.created',

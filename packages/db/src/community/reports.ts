@@ -4,7 +4,7 @@ import { rowsOf, timeText } from '../courses/raw.js';
 import { communityReports } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { authorOf, type CommunityAuthor, type CommunityMe, withAuthor } from './names.js';
-import { COMMUNITY_LIMITS, holdPost, holdWriter, mayRead } from './space.js';
+import { COMMUNITY_LIMITS, holdPost, holdWriter, inSpace, mayRead } from './space.js';
 
 const SHOWN = 50;
 
@@ -27,7 +27,8 @@ export function reportCommunityPost(
   id: string,
 ): Promise<'reported' | 'not_found' | 'limit'> {
   return db.transaction(async (tx) => {
-    const held = (await holdWriter(tx, me)) ? await holdPost(tx, me, id) : undefined;
+    const reporter = await holdWriter(tx, me);
+    const held = reporter && (await holdPost(tx, reporter, id));
     if (!held || held.authorId === me.id) {
       return 'not_found';
     }
@@ -56,12 +57,13 @@ export interface CommunityReportRow {
 }
 
 /**
- * What was reported and still waits, with the oldest first. Nobody finds a report about something
+ * What was reported in one space and still waits, with the oldest first. Nobody finds a report about something
  * they wrote themselves: it is for the other admins.
  */
 export const listCommunityReports = (
   db: Database,
   me: CommunityMe,
+  courseId: string | null = null,
 ): Promise<CommunityReportRow[]> =>
   rowsOf<CommunityReportRow>(
     db,
@@ -73,6 +75,6 @@ export const listCommunityReports = (
         and post.organisation_id = p.organisation_id
       join (select post_id, count(*)::int as people, min(created_at) as at from community_reports
         where organisation_id = ${me.organisationId} group by post_id) told on told.post_id = p.id
-      where ${mayRead(me)} and p.author_id is distinct from ${me.id}
+      where ${mayRead(me)} and ${inSpace(courseId)} and p.author_id is distinct from ${me.id}
       order by told.at, p.id limit ${SHOWN}`,
   );

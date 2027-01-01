@@ -3,13 +3,14 @@
 import type { CommunityPost } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { ShellLink } from '../../admin/_ui/parts';
-import { COMMUNITY_PATH, postPath } from '../_ui/routes';
+import { postPath } from '../_ui/routes';
 import { reply } from './actions';
 import styles from './community.module.css';
 import { Page } from './Page';
+import { spacePath } from './place';
 import { useChange } from './useChange';
 import { useWriting } from './useWriting';
-import { repliesText, WHY } from './words';
+import { DISCUSSION, repliesText, TITLE, WHY } from './words';
 import { WriteForm } from './WriteForm';
 import { Written } from './Written';
 
@@ -69,16 +70,18 @@ const Paging = ({ post: { id, nextCursor }, isLater }: PostProps): JSX.Element |
 /** One post with its replies under it, and a box to write one. */
 export function Post(props: PostProps): JSX.Element {
   const { post } = props;
-  const { id, title, pinned, closed, moderates, items, replies, nextCursor } = post;
+  const { id, title, pinned, closed, moderates, items, replies, nextCursor, course } = post;
+  const space = spacePath({ courseId: course?.id });
+  const label = `Back to ${course ? DISCUSSION : TITLE}`;
   return (
-    <Page title={title} back={{ href: COMMUNITY_PATH, label: 'Back to Community' }}>
-      <Written item={{ ...post, post: { title, pinned, closed } }} moderates={moderates} />
+    <Page title={title} back={{ href: space, label }}>
+      <Written item={{ ...post, post: { title, pinned, closed } }} {...{ moderates, space }} />
       <h2>{repliesText(replies)}</h2>
       {items.length > 0 ? (
         <ol className={styles.rows}>
           {items.map((item) => (
             <li key={item.id}>
-              <Written item={item} moderates={moderates} />
+              <Written item={item} {...{ moderates, space }} />
             </li>
           ))}
         </ol>

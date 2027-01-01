@@ -11,12 +11,18 @@ const NOTHING = { title: '', text: '' };
 const TEXT = { label: 'Text', placeholder: 'Write your question or idea' };
 
 /** Writes a post, and opens it. */
-export function NewPost({ onClose }: { onClose: () => void }): JSX.Element {
+interface NewPostProps {
+  /** The course whose posts it goes to. */
+  courseId?: string;
+  onClose: () => void;
+}
+
+export function NewPost({ courseId, onClose }: NewPostProps): JSX.Element {
   const writing = useWriting(NOTHING, true);
   const { busy, error, run } = useChange();
   const submit = () => {
     const id = writing.idOf();
-    void run(() => post({ id, ...writing.sent }), { to: postPath(id) });
+    void run(() => post({ id, courseId, ...writing.sent }), { to: postPath(id) });
   };
   return (
     <WriteForm

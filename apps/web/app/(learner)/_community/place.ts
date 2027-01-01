@@ -1,9 +1,11 @@
-import { COMMUNITY_PATH } from '../_ui/routes';
+import { COMMUNITY_PATH, discussionPath } from '../_ui/routes';
 
 const LONGEST_SEARCH = 100;
 
 /** What the address of a list asks for. */
 export interface Asked {
+  /** The course whose posts they are. Left out: the whole company. */
+  courseId?: string;
   search?: string;
   cursor?: string;
 }
@@ -22,8 +24,9 @@ export function askedOf(params: SearchParams): Asked {
 }
 
 /** The address of a list, as `askedOf` reads it. */
-export function spacePath({ search, cursor }: Asked): string {
+export function spacePath({ courseId, search, cursor }: Asked): string {
+  const path = courseId === undefined ? COMMUNITY_PATH : discussionPath(courseId);
   const query = new URLSearchParams({ ...(search && { search }), ...(cursor && { cursor }) });
   const text = query.toString();
-  return text === '' ? COMMUNITY_PATH : `${COMMUNITY_PATH}?${text}`;
+  return text === '' ? path : `${path}?${text}`;
 }

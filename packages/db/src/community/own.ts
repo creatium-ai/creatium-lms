@@ -6,7 +6,8 @@ import { type HeldPost, holdPost, holdWriter } from './space.js';
 
 /** A post or a reply of this person, held. Undefined for what somebody else wrote. */
 async function holdMine(tx: Transaction, me: CommunityMe, id: string) {
-  const held = (await holdWriter(tx, me)) ? await holdPost(tx, me, id) : undefined;
+  const writer = await holdWriter(tx, me);
+  const held = writer && (await holdPost(tx, writer, id));
   return held?.authorId === me.id ? held : undefined;
 }
 

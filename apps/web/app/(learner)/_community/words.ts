@@ -1,6 +1,8 @@
 import type { CommunityAuthor } from '@open-lms/contracts';
 
 export const TITLE = 'Community';
+/** The same page for the posts of one course. */
+export const DISCUSSION = 'Discussion';
 export const NO_NAME = 'Someone';
 const FORMER = 'Former member';
 export const nameOf = (author: CommunityAuthor): string =>

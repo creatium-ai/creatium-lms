@@ -25,6 +25,14 @@ const RESULTS = ['done', 'not_found', 'full'] as const;
 const isResult = (outcome: string): outcome is (typeof RESULTS)[number] =>
   (RESULTS as readonly string[]).includes(outcome);
 
+/** Who runs a space, as far as the caller is one of them. */
+export interface SpaceRules {
+  /** For the space of the whole company. */
+  company?: PeoplePolicy;
+  /** For the space of any course. */
+  courses?: PeoplePolicy;
+}
+
 /**
  * One change by somebody who runs the space. Whether they still may is asked again here, with the
  * company held. The settings are held too: two people who pin at once come one after the other.
@@ -32,18 +40,26 @@ const isResult = (outcome: string): outcome is (typeof RESULTS)[number] =>
 const moderate = (
   db: Database,
   actor: PeopleActor,
-  policy: PeoplePolicy,
+  { company, courses }: SpaceRules,
   { id, step }: { id: string; step: Step },
 ): Promise<ModerationResult> =>
   db.transaction(async (tx): Promise<ModerationResult> => {
-    const scene = await openScene(tx, actor, policy);
+    const rule = courses ?? company;
+    const scene = rule && (await openScene(tx, actor, rule));
     await holdOpenCompany(tx, actor.organisationId, 'share');
-    if (!scene || !(await stillAllowed(scene))) {
+    if (!scene) {
       return 'not_allowed';
     }
     await getCommunitySettings(tx, actor.organisationId, 'no key update');
-    const held = await holdPost(tx, actor, id);
-    const outcome = held ? await step(tx, held) : 'not_found';
+    const held = await holdPost(tx, { ...actor, runsCourses: courses !== undefined }, id);
+    if (!held) {
+      return 'not_found';
+    }
+    const policy = held.courseId === null ? company : courses;
+    if (!policy || !(await stillAllowed({ ...scene, policy }))) {
+      return 'not_allowed';
+    }
+    const outcome = await step(tx, held);
     if (isResult(outcome)) {
       return outcome;
     }
@@ -55,10 +71,10 @@ const moderate = (
 export const removeCommunityPost = (
   db: Database,
   actor: PeopleActor,
-  policy: PeoplePolicy,
+  rules: SpaceRules,
   id: string,
 ) =>
-  moderate(db, actor, policy, {
+  moderate(db, actor, rules, {
     id,
     step: async (tx, held) => {
       await emptyHeld(tx, actor.organisationId, held);
@@ -73,10 +89,10 @@ const ofPost = (actor: PeopleActor, id: string) =>
 export const closeCommunityPost = (
   db: Database,
   actor: PeopleActor,
-  policy: PeoplePolicy,
+  rules: SpaceRules,
   { id, closed }: { id: string; closed: boolean },
 ) =>
-  moderate(db, actor, policy, {
+  moderate(db, actor, rules, {
     id,
     step: async (tx, held) => {
       if (held.postId !== held.id) {
@@ -91,12 +107,13 @@ export const closeCommunityPost = (
     },
   });
 
-const countPinned = (tx: Transaction, organisationId: string) =>
+const countPinned = (tx: Transaction, organisationId: string, courseId: string | null) =>
   tx.$count(
     communityPosts,
     and(
       eq(communityPosts.organisationId, organisationId),
-      sql`${communityPosts.courseId} is null and ${communityPosts.pinnedAt} is not null`,
+      sql`${communityPosts.courseId} is not distinct from ${courseId}::uuid
+        and ${communityPosts.pinnedAt} is not null`,
     ),
   );
 
@@ -104,10 +121,10 @@ const countPinned = (tx: Transaction, organisationId: string) =>
 export const pinCommunityPost = (
   db: Database,
   actor: PeopleActor,
-  policy: PeoplePolicy,
+  rules: SpaceRules,
   { id, pinned }: { id: string; pinned: boolean },
 ) =>
-  moderate(db, actor, policy, {
+  moderate(db, actor, rules, {
     id,
     step: async (tx, held) => {
       if (held.postId !== held.id) {
@@ -116,7 +133,8 @@ export const pinCommunityPost = (
       if (held.pinned === pinned) {
         return 'done';
       }
-      if (pinned && (await countPinned(tx, actor.organisationId)) >= PINNED) {
+      const { organisationId } = actor;
+      if (pinned && (await countPinned(tx, organisationId, held.courseId)) >= PINNED) {
         return 'full';
       }
       const pinnedAt = pinned ? sql`now()` : null;
@@ -129,10 +147,10 @@ export const pinCommunityPost = (
 export const closeCommunityReports = (
   db: Database,
   actor: PeopleActor,
-  policy: PeoplePolicy,
+  rules: SpaceRules,
   id: string,
 ) =>
-  moderate(db, actor, policy, {
+  moderate(db, actor, rules, {
     id,
     step: async (tx, held) => {
       if (held.authorId === actor.id) {

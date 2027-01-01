@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { type CommunityMe } from '../community/names.js';
 import { mayRead } from '../community/space.js';
 import { holdOpenCompany } from '../company-access.js';
 import { stillOpen } from '../courses/access.js';
@@ -34,10 +35,7 @@ interface Page {
   /** What a person typed, looked for in the title and the message. */
   search?: string;
 }
-interface Person {
-  organisationId: string;
-  id: string;
-}
+type Person = CommunityMe;
 
 const before = (columns: SQL, { after }: Page) =>
   after ? sql`and (${columns}) < (${after.at}::timestamptz,${after.id}::uuid)` : sql``;

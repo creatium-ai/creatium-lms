@@ -1,9 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { type PeoplePolicy } from '../people/types.js';
 
 /** Whoever asks. Every read and every change goes by it. */
 export interface CommunityMe {
   organisationId: string;
   id: string;
+  /** Who may manage courses, and so runs the space of every course. */
+  courseRule?: PeoplePolicy;
+  /** This person may, as far as is known. Every change asks `courseRule` again. */
+  runsCourses?: boolean;
 }
 
 /** What others see of whoever wrote something. Null: a former member. */

@@ -21,7 +21,7 @@ import {
   reportCommunityPost,
   updateCommunitySettings,
 } from '../index.js';
-import { actionsOf, company, PAGE, posted, replied, RULES } from './seeds.js';
+import { actionsOf, company, PAGE, posted, replied, RULES, RUNS } from './seeds.js';
 
 let db: TestDb;
 let close: () => Promise<void>;
@@ -77,9 +77,9 @@ describe('a report', () => {
     const id = await posted(db, admin);
     await reportCommunityPost(db, ana, id);
     expect(await listCommunityReports(db, admin)).toEqual([]);
-    expect(await closeCommunityReports(db, admin, RULES, id)).toBe('not_found');
-    expect(await closeCommunityReports(db, other, RULES, id)).toBe('done');
-    expect(await closeCommunityReports(db, other, RULES, id)).toBe('not_found');
+    expect(await closeCommunityReports(db, admin, RUNS, id)).toBe('not_found');
+    expect(await closeCommunityReports(db, other, RUNS, id)).toBe('done');
+    expect(await closeCommunityReports(db, other, RUNS, id)).toBe('not_found');
     expect(await readCommunityPost(db, ana, { id, ...PAGE })).toBeDefined();
   });
 });
@@ -89,10 +89,10 @@ describe('an admin', () => {
     const { organisationId, admin, ana, ben } = await company(db);
     const id = await posted(db, ana);
     const reply = await replied(db, ben, id);
-    expect(await removeCommunityPost(db, admin, RULES, reply)).toBe('done');
+    expect(await removeCommunityPost(db, admin, RUNS, reply)).toBe('done');
     expect((await readCommunityPost(db, ana, { id, ...PAGE }))?.items).toEqual([]);
-    expect(await removeCommunityPost(db, admin, RULES, id)).toBe('done');
-    expect(await removeCommunityPost(db, admin, RULES, id)).toBe('not_found');
+    expect(await removeCommunityPost(db, admin, RUNS, id)).toBe('done');
+    expect(await removeCommunityPost(db, admin, RUNS, id)).toBe('not_found');
     expect(await listCommunityPosts(db, ana, PAGE)).toEqual([]);
     const removed = 'community.post_removed';
     expect(await actionsOf(db, organisationId)).toEqual([removed, removed]);
@@ -103,7 +103,7 @@ describe('an admin', () => {
     const id = await posted(db, ana);
     const reply = () =>
       createCommunityReply(db, ben, { id: crypto.randomUUID(), postId: id, text: 'Hi' });
-    const set = (closed: boolean) => closeCommunityPost(db, admin, RULES, { id, closed });
+    const set = (closed: boolean) => closeCommunityPost(db, admin, RUNS, { id, closed });
     expect([await set(true), await set(true), await reply()]).toEqual(['done', 'done', 'closed']);
     expect(await readCommunityPost(db, ben, { id, ...PAGE })).toMatchObject({ closed: true });
     expect([await set(false), await reply()]).toEqual(['done', 'written']);
@@ -119,7 +119,7 @@ describe('an admin', () => {
     for (let i = 0; i <= PINNED; i += 1) {
       ids.push(await seedCommunityPost(db, organisationId, { title: `Post ${i}` }));
     }
-    const pin = (id: string, pinned = true) => pinCommunityPost(db, admin, RULES, { id, pinned });
+    const pin = (id: string, pinned = true) => pinCommunityPost(db, admin, RUNS, { id, pinned });
     const outcomes = [];
     for (const id of ids) {
       outcomes.push(await pin(id));
@@ -136,17 +136,17 @@ describe('an admin', () => {
   it('can do none of it for a reply that only a post has', async () => {
     const { admin, ana } = await company(db);
     const id = await replied(db, ana, await posted(db, ana));
-    expect(await pinCommunityPost(db, admin, RULES, { id, pinned: true })).toBe('not_found');
-    expect(await closeCommunityPost(db, admin, RULES, { id, closed: true })).toBe('not_found');
+    expect(await pinCommunityPost(db, admin, RUNS, { id, pinned: true })).toBe('not_found');
+    expect(await closeCommunityPost(db, admin, RUNS, { id, closed: true })).toBe('not_found');
   });
 
   it('does nothing in another company, or once the role is gone', async () => {
     const { ana } = await company(db);
     const { admin } = await company(db);
     const id = await posted(db, ana);
-    expect(await removeCommunityPost(db, admin, RULES, id)).toBe('not_found');
+    expect(await removeCommunityPost(db, admin, RUNS, id)).toBe('not_found');
     await db.delete(roleAssignments).where(eq(roleAssignments.userId, admin.id));
-    expect(await removeCommunityPost(db, admin, RULES, id)).toBe('not_allowed');
+    expect(await removeCommunityPost(db, admin, RUNS, id)).toBe('not_allowed');
   });
 });
 

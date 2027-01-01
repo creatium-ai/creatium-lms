@@ -4,6 +4,8 @@ export const COURSE_DID: Readonly<Record<string, string>> = {
   'course.announcement_added': 'added an announcement to',
   'course.announcement_changed': 'changed an announcement in',
   'course.announcement_deleted': 'deleted an announcement from',
+  'community.course_turned_on': 'turned on the discussion of',
+  'community.course_turned_off': 'turned off the discussion of',
   'course.picture_ordered': 'had a picture made for',
   'course.created': 'created',
   'course.updated': 'changed',
