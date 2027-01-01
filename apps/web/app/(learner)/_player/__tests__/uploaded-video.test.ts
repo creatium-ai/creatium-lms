@@ -178,6 +178,58 @@ describe('an address that ran out while the video was paused', () => {
 });
 
 describe('a file that was replaced', () => {
+  it('retries the old file before loading its replacement after both requests fail offline', async () => {
+    const { play, breaks, loaded, state, pause, addresses } = await open();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof sendProgress>>>();
+    const reports = vi.mocked(sendProgress);
+    reports
+      .mockResolvedValueOnce({
+        ok: false,
+        failure: { code: 'offline', status: 0, requestId: null },
+      })
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ ok: true, data: attemptProgress({ timeSpentSeconds: 11 }) });
+    vi.mocked(renewPlayback).mockResolvedValueOnce(OFFLINE);
+    answers(next('second', { videoId: OTHER_FILE }));
+
+    await play(8);
+    await breaks();
+    expect(asked()).toBe(1);
+    const old = {
+      videoId: playback().videoId,
+      watchedSeconds: 8,
+      positionSeconds: 8,
+      seen: [[0, 8]],
+    };
+    expect(lastBody()).toMatchObject(old);
+
+    window.dispatchEvent(new Event('online'));
+    await pass(0);
+    try {
+      expect(reports).toHaveBeenCalledTimes(2);
+      expect(lastBody()).toMatchObject(old);
+      expect(asked()).toBe(1);
+      expect(addresses).toEqual([]);
+    } finally {
+      pending.resolve({ ok: true, data: attemptProgress({ timeSpentSeconds: 8 }) });
+    }
+    await pass(0);
+    expect(asked()).toBe(2);
+    expect(addresses).toEqual([at('second')]);
+    await loaded();
+    expect(state.currentTime).toBe(0);
+    await play(3);
+    pause();
+    await pass(3);
+    expect(reports).toHaveBeenCalledTimes(3);
+    expect(lastBody()).toMatchObject({
+      videoId: OTHER_FILE,
+      watchedSeconds: 11,
+      positionSeconds: 3,
+      seen: [[0, 3]],
+    });
+  });
+
   it('plays from its start, and that is the place that is saved', async () => {
     answers(next('second', { videoId: OTHER_FILE }));
     const { play, breaks, loaded, state, session } = await open();

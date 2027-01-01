@@ -9,14 +9,14 @@ import { analyticsHref, OVERVIEW, type AnalyticsState } from './address';
 import { TeamFilter, toTeam } from './Controls';
 import { COURSES, COURSES_OF_TEAMS, TEAMS, TITLE } from './copy';
 import type { AnalyticsView, TeamPick } from './load';
-import { barOf, teamBarOf, type ProgressBar } from './numbers';
+import { barOf, teamBars, type ProgressBar } from './numbers';
 import { courseHrefFor, teamHref } from './Previews';
 import { WholeList } from './WholeList';
 
 type Whole = PageLoad<AnalyticsState, ProgressBar>;
 
-function asBars<T>(view: PageLoad<AnalyticsState, T>, barFor: (row: T) => ProgressBar): Whole {
-  return view.kind === 'problem' ? view : { ...view, rows: view.rows.map(barFor) };
+function asBars<T>(view: PageLoad<AnalyticsState, T>, bars: (rows: T[]) => ProgressBar[]): Whole {
+  return view.kind === 'problem' ? view : { ...view, rows: bars(view.rows) };
 }
 
 export interface WholeListScreenProps {
@@ -40,7 +40,7 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
   const isCourses = state.show === 'courses' && courses !== null;
   // The same rows stay the same view: another one tells the list that its next page is here.
   const shown = useMemo(
-    () => (isCourses ? asBars(courses, barOf) : asBars(teams, teamBarOf)),
+    () => (isCourses ? asBars(courses, (rows) => rows.map(barOf)) : asBars(teams, teamBars)),
     [isCourses, courses, teams],
   );
   const courseWords = everyone ? COURSES : COURSES_OF_TEAMS;
