@@ -2,6 +2,7 @@ import { CheckIcon, ChevronDownIcon, LockIcon, PlayIcon } from '@open-lms/maker-
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import { ModuleSteps, useOneModule } from '../_shared/ModuleSteps';
 import styles from './course.module.css';
 
 interface LessonProps {
@@ -64,13 +65,42 @@ interface ModuleProps {
   closed: boolean;
 }
 
-function Module({ module, next, closed }: ModuleProps): JSX.Element {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const { title, items, opensAfter } = module;
+function ModuleName({ module: { title, items, opensAfter } }: Pick<ModuleProps, 'module'>) {
   const required = items.filter((item) => !item.optional);
   const done = required.filter((item) => item.done).length;
   const count = required.length ? `${done} of ${required.length}` : 'Optional';
+  return (
+    <>
+      <span>{title}</span>
+      <small>{opensAfter ? `Opens after ${opensAfter}` : count}</small>
+    </>
+  );
+}
+
+interface LessonsProps extends ModuleProps {
+  id?: string;
+  hidden?: boolean;
+}
+
+function Lessons({ module, next, closed, ...list }: LessonsProps): JSX.Element {
+  return (
+    <ul {...list}>
+      {module.items.map((item) => (
+        <Lesson
+          key={item.id}
+          item={item}
+          current={next === item.id}
+          closed={closed}
+          after={module.opensAfter}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function Folding(props: ModuleProps): JSX.Element {
+  const id = useId();
+  const [open, setOpen] = useState(false);
   return (
     <section className={styles.module}>
       <h3>
@@ -80,37 +110,55 @@ function Module({ module, next, closed }: ModuleProps): JSX.Element {
           aria-controls={id}
           onClick={() => setOpen(!open)}
         >
-          <span>{title}</span>
-          <small>{opensAfter ? `Opens after ${opensAfter}` : count}</small>
+          <ModuleName {...props} />
           <ChevronDownIcon size={18} />
         </button>
       </h3>
-      <ul id={id} hidden={!open}>
-        {items.map((item) => (
-          <Lesson
-            key={item.id}
-            item={item}
-            current={next === item.id}
-            closed={closed}
-            after={opensAfter}
-          />
-        ))}
-      </ul>
+      <Lessons {...props} id={id} hidden={!open} />
     </section>
+  );
+}
+
+/** Its lessons are always there. */
+function Standing(props: ModuleProps): JSX.Element {
+  return (
+    <section className={styles.module}>
+      <h3 tabIndex={-1}>
+        <span data-head>
+          <ModuleName {...props} />
+        </span>
+      </h3>
+      <Lessons {...props} />
+    </section>
+  );
+}
+
+type OfCourse = Pick<ModuleProps, 'next' | 'closed'> & { course: Course };
+
+function OneModule({ course, ...of }: OfCourse): JSX.Element | null {
+  const one = useOneModule(course);
+  const module = course.modules[one.at];
+  return module === undefined ? null : (
+    <div ref={one.place}>
+      <Standing {...of} module={module} />
+      <ModuleSteps {...one} modules={course.modules} />
+    </div>
   );
 }
 
 export function Modules({ course }: { course: Course }): JSX.Element {
   const id = useId();
-  const next = nextItemOf(course)?.id;
-  const closed = course.access?.ended ?? false;
+  const of = { next: nextItemOf(course)?.id, closed: course.access?.ended ?? false };
+  const Each = course.outlineLayout === 'lessons' ? Standing : Folding;
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>Lessons</h2>
       <div className={styles.card}>
-        {course.modules.map((module) => (
-          <Module key={module.id} {...{ module, next, closed }} />
-        ))}
+        {course.outlineLayout === 'one_module' ? (
+          <OneModule course={course} {...of} />
+        ) : (
+          course.modules.map((module) => <Each key={module.id} module={module} {...of} />)
+        )}
       </div>
     </section>
   );

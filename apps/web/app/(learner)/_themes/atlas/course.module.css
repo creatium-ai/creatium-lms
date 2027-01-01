@@ -63,6 +63,7 @@
 
   .card summary,
   .module button,
+  .module [data-head],
   .row {
     display: flex;
     gap: 14px;
@@ -79,7 +80,8 @@
     border-radius: 8px;
   }
 
-  .module button span {
+  .module button span,
+  .module [data-head] span {
     flex: 1;
   }
 
@@ -91,7 +93,8 @@
     color: var(--ink-soft);
   }
 
-  .module button small {
+  .module button small,
+  .module [data-head] small {
     max-width: 45%;
     text-align: end;
   }

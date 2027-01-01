@@ -1,76 +1,12 @@
-import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
-import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { CheckIcon } from '@open-lms/maker-ui';
+import { useId, useState, type JSX, type ReactNode } from 'react';
 import { lessonsText } from '../../_learning/lessons-text';
-import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import { nextItemOf, type Course, type CourseModule } from '../../_learning/model';
+import { ModuleSteps, useOneModule } from '../_shared/ModuleSteps';
 import styles from './curriculum.module.css';
-import { LessonIcon } from './LessonIcon';
+import { Lesson } from './CurriculumLesson';
 
 const CHECK = 17;
-
-interface LessonProps {
-  item: CourseItem;
-  isNext: boolean;
-  opensAfter: string | null;
-  /** The person's access ended: nothing is a link. */
-  isClosed: boolean;
-}
-
-function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): string {
-  if (item.started && !item.done) {
-    return 'Continue';
-  }
-  return isNext ? 'Start' : 'Open';
-}
-
-/** The link lies over the whole line. What waits for another one, or has closed, has none. */
-function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.Element {
-  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
-  if (isClosed || waits) {
-    return <b>{item.title}</b>;
-  }
-  return (
-    <ShellLink
-      href={item.href}
-      aria-label={`${actionOf({ item, isNext })} ${item.title}${item.done ? ' again' : ''}`}
-      aria-current={isNext ? 'step' : undefined}
-    >
-      <b>{item.title}</b>
-    </ShellLink>
-  );
-}
-
-function Lesson(props: LessonProps): JSX.Element {
-  const { item, isNext } = props;
-  return (
-    <li className={styles.lesson} data-next={isNext}>
-      <span className={styles.kind}>
-        {item.opensAfter ? <LockIcon size={CHECK} /> : <LessonIcon kind={item.kind} />}
-      </span>
-      <span className={styles.name}>
-        <LessonName {...props} />
-        <small>{item.kind}</small>
-        {item.optional && (
-          <small data-optional>
-            <span> · </span>Optional
-          </small>
-        )}
-        {item.opensAfter ? (
-          <small className={styles.waits}>
-            <VisuallyHidden>Locked. </VisuallyHidden>
-            {item.condition ?? 'Opens after ' + item.opensAfter}
-          </small>
-        ) : null}
-      </span>
-      {item.done ? (
-        <span className={styles.done}>
-          <CheckIcon size={CHECK} />
-          <VisuallyHidden>Done</VisuallyHidden>
-        </span>
-      ) : null}
-    </li>
-  );
-}
 
 /** How far a module is, or what comes before it. */
 function standingOf(module: CourseModule): string {
@@ -94,17 +30,50 @@ interface ModuleProps {
   module: CourseModule;
   number: number;
   nextId: string | undefined;
-  /** The only module there is starts open. */
-  alone: boolean;
   isClosed: boolean;
 }
 
-function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.Element {
-  const list = useId();
-  const [open, setOpen] = useState(alone);
+/** Its number, its name and how far it is. */
+function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>): JSX.Element {
   const standing = standingOf(module);
   const isDone = standing === 'Done';
   const isCount = /lessons?$/.test(standing) && !standing.startsWith('Opens');
+  return (
+    <>
+      <span className={styles.number} data-done={isDone} aria-hidden="true">
+        {isDone ? <CheckIcon size={CHECK} /> : number}
+      </span>
+      <span className={styles.title}>{module.title}</span>{' '}
+      <small data-count={isCount || undefined}>{standing}</small>
+    </>
+  );
+}
+
+interface LessonsProps extends Pick<ModuleProps, 'module' | 'nextId' | 'isClosed'> {
+  id?: string;
+  hidden?: boolean;
+}
+
+function Lessons({ module, nextId, isClosed, ...list }: LessonsProps): JSX.Element {
+  return (
+    <ul {...list}>
+      {module.items.map((item) => (
+        <Lesson
+          key={item.id}
+          item={item}
+          isNext={item.id === nextId}
+          opensAfter={module.opensAfter}
+          isClosed={isClosed}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** Opens and closes. The only module there is starts open. */
+function Folding({ alone, ...props }: ModuleProps & { alone: boolean }): JSX.Element {
+  const list = useId();
+  const [open, setOpen] = useState(alone);
   return (
     <section className={styles.module}>
       <h3>
@@ -114,48 +83,69 @@ function Module({ module, number, nextId, alone, isClosed }: ModuleProps): JSX.E
           aria-controls={list}
           onClick={() => setOpen(!open)}
         >
-          <span className={styles.number} data-done={isDone} aria-hidden="true">
-            {isDone ? <CheckIcon size={CHECK} /> : number}
-          </span>
-          <span className={styles.title}>{module.title}</span>{' '}
-          <small data-count={isCount || undefined}>{standing}</small>
+          <ModuleName {...props} />
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
       </h3>
-      <ul id={list} hidden={!open}>
-        {module.items.map((item) => (
-          <Lesson
-            key={item.id}
-            item={item}
-            isNext={item.id === nextId}
-            opensAfter={module.opensAfter}
-            isClosed={isClosed}
-          />
-        ))}
-      </ul>
+      <Lessons {...props} id={list} hidden={!open} />
     </section>
   );
 }
 
-/** Every module, closed until it is pressed. The button above goes on with the next lesson. */
-export function Curriculum({ course: { modules, access } }: { course: Course }): JSX.Element {
+/** Its lessons are always there. */
+function Standing(props: ModuleProps): JSX.Element {
+  return (
+    <section className={styles.module}>
+      <h3 tabIndex={-1}>
+        <span data-head>
+          <ModuleName {...props} />
+        </span>
+      </h3>
+      <Lessons {...props} />
+    </section>
+  );
+}
+
+interface LayoutProps {
+  course: Course;
+  modules: readonly ModuleProps[];
+}
+
+const FoldingModules = ({ modules }: LayoutProps): ReactNode =>
+  modules.map((each) => <Folding key={each.module.id} {...each} alone={modules.length === 1} />);
+
+const AllLessons = ({ modules }: LayoutProps): ReactNode =>
+  modules.map((each) => <Standing key={each.module.id} {...each} />);
+
+function OneModule({ course, modules }: LayoutProps): ReactNode {
+  const one = useOneModule(course);
+  const shown = modules[one.at];
+  return shown === undefined ? null : (
+    <div ref={one.place}>
+      <Standing {...shown} />
+      <ModuleSteps {...one} modules={course.modules} />
+    </div>
+  );
+}
+
+const LAYOUTS = { modules: FoldingModules, one_module: OneModule, lessons: AllLessons } as const;
+
+/** Everything in the course, laid out as its author chose. The button above goes on with the next lesson. */
+export function Curriculum({ course }: { course: Course }): JSX.Element {
   const title = useId();
-  const nextId = nextItemOf({ modules, access })?.id;
+  const nextId = nextItemOf(course)?.id;
+  const Layout = LAYOUTS[course.outlineLayout ?? 'modules'];
+  const isClosed = course.access?.ended ?? false;
+  const modules = course.modules.map((module, index) => ({
+    ...{ module, nextId, isClosed },
+    number: index + 1,
+  }));
   return (
     <section className={styles.sheet} aria-labelledby={title}>
       <h2 id={title}>Curriculum</h2>
-      {modules.map((module, index) => (
-        <Module
-          key={module.id}
-          module={module}
-          number={index + 1}
-          nextId={nextId}
-          alone={modules.length === 1}
-          isClosed={access?.ended ?? false}
-        />
-      ))}
+      <Layout course={course} modules={modules} />
     </section>
   );
 }
