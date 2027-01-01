@@ -5,10 +5,12 @@ import { failure } from './answers.ts';
 import { send } from './people.ts';
 
 const VERSION = '0b7f5a52-6d0e-4a0e-9a53-3c1f2a4b5c6d';
-const PATH = /^\/companies\/(north-school|east-school)(\/sign-in)?$/;
+const PATH = /^\/companies\/(north-school|east-school|lake-school)(\/sign-in)?$/;
 const NAMES: Readonly<Record<string, string>> = {
   'north-school': 'North School',
   'east-school': 'East School',
+  // People with a work email may join this one by themselves: see company-registration.ts.
+  'lake-school': 'Lake School',
 };
 const PHOTO = readFileSync(
   new URL(
@@ -26,9 +28,11 @@ export function answerCompany(_req: IncomingMessage, res: ServerResponse, url: U
     send(res, failure('not_found'));
     return;
   }
+  const joining = slug === 'lake-school' ? { joining: true } : {};
+  const signIn = own ? { version: VERSION } : null;
   const body =
     picture === undefined
-      ? { name: NAMES[slug], look: null, logo: null, signIn: own ? { version: VERSION } : null }
+      ? { name: NAMES[slug], look: null, logo: null, signIn, ...joining }
       : { version: VERSION, contentType: 'image/webp', data: PHOTO };
   send(res, { status: 200, body });
 }

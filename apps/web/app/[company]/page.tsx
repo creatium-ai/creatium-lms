@@ -6,6 +6,7 @@ import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { companyBrand } from '../_api/company-brand';
 import { loadMe, type MeResult } from '../_api/me';
+import { joinPath } from '../_join/copy';
 import { isAnotherOfMine } from '../_lms/address';
 import { openLmsPath } from '../_lms/paths';
 import { ENTRY_COPY } from '../admin/_entry/copy';
@@ -74,6 +75,9 @@ export default async function CompanyPage({ params, searchParams }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(await wayOn(who, company, (await searchParams)?.to));
   }
-  const { ownSignIn } = result.data;
-  return signInPage(true, companyBrand(company, result.data), { ownSignIn });
+  const { ownSignIn, joining } = result.data;
+  return signInPage(true, companyBrand(company, result.data), {
+    ownSignIn,
+    joinAt: joining && joinPath(company),
+  });
 }

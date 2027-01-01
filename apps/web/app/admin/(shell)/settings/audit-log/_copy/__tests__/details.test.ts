@@ -256,6 +256,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.moved_here': ['organisation', {}],
   'organisation.sign_in_service_set': ['organisation', {}],
   'organisation.sign_in_service_removed': ['organisation', {}],
+  'organisation.registration_changed': [
+    'organisation',
+    { changed: ['registration', 'approval', 'domains'] },
+  ],
+  'organisation.registration_declined': ['organisation', {}],
+  'person.joined': ['person', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',

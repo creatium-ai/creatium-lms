@@ -11,6 +11,7 @@ import { MODULE_COUNTS, moduleLines } from './module-details';
 import { OWN_FIELD_PARTS } from './own-field-parts';
 import { PACKAGE_DETAILS } from './package-details';
 import { POLICY_DETAILS, POLICY_FIELDS } from './policy-details';
+import { REGISTRATION_FIELDS } from './registration-fields';
 import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 import { UNIT_FIELDS } from './unit-fields';
@@ -50,6 +51,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
+  ...REGISTRATION_FIELDS,
   write: 'Create drafts',
   chatgpt: 'ChatGPT',
   claude: 'Claude',

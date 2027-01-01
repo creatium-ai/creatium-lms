@@ -51,6 +51,7 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const registration = '/company-registration';
 const policies = '/company-policies';
 const POLICY = {
   title: 'Travel',
@@ -220,6 +221,18 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /company-registration': at(() => registration),
+  'PUT /company-registration': at(
+    () => registration,
+    () => ({ enabled: false, needsApproval: false, domains: ['other.test'], revision: 0 }),
+  ),
+  'GET /company-registration/requests': at(() => `${registration}/requests`),
+  'POST /company-registration/requests/:id/approve': at(
+    (a) => `${registration}/requests/${a.joinRequest}/approve`,
+  ),
+  'DELETE /company-registration/requests/:id': at(
+    (a) => `${registration}/requests/${a.joinRequest}`,
+  ),
   'GET /company-policies': at(() => policies),
   'POST /company-policies': at(
     () => policies,
