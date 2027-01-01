@@ -113,6 +113,13 @@ input.find:not(:placeholder-shown) {
   color: var(--ink-soft);
 }
 
+/* On a phone that field lies over the title, and would cut off what stands beside it. */
+@media (width < 700px) {
+  .courses:has(.find:focus, .find:not(:placeholder-shown)) > :first-child :is(a, button) {
+    visibility: hidden;
+  }
+}
+
 /* The browser draws its "clear" cross in blue. */
 .find::-webkit-search-cancel-button {
   filter: grayscale(1);
