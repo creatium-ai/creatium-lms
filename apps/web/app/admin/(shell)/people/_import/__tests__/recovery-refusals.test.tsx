@@ -4,7 +4,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import * as C from '../../_copy/import';
 import { ImportScreen } from '../ImportScreen';
+import { leftOutRows, saveCsv } from '../csv-file';
 import { refusal, sendCheck, sendImport } from '../send';
+
+vi.mock('../csv-file', async (original) => ({
+  ...(await original<object>()),
+  saveCsv: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -79,5 +85,15 @@ it('confirms the accepted person if only the same line remains refused', async (
   await recover(check(1, 0, 3), check(0, 1, 3));
   expect(document.activeElement?.textContent).toBe('1 person is here now');
   expect(screen.getByText(C.HERE_ABOUT)).toBeTruthy();
+  expect(sendImport).toHaveBeenCalledTimes(1);
+});
+
+it('downloads the latest advice when the same line is refused for another reason', async () => {
+  const later = check(0, 1, 3);
+  later.rows = later.rows.map((row) => ({ ...row, reason: 'ambiguous_team' }));
+  await recover(check(1, 0, 3), later);
+  expect(screen.getByText('1 person is here now')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: C.getLeftOut(1) }));
+  expect(saveCsv).toHaveBeenCalledWith(C.LEFT_OUT_FILE, leftOutRows(later));
   expect(sendImport).toHaveBeenCalledTimes(1);
 });
