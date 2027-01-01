@@ -62,6 +62,19 @@ describe('company sign-in details', () => {
   });
 });
 
+describe('joining with a work email', () => {
+  const link = () => screen.queryByRole('link', { name: 'Join with your work email' });
+
+  it('is offered only where the company has it on', async () => {
+    await show();
+    expect(link()).toBeNull();
+    cleanup();
+    send.mockResolvedValue(Response.json({ ...COMPANY, joining: true }));
+    await show();
+    expect(link()?.getAttribute('href')).toBe('/north-1/join');
+  });
+});
+
 describe('the company name and picture', () => {
   it('names the company in the tab and keeps the usual title for a missing page', async () => {
     const props = { params: Promise.resolve({ company: slug }) };

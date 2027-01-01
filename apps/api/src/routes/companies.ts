@@ -31,29 +31,48 @@ const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
 const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
   googleSettings(process.env).on && haveOwnSignIn(db, [id]);
 
+type TakesPeople = (organisationId: string) => Promise<boolean>;
+
+// No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
+async function lookup(db: Database, raw: string) {
+  const slug = CompanySlug.safeParse(raw);
+  const row = slug.success ? await findOrganisationBySlug(db, slug.data) : undefined;
+  if (!row) {
+    throw addressNotFound();
+  }
+  return row;
+}
+
+async function signInOf(
+  db: Database,
+  slug: string,
+  takesPeople: TakesPeople,
+): Promise<CompanySignIn> {
+  const { id, name, look, logo, icon, signIn } = await lookup(db, slug);
+  const [own, joining] = await Promise.all([saysOwnSignIn(db, id), takesPeople(id)]);
+  return {
+    ...{ name, look, logo, icon, signIn },
+    ...(own ? { ownSignIn: true as const } : {}),
+    ...(joining ? { joining: true as const } : {}),
+  };
+}
+
 /** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
-export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
+export function registerCompanyRoutes(
+  api: Api,
+  db: () => Database,
+  app: Express,
+  /** Whether people may join this company by themselves. */
+  takesPeople: TakesPeople = () => Promise.resolve(false),
+): void {
   if (process.env.COMPANY_ADDRESSES !== 'true') {
     return;
   }
-  // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
-  const lookup = async (raw: string) => {
-    const slug = CompanySlug.safeParse(raw);
-    const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
-    if (!row) {
-      throw addressNotFound();
-    }
-    return row;
-  };
   api.route({
     ...read,
     path: '/companies/:slug',
     response: CompanySignIn,
-    handler: async ({ params }) => {
-      const { id, name, look, logo, icon, signIn } = await lookup(params.slug);
-      const own = await saysOwnSignIn(db(), id);
-      return { name, look, logo, icon, signIn, ...(own ? { ownSignIn: true as const } : {}) };
-    },
+    handler: ({ params }) => signInOf(db(), params.slug, takesPeople),
   });
   for (const kind of PUBLIC_PICTURES) {
     api.route({
@@ -61,7 +80,7 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
       path: `/companies/:slug/${BRAND_PICTURES[kind]}`,
       response: BrandPicture,
       handler: async ({ params }) => {
-        const { id } = await lookup(params.slug);
+        const { id } = await lookup(db(), params.slug);
         const picture = await findBrandPicture(db(), id, kind);
         if (!picture) {
           throw addressNotFound();

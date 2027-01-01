@@ -292,6 +292,8 @@ describe('loading', () => {
       person_field_values: 0,
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_registrations: 0,
+      company_join_requests: 0,
       company_arrivals: 0,
       company_moves: 0,
       // None: an invite ends in a link someone could open.

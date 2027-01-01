@@ -396,6 +396,17 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     codeHash: createHash('sha256').update(lead).digest('hex'),
     expiresAt: new Date('2026-12-21T00:00:00Z'),
   });
+  await db
+    .insert(schema.companyRegistrations)
+    .values({ organisationId: org, domains: ['example.test'] });
+  await db.insert(schema.companyJoinRequests).values({
+    id: randomUUID(),
+    organisationId: org,
+    email: `joins-${org}@example.test`,
+    codeHash: createHash('sha256').update(org).digest('hex'),
+    expiresAt: new Date('2036-01-01T00:00:00Z'),
+    confirmedAt: new Date(),
+  });
   await db.insert(schema.calendarLinks).values({
     organisationId: org,
     userId: lead,

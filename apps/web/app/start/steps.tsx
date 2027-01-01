@@ -15,10 +15,12 @@ import { ERROR, type Problem } from './problems';
 import * as S from './start-styles';
 import type { SignUpForm } from './useSignUp';
 
-const wordsFor = (form: SignUpForm, ...of: Problem[]): string | undefined =>
+type Said = Pick<SignUpForm, 'problem'>;
+
+const wordsFor = (form: Said, ...of: Problem[]): string | undefined =>
   form.problem && of.includes(form.problem) ? ERROR[form.problem] : undefined;
 
-const said = (form: SignUpForm, ...of: Problem[]): ReactNode => {
+const said = (form: Said, ...of: Problem[]): ReactNode => {
   const words = wordsFor(form, ...of);
   return words ? <span role="alert">{words}</span> : undefined;
 };
@@ -115,8 +117,13 @@ export function Details({ form, origin, companyOnly, google }: DetailsProps): JS
   );
 }
 
+export interface CodeForm extends Said, Pick<SignUpForm, 'code' | 'again' | 'typeCode'> {
+  busy?: string;
+  run: (job: 'send') => Promise<void>;
+}
+
 /** One field and not six: a phone fills it in by itself, and a screen reader reads it as one. */
-export function Code({ form }: { form: SignUpForm }): JSX.Element {
+export function Code({ form }: { form: CodeForm }): JSX.Element {
   const busy = form.busy !== undefined;
   return (
     <>

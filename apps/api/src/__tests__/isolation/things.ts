@@ -38,6 +38,8 @@ export interface Things {
   mapping: string;
   jobRole: string;
   companyPolicy: string;
+  /** Somebody who waits for an admin's yes. */
+  joinRequest: string;
   ownField: string;
   /** A choice of that field, which is a list. */
   ownOption: string;
@@ -134,6 +136,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
     companyPolicy: (await first(schema.companyPolicies)).id,
+    joinRequest: (await first(schema.companyJoinRequests)).id,
     ownField: (await first(schema.ownFields)).id,
     ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,

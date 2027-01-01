@@ -36,5 +36,8 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.moved_here': 'finished moving',
   'organisation.sign_in_service_set': 'set a sign-in service for',
   'organisation.sign_in_service_removed': 'removed a sign-in service of',
+  'organisation.registration_changed': 'changed who may join by themselves at',
+  'organisation.registration_declined': 'declined a request to join',
+  'person.joined': 'confirmed the work email of',
   'organisation.account_released': 'released a sign-in account of',
 };

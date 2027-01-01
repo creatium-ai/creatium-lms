@@ -28,7 +28,10 @@ export async function liveInviteOf(tx: Transaction, userId: string) {
   return invite;
 }
 
-async function firstLink(tx: Transaction, actor: PeopleActor, userId: string, link: NewLink) {
+/** Nobody, when people join by themselves. */
+type LinkMaker = Pick<PeopleActor, 'organisationId'> & { id: string | null };
+
+async function firstLink(tx: Transaction, actor: LinkMaker, userId: string, link: NewLink) {
   const [row] = await tx
     .insert(personInvites)
     .values({
@@ -108,4 +111,23 @@ export async function issueLink(
     sendCount: row.sendCount,
   };
   return { ok: true, invite };
+}
+
+/**
+ * The link of somebody who is on the page already and goes on with it at once. No mail has it, so
+ * it holds back no later one. The caller holds the lock on the person.
+ */
+export async function setLinkInHand(
+  tx: Transaction,
+  { organisationId, userId }: { organisationId: string; userId: string },
+  link: NewLink,
+): Promise<void> {
+  const live = await liveInviteOf(tx, userId);
+  const { id } = live
+    ? await nextLink(tx, live.id, link)
+    : await firstLink(tx, { organisationId, id: null }, userId, link);
+  await tx
+    .update(personInvites)
+    .set({ lastMailOutcome: 'not_configured' })
+    .where(eq(personInvites.id, id));
 }

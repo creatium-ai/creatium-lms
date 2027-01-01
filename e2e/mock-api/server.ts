@@ -9,6 +9,7 @@ import { answerAnnouncements, isAnnouncementsPath } from './announcements.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath, pendingReads } from './brand.ts';
+import { answerRegistration, isRegistrationPath } from './company-registration.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { answerCatalog, catalogMenu, isCatalogPath } from './catalog.ts';
 import { answerCaptions, isCaptionsPath } from './captions.ts';
@@ -139,6 +140,7 @@ const AREAS: readonly Area[] = [
   { holds: isPackagesPath, answer: answerPackages },
   { holds: isLessonFilesPath, answer: answerLessonFiles },
   { holds: isAuditPath, answer: answerAudit },
+  { holds: isRegistrationPath, answer: answerRegistration },
   { holds: isCompanyPoliciesPath, answer: answerCompanyPolicies },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseFilePath, answer: answerCourseFile },

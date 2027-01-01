@@ -1,5 +1,6 @@
 'use server';
 
+import { answerJoin, saveJoining, type AnswerJoinResult, type SaveJoiningResult } from './joining';
 import { addMapping, changeMappingRole, removeMapping } from './mappings';
 import type { AddResult, ChangeResult, RemoveResult } from './mappings';
 import { createToken, revokeToken } from './tokens';
@@ -29,4 +30,12 @@ export async function createTokenAction(input: unknown): Promise<CreateResult> {
 
 export async function revokeTokenAction(id: unknown): Promise<RevokeResult> {
   return revokeToken(id);
+}
+
+export async function saveJoiningAction(input: unknown): Promise<SaveJoiningResult> {
+  return saveJoining(input);
+}
+
+export async function answerJoinAction(id: unknown, yes: unknown): Promise<AnswerJoinResult> {
+  return answerJoin(id, yes);
 }

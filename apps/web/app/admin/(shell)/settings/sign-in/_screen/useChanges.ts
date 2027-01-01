@@ -27,7 +27,13 @@ export interface Changes {
 // The call never came back, or the page is older than the server's code.
 const NO_ANSWER: Refused = { kind: 'refused', reason: 'unreachable', requestId: null };
 // After these the page no longer shows what the API holds.
-const STALE: ReadonlySet<string> = new Set(['signed_out', 'gone', 'moved', 'not_allowed']);
+const STALE: ReadonlySet<string> = new Set([
+  'signed_out',
+  'gone',
+  'moved',
+  'joining_changed',
+  'not_allowed',
+]);
 
 function leavesPageStale(result: { kind: string; reason?: string }): boolean {
   if (result.kind === 'invalid') {

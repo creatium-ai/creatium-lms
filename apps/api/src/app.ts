@@ -24,6 +24,7 @@ import { startMail } from './mail/start.js';
 import { registerJobRoutes } from './routes/jobs.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerCompanyPolicyRoutes } from './routes/company-policies.js';
+import { registerCompanyRegistration } from './routes/company-registration.js';
 import { registerMyCompanyPolicyRoutes } from './routes/my-company-policies.js';
 import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
@@ -160,7 +161,8 @@ export function createApp(given: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
   registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
-  registerCompanyRoutes(api, databaseOf(options), app);
+  const joining = registerCompanyRegistration(api, databaseOf(options), { invites, log });
+  registerCompanyRoutes(api, databaseOf(options), app, joining);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
