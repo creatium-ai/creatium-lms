@@ -8,6 +8,10 @@ import {
   openMyHandInFile,
   removeHandInFile,
 } from '../hand-in-files';
+import { putStream } from '../put-stream';
+
+// An upload goes past `fetch`, as `lesson-files.test.ts` tries with a real server.
+vi.mock('../put-stream', () => ({ putStream: vi.fn() }));
 
 const id = (last: number): string => `6e6e6e6e-0000-4000-8000-${String(last).padStart(12, '0')}`;
 const PARAMS = { attemptId: ATTEMPT_ID, fileId: id(1) };
@@ -30,14 +34,15 @@ const upload = (fileName: string, length = 4) =>
 describe('a file beside the work for an assignment', () => {
   it('is kept and removed at its own address', async () => {
     const { context, asked } = api();
+    vi.mocked(putStream).mockResolvedValueOnce(Response.json({ items: [], canHandIn: true }));
     expect(await forwardHandInFile(upload('My plan.pdf'), PARAMS, context)).toMatchObject({
       ok: true,
     });
-    await removeHandInFile(PARAMS, context);
-    expect(asked()).toEqual([
-      ['PUT', `${PATH}?fileName=My+plan.pdf`],
-      ['DELETE', PATH],
-    ]);
+    expect(putStream).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ method: 'PUT', url: `${PATH}?fileName=My+plan.pdf` }),
+    );
+    expect(await removeHandInFile(PARAMS, context)).toMatchObject({ ok: true });
+    expect(asked()).toEqual([['DELETE', PATH]]);
   });
 
   it('is opened by its learner, and by who may see that work', async () => {
@@ -52,6 +57,7 @@ describe('a file beside the work for an assignment', () => {
 
   it('is asked for with nothing but ids and a name, and is never too large', async () => {
     const { send, context } = api();
+    vi.mocked(putStream).mockClear();
     const bad = { ...PARAMS, fileId: '../me' };
     const missing = { ok: false, failure: { code: 'not_found' } };
     expect(await forwardHandInFile(upload('a.pdf'), bad, context)).toMatchObject(missing);
@@ -66,5 +72,6 @@ describe('a file beside the work for an assignment', () => {
       failure: { code: 'payload_too_large' },
     });
     expect(send).not.toHaveBeenCalled();
+    expect(putStream).not.toHaveBeenCalled();
   });
 });
