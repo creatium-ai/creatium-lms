@@ -1,5 +1,5 @@
 import { type KeptBack, type PersonRow } from '@open-lms/db';
-import { type Section } from './sections.js';
+import { type Section } from './section.js';
 
 const ESCAPED: Readonly<Record<string, string>> = {
   '&': '&amp;',
