@@ -60,12 +60,14 @@ export function startJobs(workers: Set<JobName>, options: Options) {
     started('overdue-moves', startMoveLimit(db, pauseHours, log)),
   ];
   if (sampleCourses) {
-    sweeps.push(started('ready-made-courses', startReadyCourses(db, sampleCourses, log)));
+    const stopGiving = started('ready-made-courses', startReadyCourses(db, sampleCourses, log));
+    sweeps.push(stopGiving);
   }
 
   // Nobody comes from another LMS while LTI is not set up.
   if (lti?.settings.ok) {
-    sweeps.push(started('scores-to-other-lms', startLtiScores(db, log, lti)));
+    const stopScores = started('scores-to-other-lms', startLtiScores(db, log, lti));
+    sweeps.push(stopScores);
   }
 
   if (storage && media) {
@@ -78,6 +80,5 @@ export function startJobs(workers: Set<JobName>, options: Options) {
     ]);
     sweeps.push(stopStorage);
   }
-  const stopSweeps = () => stopAll(sweeps);
-  return { stopSync, stopMovingIn, stopMail, stopNotifications, stopSweeps };
+  return { stopSync, stopMovingIn, stopMail, stopNotifications, stopSweeps: () => stopAll(sweeps) };
 }
