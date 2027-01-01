@@ -228,6 +228,18 @@ const sample = (courseId: string): Classroom => ({
   people: [person(21, 'Ada Lindqvist'), person(22, 'Kofi Mensah')],
 });
 
+/** The same date in the meeting room, going on now. The first person went in. */
+function goingOn({ lesson, people, ...rest }: Classroom): Classroom {
+  const now = Date.now();
+  const times = {
+    startsAt: new Date(now - HOUR).toISOString(),
+    endsAt: new Date(now + HOUR).toISOString(),
+  };
+  const past = lesson.past.map((date) => ({ ...date, ...times, place: null, meetingRoom: true }));
+  const joined = people.map((one, index) => (index === 0 ? { ...one, joined: true } : one));
+  return { ...rest, lesson: { ...lesson, past }, people: joined };
+}
+
 const done = (dateId: string): Answer => ({ status: 200, body: { id: dateId } });
 
 function addDate({ lesson }: Classroom, raw: unknown): Answer {
@@ -339,8 +351,9 @@ export async function answerClassroom(
   url: URL,
 ): Promise<void> {
   if (url.pathname === CONTROL_PATH) {
-    const { courseId } = (await readJson(req)) as { courseId: string };
-    classrooms.set(url.searchParams.get('token') ?? '', sample(courseId));
+    const { courseId, inRoom } = (await readJson(req)) as { courseId: string; inRoom?: boolean };
+    const room = sample(courseId);
+    classrooms.set(url.searchParams.get('token') ?? '', inRoom ? goingOn(room) : room);
     return send(res, { status: 200, body: { status: 'ok' } });
   }
   send(res, await answerCourse(req, url));
