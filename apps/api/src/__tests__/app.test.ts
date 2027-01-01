@@ -579,6 +579,15 @@ describe('the routes', () => {
         over: 'unit',
       },
       'get /progress/courses/:courseId/gradebook': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
+      'post /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections': {
+        permission: 'progress.read',
+        over: 'unit',
+        changes: true,
+      },
       'get /progress/courses/:courseId/gradebook/export': {
         permission: 'progress.read',
         over: 'unit',

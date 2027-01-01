@@ -56,6 +56,7 @@ describe('what the content of an enrolment reported', () => {
         cmi5: null,
         lti: null,
         handIn: null,
+        corrected: null,
       },
     ]);
     expect(await resultsOf(one.id, two.id)).toHaveLength(2);

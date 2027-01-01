@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { RowList, type TableColumn } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { GRADES_COPY, type LessonLine } from '../../../../_grades/words';
-import { CalmTable, NarrowOnly, WideOnly } from '../../../_ui/calm-list';
+import { CalmTable, NarrowOnly, Opener, WideOnly } from '../../../_ui/calm-list';
 import { Muted } from '../../../_list/styles';
 import { ScoreText } from '../_scores/ScoreText';
 import { GRADEBOOK_COPY as C } from './copy';
@@ -14,8 +14,10 @@ import type { GradebookView, PersonGrades } from './load';
 type Book = Extract<GradebookView, { kind: 'book' }>;
 /** What there is a column for, besides the person. */
 type Shown = Pick<Book, 'lessons' | 'categories' | 'enabled'>;
+type Open = (person: PersonGrades) => void;
 
 export interface GradesTableProps extends Shown {
+  courseId: string;
   rows: PersonGrades[];
   busy: boolean;
 }
@@ -45,8 +47,21 @@ const GradeCell = ({ grade }: { grade: string | null }): JSX.Element =>
   grade === null ? <None /> : <Grade>{grade}</Grade>;
 
 /** The name stays in view while the lessons scroll sideways, and the grade ends the row. */
-const columnsFor = ({ lessons, categories, enabled }: Shown): TableColumn<PersonGrades>[] => [
-  { key: 'name', header: C.name, width: NAME_WIDTH, pinned: true, cell: ({ name }) => name },
+const columnsFor = (
+  { lessons, categories, enabled }: Shown,
+  onOpen: Open,
+): TableColumn<PersonGrades>[] => [
+  {
+    key: 'name',
+    header: C.name,
+    width: NAME_WIDTH,
+    pinned: true,
+    cell: (person) => (
+      <Opener type="button" onClick={() => onOpen(person)}>
+        {person.name}
+      </Opener>
+    ),
+  },
   ...lessons.map(({ id, title }, index) => ({
     key: id,
     header: <Heading>{title}</Heading>,
@@ -77,11 +92,11 @@ function captionOf({ lines, grade }: PersonGrades, enabled: boolean): string {
 }
 
 /** The gradebook: a table where there is room, and on a phone a list that opens each person. */
-export function GradesTable({ rows, busy, ...shown }: GradesTableProps): JSX.Element {
+export function GradesTable({ courseId, rows, busy, ...shown }: GradesTableProps): JSX.Element {
   const { categories, enabled } = shown;
   const [seen, setSeen] = useState<string | null>(null);
   const open = rows.find(({ key }) => key === seen);
-  const columns = columnsFor(shown);
+  const columns = columnsFor(shown, ({ key }) => setSeen(key));
   return (
     <>
       <WideOnly>
@@ -107,7 +122,11 @@ export function GradesTable({ rows, busy, ...shown }: GradesTableProps): JSX.Ele
         />
       </NarrowOnly>
       {open ? (
-        <GradesDialog person={open} {...{ categories, enabled }} onClose={() => setSeen(null)} />
+        <GradesDialog
+          person={open}
+          {...{ courseId, categories, enabled }}
+          onClose={() => setSeen(null)}
+        />
       ) : null}
     </>
   );

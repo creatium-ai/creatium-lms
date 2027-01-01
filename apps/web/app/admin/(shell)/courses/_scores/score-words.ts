@@ -10,8 +10,11 @@ export interface Score {
   verdict: ReportedScore['verdict'];
   /** False while it may still change. */
   final: boolean;
+  /** A trainer set it by hand. Left out otherwise. */
+  corrected?: true;
 }
 
+const CORRECTED = 'Corrected';
 const VERDICT = { passed: 'Passed', failed: 'Failed' } as const;
 
 const pointsText = (points: number): string =>
@@ -34,14 +37,21 @@ export const toScores = (scores: readonly ReportedScore[]): Score[] =>
       amount: amountOf(score),
       verdict: score.verdict,
       final: score.final,
+      ...(score.corrected && { corrected: score.corrected }),
     }))
     .filter(({ amount, verdict }) => amount !== null || verdict !== null);
 
 const soFar = ({ final }: Score): string => (final ? '' : ' so far');
 
-/** The score in two parts, of which one may be missing. The last one says that it may change. */
+/**
+ * The score in two parts, of which one may be missing. The last one says that it may change, or
+ * that a trainer changed it.
+ */
 export function scoreParts(score: Score): Pick<Score, 'amount'> & { verdict: string | null } {
   const { amount, verdict } = score;
+  if (score.corrected) {
+    return { amount, verdict: CORRECTED };
+  }
   return verdict === null
     ? { amount: `${amount ?? ''}${soFar(score)}`, verdict: null }
     : { amount, verdict: `${VERDICT[verdict]}${soFar(score)}` };

@@ -57,7 +57,7 @@ export const ASSIGNMENT_ITEM = {
   handInWays: 'text,link',
 } satisfies ItemValues;
 
-/** Someone's attempt at an assignment, with one version handed in that waits. */
+/** Someone's attempt at an assignment, with one version handed in that waits, and a score by hand. */
 export async function seedHandIn(
   db: Database,
   {
@@ -82,6 +82,9 @@ export async function seedHandIn(
       body: 'My talk starts with a question.',
     })
     .returning();
+  await db
+    .insert(schema.gradeCorrections)
+    .values({ organisationId, attemptId: attempt.id, number: 1, score: 80, reason: 'Said aloud' });
   return { attemptId: attempt.id, handInId: version.id };
 }
 

@@ -113,16 +113,17 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 
 ## API
 
-| Route                                                    | Gives                                                                         |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
-| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
-| `GET /progress/courses/<id>/gradebook?search=ada`        | Everyone who has the course now, with their scores and course grade           |
-| `GET /progress/courses/<id>/gradebook/export`            | The whole gradebook as a CSV file                                             |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
+| Route                                                          | Gives                                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                      | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                         | Teams, with enrollments and how many are completed                            |
+| `GET /progress/courses?unit=<id>`                              | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`              | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late`       | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`              | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`                  | The whole gradebook as a CSV file                                             |
+| `GET /progress/courses/<id>/gradebook/<user>/lessons/<lesson>` | One score: what the lesson reported, and every correction                     |
+| `GET /progress/learners/export?status=late&unit=<id>`          | The people of every course as a CSV file                                      |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
@@ -132,6 +133,17 @@ A lesson that somebody marked as completed by hand, and that has no final score,
 person's grade. The gradebook, its file and the learner's own grades say "Marked complete" there. When
 every lesson that counts is so, the grade is "No grade, marked complete". A final score always counts,
 also one that comes after the mark, and when the mark is undone the lesson is waited for again.
+
+`POST /progress/courses/<id>/gradebook/<user>/lessons/<lesson>/corrections` corrects a score, with
+`{ "score": 85, "reason": "Marked again", "seen": 0 }`. `seen` is how many corrections the sender
+saw: with a newer one, nothing is saved and the answer is a 409. `"score": null` takes the last
+correction back. Whoever reads the gradebook of a person may do this, except for their own score and
+except an auditor. The corrected score is final and counts in the place of what the lesson reports,
+also of what it reports later. Every correction is kept with its reason. If the new grade reaches the
+pass grade and the lessons are done, the course is completed. No correction takes a completion away.
+A lesson has to be started first, and an assignment accepted. With a corrected score, a lesson that
+was marked as completed by hand counts in the grade again. For a course without lessons, `<lesson>`
+is the id of the course.
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the

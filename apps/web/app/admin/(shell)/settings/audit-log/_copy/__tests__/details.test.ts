@@ -167,6 +167,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.lesson_marked': ['person', LESSON_MARK],
   'enrolment.lesson_mark_removed': ['person', { courseId: ID, itemId: ID, lesson: 'Intro' }],
   'enrolment.renewed': ['person', { courseId: ID }],
+  'enrolment.grade_corrected': ['person', { courseId: ID }],
   'enrolment.hand_in_reviewed': ['person', { courseId: ID, decision: 'revise' }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],

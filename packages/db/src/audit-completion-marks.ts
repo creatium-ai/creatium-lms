@@ -47,6 +47,8 @@ export interface CompletionAudit {
   'enrolment.lesson_mark_removed': LessonMarkRemoved;
   /** They began the course again, to renew their certificate. */
   'enrolment.renewed': MarkRemoved;
+  /** A trainer corrected their score. What it was and why stays with the score. */
+  'enrolment.grade_corrected': MarkRemoved;
 }
 
 export const COMPLETION_DETAILS = {
@@ -55,6 +57,7 @@ export const COMPLETION_DETAILS = {
   'enrolment.lesson_marked': lessonMarked,
   'enrolment.lesson_mark_removed': lessonMarkRemoved,
   'enrolment.renewed': markRemoved,
+  'enrolment.grade_corrected': markRemoved,
 };
 
 const ON_PERSON = 'person';
@@ -64,4 +67,5 @@ export const COMPLETION_TARGETS = {
   'enrolment.lesson_marked': ON_PERSON,
   'enrolment.lesson_mark_removed': ON_PERSON,
   'enrolment.renewed': ON_PERSON,
+  'enrolment.grade_corrected': ON_PERSON,
 } as const;

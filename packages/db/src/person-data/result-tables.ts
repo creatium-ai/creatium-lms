@@ -24,6 +24,17 @@ export const RESULT_TABLES: readonly GivenTable[] = [
     large: 10,
   },
   {
+    table: schema.gradeCorrections,
+    time: schema.gradeCorrections.correctedAt,
+    file: 'learning',
+    as: 'corrected_scores',
+    why: 'their scores that a trainer corrected',
+    gives: columns('id attempt_id number score corrected_at'),
+    // As for a completion by hand: the reason is for the company, and can name others.
+    leaves: columns('organisation_id corrected_by reason'),
+    whose: ofAttempt,
+  },
+  {
     table: schema.ltiResults,
     time: schema.ltiResults.scoredAt,
     file: 'learning',

@@ -119,4 +119,19 @@ describe('the grade of someone with lessons marked by hand', () => {
     await undo(0);
     expect((await inBook()).grade).toMatchObject({ soFar: 0.8 });
   });
+
+  it('counts a marked lesson again once a trainer corrected its score', async () => {
+    const by = { ...course, userId: learner.id };
+    await launchScorm(w.db, by, { itemId: course.items[1] });
+    await mark(1);
+    expect(await inBook()).toMatchObject({ markedComplete: [course.items[1]] });
+    await w
+      .as(admin)
+      .post(`${bookPath()}/${learner.id}/lessons/${course.items[1]}/corrections`)
+      .send({ score: 60, reason: REASON, seen: 0 })
+      .expect(200);
+    const counted = { grade: { status: 'graded', score: 0.7 }, markedComplete: [] };
+    expect(await inBook()).toEqual(counted);
+    expect((await mine()).grades).toMatchObject(counted);
+  });
 });

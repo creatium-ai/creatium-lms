@@ -37,6 +37,7 @@ export * from './schema/attempts.js';
 export * from './schema/lesson-marks.js';
 export * from './schema/launch-results.js';
 export * from './schema/hand-ins.js';
+export * from './schema/grade-corrections.js';
 export * from './schema/scorm.js';
 export * from './schema/cmi5.js';
 export * from './schema/package-leftovers.js';

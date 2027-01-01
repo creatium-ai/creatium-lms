@@ -47,9 +47,11 @@ function amountOf({ scaled, raw }: SaidScore): string | null {
   return raw === null ? null : `${Number(raw.toFixed(DECIMALS))} ${raw === 1 ? 'point' : 'points'}`;
 }
 
-/** "85%, passed" or "40% so far". */
+/** "85%, passed", "85%, corrected" or "40% so far". */
 export function scoreWords(score: SaidScore): string {
-  const said = [amountOf(score), score.verdict].filter(Boolean).join(', ');
+  const said = [amountOf(score), score.corrected ? 'corrected' : score.verdict]
+    .filter(Boolean)
+    .join(', ');
   return `${said}${score.final ? '' : ' so far'}`;
 }
 

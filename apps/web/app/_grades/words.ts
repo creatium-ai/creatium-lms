@@ -20,6 +20,7 @@ export const GRADES_COPY = {
   /** Every lesson that counts was marked, and none has a score. */
   onlyMarked: 'No grade, marked complete',
   notCounted: 'Does not count',
+  corrected: 'Changed by your trainer',
 } as const;
 
 const SMALLEST = 0.01;

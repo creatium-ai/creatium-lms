@@ -205,6 +205,14 @@ async function giveCourses(
     reviewedAt: new Date(),
     reviewedBy: mentor.id,
   });
+  await db.insert(schema.gradeCorrections).values({
+    organisationId,
+    attemptId: attempt.id,
+    number: 1,
+    score: 95,
+    reason: `Asked by ${mentor.name}`,
+    correctedBy: mentor.id,
+  });
   return { courseId, attemptId: attempt.id };
 }
 

@@ -26,9 +26,21 @@ function fromTrainer({ score, decision }: NonNullable<KeptResult['handIn']>): Re
   return { scaled, raw: score, verdict: null, final: decision === 'accept' };
 }
 
+/** It stands, whatever the lesson reports later, until a trainer corrects it again. */
+const fromCorrection = (score: number): Reported => ({
+  scaled: score / MAX_SCORE,
+  raw: score,
+  verdict: null,
+  final: true,
+  corrected: true,
+});
+
 function reportedBy(kept: KeptResult): Reported | null {
   const { scorm: run, cmi5: played, lti: result, handIn, completedAt } = kept;
   const completed = completedAt !== null;
+  if (kept.corrected !== null) {
+    return fromCorrection(kept.corrected);
+  }
   if (run) {
     return fromPackage(run, completed);
   }
@@ -73,6 +85,24 @@ function onePerLesson(scores: readonly ReportedScore[]): ReportedScore[] {
     }
   }
   return [...chosen.values()];
+}
+
+/** What a lesson reported of one enrolment, as if nobody had corrected it. */
+export async function uncorrectedScore(
+  db: Database,
+  organisationId: string,
+  { enrolmentId, itemId }: { enrolmentId: string; itemId: string | null },
+): Promise<Reported | null> {
+  const kept = await listKeptResults(db, organisationId, [enrolmentId]);
+  const ofLesson = kept
+    .filter(({ item }) => (item?.id ?? null) === itemId)
+    .flatMap((one) => toScore({ ...one, corrected: null }));
+  const [score] = onePerLesson(ofLesson);
+  if (!score) {
+    return null;
+  }
+  const { item: _item, ...reported } = score;
+  return reported;
 }
 
 type Scored<T> = T & { scores: ReportedScore[] };
