@@ -12,6 +12,8 @@ import { LearnerPage } from '../../../pages/learner-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const WORDS = 'Keep three points of contact';
+// The tab that saves second is told that the note changed meanwhile.
+const CHANGED = [/^HTTP 409: \S+\/me\/notes\//, /^console error: .* status of 409 /];
 const LESSON = `/courses/${MODULE_COURSES.onboarding}/items/${itemId('onboarding', 1)}`;
 
 const openNotes = (page: Page) =>
@@ -49,7 +51,11 @@ test('a learner notes a moment of a video, and finds it among all their notes', 
   await expect(page.getByText('No notes yet.', { exact: false })).toBeVisible();
 });
 
-test('two tabs never lose words: the second one shows both', async ({ page, signInAs }) => {
+test('two tabs never lose words: the second one shows both', async ({
+  pageExpecting,
+  signInAs,
+}) => {
+  const page = await pageExpecting(CHANGED);
   await signInAs('modules-learner');
   await page.goto(LESSON);
   await openNotes(page);
