@@ -22,7 +22,12 @@ export type ImportStage =
   | { kind: 'importing'; file: string; check: ImportCheckResponse }
   /** No answer came, so it is asked whether the import was saved. */
   | { kind: 'finding' }
-  | { kind: 'done'; check: ImportCheckResponse; result: ImportResponse; found?: boolean };
+  | {
+      kind: 'done';
+      check: ImportCheckResponse;
+      result: ImportResponse;
+      rechecked?: ImportCheckResponse;
+    };
 
 export interface ImportProblem {
   title: string;
@@ -136,7 +141,7 @@ function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void
       kind: 'done',
       check,
       result: { added, changed, existing, skipped, peopleLimit, overLimit },
-      found: true,
+      rechecked: found.rechecked,
     });
   } else if (found.kind === 'not_saved') {
     shown.stopWith({ title: C.NOT_SAVED_TITLE, text: C.NOT_SAVED, again: true });

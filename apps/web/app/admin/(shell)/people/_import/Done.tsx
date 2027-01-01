@@ -16,7 +16,7 @@ export interface DoneProps {
   check: ImportCheckResponse;
   result: ImportResponse;
   /** The answer never came, and a later check found everyone here. */
-  found?: boolean;
+  rechecked?: ImportCheckResponse;
   onAnother: () => void;
 }
 
@@ -30,7 +30,10 @@ const InviteNext = ({ added, changed }: ImportResponse): JSX.Element | null =>
   added > 0 ? <Notice tone="info">{changed > 0 ? INVITE_NEW : C.INVITE_NEXT}</Notice> : null;
 
 /** What the import did, as the server counted it. */
-export function Done({ check, result, found, onAnother }: DoneProps): JSX.Element {
+export function Done({ check, result, rechecked, onAnother }: DoneProps): JSX.Element {
+  const found = rechecked !== undefined;
+  // Keep the original counts and sign-in steps, but offer the latest corrections.
+  const leftOut = rechecked ?? check;
   const router = useRouter();
   const words = wordsFor(check);
   const title = useRef<HTMLHeadingElement>(null);
@@ -55,11 +58,11 @@ export function Done({ check, result, found, onAnother }: DoneProps): JSX.Elemen
         <CodeSteps check={check} found={found} signInCode={result.signInCode} />
       ) : null}
       <InviteNext {...result} />
-      {check.overLimit === result.overLimit ? <AboutMarks check={check} /> : null}
+      {check.overLimit === result.overLimit ? <AboutMarks check={leftOut} /> : null}
       <S.Buttons>
         <Button onClick={() => router.push(PEOPLE_PATH)}>{C.SEE_PEOPLE}</Button>
         {check.counts.refused > 0 && check.overLimit === result.overLimit ? (
-          <GetLeftOut check={check} label={C.getLeftOut(check.counts.refused)} />
+          <GetLeftOut check={leftOut} label={C.getLeftOut(check.counts.refused)} />
         ) : null}
         <Button variant="tertiary" onClick={onAnother}>
           {C.IMPORT_ANOTHER}

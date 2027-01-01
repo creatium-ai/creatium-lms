@@ -80,11 +80,12 @@ function lineOf({ saving, score }: PracticeResult): string {
     : LINE[saving];
 }
 
-/** A successful retry removes Save again. Leave any focus the learner moved meanwhile alone. */
+/** Save again unmounts while saving. Restore its focus only if the learner didn't move it. */
 function usePracticeRetry({ saving, retry }: PracticeResult) {
   const close = useRef<HTMLButtonElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  function retryUnconfirmed(event: MouseEvent<HTMLButtonElement>) {
+  function onRetry(event: MouseEvent<HTMLButtonElement>) {
     returnFocus.current = document.activeElement === event.currentTarget;
     retry();
   }
@@ -92,12 +93,42 @@ function usePracticeRetry({ saving, retry }: PracticeResult) {
     if (saving === 'saving') {
       return;
     }
-    if (returnFocus.current && saving === 'saved' && document.activeElement === document.body) {
-      close.current?.focus();
+    if (returnFocus.current && document.activeElement === document.body) {
+      (again.current ?? close.current)?.focus();
     }
     returnFocus.current = false;
   }, [saving]);
-  return { close, retryUnconfirmed };
+  return { close, again, onRetry };
+}
+
+interface FeedbackProps extends Pick<PracticeStageProps, 'signInPath' | 'onClose'> {
+  result: PracticeResult;
+  broken: boolean;
+}
+
+function Feedback({ result, broken, signInPath, onClose }: FeedbackProps): JSX.Element {
+  const { close, again, onRetry } = usePracticeRetry(result);
+  return (
+    <>
+      <Bar>
+        <Outcome role="status">{lineOf(result)}</Outcome>
+        {/* Closing takes "Save again" away, so it waits for an answer, which always comes. */}
+        <Button
+          ref={close}
+          variant="secondary"
+          disabled={result.saving === 'saving'}
+          onClick={onClose}
+        >
+          Close
+        </Button>
+      </Bar>
+      <PracticeTrouble saving={result.saving} broken={broken} signInPath={signInPath}>
+        <Button ref={again} size="sm" variant="secondary" onClick={onRetry}>
+          Save again
+        </Button>
+      </PracticeTrouble>
+    </>
+  );
 }
 
 /** The coach or roleplay on its own server, inside the course page. */
@@ -106,7 +137,6 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const [broken, setBroken] = useState(false);
   const result = useResult(launch, live);
-  const { close, retryUnconfirmed } = usePracticeRetry(result);
   const { finish } = result;
   const [onBroken] = useState(() => () => setBroken(true));
   usePracticeMessages({ kind, launch, origin, frame, onFinished: finish, onBroken });
@@ -124,19 +154,7 @@ export function PracticeStage(props: PracticeStageProps): JSX.Element {
         referrerPolicy="origin"
         allowFullScreen
       />
-      <Bar>
-        <Outcome role="status">{lineOf(result)}</Outcome>
-        {/* Closing takes "Save again" away, so it waits for an answer, which always comes. */}
-        <Button
-          ref={close}
-          variant="secondary"
-          disabled={result.saving === 'saving'}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </Bar>
-      <PracticeTrouble {...{ result, broken, signInPath, retryUnconfirmed }} />
+      <Feedback {...{ result, broken, signInPath, onClose }} />
     </Stage>
   );
 }

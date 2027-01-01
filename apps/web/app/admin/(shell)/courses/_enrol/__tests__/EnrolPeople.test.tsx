@@ -321,11 +321,14 @@ describe('enrolling people', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Clear search' }));
     await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
     expect(searchPeopleAction).toHaveBeenLastCalledWith({});
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));
     await act(async () =>
-      pending.resolve({ kind: 'people', people: [person('p9', 'Zoe Park')], next: null }),
+      pending.resolve({ kind: 'people', people: [person('p1', 'Zoe Park', false)], next: null }),
     );
     expect(dialog.queryByRole('checkbox', { name: /Zoe Park/ })).toBeNull();
-    expect(dialog.getByRole('checkbox', { name: /Grace Mbeki/ })).toBeTruthy();
+    expect(dialog.getByRole<HTMLInputElement>('checkbox', { name: /Grace Mbeki/ }).checked).toBe(
+      true,
+    );
   });
 
   it('keeps both pages and their choices when the third page fails and is retried', async () => {
@@ -402,6 +405,74 @@ describe('enrolling people', () => {
     fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
     fireEvent.click(await dialog.findByRole('checkbox', { name: /Zoe Park/ }));
     expect(dialog.getByRole('button', { name: 'Enroll 2 people' })).toBeTruthy();
+  });
+
+  it('removes a deactivated choice on a new search and keeps the offscreen choice', async () => {
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: FIRST, next: 'p2' })
+      .mockResolvedValueOnce({ kind: 'people', people: [person('p9', 'Zoe Park')], next: null })
+      .mockResolvedValueOnce({
+        kind: 'people',
+        people: [person('p9', 'Zoe Park', false)],
+        next: null,
+      });
+    vi.mocked(enrolRoundAction).mockResolvedValue([{ userId: 'p1', outcome: 'enrolled' }]);
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace/ }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Show more people' }));
+    fireEvent.click(await dialog.findByRole('checkbox', { name: /Zoe/ }));
+    expect(dialog.getByText('2 people chosen')).toBeTruthy();
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
+    const zoe = await dialog.findByRole<HTMLInputElement>('checkbox', { name: /Zoe/ });
+    expect(zoe.disabled).toBe(true);
+    expect(zoe.checked).toBe(false);
+    expect(dialog.getByText('1 person chosen')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 1 person' }));
+    await dialog.findByText('1 person enrolled.');
+    expect(enrolRoundAction).toHaveBeenCalledExactlyOnceWith('c1', ['p1'], undefined);
+  });
+
+  it('unticks a repeated person deactivated on a later page until deliberately chosen again', async () => {
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: FIRST, next: 'p2' })
+      .mockResolvedValueOnce({
+        kind: 'people',
+        people: [person('p1', 'Grace Zulu', false)],
+        next: null,
+      });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace/ }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Show more people' }));
+    await dialog.findByText('Nobody chosen yet');
+    expect(dialog.getByRole<HTMLInputElement>('checkbox', { name: /Grace/ }).disabled).toBe(true);
+    expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Enroll' }).disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'grace' } });
+    const grace = await dialog.findByRole<HTMLInputElement>('checkbox', { name: /Grace/ });
+    expect(grace.checked).toBe(false);
+    fireEvent.click(grace);
+    expect(dialog.getByText('1 person chosen')).toBeTruthy();
+  });
+
+  it('keeps the submitted name for a refusal and retry if search returns during enrollment', async () => {
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Grace/ }));
+    const search = Promise.withResolvers<Awaited<ReturnType<typeof searchPeopleAction>>>();
+    const sent = Promise.withResolvers<Awaited<ReturnType<typeof enrolRoundAction>>>();
+    vi.mocked(searchPeopleAction).mockReturnValueOnce(search.promise);
+    vi.mocked(enrolRoundAction)
+      .mockReturnValueOnce(sent.promise)
+      .mockResolvedValueOnce([{ userId: 'p1', outcome: 'enrolled' }]);
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'grace' } });
+    await waitFor(() => expect(searchPeopleAction).toHaveBeenLastCalledWith({ q: 'grace' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 1 person' }));
+    await act(async () =>
+      search.resolve({ kind: 'people', people: [person('p1', 'Grace Mbeki', false)], next: null }),
+    );
+    await act(async () => sent.resolve([{ userId: 'p1', outcome: 'deactivated' }]));
+    expect(dialog.getByText(/Grace Mbeki:.*deactivated/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    await dialog.findByText('1 person enrolled.');
+    expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p1'], undefined);
   });
 });
 

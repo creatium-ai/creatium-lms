@@ -6,6 +6,10 @@ import type { LearnerRow } from './model';
 const isSame = (row: LearnerRow, one: LearnerRow): boolean =>
   row.key === one.key && Boolean(row.own) === Boolean(one.own);
 
+/** Still the same choice: what can be changed for them is what could be when they were chosen. */
+const isSame = (row: LearnerRow, one: LearnerRow): boolean =>
+  row.key === one.key && Boolean(row.own) === Boolean(one.own);
+
 /** The people of this page to change together. Someone who was removed is not one of them. */
 export function useDateSelection(rows: LearnerRow[]) {
   const [picked, setPicked] = useState<LearnerRow[]>([]);
