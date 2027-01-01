@@ -38,7 +38,10 @@ describe('the switch', () => {
     vi.mocked(turnMessages).mockResolvedValue('saved');
     renderInTheme(<OnOff settings={{ enabled: false, version: 3, reports: 0 }} />);
     turn();
-    expect(answer('Turn on')).toContain('You only see a message that somebody reports.');
+    const said = answer('Turn on');
+    expect(said).toContain('Everybody is on from the start');
+    expect(said).toContain('People in a course can find each other’s names.');
+    expect(said).toContain('You only see a message that somebody reports.');
     await waitFor(() => expect(turnMessages).toHaveBeenCalledWith({ enabled: true, version: 3 }));
   });
 

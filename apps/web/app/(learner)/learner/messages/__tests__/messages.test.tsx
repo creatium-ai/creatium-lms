@@ -165,6 +165,26 @@ describe('a conversation', () => {
     await waitFor(() => expect(readTo).toHaveBeenCalledWith({ id: ID, messageId: lineId(2) }));
   });
 
+  it('has read a message that came just before my own, once it is shown', async () => {
+    vi.useFakeTimers();
+    show(talk({ items: [message(1, true)] }));
+    const sent = { id: lineId(3), conversationId: ID, text: 'Mine', at: message(3, true).at };
+    vi.mocked(send).mockResolvedValue({ ok: true, message: sent });
+    write('Mine');
+    await act(async () => press('Send'));
+    expect(screen.getByText('Mine')).toBeTruthy();
+    expect(readTo).not.toHaveBeenCalled();
+
+    fetcher.mockImplementation(async () =>
+      Response.json(
+        talk({ items: [message(3, true, 'Mine'), message(2, false, 'Theirs'), message(1, true)] }),
+      ),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(LOOK_EVERY_MS));
+    expect(screen.getByText('Theirs')).toBeTruthy();
+    expect(readTo).toHaveBeenCalledExactlyOnceWith({ id: ID, messageId: lineId(3) });
+  });
+
   it('looks for news while it is seen', async () => {
     vi.useFakeTimers();
     show();
