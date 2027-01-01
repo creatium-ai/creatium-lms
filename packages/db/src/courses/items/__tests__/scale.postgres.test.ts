@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   finishedAt,
@@ -7,6 +7,7 @@ import {
   seedInModules,
   type InModules,
 } from '../../../__tests__/course-item-seeds.js';
+import { seedGroup } from '../../../__tests__/groups.js';
 import { seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
@@ -19,7 +20,7 @@ import { launchItem } from '../launch.js';
 import { searchMyLessons } from '../../../lesson-search/search.js';
 import { findMyOutline } from '../outline.js';
 
-const { attempts, courses, enrolments } = schema;
+const { attempts, courseItems, courses, enrolments } = schema;
 
 const url = process.env.TEST_POSTGRES_URL;
 const PEOPLE = 20_000;
@@ -183,5 +184,30 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
       .limit(1);
     expect(progress).toBeCloseTo(DONE / ITEMS);
     expect(Math.max(took.removing, took.adding)).toBeLessThan(30_000);
+  });
+
+  it('a save is as quick when 40 lessons are for some people only', async () => {
+    const group = await seedGroup(db, who.organisationId);
+    const { rows } = await pg.pool.query<{ id: string }>(
+      `select id from course_items where course_id = $1 and removed_at is null
+       order by position desc, id limit 40`,
+      [who.courseId],
+    );
+    const opensFor = { match: 'all' as const, conditions: [{ group }] };
+    const ids = rows.map(({ id }) => id);
+    await timed('forSome', () =>
+      saveItems(db, who, (tx) =>
+        tx.update(courseItems).set({ opensFor }).where(inArray(courseItems.id, ids)),
+      ),
+    );
+    expect(took.forSome).toBeLessThan(30_000);
+    // Nobody is in the group, so a learner who began none of the 40 has that many fewer to do.
+    const least = await pg.pool.query<{ share: number }>(
+      `select max(own.progress) as share from attempts own
+       join enrolments e on e.id = own.enrolment_id
+       where e.course_id = $1 and own.item_id is null and own.completed_at is null`,
+      [who.courseId],
+    );
+    expect(least.rows[0].share).toBeGreaterThanOrEqual(DONE / (ITEMS - 30));
   });
 });

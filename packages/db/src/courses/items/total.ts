@@ -5,7 +5,7 @@ import { type Database } from '../../sign-in.js';
 import { stillOpen } from '../access.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
-import { isForThem } from './for-people.js';
+import { isMeantFor, rulesOn } from './for-people.js';
 import { isRequired } from './shown.js';
 
 /**
@@ -70,41 +70,58 @@ interface Finished {
  */
 const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
 
-/** The required items. `is_limited`: it, or its module, is for some people only. */
+/** The required items, and who each is for. Both rules null: it is for everyone. */
 const requiredOf = (courseId: SQL): SQL => sql`
-  select i.id, i.module_id, i.opens_for, i.opens_for is not null or exists (
-    select 1 from course_modules m where m.id = i.module_id and m.opens_for is not null
-  ) as is_limited
+  select i.id, ${rulesOn(sql`i`)} as rules
   from course_items i where i.course_id = ${courseId} and ${isRequired()}`;
 
-/** How many of them are for the learner of `d`. Only the limited ones are asked about each time. */
-const COUNT_FOR_THEM = sql`
-  select (select count(*) from items where not items.is_limited) + count(*) as "count"
-  from items i join enrolments e on e.id = d.enrolment_id
-  where i.is_limited and ${isForThem(sql`i`, sql`e`)}`;
+/** Those for some people only, together where the rules are the same: each is asked about once. */
+const LIMITED = sql`
+  select rules, count(*) as lessons, array_agg(id) as ids from items
+  where rules <> array[null, null]::jsonb[] group by rules`;
 
-/** How far these learners are by what the items hold now: `total`, with one row for each. */
+/**
+ * How many of them are for the learner of `d`, as `isForThem` says: meant for them, or started. This
+ * is asked for every learner, so it reads only the limited ones and never the enrolment again.
+ */
+const COUNT_FOR_THEM = sql`(select count(*) from items where rules = array[null, null]::jsonb[])
+  + case when exists (select 1 from limited) then (
+    select coalesce(sum(case when ${isMeantFor(sql`l.rules`, sql`d`)} then l.lessons else (
+      select count(*) from unnest(d.begun) own(id) where own.id = any(l.ids)
+    ) end), 0) from limited l) else 0 end`;
+
+// Looked up, and not joined: without figures Postgres expects one lesson, and compared every attempt
+// of every learner with each of them.
+const COUNTS = sql`a.item_id in (select id from items)`;
+const IS_LIMITED = sql`a.item_id in (select unnest(ids) from limited)`;
+
+/**
+ * How far these learners are by what the items hold now: `total`, with one row for each. Worked out
+ * before anything is joined to it. Postgres expects the rules to cost so much that next to them every
+ * way to join looks the same, and it then compared each learner with every other.
+ */
 const totalOf = (courseId: SQL, people: SQL, finishedAt: SQL): SQL => sql`
-  items as (${requiredOf(courseId)}),
+  items as materialized (${requiredOf(courseId)}),
+  limited as materialized (${LIMITED}),
   done as (
-    select e.id as enrolment_id, e.removed_at,
+    select e.id, e.user_id, e.organisation_id, e.removed_at,
       coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
-        filter (where items.id is not null), 0) as shares,
-      count(a.completed_at) filter (where items.id is not null) as finished,
+        filter (where ${COUNTS}), 0) as shares,
+      count(a.completed_at) filter (where ${COUNTS}) as finished,
+      array_agg(a.item_id) filter (where ${IS_LIMITED}) as begun,
       sum(a.time_spent_seconds) as seconds,
       max(a.last_activity_at) as last_activity_at
     from enrolments e
     join attempts a on a.enrolment_id = e.id and a.item_id is not null
-    left join items on items.id = a.item_id
     where e.course_id = ${courseId} and ${people}
     group by e.id
   ),
-  total as (
-    select d.enrolment_id, d.seconds, d.last_activity_at,
+  total as materialized (
+    select d.id as enrolment_id, d.seconds, d.last_activity_at,
       case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
       case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
         as completed_at
-    from done d cross join lateral (${COUNT_FOR_THEM}) n
+    from done d cross join lateral (select ${COUNT_FOR_THEM} as "count" offset 0) n
   )`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course

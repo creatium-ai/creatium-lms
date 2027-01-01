@@ -23,6 +23,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts dropCircle',
     'courses/modules/restore.ts lastModule',
     'courses/modules/restore.ts putBack',
     'courses/modules/restore.ts removedItem',
@@ -32,6 +33,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
+    'courses/people-rules/taken-out.ts keepRules',
+    'courses/people-rules/taken-out.ts rulesToKeep',
     'courses/sessions/gone.ts cancelDatesOf',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
@@ -86,7 +89,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/preview/packages.ts previewScormFile',
     'courses/preview/packages.ts previewScormPackage',
   ],
+  'the caller holds the course, or looked for it with the condition': [
+    'courses/items/total.ts requiredOf',
+  ],
   'part of a read of an enrolment, or after one': [
+    // Before a launch or an outline, and it only says which kinds of rules there are.
+    'courses/items/rules-in.ts rulesIn',
     'courses/due.ts dueOfEnrolmentAt',
     'courses/item-counts.ts itemCounts',
     // The preview reads it without an enrolment, once it found the course with the condition.
@@ -97,7 +105,11 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/for-people.ts rulesOn',
     'courses/items/opening.ts opensAt',
+    'courses/items/opens-when.ts lessonAsked',
+    'courses/items/opens-when.ts moduleAsked',
+    'courses/items/opens-when.ts waitsFor',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
   ],
