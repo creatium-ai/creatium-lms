@@ -401,7 +401,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
-    ...(content.kind === 'page' && { page: guide }),
+    ...(content.kind === 'page' && { page: guide, ...(session.explains && { canExplain: true }) }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

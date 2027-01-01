@@ -3,6 +3,7 @@
 import type { CaptionLanguage, Playback } from '@open-lms/contracts';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
+import { explainPage } from '../_client/explain-page';
 import {
   captionsAddress,
   confirmFinished,
@@ -29,6 +30,8 @@ export interface LessonCalls {
   readOutline: typeof readOutline;
   launchItem: typeof launchItem;
   readItemPage: typeof readItemPage;
+  /** Says a written lesson in short. Without it nobody is offered that. */
+  explainPage?: typeof explainPage;
   /** Whether a learner can use the regular launch while lesson words are unavailable. */
   startWithoutPage?: true;
   confirmFinished: typeof confirmFinished;
@@ -75,6 +78,7 @@ export const LEARNER_CALLS: LessonCalls = {
   readOutline,
   launchItem,
   readItemPage,
+  explainPage,
   startWithoutPage: true,
   confirmFinished,
   sendProgress,

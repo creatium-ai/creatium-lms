@@ -30,7 +30,7 @@ import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
-import { contentToRead, launchItem, readOutline } from './outline.ts';
+import { contentToRead, explainItem, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
   answerCalendarLink,
@@ -214,6 +214,12 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'POST',
+    path: new RegExp(`^/me/courses/${ANY}/items/${ANY}/explanation$`),
+    name: 'explain',
+    run: withId((c) => explainItem(c.session, c.id, c.itemId)),
+  },
+  {
+    method: 'POST',
     path: new RegExp(`^/me/attempts/${ANY}/progress$`),
     name: 'progress',
     run: withId((c) => reportProgress(c.session, c.id, c.body)),
@@ -357,6 +363,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
   'paths-down': (session) => void (session.pathsDown = true),
   'packages-off': (session) => void (session.packagesOff = true),
+  'explain-lessons': (session) => void (session.explains = true),
   // The next launch asks for a report as seldom as the real API does.
   'slow-reports': (session) => void (session.reportEverySeconds = REAL_REPORT_EVERY_SECONDS),
   'slow-answers': (session, { count }) => void (session.answerAfterMs = count ?? 0),

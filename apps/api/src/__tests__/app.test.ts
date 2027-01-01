@@ -609,6 +609,7 @@ describe('the routes', () => {
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/page': 'signed-in',
+      'post /me/courses/:courseId/items/:itemId/explanation': 'signed-in',
     });
   });
 

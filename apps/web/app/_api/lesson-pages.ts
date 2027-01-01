@@ -8,6 +8,7 @@ import {
   LessonPicture,
   PageDraft,
   PageDraftStatus,
+  PageExplanation,
   PageVersion,
   PageVersions,
   SavedPage,
@@ -71,6 +72,15 @@ export const readMyItemPage = (at: ItemParams): Promise<ApiResult<ItemPage>> =>
     method: 'GET',
     path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/page`,
     shape: ItemPage,
+  });
+
+/** A lesson in short, by the company's AI provider. It has up to two minutes to answer. */
+export const explainMyItemPage = (at: ItemParams): Promise<ApiResult<PageExplanation>> =>
+  callApi({
+    method: 'POST',
+    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/explanation`,
+    shape: PageExplanation,
+    timeoutMs: 125_000,
   });
 
 /** A picture in a lesson of one of the person's own courses. */
