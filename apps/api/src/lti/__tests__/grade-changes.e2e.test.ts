@@ -1,6 +1,6 @@
 import { ok } from 'node:assert/strict';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { CourseProgress, MyCourse, MyOutline, MyProgress } from '@open-lms/contracts';
+import { CourseProgress, Gradebook, MyCourse, MyOutline, MyProgress } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { eq } from 'drizzle-orm';
 import { type Actor } from '../../__tests__/world.js';
@@ -58,6 +58,42 @@ async function savedGrade(attemptId: string) {
 }
 
 const points = { scoreGiven: 7, scoreMaximum: 10 };
+
+it('shows a learner corrected tool grades only while the course shares grades', async () => {
+  const book = await gradebook();
+  const { courseId, learner, send } = book;
+  const admin = await w.actor(['admin']);
+  const off = { enabled: false };
+  const on = { enabled: true, weights: [{ itemId: courseId, weight: 1 }] };
+  const settings = `/courses/${courseId}/grade-settings`;
+  const mine = async () => {
+    const res = await learner.call('get', `/me/courses/${courseId}/grades`);
+    expect(res.status).toBe(200);
+    return res.body;
+  };
+  const check = async (grade: object, scores: object[]) => {
+    const staff = await manager.call('get', `/progress/courses/${courseId}/gradebook`);
+    const { items } = Gradebook.parse(staff.body);
+    expect(items).toMatchObject([{ userId: learner.id, grade, scores }]);
+    expect(await mine()).toMatchObject({ enabled: true, grade, scores });
+  };
+  expect((await send(1, { scoreGiven: 17, scoreMaximum: 20 })).status).toBe(204);
+  const { completedAt } = await book.course();
+  ok(completedAt);
+  expect(await mine()).toEqual(off);
+  expect((await admin.call('put', settings, { was: off, settings: on })).status).toBe(200);
+  await check({ status: 'graded', score: 0.85 }, [{ lessonId: courseId, raw: 17, scaled: 0.85 }]);
+
+  expect((await send(2, { gradingProgress: 'PendingManual' })).status).toBe(204);
+  await check({ status: 'pending', missing: [courseId], soFar: null }, []);
+  await expectCompleted(book, completedAt);
+
+  expect((await send(3, { scoreGiven: 0, scoreMaximum: 20 })).status).toBe(204);
+  await check({ status: 'graded', score: 0 }, [{ lessonId: courseId, raw: 0, scaled: 0 }]);
+  expect((await admin.call('put', settings, { was: on, settings: off })).status).toBe(200);
+  expect(await mine()).toEqual(off);
+  await expectCompleted(book, completedAt);
+});
 
 it('shows a correction to zero as a final grade', async () => {
   const { send, report } = await gradebook();
