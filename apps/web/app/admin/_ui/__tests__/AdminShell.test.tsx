@@ -12,6 +12,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 
+vi.mock('../../_search/actions', () => ({ searchAction: vi.fn() }));
 vi.mock('../logo-mark.svg', () => ({ default: { src: '/logo-mark.svg' } }));
 vi.mock('../maker-ground.webp', () => ({ default: { src: '/maker-ground.webp' } }));
 

@@ -37,7 +37,7 @@ export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
   { route: '/admin/notifications/people', who: 'admin', filters: ['search=asha'] },
-  { route: '/admin/notifications', who: 'admin' },
+  { route: '/admin/notifications', who: 'admin', filters: ['search=asha'] },
   {
     route: '/audit-events',
     counted: 'when asked',
@@ -108,7 +108,7 @@ export const LISTS: readonly List[] = [
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
   { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },
-  { route: '/me/notifications', who: 'learner' },
+  { route: '/me/notifications', who: 'learner', filters: ['search=asha'] },
   {
     route: '/me/lesson-search',
     who: 'learner',
