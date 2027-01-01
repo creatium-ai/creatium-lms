@@ -4,7 +4,7 @@ import {
   type HandInRow as HandInListRow,
   type MyHandIns,
 } from '@open-lms/contracts';
-import { canHandIn, type HandInOf, type HandInRow, type Work } from '@open-lms/db';
+import { type HandInOf, type HandInRow, type MyVersion, type Work } from '@open-lms/db';
 import { iso } from './course-shapes.js';
 
 export const toWork = (work: HandedInWork): Work => ({
@@ -23,9 +23,18 @@ export const toHandIn = ({ format, body, decision, reviewedAt, ...row }: HandInR
       : null,
 });
 
-export const toMyHandIns = (versions: HandInRow[]): MyHandIns => ({
-  items: versions.map(toHandIn),
-  canHandIn: canHandIn(versions.at(0)),
+/** Said only of work from before a renewal. */
+export const roundOf = ({ earlierRound }: Pick<MyVersion, 'earlierRound'>) =>
+  earlierRound && { earlierRound };
+
+interface Mine {
+  versions: MyVersion[];
+  canHandIn: boolean;
+}
+
+export const toMyHandIns = ({ versions, canHandIn }: Mine): MyHandIns => ({
+  items: versions.map((version) => ({ ...toHandIn(version), ...roundOf(version) })),
+  canHandIn,
 });
 
 /** The address is only for someone without a name. */
@@ -37,11 +46,17 @@ export const toHandInLearner = ({ id, name, email }: HandInOf['learner']) => ({
 
 const STATES = { accept: 'accepted', revise: 'revise' } as const;
 
-export const toHandInListRow = ({ handIn, learner, lesson }: HandInOf): HandInListRow => ({
+export const toHandInListRow = ({
+  handIn,
+  learner,
+  lesson,
+  ...round
+}: HandInOf): HandInListRow => ({
   id: handIn.id,
   number: handIn.number,
   state: handIn.decision ? STATES[handIn.decision] : 'waiting',
   handedInAt: iso(handIn.handedInAt),
   learner: toHandInLearner(learner),
   lesson,
+  ...roundOf(round),
 });

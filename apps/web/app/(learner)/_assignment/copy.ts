@@ -13,6 +13,7 @@ export const ASSIGNMENT_COPY = {
   loading: 'Loading your work',
   earlier: 'Earlier versions',
   comment: 'From your trainer',
+  earlierRound: 'From before you renewed your certificate.',
 } as const;
 
 export const WAY_LABEL: Readonly<Record<HandInWay, string>> = { text: 'Text', link: 'Link' };

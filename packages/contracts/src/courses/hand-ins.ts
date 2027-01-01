@@ -8,6 +8,8 @@ export const MAX_SCORE = 100;
 const Score = z.int().min(0).max(MAX_SCORE);
 const Decision = z.enum(['accept', 'revise']);
 const Timestamp = z.iso.datetime();
+/** From before the learner began to renew their certificate. It says nothing of the round that runs. */
+const EarlierRound = z.literal(true).optional();
 
 export const HandedInWork = z.discriminatedUnion('format', [TextHandIn, LinkHandIn]);
 export type HandedInWork = z.infer<typeof HandedInWork>;
@@ -26,6 +28,7 @@ export const HandIn = z.object({
     z.object({ format: z.literal('link'), url: z.string() }),
   ]),
   handedInAt: Timestamp,
+  earlierRound: EarlierRound,
   /** Null while it waits for a trainer. The score changes no skill level. */
   review: z
     .object({
@@ -38,10 +41,10 @@ export const HandIn = z.object({
 });
 export type HandIn = z.infer<typeof HandIn>;
 
-/** What the caller handed in for one assignment, the newest version first. */
+/** What the caller handed in for one assignment in every round, the newest version first. */
 export const MyHandIns = z.object({
   items: z.array(HandIn),
-  /** Nothing waits for a trainer, and nothing was accepted. */
+  /** In this round nothing waits for a trainer, and nothing was accepted. */
   canHandIn: z.boolean(),
 });
 export type MyHandIns = z.infer<typeof MyHandIns>;
@@ -71,6 +74,7 @@ export const HandInRow = z.object({
   handedInAt: Timestamp,
   learner: Learner,
   lesson: Lesson,
+  earlierRound: EarlierRound,
 });
 export type HandInRow = z.infer<typeof HandInRow>;
 
@@ -87,6 +91,7 @@ export type HandInParams = z.infer<typeof HandInParams>;
 export const HandInForReview = z.object({
   learner: Learner,
   lesson: Lesson.extend({ instructions: z.string() }),
+  earlierRound: EarlierRound,
   /** Every version, the newest first. Only the newest can be reviewed, and only once. */
   versions: z.array(HandIn).min(1),
   /** The newest version waits, and the caller may answer it. */

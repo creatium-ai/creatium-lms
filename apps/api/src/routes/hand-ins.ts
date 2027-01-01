@@ -21,7 +21,7 @@ import { allows, changesOverUnits, overUnits, type Api } from '../http/route.js'
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, noSuchCourse } from './course-shapes.js';
-import { toHandIn, toHandInLearner, toHandInListRow } from './hand-in-shapes.js';
+import { roundOf, toHandIn, toHandInLearner, toHandInListRow } from './hand-in-shapes.js';
 
 // Whoever may read how a person is doing reads what they handed in, and nobody else. They answer
 // it too, unless they only audit or it is their own.
@@ -38,12 +38,13 @@ const NOT_REVIEWED: Record<Exclude<ReviewResult['status'], 'saved'>, () => ApiEr
 };
 
 const toForReview = (
-  { learner, lesson, instructions, versions }: HandInToReview,
+  { learner, lesson, instructions, versions, ...round }: HandInToReview,
   mayAnswer: boolean,
 ) => ({
   learner: toHandInLearner(learner),
   lesson: { ...lesson, instructions },
   versions: versions.map(toHandIn),
+  ...roundOf(round),
   canReview: mayAnswer && versions[0].decision === null,
 });
 

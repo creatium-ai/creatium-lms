@@ -23,6 +23,9 @@ export const HAND_IN_COPY = {
   revise: 'Ask for changes',
   sending: 'Saving',
   close: 'Close',
+  earlierRound: 'from before the renewal',
+  earlierRoundSaid:
+    'From before this person began to renew their certificate. Your answer does not complete the lesson they have to do again.',
   gone: 'This work can no longer be opened.',
   changed: 'Someone else changed this hand-in, so nothing was saved. This is what it is now.',
   unpublished: 'Publish the course to review this.',

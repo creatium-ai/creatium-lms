@@ -6,9 +6,10 @@ import { courseInScope, enrolledIn } from '../course-scope.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
 import { notDeleted } from '../not-deleted.js';
 import { type Page, toPage } from '../paging.js';
+import { itemOfAttempt } from '../played.js';
 import { countedInReports } from '../progress-counts.js';
 import { timeText } from '../raw.js';
-import { type HandInRow, versionsOf } from './rows.js';
+import { type HandInRow, ofEarlierRound, versionsOf } from './rows.js';
 
 export interface OfCourse {
   scope: UnitScope;
@@ -25,18 +26,21 @@ const whose = {
   handIn: handIns,
   learner: { id: users.id, name: users.displayName, email: users.email },
   lesson: { id: courseItems.id, title: courseItems.title },
+  earlierRound: ofEarlierRound,
 };
 
 export interface HandInOf {
   handIn: HandInRow;
   learner: { id: string; name: string | null; email: string };
   lesson: { id: string; title: string };
+  /** From before the learner began to renew their certificate. */
+  earlierRound: boolean;
 }
 
 /**
  * The hand-ins a reader may see: of people who are in the course now and whose progress the scope
- * covers, for the lessons the course has now. Someone who is taken out, or moves to a team the
- * reader does not cover, takes their work along.
+ * covers, for the lessons the course has now, hidden ones and earlier rounds included. Someone who
+ * is taken out, or moves to a team the reader does not cover, takes their work along.
  */
 export const mayBeSeen = ({ scope, courseId }: OfCourse): SQL | undefined =>
   and(
@@ -57,7 +61,7 @@ const seen = (db: Database, of: OfCourse, where: SQL | undefined, key: SQL<strin
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(users, eq(users.id, enrolments.userId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
-    .innerJoin(courseItems, eq(courseItems.id, attempts.itemId))
+    .innerJoin(courseItems, itemOfAttempt)
     .where(and(mayBeSeen(of), where));
 
 export const isNewest: SQL = sql`${handIns.number} = (
@@ -74,7 +78,7 @@ const ORDERS = {
   },
 } as const;
 
-/** One page of the newest version of each person's work. */
+/** One page of the newest version of each person's work, in each round. */
 export async function listHandIns(
   db: Database,
   { show, after, limit, ...of }: HandInsRequest,
@@ -122,7 +126,7 @@ export interface HandInToReview extends HandInOf {
   versions: HandInRow[];
 }
 
-/** One hand-in with every version of the same work. Undefined for one the reader may not see. */
+/** One hand-in with every version of the same work, in its round. Undefined for one the reader may not see. */
 export async function findHandIn(
   db: Database,
   of: OfCourse & { handInId: string },

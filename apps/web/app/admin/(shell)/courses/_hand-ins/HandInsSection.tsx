@@ -32,6 +32,7 @@ const toItem = (row: HandInRow, onOpen: (row: HandInRow) => void): RowListItem =
   caption: (
     <>
       {row.lesson.title}, <LocalDate iso={row.handedInAt} dayFirst />
+      {row.earlierRound ? `, ${C.earlierRound}` : null}
     </>
   ),
   badge: <Lozenge tone={STATE[row.state].tone}>{STATE[row.state].label}</Lozenge>,

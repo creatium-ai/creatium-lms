@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { isNewestAnswer } from './hand-ins/rows.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
 
@@ -11,6 +12,7 @@ const {
   courseModules,
   courses,
   enrolments,
+  handIns,
   ltiEarlierResults,
   ltiLineItems,
   ltiResults,
@@ -30,6 +32,8 @@ export interface KeptResult {
     typeof ltiResults.$inferSelect,
     'scoreGiven' | 'scoreMaximum' | 'activityProgress' | 'gradingProgress'
   > | null;
+  /** What a trainer gave for the work handed in. They can still change it until they accept. */
+  handIn: Pick<typeof handIns.$inferSelect, 'score' | 'decision'> | null;
 }
 
 /** The course's own attempt, one for each item that was started, and those a renewal set aside. */
@@ -38,7 +42,7 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt, lt(attempts.number, 0)),
 );
 
-const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(reportedKind, kind);
+const plays = (kind: 'scorm' | 'cmi5' | 'lti' | 'assignment'): SQL => eq(reportedKind, kind);
 
 const saidByTool = <T extends typeof ltiResults | typeof ltiEarlierResults>(table: T) => ({
   scoreGiven: table.scoreGiven as T['scoreGiven'],
@@ -59,6 +63,7 @@ const RESULT = {
   cmi5: { record: cmi5Registrations.record },
   lti: saidByTool(ltiResults),
   earlierLti: saidByTool(ltiEarlierResults),
+  handIn: { score: handIns.score, decision: handIns.decision },
 };
 
 const reported = or(
@@ -66,6 +71,7 @@ const reported = or(
   isNotNull(cmi5Registrations.id),
   isNotNull(ltiResults.lineItemId),
   isNotNull(ltiEarlierResults.lineItemId),
+  isNotNull(handIns.score),
 );
 
 /** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */
@@ -112,6 +118,10 @@ export async function listKeptResults(
         eq(ltiEarlierResults.attemptId, attempts.id),
         eq(ltiEarlierResults.lineItemId, ltiLineItems.id),
       ),
+    )
+    .leftJoin(
+      handIns,
+      and(eq(handIns.attemptId, attempts.id), isNewestAnswer(attempts.id), plays('assignment')),
     )
     .where(
       and(

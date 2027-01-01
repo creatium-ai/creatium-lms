@@ -4,6 +4,7 @@ import { courses, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { wholeOrganisation } from '../unit-scope.js';
 import { findGradedCourse, type GradedCourse } from './graded-lessons.js';
+import { isNewestAnswer } from './hand-ins/rows.js';
 import { isRequired } from './items/shown.js';
 import { notDeleted } from './not-deleted.js';
 import { rowsOf } from './raw.js';
@@ -40,8 +41,8 @@ function same(left: GradePolicy, right: GradePolicy): boolean {
 
 /**
  * Whether someone enrolled now has a score in a lesson that can count, also one from before they
- * renewed their certificate. A cmi5 record is
- * searched as text: `jsonb` refuses some characters that content may send.
+ * renewed their certificate. A cmi5 record is searched as text: `jsonb` refuses some characters
+ * that content may send.
  */
 async function hasScores(db: Database, { organisationId, courseId }: CourseKey): Promise<boolean> {
   const [found] = await rowsOf<{ any: boolean }>(
@@ -59,7 +60,9 @@ async function hasScores(db: Database, { organisationId, courseId }: CourseKey):
         and e.removed_at is null and (i.id is null or ${isRequired()})
         and c.deleted_at is null
         and (s.score_scaled is not null or l.score_given is not null or o.score_given is not null
-          or r.record::text ~ '"scaled": ?-?[0-9]')
+          or r.record::text ~ '"scaled": ?-?[0-9]'
+          or exists (select 1 from hand_ins where hand_ins.attempt_id = a.id
+            and hand_ins.score is not null and ${isNewestAnswer(sql`a.id`)}))
     ) as "any"`,
   );
   return found.any;

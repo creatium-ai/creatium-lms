@@ -45,4 +45,8 @@ An outside tool has one score for each person, which the next one replaces. So t
 copied to `lti_earlier_results` first. A tool does not say which launch a score is for. After a
 renewal began, a score from before the person opened the lesson again is ignored.
 
+**Work handed in for an assignment** stays readable for the trainer and the learner, marked as from
+before the renewal. Work that still waits can be reviewed. That answer and its score belong to the
+earlier round: they complete nothing in the new one, and its own final score goes first.
+
 All of it is in the file of a person's data, and moves with the company to another server.

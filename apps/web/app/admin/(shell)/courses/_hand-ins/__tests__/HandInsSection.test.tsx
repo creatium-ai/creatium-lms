@@ -119,6 +119,15 @@ describe('the hand-ins of a course', () => {
     expect(screen.queryByLabelText(C.comment)).toBeNull();
   });
 
+  it('says of work from before a renewal that it is, and still takes an answer', async () => {
+    vi.mocked(readHandIn).mockResolvedValue({ ...work, earlierRound: true });
+    await show(page([{ ...row, earlierRound: true }]));
+    expect(screen.getByText(new RegExp(C.earlierRound))).toBeTruthy();
+    await open();
+    expect(within(dialog()).getByText(C.earlierRoundSaid)).toBeTruthy();
+    expect(within(dialog()).getByRole('button', { name: C.accept })).toBeTruthy();
+  });
+
   it('shows what was reviewed when asked', async () => {
     vi.mocked(readHandIns).mockResolvedValue(page([{ ...row, state: 'accepted' }]));
     await show(page([]));

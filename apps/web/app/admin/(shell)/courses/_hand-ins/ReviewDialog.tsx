@@ -62,6 +62,7 @@ const Answers = ({ sending, answer }: Reviewing): JSX.Element => (
 
 const Work = ({ work }: { work: HandInForReview }): JSX.Element => (
   <>
+    {work.earlierRound ? <S.Quiet>{C.earlierRoundSaid}</S.Quiet> : null}
     <S.Version>
       <S.Heading>{C.instructions}</S.Heading>
       <S.Written>{work.lesson.instructions}</S.Written>

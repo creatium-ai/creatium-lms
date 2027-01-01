@@ -4,13 +4,23 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CourseHandIns,
   ErrorBody,
+  Gradebook,
   HandInForReview,
   ItemLaunchResponse,
   MyHandIns,
   MyOutline,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { ASSIGNMENT_ITEM, seedCourse, seedItem, seedModule, seedUnit } from '@open-lms/db/testing';
+import {
+  ASSIGNMENT_ITEM,
+  expiresIn,
+  giveCertificates,
+  renew,
+  seedCourse,
+  seedItem,
+  seedModule,
+  seedUnit,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const EMPTY = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
@@ -44,12 +54,20 @@ async function opened(roles: Parameters<World['actor']>[0] = []) {
   const courseId = await seedCourse(w.db, w.org, EMPTY);
   const module = await seedModule(w.db, { organisationId: w.org, courseId });
   const itemId = await seedItem(w.db, module, 0, ASSIGNMENT_ITEM);
-  await w.db.insert(schema.enrolments).values({ organisationId: w.org, userId: who.id, courseId });
-  const launched = await who.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
-  const { content, attempt } = ItemLaunchResponse.parse(launched.body);
-  const mine = `/me/attempts/${attempt.attemptId}/hand-ins`;
+  const learner = { organisationId: w.org, userId: who.id, courseId };
+  const [enrolment] = await w.db.insert(schema.enrolments).values(learner).returning();
+  const launch = async () => {
+    const launched = await who.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
+    return ItemLaunchResponse.parse(launched.body);
+  };
+  const addressOf = ({ attempt }: ItemLaunchResponse) =>
+    `/me/attempts/${attempt.attemptId}/hand-ins`;
+  const first = await launch();
+  const { content } = first;
+  const mine = addressOf(first);
+  const openAgain = async () => addressOf(await launch());
   const course = `/progress/courses/${courseId}/hand-ins`;
-  return { who, courseId, content, mine, course };
+  return { who, courseId, content, mine, course, enrolment, openAgain };
 }
 
 /** The same, with work that waits. */
@@ -218,5 +236,55 @@ describe('answering a hand-in', () => {
     const { one } = await waiting();
     const res = await trainer.call('post', `${one}/review`, body);
     expect(codeOf(res)).toEqual([400, 'validation_failed']);
+  });
+});
+
+describe('the score a trainer gives', () => {
+  const inGradebook = async (courseId: string) => {
+    const { body } = await trainer.call('get', `/progress/courses/${courseId}/gradebook`);
+    return Gradebook.parse(body).items[0].scores;
+  };
+
+  it('is that of the lesson: so far while it has to change, and final once it is accepted', async () => {
+    const { who, courseId, mine, one, course } = await waiting();
+    expect(await inGradebook(courseId)).toEqual([]);
+    await trainer.call('post', `${one}/review`, { ...CHANGES, score: 40 });
+    expect(await inGradebook(courseId)).toMatchObject([{ scaled: 0.4, raw: 40, final: false }]);
+    const newer = written('With an ending.');
+    await who.call('post', mine, newer);
+    await trainer.call('post', `${course}/${newer.id}/review`, ACCEPT);
+    expect(await inGradebook(courseId)).toMatchObject([
+      { scaled: 0.9, raw: 90, verdict: null, final: true },
+    ]);
+  });
+
+  it('is none where the work was only accepted', async () => {
+    const { courseId, one } = await waiting();
+    await trainer.call('post', `${one}/review`, { decision: 'accept' });
+    expect(await inGradebook(courseId)).toEqual([]);
+  });
+
+  it('stands after a renewal until the new round has a final one', async () => {
+    const { who, courseId, one, course, enrolment, openAgain } = await waiting();
+    await giveCertificates(w.db, enrolment);
+    await trainer.call('post', `${one}/review`, ACCEPT);
+    await expiresIn(w.db, enrolment, 20);
+    expect(await renew(w.db, enrolment)).toMatchObject({ status: 'started' });
+    expect(await inGradebook(courseId)).toMatchObject([{ raw: 90 }]);
+
+    const mine = await openAgain();
+    const newer = written('Another talk.');
+    const handedIn = MyHandIns.parse((await who.call('post', mine, newer)).body);
+    expect(handedIn.items.map(({ earlierRound }) => earlierRound)).toEqual([undefined, true]);
+    const list = await trainer.call('get', `${course}?show=reviewed`);
+    expect(CourseHandIns.parse(list.body).items).toMatchObject([{ earlierRound: true }]);
+    expect(HandInForReview.parse((await trainer.call('get', one)).body).earlierRound).toBe(true);
+
+    await trainer.call('post', `${course}/${newer.id}/review`, { ...CHANGES, score: 20 });
+    expect(await inGradebook(courseId)).toMatchObject([{ raw: 90, final: true }]);
+    const last = written('Another talk, better.');
+    await who.call('post', mine, last);
+    await trainer.call('post', `${course}/${last.id}/review`, { decision: 'accept', score: 60 });
+    expect(await inGradebook(courseId)).toMatchObject([{ raw: 60, final: true }]);
   });
 });

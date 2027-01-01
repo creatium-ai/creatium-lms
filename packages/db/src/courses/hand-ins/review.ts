@@ -63,6 +63,8 @@ async function save(
   if (review.decision !== 'accept') {
     return [];
   }
+  // The database changes no attempt of an earlier round, so work from before a renewal completes
+  // nothing in the round that runs: the answer stays with the work.
   const said = { completed: true, progress: null, totalTimeSeconds: 0 };
   return (await saveContentResult(tx, found.handIn.attemptId, said))?.events ?? [];
 }

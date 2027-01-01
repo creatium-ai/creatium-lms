@@ -38,6 +38,7 @@ const Version = ({ version }: { version: HandIn }): JSX.Element => (
         {versionText(version.number)}, <LocalDate iso={version.handedInAt} dayFirst />
       </span>
     </S.State>
+    {version.earlierRound ? <S.Quiet>{C.earlierRound}</S.Quiet> : null}
     {version.review ? <Answer review={version.review} /> : null}
     <Work work={version.work} />
   </S.Version>

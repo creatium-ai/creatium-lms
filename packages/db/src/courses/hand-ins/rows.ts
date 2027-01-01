@@ -1,6 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm';
-import { handIns } from '../../schema.js';
+import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { attempts, handIns } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { attemptItemId } from '../played.js';
 
 export type HandInRow = typeof handIns.$inferSelect;
 export type HandInFormat = HandInRow['format'];
@@ -11,7 +13,7 @@ export interface Work {
   body: string;
 }
 
-/** Every version of one person's work, the newest first. */
+/** Every version of one person's work in one round of the course, the newest first. */
 export const versionsOf = (
   db: Database,
   { organisationId, attemptId }: Pick<HandInRow, 'organisationId' | 'attemptId'>,
@@ -21,6 +23,33 @@ export const versionsOf = (
     .from(handIns)
     .where(and(eq(handIns.organisationId, organisationId), eq(handIns.attemptId, attemptId)))
     .orderBy(desc(handIns.number));
+
+/** Whether it was handed in before the learner began to renew their certificate. */
+export const ofEarlierRound = sql<boolean>`(${attempts.pastItemId} is not null)`;
+
+export type MyVersion = HandInRow & { earlierRound: boolean };
+
+/** What this learner handed in for the same assignment in every round, the newest round first. */
+export async function versionsInAllRounds(
+  db: Database,
+  { organisationId, attemptId }: Pick<HandInRow, 'organisationId' | 'attemptId'>,
+): Promise<MyVersion[]> {
+  const asked = alias(attempts, 'asked');
+  const sameLesson = sql`coalesce(${asked.itemId}, ${asked.pastItemId}) = ${attemptItemId}`;
+  const rows = await db
+    .select({ version: handIns, earlierRound: ofEarlierRound })
+    .from(handIns)
+    .innerJoin(attempts, eq(attempts.id, handIns.attemptId))
+    .innerJoin(asked, and(eq(asked.enrolmentId, attempts.enrolmentId), sameLesson))
+    .where(and(eq(handIns.organisationId, organisationId), eq(asked.id, attemptId)))
+    .orderBy(desc(attempts.number), desc(handIns.number));
+  return rows.map(({ version, earlierRound }) => ({ ...version, earlierRound }));
+}
+
+/** The newest version that a trainer answered: the only one whose score is the lesson's. */
+export const isNewestAnswer = (attemptId: SQL | typeof attempts.id): SQL => sql`hand_ins.number = (
+  select max(answered.number) from hand_ins answered
+  where answered.attempt_id = ${attemptId} and answered.decision is not null)`;
 
 /** Nothing waits for a trainer and nothing was accepted. `newest` is undefined for a first one. */
 export const canHandIn = (newest: HandInRow | undefined): boolean =>

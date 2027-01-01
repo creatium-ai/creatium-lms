@@ -33,7 +33,7 @@ const rowsOf = (attemptId: string) =>
 describe('handing in', () => {
   it('keeps the work, which waits and completes nothing', async () => {
     const a = await seedAssignment(t.db, org);
-    expect(await a.read()).toEqual({ status: 'found', versions: [] });
+    expect(await a.read()).toEqual({ status: 'found', versions: [], canHandIn: true });
 
     expect(await a.handIn('My plan')).toMatchObject({
       status: 'handed_in_now',
@@ -101,7 +101,7 @@ describe('handing in', () => {
     const b = await seedAssignment(t.db, org);
     const id = await a.handedIn('Theirs');
     expect(await b.handIn('Theirs', id)).toEqual({ status: 'handed_in' });
-    expect(await b.read()).toEqual({ status: 'found', versions: [] });
+    expect(await b.read()).toMatchObject({ status: 'found', versions: [] });
   });
 
   it('is not finished by the learner’s own word', async () => {

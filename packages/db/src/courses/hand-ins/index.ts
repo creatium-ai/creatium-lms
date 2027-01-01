@@ -13,4 +13,4 @@ export {
   type NewHandIn,
 } from './mine.js';
 export { type Review, reviewHandIn, type ReviewResult } from './review.js';
-export { canHandIn, type HandInRow, type Work } from './rows.js';
+export { type HandInRow, type MyVersion, type Work } from './rows.js';

@@ -4,21 +4,37 @@ import { handIns } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAccess, stillOpen } from '../access.js';
 import { type AttemptState, changeAttempt, RETURNING_ATTEMPT } from '../attempt-state.js';
+import { isShown } from '../items/shown.js';
 import { holdAttempt } from '../items/total.js';
 import { type AttemptOwner, type AttemptRefusal } from '../progress.js';
 import { rowsOf } from '../raw.js';
-import { canHandIn, type HandInRow, versionsOf, type Work } from './rows.js';
+import {
+  canHandIn,
+  type HandInRow,
+  type MyVersion,
+  versionsInAllRounds,
+  versionsOf,
+  type Work,
+} from './rows.js';
 
-/** `handed_in`: something waits, was accepted, or is asked for in another way by now. */
+/**
+ * `handed_in`: something waits, was accepted, or is asked for in another way by now, or the learner
+ * began the course again.
+ */
 type HandInRefusal =
   Exclude<AttemptRefusal, 'superseded' | 'changed' | 'wrong_rule'> | 'not_assignment' | 'handed_in';
 
+/** What the learner handed in, in every round, and whether they can hand in now. */
+interface Mine {
+  versions: MyVersion[];
+  canHandIn: boolean;
+}
+
 export type MyHandInsResult =
-  { status: 'found'; versions: HandInRow[] } | { status: Exclude<HandInRefusal, 'handed_in'> };
+  ({ status: 'found' } & Mine) | { status: Exclude<HandInRefusal, 'handed_in'> };
 
 export type HandInResult =
-  | { status: 'handed_in_now'; versions: HandInRow[]; attempt: AttemptState | null }
-  | { status: HandInRefusal };
+  ({ status: 'handed_in_now'; attempt: AttemptState | null } & Mine) | { status: HandInRefusal };
 
 interface Standing {
   enrolmentId: string;
@@ -26,6 +42,8 @@ interface Standing {
   published: boolean;
   open: boolean;
   there: boolean;
+  /** A renewal set it aside: to read, and not to add to. */
+  past: boolean;
   ways: string | null;
 }
 
@@ -35,11 +53,12 @@ async function standingOf(db: Database, owner: AttemptOwner): Promise<Standing |
     db,
     sql`select e.id::text as "enrolmentId", e.removed_at is not null as "removed",
                c.published and c.deleted_at is null as "published", ${stillOpen()} as "open",
-               i.removed_at is null as "there", i.hand_in_ways as "ways"
+               ${isShown()} as "there", i.hand_in_ways as "ways",
+               a.past_item_id is not null as "past"
         from attempts a
         join enrolments e on e.id = a.enrolment_id
         join courses c on c.id = e.course_id
-        join course_items i on i.id = a.item_id
+        join course_items i on i.id = coalesce(a.item_id, a.past_item_id)
         where a.id = ${owner.attemptId} and a.organisation_id = ${owner.organisationId}
           and e.user_id = ${owner.userId}`,
   );
@@ -60,10 +79,19 @@ function refusalOf(found: Standing | undefined): Exclude<HandInRefusal, 'handed_
   return order.find(([refused]) => refused)?.[1];
 }
 
+async function mineOf(db: Database, owner: AttemptOwner, past: boolean): Promise<Mine> {
+  const versions = await versionsInAllRounds(db, owner);
+  const newest = versions.find(({ earlierRound }) => !earlierRound);
+  return { versions, canHandIn: !past && canHandIn(newest) };
+}
+
 /** What the caller handed in for one assignment, while the course is open to them. */
 export async function myHandIns(db: Database, owner: AttemptOwner): Promise<MyHandInsResult> {
-  const refused = refusalOf(await standingOf(db, owner));
-  return refused ? { status: refused } : { status: 'found', versions: await versionsOf(db, owner) };
+  const found = await standingOf(db, owner);
+  const refused = refusalOf(found);
+  return refused
+    ? { status: refused }
+    : { status: 'found', ...(await mineOf(db, owner, found?.past ?? false)) };
 }
 
 /** What someone hands in. `id` stands for one press: sent again with it, nothing is added. */
@@ -81,9 +109,10 @@ const noteActivity = (tx: Transaction, attemptId: string) =>
 
 async function keep(
   tx: Transaction,
-  { id, organisationId, attemptId, format, body }: NewHandIn,
+  sent: NewHandIn,
   before: readonly HandInRow[],
 ): Promise<HandInResult> {
+  const { id, organisationId, attemptId, format, body } = sent;
   const number = (before.at(0)?.number ?? 0) + 1;
   const [added] = await tx
     .insert(handIns)
@@ -95,19 +124,23 @@ async function keep(
     return { status: 'handed_in' };
   }
   const attempt = (await noteActivity(tx, attemptId)) ?? null;
-  return { status: 'handed_in_now', versions: [added, ...before], attempt };
+  return { status: 'handed_in_now', ...(await mineOf(tx, sent, false)), attempt };
 }
 
-async function add(tx: Transaction, sent: NewHandIn, ways: string | null): Promise<HandInResult> {
+async function add(
+  tx: Transaction,
+  sent: NewHandIn,
+  { ways, past }: Pick<Standing, 'ways' | 'past'>,
+): Promise<HandInResult> {
   const { id, format, body } = sent;
   const before = await versionsOf(tx, sent);
   const same = before.find((version) => version.id === id.toLowerCase());
   if (same) {
     return same.format === format && same.body === body
-      ? { status: 'handed_in_now', versions: before, attempt: null }
+      ? { status: 'handed_in_now', ...(await mineOf(tx, sent, past)), attempt: null }
       : { status: 'handed_in' };
   }
-  if (!canHandIn(before.at(0)) || !ways?.split(',').includes(format)) {
+  if (past || !canHandIn(before.at(0)) || !ways?.split(',').includes(format)) {
     return { status: 'handed_in' };
   }
   return keep(tx, sent, before);
@@ -127,5 +160,5 @@ export const handInWork = (db: Database, sent: NewHandIn): Promise<HandInResult>
     await holdAccess(tx, sql`${early.enrolmentId}::uuid`);
     const found = await standingOf(tx, sent);
     const refused = refusalOf(found);
-    return refused ? { status: refused } : add(tx, sent, found?.ways ?? null);
+    return refused ? { status: refused } : add(tx, sent, found ?? { ways: null, past: false });
   });

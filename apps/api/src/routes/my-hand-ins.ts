@@ -30,7 +30,7 @@ export function registerMyHandIns(api: Api, db: () => Database): void {
       if (result.status !== 'found') {
         throw NOT_HANDED_IN[result.status]();
       }
-      return toMyHandIns(result.versions);
+      return toMyHandIns(result);
     },
   });
 
@@ -51,7 +51,7 @@ export function registerMyHandIns(api: Api, db: () => Database): void {
         throw NOT_HANDED_IN[result.status]();
       }
       await afterLearning(log, result.attempt?.events, giveNextIn(db()));
-      return toMyHandIns(result.versions);
+      return toMyHandIns(result);
     },
   });
 }

@@ -69,7 +69,7 @@ export function HandInForm({ work, accepts }: HandInFormProps): JSX.Element {
       ) : null}
       <Field {...work} />
       <Button type="submit" size="lg" loading={isSending} busyLabel={C.sending}>
-        {mine && mine.items.length > 0 ? C.sendAgain : C.send}
+        {mine?.items.some(({ earlierRound }) => !earlierRound) ? C.sendAgain : C.send}
       </Button>
     </S.Form>
   );

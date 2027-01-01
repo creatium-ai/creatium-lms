@@ -149,6 +149,15 @@ describe('an assignment for a learner', () => {
     expect(screen.getAllByText('My first try')).toHaveLength(2);
   });
 
+  it('says what is from before a renewal, and begins afresh', async () => {
+    const items = [version({ review: { ...revise, decision: 'accept' }, earlierRound: true })];
+    vi.mocked(readHandIns).mockResolvedValue(ok({ items, canHandIn: true }));
+    await show();
+    expect(await screen.findByText(C.earlierRound)).toBeTruthy();
+    expect(screen.getByRole('button', { name: C.send })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: C.sendAgain })).toBeNull();
+  });
+
   it('shows what is there now when another window was first', async () => {
     vi.mocked(sendHandIn).mockResolvedValue(refused('conflict', 409));
     await show();
