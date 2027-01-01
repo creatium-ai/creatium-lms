@@ -17,6 +17,8 @@ test('an admin turns on automatic course files, downloads one and restores it', 
   page,
   signInAs,
 }) => {
+  // One of its steps looks at every size.
+  test.setTimeout(240_000);
   const courses = new CoursesPage(page);
   await signInAs('it-admin');
 
