@@ -22,6 +22,7 @@ import {
 } from './courses.ts';
 import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
+import { writtenLesson, WRITTEN_PAGE } from './pics-lesson.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import { endRenewal } from './renewals.ts';
@@ -64,6 +65,8 @@ const guide = bookDoc(
     ],
   })),
 );
+
+const pageOf = (id: string) => (id === WRITTEN_PAGE ? writtenLesson : guide);
 
 const NOT_SET_UP = refuse(503, 'content_unavailable');
 
@@ -401,7 +404,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     resumePositionSeconds: attempt.positionSeconds,
     reportEverySeconds: session.reportEverySeconds,
     playback,
-    ...(content.kind === 'page' && { page: guide }),
+    ...(content.kind === 'page' && { page: pageOf(content.pageId) }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

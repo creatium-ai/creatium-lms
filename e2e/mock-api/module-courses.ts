@@ -5,6 +5,7 @@ import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
 import { MOCK_API_PORT } from './personas.ts';
+import { WRITTEN_PAGE } from './pics-lesson.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -161,7 +162,8 @@ const onboarding = (): MockEnrolment =>
             description: 'What a customer means by "too expensive".',
             content: clip(8, 50),
           },
-          { title: 'Our pricing page', content: page('pricing', 'on_open') },
+          // On this branch only: a written lesson to take pictures of.
+          { title: 'How to talk about the price', content: { kind: 'page', pageId: WRITTEN_PAGE } },
         ],
       },
       {
