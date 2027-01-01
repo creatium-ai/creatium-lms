@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CourseModules,
   CourseProgress,
+  Gradebook,
   ItemLaunchResponse,
   MyCourse,
+  MyCourseGrades,
   MyOutline,
   UploadedCmi5Item,
   UploadedScormItem,
@@ -12,7 +14,9 @@ import {
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  expiresIn,
   FILE_ITEM,
+  giveCertificates,
   PAGE_ITEM,
   openRealPostgres,
   ROLEPLAY_ITEM,
@@ -292,6 +296,46 @@ async function finishPackages(
   );
   expect(finished.status).toBe(200);
 }
+
+it('keeps the other lesson score when a renewal replaces one final score', async () => {
+  const archive = cmi5Zip(courseXml({ attributes: 'moveOn="CompletedAndPassed"' }));
+  const course = await packagedCourse(w, archive);
+  const { learner, courseId, enrolmentId, scormItem, cmi5Item } = course;
+  const who = { id: enrolmentId, courseId, userId: learner.id, organisationId: w.org };
+  await giveCertificates(w.db, who);
+  const admin = await w.actor(['admin']);
+  const path = `/courses/${courseId}`;
+  const weights = [scormItem, cmi5Item].map((itemId) => ({ itemId, weight: 1 }));
+  const change = { was: { enabled: false }, settings: { enabled: true, weights } };
+  expect((await admin.call('put', `${path}/grade-settings`, change)).status).toBe(200);
+  await finishPackages(w, course);
+  await expiresIn(w.db, who, 10);
+
+  const check = async (scaled: number, score: number) => {
+    const own = await learner.call('get', `/me${path}/grades`);
+    const staff = await admin.call('get', `/progress${path}/gradebook`);
+    const expected = {
+      grade: { status: 'graded', score },
+      scores: [
+        { lessonId: scormItem, raw: 90 },
+        { lessonId: cmi5Item, scaled },
+      ],
+    };
+    expect(MyCourseGrades.parse(own.body)).toMatchObject(expected);
+    expect(Gradebook.parse(staff.body).items).toMatchObject([{ userId: learner.id, ...expected }]);
+  };
+  await check(0.82, 0.86);
+  expect((await learner.call('post', `/me${path}/certificate/renewal`)).status).toBe(200);
+  const next = await start(w, { learner, courseId, itemId: cmi5Item });
+  expect((await next.post(next.says('initialized'))).status).toBe(200);
+  await check(0.82, 0.86);
+  const result = await next.post(
+    next.says('completed', COMPLETED),
+    next.says('passed', { ...PASSED, score: { scaled: 0.92 } }),
+  );
+  expect(result.status).toBe(200);
+  await check(0.92, 0.91);
+});
 
 async function addReading({ author }: PlayerWorld, courseId: string): Promise<string> {
   const path = `/courses/${courseId}/modules`;
