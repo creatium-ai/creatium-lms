@@ -205,6 +205,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'own_field.reordered': ['organisation', {}],
   'messages.turned_on': ['organisation', {}],
   'messages.turned_off': ['organisation', {}],
+  'messages.reports_read': ['organisation', {}],
   'messages.report_closed': ['organisation', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],

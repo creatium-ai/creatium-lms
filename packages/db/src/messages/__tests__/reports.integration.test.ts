@@ -108,6 +108,22 @@ describe('a report', () => {
   });
 });
 
+describe('reading reports', () => {
+  it('is in the log, and names nobody', async () => {
+    const { c, admin, ana, ben } = await talk();
+    const read = async () =>
+      (await logOf(c.organisationId)).filter(({ action }) => action === 'messages.reports_read');
+    await listMessageReports(db, admin);
+    expect(await read()).toEqual([]);
+    const bad = await wrote(db, ben, ana, 'Bad words');
+    await reportMessage(db, ana, { conversationId: bad.conversationId, messageId: bad.id });
+    await listMessageReports(db, admin);
+    const log = await read();
+    expect(log).toMatchObject([{ actorId: admin.id, targetId: c.organisationId, details: {} }]);
+    expect(JSON.stringify(log)).not.toMatch(new RegExp(`${ana.id}|${ben.id}|${bad.id}|Bad words`));
+  });
+});
+
 describe('the switch of the company', () => {
   it('is off at first, and only somebody who runs the LMS turns it', async () => {
     const org = await seedOrganisation(db);

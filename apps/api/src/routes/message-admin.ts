@@ -68,7 +68,9 @@ function registerReports(api: Api, db: UseDb): void {
     path: REPORTS,
     access,
     response: MessageReports,
-    handler: async ({ principal }) => ({ items: await listMessageReports(db(), principal) }),
+    handler: async ({ principal, requestId }) => ({
+      items: await listMessageReports(db(), actorOf(principal, requestId)),
+    }),
   });
 
   api.route({

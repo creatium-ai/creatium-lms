@@ -1,8 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openTestDb, type TestDb } from '../../__tests__/test-db.js';
-import { messageConversations, messages, notifications, users } from '../../schema.js';
-import { countUnopened, myNotifications } from '../../notifications/index.js';
+import {
+  messageConversations,
+  messages,
+  notificationReceipts,
+  notifications,
+  users,
+} from '../../schema.js';
+import { countUnopened, myNotifications, openAllNotifications } from '../../notifications/index.js';
 import {
   blockOther,
   deleteMyMessage,
@@ -105,6 +111,37 @@ describe('the notice in the bell', () => {
     expect((await myConversations(db, ben, page))[0].unread).toBe(false);
     await wrote(db, ana, ben);
     expect(await noticesOf(ben)).toBe(1);
+  });
+
+  it('is new again for a later message once all were marked as read', async () => {
+    const { ana, ben } = await pair();
+    await wrote(db, ana, ben);
+    const ofBen = eq(notificationReceipts.userId, ben.id);
+    const before = new Date(Date.now() - 60_000);
+    await db.update(notificationReceipts).set({ sentAt: before, pushedAt: before }).where(ofBen);
+    const receipts = () => db.select().from(notificationReceipts).where(ofBen);
+    // Before it is opened, another message changes nothing.
+    await wrote(db, ana, ben);
+    expect(await receipts()).toMatchObject([{ sentAt: before, pushedAt: before }]);
+
+    await openAllNotifications(db, ben);
+    expect(await noticesOf(ben)).toBe(0);
+    await wrote(db, ana, ben);
+    expect(await noticesOf(ben)).toBe(1);
+    const [receipt, ...more] = await receipts();
+    expect(more).toEqual([]);
+    // Without a time here, the next round of phone alerts takes it.
+    expect(receipt).toMatchObject({ openedAt: null, pushedAt: null });
+    expect(receipt.sentAt.getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  it('goes when my own newer message is read, with the one that came before it', async () => {
+    const { ana, ben } = await pair();
+    await wrote(db, ana, ben);
+    const { id: messageId, conversationId } = await wrote(db, ben, ana);
+    expect(await readUpTo(db, ben, { conversationId, messageId })).toBe(true);
+    expect(await noticesOf(ben)).toBe(0);
+    expect((await myConversations(db, ben, page))[0].unread).toBe(false);
   });
 
   it('stays while a newer message waits, and an older one never makes it unread again', async () => {

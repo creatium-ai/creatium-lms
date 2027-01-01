@@ -24,7 +24,7 @@ function registerPlaces(api: Api, db: UseDb): void {
     errors,
     handler: async ({ principal }) => {
       await requireMessages(db(), principal);
-      return messagePlaces(db(), principal);
+      return messagePlaces(db(), principal, RUNS_COURSES);
     },
   });
 
