@@ -120,6 +120,10 @@ const ofLesson = and(
   isNotNull(reportedKind),
 );
 
+/** Its fields are worked out, so they are read as an object of nulls where no work was answered. */
+const ifAnswered = <T extends { decision: unknown }>(handIn: T | null): T | null =>
+  handIn?.decision ? handIn : null;
+
 /**
  * What the content of these enrolments reported, items in the order of their course. Whoever asks
  * has already checked that the enrolments may be read. Nothing of an item that was taken out, of
@@ -161,6 +165,10 @@ export async function listKeptResults(
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position), desc(attempts.number));
-  // A tool's next score replaced the one from before the renewal, of which a copy was kept.
-  return rows.map(({ earlierLti, ...kept }) => ({ ...kept, lti: kept.lti ?? earlierLti }));
+  return rows.map(({ earlierLti, ...kept }) => ({
+    ...kept,
+    // A tool's next score replaced the one from before the renewal, of which a copy was kept.
+    lti: kept.lti ?? earlierLti,
+    handIn: ifAnswered(kept.handIn),
+  }));
 }

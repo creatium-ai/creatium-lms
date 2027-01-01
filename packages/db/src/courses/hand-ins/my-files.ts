@@ -88,12 +88,12 @@ export const keepHandInFile = (db: Database, file: NewHandInFile): Promise<HandI
 /** Takes away a file that was not handed in. One that was stays with its version. */
 export const removeHandInFile = (
   db: Database,
-  { id, ...owner }: AttemptOwner & { id: string },
+  file: AttemptOwner & { id: string },
 ): Promise<({ status: 'saved' } & Mine) | { status: StandingRefusal }> =>
   db.transaction((tx) =>
-    whileHeld(tx, owner, async (standing) => {
-      await tx.delete(handInFiles).where(and(waitingAt(owner), eq(handInFiles.id, id)));
-      return { status: 'saved' as const, ...(await mineOf(tx, owner, standing)) };
+    whileHeld(tx, file, async (standing) => {
+      await tx.delete(handInFiles).where(and(waitingAt(file), eq(handInFiles.id, file.id)));
+      return { status: 'saved' as const, ...(await mineOf(tx, file, standing)) };
     }),
   );
 
