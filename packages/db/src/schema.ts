@@ -48,6 +48,8 @@ export * from './schema/ai-coaches.js';
 export * from './schema/brand.js';
 export * from './schema/course-pictures.js';
 export * from './schema/course-surveys.js';
+export * from './schema/poll-answers.js';
+export { type PollJson } from './schema/poll-json.js';
 export * from './schema/course-certificates.js';
 export * from './schema/connectors.js';
 export * from './schema/ai-provider.js';

@@ -44,6 +44,9 @@ function conflictOf(failure: ApiFailure): Failure | undefined {
   if (failure.paths?.includes('modules')) {
     return { kind: 'required_lesson' };
   }
+  if (failure.paths?.includes('poll')) {
+    return { kind: 'poll_answered' };
+  }
   return failure.paths?.includes('skillIds') ? { kind: 'no_such_skill' } : undefined;
 }
 

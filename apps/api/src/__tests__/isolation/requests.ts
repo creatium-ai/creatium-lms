@@ -742,6 +742,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ launchId: LAUNCH, positionSeconds: 1, watchedSeconds: 1 }),
   ),
   'POST /me/attempts/:attemptId/complete': at((a) => `/me/attempts/${a.attempt}/complete`),
+  'POST /me/attempts/:attemptId/poll': at(
+    (a) => `/me/attempts/${a.attempt}/poll`,
+    () => ({ optionIds: [LAUNCH], withNames: false }),
+  ),
   'POST /me/attempts/:attemptId/playback': at(
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
@@ -797,6 +801,12 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/polls/:itemId': at(
+    (a) => `/progress/courses/${a.pollCourse}/polls/${a.pollItem}`,
+  ),
+  'GET /progress/courses/:courseId/polls/:itemId/export': at(
+    (a) => `/progress/courses/${a.pollCourse}/polls/${a.pollItem}/export`,
+  ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),

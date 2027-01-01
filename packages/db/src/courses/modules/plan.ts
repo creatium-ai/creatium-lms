@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type IncomingModule,
   type ItemValues,
@@ -75,6 +76,7 @@ const ITEM_FIELDS = [
   'pageId',
   'fileId',
   'videoId',
+  'poll',
   'skillsChanged',
 ] as const;
 
@@ -131,7 +133,7 @@ function changesOf<Row extends { id: string }>(
 ): Changes<Row> {
   const differs = (row: Row): boolean => {
     const was = before.get(row.id) as Row;
-    return fields.some((field) => was[field] !== row[field]);
+    return fields.some((field) => !isDeepStrictEqual(was[field], row[field]));
   };
   const staying = new Set(after.filter((each) => each.kept).map((each) => each.row.id));
   return {

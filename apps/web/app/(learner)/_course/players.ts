@@ -9,6 +9,7 @@ import { PackedPage } from './PackedPage';
 import { NoPlayerYet } from './NoPlayerYet';
 import { PackagePlayer } from './PackagePlayer';
 import { PagePlayer } from './PagePlayer';
+import { PollPlayer } from '../_poll/PollPlayer';
 import type { LivePlayable } from './use-course';
 import { VideoPlayer } from './VideoPlayer';
 
@@ -23,6 +24,7 @@ export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>>
   link: LinkedPlayer,
   page: PagePlayer,
   file: FilePlayer,
+  poll: PollPlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,

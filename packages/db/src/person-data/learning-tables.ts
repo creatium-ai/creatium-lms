@@ -14,6 +14,13 @@ const ofEnrolment = ({ userId }: PersonKey) =>
 export const ofAttempt = ({ userId }: PersonKey) =>
   sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
     where e.user_id = ${userId})`;
+/** Somebody else is not given what a person picked in a poll that told them no name is shown. */
+const pollAnswersOf = (person: PersonKey) =>
+  person.isSelf
+    ? ofAttempt(person)
+    : sql`${ofAttempt(person)} and attempt_id in (select a.id from attempts a
+        join course_items i on i.id = a.item_id where (i.poll ->> 'withNames')::boolean)`;
+const POLL_ITEM = sql`(select a.item_id from attempts a where a.id = attempt_id)`;
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
   {
@@ -40,6 +47,23 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     ),
     leaves: columns('organisation_id enrolment_id completed_at'),
     whose: ofEnrolment,
+  },
+  {
+    table: schema.pollAnswers,
+    time: null,
+    file: 'learning',
+    as: 'poll_answers',
+    why: 'what they picked in polls. A poll without names is only in the file they make themselves',
+    gives: columns('attempt_id'),
+    leaves: columns('organisation_id option_ids'),
+    reads: {
+      lesson: itemTitle(POLL_ITEM),
+      question: sql`(select i.poll ->> 'question' from course_items i where i.id = ${POLL_ITEM})`,
+      picked: sql`(select jsonb_agg(o.one ->> 'text' order by o.at) from course_items i,
+        jsonb_array_elements(i.poll -> 'options') with ordinality as o(one, at)
+        where i.id = ${POLL_ITEM} and poll_answers.option_ids ? (o.one ->> 'id'))`,
+    },
+    whose: pollAnswersOf,
   },
   {
     table: schema.surveyAsked,

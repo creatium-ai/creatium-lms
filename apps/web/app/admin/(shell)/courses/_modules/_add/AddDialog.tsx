@@ -23,10 +23,12 @@ import { FileStep } from './FileStep';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
+import { PollFields } from '../PollFields';
 import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
+import type { AddPoll } from './useAddPoll';
 import type { AddTool } from './useAddTool';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -62,6 +64,7 @@ interface BodyProps extends AddDialogProps {
   video: VideoItem;
   file: NewFile;
   tool: AddTool;
+  poll: AddPoll;
   picking: Picking;
   direct: DirectState;
   limit: string | null;
@@ -94,6 +97,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;
+  }
+  if (choice === 'poll') {
+    return <PollFields lesson={props.poll} into={into} />;
   }
   return isLinked(choice) ? (
     <S.WithPreview>

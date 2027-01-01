@@ -3,11 +3,12 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_LABEL, ADD_POLL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
+import type { AddPoll } from './useAddPoll';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
 import type { NewFile } from './useNewFile';
@@ -20,6 +21,7 @@ export interface ActionsProps {
   picking: Picking;
   direct: DirectState;
   tool: AddTool;
+  poll: AddPoll;
   file: NewFile;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
@@ -56,6 +58,9 @@ function addLabelOf({
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;
+  }
+  if (choice === 'poll') {
+    return ADD_POLL;
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;

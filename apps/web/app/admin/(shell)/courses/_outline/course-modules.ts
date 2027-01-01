@@ -71,7 +71,7 @@ const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =
 
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
-  if (content.kind === 'page') {
+  if (content.kind === 'page' || content.kind === 'poll') {
     return { kind, about: completionOf(content) };
   }
   if (content.kind === 'file') {

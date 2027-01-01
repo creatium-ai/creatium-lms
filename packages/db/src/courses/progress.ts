@@ -168,7 +168,6 @@ async function change(
 }
 
 const isVideo = ({ row }: Content): SQL => sql`${row}.kind = 'video'`;
-const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_confirm'`;
 
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
@@ -227,17 +226,29 @@ export async function reportProgress(db: Database, report: ProgressReport): Prom
   });
 }
 
-/** The learner says they are done. Only for content whose rule is the learner's confirmation. */
-export async function confirmCompletion(db: Database, owner: AttemptOwner): Promise<AttemptResult> {
+/**
+ * Completes the caller's attempt at content with this rule. One that is completed stays as it is,
+ * and is asked all the same whether the person may still open it.
+ */
+export function completeByRule(
+  db: Database,
+  owner: AttemptOwner,
+  rule: 'on_confirm' | 'on_answer',
+): Promise<AttemptResult> {
+  const fits = ({ row }: Content): SQL => sql`${row}.completion_rule = ${rule}`;
   return change(
     db,
     owner,
-    { fits: isConfirmed, launch: sql`true` },
+    { fits, launch: sql`true` },
     (content) => sql`update attempts set
           progress = 1,
           completed_at = now(),
           last_activity_at = greatest(attempts.last_activity_at, now())
-        ${mine(owner, content, isConfirmed(content))}
+        ${mine(owner, content, fits(content))}
         ${RETURNING_ATTEMPT}`,
   );
 }
+
+/** The learner says they are done. Only for content whose rule is the learner's confirmation. */
+export const confirmCompletion = (db: Database, owner: AttemptOwner): Promise<AttemptResult> =>
+  completeByRule(db, owner, 'on_confirm');

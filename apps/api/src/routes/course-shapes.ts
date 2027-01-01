@@ -15,12 +15,14 @@ import {
   type ModuleTotals,
   type MyCourse as MyCourseRow,
   type NamedItem,
+  type PollJson,
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLessonFile } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
 import { toLinkShown, toolContent } from './link-shown.js';
+import { toPollContent } from './poll-values.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -83,7 +85,12 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null; fileId?: string | null; skillIds?: string[] };
+  LinkShown & {
+    pageId?: string | null;
+    fileId?: string | null;
+    poll?: PollJson | null;
+    skillIds?: string[];
+  };
 
 const launchedContent = (
   kind: 'coach' | 'roleplay',
@@ -133,6 +140,9 @@ export function toContent(
   }
   if (course.kind === 'page' || course.kind === 'file') {
     return readContent(course, lessonFile);
+  }
+  if (course.kind === 'poll') {
+    return course.poll ? toPollContent(course.poll) : null;
   }
   if (course.kind === 'video') {
     return {

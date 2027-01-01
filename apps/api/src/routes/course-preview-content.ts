@@ -25,6 +25,7 @@ const OPENS: Record<CourseKind, boolean> = {
   roleplay: false,
   // The address of a file is its learner's own, and asks for an enrolment.
   file: false,
+  poll: true,
 };
 
 /** What a lesson has besides its address. */
@@ -35,13 +36,13 @@ export interface Within {
   cmi5?: Cmi5Launch;
 }
 
-/** Never half of a lesson: it comes with its words, its file or its package, or else an address. */
+/** Never half of a lesson: it comes with its words, its file, package or question, or an address. */
 function opensWhole(content: CourseContent, { page, video, scorm, cmi5 }: Within): boolean {
   if (!OPENS[content.kind]) {
     return false;
   }
   const isPlayed = [page, video, scorm, cmi5].some((held) => held !== undefined);
-  return isPlayed || ('url' in content && content.url !== null);
+  return content.kind === 'poll' || isPlayed || ('url' in content && content.url !== null);
 }
 
 export type Found = Extract<PreviewItem, { status: 'found' }>;

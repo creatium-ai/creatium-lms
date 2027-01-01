@@ -501,6 +501,7 @@ describe('the routes', () => {
       'post /me/courses/:courseId/items/:itemId/launch': 'signed-in',
       'post /me/attempts/:attemptId/progress': 'signed-in',
       'post /me/attempts/:attemptId/complete': 'signed-in',
+      'post /me/attempts/:attemptId/poll': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/video-preview': 'signed-in',
@@ -517,6 +518,14 @@ describe('the routes', () => {
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/lessons': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/polls/:itemId': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
+      'get /progress/courses/:courseId/polls/:itemId/export': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners/:userId/lessons': {
         permission: 'progress.read',

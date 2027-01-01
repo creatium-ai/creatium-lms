@@ -56,7 +56,9 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         abilities={abilities}
         everyone={everyone}
       >
-        {report.lessons && <LessonReport lessons={report.lessons} />}
+        {report.lessons && (
+          <LessonReport lessons={report.lessons} course={{ id, title: report.title }} />
+        )}
       </LearnersSection>
     </PageStack>
   );

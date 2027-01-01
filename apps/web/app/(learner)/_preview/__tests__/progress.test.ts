@@ -4,6 +4,7 @@ import { attemptProgress, LAUNCH_ID } from '../../../../test/learning';
 import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import type { MyItem, MyOutline } from '../../../_api/my-outline';
 import { itemsOf } from '../../_course/outline-model';
+import { aPoll, LIST } from '../../../../test/poll';
 import { PreviewProgress } from '../progress';
 
 const DONE = '2026-12-05T10:00:00.000Z';
@@ -35,6 +36,21 @@ const waiting = (seen: MyOutline) =>
 describe('how far an author is in a preview', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('keeps an answer to a poll in this tab, and makes up no results for it', () => {
+    const progress = new PreviewProgress();
+    const opened = answer(pricing, {
+      content: aPoll(),
+      poll: { optionIds: [], results: null },
+    });
+    expect(progress.answered(pricing, [LIST.id])).toBeNull();
+    expect(progress.opened(opened).poll?.optionIds).toEqual([]);
+    expect(progress.answered(pricing, [LIST.id])).toMatchObject({
+      attempt: { progress: 1, completedAt: expect.any(String) },
+      poll: { optionIds: [LIST.id], results: null },
+    });
+    expect(progress.opened(opened).poll?.optionIds).toEqual([LIST.id]);
   });
 
   it('keeps the last required completion date after opening an optional lesson', () => {

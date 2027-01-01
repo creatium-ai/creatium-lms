@@ -50,6 +50,8 @@ export const CourseItem = z.object({
   content: CourseContent,
   /** Someone has opened it: its kind is then fixed. */
   started: z.boolean(),
+  /** People answered this poll: its answers and what they were told about names are then fixed. */
+  answered: z.literal(true).optional(),
   /** Null when it plays none. An API from before this leaves it out. */
   package: ItemPackage.nullable().optional(),
 });

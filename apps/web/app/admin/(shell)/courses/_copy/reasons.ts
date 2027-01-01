@@ -58,7 +58,11 @@ export const PUBLISHED_MEANWHILE =
 /** The reasons that need nothing more to be told. */
 export const REQUIRED_LESSON = 'Keep at least one required lesson in the course.';
 
+export const POLL_ANSWERED =
+  'People have just answered a poll in this course, so its answers and the choice about names stay as they are. Put them back, then save again.';
+
 const ALWAYS = {
+  poll_answered: POLL_ANSWERED,
   required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',

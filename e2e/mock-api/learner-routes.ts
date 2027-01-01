@@ -30,6 +30,7 @@ import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
+import { answerPoll } from './polls.ts';
 import { contentToRead, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
@@ -207,6 +208,12 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/complete$`),
     name: 'complete',
     run: withId((c) => confirmCompletion(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/poll$`),
+    name: 'poll',
+    run: withId((c) => answerPoll(c.session, c.id, c.body)),
   },
   {
     method: 'POST',

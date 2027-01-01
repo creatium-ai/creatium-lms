@@ -239,6 +239,8 @@ describe('loading', () => {
       course_certificates: 0,
       survey_asked: 0,
       survey_answers: 0,
+      // None, as for attempts.
+      poll_answers: 0,
       course_picture_settings: 0,
       made_pictures: 0,
       ai_coaches: 0,

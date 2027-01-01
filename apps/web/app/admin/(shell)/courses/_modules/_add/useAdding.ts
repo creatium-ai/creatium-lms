@@ -9,6 +9,7 @@ import type { VideoItem } from '../useVideoItem';
 import { isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
+import { useAddPoll, type AddPoll } from './useAddPoll';
 import { useAddTool, type AddTool } from './useAddTool';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
@@ -71,12 +72,13 @@ interface SubmitProps {
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
+  poll: AddPoll;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, poll, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -87,6 +89,8 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
+    } else if (steps.choice === 'poll' && limit === null) {
+      poll.submit();
     }
   };
 
@@ -103,8 +107,9 @@ export function useAdding(props: AddDialogProps) {
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const poll = useAddPoll({ draft, form, onSave: save });
   const limit = limitOf(draft, module);
-  const onSubmit = submitOf({ steps, form, direct, file, tool, limit });
+  const onSubmit = submitOf({ steps, form, direct, file, tool, poll, limit });
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
@@ -113,6 +118,7 @@ export function useAdding(props: AddDialogProps) {
     file,
     form,
     tool,
+    poll,
     picking,
     direct,
     steps,

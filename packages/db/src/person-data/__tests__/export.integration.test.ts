@@ -71,6 +71,19 @@ describe("one person's data", () => {
     expect(JSON.stringify(data)).not.toContain('Anonymous feedback');
   });
 
+  it('gives an answer without a name only to the person who picked it', async () => {
+    const theirs = await readAs(admin, seeded.person.id);
+    expect(theirs.data.poll_answers).toMatchObject([
+      { question: 'What would help you most?', picked: ['Practice calls'] },
+    ]);
+    expect(JSON.stringify(theirs.data.poll_answers)).not.toContain('Anonymous poll');
+    const own = await readAs({ ...admin, id: seeded.person.id });
+    expect(own.data.poll_answers.map(({ question }) => question).sort()).toEqual([
+      'Anonymous poll',
+      'What would help you most?',
+    ]);
+  });
+
   it('has every field of the company with its value as text, also those hidden from managers', async () => {
     const { data } = await readAs({ ...admin, id: seeded.person.id });
     const own = data.own_fields.map(({ field, value }) => [field, value]);

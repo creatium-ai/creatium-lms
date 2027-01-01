@@ -17,6 +17,7 @@ const Item = z.object({
   description: Text.nullable(),
   content: Content,
   started: z.boolean(),
+  answered: z.literal(true).optional(),
   optional: z.boolean().optional(),
   libraryItemId: Text.optional(),
   package: ItemPackage.nullable().optional(),

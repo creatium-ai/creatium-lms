@@ -11,6 +11,7 @@ import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { seedInbox } from './notification-seeds.js';
+import { pollOf, seedAnsweredPoll } from './poll-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
 
@@ -146,6 +147,8 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     },
     { organisationId, courseId, shown: true, answers: { note: { text: 'Anonymous feedback' } } },
   ]);
+  await seedAnsweredPoll(db, place, pollOf({ withNames: true }));
+  await seedAnsweredPoll(db, place, pollOf({ question: 'Anonymous poll' }));
   const [attempt] = await db
     .insert(schema.attempts)
     .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })

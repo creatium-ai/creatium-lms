@@ -120,7 +120,7 @@ function goneItem(draft: Draft, home: Home, item: DraftItem): Draft {
     return draft;
   }
   const content = pageId === null ? item.content : ({ kind: 'page', pageId } as const);
-  return addItem(draft, home, { ...item, content, id: null, started: false });
+  return addItem(draft, home, { ...item, content, id: null, started: false, answered: undefined });
 }
 
 function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {

@@ -83,6 +83,8 @@ describe('an auditor', () => {
       '/progress/courses/:courseId/learners/:userId/lessons',
       '/progress/courses/:courseId/learners/export',
       '/progress/courses/:courseId/lessons',
+      '/progress/courses/:courseId/polls/:itemId',
+      '/progress/courses/:courseId/polls/:itemId/export',
       '/progress/learners/export',
       '/progress/learning-paths',
       '/progress/learning-paths/:pathId',

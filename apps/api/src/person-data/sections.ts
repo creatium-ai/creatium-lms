@@ -38,6 +38,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
   teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
   groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
+  poll_answers: {
+    title: 'Answers in polls',
+    columns: [
+      ['lesson', 'Lesson'],
+      ['question', 'Question'],
+      ['picked', 'Answer'],
+    ],
+  },
   survey_outcomes: {
     title: 'Course survey participation',
     columns: [

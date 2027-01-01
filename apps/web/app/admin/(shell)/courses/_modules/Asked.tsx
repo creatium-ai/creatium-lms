@@ -22,6 +22,7 @@ import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { PackInPage } from './PackInPage';
+import { PollItemDialog } from './PollItemDialog';
 import { ReplaceDialog } from './ReplaceDialog';
 import type { PackageAsk, Packing } from '../_write/packing';
 import { ToolItemDialog } from './ToolItemDialog';
@@ -145,16 +146,26 @@ function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
   );
 }
 
+/** Each kind of lesson has its own fields. */
+function ChangeItem({ stored = [], editor, item, module }: ItemProps): JSX.Element {
+  const dialog = { item, module, onClose: editor.close, returnFocus: editor.back };
+  const onSave = editor.changeItem;
+  switch (item.content.kind) {
+    case 'lti':
+      return <ToolItemDialog {...dialog} onSave={onSave} />;
+    case 'poll':
+      return <PollItemDialog {...dialog} stored={itemAt(stored, item.key)} onSave={onSave} />;
+    default:
+      return <ItemDialog {...dialog} onSave={onSave} />;
+  }
+}
+
 function AboutItem(props: ItemProps): JSX.Element {
   const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return item.content.kind === 'lti' ? (
-        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
-      ) : (
-        <ItemDialog {...dialog} onSave={editor.changeItem} />
-      );
+      return <ChangeItem {...props} />;
     case 'move':
       return (
         <MoveDialog

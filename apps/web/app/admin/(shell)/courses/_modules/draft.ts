@@ -14,6 +14,8 @@ export interface DraftItem {
   content: ShownContent;
   /** Someone has opened it, so its type stays as it is. */
   started: boolean;
+  /** People answered this poll, so its answers and the choice about names stay. */
+  answered?: true;
   /** Set while it is new and as it was picked from the library: a save has it copied from there. */
   libraryItemId?: string;
   /** The package it plays as it is stored. Left out when that is not known. */
@@ -197,7 +199,7 @@ export function changedTo(
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
+  if (content.kind === 'link' || content.kind === 'page' || content.kind === 'poll') {
     return content;
   }
   if (content.kind === 'file') {

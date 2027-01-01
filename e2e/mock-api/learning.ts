@@ -20,6 +20,7 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { myPoll } from './poll-content.ts';
 import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
@@ -97,6 +98,9 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   }
   if (content.kind === 'file') {
     return { rule: 'on_confirm' };
+  }
+  if (content.kind === 'poll') {
+    return { rule: 'on_answer' };
   }
   // A package says so itself; a coach or roleplay completes on the result its server sends back.
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
@@ -340,7 +344,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file', 'lti', 'page'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti', 'page', 'poll'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -395,6 +399,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     reportEverySeconds: session.reportEverySeconds,
     playback,
     ...(content.kind === 'page' && { page: guide }),
+    ...(content.kind === 'poll' && { poll: myPoll(content, attempt.picked) }),
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
     ...openTool(content, launchId),
   };

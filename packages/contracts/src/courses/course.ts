@@ -3,6 +3,7 @@ import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
+import { manyLines, NO_CONTROL, oneLine } from './one-line.js';
 import { pageOf, PageQuery } from './paging.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 
@@ -13,24 +14,7 @@ export const MAX_CATEGORY_LENGTH = 60;
 export const MAX_OBJECTIVES = 8;
 export const MAX_OBJECTIVE_LENGTH = 160;
 
-const LINE_BREAKS = new Set([0x09, 0x0a, 0x0d]);
-
-// A NUL cannot be stored, and other control characters have no place in a text.
-function hasControl(value: string, allowLineBreaks: boolean): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    const control = code < 0x20 || code === 0x7f;
-    if (control && !(allowLineBreaks && LINE_BREAKS.has(code))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export const oneLine = (value: string): boolean => !hasControl(value, false);
-/** Tabs and line breaks may stay. */
-export const manyLines = (value: string): boolean => !hasControl(value, true);
-export const NO_CONTROL = 'Control characters are not allowed';
+export { manyLines, NO_CONTROL, oneLine };
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
 /** For what is made. A change is held against the title there is, see `requireSeen`. */

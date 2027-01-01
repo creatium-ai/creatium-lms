@@ -32,6 +32,7 @@ import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { toPollValues } from './poll-values.js';
 import { packageTeller } from './package-seen.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
@@ -39,7 +40,7 @@ const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
 function toItem(
-  { id, title, description, started, optional, ...columns }: ShownItem,
+  { id, title, description, started, answered, optional, ...columns }: ShownItem,
   files: ItemFiles,
 ) {
   const video = files.videos.get(columns.videoId ?? '');
@@ -47,7 +48,8 @@ function toItem(
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  return { id, title, description, content, started, ...(optional && { optional }) };
+  const marks = { ...(optional && { optional }), ...(answered && { answered }) };
+  return { id, title, description, content, started, ...marks };
 }
 
 export async function toCourseModules(
@@ -75,6 +77,9 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   }
   if (content.kind === 'file') {
     return toFileValues(content);
+  }
+  if (content.kind === 'poll') {
+    return toPollValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.

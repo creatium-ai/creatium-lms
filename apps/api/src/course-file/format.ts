@@ -13,7 +13,10 @@ import {
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
+  MAX_POLL_OPTIONS,
+  MIN_POLL_OPTIONS,
   NewTitle,
+  PollInput,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -31,8 +34,10 @@ const WRAPPED_SCORM_VERSION = 2;
 const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
+const OPTIONAL_VERSION = 6;
+const POLL_VERSION = 7;
 /** The newest that is read here. */
-export const NEWEST_VERSION = 6;
+export const NEWEST_VERSION = 7;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -85,6 +90,18 @@ const UploadedFile = z.strictObject({
   name: UploadLessonFileQuery.shape.fileName,
 });
 
+/** What a poll asks, without a word of what anyone answered. Its answers get new ids. */
+const Poll = PollInput.extend({
+  options: z
+    .array(PollInput.shape.options.element.omit({ id: true }))
+    .min(MIN_POLL_OPTIONS)
+    .max(MAX_POLL_OPTIONS)
+    .refine(
+      (all) => new Set(all.map(({ text }) => text.toLowerCase())).size === all.length,
+      'Two answers are the same',
+    ),
+});
+
 /** A sealed choice can be restored only where its original registration is still live. */
 const Tool = z.strictObject({
   kind: z.literal('tool'),
@@ -106,7 +123,7 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool],
+  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, Poll],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
@@ -172,6 +189,9 @@ function versionOf(content: ItemContentInFile): number {
   if (hasOrder(content)) {
     return ORDER_VERSION;
   }
+  if (content.kind === 'poll') {
+    return POLL_VERSION;
+  }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
   }
@@ -184,10 +204,9 @@ function versionOf(content: ItemContentInFile): number {
 /** Says no newer version than it needs, so that an older LMS takes every file it can read. */
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
-  if (lessons.some((lesson) => lesson.optional)) {
-    return { ...HEADER, version: NEWEST_VERSION };
-  }
-  const versions = lessons.map(({ content }) => versionOf(content));
+  const versions = lessons.map(({ content, optional }) =>
+    Math.max(versionOf(content), optional ? OPTIONAL_VERSION : HEADER.version),
+  );
   const ownVersion = hasOrder(own) ? ORDER_VERSION : HEADER.version;
   return { ...HEADER, version: Math.max(ownVersion, ...versions) };
 }

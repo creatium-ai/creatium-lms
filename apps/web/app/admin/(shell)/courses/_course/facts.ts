@@ -39,6 +39,9 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind === 'page' || content.kind === 'file') {
     return ON_CONFIRM;
   }
+  if (content.kind === 'poll') {
+    return 'Done when the learner sends an answer';
+  }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }

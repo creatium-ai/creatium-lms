@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { RECEIPT as R } from './add-copy';
+import { RECEIPT as R, TILE } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
@@ -9,6 +9,7 @@ import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
+import type { AddPoll } from './useAddPoll';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
 import type { NewFile } from './useNewFile';
@@ -20,6 +21,7 @@ interface ReceiptProps {
   picking: Picking;
   direct: DirectState;
   tool: AddTool;
+  poll: AddPoll;
   file: NewFile;
   /** The module it goes to. */
   into: string;
@@ -33,7 +35,7 @@ interface About {
 }
 
 /** Of a step that adds one lesson. */
-function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
+function aboutLesson({ choice, form, tool, poll, file, into }: ReceiptProps): About {
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
@@ -42,6 +44,9 @@ function aboutLesson({ choice, form, tool, file, into }: ReceiptProps): About {
   }
   if (choice === 'tool' && tool.view?.kind === 'list') {
     return { what: R.tool, where: R.place(tool.name, into) };
+  }
+  if (choice === 'poll') {
+    return { what: TILE.poll.name, where: R.place(poll.name, into) };
   }
   if (form.isUpload && choice === 'video') {
     return { what: R.upload, where: R.place('', into) };
@@ -74,9 +79,12 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** Whether something of the next one is there already. */
-function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
+function isTypingIn({ choice, form, file, tool, poll }: ReceiptProps): boolean {
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';
+  }
+  if (choice === 'poll') {
+    return poll.isTyped;
   }
   return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
 }

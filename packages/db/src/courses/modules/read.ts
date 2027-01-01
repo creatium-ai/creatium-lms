@@ -13,11 +13,13 @@ import { notDeleted } from '../not-deleted.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { attempts, courseItems, courseModules, courses, pollAnswers } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
+  /** People answered this poll. Left out for the one item of a course that was never divided. */
+  answered?: boolean;
 }
 
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
@@ -46,6 +48,15 @@ export interface ReadModules {
   files: ItemFiles;
 }
 
+const isAnswered = (tx: Transaction) =>
+  exists(
+    tx
+      .select({ id: attempts.id })
+      .from(pollAnswers)
+      .innerJoin(attempts, eq(attempts.id, pollAnswers.attemptId))
+      .where(eq(attempts.itemId, courseItems.id)),
+  ).mapWith(Boolean);
+
 /** The items of a course with the module each is in, without the removed ones. */
 const itemsOf = (tx: Transaction, courseId: string) =>
   tx
@@ -72,6 +83,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         pageId: courseItems.pageId,
         fileId: courseItems.fileId,
         videoId: courseItems.videoId,
+        poll: courseItems.poll,
+        answered: isAnswered(tx),
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -106,7 +119,14 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ltiToolId, videoId, ...(course.ltiParams && { ltiParams: course.ltiParams }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null, fileId: null };
+  const shown = {
+    ...content,
+    launchTargetId,
+    ...linkColumns({}),
+    pageId: null,
+    fileId: null,
+    poll: null,
+  };
   const item = { id, title, description: null, optional: false, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }

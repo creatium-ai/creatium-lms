@@ -16,6 +16,8 @@ export type Failure =
   | { kind: 'published_meanwhile' }
   | { kind: 'no_such_skill' }
   | { kind: 'required_lesson' }
+  /** People answered a poll whose answers or names setting would change. */
+  | { kind: 'poll_answered' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
@@ -45,6 +47,7 @@ type OfOneScreen =
   | 'published_meanwhile'
   | 'no_such_skill'
   | 'required_lesson'
+  | 'poll_answered'
   | 'not_in_library'
   | 'file_gone'
   | 'page_changed'
