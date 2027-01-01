@@ -47,7 +47,10 @@ const answer = async (who: Someone, approve = true, reason?: string) =>
 const listed = async (who: Someone) =>
   (await readTeamRequests(t.db, who)).requests.map(({ id }) => id);
 const deactivate = ({ id }: Someone) =>
-  t.db.update(users).set({ status: 'deactivated' }).where(eq(users.id, id));
+  t.db
+    .update(users)
+    .set({ status: 'deactivated', deactivatedAt: new Date() })
+    .where(eq(users.id, id));
 const titles = async ({ id }: { id: string }) =>
   (await inboxOf(t.db, id)).map(({ title }) => title);
 /** What the job of every minute does for this course. */
@@ -86,10 +89,11 @@ describe('the setting', () => {
       .select({ details: auditEvents.details })
       .from(auditEvents)
       .where(and(eq(auditEvents.organisationId, org), eq(auditEvents.action, action)));
-    expect(rows.map(({ details }) => details)).toEqual([
-      { managersAnswer: 'on' },
-      { managersAnswer: 'off' },
-    ]);
+    // Two changes in one test can have the same time, so the order says nothing.
+    expect(rows).toHaveLength(2);
+    expect(rows.map(({ details }) => details)).toEqual(
+      expect.arrayContaining([{ managersAnswer: 'on' }, { managersAnswer: 'off' }]),
+    );
   });
 
   it('is for admins, and of one company', async () => {

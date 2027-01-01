@@ -9,6 +9,7 @@ import { decide } from './answer-requests.js';
 import { type CourseKey, holdCourse } from './join-rules.js';
 import { REQUESTS_SHOWN } from './join-requests.js';
 import { rowsOf, timeText } from './raw.js';
+import { notDeletedIn } from './not-deleted.js';
 import { managerOf } from './request-manager.js';
 import { stillAsks } from './waitlist.js';
 
@@ -41,7 +42,7 @@ export async function readTeamRequests(db: Database, manager: Manager): Promise<
     from work_details team join course_requests r on r.user_id=team.user_id
       join users p on p.id=r.user_id join courses c on c.id=r.course_id
     where team.direct_manager_id=${manager.id} and ${forThem(manager)} and ${stillAsks}
-      and ${openOrganisation(sql`r.organisation_id`)}
+      and ${notDeletedIn('c')} and ${openOrganisation(sql`r.organisation_id`)}
     order by r.created_at,r.id limit ${REQUESTS_SHOWN}`,
   );
   return { total: rows[0]?.total ?? 0, requests: rows.map(({ total: _total, ...row }) => row) };
