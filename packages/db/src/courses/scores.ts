@@ -113,6 +113,12 @@ const currentLineItem = and(
   plays('lti'),
 );
 
+const answeredWork = and(
+  eq(handIns.attemptId, attempts.id),
+  isNewestAnswer(attempts.id),
+  plays('assignment'),
+);
+
 /** Of a lesson the course still has, whatever it plays. */
 const ofLesson = and(
   eq(gradeCorrections.attemptId, attempts.id),
@@ -151,10 +157,7 @@ export async function listKeptResults(
     .leftJoin(ltiLineItems, currentLineItem)
     .leftJoin(ltiResults, ofLine(ltiResults))
     .leftJoin(ltiEarlierResults, ofLine(ltiEarlierResults))
-    .leftJoin(
-      handIns,
-      and(eq(handIns.attemptId, attempts.id), isNewestAnswer(attempts.id), plays('assignment')),
-    )
+    .leftJoin(handIns, answeredWork)
     .leftJoin(gradeCorrections, ofLesson)
     .where(
       and(
