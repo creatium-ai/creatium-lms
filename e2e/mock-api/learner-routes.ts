@@ -1,5 +1,6 @@
 // Routes the learner pages call, plus two addresses only tests use: one to make things go
 // wrong for a signed-in test, one to read what the mock has stored for it.
+import type { PeerAnswer } from '@open-lms/contracts';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pickCourse } from './active-course.ts';
@@ -24,7 +25,13 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
-import { answerMyHandInFiles, answerMyHandIns, answerMyPeers, reviewFor } from './hand-ins.ts';
+import {
+  answerMyHandInFiles,
+  answerMyHandIns,
+  answerMyPeers,
+  receiveFor,
+  reviewFor,
+} from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -373,6 +380,7 @@ interface Control {
   opensAt?: string;
   title?: string;
   comment?: string;
+  answers?: PeerAnswer[];
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -475,6 +483,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       comment: comment ?? null,
       score: null,
     }),
+  // Another learner sends a review of the work of this one.
+  'receive-review': (session, { itemId = '', answers = [] }) =>
+    receiveFor(session, itemId, answers),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

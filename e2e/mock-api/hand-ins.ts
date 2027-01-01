@@ -5,6 +5,7 @@ import {
   HandInWorkBody,
   type ReviewHandInBody,
   type HandIn,
+  type PeerAnswer,
   type MyHandIns,
   type PeerReviewContent,
 } from '@open-lms/contracts';
@@ -125,6 +126,23 @@ export const answered = (
   ...version,
   review: { decision, comment, score, reviewedAt: new Date().toISOString() },
 });
+
+/** Another learner says what they think of the newest work, from somewhere the test does not look. */
+export function receiveFor(session: Session, itemId: string, answers: PeerAnswer[]): void {
+  const item = withItems(session.enrolments).find(({ course }) => course.id === itemId);
+  const attemptId = item?.attempt?.attemptId ?? '';
+  const [newest, ...earlier] = of(attemptId);
+  if (!item?.attempt || !newest) {
+    throw new Error('mock: nothing was handed in for this lesson');
+  }
+  const reviews = [...(newest.reviews ?? []), { id: newest.id, answers }];
+  versions.set(attemptId, [{ ...newest, reviews }, ...earlier]);
+  const { content } = item.course;
+  const peerReview = content?.kind === 'assignment' ? content.peerReview : undefined;
+  if (peerReview && peerStanding(attemptId, peerReview, of(attemptId)).next === 'done') {
+    complete(item, item.attempt, new Date().toISOString());
+  }
+}
 
 /** A trainer answers the newest work of a learner, from somewhere the test does not look. */
 export function reviewFor(session: Session, itemId: string, review: ReviewHandInBody): void {

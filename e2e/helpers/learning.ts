@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test';
+import type { PeerAnswer } from '@open-lms/contracts';
 import type { MockAttempt } from '../mock-api/courses';
 import { MOCK_API_PORT } from '../mock-api/personas';
 import type { CallName } from '../mock-api/sessions';
@@ -8,6 +9,8 @@ const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 export type Control =
   /** With a comment, changes are asked for. Without one, the work is accepted. */
   | { action: 'review-hand-in'; itemId: string; comment?: string }
+  /** Another learner reviewed the work they handed in. */
+  | { action: 'receive-review'; itemId: string; answers: PeerAnswer[] }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {
