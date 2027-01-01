@@ -194,6 +194,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         enrolNow={mark === 'enrol'}
         tools={props.tools}
         learners={numberOf(props)}
+        hasSessions={Boolean(props.sessions)}
         onLeaving={props.onLeaving}
       />
       <CourseTabs

@@ -19,6 +19,8 @@ import { answered } from '../../../../../../test/survey';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
 import { toRow } from '../../_learners/model';
+import { readSignedUp } from '../../_sessions/actions';
+import { keptText } from '../../_sessions/copy';
 import { abilitiesOf } from '../abilities';
 import { CourseScreen, type CourseScreenProps } from '../CourseScreen';
 
@@ -30,6 +32,7 @@ vi.mock('../../_actions/actions', () => ({
   enrolRoundAction: vi.fn(),
   searchPeopleAction: vi.fn(() => Promise.resolve({ kind: 'people', people: [], next: null })),
 }));
+vi.mock('../../_sessions/actions', () => ({ readSignedUp: vi.fn() }));
 
 const ADMIN = abilitiesOf(['courses.manage', 'enrolments.manage', 'people.read', 'progress.read']);
 const AUTHOR = abilitiesOf(['courses.manage']);
@@ -62,6 +65,7 @@ const openPanel = () => screen.getByRole('tabpanel').getAttribute('aria-labelled
 beforeEach(() => {
   vi.mocked(publishCourseAction).mockReset();
   vi.mocked(removeLearnerAction).mockReset();
+  vi.mocked(readSignedUp).mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
   Element.prototype.scrollIntoView = reveal.mockReset();
@@ -424,6 +428,22 @@ describe('publishing', () => {
     await waitFor(() => expect(banner().getByText(/^Unpublished\. /)).toBeTruthy());
     await waitFor(() => expect(document.activeElement).toBe(more()));
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
+  });
+
+  it('says how many people keep a place on a date, in a course with classroom sessions', async () => {
+    vi.mocked(readSignedUp).mockResolvedValue({ one: 2, other: 1 });
+    show({ sessions: <p>Dates</p> });
+    expect(readSignedUp).not.toHaveBeenCalled();
+    chooseCourseAction('Unpublish');
+    expect(await screen.findByText(new RegExp(keptText(3)))).toBeTruthy();
+    expect(readSignedUp).toHaveBeenCalledWith(COURSE_ID);
+  });
+
+  it('says nothing of dates where the course has none', () => {
+    show();
+    chooseCourseAction('Unpublish');
+    expect(screen.getByText(PUBLISH_COPY.unpublishBody)).toBeTruthy();
+    expect(readSignedUp).not.toHaveBeenCalled();
   });
 
   it.each([

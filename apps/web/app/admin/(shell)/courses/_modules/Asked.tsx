@@ -12,6 +12,7 @@ import {
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { AskHideItem, AskHideModule } from './AskHide';
 import { AskRemoveItem, AskRemoveModule } from './AskRemove';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
@@ -110,6 +111,8 @@ function AboutItem(props: ItemProps): JSX.Element {
       );
     case 'remove_item':
       return <AskRemoveItem {...props} />;
+    case 'hide_item':
+      return <AskHideItem {...props} />;
     default:
       return <Replace {...props} />;
   }
@@ -144,6 +147,8 @@ function AboutModule(props: ModuleProps): JSX.Element {
           returnFocus={back}
         />
       );
+    case 'hide_module':
+      return <AskHideModule {...props} />;
     default:
       return <AskRemoveModule {...props} />;
   }

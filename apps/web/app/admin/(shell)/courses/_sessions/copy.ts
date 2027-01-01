@@ -91,6 +91,19 @@ export function signedUpText(count: number | null): string {
   return `${people} signed up for a date to come. They are told once you save. ${ends}`;
 }
 
+/** Of a lesson that is hidden, or a course that is unpublished. Null when it is not known. */
+export function keptText(count: number | null): string {
+  if (count === null) {
+    return 'Anyone signed up for a date to come keeps their place, and is not told.';
+  }
+  if (count === 0) {
+    return 'Nobody is signed up for a date to come.';
+  }
+  return count === 1
+    ? '1 person is signed up for a date to come. They keep their place, and are not told.'
+    : `${count} people are signed up for a date to come. They keep their place, and are not told.`;
+}
+
 export const whereText = ({ place, link }: SessionDate): string =>
   [place, link === null ? null : 'Online'].filter(Boolean).join(', ');
 

@@ -19,6 +19,7 @@ export function askedAbout(draft: Draft, asking: Asking): About {
     case 'add':
       return { module: moduleAt(asking.moduleKey) };
     case 'remove_module':
+    case 'hide_module':
     case 'module_settings':
       return { module: moduleAt(asking.key) };
     default: {
@@ -28,8 +29,13 @@ export function askedAbout(draft: Draft, asking: Asking): About {
   }
 }
 
+/** A lesson that people may have signed up for. */
+export const isSavedSession = ({ id, content }: DraftItem): boolean =>
+  id !== null && content.kind === 'session';
+
 /** Uploads, saved packages and classroom sessions, and lessons that learners opened. */
 export const asksFirst = (item: DraftItem): boolean =>
   needsUpload(item) ||
   item.started ||
-  (item.id !== null && (isPackage(item.content) || item.content.kind === 'session'));
+  isSavedSession(item) ||
+  (item.id !== null && isPackage(item.content));

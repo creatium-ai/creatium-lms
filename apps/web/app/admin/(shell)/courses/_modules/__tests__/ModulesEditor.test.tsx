@@ -9,7 +9,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
-import { signedUpText } from '../../_sessions/copy';
+import { keptText, signedUpText } from '../../_sessions/copy';
 import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
@@ -332,11 +332,48 @@ describe('the items of a module', () => {
   });
 });
 
-describe('a classroom session that is taken out', () => {
-  const COURSE = 'course-1';
-  const session = (place: number, title: string) =>
-    anItem(place, title, { content: { kind: 'session' } });
+const COURSE = 'course-1';
+const session = (place: number, title: string, changes: Partial<SavedItem> = {}) =>
+  anItem(place, title, { content: { kind: 'session' }, ...changes });
 
+describe('a classroom session that is hidden', () => {
+  const isHidden = () => latest[0]?.hidden ?? latest[0]?.items[0]?.hidden ?? false;
+
+  it('asks first, and says how many people keep their place', async () => {
+    const item = session(1, 'Practice day');
+    sessions.readSignedUp.mockResolvedValue({ [item.id]: 2, other: 5 });
+    show(opened(item), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(2))).toBeTruthy();
+    expect(isHidden()).toBe(false);
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await fromMenu(C.itemActions('Practice day'), C.show);
+    expect(isHidden()).toBe(false);
+  });
+
+  it('asks for a module too, without the sessions that were out of sight already', async () => {
+    const items = [session(1, 'Practice day'), session(2, 'Review day', { hidden: true })];
+    sessions.readSignedUp.mockResolvedValue(
+      Object.fromEntries(items.map(({ id }, place) => [id, place + 1])),
+    );
+    show(opened(...items), { courseId: COURSE });
+    await fromMenu(C.moduleActions(1, 'One'), C.hide);
+    expect(await screen.findByText(keptText(1))).toBeTruthy();
+    await press(C.hide);
+    expect(isHidden()).toBe(true);
+  });
+
+  it('says that places are kept when the number is not known', async () => {
+    sessions.readSignedUp.mockResolvedValue(null);
+    show(opened(session(1, 'Practice day')), { courseId: COURSE });
+    await fromMenu(C.itemActions('Practice day'), C.hide);
+    expect(await screen.findByText(keptText(null))).toBeTruthy();
+  });
+});
+
+describe('a classroom session that is taken out', () => {
   it('asks first, and says how many people are signed up and told', async () => {
     const item = session(1, 'Practice day');
     sessions.readSignedUp.mockResolvedValue({ [item.id]: 3, other: 5 });
