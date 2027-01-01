@@ -7,14 +7,14 @@ import {
   PolicyPeopleQuery,
 } from '../company-policies.js';
 
-const KEY = '5f0c8a52-7c1e-4e0b-9f1d-3a2b4c5d6e7f';
+const ATTEMPT = '5f0c8a52-7c1e-4e0b-9f1d-3a2b4c5d6e7f';
 const GIVEN = {
   title: 'Code of conduct',
   content: { kind: 'text', text: 'Be kind.' },
   mustAccept: true,
   publish: false,
 };
-const made = (more: object) => NewCompanyPolicyBody.safeParse({ ...GIVEN, key: KEY, ...more });
+const made = (more: object) => NewCompanyPolicyBody.safeParse({ ...GIVEN, key: ATTEMPT, ...more });
 const text = (words: string) => ({ content: { kind: 'text', text: words } });
 const link = (url: string) => ({ content: { kind: 'link', url } });
 
