@@ -460,6 +460,29 @@ describe('adding a person', () => {
   });
 });
 
+it.each([true, false])(
+  'reports a name conflict when the latest profile is available: %s',
+  async (read) => {
+    const changes = { displayName: 'Mine', was: { displayName: null } };
+    const theirs = aPerson({ displayName: 'Theirs' });
+    fresh(['admin'], theirs);
+    if (!read) {
+      vi.mocked(fetchPerson).mockResolvedValue({
+        ok: false,
+        kind: 'unavailable',
+        reason: 'network',
+      });
+    }
+    vi.mocked(updatePerson).mockResolvedValue({ ...CONFLICT, paths: ['displayName'] });
+    expect(await changePerson(PERSON_ID, { kind: 'edit', changes })).toEqual({
+      kind: 'refused',
+      reason: 'name_moved',
+      person: read ? theirs : null,
+    });
+    expect(updatePerson).toHaveBeenCalledWith(PERSON_ID, changes);
+  },
+);
+
 describe('an email that someone else changed first', () => {
   const EDIT = {
     kind: 'edit',

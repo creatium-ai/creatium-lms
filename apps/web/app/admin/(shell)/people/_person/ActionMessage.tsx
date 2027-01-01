@@ -33,6 +33,7 @@ const ON_THE_FIELD: readonly Reason[] = [
   'email_taken',
   'email_fixed',
   'email_moved',
+  'name_moved',
   'own_moved',
   'own_taken',
   'own_choice_gone',

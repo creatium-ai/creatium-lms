@@ -135,6 +135,32 @@ describe('updatePerson', () => {
     ]);
   });
 
+  it('rejects the whole edit when another admin named a person who had no name', async () => {
+    const id = await invited({ displayName: null });
+    const other = await seedActor(t.db, org, 'admin');
+    const was = { displayName: null };
+    const first = { displayName: 'First', was };
+    expect(await updatePerson(t.db, other, rules, id, first)).toMatchObject({ ok: true });
+    const saved = await personRow(t.db, id);
+    const second = { displayName: 'Second', email: 'second@example.test', was };
+    expect(await updatePerson(t.db, admin, rules, id, second)).toEqual({
+      ok: false,
+      refused: 'name_moved',
+    });
+    expect(await updatePerson(t.db, other, rules, id, first)).toMatchObject({ ok: true });
+    expect(await personRow(t.db, id)).toEqual(saved);
+    expect(await auditAbout(t.db, id)).toHaveLength(1);
+  });
+
+  it('compares a name as the form showed it without surrounding spaces', async () => {
+    const id = await invited({ displayName: ' First ' });
+    const change = { displayName: 'Second', was: { displayName: 'First' } };
+    expect(await updatePerson(t.db, admin, rules, id, change)).toMatchObject({
+      ok: true,
+      person: { displayName: 'Second' },
+    });
+  });
+
   it('changes the email of a person who has never signed in, in lower case', async () => {
     const id = await invited({ email: 'typo@example.test' });
 
