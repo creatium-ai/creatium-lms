@@ -3,14 +3,14 @@ import { finishJob, readJobs, schema, startJob } from '@open-lms/db';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { expect, it, vi } from 'vitest';
-import { openRealWorld, POSTGRES_URL, type RealWorld } from '../../__tests__/at-once.js';
+import { meetAt, openRealWorld, POSTGRES_URL, type RealWorld } from '../../__tests__/at-once.js';
 import { jobSchedule } from '../../jobs/track.js';
 
 const job = 'course-previews';
 const path = '/admin/jobs';
 const minute = 60_000;
 
-async function requestTwice(world: RealWorld) {
+async function prepareRetry(world: RealWorld) {
   const { db } = world;
   // Operator controls are only available on a single-company installation.
   await db.delete(schema.organisations).where(eq(schema.organisations.id, world.otherOrg));
@@ -21,14 +21,20 @@ async function requestTwice(world: RealWorld) {
   }
   await finishJob(db, job, runId, { outcome: 'failed', failures: 1 });
   const retry = () => admin.call('post', `${path}/${job}/retry`, { runId });
+  return { admin, runId, retry };
+}
+
+async function requestTwice(world: RealWorld) {
+  const request = await prepareRetry(world);
+  const { runId, retry } = request;
   const replies = await Promise.all([retry(), retry()]);
   expect(replies.map((reply) => reply.status)).toEqual([200, 200]);
   expect(replies.map((reply) => reply.body.result).sort()).toEqual([
     'already_requested',
     'requested',
   ]);
-  expect(await readJobs(db)).toMatchObject([{ runId, retryRunId: runId }]);
-  return { admin, runId, retry };
+  expect(await readJobs(world.db)).toMatchObject([{ runId, retryRunId: runId }]);
+  return request;
 }
 
 async function consumeOnce(
@@ -105,6 +111,41 @@ it.skipIf(!POSTGRES_URL)(
           details: { job },
         },
       ]);
+    } finally {
+      vi.unstubAllEnvs();
+      await world.close();
+    }
+  },
+);
+
+it.skipIf(!POSTGRES_URL)(
+  'lets the waiting admin claim a retry when the first audit rolls back',
+  async () => {
+    const world = await openRealWorld('retry_rollback', { jobWorkers: new Set([job]) });
+    try {
+      vi.stubEnv('COMPANY_SIGN_UP', 'false');
+      const { retry, runId } = await prepareRetry(world);
+      const other = await world.actor(['it_admin']);
+      // Sequence advances survive rollback, so only the first audit fails in this scratch database.
+      await world.real.pool.query(`
+        create sequence retry_audit_attempt;
+        alter table audit_events add constraint fail_first_retry
+          check (action <> 'background_job.retry_requested' or nextval('retry_audit_attempt') > 1)
+          not valid`);
+      const [first, second] = await meetAt(world.real, 'audit_events', [
+        retry,
+        () => other.call('post', `${path}/${job}/retry`, { runId }),
+      ]);
+      expect(first.status).toBe(500);
+      expect(first.body.error.code).toBe('internal');
+      expect(second.status).toBe(200);
+      expect(second.body.result).toBe('requested');
+      expect(await world.db.select().from(schema.auditEvents)).toMatchObject([
+        { actorId: other.id, action: 'background_job.retry_requested', details: { job } },
+      ]);
+      expect(await readJobs(world.db)).toMatchObject([{ runId, retryRunId: runId }]);
+      expect(await startJob(world.db, job, true)).toEqual(expect.any(String));
+      expect(await startJob(world.db, job, true)).toBeNull();
     } finally {
       vi.unstubAllEnvs();
       await world.close();
