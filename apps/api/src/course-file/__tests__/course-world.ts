@@ -87,9 +87,11 @@ export const jsonIn = (files: ReadonlyMap<string, Buffer>, name = 'course.json')
 /** The real app on real tables, with storage in memory, and courses that hold everything. */
 export async function openCourseWorld(
   options: Pick<AppOptions, 'videoLimits' | 'lessonFileMaxBytes' | 'lti'> = {},
+  playsH5p = false,
 ) {
   const media = memoryMediaStore();
-  const w = await openWorld({ ...options, media, scorm: { store: media, settings: SETTINGS } });
+  const scorm = { store: media, settings: SETTINGS, playsH5p };
+  const w = await openWorld({ ...options, media, scorm });
 
   const exported = ({ token }: Actor, courseId: string) =>
     request(w.server)

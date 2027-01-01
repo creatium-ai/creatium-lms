@@ -76,9 +76,9 @@ function registerCourseExport(
 function registerCourseImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import',
@@ -104,9 +104,9 @@ function registerCourseImport(
 function registerMoodleImport(
   api: Api,
   db: () => Database,
-  { maxVideoBytes, maxLessonFileBytes, settings, ...stores }: CourseFileOptions,
+  { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, ...stores }: CourseFileOptions,
 ): void {
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: '/courses/import/moodle',

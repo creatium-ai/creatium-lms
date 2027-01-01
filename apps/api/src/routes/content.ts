@@ -157,7 +157,8 @@ export function registerContentRoutes(
   const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
   const settings = toolsAreOff(lti) ? undefined : lti().settings;
   const stores = { packages: scorm?.store, videos: media };
-  const fileOptions = { ...stores, maxVideoBytes, maxLessonFileBytes, settings };
+  const takes = { maxVideoBytes, maxLessonFileBytes, playsH5p: scorm?.playsH5p };
+  const fileOptions = { ...stores, ...takes, settings };
   registerCourseFileRoutes(api, db, fileOptions);
   registerCourseBackupRoutes(api, db, fileOptions);
   registerCourseModuleRoutes(api, db, lti);

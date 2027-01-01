@@ -140,8 +140,8 @@ function registerDeleting(api: Api, db: () => Database): void {
 
 /** Makes a new draft of such a file. The course it was made of stays as it is. */
 function registerRestore(api: Api, db: () => Database, options: Options): void {
-  const { maxVideoBytes, maxLessonFileBytes, settings, packages, videos } = options;
-  const here = { maxVideoBytes, maxLessonFileBytes };
+  const { maxVideoBytes, maxLessonFileBytes, playsH5p, settings, packages, videos } = options;
+  const here = { maxVideoBytes, maxLessonFileBytes, playsH5p };
   api.route({
     method: 'post',
     path: `${FILES}/:id/restore`,

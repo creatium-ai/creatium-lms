@@ -1,5 +1,6 @@
 import { type ItemContentValues } from '@open-lms/db';
 import { type CheckedLessonFile, checkLessonFiles } from './check-lesson-files.js';
+import { checkH5p } from './check-h5p.js';
 import { type CheckedPackage, checkPackages } from './check-packages.js';
 import { type CheckedVideo, checkVideos, type TakenHere } from './check-videos.js';
 import { checkWritten, type Written } from './check-written.js';
@@ -46,6 +47,7 @@ export async function checkFile(files: Files, here: TakenHere): Promise<CheckedF
   const course = await readCourse(files);
   const written = await checkWritten(files, course);
   const packages = await checkPackages(files, course);
+  checkH5p(packages, here);
   const videos = await checkVideos(files, course, here);
   const lessonFiles = checkLessonFiles(files, course, here.maxLessonFileBytes);
   const checked = { course, files, written, packages, videos, lessonFiles };
