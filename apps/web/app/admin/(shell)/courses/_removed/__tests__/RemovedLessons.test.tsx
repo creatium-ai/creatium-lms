@@ -52,6 +52,50 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('a restore while the course is being read again', () => {
+  it('keeps the reply but retires stale actions when the list cannot be read', async () => {
+    actions.restoreLessonAction.mockResolvedValue({ kind: 'restored', module: 'Practice' });
+    const { rerender } = show([LADDERS, ROPES]);
+    await open();
+    await userEvent.click(button('Restore Ladders'));
+    const reply = await dialog().findByText(/is back/);
+    rerender(panel(null));
+    expect(dialog().getByText(/is back/)).toBe(reply);
+    expect(document.activeElement?.contains(reply)).toBe(true);
+    expect(dialog().queryByRole('button', { name: 'Restore Ropes' })).toBeNull();
+    expect(dialog().getByText(/could not be read/)).toBeTruthy();
+    await userEvent.click(button(C.done));
+    await waitFor(() => expect(document.activeElement).toBe(opener()));
+  });
+
+  it('keeps the reason when the last removed lesson of an empty course is gone', async () => {
+    actions.restoreLessonAction.mockResolvedValue({ kind: 'gone' });
+    const { rerender } = show([LADDERS], { state: 'no_content' });
+    await open();
+    await userEvent.click(button('Restore Ladders'));
+    const reply = await dialog().findByText(/no longer here/);
+    rerender(panel([], { state: 'no_content' }));
+    expect(dialog().getByText(/no longer here/)).toBe(reply);
+    expect(document.activeElement?.contains(reply)).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(opener()));
+  });
+
+  it('keeps focus on another lesson chosen while the reply was pending', async () => {
+    const pending = Promise.withResolvers<{ kind: 'restored'; module: string }>();
+    actions.restoreLessonAction.mockReturnValue(pending.promise);
+    show([LADDERS, ROPES]);
+    await open();
+    await userEvent.click(button('Restore Ladders'));
+    await userEvent.tab();
+    const next = button('Restore Ropes');
+    expect(document.activeElement).toBe(next);
+    await act(async () => pending.resolve({ kind: 'restored', module: 'Practice' }));
+    expect(dialog().getByText(/is back/)).toBeTruthy();
+    expect(document.activeElement).toBe(next);
+  });
+});
+
 describe('the way to the removed lessons', () => {
   it('is on the course while there are some', () => {
     show([LADDERS]);

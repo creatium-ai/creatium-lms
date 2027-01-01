@@ -45,27 +45,35 @@ function useRestoreMessage(published: boolean) {
     setSaid(null);
   }
   const message = useRef<HTMLDivElement>(null);
-  // The row goes, and its button with it: what is said about it has the focus instead.
+  const origin = useRef<HTMLButtonElement | null>(null);
+  // When the row goes, focus the reply unless the author has already moved on.
   useEffect(() => {
-    if (said) {
+    if (
+      said &&
+      (document.activeElement === document.body || document.activeElement === origin.current)
+    ) {
       message.current?.focus();
     }
   }, [said]);
-  return { said, message, setSaid, clear: () => setSaid(null) };
+  return { said, message, origin, setSaid, clear: () => setSaid(null) };
 }
 
 /** Restores one lesson at a time, and says what came of it. */
 export function useRestoring({ courseId, isLive, view, onGone, onRead }: Restores) {
   const { published, remember } = usePublished(isLive, view);
-  const { said, message, clear, setSaid } = useRestoreMessage(published);
+  const { said, message, origin, clear, setSaid } = useRestoreMessage(published);
   /** The id of the lesson that is on its way back. */
   const [busy, setBusy] = useState<string | null>(null);
   const sending = useRef(false);
 
-  const restore = async ({ id, title, removal }: RemovedItem): Promise<void> => {
+  const restore = async (
+    { id, title, removal }: RemovedItem,
+    button: HTMLButtonElement,
+  ): Promise<void> => {
     if (sending.current) {
       return;
     }
+    origin.current = button;
     sending.current = true;
     setSaid(null);
     setBusy(id);
