@@ -11,6 +11,7 @@ import { fetchMeetingServer } from '../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
+import { fetchMessageSettings } from '../../../../_api/messages';
 import { fetchSetup } from '../../../../_api/setup';
 import { fetchWebhooks } from '../../../../_api/webhooks';
 import type { RowStates } from '../../../_ui/settings';
@@ -90,6 +91,16 @@ async function mcp(): Promise<string | null> {
   return settings.ok ? onOff(settings.data.serverEnabled && settings.data.enabled) : null;
 }
 
+/** Reports wait for somebody, so they come before whether it is on. */
+async function messages(): Promise<string | null> {
+  const settings = await fetchMessageSettings();
+  if (!settings.ok) {
+    return null;
+  }
+  const { enabled, reports } = settings.data;
+  return reports > 0 ? `${reports} reported` : onOff(enabled);
+}
+
 async function outsideTools(): Promise<string | null> {
   const tools = await fetchLtiTools();
   if (!tools.ok) {
@@ -142,6 +153,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
   policies,
   badges,
+  messages,
   email,
   'course-files': courseFiles,
   ai: aiProvider,

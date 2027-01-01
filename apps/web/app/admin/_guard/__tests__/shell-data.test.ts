@@ -31,6 +31,7 @@ const ALL_SETTINGS = [
   'course-files',
   'jobs',
   'notifications',
+  'messages',
   'audit',
   'sign-in',
   'ai',

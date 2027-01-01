@@ -2,8 +2,10 @@ import { BookIcon, CalendarIcon, createIcon, ShieldIcon } from '@open-lms/maker-
 import type { JSX, MouseEvent } from 'react';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
+import { AdminIcon } from '../../../admin/_ui/AdminIcon';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { CALENDAR_PATH, CALENDAR_TITLE, LEARNER_HOME } from '../../_ui/routes';
+import { useUnread } from '../../learner/notifications/Bell';
+import { CALENDAR_PATH, CALENDAR_TITLE, LEARNER_HOME, MESSAGES_PATH } from '../../_ui/routes';
 import type { LearnerPerson } from '../types';
 import { useLook } from './look';
 
@@ -31,6 +33,7 @@ function ignoreSecondPress(event: MouseEvent): void {
 export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Element {
   const { accountMenu: styles, accountLink } = useLook();
   const { href, label, Icon } = accountLink;
+  const { messages } = useUnread();
   return (
     <div onMouseDownCapture={ignoreSecondPress} onClickCapture={ignoreSecondPress}>
       <ShellLink className={styles.row} href={href} onClick={onChosen}>
@@ -41,6 +44,12 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
         <CalendarIcon {...ICON} />
         {CALENDAR_TITLE}
       </ShellLink>
+      {messages ? (
+        <ShellLink className={styles.row} href={MESSAGES_PATH} onClick={onChosen}>
+          <AdminIcon name="talk" size={ICON.size} />
+          Messages
+        </ShellLink>
+      ) : null}
       {person.hasAdminAccess ? (
         <ShellLink className={styles.row} href={ADMIN_HOME}>
           <ShieldIcon {...ICON} />

@@ -17,6 +17,11 @@ const Panel = styled('div')(({ theme }) => ({
   padding: theme.maker.space.md,
   borderRadius: theme.maker.corner.container,
   color: theme.maker.text.primary,
+  // The arrows between its pages are dark in every look, and Room's glass is dark too.
+  '[data-learner-theme="studio"] & nav button:not(:disabled)': {
+    color: theme.maker.text.primary,
+    '&:hover': { backgroundColor: theme.maker.surface.tertiaryHover },
+  },
 }));
 
 const Rows = styled(RowList)(({ theme }) => ({

@@ -77,6 +77,8 @@ const colors = {
     shadows: noShadow,
     text: { primary: WHITE, secondary: SOFT, onAction: ON_SOLID, disabled: SOFT },
     border: { default: LINE, bold: WHITE, focused: WHITE },
+    // The fields stay white: only what stands on the glass itself is changed.
+    input: { color: { label: WHITE, toggleOnHover: PRESSED } },
     lozenge: { success: { bg: GLASS, fg: WHITE } },
     scale: {
       teal: { 500: 'rgb(255 255 255 / 88%)', 600: WHITE, 700: WHITE, 800: WHITE },

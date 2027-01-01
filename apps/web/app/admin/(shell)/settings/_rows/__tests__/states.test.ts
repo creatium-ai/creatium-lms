@@ -11,6 +11,7 @@ import { fetchMeetingServer } from '../../../../../_api/meeting-server';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
+import { fetchMessageSettings } from '../../../../../_api/messages';
 import { fetchSetup } from '../../../../../_api/setup';
 import { fetchWebhooks } from '../../../../../_api/webhooks';
 import { rowStatesOf } from '../states';
@@ -26,6 +27,7 @@ vi.mock('../../../../../_api/meeting-server', () => ({ fetchMeetingServer: vi.fn
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
+vi.mock('../../../../../_api/messages', () => ({ fetchMessageSettings: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 vi.mock('../../../../../_api/webhooks', () => ({ fetchWebhooks: vi.fn() }));
 
@@ -33,6 +35,7 @@ const READERS: Record<string, unknown> = {
   general: fetchSetup,
   policies: fetchPolicies,
   badges: fetchBadges,
+  messages: fetchMessageSettings,
   email: loadMailSettings,
   'course-files': fetchBackupSettings,
   ai: fetchAiProviders,
@@ -62,6 +65,9 @@ describe('how a settings page stands', () => {
     ['badges', { items: [] }, 'None'],
     ['badges', { items: [{}] }, '1 badge'],
     ['badges', { items: [{}, {}] }, '2 badges'],
+    ['messages', { enabled: false, reports: 0 }, 'Off'],
+    ['messages', { enabled: true, reports: 0 }, 'On'],
+    ['messages', { enabled: false, reports: 2 }, '2 reported'],
     ['email', { source: 'none' }, 'Not set up'],
     ['email', { source: 'server' }, 'Set on the server'],
     ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],

@@ -45,6 +45,7 @@ import { answerBadges, isBadgesPath } from './badges.ts';
 import { answerCompanyPolicies, isCompanyPoliciesPath } from './company-policies.ts';
 import { answerCalendarEvents, isCalendarEventsPath } from './calendar-events.ts';
 import { answerNotes, isNotesPath } from './notes.ts';
+import { answerMessages, isMessagesPath } from './messages.ts';
 import { answerNotifications, isNotificationsPath } from './notifications.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
 import { answerOverview } from './overview.ts';
@@ -168,6 +169,7 @@ const AREAS: readonly Area[] = [
   { holds: isCalendarEventsPath, answer: answerCalendarEvents },
   { holds: isNotificationsPath, answer: answerNotifications },
   { holds: isCourseBackupsPath, answer: answerCourseBackups },
+  { holds: isMessagesPath, answer: answerMessages },
   { holds: isCourseFilePath, answer: answerCourseFile },
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
