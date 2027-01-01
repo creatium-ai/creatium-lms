@@ -88,6 +88,17 @@ it('puts a link without sending the form around it', async () => {
   expect(JSON.stringify(written())).toContain('"href":"https://example.org');
 });
 
+it('waits with a link while somebody still composes a word', async () => {
+  show();
+  await press('Link');
+  const address = screen.getByRole('textbox', { name: 'Link address' });
+  await userEvent.type(address, 'example.org');
+  fireEvent.keyDown(address, { key: 'Enter', isComposing: true });
+  expect(screen.getByRole('textbox', { name: 'Link address' })).toBe(address);
+  fireEvent.keyDown(address, { key: 'Enter' });
+  expect(screen.queryByRole('textbox', { name: 'Link address' })).toBeNull();
+});
+
 it('puts a table, with its tools under it', async () => {
   show();
   await press('Table');

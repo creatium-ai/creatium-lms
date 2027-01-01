@@ -1,4 +1,3 @@
-import { type PageDoc } from '@open-lms/contracts';
 import { and, asc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyPolicies, companyPolicyVersions, users } from '../schema.js';
@@ -13,7 +12,7 @@ export const WORDS = { body: p.body, url: p.url, doc: p.doc };
 /** The words of a row. A page is read by its contract before it is sent on. */
 export function contentOf({ body, url, doc }: Words): PolicyContent {
   if (doc !== null) {
-    return { kind: 'page', doc: doc as PageDoc };
+    return { kind: 'page', doc };
   }
   return url === null ? { kind: 'text', text: body ?? '' } : { kind: 'link', url };
 }

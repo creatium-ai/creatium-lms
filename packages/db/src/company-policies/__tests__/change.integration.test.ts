@@ -1,4 +1,3 @@
-import { pageOfText, type PageDoc } from '@open-lms/contracts';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
@@ -12,10 +11,12 @@ import {
 import { nameParties } from '../../audit-log/parties.js';
 import { type PeopleActor } from '../../people/types.js';
 import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
+import { type StoredPageDoc } from '../../schema/lesson-pages.js';
 import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
 import { deleteCompanyPolicyDraft } from '../delete.js';
 import { acceptCompanyPolicy, listMyPolicies, openCompanyPolicy, readMyPolicy } from '../mine.js';
 import { findCompanyPolicy, listCompanyPolicies } from '../read.js';
+import { pageOfPolicyText } from '../same-words.js';
 import { type CompanyPolicyRow } from '../types.js';
 import { LIMIT, madePolicy, newPolicy, RULES, save, TEXT } from './seeds.js';
 
@@ -206,8 +207,8 @@ describe('a save that is sent again because its answer was lost', () => {
 });
 
 describe('a policy that is written as a page', () => {
-  const PAGE = (doc: PageDoc) => ({ kind: 'page', doc }) as const;
-  const bold = (text: string): PageDoc => ({
+  const PAGE = (doc: StoredPageDoc) => ({ kind: 'page', doc }) as const;
+  const bold = (text: string): StoredPageDoc => ({
     type: 'doc',
     content: [
       { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Rules' }] },
@@ -232,14 +233,14 @@ describe('a policy that is written as a page', () => {
     const policy = await madePolicy(t.db, admin, { content: PAGE(bold('Always')) });
     const same = await save(t.db, admin, policy, { content: PAGE(bold('Always')) });
     expect(same).toEqual({ ok: true, policy });
-    const plain = PAGE(pageOfText('Always'));
+    const plain = PAGE(pageOfPolicyText('Always'));
     const changed = await save(t.db, admin, policy, { content: plain, acceptAgain: true });
     expect(changed).toMatchObject({ ok: true, policy: { version: 2, content: plain } });
   });
 
   it('takes the place of plain text only when the words are others', async () => {
     const policy = await madePolicy(t.db, admin, { content: TEXT('One\n\nTwo') });
-    const given = PAGE(pageOfText('One\n\nTwo'));
+    const given = PAGE(pageOfPolicyText('One\n\nTwo'));
     const moved = await save(t.db, admin, policy, { content: given, mustAccept: false });
     expect(moved).toMatchObject({
       ok: true,

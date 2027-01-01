@@ -1,8 +1,11 @@
-import { type PolicyWords } from '@open-lms/contracts';
 import { type GroupListPosition } from '../groups/types.js';
+import { type StoredPageDoc } from '../schema/lesson-pages.js';
 
 /** The words themselves, as a page or as plain text, or the address of the page that has them. */
-export type PolicyContent = PolicyWords;
+export type PolicyContent =
+  | { kind: 'page'; doc: StoredPageDoc }
+  | { kind: 'text'; text: string }
+  | { kind: 'link'; url: string };
 
 export interface NewCompanyPolicy {
   title: string;

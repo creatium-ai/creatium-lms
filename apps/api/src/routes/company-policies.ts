@@ -27,6 +27,7 @@ import {
 } from '@open-lms/db';
 import { z } from 'zod';
 import { policyPeopleCsv } from '../company-policies/people-csv.js';
+import { withWords } from '../company-policies/words.js';
 import { ApiError } from '../errors.js';
 import { encodeMemberCursor, memberPositionOf } from '../groups/cursor.js';
 import { CSV_TYPE, sendCsv } from '../http/csv.js';
@@ -63,7 +64,7 @@ const REFUSALS: Record<CompanyPolicyRefusal, () => ApiError> = {
 export const noSuchPolicy = REFUSALS.not_found;
 
 const toPolicy = ({ publishedAt, stoppedAt, ...policy }: CompanyPolicyRow): CompanyPolicy => ({
-  ...policy,
+  ...withWords(policy),
   publishedAt: publishedAt?.toISOString() ?? null,
   stoppedAt: stoppedAt?.toISOString() ?? null,
 });

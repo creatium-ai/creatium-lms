@@ -132,6 +132,10 @@ export function AddressPanel(props: AddressPanelProps): JSX.Element {
   const errorId = useId();
   const { isLinked, submit, unlink, ...asked } = useAddress(props);
   const onKey = (event: KeyboardEvent) => {
+    // The keys of somebody who still composes a word are for that word.
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
