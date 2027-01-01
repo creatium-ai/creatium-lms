@@ -1,6 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
+import {
+  hideItem,
+  seedInModules,
+  setHidden,
+  setModuleHidden,
+  type InModules,
+} from '../../__tests__/course-item-seeds.js';
 import { SCORM_ITEM, VIDEO_ITEM } from '../../__tests__/module-seeds.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import {
@@ -73,6 +79,20 @@ describe('the grade settings of a course', () => {
       hasScores: false,
       lessons: [{ id: who.items[0], title: 'First', weight: 1 }],
     });
+  });
+
+  it('leave out a hidden lesson, and all of a hidden module, which no learner can open', async () => {
+    await score(who.items[2]);
+    await setHidden(t.db, who.items[2]);
+    expect(await read()).toMatchObject({
+      hasScores: false,
+      lessons: [{ id: who.items[0], title: 'First', weight: 1 }],
+    });
+    expect(await save(weights(1, 2), OFF)).toBe('changed_meanwhile');
+    await setHidden(t.db, who.items[2], false);
+    expect(await read()).toMatchObject({ hasScores: true, lessons: [{}, {}] });
+    await setModuleHidden(t.db, who.module.id);
+    expect(await read()).toMatchObject({ hasScores: false, lessons: [] });
   });
 
   it('keep the weights while grades are off, and record each change once', async () => {
