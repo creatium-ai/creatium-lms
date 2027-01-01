@@ -14,7 +14,7 @@ import {
   enrolments,
   organisations,
 } from '../../schema.js';
-import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-settings.js';
+import { hasCatalog, isOffered, joinListedCourse, myCatalog } from '../catalog-join.js';
 import { catalogCourses, joinCatalogCourse, type CatalogLearner } from '../catalog.js';
 
 let t: OpenTestDb;

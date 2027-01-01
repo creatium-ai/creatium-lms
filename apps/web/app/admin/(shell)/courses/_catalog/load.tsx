@@ -2,7 +2,7 @@ import 'server-only';
 import { fetchCatalogSetting } from '../../../../_api/course-catalog';
 import { RetryButton } from '../../../_ui/StateActions';
 import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
-import { changeCatalogSetting, readCatalogSetting } from './actions';
+import { changeCatalogSetting, makeNewCode, readCatalogSetting } from './actions';
 import { CatalogSetting } from './CatalogSetting';
 
 export async function loadCatalogCard(courseId: string) {
@@ -25,9 +25,10 @@ export async function loadCatalogCard(courseId: string) {
     <CatalogSetting
       key={`catalog-${courseId}`}
       courseId={courseId}
-      initial={result.data.enabled}
+      initial={result.data}
       save={changeCatalogSetting}
       read={readCatalogSetting}
+      renew={makeNewCode}
     />
   );
 }

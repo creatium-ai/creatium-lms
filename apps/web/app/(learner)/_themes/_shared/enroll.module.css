@@ -30,6 +30,16 @@
   opacity: 0.7;
 }
 
+/* The title, and at the end of its line the way in with a code. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: var(--title-end, 0);
+}
+
 .note {
   font-size: 13px;
   line-height: 18px;

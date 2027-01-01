@@ -54,3 +54,35 @@ test('a stale offer keeps the existing due date and cannot restore access', asyn
   await join(404);
   await list(false);
 });
+
+async function call(token, method, pathname, body) {
+  const req = Readable.from([Buffer.from(JSON.stringify(body))]);
+  req.headers = { authorization: `Bearer ${token}` };
+  req.method = method;
+  const answer = {};
+  const res = {
+    writeHead: (status) => (answer.status = status),
+    end: (text) => (answer.body = JSON.parse(text)),
+  };
+  await answerCatalog(req, res, { pathname });
+  return answer;
+}
+
+test('a code opens its own course until there is another one', async () => {
+  const [admin, person] = ['admin~codes', 'new-learner~codes'];
+  const setting = `/courses/${COURSES.link}/catalog`;
+  const join = (code) => call(person, 'POST', '/me/catalog/code', { code });
+  const code = { until: null, listed: false };
+  const first = await call(admin, 'PUT', setting, { enabled: false, was: false, code });
+  const was = first.body.code.text;
+  assert.deepEqual(catalogMenu(person), { hasCatalog: true });
+  const second = await call(admin, 'POST', `${setting}/code`, { was });
+  const now = second.body.code.text;
+  assert.notEqual(now, was);
+  assert.equal((await join(was)).status, 404);
+  const typed = `${now.slice(0, 4).toLowerCase()} ${now.slice(4)}`;
+  assert.deepEqual(await join(typed), {
+    status: 200,
+    body: { status: 'joined', courseId: COURSES.link },
+  });
+});

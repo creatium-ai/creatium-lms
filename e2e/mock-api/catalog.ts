@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { CatalogEdit, type Course, type CourseCatalog } from '@open-lms/contracts';
+import {
+  CatalogEdit,
+  JoinByCode,
+  JoinCodeRenewal,
+  joinCodeOf,
+  type CatalogSettings,
+  type Course,
+  type CourseCatalog,
+} from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
@@ -8,23 +16,50 @@ import { accessOf } from './learning.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor, stoppedSession, type Session } from './sessions.ts';
 
-const settings = /^\/courses\/([^/]+)\/catalog$/;
+const settings = /^\/courses\/([^/]+)\/catalog(\/code)?$/;
 const mine = /^\/me\/catalog(?:\/([^/]+))?$/;
 export const isCatalogPath = (path: string) => settings.test(path) || mine.test(path);
 const ok = (body: unknown): Answer => ({ status: 200, body });
 const missing = () => failure('not_found');
 
 // Each journey has its own company. Keep the admin token to read the latest course.
-type Listings = Map<string, string>;
+interface Listing {
+  admin: string;
+  set: CatalogSettings;
+}
+type Listings = Map<string, Listing>;
 const companies = new Map<string, Listings>();
 function catalogOf(token: string) {
   const key = keyOf(token);
-  const listings = companies.get(key) ?? new Map<string, string>();
+  const listings = companies.get(key) ?? new Map<string, Listing>();
   companies.set(key, listings);
   return listings;
 }
 
-async function setting(req: IncomingMessage, token: string, id: string): Promise<Answer> {
+const OFF: CatalogSettings = { enabled: false };
+/** One after the other, so a journey can tell a new code from the old one. */
+let made = 0;
+const newCode = () => `MKCD${String((made += 1) + 2221).replace(/[01]/g, '9')}`;
+const isOpen = ({ set }: Listing) =>
+  set.code !== undefined && (set.code.until === null || Date.parse(set.code.until) > Date.now());
+
+function changed(now: CatalogSettings, body: unknown): CatalogSettings | null {
+  const edit = CatalogEdit.safeParse(body);
+  if (!edit.success) {
+    return null;
+  }
+  const { enabled, code } = edit.data;
+  return code ? { enabled, code: { ...code, text: now.code?.text ?? newCode() } } : { enabled };
+}
+
+function renewed(now: CatalogSettings, body: unknown): Answer | CatalogSettings {
+  const asked = JoinCodeRenewal.safeParse(body);
+  return asked.success && now.code?.text === asked.data.was
+    ? { ...now, code: { ...now.code, text: newCode() } }
+    : failure('conflict');
+}
+
+async function setting(req: IncomingMessage, token: string, id: string, isCode: boolean) {
   if (!permissionsNow(token).includes('enrolments.manage')) {
     return failure('forbidden');
   }
@@ -32,24 +67,28 @@ async function setting(req: IncomingMessage, token: string, id: string): Promise
     return missing();
   }
   const listings = catalogOf(token);
-  if (req.method === 'PUT') {
-    const edit = CatalogEdit.safeParse(await readJson(req));
-    if (!edit.success) {
-      return failure('validation_failed');
-    }
-    if (edit.data.enabled) {
-      listings.set(id, token);
-    } else {
-      listings.delete(id);
-    }
+  const now = listings.get(id)?.set ?? OFF;
+  if (req.method === 'GET') {
+    return ok(now);
   }
-  return ok({ enabled: listings.has(id) });
+  const body = await readJson(req);
+  const next = isCode ? renewed(now, body) : changed(now, body);
+  if (next === null) {
+    return failure('validation_failed');
+  }
+  if ('status' in next) {
+    return next;
+  }
+  listings.set(id, { admin: token, set: next });
+  return ok(next);
 }
 
-function list(session: Session, offers: Course[]): Answer {
-  const courses = offers
+function list(session: Session, offers: Offer[]): Answer {
+  const listed = offers.filter(({ set }) => set.enabled || set.code?.listed);
+  const courses = listed
+    .map(({ course, set }) => ({ ...course, needsCode: !set.enabled }))
     .filter(({ id }) => !session.enrolments.some((row) => row.course.id === id))
-    .map(({ id, title, description, category, coverPhoto }) => ({
+    .map(({ id, title, description, category, coverPhoto, needsCode }) => ({
       id,
       title,
       description,
@@ -57,8 +96,10 @@ function list(session: Session, offers: Course[]): Answer {
       coverPhoto,
       // As in the list of their own courses: this API serves learners no uploaded picture.
       coverVersion: null,
+      ...(needsCode && { needsCode: true as const }),
     }));
-  return ok({ available: offers.length > 0, courses } satisfies CourseCatalog);
+  const hasCodes = offers.some(({ set }) => set.code) && { hasCodes: true as const };
+  return ok({ available: listed.length > 0, ...hasCodes, courses } satisfies CourseCatalog);
 }
 
 function join(session: Session, course?: Course): Answer {
@@ -82,19 +123,39 @@ function join(session: Session, course?: Course): Answer {
   return ok({ status: 'joined' });
 }
 
-function offersFor(token: string) {
+interface Offer {
+  course: Course;
+  set: CatalogSettings;
+}
+
+function offersFor(token: string): Offer[] {
   const listings = companies.get(keyOf(token));
-  return [...(listings ?? [])].flatMap(([key, admin]) => {
-    const course = courseNow(admin, key);
-    return course?.published ? [course] : [];
+  return [...(listings ?? [])].flatMap(([id, listing]) => {
+    const course = courseNow(listing.admin, id);
+    const opens = listing.set.enabled || isOpen(listing);
+    return opens && course?.published ? [{ course, set: listing.set }] : [];
   });
+}
+
+function joinByCode(session: Session, offers: Offer[], body: unknown): Answer {
+  const asked = JoinByCode.safeParse(body);
+  if (!asked.success) {
+    return failure('validation_failed');
+  }
+  const code = joinCodeOf(asked.data.code);
+  const course = offers.find(({ set }) => code && set.code?.text === code)?.course;
+  if (!course || (asked.data.courseId ?? course.id) !== course.id) {
+    return missing();
+  }
+  const answer = join(session, course);
+  return answer.status === 200 ? ok({ ...(answer.body as object), courseId: course.id }) : answer;
 }
 
 export function catalogMenu(token: string) {
   return offersFor(token).length ? { hasCatalog: true as const } : {};
 }
 
-function learner(token: string, id?: string): Answer {
+async function learner(req: IncomingMessage, token: string, id?: string): Promise<Answer> {
   const stopped = stoppedSession(token);
   if (stopped) {
     return personaFailure(stopped);
@@ -104,12 +165,20 @@ function learner(token: string, id?: string): Answer {
     return missing();
   }
   const offers = offersFor(token);
+  if (id === CODE) {
+    return joinByCode(session, offers, await readJson(req));
+  }
   return id
-    ? join(
-        session,
-        offers.find((course) => course.id === id),
-      )
+    ? join(session, offers.find(({ course, set }) => set.enabled && course.id === id)?.course)
     : list(session, offers);
+}
+
+const CODE = 'code';
+function methodOf(id?: string): string {
+  if (id === CODE) {
+    return 'POST';
+  }
+  return id ? 'PUT' : 'GET';
 }
 
 export async function answerCatalog(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -117,11 +186,11 @@ export async function answerCatalog(req: IncomingMessage, res: ServerResponse, u
   if (!('token' in who)) {
     return send(res, personaFailure(who));
   }
-  const id = settings.exec(url.pathname)?.[1];
+  const [, id, isCode] = settings.exec(url.pathname) ?? [];
   if (id) {
-    return send(res, await setting(req, who.token, id));
+    return send(res, await setting(req, who.token, id, isCode !== undefined));
   }
   const course = mine.exec(url.pathname)?.[1];
-  const valid = req.method === (course ? 'PUT' : 'GET');
-  send(res, valid ? learner(who.token, course) : missing());
+  const valid = req.method === methodOf(course);
+  send(res, valid ? await learner(req, who.token, course) : missing());
 }

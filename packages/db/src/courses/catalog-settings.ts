@@ -1,151 +1,154 @@
 import { sql } from 'drizzle-orm';
-import { recordAudit, type AuditActor } from '../audit.js';
+import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import type { Database } from '../sign-in.js';
-import {
-  joinCatalogCourse,
-  type CatalogLearner,
-  type CatalogCourse,
-  type CatalogResult,
-} from './catalog.js';
+import { isPast, newJoinCode, sameRule, sameTime, type JoinCodeRule } from './join-code.js';
 import { notDeletedIn } from './not-deleted.js';
-import { rowsOf } from './raw.js';
+import { rowsOf, timeText } from './raw.js';
 
 interface CourseKey {
   courseId: string;
   organisationId: string;
 }
 
+export interface CatalogState {
+  enabled: boolean;
+  /** Only while people join with a code. */
+  code?: JoinCodeRule & { text: string };
+}
+
+interface SettingRow {
+  enabled: boolean;
+  text: string | null;
+  until: string | null;
+  listed: boolean;
+}
+
 /** Read the course even if there is no settings row. The default is always private. */
-export async function readCatalogSetting(db: Database, key: CourseKey) {
-  const [course] = await rowsOf<{ enabled: boolean }>(
+export async function readCatalogSetting(
+  db: Database,
+  key: CourseKey,
+): Promise<CatalogState | null> {
+  const [course] = await rowsOf<SettingRow>(
     db,
     sql`
-    select coalesce(s.enabled,false) as enabled from courses c
+    select coalesce(s.enabled,false) as enabled, s.join_code as text,
+      ${timeText(sql`s.join_code_until`)} as until, coalesce(s.join_code_listed,true) as listed
+    from courses c
     left join course_catalog_settings s on s.course_id=c.id and s.organisation_id=c.organisation_id
     where c.id=${key.courseId} and c.organisation_id=${key.organisationId}
     and ${notDeletedIn('c')} and ${openOrganisation(sql`c.organisation_id`)}`,
   );
-  return course ?? null;
+  if (!course) {
+    return null;
+  }
+  const { enabled, text, until, listed } = course;
+  return enabled || text === null
+    ? { enabled }
+    : { enabled, code: { text, until: until && new Date(until).toISOString(), listed } };
 }
 
-type Change = { courseId: string; enabled: boolean; was: boolean };
+/** What is set now, with the course held so that nobody else changes it. */
+async function holdCatalogSetting(tx: Transaction, key: CourseKey) {
+  if (!(await isHeldOpen(tx, key.organisationId))) {
+    return null;
+  }
+  const [course] = await rowsOf<{ id: string }>(
+    tx,
+    sql`
+    select c.id from courses c where c.id=${key.courseId}
+    and c.organisation_id=${key.organisationId} and ${notDeletedIn('c')} for no key update`,
+  );
+  return course ? readCatalogSetting(tx, key) : null;
+}
+
+interface Change {
+  courseId: string;
+  enabled: boolean;
+  code?: JoinCodeRule;
+  was: boolean;
+  codeWas?: JoinCodeRule;
+}
+
+const isSame = (now: CatalogState, enabled: boolean, code?: JoinCodeRule): boolean =>
+  now.enabled === enabled && sameRule(now.code, code);
+
+/** Without a code there is nothing to keep of it, so turning it on again makes a new one. */
+async function write(tx: Transaction, key: CourseKey, next: CatalogState): Promise<void> {
+  const { text = null, until = null, listed = true } = next.code ?? {};
+  await tx.execute(sql`insert into course_catalog_settings
+      (course_id,organisation_id,enabled,join_code,join_code_until,join_code_listed)
+    values (${key.courseId},${key.organisationId},${next.enabled},${text},
+      ${until}::timestamptz,${listed})
+    on conflict (course_id) do update set enabled=excluded.enabled, join_code=excluded.join_code,
+      join_code_until=excluded.join_code_until, join_code_listed=excluded.join_code_listed`);
+}
+
+/** Why the edit cannot be kept, if so. */
+function refusal(before: CatalogState, edit: Change): 'changed_meanwhile' | 'past' | null {
+  if (!isSame(before, edit.was, edit.codeWas)) {
+    return 'changed_meanwhile';
+  }
+  // A last day that was there already may stay while something else changes.
+  const until = edit.code?.until ?? null;
+  return isPast(until) && !sameTime(before.code?.until, until) ? 'past' : null;
+}
+
+function edited(before: CatalogState, { enabled, code }: Change): CatalogState {
+  const text = before.code?.text ?? newJoinCode();
+  return code ? { enabled, code: { until: code.until, listed: code.listed, text } } : { enabled };
+}
 
 /** Turning off discovery leaves earlier enrollments alone. */
 export function saveCatalogSetting(db: Database, actor: AuditActor, edit: Change) {
   return db.transaction(async (tx) => {
     const key = { courseId: edit.courseId, organisationId: actor.organisationId };
-    if (!(await isHeldOpen(tx, key.organisationId))) {
-      return null;
-    }
-    const [course] = await rowsOf<{ id: string }>(
-      tx,
-      sql`
-      select c.id from courses c where c.id=${key.courseId}
-      and c.organisation_id=${key.organisationId} and ${notDeletedIn('c')} for no key update`,
-    );
-    if (!course) {
-      return null;
-    }
-    const before = await readCatalogSetting(tx, key);
-    if (!before || before.enabled === edit.enabled) {
+    const before = await holdCatalogSetting(tx, key);
+    if (!before || isSame(before, edit.enabled, edit.code)) {
       return before;
     }
-    if (before.enabled !== edit.was) {
-      return 'changed_meanwhile' as const;
+    const refused = refusal(before, edit);
+    if (refused) {
+      return refused;
     }
-    await tx.execute(sql`insert into course_catalog_settings (course_id,organisation_id,enabled)
-      values (${key.courseId},${key.organisationId},${edit.enabled})
-      on conflict (course_id) do update set enabled=excluded.enabled`);
+    const next = edited(before, edit);
+    await write(tx, key, next);
+    // Only that it is another code now. The code itself is for those who manage the course.
+    const isNew = next.code !== undefined && before.code === undefined;
     await recordAudit(tx, actor, {
       action: 'course.updated',
       targetId: key.courseId,
-      details: { changed: ['catalog'] },
+      details: { changed: isNew ? ['catalog', 'joinCode'] : ['catalog'] },
     });
-    return { enabled: edit.enabled };
+    return next;
   });
 }
 
-type CatalogPerson = Pick<CatalogLearner, 'id' | 'organisationId'>;
-
-function listedFor(who: CatalogPerson) {
-  return sql`from courses c
-    join course_catalog_settings s on s.course_id=c.id and s.organisation_id=c.organisation_id
-    join users u on u.organisation_id=c.organisation_id
-    where u.id=${who.id} and u.organisation_id=${who.organisationId} and u.status='active'
-    and ${openOrganisation(sql`u.organisation_id`)} and c.published and ${notDeletedIn('c')} and s.enabled`;
+interface CodeSeen {
+  courseId: string;
+  was: string;
 }
 
-/** The menu stays visible even when the learner has joined every listed course. */
-export async function hasCatalog(db: Database, who: CatalogPerson): Promise<boolean> {
-  const [row] = await rowsOf<{ available: boolean }>(
-    db,
-    sql`select exists(select 1 ${listedFor(who)}) as available`,
-  );
-  return row?.available === true;
-}
-
-/** Whether the list of `myCatalog` has this course: only then may its picture be seen. */
-export async function isOffered(db: Database, who: CatalogPerson, courseId: string) {
-  const [row] = await rowsOf<{ id: string }>(
-    db,
-    sql`select c.id ${listedFor(who)} and c.id=${courseId}
-    and not exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id)`,
-  );
-  return row !== undefined;
-}
-
-export async function myCatalog(db: Database, who: CatalogLearner) {
-  const rows = await rowsOf<CatalogCourse & { enrolled: boolean }>(
-    db,
-    sql`
-    select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
-      c.cover_version as "coverVersion",
-      exists(select 1 from enrolments e where e.course_id=c.id and e.user_id=u.id) as enrolled
-    ${listedFor(who)}
-    order by lower(c.title),c.id`,
-  );
-  return {
-    available: rows.length > 0,
-    courses: rows
-      .filter((row) => !row.enrolled)
-      .map(({ enrolled: _enrolled, ...course }) => course),
-  };
-}
-
-/** Hold the policy throughout the insert so a stale page cannot bypass a later opt-out. */
-export function joinListedCourse(
-  db: Database,
-  who: CatalogLearner,
-  courseId: string,
-): Promise<CatalogResult> {
+/** The code people had stops at once. Who joined with it stays. */
+export function renewJoinCode(db: Database, actor: AuditActor, edit: CodeSeen) {
   return db.transaction(async (tx) => {
-    if (!(await isHeldOpen(tx, who.organisationId))) {
-      return 'unavailable' as const;
+    const key = { courseId: edit.courseId, organisationId: actor.organisationId };
+    const before = await holdCatalogSetting(tx, key);
+    if (!before) {
+      return null;
     }
-    // Match saveCatalogSetting's lock order. A concurrent opt-out takes the
-    // course lock before updating the policy, so do the same for enrollment.
-    const [course] = await rowsOf<{ id: string }>(
-      tx,
-      sql`
-      select c.id from courses c where c.id=${courseId}
-      and c.organisation_id=${who.organisationId} and c.published and ${notDeletedIn('c')} for share`,
-    );
-    if (!course) {
-      return 'unavailable' as const;
+    if (before.code?.text !== edit.was) {
+      return 'changed_meanwhile' as const;
     }
-    const [listed] = await rowsOf<{ id: string }>(
-      tx,
-      sql`
-      select course_id as id from course_catalog_settings where course_id=${courseId}
-      and organisation_id=${who.organisationId} and enabled for share`,
-    );
-    if (!listed) {
-      return 'unavailable' as const;
-    }
-    return joinCatalogCourse(tx, who, courseId, {
-      organisationId: who.organisationId,
-      courseIds: [listed.id],
+    // A new code is there to be used, so a last day that is over does not stop it.
+    const until = isPast(before.code.until) ? null : before.code.until;
+    const next = { ...before, code: { ...before.code, until, text: newJoinCode() } };
+    await write(tx, key, next);
+    await recordAudit(tx, actor, {
+      action: 'course.updated',
+      targetId: key.courseId,
+      details: { changed: ['joinCode'] },
     });
+    return next;
   });
 }

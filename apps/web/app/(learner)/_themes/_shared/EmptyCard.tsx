@@ -3,6 +3,7 @@
 import { ClockIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { SECTION_ICONS } from './section-icons';
+import { HaveCode } from './JoinCode';
 import { useLook } from './look';
 
 const ICON_SIZE = 28;
@@ -43,11 +44,14 @@ export function EmptyCard({ icon, title, text, level = 2, children }: EmptyCardP
 }
 
 export function NoCourses(): JSX.Element {
+  const { ui } = useLook();
   return (
     <EmptyCard
       icon="courses"
       title="No courses yet"
       text="When someone enrolls you in a course, it shows here."
-    />
+    >
+      <HaveCode className={ui.button} />
+    </EmptyCard>
   );
 }

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../test/courses';
 import { callApi } from '../call';
-import { enrollInCourse, fetchCatalog } from '../course-catalog';
+import { enrollInCourse, fetchCatalog, joinCourseByCode } from '../course-catalog';
 
 vi.mock('../call', () => ({ callApi: vi.fn() }));
 
@@ -13,6 +13,18 @@ it('lists and joins as the signed-in person without sending a user id', async ()
   expect(join?.[0]).toEqual({
     method: 'PUT',
     path: `/me/catalog/${COURSE_ID}`,
+    shape: expect.anything(),
+  });
+});
+
+it('sends a code in the body, never in the address', async () => {
+  vi.mocked(callApi).mockClear();
+  const body = { code: 'ABCD 2345', courseId: COURSE_ID };
+  await joinCourseByCode(body);
+  expect(callApi).toHaveBeenCalledWith({
+    method: 'POST',
+    path: '/me/catalog/code',
+    body,
     shape: expect.anything(),
   });
 });

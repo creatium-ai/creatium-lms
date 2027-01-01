@@ -7,6 +7,8 @@ export interface CourseOffer {
   title: string;
   /** The address of its picture. */
   cover: string;
+  /** Only who has its code may join. */
+  needsCode?: true;
 }
 
 /** A row carries an existing enrollment. A refusal means the account needs attention. */

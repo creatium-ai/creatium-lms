@@ -11,6 +11,7 @@ import { useListed } from '../../_courses/use-listed';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
+import { CoursesTitle } from '../_shared/JoinCode';
 import type { CoursesProps } from '../types';
 import { ActiveCourse } from './ActiveCourse';
 import { CourseFilter, Empty, type Tab } from './CourseFilter';
@@ -133,7 +134,7 @@ export function Courses(props: CoursesProps): JSX.Element {
   }
   return (
     <div className={`${ui.pane} ${styles.courses}`}>
-      <h1 className={ui.title}>{MY_COURSES_TITLE}</h1>
+      <CoursesTitle title={MY_COURSES_TITLE} className={ui.title} button={ui.button} />
       <Listed {...props} />
     </div>
   );

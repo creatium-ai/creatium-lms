@@ -1,10 +1,13 @@
 'use client';
 
-import { Button, Switch } from '@open-lms/maker-ui';
+import { Button, RadioGroup, Switch } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { CardTitle, Head, PanelCard } from '../_course/panel-styles';
-import type { CatalogEdit } from '@open-lms/contracts';
+import { CodeFields } from './CodeFields';
+import { useCatalog, type CatalogCard, type CatalogProps, type Status } from './use-catalog';
+
+const Who = styled('div')({ display: 'grid', gap: 16, marginTop: 16 });
 
 /** Under the words of the switch: the buttons, or how the last change went. */
 const Below = styled('div')({
@@ -16,67 +19,45 @@ const Below = styled('div')({
   '& > p': { margin: 0 },
 });
 
-const SAVING = 'saving';
-const SAVED = 'saved';
-const FAILED = 'failed';
-const UNKNOWN = 'unknown';
-type Status = typeof SAVING | typeof SAVED | typeof FAILED | typeof UNKNOWN;
-
-interface Props {
-  courseId: string;
-  initial: boolean;
-  read: (id: string) => Promise<boolean | null>;
-  save: (id: string, change: CatalogEdit) => Promise<boolean>;
-}
-
-function useCatalog({ courseId, initial, save, read }: Props) {
-  const [enabled, setEnabled] = useState(initial);
-  const [saved, setSaved] = useState(initial);
-  const [status, setStatus] = useState<Status | null>(null);
-  const [onPage, setOnPage] = useState(initial);
-  // Someone else may have changed it. An edit that is not saved yet stays, and Cancel goes back
-  // to what is saved now. A save on its way reads the outcome itself.
-  if (initial !== onPage) {
-    setOnPage(initial);
-    if (status !== SAVING) {
-      setSaved(initial);
-      setEnabled(enabled === saved ? initial : enabled);
-      setStatus(status === SAVED ? status : null);
-    }
-  }
-  const edit = (value: boolean) => {
-    setStatus(null);
-    setEnabled(value);
-  };
-  const submit = async () => {
-    if (status === SAVING || saved === enabled) {
-      return;
-    }
-    setStatus(SAVING);
-    const confirmed =
-      status !== UNKNOWN && (await save(courseId, { enabled, was: saved }).catch(() => false));
-    const current = confirmed ? enabled : await read(courseId).catch(() => null);
-    if (current === null) {
-      setStatus(UNKNOWN);
-      return;
-    }
-    setSaved(current);
-    setStatus(current === enabled ? SAVED : FAILED);
-  };
-  return { enabled, saved, status, edit, submit };
-}
+const SAID: Readonly<Partial<Record<Status, { role: 'alert' | 'status'; text: string }>>> = {
+  unknown: {
+    role: 'alert',
+    text: 'We couldn’t check the saved setting. Check again before editing.',
+  },
+  failed: {
+    role: 'alert',
+    text: 'The setting hasn’t changed. Try saving again or cancel your edit.',
+  },
+  saved: { role: 'status', text: 'Enrollment setting saved.' },
+  renewed: { role: 'status', text: 'The new code is ready.' },
+  not_renewed: { role: 'alert', text: 'We couldn’t make a new code. Try again.' },
+};
 
 function Feedback({ status }: { status: Status | null }) {
+  const said = status && SAID[status];
+  return <Below>{said ? <p role={said.role}>{said.text}</p> : null}</Below>;
+}
+
+const WHO = [
+  { value: 'anyone', label: 'Anyone' },
+  { value: 'code', label: 'With a code' },
+];
+
+/** Who can join, and the code when only some can. */
+function WhoJoins(card: CatalogCard) {
+  const { draft, status, edit } = card;
   return (
-    <Below>
-      {status === UNKNOWN ? (
-        <p role="alert">We couldn’t check the saved setting. Check again before editing.</p>
-      ) : null}
-      {status === FAILED ? (
-        <p role="alert">The setting hasn’t changed. Try saving again or cancel your edit.</p>
-      ) : null}
-      {status === SAVED ? <p role="status">Enrollment setting saved.</p> : null}
-    </Below>
+    <Who>
+      <RadioGroup
+        aria-label="Who can enroll"
+        orientation="horizontal"
+        options={WHO}
+        value={draft.byCode ? 'code' : 'anyone'}
+        disabled={status === 'saving' || status === 'unknown'}
+        onChange={(value) => edit({ byCode: value === 'code' })}
+      />
+      {draft.byCode ? <CodeFields {...card} /> : null}
+    </Who>
   );
 }
 
@@ -103,11 +84,12 @@ function useSwitchFocus(editing: boolean) {
   };
 }
 
-export function CatalogSetting(props: Props) {
-  const { enabled, saved, status, edit, submit } = useCatalog(props);
-  const { card, actions } = useSwitchFocus(enabled !== saved);
-  const saving = status === SAVING;
-  const unknown = status === UNKNOWN;
+export function CatalogSetting(props: CatalogProps) {
+  const setting = useCatalog(props);
+  const { draft, edited, status, edit, cancel, submit } = setting;
+  const { card, actions } = useSwitchFocus(edited);
+  const saving = status === 'saving';
+  const unknown = status === 'unknown';
   return (
     <PanelCard ref={card} role="group" aria-label="Enrollment">
       <Head>
@@ -115,22 +97,18 @@ export function CatalogSetting(props: Props) {
       </Head>
       <Switch
         label="Let people enroll themselves"
-        checked={enabled}
+        checked={draft.on}
         disabled={saving || unknown}
-        onChange={edit}
+        onChange={(on) => edit({ on })}
         description="Once you publish this course, only people who have never been enrolled in it can join."
       />
-      {enabled !== saved ? (
+      {draft.on ? <WhoJoins {...setting} /> : null}
+      {edited ? (
         <Below {...actions}>
           <Button type="button" loading={saving} busyLabel="Saving…" onClick={() => void submit()}>
             {unknown ? 'Check again' : 'Save changes'}
           </Button>
-          <Button
-            type="button"
-            variant="tertiary"
-            disabled={saving || unknown}
-            onClick={() => edit(saved)}
-          >
+          <Button type="button" variant="tertiary" disabled={saving || unknown} onClick={cancel}>
             Cancel
           </Button>
         </Below>

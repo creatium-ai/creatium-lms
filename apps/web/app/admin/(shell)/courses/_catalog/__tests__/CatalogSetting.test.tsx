@@ -53,10 +53,10 @@ describe('catalog setting', () => {
   it('is hidden without permission and never sends an invalid course or forged assignment', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
     expect(await loadCatalogCard(COURSE_ID)).toBeNull();
-    expect(await changeCatalogSetting('bad', { enabled: true, was: false })).toBe(false);
+    expect(await changeCatalogSetting('bad', { enabled: true, was: false })).toBeNull();
     expect(
       await changeCatalogSetting(COURSE_ID, { enabled: true, was: false, userId: 'other' }),
-    ).toBe(false);
+    ).toBeNull();
     expect(api).toHaveBeenCalledOnce();
   });
 });
@@ -97,7 +97,13 @@ describe('focus after editing', () => {
 describe('editing the setting', () => {
   it('follows a change by someone else, also under an edit that is not saved', async () => {
     const card = (initial: boolean) => (
-      <CatalogSetting courseId={COURSE_ID} initial={initial} read={vi.fn()} save={vi.fn()} />
+      <CatalogSetting
+        courseId={COURSE_ID}
+        initial={{ enabled: initial }}
+        read={vi.fn()}
+        save={vi.fn()}
+        renew={vi.fn()}
+      />
     );
     const { rerender } = renderInTheme(card(false));
     rerender(card(true));

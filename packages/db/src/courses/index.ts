@@ -24,6 +24,8 @@ export * from './certificates.js';
 export * from './certificate-download.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './catalog-join.js';
+export { JOIN_CODE_LENGTH, JOIN_CODE_LETTERS } from './join-code.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';

@@ -11,6 +11,7 @@ import { StaleLearnerState } from '../../_ui/StaleLearnerState';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { useCoach } from '../_shared/CoachTalk';
+import { CoursesTitle } from '../_shared/JoinCode';
 import type { CoursesProps } from '../types';
 import { AssignedCourses, type LessonSearchState } from './AssignedCourses';
 import { CourseFilters } from './CourseFilters';
@@ -88,7 +89,7 @@ function NonEmptyCourses({
 
   return (
     <div className={`${ui.pane} ${className}`}>
-      <h1 className={ui.title}>{title}</h1>
+      <CoursesTitle title={title} className={ui.title} button={ui.button} />
       <Listed {...props} searchState={{ filter, onChange, found }} />
     </div>
   );

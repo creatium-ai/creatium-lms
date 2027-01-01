@@ -5,7 +5,9 @@ import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { Coach } from '../../_home/model';
 import { MY_COURSES_PATH } from '../../_ui/routes';
+import { useHasCodes } from '../../_courses/join-code';
 import { useSelf } from '../_shared/account-context';
+import { HaveCode } from '../_shared/JoinCode';
 import { EmptyCard, TalkButton } from './parts';
 import styles from './no-courses.module.css';
 import ui from './ui.module.css';
@@ -39,7 +41,8 @@ export function useAdminAction(
 function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
   const admin = useAdminAction(hasHistory);
   const talks = coach !== null && coach.href !== null;
-  if (!hasHistory && !talks && !admin) {
+  const hasCodes = useHasCodes();
+  if (!hasHistory && !talks && !admin && !hasCodes) {
     return null;
   }
   return (
@@ -55,6 +58,7 @@ function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
           {admin.label}
         </ShellLink>
       ) : null}
+      <HaveCode className={ui.button} />
     </div>
   );
 }

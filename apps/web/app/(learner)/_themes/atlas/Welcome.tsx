@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { Coach } from '../../_home/model';
 import { useCoach } from '../_shared/CoachTalk';
+import { HaveCode } from '../_shared/JoinCode';
 import { EmptyPlaces, useAdminAction, useWelcome } from '../paper/NoCourses';
 import { Shape, TalkButton } from '../paper/parts';
 import ui from '../paper/ui.module.css';
@@ -37,6 +38,7 @@ export function Welcome({ coach, loading = false }: Props): JSX.Element {
             </ShellLink>
           ) : null}
           {talk?.href ? <TalkButton coach={talk} className={ui.button} /> : null}
+          <HaveCode className={ui.button} />
         </div>
         <figure aria-hidden="true">
           {loading ? (

@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import type { ShownOffer } from '../../_courses/offers';
+import { JoinCourse } from './JoinCode';
 import styles from './enroll.module.css';
 
 export interface EnrollProps {
@@ -11,12 +12,16 @@ export interface EnrollProps {
 
 /** Adds the course to the person's own. It keeps the focus while it waits for the answer. */
 export function EnrollButton({ offer, onEnroll, className }: EnrollProps): JSX.Element | null {
-  const { id, title, state } = offer;
+  const { id, title, state, needsCode } = offer;
   const isWaiting = state === 'waiting';
+  const look = className ?? styles.enroll;
+  if (needsCode) {
+    return <JoinCourse course={{ id, title }} className={look} />;
+  }
   return state === 'unavailable' ? null : (
     <button
       type="button"
-      className={className ?? styles.enroll}
+      className={look}
       aria-disabled={isWaiting || undefined}
       aria-label={`${isWaiting ? 'Enrolling' : 'Enroll'} in ${title}`}
       onClick={({ currentTarget }) => onEnroll(id, currentTarget)}

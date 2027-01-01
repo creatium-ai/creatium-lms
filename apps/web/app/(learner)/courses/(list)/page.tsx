@@ -9,7 +9,8 @@ import { loadCourses, loadDueDates } from '../../_learning/load';
 import { currentTheme } from '../../_themes/current';
 import { RememberEmpty } from '../../_themes/known-empty';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
-import { enroll } from './actions';
+import { WithCodes } from '../../_courses/WithCodes';
+import { enroll, joinWithCode } from './actions';
 import { loadOffers } from './load-offers';
 
 interface Props {
@@ -31,7 +32,7 @@ function OffersFailed() {
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const inAddress = (await searchParams)?.[ACTIVE_COURSE];
   const reading = loadCourses(true);
-  const [result, asked, offers] = await Promise.all([
+  const [result, asked, offered] = await Promise.all([
     reading,
     askedCourse(inAddress, reading),
     loadOffers(me),
@@ -42,27 +43,30 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   // It can be on a later page of the list, which nobody asked for yet.
   const found = asked === null ? null : await findCourse(asked, result.data.items);
   const { Courses, Panel } = await currentTheme();
-  const empty = hasNoCourses(result.data, offers ?? []);
+  const { offers, hasCodes } = offered ?? { offers: [], hasCodes: false };
+  const empty = hasNoCourses(result.data, offers);
   return (
     <>
-      {offers === null ? (
+      {offered === null ? (
         <Panel>
           <OffersFailed />
         </Panel>
       ) : null}
-      {offers === null && empty ? (
+      {offered === null && empty ? (
         <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>
       ) : (
-        <Courses
-          first={result.data}
-          due={loadDueDates()}
-          asked={asked}
-          askedCourse={found}
-          offers={offers ?? []}
-          enroll={enroll}
-        />
+        <WithCodes join={joinWithCode} hasCodes={hasCodes}>
+          <Courses
+            first={result.data}
+            due={loadDueDates()}
+            asked={asked}
+            askedCourse={found}
+            offers={offers}
+            enroll={enroll}
+          />
+        </WithCodes>
       )}
-      <RememberEmpty screen="courses" isEmpty={offers !== null && empty} />
+      <RememberEmpty screen="courses" isEmpty={offered !== null && empty} />
     </>
   );
 });

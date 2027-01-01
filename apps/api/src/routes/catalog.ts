@@ -12,9 +12,11 @@ import {
   myCatalog,
   joinListedCourse,
 } from '@open-lms/db';
+import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { actorOf } from '../people/answer.js';
+import { registerJoinByCode } from './catalog-code.js';
 import { noSuchCourse } from './course-shapes.js';
 
 const PATH = '/courses/:courseId/catalog';
@@ -59,6 +61,10 @@ function change(api: Api, db: () => Database) {
       if (saved === 'changed_meanwhile') {
         throw changedMeanwhile('this catalog setting', ['enabled']);
       }
+      if (saved === 'past') {
+        const details = [{ path: 'body.code.until', message: 'This day is over' }];
+        throw new ApiError('validation_failed', 'The last day of the code is over', details);
+      }
       return saved;
     },
   });
@@ -67,6 +73,7 @@ function change(api: Api, db: () => Database) {
 export function registerCatalogRoutes(api: Api, db: () => Database) {
   policies(api, db);
   change(api, db);
+  registerJoinByCode(api, db);
   api.route({
     method: 'get',
     path: '/me/catalog',

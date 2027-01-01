@@ -32,6 +32,12 @@ export const tokenFor = (label: string) => ({
   label,
 });
 
+const JOIN_CODE = {
+  joinCode: 'ABCD2345',
+  joinCodeUntil: new Date('2999-01-14T23:59:59Z'),
+  joinCodeListed: false,
+};
+
 // Someone watching an uploaded file: a course that plays it, and an address it loads from.
 async function someoneWatching(db: TestDb, org: string): Promise<void> {
   const { id: enrolmentId, videoId } = await seedFileEnrolment(db, org);
@@ -161,7 +167,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedCoursePicture(db, org, course.id);
   await db
     .insert(schema.courseCatalogSettings)
-    .values({ organisationId: org, courseId: course.id });
+    .values({ organisationId: org, courseId: course.id, ...JOIN_CODE });
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })
