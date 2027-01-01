@@ -12,6 +12,7 @@ import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
 import { useAddPoll, type AddPoll } from './useAddPoll';
 import { useAddTool, type AddTool } from './useAddTool';
+import { useLibraryPackage, type LibraryPackage } from './useLibraryPackage';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
@@ -32,10 +33,12 @@ interface MovesProps {
   upload: PackageUpload;
   video: VideoItem;
   onWrite: () => void;
+  direct: DirectState;
+  library: LibraryPackage;
 }
 
 /** What the tiles and buttons do that lead from one step to another. */
-function movesOf({ form, steps, upload, video, onWrite }: MovesProps) {
+function movesOf({ form, steps, upload, video, onWrite, direct, library }: MovesProps) {
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -56,7 +59,7 @@ function movesOf({ form, steps, upload, video, onWrite }: MovesProps) {
     video.desk.again();
     toStart();
   };
-  return { onChoose, toStart, onAnother };
+  return { onChoose, onAnother, goBack: backOf(direct, library, toStart) };
 }
 
 /** What closing does. Only the step that is open can have something on its way. */
@@ -65,6 +68,14 @@ function closingOf(choice: Choice | null, { closing }: NewFiles, file: NewFile) 
     return { ...closing.ofPackage, ...file.closing };
   }
   return choice === 'video' ? closing.ofVideo : closing.ofPackage;
+}
+
+/** One step back: out of a part of the step first. */
+function backOf(direct: DirectState, library: LibraryPackage, toStart: () => void): () => void {
+  if (direct.review) {
+    return direct.back;
+  }
+  return library.target ? library.back : toStart;
 }
 
 interface SubmitProps {
@@ -97,45 +108,56 @@ const submitOf = (props: SubmitProps) => (event: FormEvent) => {
   }
 };
 
+type MadeOptions = Parameters<typeof useNewFile>[0] & { form: AddForm };
+
+/** The lessons that are made in the dialog: a file, a poll or an assignment. */
+function useMade(props: MadeOptions) {
+  return {
+    file: useNewFile(props),
+    poll: useAddPoll(props),
+    assignment: useAddAssignment(props),
+  };
+}
+
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
   const formId = useId();
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
-  const uploads = useNewFiles({ ...props, wentIn: form.wentIn });
+  const files = { ...props, wentIn: form.wentIn };
+  const uploads = useNewFiles(files);
   const { upload, video } = uploads;
   const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const direct = useDirectLessons({ draft, room: picking.room, save, report: form.wentIn });
-  const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
+  const made = useMade({ draft, form, onSave: save, onClose: props.onClose });
+  const { file } = made;
   const steps = useSteps(start);
+  const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
-  const poll = useAddPoll({ draft, form, onSave: save });
-  const assignment = useAddAssignment({ draft, form, onSave: save });
   const limit = limitOf(draft, module);
-  const onSubmit = submitOf({ steps, form, direct, file, tool, poll, assignment, limit });
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
     formId,
     upload,
     video,
-    file,
+    ...made,
     form,
     tool,
-    poll,
-    assignment,
     picking,
     direct,
+    library,
     steps,
     limit,
-    onSubmit,
+    onSubmit: submitOf({ steps, form, direct, ...made, tool, limit }),
   };
   return {
     ...state,
     /** Nothing is on its way, and no package or video is in. */
     isChoosing: !file.isSending && stored.every((kind) => kind === 'choosing'),
     isStored: stored.includes('done'),
+    isBusy: direct.library.busy || library.isBusy,
     closing: closingOf(steps.choice, uploads, file),
-    ...movesOf({ form, steps, upload, video, onWrite }),
+    ...movesOf({ ...state, onWrite }),
   };
 }
