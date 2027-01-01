@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   'lti_tool.registered',
   'lti_tool.changed',
   'lti_tool.removed',
+  'lti_tool.roster_read',
   'lti_key.rotated',
   'video_upload.started',
   'video_upload.cancelled',
