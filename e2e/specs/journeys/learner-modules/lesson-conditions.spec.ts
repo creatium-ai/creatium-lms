@@ -25,12 +25,14 @@ test('a learner reads what opens a closed lesson', async ({ page, request, signI
 
   await test.step('one lesson to finish first', async () => {
     await page.goto(`/courses/${COURSE}/items/${lesson(5)}`);
-    await expect(learner.main.getByText(/^Opens after/).first()).toBeVisible();
+    await expect(learner.main.getByText(/not open yet\s*Opens after/)).toBeVisible();
     await expect(learner.button(/^Open the page/)).toHaveCount(0);
   });
 
   await test.step('a score to reach first', async () => {
     await page.goto(`/courses/${COURSE}/items/${lesson(6)}`);
-    await expect(learner.main.getByText(/you score at least 80% in/).first()).toBeVisible();
+    await expect(
+      learner.main.getByText(/not open yet\s*Opens when you score at least 80% in/),
+    ).toBeVisible();
   });
 });

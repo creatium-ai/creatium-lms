@@ -20,7 +20,7 @@ test('an author gives a lesson what comes first', async ({ page, signInAs }) => 
   await modules.open(COURSES.divided);
 
   await test.step('a lesson opens after another one, or after a score', async () => {
-    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Lesson settings');
+    await modules.choose(modules.itemMenu(DIVIDED.tour), 'Change');
     await button('Add a lesson to finish first').click();
     await button('Save').click();
     await expect(dialog.getByText('Choose a lesson or a module.')).toBeVisible();
@@ -42,7 +42,7 @@ test('an author gives a lesson what comes first', async ({ page, signInAs }) => 
   });
 
   await test.step('the lesson it waits for cannot wait for it', async () => {
-    await modules.choose(modules.itemMenu(DIVIDED.welcome), 'Lesson settings');
+    await modules.choose(modules.itemMenu(DIVIDED.welcome), 'Change');
     await button('Add a lesson to finish first').click();
     await which(1).click();
     await expect(option(DIVIDED.lab)).toBeVisible();
