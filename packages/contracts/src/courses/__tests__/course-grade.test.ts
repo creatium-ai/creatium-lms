@@ -6,7 +6,7 @@ import {
   CourseGradeSettings,
   gradeShares,
 } from '../course-grade.js';
-import { levelOf } from '../grade-rules.js';
+import { isAtLeast, levelOf } from '../grade-rules.js';
 
 const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -20,6 +20,28 @@ const policy = (x: number, y: number, z: number) => ({
   ],
 });
 const settings = CourseGradeSettings.parse(policy(60, 30, 10));
+const EVERY_PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
+const ALMOST = 1e-9;
+
+describe('a grade beside a whole percentage', () => {
+  it('is enough at exactly that percentage, and not a little below it', () => {
+    const wrong = EVERY_PERCENT.filter(
+      (percent) => !isAtLeast(percent / 100, percent) || isAtLeast(percent / 100 - ALMOST, percent),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('is in the level that begins there, and not a little below it', () => {
+    const wrong = EVERY_PERCENT.filter((from) => {
+      const levels = [{ name: 'Good', from }];
+      return (
+        levelOf(levels, from / 100) !== 'Good' || levelOf(levels, from / 100 - ALMOST) !== undefined
+      );
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('course grade', () => {
   it('leaves courses alone until grading is turned on', () => {
     expect(courseGrade(null, new Map())).toEqual({ status: 'off' });

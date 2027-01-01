@@ -62,10 +62,12 @@ export const GradeRules = z.object({
 });
 export type GradeRules = z.infer<typeof GradeRules>;
 
+// 7 / 100 of this is a little more than 700000000, so both sides are rounded.
 const SURE_DIGITS = 1e10;
+const sure = (share: number): number => Math.round(share * SURE_DIGITS);
 /** Whether a grade from 0 to 1 is at least this percentage. 0.7 of all is 70%. */
 export const isAtLeast = (score: number, percent: number): boolean =>
-  Math.round(score * SURE_DIGITS) >= (percent / WHOLE) * SURE_DIGITS;
+  sure(score) >= sure(percent / WHOLE);
 
 /** The name of the level a grade is in, for a course that names levels. */
 export const levelOf = (levels: readonly GradeLevel[] = [], score: number): string | undefined =>
