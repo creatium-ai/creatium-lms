@@ -129,8 +129,9 @@ const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn
   check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
 ];
 
-/** A form is an object, and no other kind of item has one. */
-const formOfCollection = (t: Record<'collection' | 'kind', AnyPgColumn>) => [
+/** Only a lesson of questions has those, and only a collection has a form, which is an object. */
+const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgColumn>) => [
+  fitsQuestions(t),
   check(
     'course_items_collection_fits_kind',
     sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
@@ -231,7 +232,6 @@ export const courseItems = pgTable(
     ...openingChecks('course_items', t),
     ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
-    fitsQuestions(t),
-    ...formOfCollection(t),
+    ...askedOfLearners(t),
   ],
 );

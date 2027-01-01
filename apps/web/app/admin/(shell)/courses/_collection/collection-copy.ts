@@ -20,6 +20,8 @@ export const COLLECTION_COPY = {
     'What people wrote in them is kept, and nobody sees it. Bring a field back to show it.',
   bringBack: 'Bring back',
   seenBy: 'Who sees the entries',
+  /** For a list that only admins and the writers saw until now. */
+  staysPrivate: 'Entries added before this change stay private.',
   approval: 'Approve entries before others see them',
   /** For an author, who does not see what people write. */
   approvedBy: 'An admin approves them.',

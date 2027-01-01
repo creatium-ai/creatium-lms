@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { contentAnswer } from '../../../../test/content-package';
 import {
   cmi5Answer,
   CONTENT_ORIGIN,
-  contentAnswer,
   launchAnswer,
   LAUNCH_ID,
   ltiAnswer,

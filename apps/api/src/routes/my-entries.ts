@@ -4,6 +4,7 @@ import {
   ChangeEntryBody,
   CollectionEntries,
   CollectionEntry,
+  ENTRIES_FULL,
   EntriesQuery,
   MyEntryParams,
 } from '@open-lms/contracts';
@@ -14,6 +15,7 @@ import {
   type EntryRefusal,
   type EntryResult,
   listMyEntries,
+  MAX_ENTRIES_EACH,
   removeMyEntry,
 } from '@open-lms/db';
 import { z } from 'zod';
@@ -36,7 +38,10 @@ const NOT_SAVED: Record<EntryRefusal, () => ApiError> = {
   no_entry: () => new ApiError('not_found', 'There is no such entry of yours'),
   unfit: () => new ApiError('conflict', 'The form changed just now, so nothing was saved'),
   changed: () => new ApiError('conflict', 'This changed just now, so nothing was saved'),
-  full: () => new ApiError('conflict', 'You have as many entries here as one person can add'),
+  full: () =>
+    new ApiError('conflict', 'You have as many entries here as one person can add', [
+      { path: ENTRIES_FULL, message: `At most ${MAX_ENTRIES_EACH}` },
+    ]),
 };
 
 const ownerOf = ({ organisationId, id: userId }: Principal, params: { attemptId: string }) => ({
@@ -86,7 +91,8 @@ function registerWriting(api: Api, db: () => Database): void {
     response: CollectionEntry,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, log }) => {
-      const sent = { ...ownerOf(principal, params), id: body.id, check: checkedWith(body.answers) };
+      const { id, answers, seenBy } = body;
+      const sent = { ...ownerOf(principal, params), id, seenBy, check: checkedWith(answers) };
       return toSaved(db(), log, principal.id, await addEntry(db(), sent));
     },
   });
@@ -100,7 +106,9 @@ function registerWriting(api: Api, db: () => Database): void {
     response: CollectionEntry,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, log }) => {
-      const sent = { was: new Date(body.was), check: checkedWith(body.answers) };
+      const { answers, seenBy } = body;
+      const asked = Object.keys(answers);
+      const sent = { was: new Date(body.was), seenBy, asked, check: checkedWith(answers) };
       const entry = { ...ownerOf(principal, params), entryId: params.entryId, ...sent };
       return toSaved(db(), log, principal.id, await changeEntry(db(), entry));
     },

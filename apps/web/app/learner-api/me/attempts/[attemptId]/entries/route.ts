@@ -7,5 +7,5 @@ export const GET = learnerRoute<unknown, { attemptId: string }>(({ params }, req
 
 export const POST = learnerRoute<unknown, { attemptId: string }>(
   ({ params, body }) => addMyEntry(params.attemptId, body),
-  { body: true },
+  { body: true, paths: true },
 );

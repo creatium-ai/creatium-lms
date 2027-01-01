@@ -9,6 +9,7 @@ import { notDeleted } from '../not-deleted.js';
 import { isAt } from '../played.js';
 import { type ScormVersionName } from '../scorm/packages.js';
 import { contentOfPackage } from '../scorm/rule.js';
+import { inOneLine } from './one-line.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
 import { appendRefusal, holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
@@ -68,12 +69,6 @@ export interface UploadedContent {
 const UNNAMED = { scorm: 'SCORM package', cmi5: 'cmi5 package', video: 'Video' } as const;
 
 const MAX_TITLE = 200;
-const NOT_ONE_LINE = /[\p{Cc}\u2028\u2029]+/gu;
-const HALF_A_CHARACTER = /[\uD800-\uDBFF]$/;
-
-/** Text from elsewhere as one line that is not too long. */
-export const inOneLine = (text: string, most: number): string =>
-  text.replace(NOT_ONE_LINE, ' ').trim().slice(0, most).replace(HALF_A_CHARACTER, '').trim();
 
 /** A title from an upload, as an item's title may be: one line, not empty and not too long. */
 export const itemTitle = (title: string, kind: UploadedContent['kind']): string =>

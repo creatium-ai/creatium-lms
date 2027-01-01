@@ -57,9 +57,15 @@ export function useCollection(was: DraftItem | null) {
     focusWrong(checked.errors, values.fields);
     return null;
   };
+  /** The entries that are there were written for the authors alone, and new ones are for everyone. */
+  const opensUp =
+    was?.content.kind === 'collection' &&
+    was.id !== null &&
+    was.content.seenBy === 'authors' &&
+    values.seenBy === 'everyone';
   const isTyped =
     values.title.trim() !== '' || values.fields.some(({ label }) => label.trim() !== '');
-  return { values, errors, set, setFields, setField, check, isTyped };
+  return { values, errors, set, setFields, setField, check, isTyped, opensUp };
 }
 export type CollectionForm = ReturnType<typeof useCollection>;
 
