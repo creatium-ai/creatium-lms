@@ -4,6 +4,7 @@ import {
   CourseParams,
   CoursePictureBody,
   CoursePictureQuery,
+  DeleteCoursePictureQuery,
 } from '@open-lms/contracts';
 import {
   findCoursePicture,
@@ -35,20 +36,16 @@ function answered(row: CoursePictureRow | undefined): BrandPicture {
   return { version, contentType, data: bytes.toString('base64') };
 }
 
-function found(course: CourseRow | undefined): CourseRow {
-  if (!course) {
+function saved(result: Awaited<ReturnType<typeof saveCoursePicture>>): CourseRow {
+  if (!result) {
     throw noSuchCourse();
   }
-  return course;
-}
-
-function saved(result: Awaited<ReturnType<typeof saveCoursePicture>>): CourseRow {
-  if (result && 'status' in result) {
+  if ('status' in result) {
     throw result.status === 'published_meanwhile'
       ? publishedMeanwhile()
       : changedMeanwhile(result.fields);
   }
-  return found(result);
+  return result;
 }
 
 function registerReads(api: Api, db: () => Database): void {
@@ -129,11 +126,12 @@ export function registerCoursePictureRoutes(api: Api, db: () => Database): void 
     path: PATH,
     access: CHANGE,
     params: CourseParams,
+    query: DeleteCoursePictureQuery,
     response: Course,
     errors: ['not_found'],
-    handler: async ({ principal, requestId, params: { courseId }, log }) => {
+    handler: async ({ principal, requestId, params: { courseId }, query, log }) => {
       const actor = actorOf(principal, requestId);
-      const course = found(await removeCoursePicture(db(), actor, courseId));
+      const course = saved(await removeCoursePicture(db(), actor, courseId, query));
       log({ level: 'info', msg: 'course picture removed', courseId });
       return describeCourse(db(), course);
     },
