@@ -47,6 +47,8 @@ export interface FoundEntry {
   writer: { id: string; name: string | null };
   lesson: { id: string; title: string };
   form: CollectionForm;
+  /** Of a round that a renewal set aside. */
+  past: boolean;
 }
 
 export interface EntriesPage {
@@ -72,6 +74,7 @@ const WHAT = {
   writer: { id: users.id, name: users.displayName },
   lesson: { id: courseItems.id, title: courseItems.title },
   form: courseItems.collection,
+  past: sql<boolean>`${attempts.pastItemId} is not null`,
   key: timeText(sql`${collectionEntries.createdAt}`),
 };
 

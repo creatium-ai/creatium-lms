@@ -76,7 +76,7 @@ export const approveEntry = (
     if (!found) {
       return { status: 'not_found' };
     }
-    const { entry, writer, lesson, form } = found;
+    const { entry, writer, lesson, form, past } = found;
     if (entry.updatedAt.getTime() !== was.getTime()) {
       return { status: 'changed' };
     }
@@ -95,7 +95,8 @@ export const approveEntry = (
       targetId: writer.id,
       details: { courseId: at.courseId, itemId: lesson.id },
     });
-    const attempt = await settleAttempt(tx, entry.attemptId, form, 'trainer');
+    // A round set aside is over: nothing in it completes the lesson or the course now.
+    const attempt = past ? undefined : await settleAttempt(tx, entry.attemptId, form, 'trainer');
     const entryNow = { ...found, entry: { ...entry, approvedAt: new Date() } };
     return { status: 'saved', entry: entryNow, events: attempt?.events ?? [] };
   });

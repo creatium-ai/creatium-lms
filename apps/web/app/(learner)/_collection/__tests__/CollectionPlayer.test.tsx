@@ -67,8 +67,8 @@ const course = (attempt: MyItem['attempt'] = null) =>
       : item,
   );
 
-function opens(content: CollectionContent) {
-  const begun = attemptProgress({ progress: 0 });
+function opens(content: CollectionContent, completedAt: string | null = null) {
+  const begun = attemptProgress({ progress: completedAt ? 1 : 0, completedAt });
   const answer = itemAnswer({ content, attempt: begun } as never);
   vi.mocked(launchItem).mockReset().mockResolvedValue({ ok: true, data: answer });
   vi.mocked(readOutline)
@@ -129,6 +129,18 @@ describe('a collection for a learner', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: C.add }));
     // How far the course is, is read again.
     expect(readOutline).toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, true, C.done],
+    [1, true, `You added 1 entry. ${C.done}`],
+    [2, true, `You added 2 entries. ${C.done}`],
+    [2, false, '2 of 2 entries added'],
+  ])('goes by the lesson: %i entries, done is %s', async (counted, isDone, words) => {
+    opens(form, isDone ? AT : null);
+    vi.mocked(readEntries).mockResolvedValue(list([], { counted }));
+    await show();
+    expect(screen.getByText(words)).toBeTruthy();
   });
 
   it('says what is wrong beside its field, and sends nothing', async () => {

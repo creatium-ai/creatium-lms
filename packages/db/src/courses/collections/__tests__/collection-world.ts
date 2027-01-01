@@ -6,6 +6,7 @@ import { collectionItem, ENTRY_FIELDS } from '../../../__tests__/module-seeds.js
 import { type TestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
 import { launchItem } from '../../items/launch.js';
+import { saveCourseModules } from '../../modules/index.js';
 import {
   addEntry,
   approveEntry,
@@ -80,8 +81,21 @@ export async function seedCollection(
       .update(schema.courseItems)
       .set({ collection: collectionItem(form).collection })
       .where(eq(schema.courseItems.id, who.items[0]));
+  /** Saves the form as its author does, with the whole course. */
+  const save = async (form: Partial<CollectionForm>) => {
+    const isIt = eq(schema.courses.id, courseId);
+    const [{ modulesRevision }] = await db.select().from(schema.courses).where(isIt);
+    const { title, ...content } = collectionItem(form);
+    const items = [{ id: who.items[0], title, description: null, content }];
+    return saveCourseModules(db, actor, {
+      courseId,
+      revision: modulesRevision,
+      modules: [{ id: who.module.id, title: 'Words', items }],
+    });
+  };
   return {
     ...who,
+    save,
     first: await joined(db, who, who.userId),
     join: async (userId: string) => {
       await db.insert(schema.enrolments).values({ organisationId: org, courseId, userId });

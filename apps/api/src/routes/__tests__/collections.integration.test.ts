@@ -214,6 +214,20 @@ describe('the author side of a collection', () => {
     expect((await both.call('delete', `${entries}/${id}`)).status).toBe(204);
   });
 
+  it('completes the course of who has enough once fewer entries are needed', async () => {
+    const { courseId, itemId, join } = await collection();
+    const one = await join(await w.actor());
+    await one.who.call('post', one.mine, written());
+    const path = `/courses/${courseId}/modules`;
+    const { revision, modules } = CourseModules.parse((await admin.call('get', path)).body);
+    const content = { kind: 'collection', ...COLLECTION_FORM, entriesNeeded: 1 };
+    const items = [{ id: itemId, title: 'Words', content }];
+    const sent = { revision, modules: [{ id: modules[0].id, title: null, items }] };
+    expect((await admin.call('put', path, sent)).status).toBe(200);
+    const outline = await one.who.call('get', `/me/courses/${courseId}/outline`);
+    expect(MyOutline.parse(outline.body).state).toBe('completed');
+  });
+
   it('keeps a form as it was sent, with the field that was taken out', async () => {
     const { courseId, itemId } = await collection(undefined, false);
     const path = `/courses/${courseId}/modules`;

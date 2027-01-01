@@ -38,15 +38,18 @@ function useBack(open: Open, said: string | null): RefObject<HTMLButtonElement |
 interface BeginProps {
   form: CollectionContent;
   counted: number | undefined;
+  isDone: boolean;
   start: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
 }
 
-function Begin({ form, counted, start, onAdd }: BeginProps): JSX.Element {
+function Begin({ form, counted, isDone, start, onAdd }: BeginProps): JSX.Element {
   const readers = readersText(form);
   return (
     <S.Start>
-      {counted === undefined ? null : <S.Line>{progressText(counted, form)}</S.Line>}
+      {counted === undefined ? null : (
+        <S.Line>{progressText(counted, form.entriesNeeded, isDone)}</S.Line>
+      )}
       {readers === null ? null : <S.Quiet>{readers}</S.Quiet>}
       <Button ref={start} onClick={onAdd}>
         {C.add}
@@ -143,6 +146,7 @@ function Collection(props: CollectionProps): JSX.Element {
         <Begin
           form={props.form}
           counted={entries.list?.counted}
+          isDone={props.live.course.state === 'completed'}
           start={start}
           onAdd={() => begin(null)}
         />
