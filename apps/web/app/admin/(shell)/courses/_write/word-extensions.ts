@@ -48,6 +48,8 @@ export const WORD_PARTS = [
       openOnClick: false,
       defaultProtocol: 'https',
       isAllowedUri: (address) => linkOf(address) !== null,
+      // In code that stays as letters, an address would take the rest of the code along.
+      shouldAutoLink: (address) => !/["<>]/.test(address),
       HTMLAttributes: { target: null, rel: null },
     },
   }),

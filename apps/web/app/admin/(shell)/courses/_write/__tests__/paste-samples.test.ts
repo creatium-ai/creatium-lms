@@ -284,7 +284,7 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
     `<div style="display:none;font-size:1px">Filter words</div>
       <table><tr><td style="font-size:0px;padding:10px 25px">
       <div style="font-size:13px">Every employee must lock the screen.</div>
-      </td></tr></table><p>Next</p>`,
+      </td></tr></table><p style="font-size:13px">Next</p>`,
     [line(words('Every employee must lock the screen.')), line(words('Next'))],
   ],
   [
@@ -292,6 +292,16 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
     `<div style="font-size:0"><p style="font-size:2em">Gone</p><p style="font-size:16px">Here</p></div>
       <div style="visibility:hidden"><p>Gone</p><p style="visibility:visible">Back</p></div>`,
     [line(words('Here')), line(words('Back'))],
+  ],
+  [
+    'a mail: a new line where the size is nothing, and an old way to say a size',
+    `<div style="font-size:0"><font size="3">Lock the door</font><br><font size="3">Report loss</font></div>`,
+    [line(words('Lock the door'), { type: 'hardBreak' }, words('Report loss'))],
+  ],
+  [
+    'a mail: words that only say that they are as usual',
+    `<p style="visibility:initial">Here</p><div style="visibility:hidden"><p style="visibility:unset">Gone</p></div>`,
+    [line(words('Here'))],
   ],
 ];
 
