@@ -33,6 +33,7 @@ export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
 export { seedSessionDate, seedSignUp } from './__tests__/session-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
+export { renewIdsInside } from './__tests__/ids-inside.js';
 export {
   QUESTION,
   questionTry,

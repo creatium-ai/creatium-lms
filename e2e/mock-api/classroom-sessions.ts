@@ -291,20 +291,28 @@ const roomOf = (token: string, courseId: string | undefined): Classroom | undefi
   return kept?.courseId === courseId ? kept : undefined;
 };
 
-async function inCourse(
-  req: IncomingMessage,
-  { pathname }: URL,
-  { token, ...may }: { token: string; canPlan: boolean; canSeePeople: boolean },
-): Promise<Answer> {
+interface Caller {
+  token: string;
+  canPlan: boolean;
+  canSeePeople: boolean;
+}
+
+async function inDate(req: IncomingMessage, path: string[], caller: Caller): Promise<Answer> {
+  const [, courseId, , asked = ''] = path;
+  const asksPeople = ['people', 'attendance', 'join'].includes(asked);
+  if (!(asksPeople ? caller.canSeePeople : caller.canPlan)) {
+    return failure('forbidden');
+  }
+  const room = roomOf(caller.token, courseId);
+  return room ? onDate(room, req, path) : failure('not_found');
+}
+
+async function inCourse(req: IncomingMessage, { pathname }: URL, caller: Caller): Promise<Answer> {
   const ofDate = ONE_DATE.exec(pathname);
   if (ofDate) {
-    const room = roomOf(token, ofDate[1]);
-    const asksPeople = ['people', 'attendance', 'join'].includes(ofDate[3] ?? '');
-    if (!(asksPeople ? may.canSeePeople : may.canPlan)) {
-      return failure('forbidden');
-    }
-    return room ? onDate(room, req, [...ofDate]) : failure('not_found');
+    return inDate(req, [...ofDate], caller);
   }
+  const { token, ...may } = caller;
   const ofLesson = LESSONS.exec(pathname);
   const room = roomOf(token, ofLesson?.[1]);
   if (ofLesson?.[2] === undefined) {

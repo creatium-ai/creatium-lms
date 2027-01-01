@@ -9,6 +9,7 @@ import {
   LINK_CONTENT,
   questionsItem,
   questionTry,
+  renewIdsInside,
   seedCaptions,
   seedCourse,
   seedCourseFile,
@@ -485,6 +486,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   const { connectorApps, coursePictures, learnerBackgrounds, mcpSettings } = schema;
   const { adminHomePictures, signInPictures } = schema;
   const bytes = Buffer.from('theirs');
+  await renewIdsInside(db, organisationId);
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
   await db.update(schema.creatiumKeys).set({ lastFour: 'them' }).where(own(schema.creatiumKeys));

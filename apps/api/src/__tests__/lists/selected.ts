@@ -44,6 +44,8 @@ export const SELECTED: readonly Selected[] = [
     finds: (index) => index % 2 === 0,
   },
   { route: '/course-backups', filter: 'search=zoe', rows: 'backups', finds: ZOE },
+  { route: '/courses/:courseId/entries', filter: 'search=zoe', rows: 'entries', finds: ZOE },
+  { route: '/me/attempts/:attemptId/entries', filter: 'search=zoe', rows: 'entries', finds: ZOE },
   { route: '/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
   { route: '/courses', filter: 'search=आशा', rows: 'courses', finds: named('आशा') },
   { route: '/deleted-courses', filter: 'search=zoe', rows: 'deleted', finds: ZOE },

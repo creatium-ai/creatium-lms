@@ -107,6 +107,8 @@ describe('changing a date', () => {
     // And the one who waited has the new place.
     expect(await second.news()).toEqual([...news, 'You have a place']);
     expect(await s.line(dateId)).toMatchObject([{ state: 'going' }, { state: 'going' }]);
+    const [lesson] = (await courseSessions(t.db, s)) ?? [];
+    expect(lesson.coming).toMatchObject([{ going: 2, waiting: 0 }]);
   });
 
   it('takes nobody off it with fewer places', async () => {

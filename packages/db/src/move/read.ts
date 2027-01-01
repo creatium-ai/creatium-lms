@@ -5,6 +5,8 @@ import { keysOf, movedTable, rowsOfCompany } from './tables.js';
 import { type MovedTable } from './types.js';
 
 const ROWS = 500;
+/** Where a row is in its table. No column may have this name: `session_dates` has a `place`. */
+const PAGE_PLACE = '__page_place';
 /** How many bytes the values of a page have together. One row that is larger goes alone. */
 export const PAGE_BYTES = 4 * 1024 * 1024;
 
@@ -77,7 +79,7 @@ function pageQuery(page: Page, most: number): SQL {
     (name) => sql`${sql.identifier(name)}::text as ${sql.identifier(name)}`,
   );
   const place = orderOf(page.moved).map(({ by }) => sql`(${by})::text`);
-  return sql`select ${list(wanted)}, array[${list(place)}] as "place"
+  return sql`select ${list(wanted)}, array[${list(place)}] as ${sql.identifier(PAGE_PLACE)}
     ${rowsFrom(page)} limit ${most}`;
 }
 
@@ -104,11 +106,11 @@ export async function readMovedPage(
       tx,
       sizeQuery(page, most),
     );
-    const found = await rowsOf<MovedRow & { place: string[] }>(tx, pageQuery(page, fit));
+    const found = await rowsOf<MovedRow & { [PAGE_PLACE]: string[] }>(tx, pageQuery(page, fit));
     const more = there === most || fit < there;
     return {
-      rows: found.map(({ place: _place, ...row }) => row),
-      next: more ? found[found.length - 1].place : null,
+      rows: found.map(({ [PAGE_PLACE]: _place, ...row }) => row),
+      next: more ? found[found.length - 1][PAGE_PLACE] : null,
     };
   });
 }
