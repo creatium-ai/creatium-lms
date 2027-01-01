@@ -36,6 +36,11 @@ it('checks what it is given before it asks the API', async () => {
   expect(removeMyPriorLearning).not.toHaveBeenCalled();
 });
 
+it('gives the id that the API says is the new one', async () => {
+  vi.mocked(addMyPriorLearning).mockResolvedValue({ ok: true, data: { items: [], added: ID } });
+  expect(await addPriorLearningAction(INPUT)).toEqual({ kind: 'saved', id: ID });
+});
+
 it('tells a full list and a reviewed one apart from a failure', async () => {
   vi.mocked(addMyPriorLearning).mockResolvedValue(refused('conflict'));
   expect(await addPriorLearningAction(INPUT)).toEqual({ kind: 'full' });

@@ -1,4 +1,5 @@
 import {
+  AddedPriorLearning,
   MyPriorLearning,
   NewPriorLearning,
   PersonParams,
@@ -68,14 +69,15 @@ function registerMine(api: Api, db: () => Database): void {
     method: 'post',
     path: MINE,
     body: NewPriorLearning,
+    response: AddedPriorLearning,
     status: 201,
     errors: ['conflict'],
     handler: async ({ principal, requestId, body }) => {
-      const actor = actorOf(principal, requestId);
-      if (!(await addPriorLearning(db(), actor, body, LIMITS.items))) {
+      const added = await addPriorLearning(db(), actorOf(principal, requestId), body, LIMITS.items);
+      if (added === undefined) {
         throw new ApiError('conflict', `You can add up to ${LIMITS.items} certificates`);
       }
-      return listMine(db(), principal);
+      return { ...(await listMine(db(), principal)), added };
     },
   });
   api.route({

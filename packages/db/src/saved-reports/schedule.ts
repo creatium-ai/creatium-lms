@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { reportSchedules } from '../schema.js';
@@ -47,9 +47,42 @@ async function write(
     .onConflictDoUpdate({ target: [s.reportId, s.userId], set: then });
 }
 
+const recordEmail = (
+  tx: Transaction,
+  actor: ReportActor,
+  { id, every }: Pick<Wanted, 'id' | 'every'>,
+): Promise<void> =>
+  recordAudit(tx, actor, {
+    action: 'saved_report.email_changed',
+    targetId: id,
+    details: { every: every ?? 'never' },
+  });
+
+/** The same answer in another sign-in: from now on the emails count the roles of that one. */
+async function takeOverRoles(
+  tx: Transaction,
+  actor: ReportActor,
+  { id, every, codeRoles }: Wanted,
+): Promise<void> {
+  const mine = and(
+    eq(s.reportId, id),
+    eq(s.userId, actor.id),
+    eq(s.organisationId, actor.organisationId),
+  );
+  const moved = await tx
+    .update(s)
+    .set({ codeRoles })
+    .where(and(mine, ne(s.codeRoles, codeRoles)))
+    .returning({ id: s.reportId });
+  if (every !== null && moved.length > 0) {
+    await recordEmail(tx, actor, { id, every });
+  }
+}
+
 /**
  * Sends a report to the person who asks, from the next Monday or first of the month, or stops it.
- * Only a report they can open. Asking for what is so already changes nothing.
+ * Only a report they can open. Asking for what is so already changes only
+ * whose roles count: those of this sign-in.
  */
 export const emailSavedReport = (
   db: Database,
@@ -64,14 +97,14 @@ export const emailSavedReport = (
       return refused('not_found');
     }
     if (report.emailEvery === every) {
+      await takeOverRoles(tx, actor, wanted);
       return { ok: true, report };
     }
     if (every !== null && (await countOthers(tx, reader, id)) >= limit) {
       return refused('too_many_emails');
     }
     await write(tx, actor, wanted);
-    const details = { every: every ?? 'never' } as const;
-    await recordAudit(tx, actor, { action: 'saved_report.email_changed', targetId: id, details });
+    await recordEmail(tx, actor, wanted);
     return { ok: true, report: { ...report, emailEvery: every } };
   });
 

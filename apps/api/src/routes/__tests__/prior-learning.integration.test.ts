@@ -1,5 +1,7 @@
-import { ErrorBody, MyPriorLearning } from '@open-lms/contracts';
+import { AddedPriorLearning, ErrorBody, MyPriorLearning } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { PDF_BYTES } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   openWorld,
@@ -39,7 +41,7 @@ async function add(more: object = { link: 'https://example.org/c/1' }): Promise<
     .post(MINE)
     .send({ ...certificate, ...more })
     .expect(201);
-  return itemsOf(made.body)[0].id;
+  return AddedPriorLearning.parse(made.body).added;
 }
 const sendFile = (id: string, bytes: Buffer, by = learner) =>
   w.as(by).put(`${MINE}/${id}/file`).set('Content-Type', BYTES).send(bytes);
@@ -69,6 +71,17 @@ describe('learning from elsewhere', () => {
     await review(id, { revision: 2, decision: 'decline', reason }).expect(200);
     const mine = itemsOf((await w.as(learner).get(MINE).expect(200)).body);
     expect(mine).toMatchObject([{ state: 'declined', reason, revision: 3 }]);
+  });
+
+  it('names the new one, also when another is newer by the clock', async () => {
+    const first = await add();
+    await w.db
+      .update(schema.priorLearning)
+      .set({ createdAt: new Date(Date.now() + 60_000) })
+      .where(eq(schema.priorLearning.id, first));
+    const second = await add({});
+    const mine = itemsOf((await w.as(learner).get(MINE).expect(200)).body);
+    expect(mine.map(({ id }) => id)).toEqual([first, second]);
   });
 
   it('completes no course and sets no level when it is accepted', async () => {

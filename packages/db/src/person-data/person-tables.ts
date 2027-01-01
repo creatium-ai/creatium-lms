@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
+import { cleanColumns } from './clean.js';
 import { courseTitle, groupName, teamName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
@@ -147,6 +148,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
       public_page: sql`case when taken_back_at is null then '/public/badges/' || page_key end`,
     },
     whose: own,
+    clean: cleanColumns('badge', 'for'),
   },
   {
     table: schema.mailQueue,

@@ -15,9 +15,7 @@ export async function addPriorLearningAction(input: unknown): Promise<AddAnswer>
   }
   const answer = await addMyPriorLearning(body.data);
   if (answer.ok) {
-    // The newest comes first.
-    const [added] = answer.data.items;
-    return added ? { kind: 'saved', id: added.id } : { kind: 'failed' };
+    return { kind: 'saved', id: answer.data.added };
   }
   return { kind: answer.failure.code === 'conflict' ? 'full' : 'failed' };
 }
