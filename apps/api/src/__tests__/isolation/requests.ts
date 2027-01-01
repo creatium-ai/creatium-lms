@@ -1088,10 +1088,11 @@ const requests: Record<string, With | With[]> = {
     GRADES,
     'text/csv',
   ),
-  // The key of no check: refused for one's own, once the course is found.
+  // The key of no check: refused once the course is found, whoever is named. The check asks for
+  // somebody of another organisation.
   'POST /progress/courses/:courseId/gradebook/spreadsheet': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/spreadsheet?seen=${'0'.repeat(128)}`,
-    GRADES,
+    () => Buffer.from('email,lesson,score,reason\nnobody@example.test,Any,80,Marked again\n'),
     'text/csv',
   ),
   'GET /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId': at(

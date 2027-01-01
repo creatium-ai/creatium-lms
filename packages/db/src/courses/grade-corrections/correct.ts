@@ -37,13 +37,17 @@ async function hold(tx: Transaction, { attemptId, enrolmentId }: LessonToCorrect
 
 type Held =
   | (LessonToCorrect & { attemptId: string })
-  | { status: 'not_found' | 'changed_meanwhile' | NotYet };
+  | { status: 'not_found' | 'own' | 'changed_meanwhile' | NotYet };
 
 /** The score as it is once nobody else can change it, or why it cannot be corrected. */
-async function findHeld(tx: Transaction, of: ScoreOfPerson): Promise<Held> {
+async function findHeld(tx: Transaction, of: ScoreOfPerson, actorId: string | null): Promise<Held> {
   const early = await findLessonToCorrect(tx, of);
   if (!early) {
     return { status: 'not_found' };
+  }
+  // Only once it is found, so that nobody learns what there is from this answer.
+  if (of.userId === actorId) {
+    return { status: 'own' };
   }
   if (early.attemptId !== null) {
     await hold(tx, early);
@@ -81,10 +85,7 @@ export const correctGrade = (
 ): Promise<CorrectionResult> =>
   db.transaction(async (tx) => {
     const { courseId, userId } = of;
-    if (userId === actor.id) {
-      return { status: 'own' };
-    }
-    const held = await findHeld(tx, of);
+    const held = await findHeld(tx, of, actor.id);
     if ('status' in held) {
       return held;
     }
