@@ -137,7 +137,7 @@ describe('an author', () => {
     expect((await save(openings)).status).toBe(200);
     const file = jsonIn(await filesIn(await w.download(author, courseId)));
     expect(file).toMatchObject({
-      version: 9,
+      version: 14,
       modules: [
         { lessons: [{}, { opens: all({ lesson: 1 }) }] },
         { opens: { afterDays: 7, ...all({ module: 1 }) } },
