@@ -30,7 +30,7 @@ test('a picture of the dates of a course', async ({ page, signInAs, request }) =
   await courses.open(REPORT);
   await sessions.getByRole('button', { name: 'Add date' }).click();
   await courses.dialogField('Starts').fill('2090-05-04T10:00');
-  await courses.dialogField('Place').fill('Room 7');
+  await courses.dialog.getByRole('textbox', { name: 'Place', exact: true }).fill('Room 7');
   await courses.dialogButton('Add date').click();
   await expect(sessions.getByText('Room 7. 0 signed up')).toBeVisible();
   await expect(courses.dialog).toHaveCount(0);
