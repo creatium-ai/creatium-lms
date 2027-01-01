@@ -29,6 +29,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
 - A person who began a course again to [renew their certificate](certificate-renewal.md)
+- Certificates from elsewhere: added, given a file, removed, accepted and declined. The record has the id of the
+  certificate, never its title
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
   enrollment rules

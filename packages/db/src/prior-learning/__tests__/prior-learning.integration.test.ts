@@ -92,9 +92,9 @@ describe('learning from elsewhere', () => {
     }
     const log = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, org));
     expect(log.map(({ action, details }) => [action, details]).sort()).toEqual([
-      ['person.prior_learning_accepted', {}],
-      ['person.prior_learning_added', {}],
-      ['person.prior_learning_file_added', {}],
+      ['person.prior_learning_accepted', { priorLearningId: id }],
+      ['person.prior_learning_added', { priorLearningId: id }],
+      ['person.prior_learning_file_added', { priorLearningId: id }],
     ]);
   });
 

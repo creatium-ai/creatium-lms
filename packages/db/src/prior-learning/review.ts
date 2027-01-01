@@ -80,7 +80,7 @@ export async function reviewPriorLearning(
     await recordAudit(tx, actor, {
       action: isAccepted ? 'person.prior_learning_accepted' : 'person.prior_learning_declined',
       targetId: userId,
-      details: {},
+      details: { priorLearningId: id },
     });
     return 'saved';
   });

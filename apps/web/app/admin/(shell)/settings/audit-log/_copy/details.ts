@@ -90,6 +90,7 @@ const UNSAID: readonly string[] = [
   'assignmentId',
   'videoId',
   'replacedVideoId',
+  'priorLearningId',
   'contentType',
 ];
 const DUE: Readonly<Record<string, string>> = {

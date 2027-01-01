@@ -18,10 +18,13 @@ export interface PriorLearningFileInput extends PriorLearningFile {
 /** `reviewed`: it was decided on, so it stays as the reviewer saw it. */
 export type PriorLearningResult = 'saved' | 'not_found' | 'reviewed' | 'full';
 
-const ownerOf = ({ organisationId, id: userId }: AuditActor) => ({ organisationId, userId });
+/** The person themselves: nobody else adds, changes or removes one. */
+type Learner = AuditActor & { id: string };
+
+const ownerOf = ({ organisationId, id: userId }: Learner) => ({ organisationId, userId });
 
 /** One change at a time for a person, so that two of them cannot pass a limit together. */
-const holdPerson = (tx: Transaction, actor: AuditActor) =>
+const holdPerson = (tx: Transaction, actor: Learner) =>
   tx
     .select({ id: users.id })
     .from(users)
@@ -31,7 +34,7 @@ const holdPerson = (tx: Transaction, actor: AuditActor) =>
 /** The id of the new one, or undefined once the person has as many as they can. */
 export async function addPriorLearning(
   db: Database,
-  actor: AuditActor,
+  actor: Learner,
   input: NewPriorLearningRow,
   most: number,
 ): Promise<string | undefined> {
@@ -48,14 +51,14 @@ export async function addPriorLearning(
     await recordAudit(tx, actor, {
       action: 'person.prior_learning_added',
       targetId: actor.id,
-      details: {},
+      details: { priorLearningId: added.id },
     });
     return added.id;
   });
 }
 
 /** What the other files of the person take. */
-async function bytesOf(tx: Transaction, actor: AuditActor, exceptId: string): Promise<number> {
+async function bytesOf(tx: Transaction, actor: Learner, exceptId: string): Promise<number> {
   const [row] = await tx
     .select({ bytes: sql<number>`coalesce(sum(octet_length(${files.bytes})), 0)`.mapWith(Number) })
     .from(files)
@@ -72,7 +75,7 @@ async function bytesOf(tx: Transaction, actor: AuditActor, exceptId: string): Pr
 /** Why it cannot have this file, or the revision it has now. */
 async function holdForFile(
   tx: Transaction,
-  actor: AuditActor,
+  actor: Learner,
   key: PriorLearningKey,
   { bytes, most }: PriorLearningFileInput,
 ): Promise<number | Exclude<PriorLearningResult, 'saved'>> {
@@ -94,7 +97,7 @@ async function holdForFile(
 /** Keeps the file of one that waits for its review, in place of the one it had. */
 export async function keepPriorLearningFile(
   db: Database,
-  actor: AuditActor,
+  actor: Learner,
   id: string,
   input: PriorLearningFileInput,
 ): Promise<PriorLearningResult> {
@@ -117,7 +120,7 @@ export async function keepPriorLearningFile(
     await recordAudit(tx, actor, {
       action: 'person.prior_learning_file_added',
       targetId: actor.id,
-      details: {},
+      details: { priorLearningId: id },
     });
     return 'saved';
   });
@@ -126,7 +129,7 @@ export async function keepPriorLearningFile(
 /** Takes one away with its file. An accepted one stays, as somebody relied on it. */
 export async function removePriorLearning(
   db: Database,
-  actor: AuditActor,
+  actor: Learner,
   id: string,
 ): Promise<Exclude<PriorLearningResult, 'full'>> {
   const key = { ...ownerOf(actor), id };
@@ -141,7 +144,7 @@ export async function removePriorLearning(
     await recordAudit(tx, actor, {
       action: 'person.prior_learning_removed',
       targetId: actor.id,
-      details: {},
+      details: { priorLearningId: id },
     });
     return 'saved';
   });
