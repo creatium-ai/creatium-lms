@@ -21,6 +21,9 @@ const no = (status: number): ClientResult<LearnerNote> => ({
   failure: { code: 'x', status, requestId: null },
 });
 
+/** What goes with every save. */
+const KEEPALIVE = { keepalive: true };
+
 const create = vi.fn();
 const change = vi.fn();
 const read = vi.fn();
@@ -57,7 +60,7 @@ describe('a note that is being written', () => {
     expect(change).toHaveBeenCalledWith(
       ID,
       { text: 'Ask', atSeconds: null, version: 1 },
-      { keepalive: true },
+      KEEPALIVE,
     );
     expect(stateOf(saver)).toEqual(['saved', 'Ask']);
     expect(onKept).toHaveBeenLastCalledWith(note('Ask', 2));
@@ -145,7 +148,7 @@ describe('without an answer', () => {
     expect(change).toHaveBeenLastCalledWith(
       ID,
       { text: 'Mine and more', atSeconds: null, version: 2 },
-      { keepalive: true },
+      KEEPALIVE,
     );
   });
 });
@@ -230,7 +233,7 @@ describe('a field that is left before the person chose', () => {
     await settle();
     saver.leave();
     await settle();
-    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'Mine' }]]);
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'Mine' }, KEEPALIVE]]);
     expect(create.mock.calls[0]?.[0].id).not.toBe(ID);
   });
 
@@ -240,7 +243,7 @@ describe('a field that is left before the person chose', () => {
     type(saver, 'Mine');
     saver.leave();
     await settle();
-    expect(create.mock.calls).toMatchObject([[{ text: 'Mine' }]]);
+    expect(create.mock.calls).toMatchObject([[{ text: 'Mine' }, KEEPALIVE]]);
   });
 
   it('writes nothing when the person left it deleted', async () => {
@@ -266,7 +269,7 @@ describe('a field that is left before the person chose', () => {
     saver.leave();
     await settle();
     expect(change).toHaveBeenCalledOnce();
-    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: mine }]]);
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: mine }, KEEPALIVE]]);
   });
 });
 
@@ -288,8 +291,8 @@ describe('a field that is left with too much for one note', () => {
     saver.leave();
     await settle();
     expect(create.mock.calls).toMatchObject([
-      [{ ...PLACE, text: 'a'.repeat(2000), atSeconds: 7 }, { keepalive: true }],
-      [{ ...PLACE, text: 'a', atSeconds: 7 }, { keepalive: true }],
+      [{ ...PLACE, text: 'a'.repeat(2000), atSeconds: 7 }, KEEPALIVE],
+      [{ ...PLACE, text: 'a', atSeconds: 7 }, KEEPALIVE],
     ]);
     expect(new Set(ids()).size).toBe(2);
     expect(onKept).toHaveBeenCalledTimes(2);
@@ -308,8 +311,10 @@ describe('a field that is left with too much for one note', () => {
   it('puts the first part in the note that was changed', async () => {
     leaveWith(saved(), `${'a'.repeat(2000)}b`);
     await settle();
-    expect(change.mock.calls).toMatchObject([[ID, { text: 'a'.repeat(2000), version: 1 }]]);
-    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'b' }]]);
+    expect(change.mock.calls).toMatchObject([
+      [ID, { text: 'a'.repeat(2000), version: 1 }, KEEPALIVE],
+    ]);
+    expect(create.mock.calls).toMatchObject([[{ ...PLACE, text: 'b' }, KEEPALIVE]]);
   });
 
   it('tries a part without an answer again, as the same note', async () => {
@@ -345,7 +350,7 @@ describe('a field that is left with too much for one note', () => {
     saver.leave();
     await settle();
     expect(sent()).toEqual(['First', 'a']);
-    expect(change.mock.calls).toMatchObject([[ID, { text: 'a'.repeat(2000) }]]);
+    expect(change.mock.calls).toMatchObject([[ID, { text: 'a'.repeat(2000) }, KEEPALIVE]]);
   });
 });
 
