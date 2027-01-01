@@ -41,6 +41,11 @@ export function createLtiTool(
     }
     const about = { targetId: tool.id, details: {} };
     await recordAudit(tx, actor, { action: 'lti_tool.registered', ...about });
+    if (tool.roster !== 'off') {
+      // Who let a tool read lists of people is looked for by this, also when it was so from the start.
+      const details = { changed: ['roster' as const] };
+      await recordAudit(tx, actor, { action: 'lti_tool.changed', targetId: tool.id, details });
+    }
     return tool;
   });
 }

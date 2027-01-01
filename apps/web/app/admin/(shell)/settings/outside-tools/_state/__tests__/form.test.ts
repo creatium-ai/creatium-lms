@@ -13,6 +13,7 @@ const TYPED: ToolValues = {
   keyText: '',
   custom: '',
   allowedFields: [],
+  roster: 'off',
 };
 const bodyOf = (values: ToolValues, tool = null as Parameters<typeof checkTool>[1]) => {
   const checked = checkTool(values, tool);
@@ -119,6 +120,15 @@ describe('a tool that is there', () => {
     expect(checkTool({ ...opened, name: 'Sales coach' }, tool, [tried])).toMatchObject({
       body: { name: 'Sales coach' },
     });
+  });
+
+  it('sends the choice about who is in a course, and what it was', () => {
+    const tool = aTool({ roster: 'names' });
+    const was = { roster: 'names' };
+    expect(bodyOf({ ...valuesOf(tool), roster: 'off' }, tool)).toEqual({ roster: 'off', was });
+    expect(bodyOf({ ...TYPED, roster: 'emails' })).toMatchObject({ roster: 'emails' });
+    // An API from before this choice refuses a field it does not know.
+    expect(JSON.stringify(bodyOf(TYPED))).not.toContain('roster');
   });
 
   it('has nothing to send when all is as it was, in whatever order it was ticked', () => {

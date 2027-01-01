@@ -15,6 +15,7 @@ const launch = (allowedFields: AuthenticatedLaunch['allowedFields']): Authentica
   targetLinkUri: 'https://tool.example.test/launch',
   custom: { level: 'two' },
   allowedFields,
+  roster: 'off',
   courseId: crypto.randomUUID(),
   itemId: null,
   courseTitle: 'Coached practice',
@@ -59,6 +60,7 @@ describe('the launch the id_token states', () => {
     issuer: 'https://lms.example.test',
     lineItems: 'https://lms.example.test/lti/line-items',
     lineItem: 'https://lms.example.test/lti/line-items/1',
+    roster: 'https://lms.example.test/lti/contexts/1/memberships',
   };
 
   it('uses the course as context and resource link, with the tool’s custom values', () => {
@@ -75,6 +77,16 @@ describe('the launch the id_token states', () => {
       grades: { scope: lti.SUPPORTED_SCOPES, lineItem: addresses.lineItem },
     });
     expect(stated.jti).not.toBe(launchFor(given, 'nonce-1', addresses, 'connected').jti);
+  });
+
+  it.each([
+    ['off', 'connected', undefined],
+    ['names', 'connected', addresses.roster],
+    ['emails', 'connected', addresses.roster],
+    ['emails', 'internal-only', undefined],
+  ] as const)('says where people are read: %s on an install %s', (roster, mode, expected) => {
+    const given = { ...launch([]), roster };
+    expect(launchFor(given, 'nonce-1', addresses, mode).roster).toBe(expected);
   });
 
   it('names a lesson as what was opened, in its course', () => {

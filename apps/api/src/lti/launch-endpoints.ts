@@ -12,6 +12,7 @@ import { lti } from '@open-lms/standards';
 import { choiceToken } from './choice-return.js';
 import { launchFor } from './claims.js';
 import { logLaunched, refusedAddress } from './log-lines.js';
+import { rosterAddress } from './roster-endpoint.js';
 import { readSignIn, type Refused } from './sign-in-request.js';
 import {
   answerPage,
@@ -131,6 +132,7 @@ async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: 
     nonce,
     {
       issuer: publicUrl,
+      roster: rosterAddress(publicUrl, spent.courseId),
       lineItems: `${publicUrl}/lti/contexts/${spent.courseId}/line-items`,
       lineItem: `${publicUrl}/lti/line-items/${spent.lineItemId}`,
     },

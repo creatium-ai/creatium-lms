@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
 import { isShown } from '../courses/items/shown.js';
-import { type LtiField } from '../schema/lti-tools.js';
+import { type LtiField, type LtiRoster } from '../schema/lti-tools.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 import { LIVE_LINE_ITEMS } from './line-items.js';
@@ -50,6 +50,8 @@ export interface AuthenticatedLaunch {
   targetLinkUri: string;
   custom: Record<string, string>;
   allowedFields: LtiField[];
+  /** Whether the tool may read who is in the course. */
+  roster: LtiRoster;
   courseId: string;
   courseTitle: string;
   /** Null when the whole course is the tool. */
@@ -100,7 +102,7 @@ export async function spendLtiAuth(
             when li.lti_params::jsonb->>'toolId' = t.id::text
               and li.lti_params::jsonb->>'url' = l.target_link_uri
             then li.lti_params::jsonb->'custom' end, '{}'::jsonb) as "custom",
-          t.allowed_fields as "allowedFields", c.id::text as "courseId",
+          t.allowed_fields as "allowedFields", t.roster as "roster", c.id::text as "courseId",
           c.title as "courseTitle", li.item_id::text as "itemId", li.label as "resourceTitle",
           li.id::text as "lineItemId",
           u.display_name as "displayName", u.email as "email",

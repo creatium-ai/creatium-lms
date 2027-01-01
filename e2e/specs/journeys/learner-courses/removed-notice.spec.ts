@@ -28,6 +28,12 @@ for (const theme of ['paper', 'atlas', 'studio'] as const) {
     await learner.button('Resume video').click();
     await expect(learner.message(REMOVED)).toBeVisible({ timeout: 10_000 });
 
+    const sheet = await learner.message(REMOVED).evaluate((title) => {
+      const pane = title.closest('[data-midway]')?.parentElement as Element;
+      return getComputedStyle(pane, '::before').content;
+    });
+    expect(sheet, 'the notice is the only box').toBe('none');
+
     await atEverySize(page, async () => {
       const offCenter = await learner.message(REMOVED).evaluate((title) => {
         const middle = (element: Element) => {

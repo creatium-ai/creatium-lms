@@ -6,6 +6,7 @@ import { registerGradeEndpoints } from './ags-endpoints.js';
 import { AGAIN, NOT_NOW, registerLaunchEndpoints } from './launch-endpoints.js';
 import { answerOAuthError, answerPage, isBodyFault, launchIdOf, UUID } from './http.js';
 import { choiceReturn } from './choice-return.js';
+import { registerRosterEndpoint } from './roster-endpoint.js';
 
 import { registerTokenEndpoint } from './token-endpoint.js';
 
@@ -81,6 +82,7 @@ export function mountLti(app: Express, ctx: () => LtiContext): void {
   );
   registerTokenEndpoint(router, ctx);
   registerGradeEndpoints(router, ctx);
+  registerRosterEndpoint(router, ctx);
   router.use(bodyFaults(ctx), launchFaults(ctx));
   app.use('/lti', router);
 }

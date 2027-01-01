@@ -162,6 +162,7 @@ describe('an audit record as a sentence', () => {
     ['changed', 'Practice coach', 'Asha Rao changed the outside tool Practice coach'],
     ['removed', 'Practice coach', 'Asha Rao removed the outside tool Practice coach'],
     ['removed', null, 'Asha Rao removed an outside tool'],
+    ['roster_read', 'Coach', 'Asha Rao gave the people in a course to the outside tool Coach'],
   ])('names the outside tool that is %s (%s)', (change, name, expected) => {
     const subject = { ...PERSON, type: 'lti_tool', name };
     expect(sentence(event({ action: `lti_tool.${change}`, subject }))).toBe(expected);
