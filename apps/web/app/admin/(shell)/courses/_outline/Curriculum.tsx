@@ -10,6 +10,7 @@ import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
+import { OpeningLine } from '../_modules/OpeningLine';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
@@ -23,17 +24,27 @@ const COPY = {
   newTab: ' (opens in a new tab)',
 } as const;
 
+const DOT = ' \u00b7 ';
+
 /** All its lessons, and how many of them are optional. */
-function LessonCount({ items, hidden }: Pick<CurriculumModule, 'items' | 'hidden'>): JSX.Element {
+function LessonCount({ items, hidden, opens }: Omit<CurriculumModule, 'key' | 'title'>) {
   const lessons = items.length === 1 ? 'lesson' : 'lessons';
   const optional = items.filter((item) => item.optional).length;
-  const before = hidden ? `${COPY.hidden} \u00b7 ` : '';
+  const before = hidden ? COPY.hidden + DOT : '';
   if (optional > 0 && optional === items.length) {
-    return <S.ModuleCount>{`${before}${optional} optional ${lessons}`}</S.ModuleCount>;
+    return (
+      <S.ModuleCount>
+        {before}
+        <OpeningLine opens={opens} after={DOT} />
+        {`${optional} optional ${lessons}`}
+      </S.ModuleCount>
+    );
   }
   return (
     <S.ModuleCount>
-      {`${before}${items.length} ${lessons}`}
+      {before}
+      <OpeningLine opens={opens} after={DOT} />
+      {`${items.length} ${lessons}`}
       {optional > 0 ? <S.OptionalCount>{`, ${optional} optional`}</S.OptionalCount> : null}
     </S.ModuleCount>
   );
@@ -80,8 +91,9 @@ function Item({ item, look, inHidden }: ItemProps): JSX.Element {
         {item.description ? <S.Description>{item.description}</S.Description> : null}
         <S.Soft>
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
-          {item.hidden && <span>{`${COPY.hidden} \u00b7 `}</span>}
-          {item.optional && <span>Optional{' \u00b7 '}</span>}
+          {item.hidden && <span>{COPY.hidden + DOT}</span>}
+          {item.optional && <span>Optional{DOT}</span>}
+          <OpeningLine opens={item.opens} after={DOT} />
           {item.about}
         </S.Soft>
         {item.preview && item.href ? (
@@ -134,7 +146,7 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
           {isPlace && !rows ? null : name}
           {line === null ? null : <R.Line>{line}</R.Line>}
         </span>
-        <LessonCount items={module.items} hidden={module.hidden} />
+        <LessonCount {...module} />
         <ChevronDownIcon />
       </Toggle>
     </S.ModuleName>

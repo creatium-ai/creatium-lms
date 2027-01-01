@@ -17,16 +17,16 @@ export async function seedCompanyPolicy(
   organisationId: string,
   { acceptedBy = [], ...given }: Given = {},
 ): Promise<string> {
-  const words = { title: 'Code of conduct', body: 'Be kind.', url: null };
+  const words = { title: 'Code of conduct', body: 'Be kind.', url: null, doc: null };
   const [policy] = await db
     .insert(companyPolicies)
     .values({ organisationId, ...words, version: 1, acceptFrom: 1, ...given })
     .returning();
-  const { id: policyId, title, body, url, version } = policy;
+  const { id: policyId, title, body, url, doc, version } = policy;
   if (version > 0) {
     await db
       .insert(companyPolicyVersions)
-      .values({ policyId, version, organisationId, title, body, url });
+      .values({ policyId, version, organisationId, title, body, url, doc });
   }
   for (const userId of acceptedBy) {
     await db.insert(companyPolicyAcceptances).values({ organisationId, userId, policyId, version });

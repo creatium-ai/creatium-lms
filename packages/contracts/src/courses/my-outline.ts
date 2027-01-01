@@ -52,8 +52,15 @@ export const MyItem = z.object({
        * of `alternatives` are needed.
        */
       enough: z.array(z.array(z.guid())).optional(),
+      /**
+       * It waits for this moment: its own, and then `id` is the item itself, or that of a lesson
+       * before it. Nothing the learner does opens it sooner.
+       */
+      opensAt: z.iso.datetime().optional(),
     })
     .optional(),
+  /** Only in the preview of a course, where it opens all the same: when it does for who starts now. */
+  opensAt: z.iso.datetime().optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
 });

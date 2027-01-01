@@ -3,9 +3,8 @@ import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { cleanLive, cleanLogRecord, cleanRecord, cleanStatement } from './clean.js';
 import { cleanDocument } from './clean-document.js';
-import { ofAttempt } from './learning-tables.js';
 import { courseTitle, groupName, namedInLog, teamName } from './names.js';
-import { own } from './person-tables.js';
+import { ofAttempt, own } from './person-tables.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 const FILE = 'lesson-data';

@@ -60,13 +60,13 @@ function Row(props: RowProps): JSX.Element {
 
 /** A course the person is not enrolled in, with the way in where others have "Make active". */
 function Offer(props: EnrollProps): JSX.Element {
-  const { id, title, state } = props.offer;
+  const { id, title, state, way } = props.offer;
   return (
     <li className={`${ui.row} ${styles.row}`} data-course={id}>
       <span className={styles.open}>
         <span className={ui.text}>
           <b>{title}</b>
-          {state === null || state === 'waiting' ? null : <EnrollNote state={state} />}
+          {state === null || state === 'waiting' ? null : <EnrollNote state={state} way={way} />}
         </span>
       </span>
       <EnrollButton {...props} className={`${ui.button} ${styles.pick}`} />

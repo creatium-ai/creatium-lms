@@ -19,6 +19,9 @@ import { type ObjectStore } from '../../storage/object-store.js';
 import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
 
+/** The same in both organisations: it opens a course of the caller's own only. */
+export const JOIN_CODE = 'HJKM2345';
+
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
@@ -45,6 +48,9 @@ export interface Things {
   skill: string;
   course: string;
   dividedCourse: string;
+  /** The lead asked for this one, and nobody answered yet. */
+  askedCourse: string;
+  courseRequest: string;
   videoCourse: string;
   ltiCourse: string;
   module: string;
@@ -113,6 +119,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const asked = await first(schema.courseRequests);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -140,6 +147,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
+    courseRequest: asked.id,
+    askedCourse: asked.courseId as string,
     videoCourse: video.courseId as string,
     ltiCourse: lineItem.courseId as string,
     lineItem: lineItem.id,
@@ -173,6 +182,9 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
     .update(schema.courseCatalogSettings)
     .set({ enabled: true })
     .where(eq(schema.courseCatalogSettings.courseId, things.course));
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ organisationId, courseId: dividedCourse, joinCode: JOIN_CODE });
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })

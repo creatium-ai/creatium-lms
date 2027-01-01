@@ -5,8 +5,9 @@ import { useEditorState } from '@tiptap/react';
 import type { JSX } from 'react';
 import type { Panel, useDesk } from '../Desk';
 import { Tool } from '../Tool';
+import { useMore } from './ToolRow';
 
-type Desk = ReturnType<typeof useDesk>;
+type Desk = Pick<ReturnType<typeof useDesk>, 'editor' | 'panel' | 'setPanel'>;
 
 const MARKS = ['bold', 'italic', 'underline'] as const;
 export function Marks({ editor }: { editor: Editor }): JSX.Element {
@@ -28,13 +29,27 @@ export function Marks({ editor }: { editor: Editor }): JSX.Element {
   );
 }
 
+/** One thing is open at a time: what a tool asks for, or the tools that have no room. */
+export function usePanelTools({ panel, setPanel }: Omit<Desk, 'editor'>) {
+  const more = useMore();
+  const togglePanel = (next: Panel) => {
+    if (panel === next) {
+      setPanel(null);
+    } else {
+      more.close();
+      setPanel(next);
+    }
+  };
+  return { more, togglePanel };
+}
+
 export function Panels({
   desk,
   names,
   onPanel,
 }: {
-  desk: Desk;
-  names: readonly ('color' | 'highlight' | 'link' | 'embed')[];
+  desk: Omit<Desk, 'setPanel'>;
+  names: readonly ('color' | 'highlight' | 'link' | 'embed' | 'table')[];
   onPanel: (next: Panel) => void;
 }): JSX.Element {
   const { editor, panel } = desk;

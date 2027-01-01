@@ -1,3 +1,5 @@
+import type { MyCompanyPolicy } from '@open-lms/contracts';
+
 export const GATE = {
   title: 'Please read and accept',
   accept: 'Accept',
@@ -25,4 +27,15 @@ const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }
 export const dayText = (at: string): string =>
   new Intl.DateTimeFormat('en-US', DAY).format(new Date(at));
 
-export const acceptedText = (at: string): string => `Accepted ${dayText(at)}`;
+/** When a person accepted a policy, and that it has newer words since. Null: not (again) yet. */
+export function acceptedText({
+  acceptedAt,
+  acceptedVersion,
+  version,
+}: Pick<MyCompanyPolicy, 'acceptedAt' | 'acceptedVersion' | 'version'>): string | null {
+  if (acceptedAt === null) {
+    return null;
+  }
+  const day = dayText(acceptedAt);
+  return acceptedVersion === version ? `Accepted ${day}` : `Accepted an earlier version, ${day}`;
+}
