@@ -2,7 +2,8 @@
 
 import { styled } from '@mui/material/styles';
 import { RowList, type TableColumn } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
+import { useOpenRow } from '../../../_list/use-open-row';
 import { GRADES_COPY } from '../../../../_grades/words';
 import { CalmTable, NarrowOnly, WideOnly } from '../../../_ui/calm-list';
 import { Muted } from '../../../_list/styles';
@@ -64,8 +65,7 @@ function captionOf({ lines, grade }: PersonGrades, enabled: boolean): string {
 
 /** The gradebook: a table where there is room, and on a phone a list that opens each person. */
 export function GradesTable({ rows, lessons, enabled, busy }: GradesTableProps): JSX.Element {
-  const [seen, setSeen] = useState<string | null>(null);
-  const open = rows.find(({ key }) => key === seen);
+  const [open, setSeen] = useOpenRow(rows);
   return (
     <>
       <WideOnly>

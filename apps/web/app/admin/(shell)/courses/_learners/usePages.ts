@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useTransition } from 'react';
+import { isFocusLost } from '../../../_ui/focus-lost';
 
 /** The page's own address with a position in the list, keeping what else the address holds. */
 export function pageHref(base: string, after: string | null): string {
@@ -18,20 +19,21 @@ export function usePages(base: string, after: string | null) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const list = useRef<HTMLDivElement>(null);
-  const paged = useRef(false);
+  const paged = useRef<{ origin: Element | null } | null>(null);
   useEffect(() => {
-    if (paged.current) {
-      paged.current = false;
+    const asked = paged.current;
+    paged.current = null;
+    if (asked && (isFocusLost() || document.activeElement === asked.origin)) {
       list.current?.focus();
     }
   }, [base, after]);
   const go = (to: string | null) => {
-    paged.current = true;
+    paged.current = { origin: document.activeElement };
     start(() => router.push(pageHref(base, to), { scroll: false }));
   };
   /** Another list at this address. `leave`: what was pressed goes away, so the list takes focus. */
   const open = (href: string, { leave = false } = {}) => {
-    paged.current = leave;
+    paged.current = leave ? { origin: document.activeElement } : null;
     start(() => router.push(href, { scroll: false }));
   };
   return { pending, list, go, open };
