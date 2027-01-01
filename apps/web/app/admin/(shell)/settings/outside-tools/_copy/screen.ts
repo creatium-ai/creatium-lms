@@ -55,5 +55,5 @@ export function toldAbout({ allowedFields }: OutsideTool, sharesPersonData: bool
 
 export const removeTitle = (name: string): string => `Remove ${name}?`;
 export const REMOVE_TEXT =
-  'It can no longer send results, and no course can open it. If you add it again, both sides need new addresses. What learners finished is kept.';
+  'It can no longer send results, no course can open it, and its webhooks are removed too. If you add it again, both sides need new addresses. What learners finished is kept.';
 export const REMOVE_CONFIRM = 'Remove tool';

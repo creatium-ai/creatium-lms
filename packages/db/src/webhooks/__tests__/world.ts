@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { policy, seedActor } from '../../__tests__/people.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
+import { seedLtiTool } from '../../__tests__/lti-seeds.js';
 import { type PeopleActor } from '../../people/index.js';
 import { webhookDeliveries } from '../../schema.js';
 import { addWebhook, type WebhookEventName, type WebhookRow } from '../index.js';
@@ -18,10 +19,11 @@ export const add = (
   actor: PeopleActor,
   events = EVERYTHING,
   url = `https://hooks.example.test/${crypto.randomUUID()}`,
+  toolId?: string,
 ) =>
   addWebhook(db, actor, ADMINS, {
     ...{ id: crypto.randomUUID(), url, events },
-    ...{ secret: SECRET, limit: 5 },
+    ...{ toolId, secret: SECRET, limit: 5 },
   });
 
 /** A company, its admin, and one address that is told of everything or of some of it. */
@@ -33,6 +35,16 @@ export async function companyWithWebhook(db: TestDb, events = EVERYTHING) {
     throw new Error(made);
   }
   return { org, admin, webhook: made satisfies WebhookRow };
+}
+
+/** An outside tool of the company, and the address its maker is told at. */
+export async function webhookOfTool(db: TestDb, admin: PeopleActor) {
+  const tool = await seedLtiTool(db, admin.organisationId);
+  const made = await add(db, admin, EVERYTHING, undefined, tool.id);
+  if (typeof made === 'string') {
+    throw new Error(made);
+  }
+  return { toolId: tool.id, webhookId: made.id };
 }
 
 export const messagesOf = (db: TestDb, organisationId: string) =>

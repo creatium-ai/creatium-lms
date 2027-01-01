@@ -59,13 +59,14 @@ const ACTIONS = [
 
 /** One address: what is sent to it, what can be done with it, and how the last messages went. */
 export function WebhookCard({ shown, busy, onDo }: WebhookCardProps): JSX.Element {
-  const { webhook } = shown;
+  const { webhook, toolName } = shown;
   return (
     <S.ListCard aria-busy={busy || undefined}>
       <Parts.Stack>
         <Parts.TokenText>
           <S.Address>{webhook.url}</S.Address>
           <S.Soft>{webhook.events.map((event) => C.EVENT_LABELS[event]).join(', ')}</S.Soft>
+          {toolName === undefined ? null : <S.Soft>{C.sameIds(toolName)}</S.Soft>}
         </Parts.TokenText>
         {webhook.secretLost ? <Notice tone="warning">{C.SECRET_LOST}</Notice> : null}
         <Parts.RowActions sx={{ justifyContent: 'flex-start' }}>

@@ -8,11 +8,14 @@ import * as Parts from '../../sign-in/_screen/styles';
 import { addWebhookAction } from '../_actions';
 import * as C from '../_copy';
 import type { AddResult } from '../_state/change';
+import type { WebhookTools } from '../_state/load';
 import { EventBoxes } from './EventBoxes';
+import { ToolChoice } from './ToolChoice';
 import type { WebhookChanges } from './useWebhookChanges';
 
 export interface AddWebhookProps {
   open: boolean;
+  tools: WebhookTools;
   changes: WebhookChanges;
   onClose: () => void;
 }
@@ -21,12 +24,13 @@ export interface AddWebhookProps {
 function useAdding(changes: WebhookChanges) {
   const [url, setUrl] = useState('');
   const [events, setEvents] = useState<WebhookEvent[]>([...WEBHOOK_EVENTS]);
+  const [toolId, setToolId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setError(null);
-    const result = await changes.send<AddResult>(() => addWebhookAction({ url, events }));
+    const result = await changes.send<AddResult>(() => addWebhookAction({ url, events, toolId }));
     if (result?.kind === 'added') {
       setSecret(result.secret);
     } else if (result?.kind === 'invalid') {
@@ -35,17 +39,18 @@ function useAdding(changes: WebhookChanges) {
   };
   // Not null: the dialog keeps its words while it closes.
   const forget = (): void => setSecret('');
-  return { url, setUrl, events, setEvents, error, secret, forget, submit };
+  return { url, setUrl, events, setEvents, toolId, setToolId, error, secret, forget, submit };
 }
 type Adding = ReturnType<typeof useAdding>;
 
 interface AddFormProps {
   form: Adding;
   formId: string;
+  tools: WebhookTools;
   said: WebhookChanges['said'];
 }
 
-function AddForm({ form, formId, said }: AddFormProps): JSX.Element {
+function AddForm({ form, formId, tools, said }: AddFormProps): JSX.Element {
   const address = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (form.error !== null) {
@@ -72,6 +77,7 @@ function AddForm({ form, formId, said }: AddFormProps): JSX.Element {
         onChange={(event) => form.setUrl(event.target.value)}
       />
       <EventBoxes chosen={form.events} onChange={form.setEvents} />
+      <ToolChoice tools={tools} chosen={form.toolId} onChange={form.setToolId} />
       {said?.tone === 'problem' ? (
         <Notice tone="warning" role="alert">
           {said.text}
@@ -122,7 +128,7 @@ function AskButtons({ formId, pending, isReady, onCancel }: AskProps): JSX.Eleme
 }
 
 /** Adds an address, then shows its secret once. The secret is forgotten as the dialog closes. */
-export function AddWebhook({ open, changes, onClose }: AddWebhookProps): JSX.Element {
+export function AddWebhook({ open, tools, changes, onClose }: AddWebhookProps): JSX.Element {
   const formId = useId();
   const form = useAdding(changes);
   const { secret, events } = form;
@@ -152,7 +158,7 @@ export function AddWebhook({ open, changes, onClose }: AddWebhookProps): JSX.Ele
       }
     >
       {secret === null ? (
-        <AddForm form={form} formId={formId} said={changes.said} />
+        <AddForm form={form} formId={formId} tools={tools} said={changes.said} />
       ) : (
         <SecretStep secret={secret} />
       )}

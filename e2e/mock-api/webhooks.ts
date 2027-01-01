@@ -14,6 +14,9 @@ const SECRET = 'whsec_bWFkZSB1cCBmb3IgdGhlIGJyb3dzZXIgdGVzdHM=';
 /** As an address inside a private network. Nothing is ever sent from here. */
 const INSIDE = /^https:\/\/(?:10\.|127\.|192\.168\.|localhost)/;
 
+/** The outside tools of the company, as far as this page names them. */
+const TOOLS = [{ id: '5a5f0f5e-5a3c-4f0e-9f0c-3b7a5a0e7c11', name: 'Typing practice' }];
+
 export interface MockWebhook {
   webhook: Webhook;
   deliveries: WebhookDelivery[];
@@ -85,7 +88,7 @@ export const WEBHOOK_ROUTES: Route[] = [
     access,
     run: ({ state }) => ({
       status: 200,
-      body: { items: list(state).map(({ webhook }) => webhook) },
+      body: { items: list(state).map(({ webhook }) => webhook), tools: TOOLS },
     }),
   },
   { method: 'POST', pattern: /^\/admin\/webhooks$/, access, run: add },

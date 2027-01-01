@@ -1,7 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedEnrolment } from '../../__tests__/course-seeds.js';
+import { seedCourse, seedEnrolment, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
+import { enrolByHand } from '../../courses/enrol-by-hand.js';
+import { subjectOf } from '../../lti/launches.js';
 import { organisations, webhookDeliveries } from '../../schema.js';
 import {
   addTestDelivery,
@@ -11,7 +13,7 @@ import {
   takeWebhookDeliveries,
   webhooksToSend,
 } from '../index.js';
-import { ADMINS, companyWithWebhook, messagesOf } from './world.js';
+import { add, ADMINS, companyWithWebhook, messagesOf, webhookOfTool } from './world.js';
 
 let t: OpenTestDb;
 let world: Awaited<ReturnType<typeof companyWithWebhook>>;
@@ -90,12 +92,47 @@ describe('a message', () => {
   });
 });
 
+describe('the id of a person in a message', () => {
+  /** Who each webhook is told of once somebody gets a course. */
+  const told = async (webhookId: string) => {
+    const taken = await takeWebhookDeliveries(t.db, webhookId, 10);
+    expect(JSON.stringify(taken)).not.toMatch(/userId/);
+    return taken.map(({ personId }) => personId);
+  };
+
+  it('is random, stays the same, and is another one for each webhook', async () => {
+    const second = await companyWithWebhook(t.db, ['person.enrolled']);
+    const { userId } = await seedEnrolment(t.db, second.org);
+    const [first] = await told(second.webhook.id);
+    expect(first).toMatch(/^[\da-f-]{36}$/);
+    expect(first).not.toBe(userId);
+    const course = await seedCourse(t.db, second.org);
+    await enrolByHand(t.db, unnamed(second.org), { courseId: course, userId });
+    expect(await told(second.webhook.id)).toEqual([first]);
+    const other = await add(t.db, second.admin);
+    const another = await seedCourse(t.db, second.org);
+    await enrolByHand(t.db, unnamed(second.org), { courseId: another, userId });
+    const [there] = await told(typeof other === 'string' ? other : other.id);
+    expect(there).toMatch(/^[\da-f-]{36}$/);
+    expect([first, userId]).not.toContain(there);
+  });
+
+  it('is the one of the launches when the webhook belongs to an outside tool', async () => {
+    const { toolId, webhookId } = await webhookOfTool(t.db, world.admin);
+    const { userId } = await seedEnrolment(t.db, world.org);
+    const launch = { organisationId: world.org, toolId, userId };
+    const personIds = await told(webhookId);
+    const sub = await t.db.transaction((tx) => subjectOf(tx, launch));
+    expect(personIds).toEqual([sub]);
+  });
+});
+
 describe('a test', () => {
   const test = () => addTestDelivery(t.db, world.admin, ADMINS, world.webhook.id);
 
   it('is about nobody, is tried once, and can be sent five times in ten minutes', async () => {
     const taken = await test();
-    expect(taken).toMatchObject({ event: 'test', userId: null, courseId: null, tries: 1 });
+    expect(taken).toMatchObject({ event: 'test', personId: null, courseId: null, tries: 1 });
     if (typeof taken === 'string') {
       throw new Error(taken);
     }

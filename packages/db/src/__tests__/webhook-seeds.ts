@@ -18,6 +18,7 @@ export async function seedWebhook(
       sealedWith: 'k1',
     })
     .returning();
+  await db.insert(schema.webhookSubjects).values({ ...about, organisationId, webhookId });
   await db.insert(schema.webhookDeliveries).values({
     ...{ organisationId, webhookId, ...about },
     ...{ event: 'course.completed', courseTitle: 'Real course', happenedAt: new Date() },

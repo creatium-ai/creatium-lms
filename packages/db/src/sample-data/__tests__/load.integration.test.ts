@@ -278,6 +278,7 @@ describe('loading', () => {
       mail_queue: 0,
       // None: no other system is told anything.
       webhooks: 0,
+      webhook_subjects: 0,
       webhook_deliveries: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

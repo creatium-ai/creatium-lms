@@ -31,7 +31,8 @@ they are written: no variable such as `$Person.name.full` is filled in, which LT
 platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
 the authentication, token and key set URLs. Registering, changing and removing a tool, and
 rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
-an item offered in the library still opens cannot be removed. A change of the tool's key drops the access tokens it was given.
+an item offered in the library still opens cannot be removed. A tool's
+[webhooks](../webhooks.md) go with it. A change of the tool's key drops the access tokens it was given.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:

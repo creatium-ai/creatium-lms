@@ -21,9 +21,19 @@ CREATE TABLE "webhook_deliveries" (
 	CONSTRAINT "webhook_deliveries_failure_code" CHECK ("webhook_deliveries"."failure" ~ '^[A-Z_]{1,40}$')
 );
 --> statement-breakpoint
+CREATE TABLE "webhook_subjects" (
+	"webhook_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"organisation_id" uuid NOT NULL,
+	"subject" uuid DEFAULT gen_random_uuid() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "webhook_subjects_pk" PRIMARY KEY("webhook_id","user_id")
+);
+--> statement-breakpoint
 CREATE TABLE "webhooks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organisation_id" uuid NOT NULL,
+	"tool_id" uuid,
 	"url" text NOT NULL,
 	"events" text[] NOT NULL,
 	"sealed_secret" text NOT NULL,
@@ -37,12 +47,17 @@ CREATE TABLE "webhooks" (
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_webhook_fk" FOREIGN KEY ("webhook_id","organisation_id") REFERENCES "public"."webhooks"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_user_fk" FOREIGN KEY ("user_id","organisation_id") REFERENCES "public"."users"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_deliveries" ADD CONSTRAINT "webhook_deliveries_course_fk" FOREIGN KEY ("course_id","organisation_id") REFERENCES "public"."courses"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "webhook_subjects" ADD CONSTRAINT "webhook_subjects_webhook_fk" FOREIGN KEY ("webhook_id","organisation_id") REFERENCES "public"."webhooks"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "webhook_subjects" ADD CONSTRAINT "webhook_subjects_user_fk" FOREIGN KEY ("user_id","organisation_id") REFERENCES "public"."users"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhooks" ADD CONSTRAINT "webhooks_organisation_id_organisations_id_fk" FOREIGN KEY ("organisation_id") REFERENCES "public"."organisations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "webhooks" ADD CONSTRAINT "webhooks_tool_fk" FOREIGN KEY ("tool_id","organisation_id") REFERENCES "public"."lti_tools"("id","organisation_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_newest" ON "webhook_deliveries" USING btree ("webhook_id","created_at");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_open" ON "webhook_deliveries" USING btree ("webhook_id","send_at") WHERE "webhook_deliveries"."ended_at" is null;--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_ended" ON "webhook_deliveries" USING btree ("ended_at");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_user" ON "webhook_deliveries" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "webhook_deliveries_course" ON "webhook_deliveries" USING btree ("course_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "webhook_subjects_webhook_subject" ON "webhook_subjects" USING btree ("webhook_id","subject");--> statement-breakpoint
+CREATE INDEX "webhook_subjects_user" ON "webhook_subjects" USING btree ("user_id");--> statement-breakpoint
 -- Hand-written: drizzle-kit does not generate functions.
 -- Adds a message for each webhook of the company that asks for it. Triggers call it in the
 -- transaction of the change, so every way to enroll or finish is told of: by hand, a rule, a path, a

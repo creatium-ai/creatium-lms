@@ -8,6 +8,8 @@ export type WebhookEventName = (typeof EVENTS)[number];
 export interface WebhookPlace {
   webhookHost: string;
 }
+/** The rest of the address can be long, or a key. */
+export const hostOf = (url: string): string => new URL(url).host;
 export type WebhookWithEvents = WebhookPlace & { webhookEvents: WebhookEventName[] };
 
 export interface WebhooksAudit {

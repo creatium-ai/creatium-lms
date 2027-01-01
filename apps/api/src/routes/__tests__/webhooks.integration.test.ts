@@ -18,6 +18,13 @@ const NEW = {
   url: 'https://hooks.example.test/in',
   events: ['course.completed', 'person.enrolled'],
 };
+const TOOL = {
+  name: 'Typing practice',
+  loginUrl: 'https://tool.example.test/login',
+  redirectUris: ['https://tool.example.test/launch'],
+  jwksUrl: 'https://tool.example.test/keys',
+  targetLinkUri: 'https://tool.example.test/launch',
+};
 let t: OpenTestDb;
 let signIn: SignIn;
 let admin: Caller;
@@ -77,6 +84,19 @@ describe('an address that is told', () => {
     expect(refused.body.error.details[0].path).toBe('body.url');
   });
 
+  it('can belong to an outside tool of the company, and to no other', async () => {
+    const values = { ...TOOL, organisationId: org };
+    const [{ id: toolId }] = await t.db.insert(schema.ltiTools).values(values).returning();
+    expect((await add({ ...NEW, toolId }).expect(201)).body.toolId).toBe(toolId);
+    expect((await call('get')).body.tools).toEqual([{ id: toolId, name: TOOL.name }]);
+    const other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
+    expect((await call('get', '', other)).body).toEqual({ items: [] });
+    const refused = await call('post', '', other)
+      .send({ ...NEW, toolId })
+      .expect(409);
+    expect(refused.body.error.details[0].path).toBe('toolId');
+  });
+
   it('needs the key of the server to keep a secret', async () => {
     webhooks = {};
     expect((await call('get')).body).toEqual({ items: [], needsKey: true });
@@ -110,9 +130,10 @@ describe('the messages', () => {
     await round();
     const [[url, first]] = post.mock.calls;
     expect(url).toBe(NEW.url);
+    expect(first.body).not.toContain(who.userId);
     expect(JSON.parse(first.body)).toMatchObject({
       type: 'person.enrolled',
-      data: { personId: who.userId, courseId: who.courseId, courseTitle: 'Fire safety' },
+      data: { personId: expect.any(String), courseId: who.courseId, courseTitle: 'Fire safety' },
     });
     const failed = (await call('get', `/${id}/deliveries`)).body.items[0];
     expect(failed).toMatchObject({ state: 'waiting', tries: 1, httpStatus: 503 });

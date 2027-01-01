@@ -10,6 +10,9 @@ admin adds an address at **Settings > Connections > Webhooks**.
 3. Copy the secret into the other system. It is shown only this once.
 4. Choose **Send a test**, and look for it in the other system.
 
+If the address belongs to one of your [outside tools](architecture/lti.md), choose that tool too. Each
+person then has the same id in the messages and in the lessons of that tool.
+
 You can have five. An address is not changed later: remove it and add the new one, which gets a secret of
 its own. What is sent can be changed.
 
@@ -37,9 +40,18 @@ The server needs [`CONNECTOR_SECRETS_KEY`](deploy.md#encryption-keys), which enc
 }
 ```
 
-`timestamp` is when it happened. `certificate.given` has a `certificateId` too. `personId` is the person's
-id in the LMS, the same as their `id` in [SCIM](scim.md). There is never a name, an email, a score or an
-answer in a message.
+`timestamp` is when it happened. `certificate.given` has a `certificateId` too. There is never a name, an email,
+a score or an answer in a message.
+
+`personId` is random. It is not the id we have for the person, which never leaves:
+
+- A webhook of an outside tool has the id the tool knows the person by, the `sub` of its LTI launches.
+- Any other webhook has ids of its own. They stay the same while it is there. Two systems cannot tell from
+  them that they know the same person. Remove the webhook and add it again, and everybody has a new id.
+
+So a system that is not an outside tool can count people, but not tell who they are. Choose a tool only for
+an address of that same tool: whoever reads it can match people with what the tool knows, also their names
+if the tool is allowed to have them. The webhooks of a tool are removed with it.
 
 ## Check that it came from your LMS
 

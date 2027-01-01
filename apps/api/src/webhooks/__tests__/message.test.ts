@@ -6,7 +6,7 @@ const ID = 'aaaaaaaa-0000-4000-8000-000000000001';
 const told = {
   id: ID,
   event: 'course.completed',
-  userId: 'aaaaaaaa-0000-4000-8000-000000000002',
+  personId: 'aaaaaaaa-0000-4000-8000-000000000002',
   courseId: 'aaaaaaaa-0000-4000-8000-000000000003',
   courseTitle: 'Fire safety',
   certificateId: null,
@@ -14,12 +14,13 @@ const told = {
 };
 
 it('has ids, the course title and the time, and nothing else', () => {
-  const row = { ...told, email: 'ada@example.test', url: 'https://hooks.example.test' };
+  const userId = 'aaaaaaaa-0000-4000-8000-000000000009';
+  const row = { ...told, userId, email: 'ada@example.test', url: 'https://hooks.example.test' };
   expect(JSON.parse(webhookBody(row))).toEqual({
     id: ID,
     type: 'course.completed',
     timestamp: told.happenedAt,
-    data: { personId: told.userId, courseId: told.courseId, courseTitle: 'Fire safety' },
+    data: { personId: told.personId, courseId: told.courseId, courseTitle: 'Fire safety' },
   });
 });
 

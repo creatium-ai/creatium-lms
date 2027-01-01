@@ -8,6 +8,7 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
 import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
+import { removeWebhooksOfTool } from '../webhooks/of-tool.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
 
@@ -193,6 +194,7 @@ export function removeLtiTool(
       .set({ removedAt: sql`now()` })
       .where(eq(ltiTools.id, id));
     await dropTokens(tx, id);
+    await removeWebhooksOfTool(tx, actor, id);
     await recordAudit(tx, actor, { action: 'lti_tool.removed', targetId: id, details: {} });
     return 'removed';
   });

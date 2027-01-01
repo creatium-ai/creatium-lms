@@ -54,6 +54,7 @@ const CONFLICTS: Readonly<Record<string, WebhookReason>> = {
   url: 'duplicate',
   limit: 'full',
   events: 'moved',
+  toolId: 'no_tool',
   tests: 'tests',
   CONNECTOR_SECRETS_KEY: 'needs_key',
 };

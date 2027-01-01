@@ -47,7 +47,9 @@ const SECRET = 'whsec_made_up_for_this_test';
 const ENTRY = { key: 'webhooks', label: 'Webhooks', path: C.WEBHOOKS_PATH } as ShellEntry;
 const actor = userEvent.setup();
 const show = (view: Partial<Extract<WebhooksView, { items: unknown }>> = {}) =>
-  renderInTheme(<WebhooksScreen entry={ENTRY} view={{ items: [], needsKey: false, ...view }} />);
+  renderInTheme(
+    <WebhooksScreen entry={ENTRY} view={{ items: [], needsKey: false, tools: [], ...view }} />,
+  );
 const one = (more: Partial<ShownWebhook> = {}) => ({
   items: [{ webhook: HOOK, deliveries: [LATER, SENT], ...more }],
 });
@@ -98,6 +100,22 @@ describe('adding a webhook', () => {
     expect(address()).toHaveProperty('value', 'https://10.0.0.1/');
   });
 
+  it('can belong to an outside tool, which is asked only when there is one', async () => {
+    vi.mocked(addWebhookAction).mockResolvedValue({ kind: 'added', secret: SECRET });
+    show();
+    await press(C.ADD.open);
+    expect(screen.queryByRole('combobox', { name: C.TOOL.label })).toBeNull();
+    cleanup();
+    const tool = { id: HOOK.id, name: 'Typing practice' };
+    show({ tools: [tool] });
+    await press(C.ADD.open);
+    await actor.type(address(), HOOK.url);
+    await actor.click(screen.getByRole('combobox', { name: C.TOOL.label }));
+    await actor.click(screen.getByRole('option', { name: tool.name }));
+    await press(C.ADD.submit);
+    expect(addWebhookAction).toHaveBeenCalledWith(expect.objectContaining({ toolId: tool.id }));
+  });
+
   it('is not sent with nothing to tell', async () => {
     show();
     await press(C.ADD.open);
@@ -131,6 +149,11 @@ describe('a webhook', () => {
     expect(later).toContain('Will be tried again. The other system refused it (503)');
     expect(sent).toContain('Person enrolled: Fire safety');
     expect(sent).toContain('Arrived');
+  });
+
+  it('says whose ids for people it uses', () => {
+    show(one({ toolName: 'Typing practice' }));
+    expect(screen.getByText(C.sameIds('Typing practice'))).toBeTruthy();
   });
 
   it('says when nothing was sent, and when that is not known', () => {

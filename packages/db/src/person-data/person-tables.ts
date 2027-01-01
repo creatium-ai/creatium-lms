@@ -182,11 +182,21 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.webhookSubjects,
+    time: schema.webhookSubjects.createdAt,
+    file: 'services',
+    as: 'webhook_ids',
+    why: 'the made-up ids other systems of the company know them by',
+    gives: columns('subject created_at'),
+    leaves: [...PLACE, 'webhook_id'],
+    whose: own,
+  },
+  {
     table: schema.webhookDeliveries,
     time: schema.webhookDeliveries.createdAt,
     file: 'services',
     as: 'webhooks',
-    why: "what another system of the company was told, with the person's id",
+    why: 'what another system of the company was told, with a made-up id for the person',
     gives: columns('event course_title state happened_at created_at ended_at'),
     leaves: columns(
       `id organisation_id webhook_id user_id course_id certificate_id tries send_at http_status

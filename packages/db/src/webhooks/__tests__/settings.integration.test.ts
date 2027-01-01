@@ -2,10 +2,11 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { removeLtiTool } from '../../lti/tools.js';
 import { type PeopleActor } from '../../people/index.js';
 import { auditEvents } from '../../schema.js';
 import { changeWebhookEvents, listWebhooks, removeWebhook, resealWebhookSecret } from '../index.js';
-import { add, ADMINS, EVERYTHING } from './world.js';
+import { add, ADMINS, EVERYTHING, webhookOfTool } from './world.js';
 
 let t: OpenTestDb;
 let admin: PeopleActor;
@@ -63,6 +64,19 @@ it('is for somebody who may do it, in their own company', async () => {
   expect(await changeWebhookEvents(t.db, other, ADMINS, asked)).toBe('not_found');
   expect(await list()).toHaveLength(1);
   expect(await t.db.$count(auditEvents, eq(auditEvents.actorId, other.id))).toBe(0);
+});
+
+it('belongs only to a tool of the company, and goes with it', async () => {
+  const other = await seedActor(t.db, await seedOrganisation(t.db), 'it_admin');
+  const { toolId } = await webhookOfTool(t.db, admin);
+  expect(await add(t.db, other, EVERYTHING, undefined, toolId)).toBe('no_tool');
+  await add(t.db, admin);
+  expect(await list()).toHaveLength(2);
+  expect(await removeLtiTool(t.db, admin, ADMINS, toolId)).toBe('removed');
+  expect(await list()).toMatchObject([{ toolId: null }]);
+  expect(await add(t.db, admin, EVERYTHING, undefined, toolId)).toBe('no_tool');
+  const log = await auditAbout(t.db, admin.organisationId);
+  expect(log.map(({ action }) => action)).toContain('webhook.removed');
 });
 
 it('keeps a secret that was sealed again meanwhile', async () => {

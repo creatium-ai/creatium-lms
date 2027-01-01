@@ -12,6 +12,8 @@ import { z } from 'zod';
 import { callAdminApi, type ApiResult } from './admin-call';
 
 const WEBHOOKS = '/admin/webhooks';
+/** Longer than the ten seconds the API waits for the other system. */
+const TEST_TIMEOUT_MS = 20_000;
 const one = (id: string): string => `${WEBHOOKS}/${encodeURIComponent(id)}`;
 
 export const fetchWebhooks = (): Promise<ApiResult<WebhookList>> =>
@@ -31,4 +33,9 @@ export const removeWebhook = (id: string): Promise<ApiResult<null>> =>
   callAdminApi({ method: 'DELETE', path: one(id), shape: z.null() });
 
 export const testWebhook = (id: string): Promise<ApiResult<WebhookDelivery>> =>
-  callAdminApi({ method: 'POST', path: `${one(id)}/test`, shape: WebhookDelivery });
+  callAdminApi({
+    method: 'POST',
+    path: `${one(id)}/test`,
+    shape: WebhookDelivery,
+    timeoutMs: TEST_TIMEOUT_MS,
+  });

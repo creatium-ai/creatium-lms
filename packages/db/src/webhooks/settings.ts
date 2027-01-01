@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
-import { type WebhookEventName } from '../audit-webhooks.js';
+import { hostOf, type WebhookEventName } from '../audit-webhooks.js';
 import { holdOpenCompany } from '../company-access.js';
 import { type SealedKey } from '../connectors/connections.js';
+import { holdLiveLtiTool } from '../lti/tools.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { webhooks } from '../schema.js';
@@ -11,12 +12,14 @@ import { type Database } from '../sign-in.js';
 
 export type WebhookRow = typeof webhooks.$inferSelect;
 export type WebhookRefusal =
-  'not_allowed' | 'not_found' | 'too_many' | 'already_there' | 'changed_meanwhile';
+  'not_allowed' | 'not_found' | 'no_tool' | 'too_many' | 'already_there' | 'changed_meanwhile';
 
 export interface NewWebhook {
   id: string;
   url: string;
   events: WebhookEventName[];
+  /** Whose ids for people it uses. */
+  toolId?: string;
   secret: SealedKey;
   /** How many a company may have. */
   limit: number;
@@ -24,7 +27,6 @@ export interface NewWebhook {
 
 const one = (organisationId: string, id: string) =>
   and(eq(webhooks.organisationId, organisationId), eq(webhooks.id, id));
-export const hostOf = (url: string): string => new URL(url).host;
 
 /** One change at a time, by somebody who still may, in a company that is open. */
 export const changingWebhooks = <T>(
@@ -59,7 +61,7 @@ export const addWebhook = (
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { id, url, events, secret, limit }: NewWebhook,
+  { id, url, events, toolId, secret, limit }: NewWebhook,
 ): Promise<WebhookRow | WebhookRefusal> =>
   changingWebhooks(db, actor, policy, async (tx) => {
     const { organisationId } = actor;
@@ -71,10 +73,13 @@ export const addWebhook = (
     if (there.length >= limit) {
       return 'too_many';
     }
+    if (toolId && !(await holdLiveLtiTool(tx, organisationId, toolId))) {
+      return 'no_tool';
+    }
     const { sealedKey: sealedSecret, sealedWith } = secret;
     const [row] = await tx
       .insert(webhooks)
-      .values({ id, organisationId, url, events, sealedSecret, sealedWith })
+      .values({ id, organisationId, url, events, toolId, sealedSecret, sealedWith })
       .returning();
     await recordAudit(tx, actor, {
       action: 'webhook.added',

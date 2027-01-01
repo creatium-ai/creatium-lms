@@ -33,11 +33,14 @@ test('an admin adds an address, tests it, changes it and removes it', async ({
 
   await test.step('the secret is shown once', async () => {
     await page.getByRole('textbox', { name: 'Address' }).fill(`https://${HOST}/lms`);
+    await page.getByRole('combobox', { name: 'Outside tool' }).click();
+    await page.getByRole('option', { name: 'Typing practice' }).click();
     await press(page, 'Add');
     await expect(page.getByText(/^whsec_/)).toBeVisible();
     await expectSound(page);
     await press(page, 'Done');
     await expect(main.getByRole('heading', { name: `https://${HOST}/lms` })).toBeVisible();
+    await expect(main.getByText('Same ids for people as Typing practice')).toBeVisible();
     await page.reload();
     await expect(page.getByText(/^whsec_/)).toHaveCount(0);
   });

@@ -1,10 +1,11 @@
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
+import { hostOf } from '../audit-webhooks.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { LEASE_MINUTES, type TakenDelivery } from './send.js';
-import { changingWebhooks, findWebhook, hostOf, type WebhookRefusal } from './settings.js';
+import { changingWebhooks, findWebhook, type WebhookRefusal } from './settings.js';
 
 const TEST = 'test';
 /** Tests of a company in ten minutes. The address is somebody else's server. */
@@ -67,5 +68,6 @@ export const addTestDelivery = (
       details: { webhookHost: hostOf(webhook.url) },
     });
     const { url, sealedSecret, sealedWith } = webhook;
-    return { ...row, happenedAt: row.happenedAt.toISOString(), url, sealedSecret, sealedWith };
+    const happenedAt = row.happenedAt.toISOString();
+    return { ...row, personId: null, happenedAt, url, sealedSecret, sealedWith };
   });

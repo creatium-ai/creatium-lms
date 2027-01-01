@@ -9,7 +9,7 @@ import { CHANGE_REASONS, type ChangeReason } from '../sign-in/_copy/reasons';
 export const WEBHOOKS_PATH = '/admin/settings/webhooks';
 export const ROWS = 'webhooks';
 export const LEAD =
-  'Tell another system when somebody gets a course, finishes it or gets a certificate. A message has ids, the name of the course and the time: no names, emails or scores.';
+  'Tell another system when somebody gets a course, finishes it or gets a certificate. A message has a random id for the person, the name of the course and the time: no names, emails or scores.';
 export const FULL = `You have ${WEBHOOK_LIMITS.webhooks} webhooks, which is the most there can be.`;
 export const NEEDS_KEY =
   'This server has no key to keep a secret with yet, so no webhook can be added. Ask whoever runs it to set CONNECTOR_SECRETS_KEY.';
@@ -38,6 +38,12 @@ export const ADD = {
   invalid: 'Enter an address that starts with https:// and has no password in it.',
   inside: 'This address is inside a private network. Use one that is on the internet.',
 } as const;
+export const TOOL = {
+  label: 'Outside tool',
+  none: 'None',
+  hint: 'Choose the tool this address belongs to. Each person then has the same id in both.',
+} as const;
+export const sameIds = (tool: string): string => `Same ids for people as ${tool}`;
 export const SECRET = {
   title: 'Copy the secret',
   warning: 'This is the only time the secret is shown.',
@@ -106,6 +112,7 @@ const OWN = {
   duplicate:
     'This address is already in the list. To get a new secret, remove it and add it again.',
   moved: 'Someone else changed this webhook, so nothing was saved. The list shows it as it is now.',
+  no_tool: 'This outside tool was removed meanwhile. Choose another one or none.',
   tests: 'You sent a few tests just now. Wait some minutes, then try again.',
 } as const;
 export type WebhookReason = ChangeReason | keyof typeof OWN;

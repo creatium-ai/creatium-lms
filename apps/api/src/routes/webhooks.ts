@@ -3,12 +3,10 @@ import {
   IssuedWebhook,
   NewWebhookBody,
   Webhook,
-  WEBHOOK_EVENTS,
   WEBHOOK_LIMITS,
   WebhookDeliveries,
   WebhookDelivery,
   WebhookEventsBody,
-  WebhookFailure,
   WebhookList,
   WebhookParams,
 } from '@open-lms/contracts';
@@ -17,24 +15,23 @@ import {
   addTestDelivery,
   addWebhook,
   changeWebhookEvents,
+  listLtiTools,
   listWebhooks,
   readWebhookDeliveries,
   removeWebhook,
   type Database,
-  type WebhookDeliveryRow,
   type WebhookRefusal,
-  type WebhookRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
-import { type SecretBox } from '../modules/secrets/secret-box.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { newWebhookSecret, webhookSecretOwner } from '../webhooks/message.js';
 import { webhookPost } from '../webhooks/post.js';
 import { deliver } from '../webhooks/send.js';
 import { checkedWebhookUrl, webhookBox, type Webhooks } from '../webhooks/settings.js';
+import { inOrder, toDelivery, toWebhook } from '../webhooks/shown.js';
 
 const PATH = '/admin/webhooks';
 const ONE = `${PATH}/:id` as const;
@@ -49,6 +46,7 @@ const noSuchWebhook = () => new ApiError('not_found', 'There is no such webhook'
 const REFUSALS: Record<WebhookRefusal, () => ApiError> = {
   not_allowed: () => refusalOf('not_allowed'),
   not_found: noSuchWebhook,
+  no_tool: () => conflict('toolId', 'This outside tool is not there any more'),
   already_there: () => conflict('url', 'This address is already in the list'),
   too_many: () =>
     conflict('limit', `A company can have ${WEBHOOK_LIMITS.webhooks} webhooks at most`),
@@ -60,34 +58,6 @@ function done<T>(result: T | WebhookRefusal): T {
     throw REFUSALS[result as WebhookRefusal]();
   }
   return result as T;
-}
-
-/** Each event once, in the one order there is, so that two saves of the same are the same. */
-const inOrder = (events: readonly string[]) =>
-  WEBHOOK_EVENTS.filter((event) => events.includes(event));
-
-function toWebhook(row: WebhookRow, box?: SecretBox): Webhook {
-  return {
-    id: row.id,
-    url: row.url,
-    events: inOrder(row.events),
-    createdAt: row.createdAt.toISOString(),
-    ...(box && !box.knows(row) && { secretLost: true as const }),
-  };
-}
-
-function toDelivery(row: WebhookDeliveryRow): WebhookDelivery {
-  return {
-    id: row.id,
-    event: WebhookDelivery.shape.event.parse(row.event),
-    courseTitle: row.courseTitle,
-    state: row.state,
-    tries: row.tries,
-    httpStatus: row.httpStatus,
-    failure: WebhookFailure.safeParse(row.failure).data ?? null,
-    happenedAt: row.happenedAt.toISOString(),
-    nextTryAt: row.state === 'waiting' ? row.sendAt.toISOString() : null,
-  };
 }
 
 function registerAdd(api: Api, db: GetDb, webhooks: Webhooks): void {
@@ -108,7 +78,7 @@ function registerAdd(api: Api, db: GetDb, webhooks: Webhooks): void {
       const { organisationId } = principal;
       const owner = webhookSecretOwner({ organisationId, webhookId: id, url });
       const row = await addWebhook(db(), actorOf(principal, requestId), policy, {
-        ...{ id, url, events: inOrder(body.events) },
+        ...{ id, url, events: inOrder(body.events), toolId: body.toolId },
         ...{ secret: box.seal(secret, owner), limit: WEBHOOK_LIMITS.webhooks },
       });
       return { ...toWebhook(done(row)), secret };
@@ -182,10 +152,15 @@ function registerReads(api: Api, db: GetDb, { box }: Webhooks): void {
     path: PATH,
     access: ACCESS,
     response: WebhookList,
-    handler: async ({ principal }) => ({
-      items: (await listWebhooks(db(), principal.organisationId)).map((row) => toWebhook(row, box)),
-      ...(!box && { needsKey: true as const }),
-    }),
+    handler: async ({ principal: { organisationId } }) => {
+      const rows = await listWebhooks(db(), organisationId);
+      const tools = await listLtiTools(db(), organisationId);
+      return {
+        items: rows.map((row) => toWebhook(row, box)),
+        ...(!box && { needsKey: true as const }),
+        ...(tools.length > 0 && { tools: tools.map(({ id, name }) => ({ id, name })) }),
+      };
+    },
   });
   api.route({
     method: 'get',

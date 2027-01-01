@@ -66,6 +66,7 @@ describe('a change to the webhooks', () => {
     ['duplicate', ['conflict', 409, 'url']],
     ['full', ['conflict', 409, 'limit']],
     ['moved', ['conflict', 409, 'events']],
+    ['no_tool', ['conflict', 409, 'toolId']],
     ['tests', ['conflict', 409, 'tests']],
     ['needs_key', ['conflict', 409, 'CONNECTOR_SECRETS_KEY']],
     ['failed', ['conflict', 409]],
@@ -79,6 +80,16 @@ describe('a change to the webhooks', () => {
 });
 
 describe('the page of the webhooks', () => {
+  it('names the outside tool a webhook belongs to', async () => {
+    const tools = [{ id: ID, name: 'Typing practice' }];
+    api.mockResolvedValueOnce({ ok: true, data: { items: [{ ...HOOK, toolId: ID }], tools } });
+    api.mockResolvedValueOnce({ ok: true, data: { items: [] } });
+    expect(await loadWebhooks()).toMatchObject({
+      items: [{ toolName: 'Typing practice' }],
+      tools,
+    });
+  });
+
   it('still shows a webhook whose last messages could not be read', async () => {
     api.mockResolvedValueOnce({ ok: true, data: { items: [HOOK] } });
     api.mockResolvedValueOnce({
@@ -88,6 +99,7 @@ describe('the page of the webhooks', () => {
     expect(await loadWebhooks()).toEqual({
       items: [{ webhook: HOOK, deliveries: null }],
       needsKey: false,
+      tools: [],
     });
   });
 });

@@ -3,6 +3,7 @@ import { openOrganisation } from '../company-access.js';
 import { rowsOf } from '../courses/raw.js';
 import { webhookDeliveries as deliveries } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { webhookPersonIds } from './person-ids.js';
 
 /** Longer than a try takes, so only a server that stopped in the middle loses its turn. */
 export const LEASE_MINUTES = 5;
@@ -19,7 +20,8 @@ export interface TakenDelivery {
   organisationId: string;
   webhookId: string;
   event: string;
-  userId: string | null;
+  /** As the other system knows the person. Our own id never leaves. */
+  personId: string | null;
   courseId: string | null;
   courseTitle: string | null;
   certificateId: string | null;
@@ -49,16 +51,14 @@ export const webhooksToSend = async (db: Database): Promise<string[]> => {
   return found.map(({ id }) => id);
 };
 
+type TakenRow = Omit<TakenDelivery, 'personId'> & { userId: string | null; toolId: string | null };
+
 /**
  * Takes the oldest that it is time for. The try is counted first, so a server that stops in the
  * middle leaves it to be tried again after the lease. The receiver knows it by its id.
  */
-export const takeWebhookDeliveries = (
-  db: Database,
-  webhookId: string,
-  limit: number,
-): Promise<TakenDelivery[]> =>
-  rowsOf<TakenDelivery>(
+const takeRows = (db: Database, webhookId: string, limit: number): Promise<TakenRow[]> =>
+  rowsOf<TakenRow>(
     db,
     sql`with due as materialized (
         select q.id from webhook_deliveries q
@@ -74,8 +74,23 @@ export const takeWebhookDeliveries = (
         d.course_id::text as "courseId", d.course_title as "courseTitle",
         d.certificate_id::text as "certificateId",
         to_char(d.happened_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "happenedAt",
-        d.tries, w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
+        d.tries, w.tool_id::text as "toolId", w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
   );
+
+/** Takes them, each with the id its person has there. One about somebody who is gone is not sent. */
+export async function takeWebhookDeliveries(
+  db: Database,
+  webhookId: string,
+  limit: number,
+): Promise<TakenDelivery[]> {
+  const rows = await takeRows(db, webhookId, limit);
+  const people = new Set(rows.flatMap(({ userId }) => userId ?? []));
+  const ids = rows.length === 0 ? undefined : await webhookPersonIds(db, rows[0], [...people]);
+  return rows.flatMap(({ userId, ...row }) => {
+    const personId = userId === null ? null : ids?.get(userId);
+    return personId === undefined ? [] : { ...row, personId };
+  });
+}
 
 /**
  * Writes how a try went. A test is tried once. Gives the row as it is then, or nothing when another

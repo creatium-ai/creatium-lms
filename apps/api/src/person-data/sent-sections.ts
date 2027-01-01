@@ -10,6 +10,13 @@ export const SENT_SECTIONS = {
       ['ended_at', 'Done'],
     ],
   },
+  webhook_ids: {
+    title: 'Made-up ids for other systems of the company',
+    columns: [
+      ['subject', 'Id'],
+      ['created_at', 'Added'],
+    ],
+  },
   webhooks: {
     title: 'Sent to other systems of the company',
     columns: [

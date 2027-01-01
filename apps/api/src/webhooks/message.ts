@@ -30,7 +30,7 @@ export const webhookSecretOwner = ({
 
 type Told = Pick<
   TakenDelivery,
-  'id' | 'event' | 'userId' | 'courseId' | 'courseTitle' | 'certificateId' | 'happenedAt'
+  'id' | 'event' | 'personId' | 'courseId' | 'courseTitle' | 'certificateId' | 'happenedAt'
 >;
 
 /** The body, the same at each try. Its shape refuses anything that has no place in a message. */
@@ -41,7 +41,7 @@ export function webhookBody(told: Told): string {
     type: event,
     timestamp: happenedAt,
     data: {
-      personId: told.userId ?? undefined,
+      personId: told.personId ?? undefined,
       courseId: told.courseId ?? undefined,
       courseTitle: told.courseTitle ?? undefined,
       certificateId: told.certificateId ?? undefined,
