@@ -52,7 +52,8 @@ it.each(Object.entries(EVENTS))('only an admin is told that %s', async (_event, 
     changed[who] = differing(last.get(who)!, now);
     last.set(who, now);
   }
-  expect(changed).toEqual({ learner: [], lead: [], author: [] });
+  const mates = event.mates ?? [];
+  expect(changed).toEqual({ learner: mates, lead: mates, author: mates });
   expect(differing(before, await company.answers('admin', told)).sort()).toEqual(
     [...event.tells].sort(),
   );
