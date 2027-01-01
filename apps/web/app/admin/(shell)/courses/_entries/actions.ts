@@ -16,6 +16,10 @@ import { failureOf, type Failure } from '../_actions/outcome';
 
 /** `not_published`: a draft lets nothing in, as nobody would see it. */
 export type EntryOutcome = { kind: 'saved' } | { kind: 'not_published' } | Failure;
+/** No answer came. */
+export interface Lost {
+  kind: 'lost';
+}
 
 const INVALID: EntryOutcome = { kind: 'failed', requestId: null };
 

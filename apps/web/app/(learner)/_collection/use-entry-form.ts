@@ -10,7 +10,8 @@ import {
 import { useRef, useState } from 'react';
 import { newId } from '../../_ui/new-id';
 import { addEntry, changeEntry } from '../_client/entries';
-import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
+import { isTransient, type ClientResult } from '../_client/learner-api';
+import type { LivePlayable } from '../_course/use-course';
 import type { FormTrouble } from './copy';
 
 const CONFLICT = 'conflict';
@@ -23,7 +24,7 @@ export interface EntryFormAsked {
   entry: CollectionEntry | null;
   onSaved: () => void;
   onChanged: () => void;
-  fail: (failure: ClientFailure) => void;
+  fail: LivePlayable['fail'];
 }
 
 const valuesOf = (entry: CollectionEntry | null): EntryAnswers =>
