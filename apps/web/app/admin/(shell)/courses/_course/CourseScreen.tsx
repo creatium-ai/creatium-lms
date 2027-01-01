@@ -117,6 +117,7 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
       base={coursePath(course.id)}
       abilities={course.published ? { ...abilities, enrol: false } : abilities}
       enrolNow={mark === 'enrol'}
+      withGroups
     />
   );
 }

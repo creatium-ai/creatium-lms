@@ -565,6 +565,44 @@ const requests: Record<string, With | With[]> = {
     (a) => `${announcements(a.course)}/${a.announcement}`,
   ),
   'GET /me/courses/:courseId/announcements': at((a) => `/me${announcements(a.course)}`),
+  'GET /courses/:courseId/groups': at((a) => `/courses/${a.course}/groups`),
+  'POST /courses/:courseId/groups': at(
+    (a) => `/courses/${a.course}/groups`,
+    (a) => ({ name: 'Morning class', personIds: [a.lead] }),
+  ),
+  'PATCH /courses/:courseId/groups/:groupId': at(
+    (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
+    (a) => ({ name: 'Evening class', remove: [a.lead] }),
+  ),
+  'DELETE /courses/:courseId/groups/:groupId': at(
+    (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
+  ),
+  'GET /courses/:courseId/group-people': at(
+    (a) => `/courses/${a.course}/group-people?groupId=${a.courseGroup}`,
+  ),
+  // One person cannot be split, so a company's own course answers that.
+  'GET /courses/:courseId/group-split': at((a) => `/courses/${a.course}/group-split?into=2`),
+  'POST /courses/:courseId/group-split': at(
+    (a) => `/courses/${a.course}/group-split`,
+    (a) => ({
+      groups: [
+        { name: 'Group 1', personIds: [a.lead] },
+        { name: 'Group 2', personIds: [] },
+      ],
+    }),
+  ),
+  // One of the two groups is unknown everywhere.
+  'POST /courses/:courseId/group-sets': at(
+    (a) => `/courses/${a.course}/group-sets`,
+    (a) => ({ name: 'Classes', groupIds: [a.courseGroup, LAUNCH] }),
+  ),
+  'PATCH /courses/:courseId/group-sets/:setId': at(
+    (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,
+    () => ({ name: 'Classes' }),
+  ),
+  'DELETE /courses/:courseId/group-sets/:setId': at(
+    (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,
+  ),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -975,6 +1013,7 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons`),
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/lessons?courseGroupId=${a.courseGroup}`),
   ],
   'GET /progress/courses/:courseId/gradebook': [
     at((a) => `/progress/courses/${a.dividedCourse}/gradebook`),
@@ -988,6 +1027,8 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
     at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/learners?courseGroupId=${a.courseGroup}`),
+    at((a) => `/progress/courses/${a.course}/learners?courseGroupSetId=${a.courseGroupSet}`),
   ],
   'GET /progress/courses/:courseId/learners/:userId/lessons': at(
     (a) => `/progress/courses/${a.dividedCourse}/learners/${a.lead}/lessons`,
@@ -996,6 +1037,7 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/learners/export`),
     at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/learners/export?groupId=${a.group}`),
+    at((a) => `/progress/courses/${a.course}/learners/export?courseGroupId=${a.courseGroup}`),
   ],
   'GET /progress/learners/export': [
     at(() => '/progress/learners/export'),

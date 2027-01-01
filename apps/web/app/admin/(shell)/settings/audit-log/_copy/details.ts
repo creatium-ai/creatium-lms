@@ -3,6 +3,7 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { COURSE_GROUP_DETAILS } from './course-group-details';
 import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
@@ -159,6 +160,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   ...POLICY_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
+  ...COURSE_GROUP_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...PACKAGE_DETAILS,
   ...TOOL_GROUP_DETAILS,

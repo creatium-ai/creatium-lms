@@ -254,6 +254,8 @@ describe('an audit record as a sentence', () => {
     ['course.announcement_deleted', 'Asha Rao deleted an announcement from Safety basics'],
     ['course.exported', 'Asha Rao exported Safety basics'],
     ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
+    ['course.group_added', 'Asha Rao added a group to Safety basics'],
+    ['course.group_set_changed', 'Asha Rao changed a set of groups of Safety basics'],
     ['course.picture_ordered', 'Asha Rao had a picture made for Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };

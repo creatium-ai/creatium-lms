@@ -173,6 +173,22 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     ),
   },
   {
+    table: schema.courseGroups,
+    moves: columns('id organisation_id course_id name created_at'),
+  },
+  {
+    table: schema.courseGroupMembers,
+    moves: columns('group_id course_id user_id organisation_id created_at'),
+  },
+  {
+    table: schema.courseGroupSets,
+    moves: columns('id organisation_id course_id name created_at'),
+  },
+  {
+    table: schema.courseGroupSetGroups,
+    moves: columns('set_id group_id course_id organisation_id'),
+  },
+  {
     table: schema.courseRequests,
     moves: columns('id organisation_id course_id user_id created_at waiting_since'),
   },

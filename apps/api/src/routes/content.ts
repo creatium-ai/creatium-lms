@@ -17,6 +17,7 @@ import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
+import { registerCourseGroupRoutes } from './course-groups.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerEnrolmentList } from './enrolment-list.js';
@@ -84,6 +85,15 @@ function registerAwards(api: Api, db: () => Database): void {
   registerCertificateRenewalRoute(api, db);
 }
 
+/** How far people are, and the groups of a course it can be asked for. */
+function registerReports(api: Api, db: () => Database): void {
+  registerProgressReportRoutes(api, db);
+  registerCourseSkillRoutes(api, db);
+  registerLessonReport(api, db);
+  registerCourseGroupRoutes(api, db);
+  registerProgressSummaryRoutes(api, db);
+}
+
 /** SCORM and cmi5 packages: whether they are taken, and where they go. */
 function registerPackages(
   api: Api,
@@ -134,10 +144,7 @@ export function registerContentRoutes(
   registerCompletionMark(api, db);
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
-  registerProgressReportRoutes(api, db);
-  registerCourseSkillRoutes(api, db);
-  registerLessonReport(api, db);
-  registerProgressSummaryRoutes(api, db);
+  registerReports(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerCategoryRuleRoutes(api, db);
   registerPaths(api, db);

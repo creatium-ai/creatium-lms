@@ -8,6 +8,7 @@ import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
 import { copyCourseSkills } from '../course-skills.js';
 import { notDeleted } from '../not-deleted.js';
+import { copyGroups } from './groups.js';
 import { copyModules } from './modules.js';
 import { copyIdOf, type CopyResult, madeBefore } from './once.js';
 import { copyPackages } from './packages.js';
@@ -72,12 +73,14 @@ async function copySettings(tx: Transaction, from: CourseRow, to: CourseRow): Pr
   await copySurvey(tx, from, to);
   await copyCertificateSettings(tx, from, to);
   await copyCourseSkills(tx, from.id, to.id);
+  await copyGroups(tx, from, to);
 }
 
 /**
  * Makes a draft with everything an author put in a course of the actor's company: all of it, or
  * nothing. Nothing of its learners comes along: no enrolments, rules, due dates, progress or
- * scores. Nor does what it may read about a learner, which is decided for each course.
+ * scores. Nor does what it may read about a learner, which is decided for each course. Its groups
+ * come by name, without anyone in them.
  *
  * Uploaded files are not stored twice: both courses name the same ones, and the sweeps keep a file
  * for as long as any course has it. Undefined when the company has no such course, or has deleted

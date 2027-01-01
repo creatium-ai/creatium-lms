@@ -37,6 +37,7 @@ export * from './certificate-download.js';
 export * from './renew.js';
 export * from './catalog.js';
 export * from './catalog-settings.js';
+export * from './groups/index.js';
 export {
   type CourseKey,
   type JoinRules,

@@ -170,6 +170,8 @@ export const MyCourse = z.object({
   attempt: AttemptProgress.nullable(),
   /** Left out unless the course is made of modules. */
   itemCounts: ItemCounts.optional(),
+  /** The groups of this course the person is in, by name. Left out for none, and in the list. */
+  groups: z.array(z.string()).optional(),
 });
 export type MyCourse = z.infer<typeof MyCourse>;
 
@@ -242,19 +244,23 @@ export type LearnerStatus = z.infer<typeof LearnerStatus>;
 
 /**
  * Which people of one course, and of them only those of a team with the teams below it, or only
- * those of a group. A person reads about teams and groups they may see, and no others.
+ * those of a group, or of a group or set of groups of the course itself. A person reads about teams and groups they may see, and no others.
  */
 const LEARNER_FILTER = {
   status: LearnerStatus.default('all'),
   unitId: z.guid().optional(),
   groupId: z.guid().optional(),
+  courseGroupId: z.guid().optional(),
+  courseGroupSetId: z.guid().optional(),
 };
 interface OneOf {
   unitId?: string;
   groupId?: string;
+  courseGroupId?: string;
+  courseGroupSetId?: string;
 }
-const notBoth = ({ unitId, groupId }: OneOf): boolean =>
-  unitId === undefined || groupId === undefined;
+const notBoth = ({ unitId, groupId, courseGroupId, courseGroupSetId }: OneOf): boolean =>
+  [unitId, groupId, courseGroupId, courseGroupSetId].filter((id) => id !== undefined).length <= 1;
 const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
 
 export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);

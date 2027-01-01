@@ -65,6 +65,7 @@ describe('an auditor', () => {
       '/admin/overview',
       '/audit-events',
       '/audit-events/export',
+      '/courses/:courseId/groups',
       '/courses/:courseId/picture',
       '/groups',
       '/groups/:id',

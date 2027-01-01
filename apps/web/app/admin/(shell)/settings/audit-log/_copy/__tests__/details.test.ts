@@ -160,6 +160,23 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.group_added': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_changed': [
+    'course',
+    {
+      courseGroup: 'Morning class',
+      previousCourseGroup: 'Early class',
+      peopleAdded: '2',
+      peopleRemoved: '1',
+    },
+  ],
+  'course.group_deleted': ['course', { courseGroup: 'Morning class', people: '3' }],
+  'course.group_set_added': ['course', { groupSet: 'Day classes', groups: '2' }],
+  'course.group_set_changed': [
+    'course',
+    { groupSet: 'Day classes', previousGroupSet: 'Classes', groups: '3' },
+  ],
+  'course.group_set_deleted': ['course', { groupSet: 'Day classes', groups: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },

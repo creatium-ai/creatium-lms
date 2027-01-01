@@ -16,6 +16,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
@@ -102,7 +103,8 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
+export interface CourseAudit
+  extends CompletionAudit, news.AnnouncementAudit, groups.CourseGroupsAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -136,6 +138,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
 
 export const COURSE_DETAILS = {
   ...news.ANNOUNCEMENT_DETAILS,
+  ...groups.COURSE_GROUP_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -170,6 +173,7 @@ export const COURSE_DETAILS = {
 
 export const COURSE_TARGETS = {
   ...news.ANNOUNCEMENT_TARGETS,
+  ...groups.COURSE_GROUP_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',

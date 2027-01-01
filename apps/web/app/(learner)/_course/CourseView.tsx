@@ -27,6 +27,7 @@ import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type LivePlayable, type Playable } from './use-course';
+import { YourGroups } from './YourGroups';
 import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
@@ -171,7 +172,12 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const { course } = live;
   const due = dueOfCourse(source, course.state === 'completed');
   const player = <Played live={live} paths={paths} openFailed={openFailed && course === source} />;
-  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
+  const survey = (
+    <>
+      <YourGroups groups={source.groups} />
+      <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />
+    </>
+  );
   const notes = playerFor(course) ? <LessonNotes courseId={course.course.id} /> : null;
   const { title } = course.course;
   return (
