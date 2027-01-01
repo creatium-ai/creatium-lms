@@ -45,8 +45,12 @@ async function keyOf(given: ImportedFile, limit = LIMIT, organisationId = org): 
   const outcome = await check(given, limit, organisationId);
   return outcome.ok ? outcome.plan.key : outcome.refused;
 }
-const sent = (given: ImportedFile, seen: string, audience = EVERYONE, actor = admin) =>
-  importCalendarEvents(t.db, actor, RIGHTS, { file: given, audience, seen, limit: LIMIT });
+const sent = (
+  given: ImportedFile,
+  seen: string,
+  audience: EventAudience | undefined = EVERYONE,
+  actor = admin,
+) => importCalendarEvents(t.db, actor, RIGHTS, { file: given, audience, seen, limit: LIMIT });
 const bring = async (given: ImportedFile, audience = EVERYONE) =>
   sent(given, await keyOf(given), audience);
 const list = (past = false, organisationId = org) =>
@@ -137,6 +141,39 @@ describe('a file', () => {
         ['b', 'everyone'],
       ]),
     );
+  });
+
+  it('moves a whole series to another hour for the people it is for, without asking', async () => {
+    const groupIds = [await seedGroup(t.db, org, { name: 'Drivers' })];
+    const forGroup: EventAudience = { kind: 'chosen', groupIds, unitIds: [] };
+    await bring(file(one('a', { part: '1' }), one('a', { part: '2' })), forGroup);
+    const moved = file(one('a', { part: '3' }), one('a', { part: '4' }));
+    const asked = { file: moved, seen: await keyOf(moved), limit: LIMIT };
+    expect(await importCalendarEvents(t.db, admin, RIGHTS, asked)).toMatchObject(
+      counts({ new: 2, gone: 2, following: 2 }),
+    );
+    expect((await list()).map(({ audience }) => audience)).toMatchObject([
+      { kind: 'chosen', groups: [{ id: groupIds[0] }] },
+      { kind: 'chosen', groups: [{ id: groupIds[0] }] },
+    ]);
+  });
+
+  it('asks who new times are for when those of the series are for different people', async () => {
+    const groupIds = [await seedGroup(t.db, org, { name: 'Drivers' })];
+    const forGroup: EventAudience = { kind: 'chosen', groupIds, unitIds: [] };
+    const last = one('a', { part: '2', startsAt: at(5), endsAt: at(5, 10) });
+    await bring(file(one('a', { part: '1' }), last), forGroup);
+    const [, opened] = await list();
+    await save(t.db, admin, opened!, { ...last, audience: EVERYONE });
+    const next = file(one('a', { part: '1' }), last, one('a', { part: '3' }));
+    const outcome = await check(next);
+    expect(outcome).toMatchObject(counts({ new: 1, same: 2, following: 0 }));
+    expect(outcome).toMatchObject({ plan: { unclear: ['a'] } });
+    const asked = { file: next, seen: await keyOf(next), limit: LIMIT };
+    expect(await importCalendarEvents(t.db, admin, RIGHTS, asked)).toEqual(refused('ask_audience'));
+    expect(await list()).toHaveLength(2);
+    expect(await sent(next, asked.seen, forGroup)).toMatchObject(counts({ new: 1, same: 2 }));
+    expect((await list()).filter(({ audience }) => audience.kind === 'chosen')).toHaveLength(2);
   });
 
   it('says which of its events are of a deleted course', async () => {

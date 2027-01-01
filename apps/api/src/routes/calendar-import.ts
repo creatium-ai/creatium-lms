@@ -26,6 +26,7 @@ import { EVENT_RIGHTS, eventRefusal, FOR_ALL, withTimes } from './calendar-event
 
 const IMPORT = '/calendar-events/import';
 const { coming: limit } = CALENDAR_EVENT_LIMITS;
+const { named } = CALENDAR_IMPORT_LIMITS;
 
 /** Calendar apps write UTF-8, as RFC 5545 asks. Anything else is no calendar file. */
 function textOf(bytes: Buffer): string {
@@ -69,7 +70,8 @@ export function registerCalendarImportRoutes(api: Api, db: () => Database): void
       const { leftOut, ...file } = await fileOf(raw, timeZone);
       const plan = planOr(await checkCalendarImport(db(), organisationId, file, limit));
       const items = plan.steps.map(({ state, event }) => ({ state, ...withTimes(event) }));
-      return { key: plan.key, counts: plan.counts, items, leftOut };
+      const unclear = { count: plan.unclear.length, titles: plan.unclear.slice(0, named) };
+      return { key: plan.key, counts: plan.counts, unclear, items, leftOut };
     },
   });
 

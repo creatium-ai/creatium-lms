@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { calendarEventAudience, courses, groups, orgUnits } from '../schema.js';
+import { type Database } from '../sign-in.js';
 import { type CalendarEventRow, type EventAudience } from './types.js';
 
 const KEY_SHARE = 'key share';
@@ -67,13 +68,13 @@ export async function addAudience(
 
 /** Who these events are for, by their names. */
 export async function audiencesOf(
-  tx: Transaction,
+  db: Database | Transaction,
   organisationId: string,
   events: readonly { id: string; audience: EventAudience['kind']; courseId: string | null }[],
 ): Promise<Map<string, EventAudience>> {
   const a = calendarEventAudience;
   const ids = events.map(({ id }) => id);
-  const named = await tx
+  const named = await db
     .select({ eventId: a.eventId, groupId: a.groupId, unitId: a.orgUnitId })
     .from(a)
     .where(and(eq(a.organisationId, organisationId), inArray(a.eventId, ids)));

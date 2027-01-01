@@ -4,7 +4,7 @@ import { AudiencePicker } from '../../courses/_assigned/AudiencePicker';
 import { CoursePicker } from '../../courses/_assigned/CoursePicker';
 import { Said } from '../../settings/sign-in/_screen/styles';
 import { FORM as F, takeText } from '../_copy';
-import type { AudienceDraft, DraftErrors } from '../_state/check';
+import type { AudienceChange, AudienceDraft, DraftErrors } from '../_state/check';
 import * as S from './styles';
 import { fieldId } from './useEvent';
 
@@ -12,7 +12,7 @@ import { fieldId } from './useEvent';
 export interface AudienceForm {
   draft: AudienceDraft;
   errors: DraftErrors;
-  set: (change: Partial<AudienceDraft>) => void;
+  set: (change: AudienceChange) => void;
 }
 
 /** The pickers have no place for an error of their own, so it stands under them. */
@@ -68,10 +68,12 @@ export function AudienceFields({ form, forAll }: { form: AudienceForm; forAll: b
     <>
       {forAll ? (
         <Select
+          id={fieldId('who')}
           label={F.who}
+          error={errors.who}
           options={F.whoOptions}
           value={draft.who}
-          onChange={(who) => set({ who: who as AudienceDraft['who'] })}
+          onChange={(who) => set({ who: who as AudienceChange['who'] })}
         />
       ) : null}
       {draft.who === 'chosen' ? <ChosenGroups {...form} /> : null}

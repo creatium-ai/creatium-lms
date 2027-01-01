@@ -203,3 +203,18 @@ it('tells which times of an event are over', async () => {
     ...[true, false, false],
   ]);
 });
+
+it('never has a time as over that was canceled, whenever it was', async () => {
+  const day = 'DTSTART;VALUE=DATE:20270110';
+  const isOver = async (...lines: string[]) => {
+    const { whole, isOver: over } = await read(calendar(...lines));
+    return over({ uid: whole[0] ?? '', part: '20270210T000000Z' });
+  };
+  const monthly = ['UID:a', 'SUMMARY:A', day, 'RRULE:FREQ=MONTHLY'];
+  const one = ['UID:a', 'SUMMARY:A', 'DTSTART;VALUE=DATE:20270210'];
+  const canceled = event(...one, 'RECURRENCE-ID;VALUE=DATE:20270210', 'STATUS:CANCELLED');
+  expect(await isOver(...event(...monthly))).toBe(true);
+  expect(await isOver(...event(...monthly), ...canceled)).toBe(false);
+  expect(await isOver(...event(...monthly, 'EXDATE;VALUE=DATE:20270210'))).toBe(false);
+  expect(await isOver(...event(...monthly, 'STATUS:CANCELLED'))).toBe(false);
+});

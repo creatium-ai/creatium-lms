@@ -87,6 +87,7 @@ export const WRONG = {
   place: `Use up to ${MAX.place} characters.`,
   link: 'Give a full address that starts with https://',
   note: `Use up to ${MAX.note} characters.`,
+  who: 'Choose who it is for.',
   chosen: 'Choose at least one group or team.',
   tooMany: `Choose up to ${MAX.chosen} groups and teams.`,
   course: 'Choose a course.',

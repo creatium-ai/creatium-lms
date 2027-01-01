@@ -66,7 +66,8 @@ const countsOf = (steps: readonly Step[]) => ({
 function check(text: string, list: readonly Kept[]): CalendarImportCheck {
   const { steps, key, same } = stepsOf(text, list);
   const items = steps.map(({ state, given: { sent: _sent, ...words } }) => ({ state, ...words }));
-  return { key, counts: { ...countsOf(steps), same, following: 0, hidden: 0 }, items, leftOut: [] };
+  const counts = { ...countsOf(steps), same, following: 0, hidden: 0 };
+  return { key, counts, unclear: { count: 0, titles: [] }, items, leftOut: [] };
 }
 
 function save(text: string, list: Kept[], { seen, audience }: CalendarImportQuery): Answer {
@@ -79,7 +80,12 @@ function save(text: string, list: Kept[], { seen, audience }: CalendarImportQuer
     if (kept) {
       Object.assign(kept, given, { revision: kept.revision + 1 });
     } else {
-      list.push({ ...given, id: randomUUID(), revision: 0, audience: audienceOf(audience) });
+      list.push({
+        ...given,
+        id: randomUUID(),
+        revision: 0,
+        audience: audienceOf(audience ?? { kind: 'everyone' }),
+      });
     }
   }
   return { status: 200, body: countsOf(steps) };

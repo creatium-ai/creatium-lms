@@ -1,4 +1,5 @@
 import {
+  CALENDAR_ASK_AUDIENCE,
   CALENDAR_EVENT_LIMITS,
   CalendarEvent,
   CalendarEventParams,
@@ -46,6 +47,7 @@ const REFUSALS: Record<CalendarEventRefusal, () => ApiError> = {
   not_allowed: () => new ApiError('forbidden', 'You can add events for the people of a course'),
   not_found: () => new ApiError('not_found', 'There is no such event'),
   no_audience: conflict('A group, team or course of this event is gone', 'body.audience'),
+  ask_audience: conflict('Say who the new events are for', CALENDAR_ASK_AUDIENCE),
   too_many: conflict(`You can have up to ${limit} events to come`, 'limit'),
   made_otherwise: conflict('This event was added already, but not like this', 'body.id'),
   changed: conflict('Someone else changed this event, so nothing was saved', 'body.revision'),

@@ -20,10 +20,11 @@ export const sendCheck = (bytes: Blob, signal: AbortSignal) => {
 export const sendImport = (
   bytes: Blob,
   signal: AbortSignal,
-  { seen, audience }: { seen: string; audience: CalendarAudience },
+  { seen, audience }: { seen: string; audience?: CalendarAudience },
 ) => {
   const query = new URLSearchParams({
-    ...{ timeZone: ownZone(), seen, audience: JSON.stringify(audience) },
+    ...{ timeZone: ownZone(), seen },
+    ...(audience && { audience: JSON.stringify(audience) }),
   });
   return sender(`${IMPORT}?${query}`, CalendarImportDone, CALENDAR_MEDIA_TYPE)(bytes, signal);
 };

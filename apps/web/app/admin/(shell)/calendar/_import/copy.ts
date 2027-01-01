@@ -1,4 +1,5 @@
 import {
+  CALENDAR_ASK_AUDIENCE,
   CALENDAR_CHANGED_SINCE,
   CALENDAR_EVENT_LIMITS,
   CALENDAR_IMPORT_LIMITS,
@@ -35,8 +36,16 @@ export const STATES: Readonly<Record<CalendarImportState, string>> = {
 };
 export const CHANGES = 'What changes';
 export const LEFT_OUT = 'Not imported';
-export const KEEPS =
-  'Events that are here already keep who they are for. New times of them are for the same people.';
+export const KEEPS = 'Events that are here already keep who they are for.';
+export const followingText = (count: number): string =>
+  count === 1
+    ? '1 new time is for the same people as the rest of its event.'
+    : `${count} new times are for the same people as the rest of their events.`;
+/** Their times here are for different people, or for a deleted course. */
+export function unclearText({ count, titles }: CalendarImportCheck['unclear']): string {
+  const names = `${titles.join(', ')}${count > titles.length ? ' and more' : ''}`;
+  return `It is not clear who the new times are for: ${names}. Choose who the new events are for.`;
+}
 export const NOTHING = 'Nothing in this file is new, so there is nothing to import.';
 /** "Goes away: 12. New: 3." Each with its number, as a long list shows only its start. */
 export const countsText = (counts: CalendarImportDone): string =>
@@ -89,6 +98,7 @@ const OTHER: Readonly<Record<string, string>> = {
   ...FILE,
   limit: `With this file you would have more than ${CALENDAR_EVENT_LIMITS.coming} events to come. Nothing was imported.`,
   'body.audience': eventReason('no_audience', null),
+  [CALENDAR_ASK_AUDIENCE]: 'Choose who the new events are for.',
   [CALENDAR_CHANGED_SINCE]: 'The calendar changed meanwhile. Look at the list again.',
 };
 const CODES: Readonly<Record<string, EventReason>> = {

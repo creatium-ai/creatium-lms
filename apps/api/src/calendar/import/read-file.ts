@@ -32,6 +32,8 @@ interface Reading {
   events: ImportedEvent[];
   /** See `nameOf`. */
   over: Set<string>;
+  /** What the file takes back: a time of a series, or with the name of no time all of it. */
+  canceled: Set<string>;
   /** Events that the file says something about that is not read: nothing of them is taken away. */
   unsure: Set<string>;
   leftOut: Map<CalendarLeftOut, string[]>;
@@ -45,6 +47,7 @@ const partOf = (moment: number): string =>
 
 const nameOf = ({ uid, part }: { uid: string; part: string }): string => `${uid} ${part}`;
 
+const TAKEN_BACK: ReadonlySet<CalendarLeftOut> = new Set(['canceled', 'private']);
 const SURE: ReadonlySet<CalendarLeftOut> = new Set(['over', 'canceled', 'private']);
 
 function leaveOut(reading: Reading, told: Told, reason: CalendarLeftOut): void {
@@ -52,6 +55,9 @@ function leaveOut(reading: Reading, told: Told, reason: CalendarLeftOut): void {
   const titles = leftOut.get(reason) ?? [];
   titles.push(wordsOf(told.event).title);
   leftOut.set(reason, titles);
+  if (TAKEN_BACK.has(reason)) {
+    reading.canceled.add(nameOf(told));
+  }
   if (!SURE.has(reason)) {
     unsure.add(told.uid);
   }
@@ -111,17 +117,21 @@ function readSeries(reading: Reading, told: Told, words: FileWords, times: Times
     from: now - lasts - 2 * DAY_MS,
     to: now + CALENDAR_IMPORT_LIMITS.days * DAY_MS,
   };
-  const starts = startsOf(told.event, times, { window, zones, budget });
-  if (!starts) {
+  const found = startsOf(told.event, times, { window, zones, budget });
+  if (!found) {
     leaveOut(reading, told, 'repeats');
     return;
   }
-  const came = starts
+  const nameAt = (clock: number): string => partOf(momentOfTime({ ...start, clock }, zones));
+  found.out.forEach((clock) => {
+    reading.canceled.add(nameOf({ uid: told.uid, part: nameAt(clock) }));
+  });
+  const came = found.starts
     // The first one comes in however far ahead it is.
     .filter((clock) => clock <= window.to || clock === start.clock)
     .map((clock) => {
       const at = { ...start, clock };
-      const part = partOf(momentOfTime(at, zones));
+      const part = nameAt(clock);
       const one = { uid: told.uid, part, words, times: { start: at, lasts } };
       return !told.replaced.has(part) && eventAt(reading, one);
     });
@@ -146,6 +156,13 @@ function read(reading: Reading, told: Told): void {
   }
 }
 
+/** Whether a time of a series was before today, which is why the file need not name it. */
+function isPast({ now, canceled }: Reading, { uid, part }: { uid: string; part: string }) {
+  const isTakenBack =
+    canceled.has(nameOf({ uid, part })) || canceled.has(nameOf({ uid, part: '' }));
+  return part !== '' && part <= partOf(now) && !isTakenBack;
+}
+
 /** The zone of times that say none: that of the calendar, else that of whoever sends the file. */
 const zoneOfCalendar = (calendar: Properties, ownZone: string): string =>
   zoneOf(textOf(first(calendar, 'X-WR-TIMEZONE')).trim()) ?? ownZone;
@@ -164,16 +181,15 @@ export async function readCalendarFile(
   const versions = new Versions({ zones, short, partOf });
   await inTurns(events, EVENTS_AT_ONCE, (event) => versions.add(event));
   const reading: Reading = {
-    ...{ now: asked.now.getTime(), zones, budget, events: [], over: new Set<string>() },
-    ...{ unsure: new Set(versions.unsure), leftOut: new Map() },
+    ...{ now: asked.now.getTime(), zones, budget, events: [], over: new Set() },
+    ...{ unsure: new Set(versions.unsure), leftOut: new Map(), canceled: new Set() },
   };
   // One of them can have very many times, so each of them is a turn.
   await inTurns(versions.all(), 1, (told) => read(reading, told));
-  const today = partOf(reading.now);
   return {
     events: reading.events,
     whole: versions.uids().filter((uid) => !reading.unsure.has(uid)),
-    isOver: (one) => reading.over.has(nameOf(one)) || (one.part !== '' && one.part <= today),
+    isOver: (one) => reading.over.has(nameOf(one)) || isPast(reading, one),
     leftOut: [...reading.leftOut].map(([reason, titles]) => ({
       ...{ reason, count: titles.length },
       titles: titles.filter(Boolean).slice(0, CALENDAR_IMPORT_LIMITS.named),

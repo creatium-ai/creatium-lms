@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { refusal } from '../../../people/_import/send';
+import { WRONG } from '../../_copy';
 import * as C from '../copy';
 import { ImportDialog } from '../ImportDialog';
 import { sendCheck, sendImport } from '../send';
@@ -22,11 +23,12 @@ const ITEM: CalendarImportCheck['items'][number] = {
 const NEW: CalendarImportCheck = {
   key: KEY,
   counts: { new: 1, changed: 0, gone: 0, same: 2, following: 0, hidden: 0 },
+  unclear: { count: 0, titles: [] },
   items: [ITEM],
   leftOut: [{ reason: 'over', count: 3, titles: ['Picnic'] }],
 };
 const SAME: CalendarImportCheck = {
-  ...{ key: KEY, items: [], leftOut: [] },
+  ...{ key: KEY, items: [], leftOut: [], unclear: { count: 0, titles: [] } },
   counts: { new: 0, changed: 0, gone: 0, same: 3, following: 0, hidden: 0 },
 };
 
@@ -82,9 +84,22 @@ it('says how many go away, and asks nobody who new times of an event here are fo
   const counts = { new: 2, changed: 0, gone: 120, same: 0, following: 2, hidden: 1 };
   await shown({ ...NEW, counts });
   expect(screen.getByText('Goes away: 120. New: 2.')).toBeTruthy();
-  expect(screen.getByText(C.KEEPS)).toBeTruthy();
+  expect(screen.getByText(C.followingText(2))).toBeTruthy();
   expect(screen.getByText(C.hiddenText(1))).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
+  press(C.IMPORT);
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(save.mock.calls[0]?.[2]).toEqual({ seen: KEY, audience: undefined });
+});
+
+it('chooses nobody in advance, and waits, when it is not clear who new times are for', async () => {
+  const counts = { new: 1, changed: 0, gone: 0, same: 2, following: 0, hidden: 0 };
+  const unclear = { count: 1, titles: ['Team call'] };
+  await shown({ ...NEW, counts, unclear });
+  expect(screen.getByText(C.unclearText(unclear)).textContent).toContain('Team call');
+  press(C.IMPORT);
+  expect(await screen.findByText(WRONG.who)).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
 });
 
 it('keeps the focus in the window when another file is asked for', async () => {

@@ -22,6 +22,8 @@ export const CALENDAR_FILE_PROBLEMS = [
   'file.too_much',
 ] as const;
 export type CalendarFileProblem = (typeof CALENDAR_FILE_PROBLEMS)[number];
+/** It was not said who new events are for. */
+export const CALENDAR_ASK_AUDIENCE = 'query.audience';
 /** The calendar was changed since the file was checked. */
 export const CALENDAR_CHANGED_SINCE = 'query.seen';
 
@@ -55,10 +57,13 @@ const AudienceText = z
   .pipe(CalendarAudience);
 
 const Key = z.string().regex(/^[0-9a-f]{64}$/, 'The key that a check gave');
-/** `audience` is for new events: those that are here keep theirs, also for new times. `seen` is the `key` of a check. */
+/**
+ * `audience` is for new events, and left out where a check found none to ask about. `seen` is the
+ * `key` of a check.
+ */
 export const CalendarImportQuery = z.strictObject({
   timeZone: TimeZone,
-  audience: AudienceText,
+  audience: AudienceText.optional(),
   seen: Key,
 });
 export type CalendarImportQuery = z.infer<typeof CalendarImportQuery>;
@@ -71,10 +76,12 @@ export const CalendarImportCheck = z.object({
   key: Key,
   /**
    * `same` are here already, just as the file has them. `following` are the new ones that are times
-   * of an event that is here: they are for the same people. `hidden` are here, but of a deleted
+   * of an event that is here, and for the same people. `hidden` are here, but of a deleted
    * course, so no one sees them.
    */
   counts: z.object({ ...changes, same: Count, following: Count, hidden: Count }),
+  /** Events here whose new times are for nobody until that is said: its times differ in it. */
+  unclear: z.object({ count: Count, titles: z.array(z.string()) }),
   items: z.array(
     z.object({
       state: CalendarImportState,

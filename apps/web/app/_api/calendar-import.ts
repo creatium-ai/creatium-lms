@@ -31,6 +31,7 @@ export async function forwardCalendarImport(request: Request, context?: ApiCallC
   if (!asked.success) {
     return refusedHere('validation_failed', 400);
   }
-  const query = { ...asked.data, audience: JSON.stringify(asked.data.audience) };
+  const { audience, ...rest } = asked.data;
+  const query = { ...rest, ...(audience && { audience: JSON.stringify(audience) }) };
   return forwardFile({ ...FILE, path: IMPORT, query, shape: CalendarImportDone }, request, context);
 }

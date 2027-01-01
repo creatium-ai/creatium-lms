@@ -7,7 +7,13 @@ import { refreshAfterChange } from '../../../../_update/old-page';
 import { bytesOf, refusal, type Refused } from '../../people/_import/send';
 import type { Changes } from '../../settings/sign-in/_screen/useChanges';
 import { fieldId } from '../_screen/useEvent';
-import { audienceOf, type AudienceDraft, type DraftErrors } from '../_state/check';
+import {
+  audienceOf,
+  FIELDS,
+  type AudienceChange,
+  type AudienceDraft,
+  type DraftErrors,
+} from '../_state/check';
 import { doneText, problemText } from './copy';
 import { sendCheck, sendImport } from './send';
 
@@ -24,7 +30,7 @@ const EVERYONE: AudienceDraft = { who: 'everyone', chosen: [], course: null };
 function useAudience() {
   const [draft, setDraft] = useState(EVERYONE);
   const [errors, setErrors] = useState<DraftErrors>({});
-  const set = (change: Partial<AudienceDraft>): void => {
+  const set = (change: AudienceChange): void => {
     setErrors({});
     setDraft((now) => ({ ...now, ...change }));
   };
@@ -32,12 +38,23 @@ function useAudience() {
     const audience = audienceOf(draft);
     if (!audience.ok) {
       setErrors(audience.errors);
-      document.getElementById(fieldId(draft.who === 'course' ? 'course' : 'chosen'))?.focus();
+      const first = FIELDS.find((name) => audience.errors[name]) ?? 'who';
+      document.getElementById(fieldId(first))?.focus();
       return null;
     }
     return audience.value;
   };
-  return { form: { draft, errors, set }, checked };
+  /** Nothing is chosen in advance where the file leaves open who an event here is for. */
+  const begin = ({ unclear }: CalendarImportCheck): void => {
+    setErrors({});
+    setDraft((now) => {
+      if (unclear.count > 0) {
+        return { ...EVERYONE, who: null };
+      }
+      return now.who === null ? EVERYONE : now;
+    });
+  };
+  return { form: { draft, errors, set }, checked, begin };
 }
 
 /** One thing at a time is sent, and nothing more is heard of it once the dialog is gone. */
@@ -64,12 +81,17 @@ function useSending() {
 const hasPath = ({ problems }: Refused, path: string): boolean => problems.includes(path);
 
 /** The file that was chosen last, with what it would do. */
-function useSeen({ setProblem, during }: ReturnType<typeof useSending>) {
+function useSeen(
+  { setProblem, during }: ReturnType<typeof useSending>,
+  begin: (check: CalendarImportCheck) => void,
+) {
   const [seen, setSeen] = useState<Seen | null>(null);
   const look = async (name: string, bytes: Blob, signal: AbortSignal): Promise<void> => {
     const end = await sendCheck(bytes, signal);
     setSeen(end.ok ? { name, bytes, check: end.answer } : null);
-    if (!end.ok) {
+    if (end.ok) {
+      begin(end.answer);
+    } else {
       setProblem(problemText(end, false));
     }
   };
@@ -92,16 +114,16 @@ function useSeen({ setProblem, during }: ReturnType<typeof useSending>) {
 /** Reading a file, showing what it would do, and doing it. */
 export function useCalendarImport(changes: Changes, onClose: () => void) {
   const router = useRouter();
-  const { form, checked } = useAudience();
+  const { form, checked, begin } = useAudience();
   const sending = useSending();
-  const { seen, look, choose, again } = useSeen(sending);
+  const { seen, look, choose, again } = useSeen(sending, begin);
   const { busy, problem, setProblem, during } = sending;
 
   const save = async (): Promise<void> => {
     // Nobody is asked who it is for when no new event needs it.
     const isAsked = seen !== null && seen.check.counts.new > seen.check.counts.following;
-    const audience = isAsked ? checked() : ({ kind: 'everyone' } as const);
-    if (!seen || !audience) {
+    const audience = isAsked ? checked() : undefined;
+    if (!seen || audience === null) {
       return;
     }
     await during('importing', async (signal) => {

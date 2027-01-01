@@ -8,6 +8,10 @@ it('reads who the events are for out of an address', () => {
   expect(reads('{"kind":"everyone"}').data?.audience).toEqual({ kind: 'everyone' });
 });
 
+it('is without an audience where nobody was asked', () => {
+  expect(CalendarImportQuery.parse(QUERY)).toEqual(QUERY);
+});
+
 it.each(['', 'everyone', '{"kind":"nobody"}', '{"kind":"chosen","groupIds":[],"unitIds":[]}'])(
   'refuses %j as an audience',
   (audience) => {

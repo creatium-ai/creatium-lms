@@ -52,10 +52,17 @@ export interface EventScope {
 
 /**
  * `changed`: somebody else changed it meanwhile. `no_audience`: a group, team or course of it is
- * not there. `made_otherwise`: the same try had made another one.
+ * not there. `ask_audience`: it was not said who new events are for. `made_otherwise`: the same try had made another one.
  */
 export type CalendarEventRefusal =
-  'not_allowed' | 'not_found' | 'no_audience' | 'too_many' | 'made_otherwise' | 'changed' | 'busy';
+  | 'not_allowed'
+  | 'not_found'
+  | 'no_audience'
+  | 'too_many'
+  | 'made_otherwise'
+  | 'changed'
+  | 'busy'
+  | 'ask_audience';
 export interface CalendarEventRefused {
   ok: false;
   refused: CalendarEventRefusal;
@@ -90,9 +97,11 @@ export interface ImportPlan {
   /** Of all that it would do. It is another one once the calendar was changed. */
   key: string;
   /**
-   * `following`: of the new ones, those of an event that is here already. They are for whom it is.
+   * `following`: of the new ones, those of an event that is here already, for the same people.
    * `hidden`: of all in the file, those here that no one sees, as their course was deleted.
    */
   counts: Record<ImportStep['state'] | 'same' | 'following' | 'hidden', number>;
+  /** The titles of events here whose new times somebody has to say who they are for. */
+  unclear: string[];
   steps: ImportStep[];
 }

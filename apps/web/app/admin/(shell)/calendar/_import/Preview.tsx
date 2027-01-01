@@ -1,4 +1,5 @@
 import type { CalendarImportCheck } from '@open-lms/contracts';
+import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Soft } from '../../settings/people-fields/_screen/styles';
 import * as Rows from '../../settings/sign-in/_screen/styles';
@@ -68,13 +69,15 @@ export function Summary({ seen }: { seen: Seen }): JSX.Element {
 
 /** What a file would do, and who its new events are for. */
 export function Preview({ seen, form }: { seen: Seen; form: AudienceForm }): JSX.Element {
-  const { counts, items, leftOut } = seen.check;
+  const { counts, unclear, items, leftOut } = seen.check;
   return (
     <>
       {items.length > 0 ? <Items items={items} /> : null}
       {leftOut.length > 0 ? <LeftOut leftOut={leftOut} /> : null}
+      {unclear.count > 0 ? <Notice tone="warning">{C.unclearText(unclear)}</Notice> : null}
       {counts.new > counts.following ? <AudienceFields form={form} forAll /> : null}
-      {counts.changed + counts.following > 0 ? <Soft>{C.KEEPS}</Soft> : null}
+      {counts.following > 0 ? <Soft>{C.followingText(counts.following)}</Soft> : null}
+      {counts.changed > 0 ? <Soft>{C.KEEPS}</Soft> : null}
     </>
   );
 }

@@ -97,16 +97,28 @@ const dayOf = (clock: number): number => Math.floor(clock / DAY_MS);
 interface Corrections {
   out: FileTime[];
   more: FileTime[];
+  start: FileTime;
   clockOf: (time: FileTime) => number;
 }
 
+/** The times of a series in the window, and those the file takes out of it, whenever they were. */
+export interface Starts {
+  starts: number[];
+  out: number[];
+}
+
 /** Takes out the times that were taken out of the series, and adds those put into it. */
-function corrected(clocks: ReadonlySet<number>, { out, more, clockOf }: Corrections): number[] {
+function corrected(clocks: ReadonlySet<number>, given: Corrections): Starts {
+  const { out, more, start, clockOf } = given;
   const times = new Set(out.filter(({ isDay }) => !isDay).map(clockOf));
   const days = new Set(out.filter(({ isDay }) => isDay).map(({ clock }) => dayOf(clock)));
-  return [...new Set([...clocks, ...more.map(clockOf)])].filter(
-    (clock) => !times.has(clock) && !days.has(dayOf(clock)),
-  );
+  const ofDay = start.clock - dayOf(start.clock) * DAY_MS;
+  return {
+    starts: [...new Set([...clocks, ...more.map(clockOf)])].filter(
+      (clock) => !times.has(clock) && !days.has(dayOf(clock)),
+    ),
+    out: [...times, ...[...days].map((day) => day * DAY_MS + ofDay)],
+  };
 }
 
 export const isSeries = (event: Properties): boolean => event.has('RRULE') || event.has('RDATE');
@@ -116,7 +128,7 @@ export function startsOf(
   event: Properties,
   { start }: Times,
   asked: { window: Window; zones: Zones; budget: Budget },
-): number[] | undefined {
+): Starts | undefined {
   const { window, zones, budget } = asked;
   const written = event.get('RRULE') ?? [];
   const out = allTimes(event, 'EXDATE', zones);
@@ -134,5 +146,5 @@ export function startsOf(
     const within = { from: window.from, to: Math.min(window.to, until) };
     repeatsOf(rule, start.clock, within, budget).forEach((clock) => clocks.add(clock));
   }
-  return corrected(clocks, { out, more, clockOf: (time) => inZoneOf(start, time, zones) });
+  return corrected(clocks, { out, more, start, clockOf: (time) => inZoneOf(start, time, zones) });
 }

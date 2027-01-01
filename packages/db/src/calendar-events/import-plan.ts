@@ -4,6 +4,7 @@ import { type Transaction } from '../audit.js';
 import { isDeleted } from '../courses/not-deleted.js';
 import { calendarEvents, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { newTimesOf, peopleKey, type NewTimes } from './import-people.js';
 import { countComing, notOver, WORDS } from './read.js';
 import { type ImportedEvent, type ImportedFile, type ImportPlan } from './types.js';
 
@@ -34,8 +35,7 @@ export type Standing = Awaited<ReturnType<typeof standing>>[number];
 /** What a file does, with the rows it does it to. */
 export interface Steps {
   added: ImportedEvent[];
-  /** By the name of an event, one of it that is here: new times of it are for the same people. */
-  leaders: ReadonlyMap<string | null, Standing>;
+  newTimes: NewTimes;
   changed: { now: Standing; next: ImportedEvent }[];
   gone: Standing[];
   same: number;
@@ -77,19 +77,27 @@ export async function stepsOf(
   const before = await countComing(db, organisationId);
   return {
     ...{ added, changed, gone, same: events.length - added.length - changed.length },
-    leaders: new Map(rows.filter(({ isHidden }) => !isHidden).map((row) => [row.uid, row])),
+    newTimes: await newTimesOf(db, organisationId, rows, added),
     hidden: rows.filter((row) => row.isHidden && named.has(placeOf(row))).length,
     brings: added.length + back > 0,
     coming: before + added.length + back - gone.length,
   };
 }
 
-const keyOf = ({ added, changed, gone, leaders }: Steps): string =>
+/** Who a new event is for, as far as that is known without asking. */
+function knownPeople({ leaders, unclear }: NewTimes, { uid }: ImportedEvent): string {
+  const leader = leaders.get(uid);
+  if (leader) {
+    return peopleKey(leader);
+  }
+  return unclear.has(uid) ? 'unclear' : 'new';
+}
+
+const keyOf = ({ added, changed, gone, newTimes }: Steps): string =>
   createHash('sha256')
     .update(
       JSON.stringify([
-        // With the one it follows: without that it would be for others.
-        added.map((event) => [placeOf(event), event.hash, leaders.get(event.uid)?.id]),
+        added.map((event) => [placeOf(event), event.hash, knownPeople(newTimes, event)]),
         changed.map(({ now, next }) => [now.id, now.revision, next.hash]),
         gone.map(({ id, revision }) => [id, revision]),
       ]),
@@ -97,14 +105,16 @@ const keyOf = ({ added, changed, gone, leaders }: Steps): string =>
     .digest('hex');
 
 export function planOf(steps: Steps): ImportPlan {
-  const { added, changed, gone, same, hidden, leaders } = steps;
-  const following = added.filter(({ uid }) => leaders.has(uid)).length;
+  const { added, changed, gone, same, hidden, newTimes } = steps;
+  const following = added.filter(({ uid }) => newTimes.leaders.has(uid)).length;
+  const titles = new Map(added.map(({ uid, title }) => [uid, title]));
   return {
     key: keyOf(steps),
     counts: {
       ...{ new: added.length, changed: changed.length, gone: gone.length },
       ...{ same, following, hidden },
     },
+    unclear: [...newTimes.unclear].map((uid) => titles.get(uid) ?? ''),
     // First what goes away: of a long list only the start is seen.
     steps: [
       ...gone.map((event) => ({ state: 'gone' as const, event })),

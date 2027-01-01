@@ -3,9 +3,10 @@ import { recordAudit, type Transaction } from '../audit.js';
 import { type PeopleActor } from '../people/types.js';
 import { calendarEvents } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { addAudience, audienceKey, audiencesOf, holdAudience } from './audience.js';
+import { addAudience, holdAudience } from './audience.js';
 import { changedParts } from './change.js';
 import { changingEvents, refused } from './hold.js';
+import { peopleKey } from './import-people.js';
 import { planOf, stepsOf, type Steps } from './import-plan.js';
 import {
   type CalendarEventRefused,
@@ -54,19 +55,15 @@ interface NewEvents {
   events: ImportedEvent[];
 }
 
-/** New events by who they are for: a new time of one that is here is for the same people. */
-async function forWhom(
-  { tx, actor }: Place,
-  { added, leaders }: Steps,
-  chosen: EventAudience,
-): Promise<NewEvents[]> {
-  const uids = new Set<string | null>(added.map(({ uid }) => uid));
-  const followed = [...leaders.values()].filter(({ uid }) => uids.has(uid));
-  const audiences = await audiencesOf(tx, actor.organisationId, followed);
+/** New events by who they are for, or nothing when that has to be said and was not. */
+function forWhom({ added, newTimes }: Steps, chosen?: EventAudience): NewEvents[] | undefined {
   const groups = new Map<string, NewEvents>();
   for (const event of added) {
-    const audience = audiences.get(leaders.get(event.uid)?.id ?? '') ?? chosen;
-    const key = `${audience.kind} ${audienceKey(audience)}`;
+    const audience = newTimes.leaders.get(event.uid) ?? chosen;
+    if (!audience) {
+      return undefined;
+    }
+    const key = peopleKey(audience);
     const group = groups.get(key) ?? { audience, events: [] };
     group.events.push(event);
     groups.set(key, group);
@@ -143,8 +140,8 @@ async function remove({ tx, actor }: Place, gone: Steps['gone']) {
 
 export interface ImportEvents {
   file: ImportedFile;
-  /** For new events, but for those that are new times of one that is here. */
-  audience: EventAudience;
+  /** For new events, but for new times of one that is here. Left out where nobody was asked. */
+  audience?: EventAudience;
   /** The key of the plan that the sender saw. */
   seen: string;
   /** How many events may be still to come. */
@@ -167,14 +164,16 @@ export const importCalendarEvents = (
     if (!outcome.ok) {
       return outcome;
     }
-    const place = { tx, actor };
-    // Read before the events that say it go away.
-    const groups = await forWhom(place, steps, audience);
-    if (!(await holdAll(place, groups))) {
-      return refused('no_audience');
-    }
     if (outcome.plan.key !== seen) {
       return refused('changed');
+    }
+    const groups = forWhom(steps, audience);
+    if (!groups) {
+      return refused('ask_audience');
+    }
+    const place = { tx, actor };
+    if (!(await holdAll(place, groups))) {
+      return refused('no_audience');
     }
     await remove(place, steps.gone);
     await change(place, steps.changed);
