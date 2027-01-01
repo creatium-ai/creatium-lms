@@ -14,6 +14,7 @@ import {
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
   NewTitle,
+  OutlineLayout,
   UploadLessonFileQuery,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -32,8 +33,9 @@ const VIDEO_LESSON_VERSION = 3;
 const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
-/** The newest that is read here. It knows what is hidden. */
-export const NEWEST_VERSION = 7;
+const HIDDEN_VERSION = 7;
+/** The newest that is read here. It knows how the lessons are laid out. */
+export const NEWEST_VERSION = 8;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -155,6 +157,8 @@ export const CourseFile = z
     category: Category.nullable(),
     /** Whether its lessons open one after another. */
     inOrder: z.boolean(),
+    /** How learners see its modules and lessons. Left out: a list of modules. */
+    outlineLayout: OutlineLayout.optional(),
     cover: Cover.nullable(),
     /** What a course without modules opens. */
     content: CourseContent.nullable(),
@@ -191,7 +195,7 @@ function versionOf(content: ItemContentInFile): number {
 export function headerOf(modules: CourseFile['modules'], own: CourseFile['content'] = null) {
   const lessons = (modules ?? []).flatMap((module) => module.lessons);
   if ([...(modules ?? []), ...lessons].some(({ hidden }) => hidden)) {
-    return { ...HEADER, version: NEWEST_VERSION };
+    return { ...HEADER, version: HIDDEN_VERSION };
   }
   if (lessons.some((lesson) => lesson.optional)) {
     return { ...HEADER, version: OPTIONAL_VERSION };

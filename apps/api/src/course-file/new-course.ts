@@ -139,10 +139,10 @@ const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['m
 /** The course to be made, once everything that was uploaded with it is stored. */
 export function newCourse(id: string, made: Made): CourseFromFile {
   const { course, written, bytes } = made.checked;
-  const { title, description, objectives, category, inOrder } = course;
+  const { title, description, objectives, category, inOrder, outlineLayout } = course;
   const lessons = new Lessons(made);
   return {
-    ...{ id, title, objectives, inOrder, bytes },
+    ...{ id, title, objectives, inOrder, outlineLayout, bytes },
     // Empty is the same as none, as in any other save.
     ...{ description: description || null, category: category || null },
     ...coverOf(course.cover),
