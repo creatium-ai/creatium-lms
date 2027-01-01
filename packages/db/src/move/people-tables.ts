@@ -53,8 +53,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.companyPolicies,
     moves: columns(
-      `id organisation_id title body url doc must_accept version accept_from revision created_at
-       updated_at`,
+      `id organisation_id title body url doc must_accept version accept_from revision stopped_at
+       created_at updated_at`,
     ),
   },
   {

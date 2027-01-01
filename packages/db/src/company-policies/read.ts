@@ -39,6 +39,7 @@ const COLUMNS = {
   version: p.version,
   acceptFrom: p.acceptFrom,
   revision: p.revision,
+  stoppedAt: p.stoppedAt,
   publishedAt: companyPolicyVersions.publishedAt,
   people: sql<number>`(select count(*)::int ${asked})`,
   accepted: sql<number>`(select count(*)::int ${asked} and ${hasAccepted(sql`person.id`)})`,
@@ -57,7 +58,7 @@ const selectPolicies = (db: Database | Transaction, organisationId: string, id?:
       ),
     )
     .where(and(eq(p.organisationId, organisationId), id === undefined ? undefined : eq(p.id, id)))
-    .orderBy(asc(p.createdAt), asc(p.id));
+    .orderBy(sql`${p.stoppedAt} is not null`, asc(p.createdAt), asc(p.id));
 
 type Selected = Awaited<ReturnType<typeof selectPolicies>>[number];
 
@@ -66,7 +67,7 @@ const rowOf = ({ body, url, doc, acceptFrom: _from, ...rest }: Selected): Compan
   content: contentOf({ body, url, doc }),
 });
 
-/** Every policy of the company, drafts as well, in the order people are asked. */
+/** Every policy of the company, drafts as well, in the order people are asked. Last those no longer used. */
 export async function listCompanyPolicies(
   db: Database,
   organisationId: string,

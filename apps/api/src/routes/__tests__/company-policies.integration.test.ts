@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COMPANY_POLICY_LIMITS, SAY_ACCEPT_AGAIN } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
+import { policyPeopleCsv } from '../../company-policies/people-csv.js';
+import { actorOf } from '../../people/answer.js';
 import { registerCompanyPolicyRoutes } from '../company-policies.js';
 import { registerMyCompanyPolicyRoutes } from '../my-company-policies.js';
 
@@ -61,7 +65,7 @@ describe('the policies of a company', () => {
     expect(made).toEqual({
       ...{ id: expect.any(String), title: GIVEN.title, content: GIVEN.content },
       ...{ mustAccept: true, version: 1, revision: 0, publishedAt: expect.any(String) },
-      ...{ accepted: 0, people: 1 },
+      ...{ accepted: 0, people: 1, stoppedAt: null },
     });
     const next = { content: { kind: 'link', url: 'https://example.test/rules' } };
     const { body } = await change(made.id, { ...next, revision: 0, acceptAgain: true }).expect(200);
@@ -125,6 +129,31 @@ describe('the policies of a company', () => {
     expect((await list()).map(({ id }: { id: string }) => id)).toEqual([published.id]);
   });
 
+  it('are stopped once they were published, and then stay as they are', async () => {
+    const stop = (id: string, body: object = { revision: 0 }) =>
+      as(admin).post(`${POLICIES}/${id}/stop`).send(body);
+    const { body: made } = await create().expect(201);
+    await stop(made.id, {}).expect(400);
+    expect(paths(await stop(made.id, { revision: 3 }).expect(409))).toEqual(['body.revision']);
+    const { body: stopped } = await stop(made.id).expect(200);
+    expect(stopped).toEqual({ ...made, stoppedAt: expect.any(String), revision: 1 });
+    expect((await stop(made.id).expect(200)).body).toEqual(stopped);
+    expect(paths(await change(made.id, { revision: 1 }).expect(409))).toEqual(['stoppedAt']);
+    const { body: draft } = await create({ publish: false }).expect(201);
+    expect(paths(await stop(draft.id).expect(409))).toEqual(['version']);
+    const other = await seedPrincipal(t, await seedOrganisation(t.db), 'it_admin');
+    await as(other).post(`${POLICIES}/${made.id}/stop`).send({ revision: 1 }).expect(404);
+    const manager = await seedPrincipal(t, org, 'manager');
+    await as(manager).post(`${POLICIES}/${made.id}/stop`).send({ revision: 1 }).expect(403);
+  });
+
+  it('answer a save that is sent again after a lost answer as they did the first time', async () => {
+    const { body: made } = await create().expect(201);
+    const given = { title: 'New', revision: 0, acceptAgain: true };
+    const first = await change(made.id, given).expect(200);
+    expect((await change(made.id, given).expect(200)).body).toEqual(first.body);
+  });
+
   it('are closed to everybody who may not change the company settings', async () => {
     const { body: made } = await create().expect(201);
     for (const role of ['manager', 'author', 'auditor'] as const) {
@@ -173,12 +202,20 @@ describe('a person', () => {
     const { body: mine } = await as(learner).get('/me/company-policies').expect(200);
     expect(mine.items).toEqual([
       {
-        ...{ id: made.id, title: GIVEN.title, url: null },
+        ...{ id: made.id, title: GIVEN.title, url: null, version: 1 },
         ...{ acceptedVersion: 1, acceptedAt: expect.any(String) },
       },
     ]);
     const { body: words } = await as(learner).get(`/me/company-policies/${made.id}`).expect(200);
     expect(words).toEqual({ title: GIVEN.title, version: 1, content: GIVEN.content });
+  });
+
+  it('never gets the answer of someone else in the company', async () => {
+    const { body: made } = await create().expect(201);
+    await accept(admin, made.id, 1).expect(204);
+    const learner = await seedPrincipal(t, org);
+    const { body } = await as(learner).get('/me/company-policies').expect(200);
+    expect(body.items).toMatchObject([{ id: made.id, acceptedAt: null, acceptedVersion: null }]);
   });
 
   it('is told when the words have changed since they were read', async () => {
@@ -224,12 +261,40 @@ describe('who accepted a policy', () => {
     });
     const [header, ...rows] = res.text.trimEnd().split('\r\n');
     expect(header).toBe(
-      '\ufeff"Name","Email","Policy","Accepted","Version accepted","Accepted on (UTC)"',
+      '\ufeff"Name","Email","Policy","Accepted","Version accepted","Accepted on (UTC)","Has left"',
     );
     expect(rows).toHaveLength(2);
-    expect(rows).toContain(`"'@SUM(1)","sum@example.test","'=1+1","Not yet","",""`);
+    expect(rows).toContain(`"'@SUM(1)","sum@example.test","'=1+1","Not yet","","",""`);
     expect(rows.some((row) => /"Yes","1","\d{4}-/.test(row))).toBe(true);
     const about = await auditAbout(t, made.id);
     expect(about.map(({ action }) => action)).toContain('company_policy.people_exported');
+  });
+
+  it('has who left as well, and says who is not asked', async () => {
+    const { body: made } = await create().expect(201);
+    const learner = await seedPrincipal(t, org);
+    await accept(learner, made.id, 1).expect(204);
+    const gone = { status: 'deactivated', deactivatedAt: new Date() } as const;
+    await t.db.update(schema.users).set(gone).where(eq(schema.users.id, learner.id));
+    await change(made.id, { mustAccept: false, revision: 0 }).expect(200);
+    const { text } = await as(admin).get(`${POLICIES}/${made.id}/people/export`).expect(200);
+    const rows = text.trimEnd().split('\r\n').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((row) => /"Yes","1","\d{4}-[^"]+","Yes"$/.test(row))).toHaveLength(1);
+    expect(rows.filter((row) => row.endsWith('"Not asked","","",""'))).toHaveLength(1);
+  });
+
+  it('is refused, not cut short, when it holds too many people', async () => {
+    const { body: made } = await create().expect(201);
+    await seedPerson(t.db, org);
+    const actor = actorOf(admin, randomUUID());
+    await expect(policyPeopleCsv(t.db, actor, made.id, 1)).rejects.toMatchObject({
+      code: 'query_too_broad',
+    });
+    const taken = async () =>
+      (await auditAbout(t, made.id)).filter(({ action }) => action.endsWith('people_exported'));
+    expect(await taken()).toEqual([]);
+    expect(await policyPeopleCsv(t.db, actor, made.id, 2)).toContain('"Not yet"');
+    expect(await taken()).toHaveLength(1);
   });
 });

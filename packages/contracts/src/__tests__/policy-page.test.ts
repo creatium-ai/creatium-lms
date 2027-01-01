@@ -94,7 +94,7 @@ describe('the page of a policy', () => {
 
   it('is never sent on with an address that runs something', () => {
     const shown = (href: string) => ({
-      ...{ id: ID, title: 'Rules', mustAccept: true, version: 1, publishedAt: null, accepted: 0 },
+      ...{ id: ID, title: 'Rules', mustAccept: true, version: 1, publishedAt: null, accepted: 0, stoppedAt: null },
       ...{ people: 1, revision: 0, content: { kind: 'page', doc: link(href) } },
     });
     expect(CompanyPolicy.safeParse(shown(WEB)).success).toBe(true);

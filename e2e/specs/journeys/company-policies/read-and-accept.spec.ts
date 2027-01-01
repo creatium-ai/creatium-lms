@@ -96,6 +96,23 @@ test('a policy is published, accepted once and read again later', async ({ page,
     await mine.getByRole('button', { name: /^Read/ }).click();
     await expect(page.getByRole('dialog', { name: POLICY })).toContainText('Be kind.');
   });
+
+  await test.step('an admin stops using it, and who accepted it is kept', async () => {
+    await signInAs('it-admin');
+    await page.goto(PLACE);
+    await page.getByRole('link', { name: POLICY }).click();
+    await press(page, 'Stop using');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Stop using' }).click();
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(page.getByText('2 people accepted it. Nobody is asked now.')).toBeVisible();
+    await expectSound(page);
+    await page.goto(PLACE);
+    await expect(page.getByText('No longer used')).toBeVisible();
+    await signInAs('learner');
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Policies' })).toHaveCount(0);
+  });
 });
 
 test('whoever does not manage the company has no way to its policies', async ({

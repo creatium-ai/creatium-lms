@@ -230,6 +230,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ ...POLICY, revision: 0, acceptAgain: true }),
   ),
   'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'POST /company-policies/:id/stop': at(
+    (a) => `${policies}/${a.companyPolicy}/stop`,
+    () => ({ revision: 0 }),
+  ),
   'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
   'GET /company-policies/:id/people/export': at(
     (a) => `${policies}/${a.companyPolicy}/people/export`,

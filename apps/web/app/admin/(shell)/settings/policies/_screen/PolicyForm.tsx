@@ -9,7 +9,7 @@ import {
 } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { Form } from '../../sign-in/_screen/styles';
-import { FORM, REMOVE } from '../_copy';
+import { FORM } from '../_copy';
 import { PolicyText } from './PolicyText';
 import { PublishDialog } from './PublishDialog';
 import * as S from './styles';
@@ -34,7 +34,7 @@ function Words({ form }: { form: PolicyFormState }): JSX.Element {
 }
 
 function Buttons({ form }: { form: PolicyFormState }): JSX.Element {
-  const { isPublished, deleting, changes, publish, saveDraft } = form;
+  const { isPublished, ending, changes, publish, saveDraft } = form;
   const { pending } = changes;
   return (
     <S.Buttons>
@@ -47,19 +47,19 @@ function Buttons({ form }: { form: PolicyFormState }): JSX.Element {
           {FORM.draft}
         </Button>
       )}
-      {deleting ? (
+      {ending ? (
         <>
-          <Button variant="tertiary" disabled={pending} onClick={deleting.ask}>
-            {REMOVE.button}
+          <Button variant="tertiary" disabled={pending} onClick={ending.ask}>
+            {ending.words.button}
           </Button>
           <ConfirmDialog
-            open={deleting.asking}
+            open={ending.asking}
             tone="danger"
-            title={REMOVE.title}
-            message={REMOVE.message}
-            confirmLabel={REMOVE.button}
-            onClose={deleting.close}
-            onConfirm={deleting.confirm}
+            title={ending.words.title}
+            message={ending.words.message}
+            confirmLabel={ending.words.button}
+            onClose={ending.close}
+            onConfirm={ending.confirm}
           />
         </>
       ) : null}
@@ -74,6 +74,7 @@ export function PolicyForm({ form }: { form: PolicyFormState }): JSX.Element {
     <SectionCard title={FORM.policy}>
       <Form
         noValidate
+        data-policy
         aria-label={FORM.policy}
         onSubmit={(event: FormEvent) => event.preventDefault()}
       >

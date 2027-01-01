@@ -6,7 +6,7 @@ import { navigation, resetNavigation } from '../../../../../../../test/next-navi
 import { renderInTheme } from '../../../../../../../test/render';
 import { noLayout, pasteText } from '../../../../../../../test/words-editor';
 import type { ShellEntry } from '../../../../../_ui/shell-model';
-import { deleteDraftAction, savePolicyAction } from '../../_actions';
+import { deleteDraftAction, savePolicyAction, stopPolicyAction } from '../../_actions';
 import type { PeopleView } from '../../_state/people';
 import { PoliciesScreen } from '../PoliciesScreen';
 import { PolicyScreen } from '../PolicyScreen';
@@ -15,14 +15,18 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_actions', () => ({ savePolicyAction: vi.fn(), deleteDraftAction: vi.fn() }));
+vi.mock('../../_actions', () => ({
+  savePolicyAction: vi.fn(),
+  deleteDraftAction: vi.fn(),
+  stopPolicyAction: vi.fn(),
+}));
 
 const save = vi.mocked(savePolicyAction);
 const ID = '11111111-1111-4111-8111-111111111111';
 const POLICY: CompanyPolicy = {
   ...{ id: ID, title: 'Code of conduct', content: { kind: 'text', text: 'Be kind.' } },
   ...{ mustAccept: true, version: 2, revision: 4, publishedAt: '2026-12-30T10:00:00.000Z' },
-  ...{ accepted: 12, people: 40 },
+  ...{ accepted: 12, people: 40, stoppedAt: null },
 };
 const DRAFT = { ...POLICY, version: 0, publishedAt: null, accepted: 0 };
 const person = (id: number, more: Partial<PolicyPerson>): PolicyPerson => ({
@@ -72,6 +76,11 @@ describe('a new policy', () => {
     await press('Publish');
     expect(screen.getByText('Give it a title.')).toBeTruthy();
     expect(screen.getByText('Write the policy.')).toBeTruthy();
+    // Read out as well: the first wrong field has the focus.
+    expect(document.activeElement).toBe(input('Title'));
+    await actor.type(input('Title'), 'Rules');
+    await press('Publish');
+    expect(document.activeElement).toBe(await box());
     await actor.click(screen.getByRole('button', { name: 'A link' }));
     await actor.type(input('Link'), 'http://example.test');
     await press('Save draft');
@@ -147,7 +156,31 @@ describe('a published policy', () => {
     expect(sent()).toMatchObject({ acceptAgain: true });
   });
 
-  it('asks nothing when only the switch moves', async () => {
+  it('asks before everybody is asked to accept it from now on', async () => {
+    show({ ...POLICY, mustAccept: false });
+    await actor.click(screen.getByRole('switch', { name: 'People must accept this' }));
+    await press('Save');
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog().getByText(/has not accepted it yet has to do so/)).toBeTruthy();
+    await actor.click(dialog().getByRole('button', { name: 'Ask people' }));
+    expect(sent()).toMatchObject({ mustAccept: true, revision: 4, publish: true });
+  });
+
+  it('is saved a second time from what the first save made of it', async () => {
+    save.mockResolvedValueOnce({
+      kind: 'saved',
+      policy: { ...POLICY, mustAccept: false, revision: 5 },
+    });
+    show(POLICY);
+    const toggle = screen.getByRole('switch', { name: 'People must accept this' });
+    await actor.click(toggle);
+    await press('Save');
+    await press('Save');
+    const revisions = save.mock.calls.map(([, body]) => (body as { revision: number }).revision);
+    expect(revisions).toEqual([4, 5]);
+  });
+
+  it('asks nothing when the switch goes off', async () => {
     show(POLICY);
     await actor.click(screen.getByRole('switch', { name: 'People must accept this' }));
     await press('Save');
@@ -165,6 +198,81 @@ describe('a published policy', () => {
       'ariaChecked',
       'false',
     );
+  });
+});
+
+describe('a save whose answer was lost', () => {
+  const MUST = 'People must accept this';
+  const lose = async () => {
+    save.mockRejectedValueOnce(new Error('offline'));
+    const page = show(POLICY);
+    await actor.click(screen.getByRole('switch', { name: MUST }));
+    await press('Save');
+    return page;
+  };
+
+  it('offers to reload the page', async () => {
+    await lose();
+    expect(screen.getByRole('alert').textContent).toMatch(/do not know whether this was saved/);
+    navigation.refresh.mockClear();
+    await press('Reload');
+    expect(navigation.refresh).toHaveBeenCalled();
+  });
+
+  it('does not blame someone else when the next one is refused', async () => {
+    await lose();
+    save.mockResolvedValue({ kind: 'refused', reason: 'moved', requestId: null });
+    await press('Save');
+    expect(screen.getByRole('alert').textContent).toMatch(/maybe by your last try/);
+  });
+
+  it.each([
+    ['from there once the page shows that it was saved', false, 5],
+    ['from before when the page shows a change of someone else', true, 4],
+  ])('goes on %s', async (_what, mustAccept, revision) => {
+    const { rerender } = await lose();
+    const now = { ...POLICY, mustAccept, revision: 5 };
+    rerender(<PolicyScreen policy={now} people={null} />);
+    await press('Save');
+    expect(save.mock.calls[1]?.[1]).toMatchObject({ revision });
+  });
+});
+
+describe('a policy that is no longer used', () => {
+  const STOP = 'Stop using';
+  const stop = vi.mocked(stopPolicyAction);
+  const STOPPED = { ...POLICY, stoppedAt: '2027-01-01T10:00:00.000Z', revision: 5 };
+  const confirm = async () => {
+    await press(STOP);
+    expect(stop).not.toHaveBeenCalled();
+    const asked = within(screen.getByRole('alertdialog'));
+    expect(asked.getByText(/Who accepted it is kept/)).toBeTruthy();
+    await actor.click(asked.getByRole('button', { name: STOP }));
+  };
+  beforeEach(() => stop.mockReset());
+
+  it('is so after one question, and is only read from then on', async () => {
+    stop.mockResolvedValue({ kind: 'stopped', policy: STOPPED });
+    show(POLICY);
+    await confirm();
+    expect(stop).toHaveBeenCalledWith(ID, 4);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText('Be kind.')).toBeTruthy();
+    expect(screen.getByText('Version 2, used until Jan 1, 2027')).toBeTruthy();
+  });
+
+  it('stays in use when that is refused', async () => {
+    stop.mockResolvedValue({ kind: 'refused', reason: 'moved', requestId: null });
+    show(POLICY);
+    await confirm();
+    expect(screen.getByRole('alert').textContent).toMatch(/Someone else changed this policy/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('is not offered for a draft', () => {
+    show(DRAFT);
+    expect(screen.queryByRole('button', { name: STOP })).toBeNull();
   });
 });
 
@@ -222,6 +330,18 @@ describe('who accepted it', () => {
     });
   });
 
+  it.each([
+    ['is to read only', { mustAccept: false }],
+    ['is no longer used', { stoppedAt: '2027-01-01T10:00:00.000Z' }],
+  ])('says nothing of who did not, when the policy %s', (_what, more) => {
+    const accepted = { ...PEOPLE, rows: PEOPLE.kind === 'rows' ? PEOPLE.rows.slice(0, 1) : [] };
+    show({ ...POLICY, ...more }, accepted as PeopleView);
+    expect(screen.getByText('12 people accepted it. Nobody is asked now.')).toBeTruthy();
+    expect(screen.queryByText(/of 40 accepted/)).toBeNull();
+    expect(screen.queryByText('Not yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeTruthy();
+  });
+
   it('is not there for a draft', () => {
     show(DRAFT);
     expect(screen.queryByText('Download CSV')).toBeNull();
@@ -250,6 +370,20 @@ describe('the list of policies', () => {
       'Code of conductVersion 2, published Dec 30, 2026To read only',
       'Code of conductOnly admins see itDraft',
     ]);
+  });
+
+  it('does not count those no longer used to the most there can be', () => {
+    const stoppedAt = '2027-01-01T10:00:00.000Z';
+    const all = Array.from({ length: 20 }, (_one, at) => ({
+      ...{ ...POLICY, id: `33333333-3333-4333-8333-0000000000${String(at).padStart(2, '0')}` },
+    }));
+    const { unmount } = renderInTheme(<PoliciesScreen entry={ENTRY} view={{ items: all }} />);
+    expect(screen.queryByRole('button', { name: 'Add a policy' })).toBeNull();
+    unmount();
+    const items = all.map((policy, at) => (at === 19 ? { ...policy, stoppedAt } : policy));
+    renderInTheme(<PoliciesScreen entry={ENTRY} view={{ items }} />);
+    expect(screen.getByRole('button', { name: 'Add a policy' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').at(-1)?.textContent).toMatch(/No longer used$/);
   });
 
   it('says that nobody is asked while there is none', () => {

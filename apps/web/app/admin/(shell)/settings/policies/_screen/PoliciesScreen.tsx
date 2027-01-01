@@ -15,7 +15,7 @@ import * as S from './styles';
 type View = { items: readonly CompanyPolicySummary[] } | { problem: ListProblem };
 
 function PolicyRow({ policy }: { policy: CompanyPolicySummary }): JSX.Element {
-  const isAsked = policy.version > 0 && policy.mustAccept;
+  const isAsked = C.isAsked(policy);
   return (
     <Rows.Row>
       <Rows.TokenText>
@@ -50,7 +50,7 @@ export function PoliciesScreen({ entry, view }: { entry: ShellEntry; view: View 
     );
   }
   const { items } = view;
-  const isFull = items.length >= COMPANY_POLICY_LIMITS.policies;
+  const isFull = items.filter(({ stoppedAt }) => stoppedAt === null).length >= COMPANY_POLICY_LIMITS.policies;
   return (
     <SettingsStack>
       <SettingsPageTop entry={entry} fact={C.LEAD} actions={isFull ? null : <AddPolicy />} />

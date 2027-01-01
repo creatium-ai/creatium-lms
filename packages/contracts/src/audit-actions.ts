@@ -104,6 +104,7 @@ export const AUDIT_ACTIONS = [
   'company_policy.created',
   'company_policy.published',
   'company_policy.changed',
+  'company_policy.stopped',
   'company_policy.deleted',
   'company_policy.people_exported',
   'unit.updated',

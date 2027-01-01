@@ -45,10 +45,10 @@ async function oldPolicy(body: string | null, url: string | null): Promise<strin
   return id;
 }
 
-/** Everything that is kept of the policies, without the new column. */
+/** Everything that is kept of the policies, without the columns that came later. */
 async function kept(): Promise<unknown[]> {
   const { rows } = await t.db.execute(sql`
-    select to_jsonb(p) - 'doc' as policy, to_jsonb(v) - 'doc' as version, to_jsonb(a) as accepted
+    select to_jsonb(p) - '{doc,stopped_at}'::text[] as policy, to_jsonb(v) - 'doc' as version, to_jsonb(a) as accepted
     from company_policies p
     join company_policy_versions v on v.policy_id = p.id
     left join company_policy_acceptances a on a.policy_id = p.id

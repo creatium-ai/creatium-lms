@@ -352,6 +352,7 @@ describe('the routes', () => {
       'get /company-policies/:id': 'platform.manage',
       'put /company-policies/:id': 'platform.manage',
       'delete /company-policies/:id': 'platform.manage',
+      'post /company-policies/:id/stop': 'platform.manage',
       'get /company-policies/:id/people': 'platform.manage',
       'get /company-policies/:id/people/export': 'platform.manage',
       'get /me/company-policies': 'signed-in',

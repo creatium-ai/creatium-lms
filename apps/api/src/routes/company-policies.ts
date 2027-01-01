@@ -9,6 +9,7 @@ import {
   PolicyPeople,
   PolicyPeopleQuery,
   SAY_ACCEPT_AGAIN,
+  StopPolicyBody,
 } from '@open-lms/contracts';
 import {
   changeCompanyPolicy,
@@ -18,6 +19,7 @@ import {
   findCompanyPolicy,
   listCompanyPolicies,
   listPolicyPeople,
+  stopCompanyPolicy,
   type CompanyPolicyOutcome,
   type CompanyPolicyRefusal,
   type CompanyPolicyRow,
@@ -50,6 +52,8 @@ const REFUSALS: Record<CompanyPolicyRefusal, () => ApiError> = {
   made_otherwise: conflict('This policy was made already, but not like this', 'body.key'),
   changed: conflict('Someone else changed this policy, so nothing was saved', 'body.revision'),
   published: conflict('A policy that was published cannot be deleted', 'version'),
+  draft: conflict('Only a policy that was published can be stopped', 'version'),
+  stopped: conflict('This policy is no longer used, so it cannot be changed', 'stoppedAt'),
   say_accept_again: () =>
     new ApiError('validation_failed', 'Some of the input is not valid', [
       { path: SAY_ACCEPT_AGAIN, message: SAY },
@@ -58,9 +62,10 @@ const REFUSALS: Record<CompanyPolicyRefusal, () => ApiError> = {
 };
 export const noSuchPolicy = REFUSALS.not_found;
 
-const toPolicy = ({ publishedAt, ...policy }: CompanyPolicyRow): CompanyPolicy => ({
+const toPolicy = ({ publishedAt, stoppedAt, ...policy }: CompanyPolicyRow): CompanyPolicy => ({
   ...policy,
   publishedAt: publishedAt?.toISOString() ?? null,
+  stoppedAt: stoppedAt?.toISOString() ?? null,
 });
 
 function policyOr(outcome: CompanyPolicyOutcome): CompanyPolicy {
@@ -144,6 +149,22 @@ function registerDeleting(api: Api, db: () => Database): void {
   });
 }
 
+/** Nobody is asked any more. Who accepted it stays. */
+function registerStopping(api: Api, db: () => Database): void {
+  api.route({
+    method: 'post',
+    path: '/company-policies/:id/stop',
+    access,
+    params: CompanyPolicyParams,
+    body: StopPolicyBody,
+    response: CompanyPolicy,
+    handler: async ({ principal, requestId, params, body: { revision } }) => {
+      const seen = { id: params.id, revision };
+      return policyOr(await stopCompanyPolicy(db(), actorOf(principal, requestId), rules, seen));
+    },
+  });
+}
+
 function registerPeople(api: Api, db: () => Database): void {
   /** Who accepted it, and who did not yet. */
   api.route({
@@ -165,7 +186,7 @@ function registerPeople(api: Api, db: () => Database): void {
         countPolicyPeople(db(), of, accepted),
       ]);
       return {
-        items: people.map(({ acceptedAt, ...person }) => ({
+        items: people.map(({ acceptedAt, hasLeft: _hasLeft, ...person }) => ({
           ...person,
           acceptedAt: acceptedAt?.toISOString() ?? null,
         })),
@@ -197,6 +218,7 @@ export function registerCompanyPolicyRoutes(api: Api, db: () => Database): void 
   registerPolicies(api, db);
   registerPolicy(api, db);
   registerDeleting(api, db);
+  registerStopping(api, db);
   registerPeople(api, db);
   registerPeopleFile(api, db);
 }

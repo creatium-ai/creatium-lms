@@ -841,6 +841,13 @@
       "when": 1798780626820,
       "tag": "0121_policy_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798782705765,
+      "tag": "0122_policy_stopped",
+      "breakpoints": true
     }
   ]
 }

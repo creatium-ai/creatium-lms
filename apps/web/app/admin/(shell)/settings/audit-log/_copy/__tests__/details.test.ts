@@ -57,6 +57,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'company_policy.created': ['company_policy', {}],
   'company_policy.published': ['company_policy', { policyVersion: '2', acceptAgain: 'yes' }],
   'company_policy.changed': ['company_policy', { changed: ['title', 'content', 'mustAccept'] }],
+  'company_policy.stopped': ['company_policy', {}],
   'company_policy.deleted': ['company_policy', { name: 'Code of conduct' }],
   'company_policy.people_exported': ['company_policy', { lines: '4' }],
   'role.exported': ['organisation', { lines: '4' }],

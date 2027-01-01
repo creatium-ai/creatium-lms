@@ -7,7 +7,7 @@ import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { NO_HALF_CHARACTER, wholeCharacters } from './whole-characters.js';
 
 export const COMPANY_POLICY_LIMITS = {
-  /** Policies one company can have. */
+  /** Policies one company can have, without those it no longer uses. */
   policies: 20,
   title: 120,
   text: MAX_POLICY_TEXT,
@@ -93,6 +93,10 @@ export const CompanyPolicySeen = z.strictObject({
     .transform(Number),
 });
 
+/** The published policy its sender saw, which nobody reads or accepts from now on. */
+export const StopPolicyBody = z.strictObject({ revision: Count });
+export type StopPolicyBody = z.infer<typeof StopPolicyBody>;
+
 export const CompanyPolicyParams = z.object({ id: Id });
 
 export const CompanyPolicySummary = z.object({
@@ -101,6 +105,8 @@ export const CompanyPolicySummary = z.object({
   mustAccept: z.boolean(),
   version: Version,
   publishedAt: Time.nullable(),
+  /** Since when it is no longer used: nobody reads or accepts it, and it stays as it is. */
+  stoppedAt: Time.nullable(),
   /** People who need not accept it (again), of all who can sign in. */
   accepted: Count,
   people: Count,
@@ -182,6 +188,8 @@ export const MyCompanyPolicy = z.object({
   title: z.string(),
   /** Null: it has words of its own, which are asked for when it is opened. */
   url: z.string().nullable(),
+  /** The one people read now. It can be newer than the one that was accepted. */
+  version: Version,
   ...Accepted,
 });
 export type MyCompanyPolicy = z.infer<typeof MyCompanyPolicy>;

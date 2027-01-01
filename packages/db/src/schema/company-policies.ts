@@ -58,6 +58,8 @@ export const companyPolicies = pgTable(
     acceptFrom: integer('accept_from').notNull().default(0),
     /** One more after each change: a save from an older one is refused. */
     revision: integer('revision').notNull().default(0),
+    /** Since when nobody reads or accepts it any more. Who accepted it stays. */
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
     createdAt: at('created_at'),
     updatedAt: at('updated_at').$onUpdate(() => new Date()),
   },
