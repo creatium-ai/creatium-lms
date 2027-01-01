@@ -101,7 +101,7 @@ it('skips a claimed alert when it reaches 24 hours on a later pass', async () =>
   const remaining = await claimPhoneAlerts(t.db, at);
   expect(remaining).toHaveLength(1);
   const fake = google();
-  await pushAlerts(t.db, log, fake.authorize, minutes(1440), remaining);
+  await pushAlerts(t.db, log, fake.authorize, minutes(1440), { remaining });
   expect(fake.messages).toEqual([]);
 });
 
@@ -110,7 +110,7 @@ it('sends one alert to a phone that also has one left from before', async () => 
   const left = await claimPhoneAlerts(t.db, at);
   await receive(id, minutes(20));
   const fake = google();
-  await pushAlerts(t.db, log, fake.authorize, minutes(20), left);
+  await pushAlerts(t.db, log, fake.authorize, minutes(20), { remaining: left });
   expect(left).toEqual([]);
   expect(fake.messages).toHaveLength(1);
 });

@@ -133,10 +133,20 @@ function changedOf(
   return was ? { ...change, was } : change;
 }
 
-/** These are sent whole, so the API is told what was seen: it saves over nothing else. */
+export const SEEN_TOOL_FIELDS = [
+  'redirectUris',
+  'custom',
+  'loginUrl',
+  'targetLinkUri',
+  'deepLinkUrl',
+] as const;
+
+/** The API gets the prior value of each guarded field this form sends. */
 function seenOf(tool: OutsideTool, fields: readonly string[]) {
-  const sent = (['redirectUris', 'custom'] as const).filter((field) => fields.includes(field));
-  return sent.length > 0 ? Object.fromEntries(sent.map((field) => [field, tool[field]])) : null;
+  const sent = SEEN_TOOL_FIELDS.filter((field) => fields.includes(field));
+  return sent.length > 0
+    ? Object.fromEntries(sent.map((field) => [field, tool[field] ?? null]))
+    : null;
 }
 
 const KEY_FIELDS: Readonly<Record<string, PlainField>> = {

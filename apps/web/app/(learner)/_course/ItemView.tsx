@@ -4,11 +4,13 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CourseNews } from '../_announcements/CourseNews';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
+import { FramedCertificate, FramedNews, Survey } from './AfterCourse';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
@@ -18,7 +20,7 @@ import { Under, useLessonFrame, useLessonParts } from './look';
 import {
   isMarkedSingle,
   isSingle,
-  itemsOf,
+  requiredItems,
   placeOf,
   playableOf,
   type Place,
@@ -56,8 +58,11 @@ function useBack(outline: MyOutline): { title: string; href: string } {
 /** Under the title: where it is in the course. Alone, what it is. */
 function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
   const { item } = place;
-  const all = itemsOf(outline);
-  if (all.length === 1) {
+  if (item.optional) {
+    return <p>Optional</p>;
+  }
+  const all = requiredItems(outline);
+  if (isSingle(outline)) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return (
       <p>
@@ -74,13 +79,16 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
   );
 }
 
-/** For someone who had finished the course before this item was put in it. */
-function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
+function StillCompleted({
+  outline,
+  place,
+}: {
+  outline: MyOutline;
+  place: Place;
+}): JSX.Element | null {
   const isFinished = outline.state === 'completed' && !outline.completedByHand;
-  return isFinished && place.item.state !== 'completed' ? (
-    <Notice tone="info">
-      You have completed this course. This item was added later, and your course stays completed.
-    </Notice>
+  return isFinished && !place.item.optional && place.item.state !== 'completed' ? (
+    <Notice tone="info">Even if you skip this lesson, your course stays completed.</Notice>
   ) : null;
 }
 
@@ -110,9 +118,11 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const { item } = place;
   const player = (
     <>
-      <AddedLater outline={outline} place={place} />
+      <StillCompleted outline={outline} place={place} />
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       {noteOn ? <Under>{noteOn(place)}</Under> : null}
+      {Frame ? <FramedCertificate outline={outline} /> : null}
+      {Frame ? <FramedNews /> : null}
       <LessonStage live={live} place={place} paths={paths} />
     </>
   );
@@ -129,6 +139,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={isMarkedSingle(outline) ? { ...lesson, state, completedAt, completedDay } : lesson}
       due={single ? dueOf(outline, place) : null}
       back={back}
+      after={<Survey outline={outline} place={place} />}
     >
       {player}
     </Frame>
@@ -149,6 +160,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   return (
     <Column className={parts.column}>
       <BackLink {...back} lesson={item} outline={outline} />
+      <CourseNews />
       {isRead ? title : null}
       <Opened {...props} />
       <TitleRow className={parts.titleRow}>
@@ -156,6 +168,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
+      <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>

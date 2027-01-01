@@ -77,6 +77,20 @@ it('checks the saved key, and says when Creatium refuses it', async () => {
   expect((await screen.findByRole('alert')).textContent).toMatch(/plan includes API access/);
 });
 
+it('asks to reload if the saved key check needs a key but the field is closed', async () => {
+  action.mockResolvedValue({ kind: 'invalid' });
+  show(saved);
+  await press('Check key');
+  expect(action).toHaveBeenCalledExactlyOnceWith({
+    do: 'check',
+    body: { seenChangedAt: CHANGED_AT },
+  });
+  expect(screen.queryByLabelText(/API key/)).toBeNull();
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'The saved key could not be checked. Reload to see its current status.',
+  );
+});
+
 it('disables checks of an unreadable key until a replacement is entered', async () => {
   action.mockResolvedValue({ kind: 'checked', result: 'ok' });
   show({ ...saved, key: { ...saved.key, unreadable: true } });

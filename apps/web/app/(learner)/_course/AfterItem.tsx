@@ -4,29 +4,23 @@ import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/make
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
-import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
 import { LocalDate } from '../_courses/LocalDate';
+import { CourseCertificate } from './AfterCourse';
 import { Step, StepsRow } from './AfterItem.styles';
 import { useCalls } from './calls';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { doneIn, isMarkedSingle, itemsOf, type Place } from './outline-model';
+import { allDone, doneIn, isCourseDone, requiredItems, type Place } from './outline-model';
 import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
   outline: MyOutline;
   place: Place;
-  certificate?: CertificateView;
 }
-
-const allDone = (outline: MyOutline): boolean => {
-  const items = itemsOf(outline);
-  return outline.state === 'completed' && doneIn(items) === items.length;
-};
 
 /** Announced when it appears, without moving focus: the learner may still be watching. */
 function CompletionNotice({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
-  const isCourse = isMarkedSingle(outline) || allDone(outline);
+  const isCourse = isCourseDone(outline);
   const completedAt = isCourse ? completedOn(outline) : (attempt?.completedAt ?? null);
   return (
     <div role="status">
@@ -98,7 +92,7 @@ function whereTo(left: number): string {
 /** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   const { coursePath, home } = useCalls();
-  const items = itemsOf(outline);
+  const items = requiredItems(outline);
   return allDone(outline) ? (
     <ActionLink href={home.href}>
       Back to {home.title}
@@ -113,13 +107,13 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
 }
 
 /** What the item came to, and where to go once there is no next one to open. */
-export function AfterItem({ outline, place, certificate }: AfterItemProps): JSX.Element {
+export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   const { item, next } = place;
   const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <CompletionNotice outline={outline} place={place} />
-      {certificate && allDone(outline) ? <CertificateButton {...certificate} /> : null}
+      <CourseCertificate outline={outline} />
       {ends ? <Onwards outline={outline} /> : null}
     </Outcome>
   );

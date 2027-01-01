@@ -10,6 +10,7 @@ import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
@@ -21,11 +22,15 @@ export interface ActionsProps {
   direct: DirectState;
   tool: AddTool;
   file: NewFile;
+  library: LibraryPackage;
+  /** An answer is awaited, so the dialog stays. */
+  isBusy: boolean;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
   limit: string | null;
   onClose: () => void;
+  closeLabel?: string;
   /** Back to the first step, for one more after a file. */
   onAnother: () => void;
 }
@@ -96,8 +101,8 @@ export function Actions(props: ActionsProps): JSX.Element {
       data-library-foot={props.choice === 'library' ? '' : undefined}
     >
       <Receipt {...props} />
-      <Button variant="secondary" onClick={onClose} disabled={props.direct.library.busy}>
-        {form.added.length > 0 ? C.done : C.cancel}
+      <Button variant="secondary" onClick={onClose} disabled={props.isBusy}>
+        {props.closeLabel ?? (form.added.length > 0 ? C.done : C.cancel)}
       </Button>
       <Commit {...props} />
     </S.Foot>

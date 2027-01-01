@@ -1,5 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { isOpen } from '../courses/items/opening.js';
+import { isShown } from '../courses/items/shown.js';
 import { type Database } from '../sign-in.js';
 
 /** A launch lives this long: the learner's browser goes through it within seconds. */
@@ -108,7 +110,9 @@ export async function spendLtiStart(
     sql`update lti_launches l set started_at = now(), bind_hash = ${bindHash},
           target_link_uri = case when l.item_id is null then c.content_url else (
             select i.content_url from course_items i
-            where i.id = l.item_id and i.lti_tool_id = l.tool_id and i.removed_at is null) end
+            join enrolments e on e.course_id = i.course_id and e.user_id = l.user_id
+            where i.id = l.item_id and i.lti_tool_id = l.tool_id
+              and ${isShown()} and ${isOpen()}) end
         from lti_subjects s, courses c
         where l.id = ${launchId}
           and exists (select 1 from organisations o where o.id = l.organisation_id and o.closed_at is null)

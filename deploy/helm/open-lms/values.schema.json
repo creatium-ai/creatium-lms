@@ -195,6 +195,7 @@
         },
         "MOVE_OUT": { "enum": ["true", "false"] },
         "MOVE_IN": { "enum": ["true", "false"] },
+        "LIBRARY_PACKAGES": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "COMPANY_SHARED_ACCOUNTS": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP_MORE": { "enum": ["", "admins", "anyone", "off"] },

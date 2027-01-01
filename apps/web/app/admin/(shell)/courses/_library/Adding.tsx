@@ -6,6 +6,7 @@ import { Writer } from '../_write/Writer';
 import { AddChooser } from './AddChooser';
 import { AddFileDialog } from './AddFileDialog';
 import { AddItemDialog } from './AddItemDialog';
+import { AddPackageDialog } from './AddPackageDialog';
 import { LIBRARY_COPY as C } from './copy';
 import type { AddingState } from './useAdding';
 
@@ -20,13 +21,18 @@ export function AddButton({ adding }: { adding: AddingState }): JSX.Element {
 
 /** First what to add, then the form for it. */
 function Popup({ adding }: { adding: AddingState }): JSX.Element | null {
-  const { asked, button, choose, write, added, close } = adding;
+  const { asked, button, choose, write, added, addedPackage, close } = adding;
   if (asked === null) {
     return null;
   }
   const dialog = { onClose: close, returnFocus: button };
   if (asked === 'choose') {
-    return <AddChooser onKind={choose} onWrite={write} {...dialog} />;
+    return (
+      <AddChooser onKind={choose} onWrite={write} onPackage={() => choose('package')} {...dialog} />
+    );
+  }
+  if (asked === 'package') {
+    return <AddPackageDialog session={adding.packages} onAdded={addedPackage} {...dialog} />;
   }
   return asked === 'file' ? (
     <AddFileDialog onAdded={added} {...dialog} />

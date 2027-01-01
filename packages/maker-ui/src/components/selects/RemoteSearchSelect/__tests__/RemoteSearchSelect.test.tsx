@@ -76,6 +76,19 @@ describe('RemoteSearchSelect', () => {
     );
   });
 
+  it('chooses nothing on Enter while the list still shows the earlier search', async () => {
+    const user = userEvent.setup();
+    const { calls, settle, onChange } = setup({ debounceMs: 100 });
+    await user.click(trigger());
+    await settle(0, { options: rows('All', 1), hasMore: false });
+    await user.keyboard('ava{Enter}');
+    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await settle(1, { options: rows('Ava', 1), hasMore: false });
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('Ava1', expect.anything());
+  });
+
   it('aborts the stale request when the query changes and renders only the latest', async () => {
     const user = userEvent.setup();
     const { calls, settle } = setup();

@@ -20,23 +20,38 @@ const isTabIcon = (request: Request): boolean =>
   /^https?:\/\/[^/]+\/maker-icon\.svg$/.test(request.url());
 
 /**
- * After a publish the menu and the tab load the new logo and icon, and a test that goes on at once
- * leaves the page meanwhile. One that is missing or refused still has a status, and is reported.
+ * After a publish the menu and the tab load the new logo and icon, or our own mark in place of a wide
+ * logo, and a test that goes on at once leaves the page meanwhile. One that is missing or refused
+ * still has a status, and is reported.
  */
-const isCompanyMark = (request: Request): boolean =>
+const isMark = (request: Request): boolean =>
   request.method() === 'GET' &&
-  /^https?:\/\/[^/]+\/learner-api\/me\/(logo|icon)\?v=/.test(request.url());
+  /^https?:\/\/[^/]+\/(learner-api\/me\/(logo|icon)\?v=|_next\/static\/media\/logo-mark\.[\w-]+\.svg$)/.test(
+    request.url(),
+  );
 
 /** The bell asks how many are new on every page, and a test that goes on at once leaves meanwhile. */
 const isBellCount = (request: Request): boolean =>
   request.method() === 'GET' &&
   /^https?:\/\/[^/]+\/learner-api\/me\/notifications\/unopened$/.test(request.url());
 
+/** A finished course asks for its certificate, and a test that goes on at once leaves meanwhile. */
+const isCertificate = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/me\/courses\/[^/]+\/certificate(\?|$)/.test(request.url());
+
+/** A company's sign-in page fetches its look ahead, for the next page, and may be left meanwhile. */
+const isLookAhead = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  /^https?:\/\/[^/]+\/learner-api\/companies\/[^/]+\/look$/.test(request.url());
+
 /** The browser's own pages, such as the fonts of its PDF viewer, are not files of the app. */
 const isBrowserOwn = (request: Request): boolean => request.url().startsWith('chrome://');
 
 const isHarmless = (request: Request): boolean =>
-  [isTabIcon, isCompanyMark, isBellCount, isBrowserOwn].some((is) => is(request));
+  [isTabIcon, isMark, isBellCount, isCertificate, isLookAhead, isBrowserOwn].some((is) =>
+    is(request),
+  );
 
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {

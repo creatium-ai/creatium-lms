@@ -14,7 +14,7 @@ import {
   readMySummary,
 } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
-import HomePage from '../learner/page';
+import HomePage from '../learner/(home)/page';
 
 vi.mock('server-only', () => ({}));
 vi.mock(

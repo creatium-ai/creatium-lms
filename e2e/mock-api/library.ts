@@ -10,7 +10,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
-import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { LIBRARY_ITEMS, manyLinks, packageItems } from './library-data.ts';
 import { madeOnce } from './made-once.ts';
 import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
@@ -19,6 +19,7 @@ import { permissionsNow, personaFailure, readJson, send, whoCalls } from './peop
 export type LibraryControl =
   | { op: 'fail'; on: boolean }
   | { op: 'empty' }
+  | { op: 'packages' }
   /** Puts this many links on top of what is there. */
   | { op: 'fill'; count: number }
   /** Someone else archives an item, so a course can no longer take it. */
@@ -83,6 +84,9 @@ function shownAs(content: LibraryItem['content']): string {
   return activity && ['video', 'coach', 'roleplay'].includes(activity) ? activity : content.kind;
 }
 
+const reusable = ({ content }: LibraryItem): boolean =>
+  content.kind === 'scorm' || content.kind === 'cmi5';
+
 /** One page, newest first. The cursor is the place to start from. */
 function list({ items, empty }: State, token: string, query: URLSearchParams): Answer {
   const search = query.get('search')?.toLowerCase() ?? '';
@@ -103,14 +107,19 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
   const nextCursor = end < found.length ? String(end) : null;
   return {
     status: 200,
-    body: { items: found.slice(start, end), nextCursor, total: found.length },
+    body: {
+      items: found.slice(start, end),
+      nextCursor,
+      total: found.length,
+      ...(!forCourse ? { hasPackageItems: items.some(reusable) } : {}),
+    },
   };
 }
 
 /** What an item of a course copies from the library, or undefined when it is not there. */
 export const libraryContent = (token: string, id: string): LibraryItem['content'] | undefined =>
   [...stateFor(token).items, ...uploads(token)].find(
-    (item) => item.id === id && item.archivedAt === null,
+    (item) => item.id === id && item.archivedAt === null && !reusable(item),
   )?.content;
 
 type NewContent = AddLibraryItemBody['content'];
@@ -148,6 +157,41 @@ function add(state: State, token: string, { key, ...body }: AddLibraryItemBody):
   return { status: CREATED, body: item };
 }
 
+/** Keeps an uploaded package. The same key again answers with the first one. */
+export const keepPackage = (
+  token: string,
+  key: string,
+  kind: 'scorm' | 'cmi5',
+  title: string,
+): LibraryItem => {
+  const { items } = stateFor(token);
+  return madeOnce(items, `${token} ${key}`, () => {
+    const now = new Date().toISOString();
+    const item: LibraryItem = {
+      id: randomUUID(),
+      title,
+      description: null,
+      content: { kind },
+      thumbnailUrl: null,
+      usedInCourses: 0,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    items.unshift(item);
+    return item;
+  });
+};
+
+type KeptPackage = LibraryItem & { content: { kind: 'scorm' | 'cmi5' } };
+
+/** The package with this id, unless it was archived. */
+export const keptPackage = (token: string, id: string): KeptPackage | undefined =>
+  stateFor(token).items.find(
+    (item): item is KeptPackage =>
+      item.id === id && item.archivedAt === null && ['scorm', 'cmi5'].includes(item.content.kind),
+  );
+
 const isStale = (item: LibraryItem, seen: string | undefined): boolean =>
   seen !== undefined && seen !== item.updatedAt;
 
@@ -160,6 +204,13 @@ const stateNow = (action: string | undefined, now: string): Partial<LibraryItem>
   action ? { archivedAt: action === 'archive' ? now : null } : {};
 
 /** Changes one item in place: its fields, or whether it is offered. */
+function changeMethod(item: LibraryItem, action: string | undefined): 'POST' | 'PATCH' | null {
+  if (action) {
+    return 'POST';
+  }
+  return reusable(item) ? null : 'PATCH';
+}
+
 async function change(
   state: State,
   token: string,
@@ -169,7 +220,7 @@ async function change(
   const [, id, action] = ONE.exec(pathname) ?? [];
   const at = state.items.findIndex((item) => item.id === id);
   const item = state.items[at];
-  if (!item || req.method !== (action ? 'POST' : 'PATCH')) {
+  if (!item || req.method !== changeMethod(item, action)) {
     return failure('not_found');
   }
   const now = new Date().toISOString();
@@ -226,6 +277,9 @@ const CHANGES: { [Op in LibraryControl['op']]: (state: State, command: Command<O
   empty: (state) => {
     state.items = [];
     state.empty = true;
+  },
+  packages: (state) => {
+    state.items = [...packageItems(), ...state.items];
   },
   fill: (state, { count }) => {
     state.items = [...manyLinks(count), ...state.items];

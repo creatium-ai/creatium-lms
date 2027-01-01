@@ -25,6 +25,8 @@ export interface CatalogCourse {
   category: string | null;
   description: string | null;
   coverPhoto: string | null;
+  /** Of an uploaded picture: `isOffered` says who may see it. */
+  coverVersion: string | null;
 }
 
 function available(learner: CatalogLearner, selection: CatalogSelection | null) {
@@ -52,7 +54,8 @@ export async function catalogCourses(
   }
   return rowsOf<CatalogCourse>(
     db,
-    sql`select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto"
+    sql`select c.id, c.title, c.category, c.description, c.cover_photo as "coverPhoto",
+          c.cover_version as "coverVersion"
         ${offeredTo(learner)} and c.id in (${sql.join(
           ids.map((id) => sql`${id}`),
           sql`, `,
@@ -65,7 +68,7 @@ export async function catalogCourses(
 export type CatalogResult = 'joined' | 'already_enrolled' | 'unavailable';
 
 /** An existing rule, path or manual enrolment must never be rewritten by a learner. */
-async function existing(
+export async function existing(
   db: Database,
   learner: CatalogLearner,
   courseId: string,

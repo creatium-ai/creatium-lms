@@ -31,12 +31,15 @@ export const LEARNERS_COPY = {
   removeFromCourse: 'Remove from course',
   enrolAgain: 'Enroll again',
   removed: 'Removed',
+  /** Beside "Done": they take it again for a new certificate. */
+  renewing: 'Renewing',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
   keptByRule:
     'This course is assigned to a group or team they are in, to everyone, or to people who finish a course that they finished. To remove them, change who it is assigned to, or the group or team they are in. If it is assigned to nobody, a learning path from before gives it to them, and whoever runs your LMS can take that away.',
   // The API gives one code for both.
   notRemoved:
     'Either the course is assigned to a group or team they are in, or comes after a course they finished, or another change was being made at that moment. Try again, and if they stay, change who it is assigned to, or the group or team they are in.',
+  removeReview: 'Removal was not confirmed. Review the learner again before removing them.',
   removeBody:
     'They can no longer open the course. What they did so far is kept, and comes back if you enroll them again.',
 } as const;

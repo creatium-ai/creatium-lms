@@ -6,6 +6,7 @@ import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
+import { ADD_COPY } from './add-copy';
 import { DirectLessons } from './DirectLessons';
 import type { DirectState } from './useDirectLessons';
 import { useAdding } from './useAdding';
@@ -27,6 +28,7 @@ import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
@@ -63,6 +65,7 @@ interface BodyProps extends AddDialogProps {
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
+  library: LibraryPackage;
   limit: string | null;
   onChoose: (choice: Choice) => void;
 }
@@ -86,7 +89,7 @@ function Step(props: BodyProps): JSX.Element | null {
   const isFull = limit !== null;
   const uploading = { into, note: packages.note, isFull };
   if (choice === 'package') {
-    return <PackageStep {...uploading} upload={upload} />;
+    return <PackageStep {...uploading} upload={upload} library={props.library} />;
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
@@ -132,36 +135,52 @@ function Body(props: BodyProps): JSX.Element {
 const labelOf = ({ draft, module }: AddDialogProps): string =>
   C.moduleLabel(placeOf(draft, module), module.title);
 
+function footer(adding: ReturnType<typeof useAdding>, into: string): JSX.Element | undefined {
+  const { closing, steps, upload } = adding;
+  if (!closing.isIdle) {
+    return undefined;
+  }
+  const closeLabel = upload.refused?.requiresReview ? ADD_COPY.reviewCourse : undefined;
+  return (
+    <Actions
+      {...adding}
+      choice={steps.choice}
+      into={into}
+      onClose={closing.close}
+      closeLabel={closeLabel}
+    />
+  );
+}
+
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, closing, direct, steps } = adding;
+  const { formId, closing, direct, steps, isBusy } = adding;
   const { choice } = steps;
-  const canGoBack = choice !== null && adding.isChoosing;
-  const hasFoot = closing.isIdle;
+  const requiresReview = adding.upload.refused?.requiresReview === true;
+  const canGoBack = choice !== null && adding.isChoosing && !requiresReview;
   const into = choice === null ? labelOf(props) : calledIn(props.draft, props.module);
-  const goBack = direct.review ? direct.back : adding.toStart;
   return (
     <>
       <AddPanel
         open
         dividers
-        size="lg"
-        busy={closing.isSaving || direct.library.busy}
+        size={requiresReview ? 'md' : 'lg'}
+        busy={closing.isSaving || isBusy}
         title={<Title steps={steps} />}
-        headerActions={canGoBack || direct.review ? <Back onClick={goBack} /> : undefined}
+        headerActions={
+          canGoBack || direct.review ? (
+            <Back onClick={adding.goBack} disabled={isBusy} />
+          ) : undefined
+        }
         onClose={() => {
-          if (!direct.library.busy) {
+          if (!isBusy) {
             closing.close();
           }
         }}
         initialFocus={steps.first}
         returnFocus={props.returnFocus}
-        actions={
-          hasFoot ? (
-            <Actions {...adding} choice={choice} into={into} onClose={closing.close} />
-          ) : undefined
-        }
+        actions={footer(adding, into)}
       >
         <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
           <Body {...props} {...adding} />

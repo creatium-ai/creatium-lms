@@ -252,7 +252,7 @@ sends, or 5 when it sends none.
 
 ## What coaches remember
 
-Migration `0116_coach_memory` adds the memory settings and session notes. Coaches and
+Migration `0130_coach_memory` adds the memory settings and session notes. Coaches and
 roleplays can use earlier sessions without a prompt when all three conditions hold.
 
 - `COACH_MEMORY_ORIGINS` names the site of the coach or roleplay. It lists the install's own, by
@@ -272,7 +272,8 @@ notes. They never affect a score, completion, or skill level.
 
 **What is told.** At each launch the API makes the text from its own rows, for that learner in that
 company only (`context.ts`), and the course page puts it in the start message, as `data.context`,
-to the framed page's own origin. It is JSON, and says that its values are data and not instructions.
+to the framed page's own origin. It is JSON, and says that its values are data and not instructions. For
+a roleplay it also says that the character never mentions them.
 
 | Field                                 | Coach | Roleplay |
 | ------------------------------------- | ----- | -------- |
@@ -292,7 +293,7 @@ the log says `coach memory failed`. Titles, scores and summaries never go into l
 
 One query reads this learner's last five finished lessons in this company, newest first.
 It counts each module item or standalone course once, including the one opening now only
-if previously finished. It skips removed lessons, removed enrollments and deleted courses.
+if previously finished. It skips removed and hidden lessons, removed enrollments and deleted courses.
 The latest finish supplies the UTC day and result. Packages and LTI tools supply scaled
 scores, limited to 0 through 100 percent. Raw points without a scale have no known percentage.
 Practice uses the recorded launch score. Only a retained note from that finish supplies a

@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
+import { Renewing } from './certificate-renewal.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { EnrolmentRemovalReview } from './enrolment.js';
 import { LearnerFileFields } from './learner-file-fields.js';
 import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
@@ -98,8 +100,13 @@ export const LearnerCompletion = z.discriminatedUnion('rule', [
 ]);
 export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 
-/** How many items a course made of modules has now, and how many of them the person completed. */
-export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
+/** Required lessons in the course now and how many the learner has completed. */
+export const ItemCounts = z.object({
+  total: z.int().min(0),
+  completed: z.int().min(0),
+  /** In a list of courses: how many more are optional. Left out when none are. */
+  optional: z.int().min(1).optional(),
+});
 export type ItemCounts = z.infer<typeof ItemCounts>;
 
 /**
@@ -126,7 +133,9 @@ export const MyCourse = z.object({
   endsAt: Timestamp.optional(),
   /** True once `endsAt` has passed, by the server's clock. */
   ended: z.boolean().optional(),
+  /** `in_progress` while the certificate is renewed, though `completedAt` is set. */
   state: z.enum(['not_started', 'in_progress', 'completed']),
+  renewing: Renewing,
   /**
    * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
    * shows it: `ended` for a course whose access ended before it was completed. An API from before
@@ -300,6 +309,7 @@ export const LearnerProgress = z.object({
   completedAt: Timestamp.nullable(),
   /** Left out unless somebody marked them as completed by hand. */
   completionMark: CompletionMark.optional(),
+  renewing: Renewing,
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */
@@ -308,6 +318,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** Opaque version of the individual enrollment reviewed in this roster. */
+  removalReview: EnrolmentRemovalReview.optional(),
   /** When their access ends, null for no end or for a removed person. */
   endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),

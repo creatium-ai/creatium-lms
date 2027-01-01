@@ -28,6 +28,8 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   above_you: 'This person has permissions you do not have, so you cannot change them.',
   yourself: 'You cannot deactivate your own account.',
   role_above_you: ROLE_ABOVE_YOU,
+  role_changed: 'Review the role again before removing it.',
+  admin_review_needed: 'Reload to review the Admin role again before removing it.',
   own_admin_role:
     'You cannot remove your own last role that lets you manage roles. Ask another admin to do it.',
   not_allowed: 'The server did not allow this change.',
@@ -37,6 +39,7 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
   email_fixed:
     'This person signed in after you opened the page, so their email can no longer be changed.',
   email_moved: 'Someone else changed this email meanwhile, so nothing was saved.',
+  name_moved: 'Someone else changed this name. Nothing was saved.',
   own_moved: 'Someone else changed this meanwhile, so nothing was saved.',
   own_taken: 'Somebody already has this, and no two people can have the same.',
   own_choice_gone: 'This choice was deleted meanwhile. Choose another one.',

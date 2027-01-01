@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AssignFileCheckResponse,
   AssignFileResponse,
+  CourseProgress,
   endOfDay,
   ErrorBody,
   IMPORT_CHANGED_SINCE,
@@ -437,4 +438,34 @@ describe('who may save a file', () => {
     expect(lines).toContain('courses assigned by a file');
     expect(lines).not.toMatch(/ana@example|ben@example|"Fire"/);
   });
+});
+
+it('keeps a spreadsheet re-enrollment when a reviewed removal is stale', async () => {
+  const file = csv(`ana@example.test,Fire,${SOON},${LATER}`);
+  const path = `/courses/${fire}/enrolments/${ana}`;
+  const readRoster = async () => {
+    const answer = await admin.call('get', `/progress/courses/${fire}/learners`);
+    expect(answer.status).toBe(200);
+    return CourseProgress.parse(answer.body).items[0].removalReview;
+  };
+
+  expect(await save(file)).toEqual({ ...NOTHING, assigned: 1 });
+  const review = await readRoster();
+  expect(review).toEqual(expect.any(String));
+  expect((await admin.call('delete', path)).status).toBe(200);
+  expect(await save(file)).toEqual({ ...NOTHING, returned: 1 });
+  const current = await readRoster();
+  expect(current).not.toBe(review);
+  const before = await records();
+
+  const stale = await admin.call('delete', path + '?review=' + review);
+  expect(stale.status).toBe(409);
+  expect(await heldBy(ana, fire)).toMatchObject({ removedAt: null, dueAt: instant(SOON) });
+  expect((await records()).map(({ id }) => id).sort()).toEqual(before.map(({ id }) => id).sort());
+
+  const reviewed = path + '?review=' + current;
+  expect((await admin.call('delete', reviewed)).status).toBe(200);
+  expect((await admin.call('delete', reviewed)).status).toBe(200);
+  const after = await records();
+  expect(after.length).toBe(before.length + 1);
 });

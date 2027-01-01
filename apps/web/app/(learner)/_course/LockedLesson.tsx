@@ -6,6 +6,7 @@ import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
 import { useCalls } from './calls';
+import { OpeningDay } from '../../_ui/OpeningDay';
 import { openNext, itemsOf } from './outline-model';
 
 /** The link stands level with the two lines of words. */
@@ -27,24 +28,30 @@ const wayOn = (outline: MyOutline, alternatives: readonly string[] = []) =>
   itemsOf(outline).find((item) => !item.opensAfter && alternatives.includes(item.id)) ??
   openNext(outline);
 
+interface LockedLessonProps {
+  outline: MyOutline;
+  after: string;
+  condition?: string;
+  /** The lessons that can open it. None: it is closed for good, or until its own day. */
+  alternatives?: string[];
+  /** It waits for this moment: its own, or that of a lesson before it. */
+  opensAt?: string;
+  /** Only for someone who may open it before its turn. */
+  onOpenAnyway?: () => void;
+}
+
 /** In place of the player of a lesson whose turn has not come, however the person got here. */
 export function LockedLesson({
   outline,
   after,
   condition,
   alternatives,
+  opensAt,
   onOpenAnyway,
-}: {
-  outline: MyOutline;
-  after: string;
-  condition?: string;
-  /** The lessons that can open it. None: it is closed for good. */
-  alternatives?: string[];
-  /** Only for someone who may open it before its turn. */
-  onOpenAnyway?: () => void;
-}): JSX.Element {
+}: LockedLessonProps): JSX.Element {
   const { itemPath } = useCalls();
-  const closed = alternatives?.length === 0;
+  const isOwn = alternatives?.length === 0;
+  const closed = isOwn && !opensAt;
   const next = closed ? undefined : wayOn(outline, alternatives);
   const go = next ? (
     <GoLink href={itemPath(outline.courseId, next.id)}>
@@ -66,11 +73,20 @@ export function LockedLesson({
     <Message tone="neutral" action={ways}>
       <b>{closed ? 'This lesson is closed' : 'This lesson is not open yet'}</b>
       <br />
-      {closed ? condition : message(after, condition)}.
+      {opensAt ? <Day iso={opensAt} isOwn={isOwn} /> : reason(after, condition, closed)}.
     </Message>
   );
 }
 
-function message(title: string, condition?: string) {
+const Day = ({ iso, isOwn }: { iso: string; isOwn: boolean }): JSX.Element => (
+  <>
+    {isOwn ? 'Opens' : 'Opens after'} <OpeningDay iso={iso} />
+  </>
+);
+
+function reason(title: string, condition: string | undefined, closed: boolean) {
+  if (closed) {
+    return condition;
+  }
   return condition ? 'Opens when ' + condition : 'Opens after ' + title;
 }

@@ -98,6 +98,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('the words about a removed learner', () => {
+  const REMOVED = 'Grace Mbeki was removed. What they did is kept.';
+
+  it.each([
+    ['the list still shows them as removed', () => [aLearner({ removedAt: PAST })]],
+    ['the list leaves them out', () => []],
+  ])('go once they are enrolled again, where %s', async (_case, without) => {
+    vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
+    leaves(without());
+    await remove();
+    expect(await screen.findByText(REMOVED)).toBeTruthy();
+    act(() => show([grace]));
+    expect(screen.queryByText(REMOVED)).toBeNull();
+  });
+
+  it('stay until the page is read again, and when others are enrolled', async () => {
+    vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
+    await remove();
+    expect(await screen.findByText(REMOVED)).toBeTruthy();
+    act(() => show([aLearner({ userId: crypto.randomUUID(), enrolmentId: crypto.randomUUID() })]));
+    expect(screen.getByText(REMOVED)).toBeTruthy();
+  });
+});
+
 describe('the focus, once a change is saved', () => {
   it('moves to the list when the learner was removed from it', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
@@ -185,4 +209,27 @@ describe.each(Object.entries(UNANSWERED))('the focus, when no answer came to %s'
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     await waitFor(() => expect(document.activeElement).toBe(row()));
   });
+});
+
+it('refreshes after refusing removal of a renewed enrollment and uses the reviewed row', async () => {
+  const review = 'a'.repeat(64);
+  first = aLearner({ removalReview: review });
+  vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'review_changed' });
+  renderInTheme(<Page />);
+  await press('Grace Mbeki');
+  await press('Remove from course');
+  act(() => show([aLearner({ removalReview: 'b'.repeat(64) })]));
+  await press('Remove');
+
+  expect(removeLearnerAction).toHaveBeenCalledWith('c1', first.userId, review);
+  expect(await screen.findByText(/Review the learner again/)).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('refreshes an older roster without sending an unreviewed removal', async () => {
+  first = aLearner({ removalReview: undefined });
+  await remove();
+  expect(removeLearnerAction).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Review the learner again/)).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
 });

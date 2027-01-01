@@ -63,6 +63,50 @@ it.skipIf(!url)('a scheduled start and a retry poll launch only one pending retr
   );
 });
 
+it.skipIf(!url).each(['package-files', 'video-files', 'lesson-files'] as const)(
+  'keeps a healthy %s sweep and allows a stale sweep to be taken over',
+  async (name) => {
+    const original = await startJob(pg.db, name);
+    if (!original) {
+      throw new Error('Expected an original sweep');
+    }
+    const age = () =>
+      pg.db
+        .update(backgroundJobs)
+        .set({ heartbeatAt: sql`clock_timestamp() - interval '3 minutes'` })
+        .where(eq(backgroundJobs.name, name));
+    const current = async () => (await readJobs(pg.db)).find((run) => run.name === name);
+    await age();
+    await heartbeatJob(pg.db, name, original);
+    expect(await current()).toMatchObject({ runId: original, stopped: false });
+    expect(await startJob(pg.db, name)).toBeNull();
+    expect(await requestRetry(pg.db, name, original)).toBe('refused');
+
+    await age();
+    expect(await current()).toMatchObject({ runId: original, stopped: true });
+    expect(await requestRetry(pg.db, name, original)).toBe('requested');
+    const replacement = await startJob(pg.db, name);
+    if (!replacement) {
+      throw new Error('Expected a replacement sweep');
+    }
+    expect(replacement).not.toBe(original);
+    expect(await startJob(pg.db, name, true)).toBeNull();
+    await heartbeatJob(pg.db, name, original);
+    await finishJob(pg.db, name, original, { outcome: 'failed', failures: 1 });
+    expect(await current()).toMatchObject({
+      runId: replacement,
+      retryRunId: original,
+      outcome: 'running',
+    });
+    await finishJob(pg.db, name, replacement, { outcome: 'worked', failures: 0 });
+    expect(await current()).toMatchObject({
+      runId: replacement,
+      retryRunId: null,
+      outcome: 'worked',
+    });
+  },
+);
+
 it.skipIf(!url)('lets an operator retry a failed retry using its new run ID', async () => {
   const name = 'course-previews';
   const lastSuccess = new Date('2020-01-01T00:00:00Z');
@@ -96,10 +140,10 @@ it.skipIf(!url)('lets an operator retry a failed retry using its new run ID', as
   expect(await requestRetry(pg.db, name, retry)).toBe('refused');
 });
 
-async function staleRetry(name: JobName) {
-  const run = await startJob(pg.db, name);
+async function staleRetry(name: JobName, retryOnly = false) {
+  const run = await startJob(pg.db, name, retryOnly);
   if (!run) {
-    throw new Error('Scheduled job did not start');
+    throw new Error('Expected a job run');
   }
   await pg.db
     .update(backgroundJobs)
@@ -138,6 +182,42 @@ async function firstWhileBlocked<T, U>(
     await waiting?.catch(() => undefined);
   }
 }
+
+it.skipIf(!url).each([
+  { name: 'lesson-pages', winner: 'scheduler' },
+  { name: 'ready-made-courses', winner: 'retry poll' },
+] as const)(
+  'replaces a timed-out retry only once when the $winner wins',
+  async ({ name, winner }) => {
+    const original = await staleRetry(name);
+    const expired = await staleRetry(name, true);
+    expect(await requestRetry(pg.db, name, original)).toBe('refused');
+    expect(await requestRetry(pg.db, name, expired)).toBe('already_requested');
+
+    const pollFirst = winner === 'retry poll';
+    const { first, second } = await firstWhileBlocked(
+      (db) => startJob(db, name, pollFirst),
+      () => startJob(pg.db, name, !pollFirst),
+    );
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBeNull();
+    const latest = async () => (await readJobs(pg.db)).find((row) => row.name === name);
+    const replacement = await latest();
+    expect(replacement).toMatchObject({
+      runId: first,
+      retryRunId: expired,
+      outcome: 'running',
+      stopped: false,
+    });
+
+    await heartbeatJob(pg.db, name, expired);
+    await finishJob(pg.db, name, expired, { outcome: 'failed', failures: 1 });
+    expect(await latest()).toEqual(replacement);
+    expect(await requestRetry(pg.db, name, expired)).toBe('refused');
+    await finishJob(pg.db, name, first, { outcome: 'worked', failures: 0 });
+    expect(await latest()).toMatchObject({ runId: first, retryRunId: null, outcome: 'worked' });
+  },
+);
 
 async function heartbeatOf(db: Database, name: JobName) {
   const [row] = await db

@@ -3,11 +3,14 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
+import { ADMIN_GRANTS_CHANGED, RemoveAdminGrantsBody } from '@open-lms/contracts';
 import type {
+  BackgroundJob,
   CourseEmailsBody,
   MailSettings,
   Permission,
   Person,
+  PersonRole,
   RemindersBody,
 } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
@@ -17,6 +20,7 @@ import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
 import type { MockMail } from './invites-rules.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
+import { JOB_ROUTES } from './jobs.ts';
 import { MAIL_ROUTES } from './mail.ts';
 import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
@@ -25,7 +29,7 @@ import { treeNow } from './org-tree.ts';
 import { OWN_FIELD_ROUTES, ownValuesOf, setOwnFields, type MockOwnFields } from './own-fields.ts';
 import { saveOwnValues, withoutOwnValues } from './own-values.ts';
 import { newAdmin, seedPeople } from './people-data.ts';
-import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
+import { readChanges, readId, readNewPerson, readQuery, readRole } from './people-input.ts';
 import { learningNow } from './person-learning.ts';
 import {
   letManage,
@@ -36,17 +40,21 @@ import {
   unitsOf,
 } from './people-teams.ts';
 import {
+  adminReviewOf,
   createPerson,
   deactivatePerson,
   giveRole,
   listPeople,
   permissionsOf,
   reactivatePerson,
+  removeAdminGrants,
   removeRole,
   updatePerson,
   type Outcome,
   type Refusal,
   type Scene,
+  BY_HAND,
+  manualGrantOf,
 } from './people-rules.ts';
 import {
   BROKEN_REQUEST_ID,
@@ -92,6 +100,7 @@ export interface State {
   slow: { q: string; ms: number } | null;
   nobodyListed: boolean;
   mail: MockMail;
+  jobs?: BackgroundJob[];
   mailSettings?: MailSettings['settings'];
   /** The made-up password of those settings. No answer has it. */
   mailPassword?: string;
@@ -181,17 +190,46 @@ export const personaFailure = ({ status, code }: MockFailure): Answer => ({
   status,
   body: { error: { code, message: `mock ${code}`, requestId: BROKEN_REQUEST_ID } },
 });
+function shownRole(held: PersonRole, review: boolean): PersonRole {
+  const { role, sources } = held;
+  if (!review || role === 'admin' || role === 'it_admin' || !sources.includes(BY_HAND)) {
+    return { role, sources };
+  }
+  const manualGrant = manualGrantOf(held);
+  return { role, sources, ...(manualGrant === null ? {} : { manualGrant }) };
+}
+
 // Only someone still waiting to sign in holds an invite, whatever is kept about an earlier one.
-const shown = (person: Person): Person =>
-  person.status === 'invited' ? person : { ...person, invite: null };
-const answerOf = (outcome: Outcome, status = 200): Answer =>
-  outcome.ok ? { status, body: shown(outcome.person) } : failure(REFUSAL_CODES[outcome.refused]);
+const shown = (person: Person, review: boolean | string = false): Person => ({
+  ...person,
+  invite: person.status === 'invited' ? person.invite : null,
+  roles: person.roles.map((held) => shownRole(held, review === true || review === held.role)),
+  ...(review === true ? { adminGrantReview: adminReviewOf(person) } : {}),
+});
+
+const roleChanged = () =>
+  failure('conflict', [{ path: 'query.grant', message: 'This role was given again' }]);
+
+function answerOf(outcome: Outcome<'role_changed'>, status = 200): Answer {
+  if (outcome.ok) {
+    return { status, body: shown(outcome.person) };
+  }
+  return outcome.refused === 'role_changed'
+    ? roleChanged()
+    : failure(REFUSAL_CODES[outcome.refused]);
+}
 const sceneOf = (call: Call, permission: Permission): Scene => ({
   people: call.state.people,
   actorId: call.actorId,
   permission,
   now: new Date().toISOString(),
 });
+
+function mayReview(call: Call): boolean {
+  const actor = call.state.people.find(({ id }) => id === call.actorId);
+  const roles = actor?.roles.map(({ role }) => role) ?? [];
+  return call.query.get('roleReview') === 'true' && permissionsOf(roles).includes(MANAGE_ROLES);
+}
 
 async function list(call: Call): Promise<Answer> {
   const filter = readQuery(call.query);
@@ -201,7 +239,10 @@ async function list(call: Call): Promise<Answer> {
   if (call.state.slow && call.state.slow.q === filter.value.q) {
     await wait(call.state.slow.ms);
   }
-  const people = call.state.nobodyListed ? [] : call.state.people.map(shown);
+  const reviewRole = mayReview(call) ? filter.value.role : undefined;
+  const people = call.state.nobodyListed
+    ? []
+    : call.state.people.map((person) => shown(person, reviewRole));
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
   const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
@@ -240,6 +281,41 @@ const READ: Permission = 'people.read';
 const MANAGE_ROLES: Permission = 'roles.manage';
 const ONE = String.raw`\/people\/([^/]+)`;
 
+function roleChange(
+  call: Call,
+  id: string,
+  role: Parameters<typeof giveRole>[2],
+  method: string,
+): Answer {
+  const scene = sceneOf(call, MANAGE_ROLES);
+  if (method === 'PUT') {
+    return answerOf(giveRole(scene, id, role));
+  }
+  const grant = call.query.get('grant');
+  if (grant !== null && !readId(grant).ok) {
+    return failure('validation_failed', [{ path: 'query.grant', message: 'Invalid grant' }]);
+  }
+  return answerOf(removeRole(scene, id, role, grant?.toLowerCase()));
+}
+
+function removeReviewedAdmin(call: Call, id: string): Answer {
+  const parsed = RemoveAdminGrantsBody.safeParse(call.body);
+  const detail = { path: ADMIN_GRANTS_CHANGED, message: 'Review the Admin role again' };
+  if (!parsed.success) {
+    return failure('validation_failed', [detail]);
+  }
+  const result = removeAdminGrants(sceneOf(call, MANAGE_ROLES), id, parsed.data.adminGrantReview);
+  if (!result.ok) {
+    return result.refused === 'admin_grants_changed'
+      ? failure('conflict', [detail])
+      : failure(REFUSAL_CODES[result.refused]);
+  }
+  return {
+    status: 200,
+    body: { ...shown(result.person), adminGrantReview: { admin: null, itAdmin: null } },
+  };
+}
+
 const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/people$/, access: READ, overUnits: true, run: list },
   {
@@ -265,7 +341,10 @@ const ROUTES: Route[] = [
         const { teams } = listed(treeNow(call.token), unitsOf(callerOf(call.token)), person);
         const learning = learningNow(call.token, id);
         const ownFields = ownValuesOf(call, id);
-        return { status: 200, body: { ...shown(person), learning, teams, ...ownFields } };
+        return {
+          status: 200,
+          body: { ...shown(person, mayReview(call)), learning, teams, ...ownFields },
+        };
       }),
   },
   {
@@ -295,21 +374,25 @@ const ROUTES: Route[] = [
           : failure('not_found'),
       ),
   },
+  {
+    method: 'POST',
+    pattern: new RegExp(`^${ONE}\\/roles\\/remove-admin$`),
+    access: MANAGE_ROLES,
+    run: (call, parts) => withId(parts, (id) => removeReviewedAdmin(call, id)),
+  },
   ...(['PUT', 'DELETE'] as const).map((method): Route => ({
     method,
     pattern: new RegExp(`^${ONE}\\/roles\\/([^/]+)$`),
     access: MANAGE_ROLES,
     run: (call, parts) =>
       withId(parts, (id) =>
-        withBody(readRole(parts[1] ?? ''), (role) => {
-          const act = method === 'PUT' ? giveRole : removeRole;
-          return answerOf(act(sceneOf(call, MANAGE_ROLES), id, role));
-        }),
+        withBody(readRole(parts[1] ?? ''), (role) => roleChange(call, id, role, method)),
       ),
   })),
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
+  ...JOB_ROUTES,
   ...COURSE_EMAIL_ROUTES,
   ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
@@ -513,7 +596,7 @@ export function companyOf(token: string): string | undefined {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|own-fields|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+  /^\/(?:people|groups|own-fields|invites|mail|admin\/jobs|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
     pathname,
   ) || pathname.startsWith('/__people/');
 

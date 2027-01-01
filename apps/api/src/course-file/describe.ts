@@ -1,6 +1,7 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
-import { type CourseContents, type PlayedPackage } from '@open-lms/db';
+import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
+import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
@@ -160,12 +161,22 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+type Marked = { title: string; optional?: boolean; hidden?: boolean };
+
+const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
+  title,
+  ...(optional && { optional }),
+  ...(hidden && { hidden }),
+  ...shownOpening(opening),
+});
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
   { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
   const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
+  const { title, description, objectives, category, inOrder } = course;
   const names: Names = {
     toolKey,
     pages: pagesOf(items),
@@ -179,23 +190,19 @@ export function describe(
     items
       .filter((item) => item.moduleId === moduleId)
       .map((item) => ({
-        title: item.title,
+        ...marked(item),
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   const inModules = course.hasModules
-    ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+    ? modules.map((module) => ({ ...marked(module), lessons: lessonsIn(module.id) }))
     : null;
   const content = course.hasModules
     ? null
     : (contentOf(course, null, names) as ContentInFile | null);
   return {
     ...headerOf(inModules, content),
-    title: course.title,
-    description: course.description,
-    objectives: course.objectives,
-    category: course.category,
-    inOrder: course.inOrder,
+    ...{ title, description, objectives, category, inOrder },
     cover: coverOf(course, cover),
     content,
     modules: inModules,

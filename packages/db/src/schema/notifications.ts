@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -31,13 +32,19 @@ export const notifications = pgTable(
     organisationId: company(),
     title: text('title').notNull(),
     message: text('message').notNull(),
-    audience: text('audience', { enum: ['everyone', 'team', 'course'] }).notNull(),
+    audience: text('audience', {
+      enum: ['everyone', 'team', 'course', 'people', 'group'],
+    }).notNull(),
     audienceName: text('audience_name').notNull(),
     teamId: uuid('team_id'),
     audienceCourseId: uuid('audience_course_id'),
     courseId: uuid('course_id'),
     sendAt: at('send_at').notNull().defaultNow(),
     sentAt: at('sent_at'),
+    reminder: boolean('reminder').notNull().default(false),
+    reminded: boolean('reminded').notNull().default(false),
+    /** Sent by the LMS itself about one course. Not in the list of what admins sent. */
+    automatic: boolean('automatic').notNull().default(false),
   },
   (t) => [
     unique('notifications_company').on(t.id, t.organisationId),
@@ -57,7 +64,10 @@ export const notifications = pgTable(
       columns: [t.courseId, t.organisationId],
       foreignColumns: [courses.id, courses.organisationId],
     }).onDelete(unlink),
-    check('notifications_audience', sql`${t.audience} in ('everyone','team','course')`),
+    check(
+      'notifications_audience',
+      sql`${t.audience} in ('everyone','team','course','people','group')`,
+    ),
     check('notifications_title', sql`char_length(${t.title}) between 1 and 80`),
     check('notifications_message', sql`char_length(${t.message}) between 1 and 300`),
     index('notifications_list').on(t.organisationId, t.sendAt, t.id),
@@ -129,5 +139,66 @@ export const pushDevices = pgTable(
     // A 4096 byte token can exceed the size of a Postgres index entry.
     uniqueIndex('push_devices_token').on(sql`md5(${t.token})`),
     index('push_devices_owner').on(t.organisationId, t.userId, t.seenAt),
+  ],
+);
+
+export const notificationGroups = pgTable(
+  'notification_groups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: company(),
+    name: text('name').notNull(),
+  },
+  (t) => [
+    unique('notification_groups_company').on(t.id, t.organisationId),
+    uniqueIndex('notification_groups_name').on(t.organisationId, sql`lower(${t.name})`),
+    check('notification_groups_length', sql`char_length(btrim(${t.name})) between 1 and 60`),
+  ],
+);
+const membership = () => ({
+  organisationId: company(),
+  userId: uuid('user_id').notNull(),
+  createdAt: at('created_at').notNull().defaultNow(),
+});
+export const notificationGroupMembers = pgTable(
+  'notification_group_members',
+  {
+    ...membership(),
+    groupId: uuid('group_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId] }),
+    foreignKey({
+      name: 'notice_group_fk',
+      columns: [t.groupId, t.organisationId],
+      foreignColumns: [notificationGroups.id, notificationGroups.organisationId],
+    }).onDelete(cascade),
+    foreignKey({
+      name: 'notice_group_user_fk',
+      columns: [t.userId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete(cascade),
+    index('notice_group_user').on(t.userId),
+  ],
+);
+export const notificationPeople = pgTable(
+  'notification_people',
+  {
+    ...membership(),
+    notificationId: uuid('notification_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.notificationId, t.userId] }),
+    foreignKey({
+      name: 'notice_notification_fk',
+      columns: [t.notificationId, t.organisationId],
+      foreignColumns: [notifications.id, notifications.organisationId],
+    }).onDelete(cascade),
+    foreignKey({
+      name: 'notice_notification_user_fk',
+      columns: [t.userId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete(cascade),
+    index('notice_notification_user').on(t.userId),
   ],
 );

@@ -37,8 +37,11 @@ const PICKED = 'data:image/webp;base64,UklGRg==';
 const FILE = new File(['x'], 'office.png', { type: 'image/png' });
 const { signIn, background, adminHome } = PICTURE_NAMES;
 
-const show = (current: Partial<BrandView> = {}, previewFonts = false) =>
-  renderInTheme(
+/** What the pretend server has. */
+let stored: typeof STANDARD_LOOK = STANDARD_LOOK;
+const show = (current: Partial<BrandView> = {}, previewFonts = false) => {
+  stored = current.look ?? STANDARD_LOOK;
+  return renderInTheme(
     <BrandScreen
       current={{ ...NONE, ...current }}
       themes={THEMES}
@@ -48,9 +51,17 @@ const show = (current: Partial<BrandView> = {}, previewFonts = false) =>
       previewFonts={previewFonts}
     />,
   );
+};
 const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const publish = () => button(COPY.publish);
+/** Colors and the theme save themselves, a moment after the last change. */
+const says = (words: string) => screen.findByText(words, {}, { timeout: 3000 });
+/** On a slow machine a visit to the picker can take more than one save, so what counts is the end. */
+const savedLook = (look: typeof STANDARD_LOOK) =>
+  waitFor(() => expect(stored).toEqual(look), { timeout: 3000 });
+const pickIn = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Color code'), { target: { value } });
 /** What waits to be published, in words. */
 const bar = () => screen.queryByText(/not live yet:/)?.textContent;
 const placeOf = () => document.querySelector<HTMLElement>('[data-live-state]') as HTMLElement;
@@ -78,6 +89,14 @@ const goBack = async (kind: PictureKind) => {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(shrinkFor).mockResolvedValue(BODY);
+  vi.mocked(changeLookAction).mockImplementation(async (colors) => {
+    stored = { ...stored, ...(colors as object) };
+    return { kind: 'done', brand: { ...NONE, look: stored } };
+  });
+  vi.mocked(changeThemeAction).mockImplementation(async (theme) => ({
+    kind: 'done',
+    brand: { ...NONE, theme: theme as BrandView['theme'] },
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -91,7 +110,7 @@ describe('the Brand page', () => {
     await press('Change font');
     await userEvent.click(screen.getByRole('checkbox', { name: /license/ }));
     expect(within(card('Brand settings')).getAllByText('Choose file')).toHaveLength(3);
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
     expect(changeLookAction).not.toHaveBeenCalled();
     expect(changePictureAction).not.toHaveBeenCalled();
   });
@@ -107,14 +126,8 @@ describe('the Brand page', () => {
       within(card('Brand settings'))
         .getAllByRole('button')
         .map((row) => row.textContent),
-    ).toEqual([
-      'Logo',
-      'Tab icon',
-      '+Your own colors',
-      'Main color#10515A',
-      'Second color#D9A73E',
-      'FontInter',
-    ]);
+    ).toEqual(['Logo', 'Tab icon', '+Your own colors', 'Main color#10515A', 'Second color#D9A73E']);
+    expect(within(card('Brand settings')).getByText('Font')).toBeTruthy();
     for (const name of [signIn, adminHome]) {
       expect(button(changeName(name))?.textContent).toBe(name);
       expect(button(changeName(name))?.querySelector('img')).toBeTruthy();
@@ -122,7 +135,7 @@ describe('the Brand page', () => {
     expect(screen.queryByText(COPY.reset)).toBeNull();
     expect(radio('Teal and gold').checked).toBe(true);
     expect(sourceOf(COPY.yourLogo)).toBe('/original.svg');
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
     // What a file may be is said only once one is refused.
     expect(screen.queryByText(/PNG|SVG|px/)).toBeNull();
   });
@@ -155,20 +168,39 @@ describe('the Brand page', () => {
     expect(within(card('Brand settings')).queryByRole('link')).toBeNull();
   });
 
-  it('publishes both colors of the selected palette, and only that', async () => {
+  it('saves both colors of the selected palette by itself, and only that', async () => {
     const look = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
-    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     show();
     await userEvent.click(radio('Navy and orange'));
     expect(changeLookAction).not.toHaveBeenCalled();
-    await press(COPY.publish);
-    await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
-    expect(changeLookAction).toHaveBeenCalledWith(look);
+    expect([publish(), screen.queryByText(COPY.notLive)]).toEqual([null, null]);
+    expect(screen.getByText(COPY.saving).getAttribute('role')).toBe('status');
+    expect((await says(COPY.saved)).getAttribute('role')).toBe('status');
+    expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look, undefined, [STANDARD_LOOK]);
     expect(changePictureAction).not.toHaveBeenCalled();
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
-  it('takes any other color, and has nothing to publish once the first is back', async () => {
+  it('takes back the last change with Undo beside the colors, and saves that', async () => {
+    show();
+    await userEvent.click(radio('Navy and orange'));
+    await says(COPY.saved);
+    await userEvent.click(radio('Plum and coral'));
+    await waitFor(() => expect(changeLookAction).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    await press(COPY.undoNames.look);
+    expect(radio('Navy and orange').checked).toBe(true);
+    // The button goes away, and the focus must not go with it.
+    expect(document.activeElement?.textContent).not.toBe('');
+    await says(COPY.undone);
+    expect(changeLookAction).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(changeLookAction).mock.lastCall?.[0]).toEqual({
+      mainColor: '#1F3A68',
+      accentColor: '#E07A3F',
+    });
+    expect(button(COPY.undoNames.look)).toBeNull();
+  });
+
+  it('takes any other color at once when the picker closes', async () => {
     show();
     await press('Main color, #10515A');
     const dialog = within(await screen.findByRole('dialog', { name: 'Colors' }));
@@ -178,9 +210,12 @@ describe('the Brand page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button('Main color, #7A1F2B')).toBeTruthy();
     expect(radio('Teal and gold').checked).toBe(false);
-    expect(publish()?.disabled).toBe(false);
-    await userEvent.click(radio('Teal and gold'));
-    expect(publish()?.disabled).toBe(true);
+    expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(
+      { mainColor: '#7A1F2B' },
+      STANDARD_LOOK.accentColor,
+      [STANDARD_LOOK],
+    );
+    expect(await says(COPY.saved)).toBeTruthy();
   });
 
   it('keeps the accent in use when Escape puts the color back', async () => {
@@ -190,9 +225,11 @@ describe('the Brand page', () => {
       target: { value: '#1D2424' },
     });
     // Behind the open picker the page is hidden from assistive technology.
-    await screen.findByRole('button', { name: COPY.publish, hidden: true });
+    expect(button('Main color, #7A1F2B')).toBeNull();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    await waitFor(() => expect(publish()?.disabled).toBe(true));
+    await waitFor(() => expect(button('Main color, #7A1F2B')).toBeTruthy());
+    expect(button('Second color, #2255CC')).toBeTruthy();
+    expect(changeLookAction).not.toHaveBeenCalled();
   });
 
   it('publishes a logo and every picture together', async () => {
@@ -251,7 +288,7 @@ describe('the Brand page', () => {
     show();
     await choose(COPY.yourLogo);
     await goBack('logo');
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
   it('has no sign-in picture where companies have no address of their own', () => {
@@ -270,7 +307,7 @@ describe('the Brand page', () => {
       show();
       await choose(signIn);
       await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY[why]));
-      expect(publish()?.disabled).toBe(true);
+      expect(publish()).toBeNull();
     },
   );
 
@@ -284,50 +321,56 @@ describe('the Brand page', () => {
     expect(sourceOf(adminHome)).toBe(PICKED);
   });
 
-  it('keeps what was chosen when publishing fails, so it can be tried again', async () => {
-    vi.mocked(changeLookAction).mockRejectedValue(new Error('offline'));
+  it('keeps what was chosen when saving fails, and tries again when asked', async () => {
+    vi.mocked(changeLookAction).mockRejectedValueOnce(new Error('offline'));
     show();
     await userEvent.click(radio('Plum and coral'));
-    await press(COPY.publish);
-    const words = failureOf('unreachable');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(words));
+    const alert = await says('No answer came back, so it may not be saved.');
+    expect(alert.getAttribute('role')).toBe('alert');
     expect(radio('Plum and coral').checked).toBe(true);
-    expect(publish()?.disabled).toBe(false);
+    await press(COPY.tryAgain);
+    await says(COPY.saved);
+    expect(changeLookAction).toHaveBeenCalledTimes(2);
+    expect(button(COPY.tryAgain)).toBeNull();
   });
 
   it.each([
     [true, 'You opened another LMS. Only some of your changes were saved.'],
     [false, 'You opened another LMS. Nothing was changed.'],
   ])('says what was saved before another LMS was opened (some: %s)', async (some, words) => {
-    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: NONE });
+    if (some) {
+      vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'done', brand: NONE });
+    }
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_changed' });
     show();
-    if (some) {
-      await userEvent.click(radio('Navy and orange'));
-    }
     await choose(COPY.yourLogo);
+    if (some) {
+      await choose(background);
+    }
     await press(COPY.publish);
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(changeLookAction).toHaveBeenCalledTimes(some ? 1 : 0);
+    expect(changePictureAction).toHaveBeenCalledTimes(some ? 2 : 1);
     expect(button('Reload this page')).toBeTruthy();
   });
 
   it('remembers the part that was saved when a later one fails', async () => {
-    const look = { mainColor: '#1F3A68', accentColor: '#E07A3F' };
-    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
-    vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'unreachable' });
+    const brand: BrandView = { ...NONE, logo: '/logo' };
+    vi.mocked(changePictureAction)
+      .mockResolvedValueOnce({ kind: 'done', brand })
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'done', brand: { ...brand, background: '/b' } });
     show();
-    await userEvent.click(radio('Navy and orange'));
     await choose(COPY.yourLogo);
+    await choose(background);
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
-
-    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: NONE });
-    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
-    await userEvent.click(radio('Teal and gold'));
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
-    expect(vi.mocked(changeLookAction).mock.calls).toEqual([[look], [STANDARD_LOOK]]);
+    expect(vi.mocked(changePictureAction).mock.calls.map(([kind]) => kind)).toEqual([
+      'logo',
+      'background',
+      'background',
+    ]);
   });
 });
 
@@ -342,29 +385,31 @@ describe('the learner theme', () => {
     expect(radio('Room').checked).toBe(true);
   });
 
-  it('is published with the page, and changes only what learners see', async () => {
-    const brand: BrandView = { ...NONE, theme: 'studio' };
-    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+  it('is saved by itself, and changes only what learners see', async () => {
     show();
     await userEvent.click(radio('Room'));
     expect(sourceOf(background)).toBe('/room.webp');
-    expect(bar()).toBe('1 change is not live yet: Learner theme');
+    expect([bar(), publish()]).toEqual([undefined, null]);
     expect(changeThemeAction).not.toHaveBeenCalled();
-    await press(COPY.publish);
-    await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
-    expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio']]);
+    const note = await says(COPY.saved);
+    expect(card(COPY.theme).contains(note), 'said beside the theme').toBe(true);
+    expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio', [null]]]);
     expect(changeLookAction).not.toHaveBeenCalled();
-    expect(publish()?.disabled).toBe(true);
+    await press(COPY.undoNames.theme);
+    await says(COPY.undone);
+    expect(radio('Atlas').checked).toBe(true);
+    expect(vi.mocked(changeThemeAction).mock.lastCall).toEqual(['atlas', ['studio']]);
   });
 
-  it('is picked with the arrow keys, and has nothing to publish once it is back', async () => {
+  it('is picked with the arrow keys, and saves nothing once it is back', async () => {
     show();
     radio('Atlas').focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(radio('Paper').checked).toBe(true);
-    expect(publish()?.disabled).toBe(false);
     await userEvent.keyboard('{ArrowLeft}');
-    expect(publish()?.disabled).toBe(true);
+    await waitFor(() => expect(screen.queryByText(COPY.saving)).toBeNull(), { timeout: 3000 });
+    expect(screen.queryByText(COPY.saved)).toBeNull();
+    expect(changeThemeAction).not.toHaveBeenCalled();
   });
 });
 
@@ -372,20 +417,16 @@ describe('what is not live yet', () => {
   it('is nothing at first, and the page says so', () => {
     show();
     expect(screen.queryByText('Everything here is live.')).toBeNull();
-    expect([bar(), publish()?.disabled, button(COPY.undo)]).toEqual([undefined, true, null]);
+    expect([bar(), publish(), button(COPY.undo)]).toEqual([undefined, null, null]);
     expect(screen.queryByText(COPY.notLive)).toBeNull();
     expect(screen.queryByText(COPY.live)).toBeNull();
   });
 
   it('is counted, named and marked where it is, also for a screen reader', async () => {
     show();
-    await userEvent.click(radio('Room'));
-    expect(within(card(COPY.theme)).getByText(COPY.notLive)).toBeTruthy();
-    expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Atlas');
+    await choose(COPY.yourLogo);
     await choose(background);
-    await waitFor(() =>
-      expect(bar()).toBe('2 changes are not live yet: Learner theme, Background'),
-    );
+    await waitFor(() => expect(bar()).toBe('2 changes are not live yet: Logo, Background'));
     expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe(bar());
     expect(screen.getAllByText(COPY.notLive)).toHaveLength(3);
     expect(document.querySelector('[data-live-state] [aria-hidden="true"]')?.textContent).toBe(
@@ -397,51 +438,55 @@ describe('what is not live yet', () => {
     expect(screen.queryByText('Everything here is live.')).toBeNull();
   });
 
-  it('is all taken back with Undo, which says so where the bar was', async () => {
-    show({ theme: 'paper', logo: '/logo' });
-    await userEvent.click(radio('Room'));
+  it('is all taken back with Undo, which leaves what saves itself', async () => {
+    const own: Partial<BrandView> = { theme: 'paper', logo: '/logo' };
+    const look = { mainColor: '#6B2D5C', accentColor: '#E88D7D' };
+    vi.mocked(changeLookAction).mockResolvedValue({
+      kind: 'done',
+      brand: { ...NONE, ...own, look },
+    });
+    show(own);
     await userEvent.click(radio('Plum and coral'));
     await goBack('logo');
     await press(COPY.undo);
-    expect([radio('Paper').checked, radio('Teal and gold').checked]).toEqual([true, true]);
+    expect(radio('Plum and coral').checked).toBe(true);
     expect(sourceOf(COPY.yourLogo)).toBe('/logo');
-    expect([bar(), publish()?.disabled]).toEqual([undefined, true]);
+    expect([bar(), publish()]).toEqual([undefined, null]);
     // The button went away with the bar, and the focus must not go with it.
     expect(document.activeElement?.textContent).toBe(COPY.undone);
-    expect(changeThemeAction).not.toHaveBeenCalled();
+    expect(changePictureAction).not.toHaveBeenCalled();
+    await says(COPY.saved);
+    expect(changeLookAction).toHaveBeenCalledOnce();
   });
 
   it('leaves the focus on what it says once all is published', async () => {
-    const brand: BrandView = { ...NONE, theme: 'studio' };
-    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+    const brand: BrandView = { ...NONE, logo: '/logo' };
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
     show();
-    await userEvent.click(radio('Room'));
+    await choose(COPY.yourLogo);
     await press(COPY.publish);
     await waitFor(() => expect(document.activeElement?.textContent).toBe(COPY.published));
     await userEvent.click(radio('Paper'));
     expect(screen.queryByText(COPY.published)).toBeNull();
-    expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Room');
-    // Going back by hand leaves the focus where it is.
-    await userEvent.click(radio('Room'));
-    expect(document.activeElement).toBe(radio('Room'));
+    expect(document.activeElement).toBe(radio('Paper'));
   });
 
   it('keeps what is still to publish in the bar when only some was saved', async () => {
-    const brand: BrandView = { ...NONE, theme: 'studio' };
-    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
-    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'failed' });
+    vi.mocked(changePictureAction)
+      .mockResolvedValueOnce({ kind: 'done', brand: { ...NONE, logo: '/logo' } })
+      .mockResolvedValueOnce({ kind: 'failed' });
     show();
-    await userEvent.click(radio('Room'));
     await choose(COPY.yourLogo);
+    await choose(background);
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
-    expect(bar()).toBe('1 change is not live yet: Logo');
+    expect(bar()).toBe('1 change is not live yet: Background');
   });
 
   it('gives its place to why it failed, with the same two buttons', async () => {
-    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'failed' });
     show();
-    await userEvent.click(radio('Room'));
+    await choose(COPY.yourLogo);
     await press(COPY.publish);
     const words = failureOf('failed');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
@@ -458,8 +503,7 @@ describe('what is not live yet', () => {
     show();
     await choose(signIn);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY.tooLarge));
-    expect(within(placeOf()).getAllByRole('button')).toHaveLength(1);
-    expect(publish()?.disabled).toBe(true);
+    expect(within(placeOf()).queryAllByRole('button')).toHaveLength(0);
   });
 });
 
@@ -505,7 +549,7 @@ it('keeps the icon in the Logo card and previews the draft logo again on reset',
   expect(changePictureAction).not.toHaveBeenCalled();
 });
 
-it('opens either color, marks custom pairs and publishes deliberate gold', async () => {
+it('opens either color, marks custom pairs and saves deliberate gold', async () => {
   show();
   radio('Teal and gold').focus();
   await userEvent.keyboard('{ArrowRight}');
@@ -526,9 +570,7 @@ it('opens either color, marks custom pairs and publishes deliberate gold', async
   ).toBeNull();
   expect(button('Your own colors')?.getAttribute('aria-pressed')).toBe('true');
   expect(button('Second color, #D8A63D')).toBeTruthy();
-  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
-  await press(COPY.publish);
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look);
+  await savedLook(look);
 });
 it('remembers explicit gold when Main is picked in a later session', async () => {
   show();
@@ -548,7 +590,7 @@ it('resets Second inside the picker and Escape preserves the legacy tint', async
   await press('Second color, #FF6666');
   fireEvent.change(screen.getByLabelText('Color code'), { target: { value: '#D9A73E' } });
   await userEvent.keyboard('{Escape}');
-  expect(publish()?.disabled).toBe(true);
+  expect(button('Second color, #FF6666')).toBeTruthy();
   await userEvent.click(radio('Slate and blue'));
   await press('Second color, #3C8DBC');
   await press('Reset');
@@ -557,7 +599,7 @@ it('resets Second inside the picker and Escape preserves the legacy tint', async
   expect(button('Second color, #3C8DBC')).toBeNull();
 });
 
-it('previews both colors, cancels the pair and keeps the earlier unpublished palette', async () => {
+it('previews both colors, cancels the pair and keeps the palette from before', async () => {
   show();
   await userEvent.click(radio('Navy and orange'));
   const pictures = Array.from(
@@ -583,7 +625,7 @@ it('previews both colors, cancels the pair and keeps the earlier unpublished pal
   expect(drawings()).toEqual(before);
   expect(radio('Navy and orange').checked).toBe(true);
   expect(button('Your own colors')).toBe(document.activeElement);
-  expect(changeLookAction).not.toHaveBeenCalled();
+  await savedLook({ mainColor: '#1F3A68', accentColor: '#E07A3F' });
 });
 
 it('blocks switching with an incomplete code and clears the typed draft on Reset', async () => {
@@ -600,13 +642,13 @@ it('blocks switching with an incomplete code and clears the typed draft on Reset
   await press('Reset');
   expect(screen.getByDisplayValue(STANDARD_LOOK.mainColor)).toBeTruthy();
   await press('Done');
-  expect(publish()?.disabled).toBe(true);
+  await savedLook(STANDARD_LOOK);
+  expect(radio('Teal and gold').checked).toBe(true);
 });
 
 it('rejects a bad code and keeps the two valid colors on Done', async () => {
   show();
   const look = { mainColor: '#AABBCC', accentColor: '#112244' };
-  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
   await press('Your own colors');
   const enter = (value: string) =>
     fireEvent.change(screen.getByLabelText('Color code'), { target: { value } });
@@ -623,7 +665,40 @@ it('rejects a bad code and keeps the two valid colors on Done', async () => {
   enter('#124');
   await press('Done');
   expect(button('Your own colors')?.getAttribute('aria-pressed')).toBe('true');
-  expect(changeLookAction).not.toHaveBeenCalled();
-  await press(COPY.publish);
-  expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(look);
+  await savedLook(look);
+});
+
+/** A click beside the open picker. */
+const pressOutside = () => {
+  const backdrop = document.querySelector('.MuiBackdrop-root') as HTMLElement;
+  fireEvent.mouseDown(backdrop);
+  fireEvent.click(backdrop);
+};
+
+it('keeps the colors on a press outside the picker, and never saves a code that is no color', async () => {
+  show();
+  await press('Main color, #10515A');
+  pickIn('#7a1f2b');
+  pickIn('#12345X');
+  pressOutside();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(button('Main color, #7A1F2B')).toBeTruthy();
+  await says(COPY.saved);
+  expect(vi.mocked(changeLookAction).mock.calls.map(([colors]) => colors)).toEqual([
+    { mainColor: '#7A1F2B' },
+  ]);
+});
+
+it('saves the old color again when Escape comes after a pause in the picker', async () => {
+  show();
+  await press('Main color, #10515A');
+  pickIn('#7a1f2b');
+  await waitFor(() => expect(changeLookAction).toHaveBeenCalledOnce(), { timeout: 3000 });
+  await userEvent.keyboard('{Escape}');
+  await says(COPY.undone);
+  expect(vi.mocked(changeLookAction).mock.lastCall?.[0]).toEqual({
+    mainColor: STANDARD_LOOK.mainColor,
+  });
+  expect(button('Main color, #10515A')).toBeTruthy();
+  expect(button(COPY.undoNames.look)).toBeNull();
 });

@@ -7,6 +7,7 @@ import {
   CaptionsList,
   LaunchResponse,
   MAX_CAPTION_LANGUAGES,
+  Playback,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
@@ -44,7 +45,7 @@ async function publishedVideo(organisationId = w.org) {
 }
 
 async function learnerOfIt(): Promise<Actor> {
-  const learner = await w.actor(['learner']);
+  const learner = await w.actor();
   await admin.call('put', `/courses/${courseId}/enrolments/${learner.id}`);
   return learner;
 }
@@ -253,10 +254,39 @@ describe('the captions a learner gets', () => {
       const res = await learner.call('post', `/me/courses/${courseId}/launch`);
       return LaunchResponse.parse(res.body).playback;
     };
-    expect(await launch()).not.toHaveProperty('captions');
+    const empty = await launch();
+    expect(empty).not.toHaveProperty('captions');
+    expect(empty).not.toHaveProperty('captionSavedAt');
     await put(SRT);
     await put(SRT, at('de'));
     expect((await launch())?.captions).toEqual(['de', 'en']);
+  });
+
+  it('renews only the changed caption revision on the same launch', async () => {
+    const learner = await learnerOfIt();
+    await put(SRT);
+    const before = CaptionsList.parse((await put(SRT, at('de'))).body);
+    const opened = LaunchResponse.parse(
+      (await learner.call('post', `/me/courses/${courseId}/launch`)).body,
+    );
+    expect(opened.playback?.captionSavedAt).toEqual(before.savedAt);
+    const after = CaptionsList.parse(
+      (await put(Buffer.from(VTT.replace('Hello', 'New line')))).body,
+    );
+    const renewed = await learner.call(
+      'post',
+      `/me/attempts/${opened.attempt.attemptId}/playback`,
+      {
+        launchId: opened.launchId,
+      },
+    );
+    expect(Playback.parse(renewed.body)).toMatchObject({
+      videoId,
+      captions: ['de', 'en'],
+      captionSavedAt: after.savedAt,
+    });
+    expect(after.savedAt.en).not.toBe(before.savedAt.en);
+    expect(after.savedAt.de).toBe(before.savedAt.de);
   });
 
   it.each<[string, (learner: Actor) => Promise<unknown>]>([
@@ -276,7 +306,7 @@ describe('the captions a learner gets', () => {
 
   it('are not for someone who is not enrolled, or was deactivated', async () => {
     await put(SRT);
-    const other = await w.actor(['learner']);
+    const other = await w.actor();
     expect(answered(await other.call('get', `/me${at()}`))).toEqual([404, 'not_found']);
     const learner = await learnerOfIt();
     await deactivate(w.db, learner.id);

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { assessmentSkills } from '../../_form/assessment-skills';
+import { AddTool } from '../../_library/AddTool';
 import { EditAssessmentDialog } from '../../_library/change/EditAssessmentDialog';
 import { EditItemDialog } from '../../_library/change/EditItemDialog';
 import { changeItemAction } from '../../_library/change/actions';
@@ -53,6 +54,15 @@ function edit(content: DraftItem['content']) {
   );
   return onSave;
 }
+
+it('offers Optional for a tool in a course, and not in the library', async () => {
+  edit(tool);
+  expect(await screen.findByRole('switch', { name: 'Optional' })).toBeTruthy();
+  cleanup();
+  renderInTheme(<AddTool onClose={vi.fn()} returnFocus={{ current: null }} />);
+  expect(await screen.findByRole('switch', { name: 'Assessment' })).toBeTruthy();
+  expect(screen.queryByRole('switch', { name: 'Optional' })).toBeNull();
+});
 
 it('does not ask for skills on a web page', () => {
   edit(link);

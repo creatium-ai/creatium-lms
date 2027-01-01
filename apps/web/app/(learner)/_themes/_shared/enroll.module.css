@@ -1,0 +1,68 @@
+/* As tall as the state of a course, whose place it has. */
+.enroll {
+  position: relative;
+  flex: none;
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--on-teal);
+  white-space: nowrap;
+  background: var(--teal);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+/* 44px to press. */
+.enroll::after {
+  position: absolute;
+  inset: -11px -8px;
+  content: '';
+}
+
+.enroll:hover {
+  background: var(--teal-mid);
+}
+
+/* They asked or wait: nothing more to do, so it stands back. */
+.enroll[data-asking] {
+  color: var(--ink);
+  background: var(--white);
+  border-color: var(--line);
+}
+
+.enroll[aria-disabled] {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* The title, and at the end of its line the way in with a code. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-end: var(--title-end, 0);
+}
+
+.note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-soft);
+}
+
+.note:focus {
+  outline: none;
+}
+
+@media (width < 700px) {
+  .what {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

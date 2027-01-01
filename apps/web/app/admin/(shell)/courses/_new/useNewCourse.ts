@@ -1,6 +1,6 @@
 'use client';
 
-import type { PictureBody } from '@open-lms/contracts';
+import { shownModules, type PictureBody } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -34,10 +34,13 @@ function useLeaveWarning(active: boolean): void {
   }, [active]);
 }
 
+const availableStep = (step: Step, needsRequired: boolean): Step =>
+  step === 'preview' && needsRequired ? 'content' : step;
+
 /** The step in the address. After a reload it may name a later one while nothing is typed any more. */
-function useStep(isNamed: boolean): Step {
+function useStep(isNamed: boolean, needsRequired: boolean): Step {
   const asked = stepOf(useSearchParams().get('step'));
-  const step = isNamed ? asked : 'details';
+  const step = isNamed ? availableStep(asked, needsRequired) : 'details';
   useEffect(() => {
     if (step !== asked) {
       window.history.replaceState(null, '', stepPath(step));
@@ -48,6 +51,10 @@ function useStep(isNamed: boolean): Step {
 
 export interface NewCourseState extends KeptCourseState {
   step: Step;
+  needsRequired: boolean;
+  /** New each time something that needs a required lesson was asked for without one. */
+  blocked: object | null;
+  askRequired: () => void;
   values: FormValues;
   errors: FieldErrors;
   /** Its modules, as they are here and as they were last saved. */
@@ -95,7 +102,10 @@ export function useNewCourse(owner: string): NewCourseState {
   const { setNoUpload, hasOwnPicture, ...own } = useUpload(values.coverPhoto, () =>
     set({ coverPhoto: '' }),
   );
-  const step = useStep(checkDetails(values).ok);
+  const lessons = shownModules(edit.draft).flatMap(({ items }) => items);
+  const needsRequired = lessons.length > 0 && lessons.every((item) => item.optional);
+  const [blocked, setBlocked] = useState<object | null>(null);
+  const step = useStep(checkDetails(values).ok, needsRequired);
   const touched = values !== EMPTY_FORM || edit !== NEW_EDIT || hasOwnPicture;
   useLeaveWarning(touched);
   const kept = useKeptCourse(
@@ -117,7 +127,10 @@ export function useNewCourse(owner: string): NewCourseState {
       return;
     }
     setErrors({});
-    show(next);
+    const available = availableStep(next, needsRequired);
+    setBlocked(available === next ? null : {});
+    show(available);
   };
-  return { step, touched, ...typed, ...own, go, refuseDetails, ...kept };
+  const required = { needsRequired, blocked, askRequired: () => setBlocked({}) };
+  return { step, ...required, touched, ...typed, ...own, go, refuseDetails, ...kept };
 }

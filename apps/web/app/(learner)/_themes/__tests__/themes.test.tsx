@@ -35,8 +35,6 @@ interface Own {
   skillLevel: number;
   active: () => HTMLElement | null;
   finished: string;
-  /** What a course says that was finished before some of its items were added. */
-  added: RegExp;
   /** The button of an item that is open, but not the next one. */
   later: string;
 }
@@ -48,7 +46,6 @@ const PAPER: Own = {
   skillLevel: 3,
   active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
   finished: 'Done',
-  added: /3 lessons were added since then.*The course stays completed\./,
   later: 'Open Ask the sales coach',
 };
 const OWN: Readonly<Record<LearnerThemeId, Own>> = {
@@ -62,7 +59,6 @@ const OWN: Readonly<Record<LearnerThemeId, Own>> = {
     skillLevel: 2,
     active: () => screen.getByRole('region', { name: 'Active course' }),
     finished: 'Finished',
-    added: /^Completed on Dec 8, 2026 · \d+ of \d+ done$/,
     later: 'Start Ask the sales coach',
   },
 };
@@ -163,26 +159,6 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     expect(row.getByRole('link', { name: 'Open Welcome again' })).toBeTruthy();
   });
 
-  it('keeps a finished course finished when an item was added since', () => {
-    const [course] = SAMPLE_COURSES;
-    const { rerender } = renderInTheme(
-      <theme.Course course={{ ...course!, finishedOn: '2026-12-08T12:00:00.000Z' }} />,
-    );
-    expect(screen.getByText('Dec 8, 2026')).toBeTruthy();
-    const said = (_: string, node: Element | null) =>
-      node?.tagName === 'P' && own.added.test(node.textContent);
-    expect(screen.getByText(said)).toBeTruthy();
-    rerender(<theme.Course course={SAMPLE_COURSES.at(-1)!} />);
-    expect(screen.queryByText(said)).toBeNull();
-  });
-
-  it('never says that items were added to a course that somebody marked as completed', () => {
-    const marked = { finishedOn: '2026-12-08', marked: true };
-    renderInTheme(<theme.Course course={{ ...SAMPLE_COURSES[0]!, ...marked }} />);
-    expect(screen.getByText('Dec 8, 2026')).toBeTruthy();
-    expect(screen.queryByText(/added since/)).toBeNull();
-  });
-
   it('lists what helps with a skill by kind, and says when there is none', () => {
     renderInTheme(<theme.Upskill upskill={{ ...SAMPLE_UPSKILL[0]!, assessments: [] }} />);
     expect(screen.getByRole('link', { name: 'Start Sales onboarding' })).toBeTruthy();
@@ -205,7 +181,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     [
       'courses',
       <theme.Courses key="1" first={{ items: [], nextCursor: null }} />,
-      theme.id === 'studio' ? 'No courses yet' : /You don['’]t have any courses yet\./,
+      theme.id !== 'atlas' ? 'No courses yet' : /You don['’]t have any courses yet\./,
     ],
     [
       'courses to add up',

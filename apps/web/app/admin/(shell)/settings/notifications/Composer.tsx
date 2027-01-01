@@ -1,16 +1,18 @@
-import { ChevronLeftIcon, ConfirmDialog, Notice, PageHeader } from '@open-lms/maker-ui';
+import { ChevronLeftIcon, PageHeader } from '@open-lms/maker-ui';
 import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { unlessOld } from '../../../../_update/old-page';
 import { Back } from '../../../_ui/settings-styles';
 import { sendAction } from './actions';
 import { errors, heading, path, uncertain, write } from './copy';
 import { blank, prepare, type Draft, type Ready } from './draft';
-import { Choices, Words } from './Fields';
+import { SendQuestion, type Prompt } from './SendQuestion';
+import { SelectionWarning, rejected, type Problem } from './SelectionWarning';
+import { People } from './People';
+import { Choices, Words, editPeople } from './Fields';
 import { Preview } from './Preview';
 import * as S from './styles';
 
 export type SendOutcome = 'sent' | 'scheduled' | 'uncertain';
-type Prompt = Ready & { retry?: boolean };
 
 interface ComposerProps {
   finish: (outcome?: SendOutcome) => void;
@@ -20,12 +22,23 @@ interface ComposerProps {
   children: ReactNode;
 }
 
+type Refusal = { kind: string; paths?: string[] };
+const renamed = (result: Refusal) =>
+  result.kind === 'not_found' && !!result.paths?.includes('body.audience.name');
+
+/** The groups are read again under their new names. The person confirms the one they see then. */
+const readAgain = (draft: Draft) => ({ group: null, pendingGroupId: draft.group?.id });
+
 function useDraft(blocked: boolean) {
+  const noError = '';
   const [draft, change] = useState(blank);
   const [ready, ask] = useState<Prompt | null>(null);
-  const [error, say] = useState<string>();
+  const [error, say] = useState<Problem>(noError);
   function set(patch: Partial<Draft>) {
-    say(undefined);
+    // Reading the groups again is not an answer to what went wrong.
+    if (patch.kind || !('pendingGroupId' in patch)) {
+      say(noError);
+    }
     change((current) => ({ ...current, ...patch }));
   }
   function submit(event: FormEvent) {
@@ -38,14 +51,29 @@ function useDraft(blocked: boolean) {
       say(result);
       return;
     }
-    say(undefined);
+    say(noError);
     ask(result);
   }
-  return { draft, set, ready, ask, error, say, submit };
+  function refuse(result: Refusal, message: string) {
+    say(rejected(result, 'body.audience.ids.', draft.people) ?? message);
+    if (renamed(result)) {
+      set(readAgain(draft));
+    }
+  }
+  return { draft, set, ready, ask, error, refuse, submit };
+}
+
+function failureMessage(result: Refusal) {
+  if (renamed(result)) {
+    return 'This group has a new name. Check it and send again.';
+  }
+  return result.kind === 'not_found' && result.paths?.includes('body.audience.members')
+    ? 'Nobody in this group is active anymore.'
+    : errors[result.kind];
 }
 
 function useSend({ finish, review, blocked }: ComposerProps) {
-  const { draft, set, ready, ask, error, say, submit } = useDraft(blocked);
+  const { draft, set, ready, ask, error, refuse, submit } = useDraft(blocked);
   const [disabled, lock] = useState(false);
   const sending = useRef(false);
   function confirm() {
@@ -72,18 +100,39 @@ function useSend({ finish, review, blocked }: ComposerProps) {
     if (result === null) {
       return;
     }
-    const message = errors[result.kind];
+    const message = failureMessage(result);
     if (!message) {
       finish('uncertain');
     }
-    say(message ?? uncertain);
+    refuse(result, message ?? uncertain);
   }
   const fields = { draft, set, disabled };
   return { fields, error, ready, submit, confirm, dismiss: () => ask(null) };
 }
 
 export function Composer(props: ComposerProps) {
-  const { fields, error, ready, submit, confirm, dismiss } = useSend(props);
+  const send = useSend(props);
+  const { draft, set } = send.fields;
+  const [picking, pick] = useState(false);
+  function changePeople(people: Draft['people']) {
+    set({ people });
+    pick(false);
+    requestAnimationFrame(() => document.getElementById(editPeople)?.focus());
+  }
+  if (picking) {
+    return <People initial={draft.people} close={changePeople} />;
+  }
+  return <Editor {...props} {...send} pick={() => pick(true)} changePeople={changePeople} />;
+}
+
+type EditorProps = ComposerProps &
+  ReturnType<typeof useSend> & {
+    pick: () => void;
+    changePeople: (people: Draft['people']) => void;
+  };
+
+function Editor(props: EditorProps) {
+  const { fields, error, ready, submit, confirm, dismiss, pick } = props;
   const back = <WayBack {...props} disabled={fields.disabled} />;
   return (
     <S.Stack data-writing>
@@ -92,27 +141,14 @@ export function Composer(props: ComposerProps) {
         <S.FormCard>
           <form onSubmit={submit}>
             <Words {...fields} />
-            {error && (
-              <Notice tone="warning" role="alert">
-                {error}
-              </Notice>
-            )}
-            <Choices {...fields} disabled={fields.disabled || props.blocked} />
+            <SelectionWarning error={error} change={props.changePeople} />
+            <Choices {...fields} pick={pick} disabled={fields.disabled || props.blocked} />
           </form>
         </S.FormCard>
         <Preview draft={fields.draft} />
       </S.Columns>
       {props.children}
-      <ConfirmDialog
-        key={ready?.retry ? 'retry' : 'send'}
-        open={!!ready}
-        title={ready?.retry ? 'Check the list first. Send again?' : ready?.question}
-        message={ready?.body.title}
-        confirmLabel="Send"
-        loading={fields.disabled}
-        onConfirm={confirm}
-        onClose={dismiss}
-      />
+      <SendQuestion {...{ ready, confirm, dismiss }} busy={fields.disabled} />
     </S.Stack>
   );
 }

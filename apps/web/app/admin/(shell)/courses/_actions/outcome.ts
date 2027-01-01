@@ -15,6 +15,9 @@ export type Failure =
   /** The page showed a draft, and learners would get what was sent at once by now. */
   | { kind: 'published_meanwhile' }
   | { kind: 'no_such_skill' }
+  | { kind: 'required_lesson' }
+  /** The course is published, or would be, and all its lessons are hidden. */
+  | { kind: 'nothing_shown' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
@@ -43,6 +46,8 @@ export type Failure =
 type OfOneScreen =
   | 'published_meanwhile'
   | 'no_such_skill'
+  | 'required_lesson'
+  | 'nothing_shown'
   | 'not_in_library'
   | 'file_gone'
   | 'page_changed'
@@ -52,6 +57,10 @@ type OfOneScreen =
   | 'no_picture'
   | 'category_moved'
   | 'changed_meanwhile';
+
+/** Whether the API refused it because learners would see no lesson. */
+export const nothingShown = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' && failure.paths?.includes('hidden') === true;
 
 /** The path of the uploaded file the API no longer has, when that is why a save was refused. */
 export const goneFile = (failure: ApiFailure): string | undefined =>

@@ -11,6 +11,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/copy/contents.ts itemsIn',
     'courses/copy/contents.ts modulesIn',
     'courses/copy/contents.ts packageNow',
+    'courses/course-grades.ts writePolicy',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -19,9 +20,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
-    'courses/modules/own-packages.ts haveAllPackages',
+    'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts lastModule',
+    'courses/modules/restore.ts putBack',
+    'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/room.ts roomIn',
     'courses/modules/write.ts divide',
@@ -51,6 +55,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
   ],
+  'it looks for the course first, with the condition': [
+    'courses/modules/removed.ts listRemovedItems',
+  ],
   'the destination is held and checked by holdForItems before writing an attachment': [
     'library/attach-package.ts attachEntries',
   ],
@@ -68,7 +75,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/launch.ts writeAttempt',
     'courses/scorm/launch.ts keptData',
     'courses/scorm/launch.ts newestPackage',
-    'lti/launches.ts spendLtiStart',
   ],
   'the preview, once it found the lesson in a course with the condition': [
     'courses/preview/course.ts lessonsAtCreatium',
@@ -80,13 +86,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
+    'courses/item-counts.ts itemCounts',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
-    'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
+  ],
+  'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/opening.ts opensAt',
+    'courses/items/shown.ts THE_ITEM',
+    'courses/items/shown.ts isShown',
   ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
@@ -95,7 +106,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
-    'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
     // Each is a part of a statement that asks `MAY_LEARN`, or says why someone may not.
     'videos/watchable.ts FILE_OF_ATTEMPT',
@@ -147,11 +157,15 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // The expiry job also handles a lesson whose course was deleted after removal.
+    'courses/modules/removed.ts cleanOne',
+    'courses/modules/removed.ts oldOnes',
     // Its files must stay when it was made and deleted before anyone heard of it.
     'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts hideFilesOf',
     'courses/delete-for-good.ts removeHeld',
+    'lesson-pages/gone.ts pagesAreGone',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',

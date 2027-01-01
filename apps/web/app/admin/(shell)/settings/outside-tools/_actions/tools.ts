@@ -17,7 +17,7 @@ import {
 } from '../../../../../_api/lti-tools';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import { comparedWithSent } from '../_state/as-sent';
-import { fieldsOf, type ToolField } from '../_state/form';
+import { fieldsOf, SEEN_TOOL_FIELDS, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
 import { changeWithMyTicks } from './personal-fields';
@@ -76,12 +76,12 @@ async function sendChange(
   return was.success ? changeWithMyTicks(toolId, { ...change, allowedFields }, was.data) : FAILED;
 }
 
-/** Lines that someone else saved first. My ticks are retried before this, so they are not here. */
+/** Form fields that someone else saved first. My ticks are retried before this. */
 async function madeFromOlder(
   toolId: string,
   paths: readonly string[] = [],
 ): Promise<Meanwhile | Refused> {
-  if (!paths.some((path) => path === 'redirectUris' || path === 'custom')) {
+  if (!SEEN_TOOL_FIELDS.some((field) => paths.includes(field))) {
     return FAILED;
   }
   const answer = await fetchLtiTools();

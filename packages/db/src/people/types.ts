@@ -6,6 +6,7 @@ export type PersonStatus = (typeof users.$inferSelect)['status'];
 export interface RoleHeld {
   role: string;
   sources: string[];
+  manualGrant?: string;
 }
 
 // The sign-in id is left out on purpose: it never leaves the database.
@@ -71,6 +72,8 @@ export type Refusal =
   | 'not_allowed'
   | 'above_actor'
   | 'role_above_actor'
+  | 'role_changed'
+  | 'kept_roles_changed'
   /** A deactivated person is given nothing new; what they hold can still be taken away. */
   | 'deactivated'
   | 'self'
@@ -80,6 +83,7 @@ export type Refusal =
   | 'email_fixed'
   /** It is another one than the sender saw. */
   | 'email_moved'
+  | 'name_moved'
   /** The next directory sync would undo it. */
   | 'name_from_directory'
   | OwnValueRefusal;

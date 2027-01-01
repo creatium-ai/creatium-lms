@@ -9,6 +9,7 @@ import { loadMe } from '../../../../../_api/me';
 import {
   createPerson,
   fetchPerson,
+  removeReviewedAdmin,
   setPersonActive,
   setPersonRole,
   updatePerson,
@@ -20,6 +21,7 @@ vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../../_api/people', () => ({
   createPerson: vi.fn(),
   fetchPerson: vi.fn(),
+  removeReviewedAdmin: vi.fn(),
   setPersonActive: vi.fn(),
   setPersonRole: vi.fn(),
   updatePerson: vi.fn(),
@@ -31,7 +33,11 @@ const FORBIDDEN = { ok: false, kind: 'forbidden' } as const;
 const CONFLICT = { ok: false, kind: 'conflict' } as const;
 const DEACTIVATE = { kind: 'deactivate' } as const;
 const give = (role: Role) => ({ kind: 'give_role', role }) as const;
-const remove = (role: Role) => ({ kind: 'remove_role', role }) as const;
+const remove = (role: Role) => ({ kind: 'remove_role', role, mode: 'current' }) as const;
+const GRANT = '11111111-1111-4111-8111-111111111111';
+const review = { ...remove('author'), mode: 'reviewed', grant: GRANT } as const;
+const adminGrantReview = { admin: GRANT, itAdmin: null };
+const removeAdmin = { ...remove('admin'), mode: 'reviewed', adminGrantReview } as const;
 
 /** The viewer and the person as a fresh read finds them after a refusal. */
 function fresh(viewerRoles: Role[], person = PERSON): void {
@@ -43,6 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(setPersonActive).mockResolvedValue(ok());
   vi.mocked(setPersonRole).mockResolvedValue(ok());
+  vi.mocked(removeReviewedAdmin).mockResolvedValue(ok());
   vi.mocked(updatePerson).mockResolvedValue(ok());
   fresh(['admin']);
 });
@@ -63,9 +70,77 @@ describe('changing a person: what is sent', () => {
     expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', true);
   });
 
-  it('removes a role', async () => {
+  it('removes only the reviewed individual role', async () => {
+    await changePerson(PERSON_ID, review);
+    expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', false, undefined, GRANT);
+  });
+
+  it('keeps the existing combined Admin switch', async () => {
+    await changePerson(PERSON_ID, remove('admin'));
+    expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'admin', false);
+  });
+
+  it('sends the reviewed Admin grants in one call without falling back', async () => {
+    expect(await changePerson(PERSON_ID, removeAdmin)).toMatchObject({ kind: 'done' });
+    expect(removeReviewedAdmin).toHaveBeenCalledExactlyOnceWith(PERSON_ID, adminGrantReview);
+    expect(setPersonRole).not.toHaveBeenCalled();
+  });
+
+  it('never sends an Admin removal when the older review has no grant metadata', async () => {
+    expect(await changePerson(PERSON_ID, { ...remove('admin'), mode: 'reviewed' })).toMatchObject({
+      kind: 'refused',
+      reason: 'admin_review_needed',
+    });
+    expect(removeReviewedAdmin).not.toHaveBeenCalled();
+    expect(setPersonRole).not.toHaveBeenCalled();
+  });
+
+  it('leaves the person on screen when a mixed-version server has no removal route', async () => {
+    vi.mocked(removeReviewedAdmin).mockResolvedValue({ ok: false, kind: 'not_found' });
+    expect(await changePerson(PERSON_ID, removeAdmin)).toMatchObject({
+      kind: 'refused',
+      reason: 'admin_review_needed',
+    });
+    expect(fetchPerson).toHaveBeenCalledWith(PERSON_ID, undefined, true);
+    expect(setPersonRole).not.toHaveBeenCalled();
+  });
+
+  it('recognizes a genuinely missing person after a reviewed Admin removal 404', async () => {
+    vi.mocked(removeReviewedAdmin).mockResolvedValue({ ok: false, kind: 'not_found' });
+    vi.mocked(fetchPerson).mockResolvedValue({ ok: false, kind: 'not_found' });
+    expect(await changePerson(PERSON_ID, removeAdmin)).toEqual({ kind: 'gone' });
+  });
+
+  it('handles a changed Admin grant separately from the last-holder conflict', async () => {
+    vi.mocked(removeReviewedAdmin).mockResolvedValue({
+      ok: false,
+      kind: 'conflict',
+      paths: ['body.adminGrantReview'],
+    });
+    expect(await changePerson(PERSON_ID, removeAdmin)).toMatchObject({
+      kind: 'refused',
+      reason: 'admin_review_needed',
+    });
+    expect(fetchPerson).toHaveBeenCalledWith(PERSON_ID, undefined, true);
+    vi.mocked(removeReviewedAdmin).mockResolvedValue(CONFLICT);
+    expect(await changePerson(PERSON_ID, removeAdmin)).toMatchObject({
+      kind: 'refused',
+      reason: 'last_it_admin',
+    });
+  });
+
+  it('keeps the standalone Roles directory removal', async () => {
     await changePerson(PERSON_ID, remove('author'));
     expect(setPersonRole).toHaveBeenCalledWith(PERSON_ID, 'author', false);
+  });
+
+  it('asks for review without sending removal when the grant was not present', async () => {
+    expect(await changePerson(PERSON_ID, { ...remove('author'), mode: 'reviewed' })).toMatchObject({
+      kind: 'refused',
+      reason: 'role_changed',
+    });
+    expect(setPersonRole).not.toHaveBeenCalled();
+    expect(fetchPerson).toHaveBeenCalledWith(PERSON_ID, undefined, true);
   });
 
   it('sends an edit trimmed, with the email in lower case', async () => {
@@ -384,6 +459,29 @@ describe('adding a person', () => {
     expect(await addPerson(INPUT)).toEqual({ kind: 'signed_out' });
   });
 });
+
+it.each([true, false])(
+  'reports a name conflict when the latest profile is available: %s',
+  async (read) => {
+    const changes = { displayName: 'Mine', was: { displayName: null } };
+    const theirs = aPerson({ displayName: 'Theirs' });
+    fresh(['admin'], theirs);
+    if (!read) {
+      vi.mocked(fetchPerson).mockResolvedValue({
+        ok: false,
+        kind: 'unavailable',
+        reason: 'network',
+      });
+    }
+    vi.mocked(updatePerson).mockResolvedValue({ ...CONFLICT, paths: ['displayName'] });
+    expect(await changePerson(PERSON_ID, { kind: 'edit', changes })).toEqual({
+      kind: 'refused',
+      reason: 'name_moved',
+      person: read ? theirs : null,
+    });
+    expect(updatePerson).toHaveBeenCalledWith(PERSON_ID, changes);
+  },
+);
 
 describe('an email that someone else changed first', () => {
   const EDIT = {

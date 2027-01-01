@@ -78,6 +78,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the library', () => {
+  it('uses the Type select for packages and retains search and the archive scope', async () => {
+    show(rows({ hasPackageItems: true, state: { ...FIRST, q: 'safety', archived: true } }));
+    const types = screen.getByRole('combobox', { name: 'Type' });
+    expect(types.textContent).toBe('All types');
+    await userEvent.click(types);
+    const choices = await screen.findAllByRole('option');
+    expect(choices.slice(0, 3).map(({ textContent }) => textContent)).toEqual([
+      'All types',
+      'SCORM packages',
+      'cmi5 packages',
+    ]);
+    await userEvent.click(await screen.findByRole('option', { name: 'SCORM packages' }));
+    expect(navigation.push).toHaveBeenCalledWith(`${HOME}?q=safety&type=scorm&archived=1`, {
+      scroll: false,
+    });
+  });
+
+  it('keeps the original Type pills if package presence has not been reported', () => {
+    show(rows());
+    expect(screen.queryByRole('combobox', { name: 'Type' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pages' })).toBeTruthy();
+  });
+
+  it('shows the selected saved package type on APIs that omit package presence', () => {
+    show(rows({ state: { ...FIRST, type: 'cmi5' } }));
+    expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toBe('cmi5 packages');
+  });
+
   it('has a place of its own in the menu, so no tabs', () => {
     show(rows());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Library');

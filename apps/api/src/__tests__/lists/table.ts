@@ -36,6 +36,7 @@ const learner = ({ learner }: ListedCompany): string => learner.id;
 export const PAGE = { limit: 17 };
 
 export const LISTS: readonly List[] = [
+  { route: '/admin/notifications/people', who: 'admin', filters: ['search=asha'] },
   { route: '/admin/notifications', who: 'admin' },
   {
     route: '/audit-events',
@@ -49,12 +50,25 @@ export const LISTS: readonly List[] = [
     who: 'admin',
     filters: ['search=asha', 'search=आशा', 'published=true&kind=link', 'single=true&category='],
   },
+  { route: '/courses/:courseId/announcements', who: 'admin', of: course },
   { route: '/courses/:courseId/enrolment-rules', who: 'admin', of: course },
+  {
+    route: '/courses/:courseId/removed-items',
+    who: 'admin',
+    of: ({ removedItemsCourse }) => removedItemsCourse,
+  },
   {
     route: '/courses/:courseId/survey/questions/:questionId/texts',
     who: 'admin',
     of: ({ course, question }) => [course, question],
     key: 'text',
+  },
+  {
+    route: '/company-policies/:id/people',
+    counted: 'always',
+    who: 'admin',
+    of: ({ policy }) => policy,
+    filters: ['accepted=no', 'accepted=yes'],
   },
   { route: '/deleted-courses', who: 'admin', filters: ['search=zoe'] },
   {
@@ -88,7 +102,10 @@ export const LISTS: readonly List[] = [
     who: 'admin',
     filters: ['search=asha', 'kind=link', 'archived=false&search=quoted'],
   },
+  // Whoever asks is in none of them: the learner here is in every course.
+  { route: '/me/catalog', who: 'admin' },
   { route: '/me/courses', who: 'learner', key: 'enrolmentId' },
+  { route: '/me/courses/:courseId/announcements', who: 'learner', of: course },
   { route: '/me/learning-paths', who: 'learner' },
   { route: '/me/notifications', who: 'learner' },
   {
@@ -117,6 +134,13 @@ export const LISTS: readonly List[] = [
     route: '/progress/courses',
     who: 'admin',
     filters: ['search=asha', 'single=true&published=true'],
+  },
+  {
+    route: '/progress/courses/:courseId/gradebook',
+    who: 'admin',
+    of: course,
+    key: 'enrolmentId',
+    filters: ['search=someone'],
   },
   {
     route: '/progress/courses/:courseId/learners',

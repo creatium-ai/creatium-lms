@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { LaunchResultResponse, MyCourse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, COURSE_ID, LAUNCH_ID, launchedCourse } from '../../../../test/learning';
@@ -87,6 +88,21 @@ describe('a coach course before it starts', () => {
     show();
     expect(launchPractice).not.toHaveBeenCalled();
     expect(frame()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves focus elsewhere when a practice cover is refreshed', () => {
+    const { rerender } = show();
+    const back = screen.getByRole('link', { name: 'My courses' });
+    back.focus();
+    rerender(
+      <CourseView
+        course={launchedCourse('coach', { state: 'completed', completedAt: DONE })}
+        paths={PATHS}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Talk again' })).toBeTruthy();
+    expect(document.activeElement).toBe(back);
   });
 
   it('names the button after the kind, and after a completion', () => {
@@ -241,11 +257,23 @@ describe('a coach that is open', () => {
     expect(screen.getByText(/ended early/)).toBeTruthy();
   });
 
-  it('closes back to its cover', async () => {
-    await press('Close');
+  it('closes back to its cover and puts keyboard focus on Start coaching', async () => {
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(frame()).toBeNull();
-    expect(screen.getByRole('button', { name: START })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: START }));
   });
+});
+
+it('returns keyboard focus to Practice again in a completed roleplay', async () => {
+  const course = launchedCourse('roleplay', { state: 'completed', completedAt: DONE });
+  vi.mocked(readCourse).mockResolvedValue({ ok: true, data: course });
+  show(course);
+  await press('Practice again');
+  screen.getByRole('button', { name: 'Close' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(frame()).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Practice again' }));
 });
 
 describe('a coach that was left', () => {

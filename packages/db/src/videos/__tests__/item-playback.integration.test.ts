@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hideItem, seedInModules } from '../../__tests__/course-item-seeds.js';
+import {
+  hideItem,
+  seedInModules,
+  setHidden,
+  setOpening,
+} from '../../__tests__/course-item-seeds.js';
 import { ageAttempt, seedEnrolment, unnamed } from '../../__tests__/course-seeds.js';
 import { VIDEO_ITEM } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
@@ -103,30 +108,41 @@ describe('playing an item with an uploaded file', () => {
     expect(again).toMatchObject({ videoId: next.id, events: [{ type: 'video_replaced' }] });
   });
 
-  it.each(['item taken out', 'enrolment removed', 'course unpublished'])(
-    'stops once %s',
-    async (what) => {
-      const { who } = await twoFiles();
-      const { request, granted } = await playing(who, who.items[0]);
-      if (what === 'item taken out') {
-        await hideItem(t.db, who.items[0]);
-      }
-      if (what === 'enrolment removed') {
-        await removeEnrolment(t.db, who);
-      }
-      if (what === 'course unpublished') {
-        const isIt = eq(courses.id, who.courseId);
-        await t.db.update(courses).set({ published: false }).where(isIt);
-      }
-      expect(await mediaFor(t.db, granted.token)).toBeUndefined();
-      const status = {
-        'item taken out': 'item_not_found',
-        'enrolment removed': 'not_enrolled',
-        'course unpublished': 'not_published',
-      }[what];
-      expect(await grantPlayback(t.db, request)).toEqual({ status });
-    },
-  );
+  it.each([
+    'item taken out',
+    'item hidden',
+    'item closed',
+    'enrolment removed',
+    'course unpublished',
+  ])('stops once %s', async (what) => {
+    const { who } = await twoFiles();
+    const { request, granted } = await playing(who, who.items[0]);
+    if (what === 'item taken out') {
+      await hideItem(t.db, who.items[0]);
+    }
+    if (what === 'item hidden') {
+      await setHidden(t.db, who.items[0]);
+    }
+    if (what === 'item closed') {
+      await setOpening(t.db, who.items[0], { opensAfterDays: 1 });
+    }
+    if (what === 'enrolment removed') {
+      await removeEnrolment(t.db, who);
+    }
+    if (what === 'course unpublished') {
+      const isIt = eq(courses.id, who.courseId);
+      await t.db.update(courses).set({ published: false }).where(isIt);
+    }
+    expect(await mediaFor(t.db, granted.token)).toBeUndefined();
+    const status = {
+      'item taken out': 'item_not_found',
+      'item hidden': 'item_not_found',
+      'item closed': 'opens_after',
+      'enrolment removed': 'not_enrolled',
+      'course unpublished': 'not_published',
+    }[what];
+    expect(await grantPlayback(t.db, request)).toEqual({ status });
+  });
 });
 
 describe('before an item is opened', () => {

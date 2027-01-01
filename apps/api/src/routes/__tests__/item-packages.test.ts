@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   CourseModules,
   ErrorBody,
@@ -10,6 +10,7 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
+import { manifest12, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
 import {
   openPlayerWorld,
   packageZip,
@@ -48,6 +49,151 @@ async function divided() {
 }
 
 describe('a package sent to a module', () => {
+  it.each([
+    ['scorm', () => packageZip()],
+    ['cmi5', () => cmi5Zip()],
+    [
+      'scorm',
+      () =>
+        packageZip(
+          [{ name: 'two.html', data: 'Second SCO' }],
+          manifest12('index.html', SECOND_SCO),
+        ),
+    ],
+  ] as const)(
+    'requires review if the draft is published while storing %s ZIP %#',
+    async (kind, makeZip) => {
+      const { courseId, moduleId } = await divided();
+      const path = `/courses/${courseId}/modules`;
+      const send = (wasPublished: boolean) =>
+        w.author.upload(
+          `${path}/${moduleId}/${kind}-package?revision=1&wasPublished=${wasPublished}`,
+          makeZip(),
+          undefined,
+          'post',
+        );
+      const before = await w.author.call('get', path);
+      const put = w.store.put.bind(w.store);
+      const store = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+        expect((await w.author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+        return put(...args);
+      });
+      try {
+        const refused = await send(false);
+        expect(store).toHaveBeenCalled();
+        expect(refused.status).toBe(409);
+        expect(ErrorBody.parse(refused.body).error).toMatchObject({
+          code: 'conflict',
+          details: [{ path: 'wasPublished' }],
+        });
+        expect((await w.author.call('get', path)).body).toEqual(before.body);
+        expect(keysOf(courseId)).toEqual([]);
+        expect((await send(true)).status).toBe(201);
+      } finally {
+        store.mockRestore();
+      }
+    },
+  );
+
+  it.each(['scorm', 'cmi5'] as const)(
+    'refuses a stale %s append after a lost answer',
+    async (kind) => {
+      const { courseId, moduleId } = await divided();
+      const path = `/courses/${courseId}/modules/${moduleId}/${kind}-package`;
+      const zip = kind === 'scorm' ? packageZip() : cmi5Zip();
+      const send = (revision: number) =>
+        w.author.upload(`${path}?revision=${revision}`, zip, undefined, 'post');
+      const first = await send(1);
+      expect(first.status).toBe(201);
+      const stored = keysOf(courseId);
+
+      const repeat = await send(1);
+      expect(repeat.status).toBe(409);
+      expect(codeOf(repeat)).toBe('modules_changed');
+      const now = await w.author.call('get', `/courses/${courseId}/modules`);
+      expect(now.body).toEqual(first.body.course);
+      expect(keysOf(courseId)).toEqual(stored);
+
+      expect((await send(2)).status).toBe(201);
+      expect(keysOf(courseId)).toHaveLength(2 * stored.length);
+    },
+  );
+
+  it.each([
+    ['single-lesson', () => packageZip()],
+    [
+      'multi-lesson',
+      () =>
+        packageZip(
+          [{ name: 'two.html', data: 'Second SCO' }],
+          manifest12('index.html', SECOND_SCO),
+        ),
+    ],
+  ] as const)(
+    'removes a competing %s ZIP stored after the revision changes',
+    async (_kind, zip) => {
+      const { courseId, moduleId } = await divided();
+      const path = `/courses/${courseId}/modules/${moduleId}`;
+      const put = w.store.put.bind(w.store);
+      const held = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const store = vi.spyOn(w.store, 'put').mockImplementationOnce(async (...args) => {
+        held.resolve();
+        await release.promise;
+        return put(...args);
+      });
+      const pending = w.author
+        .upload(`${path}/scorm-package?revision=1`, zip(), undefined, 'post')
+        .then((res) => res);
+      try {
+        await Promise.race([
+          held.promise,
+          pending.then(() => {
+            throw Error('Upload ended before storing');
+          }),
+        ]);
+        const winner = await w.author.upload(
+          `${path}/cmi5-package?revision=1`,
+          cmi5Zip(),
+          undefined,
+          'post',
+        );
+        expect(winner.status).toBe(201);
+        const winningKeys = keysOf(courseId).filter((key) => key.startsWith('cmi5/'));
+        expect(winningKeys.length).toBeGreaterThan(0);
+
+        release.resolve();
+        const stale = await pending;
+        expect(stale.status).toBe(409);
+        expect(codeOf(stale)).toBe('modules_changed');
+        expect(keysOf(courseId)).toEqual(winningKeys);
+        expect((await w.author.call('get', `/courses/${courseId}/modules`)).body).toEqual(
+          winner.body.course,
+        );
+        const leftovers = await w.db.select().from(schema.packageLeftovers);
+        expect(leftovers.filter(({ storagePrefix }) => storagePrefix.includes(courseId))).toEqual(
+          [],
+        );
+      } finally {
+        release.resolve();
+        await pending;
+        store.mockRestore();
+      }
+    },
+  );
+
+  it.each(['', '1.5', '-1', '9007199254740992'])(
+    'rejects an invalid revision %j without storing',
+    async (revision) => {
+      const { courseId, moduleId } = await divided();
+      const path = `/courses/${courseId}/modules/${moduleId}/scorm-package?revision=${revision}`;
+      const result = await w.author.upload(path, packageZip(), undefined, 'post');
+      expect(result.status).toBe(400);
+      expect(codeOf(result)).toBe('validation_failed');
+      expect(keysOf(courseId)).toEqual([]);
+    },
+  );
+
   it('becomes its last item, and the answer holds the whole course', async () => {
     const { courseId, moduleId, itemId } = await divided();
     const res = await add(courseId, moduleId.toUpperCase());

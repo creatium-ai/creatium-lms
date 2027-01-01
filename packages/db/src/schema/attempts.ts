@@ -27,9 +27,12 @@ export const attempts = pgTable(
     enrolmentId: uuid('enrolment_id').notNull(),
     /** The item it is about. Empty for the course as a whole, which every enrolment has first. */
     itemId: uuid('item_id'),
+    /** The item of an attempt that a renewal of the certificate set aside. `itemId` is then empty. */
+    pastItemId: uuid('past_item_id'),
     /**
      * The course's own attempt is the one without an item and with the highest number. Items take
      * numbers from the same count, as an API from before modules writes with that key.
+     * Below zero: set aside when the person began the course again. Nothing changes it any more.
      */
     number: integer('number').notNull().default(1),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
@@ -56,6 +59,14 @@ export const attempts = pgTable(
     index('attempts_item')
       .on(t.itemId)
       .where(sql`${t.itemId} is not null`),
+    index('attempts_past_item')
+      .on(t.pastItemId)
+      .where(sql`${t.pastItemId} is not null`),
+    foreignKey({
+      name: 'attempts_past_item_organisation_fk',
+      columns: [t.pastItemId, t.organisationId],
+      foreignColumns: [courseItems.id, courseItems.organisationId],
+    }),
     // No cascade: an item people have started is not deleted.
     foreignKey({
       name: 'attempts_item_organisation_fk',
@@ -67,7 +78,10 @@ export const attempts = pgTable(
       columns: [t.enrolmentId, t.organisationId],
       foreignColumns: [enrolments.id, enrolments.organisationId],
     }).onDelete('cascade'),
-    check('attempts_number_positive', sql`${t.number} >= 1`),
+    check(
+      'attempts_number_or_set_aside',
+      sql`${t.number} >= 1 and ${t.pastItemId} is null or ${t.number} < 0 and ${t.itemId} is null`,
+    ),
     check('attempts_course_comes_first', sql`${t.itemId} is null or ${t.number} > 1`),
     check('attempts_progress_is_a_share', sql`${t.progress} between 0 and 1`),
     check('attempts_time_spent_not_negative', sql`${t.timeSpentSeconds} >= 0`),

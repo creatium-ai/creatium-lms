@@ -13,7 +13,7 @@ export interface SessionFlags {
   broken: 'cannot_play' | 'interrupted' | null;
   /** An uploaded video may not be loaded any more, and why. */
   refused: Stopped | null;
-  /** The file that took the place of the one the player was opened with. */
+  /** The latest playback grant after renewal, even when the file is unchanged. */
   replacedBy: Playback | null;
 }
 
@@ -36,5 +36,5 @@ export interface VideoSession {
   /** Another tab is taking the course over: pause and save. */
   release(): Promise<void>;
   /** The page is going: save, then stop listening. Settles once the last report is answered. */
-  dispose(): Promise<void>;
+  dispose(save?: boolean): Promise<void>;
 }

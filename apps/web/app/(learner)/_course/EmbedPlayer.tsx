@@ -9,6 +9,7 @@ import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { frameAddress, tabAddress } from '../../_ui/embed-address';
 import { LessonMark } from './LessonMark';
+import { FinishNotice } from './FinishNotice';
 import { LinkPlayer, useFinish } from './LinkPlayer';
 import { Under } from './look';
 import type { PlayerProps } from './players';
@@ -84,11 +85,30 @@ export function useNextFocus<Next extends HTMLElement = HTMLAnchorElement>(canFi
   return next;
 }
 
-function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Element {
+interface UnderFrameProps {
+  live: LivePlayable;
+  url: string;
+  /** With no frame above, the link is what took the place of the pressed button. */
+  focusLink: boolean;
+}
+
+/** Replace the vanished start button only if the learner hasn't moved on while waiting. */
+function focusAfterStart(target: HTMLElement | null) {
+  if (document.activeElement === document.body) {
+    target?.focus();
+  }
+}
+
+function UnderFrame({ live, url, focusLink }: UnderFrameProps): JSX.Element {
   const finish = useFinish(live);
   const { state, course } = live.course;
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
+  useEffect(() => {
+    if (focusLink) {
+      focusAfterStart(next.current);
+    }
+  }, [focusLink, next]);
   return (
     <Under>
       <Row>
@@ -99,15 +119,13 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
         ) : null}
         {/* For a site that refuses to be framed: nothing tells this page that one did. */}
         <span>
-          Nothing showing?{' '}
+          {!focusLink && 'Nothing showing? '}
           <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
             Open it in a new tab.
           </NewTabLink>
         </span>
       </Row>
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </Under>
   );
 }
@@ -115,8 +133,7 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
 function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed }): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const { title, activity } = live.course.course;
-  // The button that was pressed has gone: what took its place takes the focus.
-  useEffect(() => frame.current?.focus(), []);
+  useEffect(() => focusAfterStart(frame.current), []);
   return (
     <Stage>
       {opened.framed ? (
@@ -133,7 +150,7 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
       ) : (
         <Notice tone="info">This cannot be shown here.</Notice>
       )}
-      <UnderFrame live={live} url={opened.url} />
+      <UnderFrame live={live} url={opened.url} focusLink={!opened.framed} />
     </Stage>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ScormOrder } from '../../scorm/order.js';
+import { DAY_CASES, dayCase } from '../../../__tests__/lesson-order-cases.js';
+import type { OrderedLesson, ScormOrder } from '../../scorm/order.js';
 import { waitingIn, opensAfterIn, type LessonInOrder } from '../in-order.js';
 
 /** One letter a lesson: `d` done, `s` started, `.` not touched. Each is called by its number. */
@@ -8,6 +9,7 @@ const lessons = (drawn: string): LessonInOrder[] =>
   [...drawn].map((letter, index) => ({
     id: String(index + 1),
     title: `Lesson ${index + 1}`,
+    optional: false,
     state: STATES[letter as keyof typeof STATES],
   }));
 
@@ -48,16 +50,28 @@ describe('lessons that open in order', () => {
   });
 });
 
+describe('lessons in order with a day to come', () => {
+  it.each(DAY_CASES)('$name', (row) => {
+    const { lessons: held, waits } = dayCase(row);
+    expect(Object.fromEntries(opensAfterIn(held))).toEqual(waits);
+  });
+});
+
 describe('package conditions in a learner outline', () => {
   const choices = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+  const member = (id: string, identifier: string, rule?: ScormOrder['rule']): OrderedLesson => ({
+    id,
+    title: identifier,
+    optional: false,
+    state: 'not_started',
+    status: null,
+    upload: 'here',
+    order: { identifier, rule },
+  });
   function answer(rule: ScormOrder['rule'], status: string | null = null) {
     const items = ['A', 'B', 'C', 'D'].map((id) => ({
-      id,
-      title: id,
-      state: 'not_started' as const,
-      upload: 'here',
+      ...member(id, id, id === 'D' ? rule : undefined),
       status: id === 'A' ? status : null,
-      order: { identifier: id, ...(id === 'D' && { rule }) },
     }));
     return waitingIn(items, false).get('D');
   }
@@ -81,12 +95,36 @@ describe('package conditions in a learner outline', () => {
     expect(answer({ not: { id: 'A' } }, 'passed')?.condition).toBe('You already completed "A"');
     expect(answer({ not: { id: 'A' } }, 'failed')).toBeUndefined();
   });
+  it.each([
+    ['not_started', ['b1', 'b2']],
+    ['in_progress', ['b1']],
+    ['completed', ['b1']],
+  ] as const)('evaluates both dependent records when the later one is %s', (state, blocked) => {
+    const a = member('a', 'A');
+    const first = member('b1', 'B', { id: 'A' });
+    const second = { ...member('b2', 'B', { id: 'A' }), state };
+    const records = [a, first, second];
+    const waiting = waitingIn(records, false);
+    expect([...waiting.keys()]).toEqual(blocked);
+    for (const id of blocked) {
+      expect(waiting.get(id)).toMatchObject({ id: 'a', alternatives: ['a'] });
+    }
+    expect(waitingIn([{ ...a, state: 'completed' }, first, second], false).size).toBe(0);
+  });
+
+  it('keeps the last matching member for prerequisite lookup', () => {
+    const a = { ...member('a1', 'A'), state: 'completed' } as const;
+    const last = member('a2', 'A');
+    const b = member('b', 'B', { id: 'A' });
+    expect(waitingIn([a, last, b], false).get('b')).toMatchObject({ id: 'a2' });
+    expect(waitingIn([last, a, b], false).has('b')).toBe(false);
+  });
 });
 
 describe('package rules in a course that opens in order', () => {
   type State = LessonInOrder['state'];
   const lesson = (id: string, state: State = 'not_started', rule?: ScormOrder['rule']) => ({
-    ...{ id, title: id, state, upload: 'here', order: { identifier: id, rule } },
+    ...{ id, title: id, optional: false, state, upload: 'here', order: { identifier: id, rule } },
     status: state === 'completed' ? 'passed' : null,
   });
   const waits = (...all: ReturnType<typeof lesson>[]) =>
@@ -100,6 +138,15 @@ describe('package rules in a course that opens in order', () => {
     // Also for who started the last one before the order was kept.
     expect(waits(pre, closed, lesson('Teach'), lesson('Exam', 'in_progress'))).toEqual(shut);
     expect(waits(pre, closed, lesson('Teach', 'completed'), lesson('Exam'))).toEqual(shut);
+  });
+  it('keeps the order while a failed test has to be passed for a required lesson', () => {
+    const rule = { id: 'Test', status: 'passed' };
+    const after = [lesson('Exam', 'not_started', rule), lesson('Last')];
+    const test = (status: string) => ({ ...lesson('Test', 'completed'), status });
+    expect(waits(test('failed'), ...after)).toEqual({ Exam: 'Test', Last: 'Exam' });
+    // One that says no more than that it is done may never give a pass.
+    expect(waits(test('completed'), ...after)).toEqual({ Exam: 'Test' });
+    expect(waits(test('passed'), ...after)).toEqual({ Last: 'Exam' });
   });
   it('names a lesson once when the course and the rule ask for the same one', () => {
     const conditionOf = (rule: ScormOrder['rule']) =>

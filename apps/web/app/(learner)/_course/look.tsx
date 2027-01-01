@@ -39,6 +39,8 @@ export interface LessonFrameProps {
   back: { title: string; href: string };
   /** The player. */
   children: ReactNode;
+  /** What comes after the lesson, under everything else. */
+  after?: ReactNode;
 }
 
 type LessonFrame = ComponentType<LessonFrameProps>;

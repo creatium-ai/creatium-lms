@@ -1,5 +1,5 @@
 import './instrument.js';
-import { companyLimits, createDb, ping } from '@open-lms/db';
+import { companyLimits, createDb, ping, type JobName } from '@open-lms/db';
 import { createApp } from './app.js';
 import { drainingHttp } from './draining-http.js';
 import { startSignIn } from './auth/authenticate.js';
@@ -13,6 +13,7 @@ import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
+import { startJobs } from './jobs/start.js';
 import { logger } from './logger.js';
 import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
@@ -21,7 +22,6 @@ import { migrateOnStart } from './migrate.js';
 import { logMistypedSettings } from './mistyped-settings.js';
 import { coachOrigins } from './modules/coach-memory/origins.js';
 import { loadConnectors } from './modules/connectors/settings.js';
-import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startCreatiumCourses } from './modules/creatium/course-work.js';
@@ -29,30 +29,20 @@ import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { pictureSettings, type PictureSettings } from './modules/course-picture/settings.js';
-import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
-import { startMailQueue } from './mail-queue/start.js';
-import { startNotificationSweep } from './notifications/sweep.js';
 import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
-import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { runningWork } from './running-work.js';
 import { scimBaseUrl } from './scim/settings.js';
+import { libraryPackagesOn } from './routes/library-packages.js';
 import { startScorm } from './scorm/start.js';
 import { stopApi } from './stopping.js';
-import { startSweeps } from './sweeps.js';
-import { ensureBucket, prepareBucket } from './storage/bucket.js';
 import { moveInDeps } from './move-in/settings.js';
-import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
 import { lessonFileMaxBytes } from './lesson-files/settings.js';
-import { startLessonFileSweep } from './lesson-files/sweep.js';
-import { startNextCourses } from './next-courses/look.js';
-import { startPackageSweep } from './scorm/package/sweep.js';
-import { startVideoSweep } from './videos/sweep.js';
 
 setAddresses(process.env);
 logMistypedSettings(process.env, logTo(logger));
@@ -118,7 +108,9 @@ if (!storage) {
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const moveIn = moveInDeps(process.env, { db, aiProviders, media, mailer, log: logTo(logger) });
 const running = runningWork();
+const jobWorkers = new Set<JobName>();
 const app = createApp({
+  jobWorkers,
   db,
   running,
   moveIn,
@@ -151,6 +143,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   lessonFileMaxBytes: lessonFileMaxBytes(process.env),
   scorm,
+  libraryPackages: libraryPackagesOn(process.env),
   invites,
   mail,
   sampleCourses,
@@ -164,34 +157,28 @@ http.server.requestTimeout = 60 * 60 * 1000;
 http.server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
-const sync = connectors.on;
-const stopSync = sync && startConnectorSync(db, sync, logTo(logger));
-const stopMovingIn = moveIn && startMovingIn(moveIn);
-const stopNotifications = startNotificationSweep(db, logTo(logger), push);
-const stopMail = startMailQueue({
+const workers = startJobs(jobWorkers, {
   db,
-  ...queueMail(mailer, invites.webOrigin),
   log: logTo(logger),
+  connectors: connectors.on,
+  moveIn,
+  push,
+  mail: queueMail(mailer, invites.webOrigin),
+  sampleCourses,
+  pauseHours,
+  storage,
+  media,
 });
 process.once('SIGTERM', () => {
   logger.info('api stopping');
   void stopApi({
     http,
     running,
-    stopMovingIn,
-    stopSync,
-    stopMail,
-    stopNotifications,
+    ...workers,
     mailer,
   }).then(() => logger.info('api stopped'));
 });
 
-startSweeps(db, logTo(logger));
-startNextCourses(db, logTo(logger));
-if (sampleCourses) {
-  startReadyCourses(db, sampleCourses, logTo(logger));
-}
-startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 void resealCreatiumKeys(db, creatium, logTo(logger));
@@ -201,12 +188,4 @@ if (scorm && creatium.status === 'ready') {
   const work = { creatium, store: scorm.store, assistantsWrite, log: logTo(logger) };
   const stopCreatiumCourses = startCreatiumCourses(db, work);
   process.once('SIGTERM', () => void stopCreatiumCourses());
-}
-
-if (storage && media) {
-  void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {
-    startVideoSweep(db, media, logTo(logger));
-    startLessonFileSweep(db, media, logTo(logger));
-    startPackageSweep(db, media, logTo(logger));
-  });
 }

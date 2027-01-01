@@ -18,6 +18,12 @@ const optionOf = (audience: Audience): SelectOption => ({
   description: describe(audience),
 });
 
+/** Synced teams may share a name and a place. Those get a short ID, as in a report. */
+function named(team: Audience, seen: Audience[]): Audience {
+  const same = seen.filter((one) => one.name === team.name && describe(one) === describe(team));
+  return same.length > 1 ? { ...team, name: `${team.name} (${team.id.slice(0, 8)})` } : team;
+}
+
 const isTeam = (item: Audience) => item.kind === 'unit' && item.unitKind === 'team';
 
 async function readMore(start: PageStart, { query, pageSize, signal }: RemotePageRequest) {
@@ -56,13 +62,18 @@ export function useAudiencePages({ groups = true, teamsOnly = false } = {}): {
 } {
   const seen = useRef(new Map<string, Audience>());
   const starts = useRef(new Map<string, PageStart>());
+  const originals = useRef(new Map<string, Audience>());
   const loadPage = async (request: RemotePageRequest): Promise<RemotePage> => {
     const { query, page } = request;
     const first = groups && !teamsOnly ? FIRST_PAGE : FIRST_OF_TEAMS;
     const start = (page > 1 && starts.current.get(`${page}:${query}`)) || first;
-    const { items, rest, hasMore } = await readPage(start, request, teamsOnly);
+    const { items: read, rest, hasMore } = await readPage(start, request, teamsOnly);
     request.signal.throwIfAborted();
     starts.current.set(`${page + 1}:${query}`, rest);
+    read.forEach((audience) => originals.current.set(audience.id, audience));
+    // Teams come by name, so the twin of the last one here is among the next.
+    const all = [...originals.current.values(), ...rest.units.waiting];
+    const items = teamsOnly ? read.map((team) => named(team, all)) : read;
     items.forEach((audience) => seen.current.set(audience.id, audience));
     return { options: items.map(optionOf), hasMore };
   };

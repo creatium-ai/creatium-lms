@@ -20,7 +20,11 @@ export const ScormPackage = z.object({
 export type ScormPackage = z.infer<typeof ScormPackage>;
 
 /** Whether this install takes uploaded packages, SCORM and cmi5 alike. */
-export const PackagesStatusResponse = z.object({ configured: z.boolean() });
+export const PackagesStatusResponse = z.object({
+  configured: z.boolean(),
+  /** Whether the library takes them too. A server of an earlier version leaves it out. */
+  library: z.boolean().optional(),
+});
 export type PackagesStatusResponse = z.infer<typeof PackagesStatusResponse>;
 
 /** What the player page opens in its frame. */
@@ -63,6 +67,8 @@ export const ScormPlayerMessage = z.discriminatedUnion('event', [
     unsaved: z.literal(true).optional(),
     /** Only a part is saved of what could not be sent before: the rest is still on its way. */
     waiting: z.literal(true).optional(),
+    /** The course counts as done now. Said once. An older player leaves it out. */
+    completed: z.literal(true).optional(),
   }),
   // Work could not be sent and will be tried again; `saved` without `waiting` ends it.
   z.object({ source: FROM_PLAYER, event: z.literal('waiting') }),

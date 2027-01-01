@@ -24,6 +24,11 @@
     padding-inline: 4px;
   }
 
+  /* Above the title, so it never comes between that and the text under it. */
+  .column [data-news] {
+    order: -3;
+  }
+
   .column h1 {
     font-size: 1.625rem;
     line-height: 1.23;
@@ -83,8 +88,18 @@
     border-color: var(--teal);
   }
 
-  .column:has([data-open='true']) [data-in-reach] {
+  /* The open list has the next lesson in it. Once this one is done, the way on stands in the page. */
+  .column:has([data-open='true']) [data-in-reach]:not([data-done='true']) {
     display: none;
+  }
+
+  .column:has([data-open='true']) [data-in-reach] {
+    position: static;
+    order: 1;
+  }
+
+  .column:has([data-open='true']) [data-in-reach]::before {
+    content: none;
   }
 
   .column .practice,

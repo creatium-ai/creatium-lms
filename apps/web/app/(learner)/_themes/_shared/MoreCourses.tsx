@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
-import type { CoursePages } from '../../_courses/use-course-pages';
+import type { ListPages } from '../../_courses/use-list-pages';
 import { useLook } from './look';
 
 interface MoreCoursesProps {
-  pages: CoursePages;
+  pages: ListPages<unknown>;
   more: (button: HTMLButtonElement) => void;
 }
 
@@ -20,6 +20,7 @@ export function MoreCourses({ pages, more }: MoreCoursesProps): JSX.Element | nu
       {failed ? <p>More courses could not load.</p> : null}
       <button
         type="button"
+        data-more-courses=""
         className={ui.button}
         aria-busy={failed ? undefined : pages.status === 'loading'}
         onClick={(event) => more(event.currentTarget)}

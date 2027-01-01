@@ -13,6 +13,7 @@ export interface LearnerRow {
   /** The enrolment, which stays the same when a person is removed and enrolled again. */
   key: string;
   userId: string;
+  removalReview?: string;
   name: string;
   status: LearnerStatus;
   /** 0 to 1, for a bar. */
@@ -25,6 +26,8 @@ export interface LearnerRow {
   completedAt: string | null;
   /** Somebody marked it as completed by hand. Null when the person completed it themselves. */
   mark: CompletionMark | null;
+  /** They completed it, and take it again now for a new certificate. */
+  renewing?: boolean | undefined;
   lastActiveAt: string | null;
   enrolledAt: string;
   /** "12 Jan 2027". Null without a due date. */
@@ -102,6 +105,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
   return {
     key: learner.enrolmentId,
     userId: learner.userId,
+    removalReview: learner.removalReview,
     name: shownName(learner),
     status: statusOf(learner),
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
@@ -109,6 +113,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     watched: watched >= 1 ? readableTime(watched) : null,
     completedAt: mark?.day ?? learner.completedAt,
     mark,
+    renewing: learner.renewing,
     lastActiveAt: lastActiveOf(learner),
     enrolledAt: learner.enrolledAt,
     ...dueWords(learner.dueAt),

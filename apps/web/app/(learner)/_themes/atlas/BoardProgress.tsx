@@ -1,6 +1,9 @@
 'use client';
 
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { JSX } from 'react';
+import { PHONE } from './CourseSearch';
+import { PhoneProgress } from './PhoneProgress';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { CourseTotals, RecentCourse } from '../../_learning/model';
 import { Stat } from '../_shared/analytics-parts';
@@ -56,6 +59,9 @@ function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
 
 /** What all the person's courses add up to, in the words and cards of the home. */
 export function BoardProgress({ courses }: { courses: CourseTotals }): JSX.Element {
+  if (useMediaQuery(PHONE)) {
+    return <PhoneProgress courses={courses} />;
+  }
   return (
     <>
       <Numbers courses={courses} />

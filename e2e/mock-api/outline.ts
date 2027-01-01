@@ -41,6 +41,7 @@ function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
     id,
     title,
     description,
+    ...(enrolment.course.optional && { optional: true }),
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -69,7 +70,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     session.failOutlines -= 1;
     return { ok: false, failure: { status: 500, code: 'internal' } };
   }
-  const items = itemsOf(found);
+  const items = itemsOf(found).filter((item) => !item.course.optional);
   const state = stateOf(found);
   const body: MyOutline = {
     courseId,
@@ -77,6 +78,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     objectives: objectivesOf(found.course),
     ...coverOf(found.course),
     state,
+    renewing: found.renewing,
     completedAt: found.completedAt,
     completedByHand: found.completedByHand,
     completedDay: found.completedDay,

@@ -10,6 +10,7 @@ import {
   DownloadMyData,
   GoogleSignIn,
   MyLms,
+  MyPolicies,
 } from './parts';
 import ui from './ui.module.css';
 
@@ -19,6 +20,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  policies,
   ...own
 }: SettingsProps): JSX.Element {
   return (
@@ -32,6 +34,7 @@ export function Settings({
       <GoogleSignIn since={google} />
       {lms ? <MyLms items={lms} /> : null}
       <CalendarCard calendar={calendar} />
+      {policies ? <MyPolicies items={policies} /> : null}
       {desktopApp ? <DesktopLink /> : null}
       <DownloadMyData />
       <RememberEmpty

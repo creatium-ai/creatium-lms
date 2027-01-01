@@ -51,6 +51,8 @@ export interface HomeModule {
   state: 'done' | 'current' | 'started' | 'not_started';
   /** How far, 0 to 100. */
   percent: number;
+  /** None of its lessons is required. */
+  optional?: boolean;
   /** Its next lesson, or its first one once it is done. */
   href: string;
 }
@@ -76,6 +78,8 @@ export interface HomeCourse {
   modules: readonly HomeModule[] | null;
   /** What it is, or how many of its lessons are done. Left out when nobody can say. */
   about?: string;
+  /** When its next lesson opens, while everything left to do is still closed. */
+  opensAt?: string;
   /** The lesson to go on with. Left out: it is done, holds one thing, or could not be read. */
   next?: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'>;
 }
@@ -109,6 +113,8 @@ export interface LearnerHome extends HomeCourses {
   totals?: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
+  /** They never had a course, and the company has some they can join. */
+  hasOffers?: boolean;
   /** The skills of their profile. Empty for most people. */
   skills: readonly Skill[];
 }

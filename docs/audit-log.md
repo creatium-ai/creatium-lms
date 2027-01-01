@@ -28,8 +28,10 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People enrolled in a course by hand or by a file, one record for each person and course, and enrollments
   taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
+- A person who began a course again to [renew their certificate](certificate-renewal.md)
 - Pictures made for a course by AI: who asked for one, or that it was made for a new course
-- Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
+- Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
+  enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to

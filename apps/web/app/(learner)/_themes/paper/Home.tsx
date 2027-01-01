@@ -7,7 +7,6 @@ import { HomeCoach } from './HomeCoach';
 import { HomeCourse } from './HomeCourse';
 import { HomeFrame } from './HomeFrame';
 import { HomeModules } from './HomeModules';
-import { HomeOthers } from './HomeOthers';
 import { HomeSkills } from './HomeSkills';
 import { NoCourses } from './NoCourses';
 
@@ -32,7 +31,12 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
     return home.courses === null ? (
       <Unread talk={talk} />
     ) : (
-      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={home.hasHistory} />
+      <NoCourses
+        coach={coach}
+        hasFinishedAll={hasFinishedAll}
+        hasHistory={home.hasHistory}
+        hasOffers={home.hasOffers}
+      />
     );
   }
   const hasModules = active.modules === null || active.modules.length > 0;
@@ -51,7 +55,6 @@ export function Home({ home }: { home: LearnerHome }): JSX.Element {
     <>
       <h1 className={styles.hidden}>Home</h1>
       <Main home={home} />
-      <HomeOthers home={home} />
       {home.skills.length === 0 ? null : <HomeSkills skills={home.skills} />}
     </>
   );

@@ -25,15 +25,26 @@ import {
   type LinkValues,
 } from '../_form/link-shown';
 import { pageError } from '../_form/video-page';
-import { changedTo, isUploadedVideo, oneLine, type DraftItem } from './draft';
+import { isUploadedVideo, itemOf, oneLine, type DraftItem } from './draft';
 import { ITEM_ERRORS } from './editor-copy';
+import { checkOpening, openingError, openingValues, type OpeningValues } from './opening';
 
-export type ItemCheck = { ok: true; item: DraftItem } | { ok: false; errors: FieldErrors };
+/** `opens`: what is wrong with when it opens, which only a lesson of a course has. */
+export type ItemErrors = FieldErrors & { opens?: string };
+export type ItemCheck = { ok: true; item: DraftItem } | { ok: false; errors: ItemErrors };
 
 /** What the form holds about an item. */
-export type ItemValues = FormValues & LinkValues;
+export type ItemValues = FormValues &
+  LinkValues & {
+    optional?: boolean;
+    opens: OpeningValues;
+  };
 
-export const EMPTY_ITEM: ItemValues = { ...EMPTY_FORM, ...EMPTY_LINK };
+export const EMPTY_ITEM: ItemValues = {
+  ...EMPTY_FORM,
+  ...EMPTY_LINK,
+  opens: openingValues(null),
+};
 
 /** An address as people know it: without its scheme. */
 export const addressName = (url: string): string =>
@@ -44,6 +55,8 @@ export const addressName = (url: string): string =>
 
 export const itemValues = (item: DraftItem | null): ItemValues => ({
   ...(item ? valuesOf(item) : EMPTY_FORM),
+  ...(item?.optional && { optional: true }),
+  opens: openingValues(item?.opens),
   ...(item?.content.kind === 'link' ? linkValuesOf(item.content) : EMPTY_LINK),
 });
 
@@ -118,17 +131,17 @@ function rulesOf(was: DraftItem | null): FormRules {
 export function checkItem(values: ItemValues, was: DraftItem | null, key: string): ItemCheck {
   const description = oneLine(values.description);
   const title = titleOf(values, isFixed(was));
-  const { activity: _activity, openIn: _openIn, mayRecord: _mayRecord, ...form } = values;
+  const { activity: _activity, openIn: _openIn, ...about } = values;
+  const { mayRecord: _mayRecord, opens: _opens, ...form } = about;
   const course = { ...form, title, description: '', objectives: '', category: '' };
   const checked = checkForm(course, rulesOf(was));
-  const errors = errorsOf(checked, values, was);
+  const opening = checkOpening(values.opens, was?.opens);
+  const errors = { ...errorsOf(checked, values, was), ...openingError(opening) };
   const content = checked.ok ? (typedIn(checked.body, values, was) ?? was?.content) : null;
-  if (!content || Object.keys(errors).length > 0) {
+  if (!content || !opening.ok || Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
-  const typed = { title, description: description || null, content };
-  return {
-    ok: true,
-    item: was ? changedTo(was, typed) : { key, id: null, started: false, ...typed },
-  };
+  const words = { title, description: description || null, content };
+  const typed = { optional: values.optional, opens: opening.opens, ...words };
+  return { ok: true, item: itemOf(was, typed, key) };
 }

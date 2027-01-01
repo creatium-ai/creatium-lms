@@ -7,7 +7,7 @@ import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
 import { lessonsWithoutTool } from './tools.js';
-import { canBePublished, closedItem, type NamedItem } from './values.js';
+import { canBePublished, closedItem, isAllHidden, type NamedItem } from './values.js';
 
 const { courses } = schema;
 
@@ -21,11 +21,23 @@ export type PublishResult =
   | { status: 'updated'; course: CourseRow; finished?: number }
   | Exclude<CourseChangeResult, { status: 'updated' }>
   | { status: 'modules_changed' }
+  /** Learners would see none of its lessons. */
+  | { status: 'shown_lesson' }
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
 
 /** Whether the course is made of something else than what was seen. Not known: no. */
-const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
   seen !== undefined && seen !== modulesRevision;
+
+/** Publishing can leave the module revision unchanged. Check both under the course lock. */
+export function appendRefusal(course: CourseRow, revision?: number, wasPublished?: boolean) {
+  if (isUnseen(course, revision)) {
+    return { status: 'modules_changed' } as const;
+  }
+  return course.published && wasPublished === false
+    ? ({ status: 'published_meanwhile' } as const)
+    : undefined;
+}
 
 /** What a course of one part answers without a change: it is another than was seen, or so already. */
 export function asItIs(
@@ -72,6 +84,9 @@ async function refusalOf(
   const closed = course.hasModules && closedItem(modules);
   if (closed) {
     return { status: 'not_openable', item: closed };
+  }
+  if (isAllHidden(modules)) {
+    return { status: 'shown_lesson' };
   }
   if (!course.hasModules || !canBePublished(modules)) {
     return { status: 'not_launchable' };

@@ -1,7 +1,9 @@
 import {
   and,
+  count,
   desc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   isNotNull,
@@ -37,6 +39,8 @@ export interface LibraryFilter {
   archived: boolean;
   after?: LibraryListKey;
   limit: number;
+  /** Include package presence outside the current filters and page. */
+  withPackagePresence?: boolean;
 }
 
 // By hand: Drizzle leaves the table out of a name when it selects from one table, and `id` would
@@ -115,9 +119,36 @@ export async function findLibraryItem(
   return found && { ...found.item, file: found.file };
 }
 
-export interface LibraryPage extends Page<LibraryItemRecord, LibraryListKey> {
+export interface LibraryListSummary {
   /** How many fit the filter, over all pages. */
   total: number;
+  hasPackageItems?: boolean;
+}
+
+export interface LibraryPage extends Page<LibraryItemRecord, LibraryListKey>, LibraryListSummary {}
+
+async function librarySummary(
+  db: Database,
+  filter: LibraryFilter,
+  fits: ReturnType<typeof and>,
+): Promise<LibraryListSummary> {
+  if (!filter.withPackagePresence) {
+    return { total: await db.$count(libraryItems, fits) };
+  }
+  const packages = db
+    .select({ id: libraryItems.id })
+    .from(libraryItems)
+    .where(
+      and(
+        eq(libraryItems.organisationId, filter.organisationId),
+        inArray(libraryItems.kind, ['scorm', 'cmi5']),
+      ),
+    );
+  const [summary] = await db
+    .select({ total: count(), hasPackageItems: exists(packages).mapWith(Boolean) })
+    .from(libraryItems)
+    .where(fits);
+  return summary;
 }
 
 /** One item more than the limit when there is a next page, newest first, searched by title. */
@@ -133,7 +164,7 @@ export async function libraryRows(db: Database, filter: LibraryFilter) {
   const further = after
     ? sql`(${libraryItems.createdAt}, ${libraryItems.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`
     : undefined;
-  const total = await db.$count(libraryItems, fits);
+  const summary = await librarySummary(db, filter, fits);
   const rows = await db
     .select({ item: record, file: lessonFiles, at: timeText(sql`${libraryItems.createdAt}`) })
     .from(libraryItems)
@@ -141,12 +172,12 @@ export async function libraryRows(db: Database, filter: LibraryFilter) {
     .where(and(fits, further))
     .orderBy(desc(libraryItems.createdAt), desc(libraryItems.id))
     .limit(filter.limit + 1);
-  return { rows: rows.map(({ item, file, at }) => ({ item: { ...item, file }, at })), total };
+  return { rows: rows.map(({ item, file, at }) => ({ item: { ...item, file }, at })), ...summary };
 }
 
 /** Newest first, searched by title. */
 export async function listLibraryItems(db: Database, filter: LibraryFilter): Promise<LibraryPage> {
-  const { rows, total } = await libraryRows(db, filter);
+  const { rows, ...summary } = await libraryRows(db, filter);
   const page = toPage(rows, filter.limit, (row) => ({ at: row.at, id: row.item.id }));
-  return { items: page.items.map((row) => row.item), next: page.next, total };
+  return { items: page.items.map((row) => row.item), next: page.next, ...summary };
 }

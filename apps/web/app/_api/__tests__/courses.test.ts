@@ -172,6 +172,13 @@ describe('the courses API: changes', () => {
     const del = answering(200, anEnrolment({ removedAt: '2026-11-04T00:00:00.000Z' }));
     await removeEnrolment(COURSE_ID, LEARNER_ID, session(del));
     expect(request(del)).toEqual(['DELETE', `${ONE}/enrolments/${LEARNER_ID}`]);
+    const reviewed = answering(200, anEnrolment());
+    const review = 'a'.repeat(64);
+    await removeEnrolment(COURSE_ID, LEARNER_ID, session(reviewed), review);
+    expect(request(reviewed)).toEqual([
+      'DELETE',
+      `${ONE}/enrolments/${LEARNER_ID}?review=${review}`,
+    ]);
   });
 });
 

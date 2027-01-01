@@ -1,6 +1,6 @@
 {
-  "id": "be3fe330-0d84-4a1a-98c9-eca182e1fd5f",
-  "prevId": "8fa37c53-e1cb-4dbd-a03d-1cbdbe7573a5",
+  "id": "22c3c94e-d964-4920-ab70-1e4671bcae3a",
+  "prevId": "0a847ff4-5c20-413f-8ddd-a1da08064bd2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -483,13 +483,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'invited'"
-        },
-        "coach_memory_off": {
-          "name": "coach_memory_off",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "deactivated_at": {
           "name": "deactivated_at",
@@ -5352,6 +5345,22 @@
           "method": "btree",
           "with": {}
         },
+        "course_items_removed": {
+          "name": "course_items_removed",
+          "columns": [
+            {
+              "expression": "removed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"course_items\".\"removed_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "course_items_page": {
           "name": "course_items_page",
           "columns": [
@@ -7494,34 +7503,6 @@
         }
       },
       "indexes": {
-        "attempts_enrolment_finished": {
-          "name": "attempts_enrolment_finished",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "completed_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"attempts\".\"completed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "attempts_enrolment_item": {
           "name": "attempts_enrolment_item",
           "columns": [
@@ -7673,19 +7654,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": false
-        },
-        "coach_note": {
-          "name": "coach_note",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note_forgotten": {
-          "name": "note_forgotten",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "recorded_at": {
           "name": "recorded_at",
@@ -11806,13 +11774,6 @@
           "notNull": true,
           "default": true
         },
-        "remembers": {
-          "name": "remembers",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -12686,6 +12647,244 @@
         "survey_asked_outcome_known": {
           "name": "survey_asked_outcome_known",
           "value": "\"survey_asked\".\"outcome\" in ('sent', 'skipped')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_certificate_settings": {
+      "name": "course_certificate_settings",
+      "schema": "",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "valid_for_months": {
+          "name": "valid_for_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "certificate_settings_course": {
+          "name": "certificate_settings_course",
+          "tableFrom": "course_certificate_settings",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "certificate_term": {
+          "name": "certificate_term",
+          "value": "\"course_certificate_settings\".\"valid_for_months\" between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_certificates": {
+      "name": "course_certificates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enrolment_id": {
+          "name": "enrolment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_on": {
+          "name": "completed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "company": {
+          "name": "company",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course": {
+          "name": "course",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shared": {
+          "name": "shared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "certificate_of_company": {
+          "name": "certificate_of_company",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "certificate_of_enrolment": {
+          "name": "certificate_of_enrolment",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "certificate_completion": {
+          "name": "certificate_completion",
+          "columns": [
+            {
+              "expression": "enrolment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"course_certificates\".\"withdrawn_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "certificate_enrolment": {
+          "name": "certificate_enrolment",
+          "tableFrom": "course_certificates",
+          "tableTo": "enrolments",
+          "columnsFrom": [
+            "enrolment_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "certificate_expiration": {
+          "name": "certificate_expiration",
+          "value": "\"course_certificates\".\"expires_on\" is null or \"course_certificates\".\"expires_on\" > \"course_certificates\".\"completed_on\""
+        },
+        "certificate_recipient": {
+          "name": "certificate_recipient",
+          "value": "(\"course_certificates\".\"recipient\" is null) = (\"course_certificates\".\"issued_at\" is null)"
+        },
+        "certificate_private_pending": {
+          "name": "certificate_private_pending",
+          "value": "not \"course_certificates\".\"shared\" or (\"course_certificates\".\"issued_at\" is not null and \"course_certificates\".\"withdrawn_at\" is null)"
+        },
+        "certificate_safe_recipient": {
+          "name": "certificate_safe_recipient",
+          "value": "\"course_certificates\".\"recipient\" is not distinct from public.course_certificate_name(\"course_certificates\".\"recipient\")"
         }
       },
       "isRLSEnabled": false
@@ -14847,6 +15046,300 @@
       },
       "isRLSEnabled": false
     },
+    "public.notification_group_members": {
+      "name": "notification_group_members",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "notice_group_user": {
+          "name": "notice_group_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_group_members_organisation_id_organisations_id_fk": {
+          "name": "notification_group_members_organisation_id_organisations_id_fk",
+          "tableFrom": "notification_group_members",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notice_group_fk": {
+          "name": "notice_group_fk",
+          "tableFrom": "notification_group_members",
+          "tableTo": "notification_groups",
+          "columnsFrom": [
+            "group_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notice_group_user_fk": {
+          "name": "notice_group_user_fk",
+          "tableFrom": "notification_group_members",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "notification_group_members_group_id_user_id_pk": {
+          "name": "notification_group_members_group_id_user_id_pk",
+          "columns": [
+            "group_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.notification_groups": {
+      "name": "notification_groups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "notification_groups_name": {
+          "name": "notification_groups_name",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_groups_organisation_id_organisations_id_fk": {
+          "name": "notification_groups_organisation_id_organisations_id_fk",
+          "tableFrom": "notification_groups",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "notification_groups_company": {
+          "name": "notification_groups_company",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "notification_groups_length": {
+          "name": "notification_groups_length",
+          "value": "char_length(btrim(\"notification_groups\".\"name\")) between 1 and 60"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.notification_people": {
+      "name": "notification_people",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "notification_id": {
+          "name": "notification_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "notice_notification_user": {
+          "name": "notice_notification_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_people_organisation_id_organisations_id_fk": {
+          "name": "notification_people_organisation_id_organisations_id_fk",
+          "tableFrom": "notification_people",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notice_notification_fk": {
+          "name": "notice_notification_fk",
+          "tableFrom": "notification_people",
+          "tableTo": "notifications",
+          "columnsFrom": [
+            "notification_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notice_notification_user_fk": {
+          "name": "notice_notification_user_fk",
+          "tableFrom": "notification_people",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "notification_people_notification_id_user_id_pk": {
+          "name": "notification_people_notification_id_user_id_pk",
+          "columns": [
+            "notification_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.notification_receipts": {
       "name": "notification_receipts",
       "schema": "",
@@ -15120,6 +15613,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "reminder": {
+          "name": "reminder",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reminded": {
+          "name": "reminded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -15293,7 +15800,7 @@
       "checkConstraints": {
         "notifications_audience": {
           "name": "notifications_audience",
-          "value": "\"notifications\".\"audience\" in ('everyone','team','course')"
+          "value": "\"notifications\".\"audience\" in ('everyone','team','course','people','group')"
         },
         "notifications_title": {
           "name": "notifications_title",

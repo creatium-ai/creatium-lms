@@ -33,6 +33,7 @@ const ON_THE_FIELD: readonly Reason[] = [
   'email_taken',
   'email_fixed',
   'email_moved',
+  'name_moved',
   'own_moved',
   'own_taken',
   'own_choice_gone',
@@ -49,10 +50,10 @@ const status = (text: string): JSX.Element => (
   </Notice>
 );
 
-function Reload({ onReload }: { onReload: () => void }): JSX.Element {
+export function Reload({ onReload }: { onReload?: () => void }): JSX.Element {
   const router = useRouter();
   const reload = (): void => {
-    onReload();
+    onReload?.();
     router.refresh();
   };
   return (
@@ -80,7 +81,9 @@ function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element 
     case 'company_limit':
       return alert(result.message);
     case 'refused':
-      return refusedMessage(result);
+      return result.reason === 'admin_review_needed'
+        ? alert(REASON_COPY.admin_review_needed, <Reload onReload={clear} />)
+        : refusedMessage(result);
     case 'unreachable':
       return alert(UNREACHABLE, <Reload onReload={clear} />);
     case 'failed':

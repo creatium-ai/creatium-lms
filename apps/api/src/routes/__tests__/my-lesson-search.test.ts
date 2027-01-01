@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ErrorBody, FoundLessons } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { LINK_ITEM, PAGE_ITEM, seedInModules, seedPage } from '@open-lms/db/testing';
+import { PAGE_ITEM, seedInModules, seedPage } from '@open-lms/db/testing';
 import { encodeCursor } from '../../cursor.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
@@ -14,7 +14,6 @@ beforeAll(async () => {
   learner = await w.actor();
   const { pageId } = await seedPage(w.db, w.org, 'Ask <b>why</b> before you negotiate.');
   const lessons = Array.from({ length: 12 }, (_unused, index) => ({
-    ...LINK_ITEM,
     title: `Topic ${index}`,
   }));
   const { courseId } = await seedInModules(w.db, w.org, [
@@ -46,7 +45,13 @@ describe('GET /me/lesson-search', () => {
     const rest = FoundLessons.parse(
       (await search(`q=topic&cursor=${first.nextCursor ?? ''}`)).body,
     );
-    expect(rest).toMatchObject({ items: [{}, {}], nextCursor: null });
+    expect(rest.items).toHaveLength(2);
+    expect(rest.nextCursor).toBeNull();
+    const topics = [...first.items, ...rest.items];
+    for (const topic of topics) {
+      expect(topic).toMatchObject({ kind: 'link', itemId: expect.any(String) });
+    }
+    expect(new Set(topics.map(({ itemId }) => itemId)).size).toBe(12);
   });
 
   it('finds nothing for someone without the course, here or in another company', async () => {

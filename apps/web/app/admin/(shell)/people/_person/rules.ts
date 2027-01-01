@@ -25,7 +25,7 @@ export interface PersonEdit {
   email?: string;
   ownFields?: GivenValue[];
   /** What the page showed of them. */
-  was?: { email?: string; ownFields?: GivenValue[] };
+  was?: { displayName?: string | null; email?: string; ownFields?: GivenValue[] };
 }
 
 export type PersonAction =
@@ -33,13 +33,22 @@ export type PersonAction =
   | { kind: 'deactivate' }
   | { kind: 'reactivate' }
   | { kind: 'give_role'; role: Role }
-  | { kind: 'remove_role'; role: Role };
+  /** The Roles directory removes the current role. A reviewed Person dialog needs its grant. */
+  | {
+      kind: 'remove_role';
+      role: Role;
+      mode: 'current' | 'reviewed';
+      grant?: string;
+      adminGrantReview?: Person['adminGrantReview'];
+    };
 
 export type Reason =
   | 'permission_lost'
   | 'above_you'
   | 'yourself'
   | 'role_above_you'
+  | 'role_changed'
+  | 'admin_review_needed'
   | 'own_admin_role'
   | 'not_allowed'
   | 'last_it_admin'
@@ -47,6 +56,7 @@ export type Reason =
   | 'email_fixed'
   /** Someone else changed it since the page showed it. */
   | 'email_moved'
+  | 'name_moved'
   | 'own_moved'
   /** Somebody has the same, in a field where no two people can. */
   | 'own_taken'

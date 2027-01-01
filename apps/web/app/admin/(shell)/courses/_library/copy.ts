@@ -50,6 +50,10 @@ export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
   { value: 'roleplay', label: 'Roleplays' },
   { value: 'link', label: 'Web pages' },
 ];
+export const PACKAGE_FILTERS = [
+  { value: 'scorm', label: 'SCORM packages' },
+  { value: 'cmi5', label: 'cmi5 packages' },
+] as const;
 
 /** What is offered, or what was put away. */
 export const PLACES = [
@@ -75,7 +79,9 @@ export const LIBRARY_COPY = {
   own: 'On their own',
   search: 'Search the library',
   type: 'Type',
+  ownType: 'Library type',
   anyType: 'All',
+  allTypes: 'All types',
   show: 'Show',
   list: 'Library',
   region: 'Library items',
@@ -96,6 +102,7 @@ export const LIBRARY_COPY = {
   firstPage: 'Go to the first page',
   clear: 'Clear search and filters',
   recovered: 'That page link no longer works, so this is the first page.',
+  refusedType: 'That package type is unavailable, so the type filter was cleared.',
   refusedSearch:
     'That search could not be run, so everything is shown. A search can be up to 100 characters.',
   loading: 'Loading the library.',
@@ -112,6 +119,29 @@ export const ADD_COPY = {
   tool: 'Assessment',
   video: 'Upload a video',
   package: 'Upload a package',
+  libraryPackage: 'SCORM or cmi5 package',
+  libraryPackageNote: 'A zip for many courses',
+} as const;
+
+export const ADD_PACKAGE_COPY = {
+  title: 'Add a package',
+  lead: 'It is kept here once, and many courses can use it.',
+  another: 'Choose another file',
+  maybeThere:
+    'The package may be in the library already. Try again to find out: the same file is not added twice.',
+  closing: {
+    sending: { title: 'Stop sending the package?', message: 'Nothing of it is kept.' },
+    sendingAgain: {
+      title: 'Stop sending the package?',
+      message:
+        'It may be in the library already, from the first try. Look there before you send it again.',
+    },
+    checking: {
+      title: 'Close before the check is done?',
+      message:
+        'The package may still be added to the library, but you will not see whether it was, or why not.',
+    },
+  },
 } as const;
 
 export const showAllText = (total: number): string => `Show all ${total}`;

@@ -67,7 +67,10 @@ let adminId: string;
 /** A lesson that opens a tool, its score column, and the same in the library. */
 async function seedToolLesson(): Promise<void> {
   toolId = (await seedLtiTool(old.db, oak, { deepLinkUrl })).id;
-  const { items } = await seedInModules(old.db, oak, [toolItem(toolId)]);
+  const { items } = await seedInModules(old.db, oak, [
+    { ...toolItem(toolId), optional: true, hidden: true, opensAfterDays: 14 },
+    {},
+  ]);
   [toolLesson] = items;
   ltiParams = JSON.stringify({
     toolId,
@@ -185,7 +188,14 @@ describe('writing a company into a new LMS', () => {
       expect.objectContaining({ id: toolId, deep_link_url: deepLinkUrl }),
     );
     expect(written.course_items).toContainEqual(
-      expect.objectContaining({ id: toolLesson, ...withTool }),
+      expect.objectContaining({
+        id: toolLesson,
+        optional: expect.stringMatching(/^t/),
+        hidden: expect.stringMatching(/^t/),
+        opens_at: null,
+        opens_after_days: '14',
+        ...withTool,
+      }),
     );
     expect(written.library_items).toContainEqual(expect.objectContaining(withTool));
     expect(written.lti_line_items).toContainEqual(
@@ -214,6 +224,28 @@ describe('writing a company into a new LMS', () => {
     );
     expect(await t.db.select().from(enrolments)).not.toEqual([]);
     expect(await t.db.select().from(schema.mailQueue)).toEqual([]);
+  });
+
+  it('gives nobody a certificate again for what they finished before', async () => {
+    const settings = copy.courses.map(({ id }) => ({
+      course_id: id,
+      organisation_id: oak,
+      enabled: 'true',
+      valid_for_months: null,
+    }));
+    const done = copy.enrolments.map((row) => ({ ...row, completed_at: '2026-12-08 09:00:00+00' }));
+    await arrive(t.db, adminId, {
+      ...copy,
+      course_certificate_settings: settings,
+      enrolments: done,
+      course_certificates: [],
+      course_renewals: [],
+    });
+    expect(done).not.toEqual([]);
+    expect(await t.db.select().from(schema.courseCertificateSettings)).toHaveLength(
+      settings.length,
+    );
+    expect(await t.db.select().from(schema.courseCertificates)).toEqual([]);
   });
 
   it('enrolls people by itself again afterwards', async () => {

@@ -24,9 +24,21 @@ const personNamed = (finds: Selected['finds']) => (index: number) =>
 /** One or more for each list that takes a filter. */
 export const SELECTED: readonly Selected[] = [
   {
+    route: '/admin/notifications/people',
+    filter: 'search=asha',
+    rows: 'people',
+    finds: (i) => i % 2 === 0 && personNamed(ASHA)(i),
+  },
+  {
     route: '/audit-events',
     filter: 'action=person.created',
     rows: 'events',
+    finds: (index) => index % 2 === 0,
+  },
+  {
+    route: '/company-policies/:id/people',
+    filter: 'accepted=yes',
+    rows: 'people',
     finds: (index) => index % 2 === 0,
   },
   { route: '/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
@@ -41,6 +53,12 @@ export const SELECTED: readonly Selected[] = [
   { route: '/people', filter: 'q=zoe', rows: 'people', finds: personNamed(ZOE) },
   { route: '/people', filter: 'status=invited', rows: 'people', finds: (index) => index % 2 === 1 },
   { route: '/progress/courses', filter: 'search=asha', rows: 'courses', finds: ASHA },
+  {
+    route: '/progress/courses/:courseId/gradebook',
+    filter: 'search=asha',
+    rows: 'enrolled',
+    finds: (index) => index < ROWS && personNamed(ASHA)(index),
+  },
   {
     route: '/progress/courses/:courseId/learners',
     filter: 'status=finished',

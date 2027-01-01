@@ -89,6 +89,8 @@ describe('a course from a file', () => {
     const files = place();
     await expectFiles(t.db, org, [files]);
     const made = wholeCourse(files);
+    // It is in the file as well, whether somebody has to take it or not.
+    made.modules![0]!.items[1]!.optional = true;
     await add(made);
     const records = await t.db
       .select({ action: auditEvents.action, details: auditEvents.details })
@@ -96,6 +98,39 @@ describe('a course from a file', () => {
       .where(eq(auditEvents.targetId, made.id));
     expect(records).toEqual([
       { action: 'course.created', details: { modules: '2', lessons: '2' } },
+    ]);
+  });
+
+  it('keeps a hidden module and a hidden lesson hidden', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    made.modules![0]!.items[1]!.hidden = true;
+    made.modules![1]!.hidden = true;
+    await add(made);
+    const modules = await storedModules.modulesOf(t.db, made.id);
+    const items = await storedModules.itemsOf(t.db, made.id);
+    expect(modules.map(({ hidden }) => hidden)).toEqual([false, true]);
+    expect(items.filter(({ hidden }) => hidden).map(({ id }) => id)).toEqual([
+      made.modules![0]!.items[1]!.id,
+    ]);
+  });
+
+  it('keeps the day a module and a lesson open', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    const opensAt = new Date('2095-01-05T09:00:00Z');
+    Object.assign(made.modules![0]!.items[1]!, { opensAt });
+    Object.assign(made.modules![1]!, { opensAfterDays: 3 });
+    await add(made);
+    expect(await storedModules.modulesOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt: null, opensAfterDays: 3 },
+    ]);
+    expect(await storedModules.itemsOf(t.db, made.id)).toMatchObject([
+      { opensAt: null, opensAfterDays: null },
+      { opensAt, opensAfterDays: null },
     ]);
   });
 

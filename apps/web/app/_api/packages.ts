@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  AppendModulePackageQuery,
   Cmi5Package,
   CourseParams,
   ItemParams,
@@ -104,9 +105,34 @@ export async function forwardItemPackage(
   const target = targetOf(given);
   const { kind } = given;
   const seen = seenQuery(request);
-  if (!target || seen === null || !isPackageKind(kind) || request.body === null) {
+  const query = seen === null ? null : placeQuery(request, seen, target?.method);
+  if (!target || query === null || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, path: `${target.path}/${kind}-package${seen}` };
+  const to = { ...target, path: `${target.path}/${kind}-package${query}` };
   return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
+}
+
+/** Pass the reviewed state for appends only. Reject repeated values before forwarding a ZIP. */
+function placeQuery(request: Request, seen: string, method?: Target['method']): string | null {
+  if (method !== 'POST') {
+    return seen;
+  }
+  const params = new URL(request.url).searchParams;
+  const revisions = params.getAll('revision');
+  const states = params.getAll('wasPublished');
+  const parsed = AppendModulePackageQuery.safeParse({
+    revision: revisions[0],
+    wasPublished: states[0],
+  });
+  if (!parsed.success || revisions.length > 1 || states.length > 1) {
+    return null;
+  }
+  const query = new URLSearchParams(seen);
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (value !== undefined) {
+      query.set(key, String(value));
+    }
+  }
+  return query.size ? `?${query}` : '';
 }

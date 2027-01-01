@@ -4,7 +4,8 @@ import { LockIcon, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
-import type { CourseItem } from '../../_learning/model';
+import { LockReason } from '../../_learning/LockReason';
+import { isLocked, type CourseItem } from '../../_learning/model';
 import styles from './course.module.css';
 
 export interface RowData {
@@ -21,7 +22,7 @@ export interface RowData {
 
 /** What opens it. A lesson that waits for another one says so under its name. */
 function Way({ item, opensAfter, isClosed }: Omit<RowData, 'number' | 'module'>) {
-  if (isClosed || (item.opensAfter && !item.done)) {
+  if (isClosed || isLocked(item)) {
     return null;
   }
   return opensAfter !== null && !item.done ? (
@@ -56,11 +57,15 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
 }
 
 /** Under the name, which a long title beside it would leave no room. */
-function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
+function LockedAfter({ item }: { item: CourseItem }): JSX.Element {
   return (
     <span className={styles.after}>
-      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>
-      {lesson}
+      {isLocked(item) ? (
+        <>
+          <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>
+        </>
+      ) : null}
+      <LockReason item={item} />
     </span>
   );
 }
@@ -74,11 +79,13 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>
           {item.title}
-          {item.opensAfter && !item.done ? (
-            <LockedAfter lesson={item.condition ?? 'Opens after ' + item.opensAfter} />
-          ) : null}
+          {isLocked(item) || item.opensAt ? <LockedAfter item={item} /> : null}
         </span>
-        {item.done ? <span className={styles.note}>Done</span> : null}
+        {item.optional || item.done ? (
+          <span className={styles.note}>
+            {[item.optional && 'Optional', item.done && 'Done'].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
         <Way item={item} {...way} />
       </div>
     </li>

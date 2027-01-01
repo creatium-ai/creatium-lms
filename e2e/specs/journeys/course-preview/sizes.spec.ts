@@ -28,8 +28,16 @@ async function expectFullWidth({ main }: LearnerModulesPage): Promise<void> {
 
 /** Side by side, and not one a little higher than the other. */
 async function expectLevel(page: Page, ...parts: Locator[]): Promise<void> {
-  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
-  const middles = boxes.map((box) => box!.y + box!.height / 2);
+  const nodes = await Promise.all(parts.map((part) => part.elementHandle()));
+  // All in one moment: one after the other, a page that still moves looks like a crooked row.
+  const middles = await page.evaluate(
+    (all) =>
+      all.map((node) => {
+        const { top, height } = node!.getBoundingClientRect();
+        return top + height / 2;
+      }),
+    nodes,
+  );
   const apart = Math.max(...middles) - Math.min(...middles);
   expect(apart, `${middles.join(', ')} at ${page.viewportSize()?.width} px`).toBeLessThanOrEqual(1);
 }

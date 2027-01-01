@@ -1,5 +1,6 @@
 import { type ZodType } from 'zod';
 import {
+  AppendModulePackageQuery,
   CourseParams,
   type ErrorCode,
   ItemParams,
@@ -63,9 +64,13 @@ function receiver<L extends Launchable, R extends PackageRow, S>(
 // The database writes ids in lower case, and here they are compared as text.
 const lower = (id: string): string => id.toLowerCase();
 
-const inModule = ({ courseId, moduleId }: ModuleParams): Place => ({
+const inModule = (
+  { courseId, moduleId }: ModuleParams,
+  query: AppendModulePackageQuery,
+): Place => ({
   courseId: lower(courseId),
-  target: { moduleId: lower(moduleId) },
+  target: { moduleId: lower(moduleId), wasPublished: query.wasPublished },
+  revisionSeen: query.revision,
 });
 const atItem = ({ courseId, itemId }: ItemParams, seen: PackageSeen): Place => ({
   courseId: lower(courseId),
@@ -135,7 +140,8 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     method: 'post',
     path: '/courses/:courseId/modules/:moduleId',
     params: ModuleParams,
-    errors: [...ERRORS, 'module_full', 'course_full'],
+    query: AppendModulePackageQuery,
+    errors: [...ERRORS, 'module_full', 'course_full', 'modules_changed'],
     placeOf: inModule,
   });
   registerItemUpload(api, db, upload, receive, {

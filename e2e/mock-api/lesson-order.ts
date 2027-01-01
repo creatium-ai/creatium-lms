@@ -7,10 +7,26 @@ export interface LessonBefore {
   title: string;
   condition?: string;
   alternatives?: string[];
+  opensAt?: string;
+}
+
+/** The day a lesson opens, if it has not come. */
+const dayOf = ({ opensAt }: MockEnrolment['course']): string | undefined =>
+  opensAt && Date.parse(opensAt) > Date.now() ? opensAt : undefined;
+
+/** The day that whoever waits for this lesson reads: its own, or that of one before it. */
+function dayFrom(lesson: MockEnrolment['course'], before?: LessonBefore) {
+  const opensAt = dayOf(lesson) ?? before?.opensAt;
+  return opensAt ? { opensAt } : {};
 }
 
 /** The lesson that one of a course has to wait for, if it has to. */
 export function opensAfter(course: MockEnrolment, itemId: string): LessonBefore | undefined {
+  const own = itemsOf(course).find(({ course: item }) => item.id === itemId)?.course;
+  const opensAt = own && dayOf(own);
+  if (own && opensAt) {
+    return { id: own.id, title: own.title, alternatives: [], opensAt };
+  }
   const rule = packageRule(course, itemId);
   const before = inOrder(course, itemId);
   if (!before) {
@@ -53,8 +69,8 @@ function inOrder(course: MockEnrolment, itemId: string): LessonBefore | undefine
     if (lesson.id === itemId) {
       return attempt === null && completedAt === null ? toDo : undefined;
     }
-    if (completedAt === null) {
-      toDo = { id: lesson.id, title: lesson.title };
+    if (!lesson.optional && completedAt === null) {
+      toDo = { id: lesson.id, title: lesson.title, ...dayFrom(lesson, toDo) };
     }
   }
   return undefined;

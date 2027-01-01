@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { aListedPerson, aPerson, held } from '../../../test/people';
-import { fetchPeople, fetchPerson, setPersonRole } from '../people';
+import { fetchPeople, fetchPerson, removeReviewedAdmin, setPersonRole } from '../people';
 import { asShown, withOneAdmin } from '../one-admin';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -97,9 +97,33 @@ describe('the people API, for pages that show one admin role', () => {
     expect(calls(send)).toEqual(['DELETE it_admin']);
   });
 
+  it.each([200, 409, 404])(
+    'sends one reviewed Admin request when the API answers %s',
+    async (status) => {
+      const review = { admin: '11111111-1111-4111-8111-111111111111', itAdmin: null };
+      const code = status === 404 ? 'not_found' : 'conflict';
+      const body =
+        status === 200 ? PERSON : { error: { code, message: 'Refused', requestId: 'r' } };
+      const send = vi.fn(async (_url: string, _init: RequestInit) =>
+        Response.json(body, { status }),
+      );
+      await removeReviewedAdmin(PERSON.id, review, session(send));
+      expect(calls(send)).toEqual(['POST remove-admin']);
+      expect(send.mock.calls.at(0)?.[1].body).toBe(JSON.stringify({ adminGrantReview: review }));
+    },
+  );
+
+  it('keeps the reviewed individual grant when showing one Admin role', () => {
+    const manualGrant = '11111111-1111-4111-8111-111111111111';
+    const author = { ...held('author'), manualGrant };
+    const person = aPerson({ roles: [held('it_admin'), author] });
+    expect(withOneAdmin(person).roles).toEqual([held('admin'), author]);
+  });
+
   it('takes any other role away with one call', async () => {
     const send = answering(200);
-    await setPersonRole(PERSON.id, 'author', false, session(send));
-    expect(calls(send)).toEqual(['DELETE author']);
+    const grant = '11111111-1111-4111-8111-111111111111';
+    await setPersonRole(PERSON.id, 'author', false, session(send), grant);
+    expect(calls(send)).toEqual(['DELETE author?grant=' + grant]);
   });
 });

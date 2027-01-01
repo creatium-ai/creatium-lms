@@ -1,9 +1,10 @@
 import { looseText } from '@open-lms/maker-ui';
 import type { CourseRow, CourseState } from './course-row';
+import type { ShownOffer } from './offers';
 import type { PathGroup, PathStep } from './path-groups';
 
 /** Which courses the list shows. */
-export type Shown = CourseState | 'all';
+export type Shown = CourseState | 'all' | 'not_enrolled';
 
 export interface CourseFilter {
   shown: Shown;
@@ -22,12 +23,15 @@ const matches = (
 /** The filter that has a course, besides all of them. None has one that closed unfinished. */
 const shownAs = ({ isOver, state }: CourseRow): CourseState | null => (isOver ? null : state);
 
-/** The same for a course of a path; null while that part of the list is not read. */
+/**
+ * The same for a course of a path. Its row knows best: one that is renewed was completed too. Null
+ * while that part of the list is not read, unless the path says it was completed.
+ */
 const stepShownAs = ({ row, completedAt }: PathStep): CourseState | null => {
-  if (completedAt !== null && !row?.added) {
-    return 'completed';
+  if (row) {
+    return shownAs(row);
   }
-  return row ? shownAs(row) : null;
+  return completedAt === null ? null : 'completed';
 };
 
 /** The courses to show, with those that are done at the end. */
@@ -36,6 +40,16 @@ export function filterRows(rows: readonly CourseRow[], filter: CourseFilter): Co
   return rows
     .filter((row) => matches(filter, { title: row.title, state: shownAs(row) }))
     .sort((one, other) => isDone(one) - isDone(other));
+}
+
+/** The courses to enroll in, and among the person's own those they enrolled in just now. */
+export function filterOffers(offers: readonly ShownOffer[], filter: CourseFilter): ShownOffer[] {
+  const isNew = filter.shown === 'not_enrolled';
+  return offers.filter(({ title, row, isOld }) =>
+    isNew
+      ? !isOld && matches({ ...filter, shown: 'all' }, { title, state: null })
+      : matches(filter, { title, state: row?.state ?? null }),
+  );
 }
 
 /** The paths with a course to show, each with only those courses. */

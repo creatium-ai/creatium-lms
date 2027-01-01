@@ -6,12 +6,15 @@ import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { videoLimits as defaultLimits } from '../videos/settings.js';
+import { registerCatalogRoutes } from './catalog.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
+import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerCourseRoutes } from './courses.js';
@@ -19,15 +22,21 @@ import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
+import { registerJoinRequestRoutes } from './join-requests.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
+import { registerCertificateDownloadRoutes } from './certificate-download.js';
+import { registerCourseCertificateRoutes } from './course-certificates.js';
+import { registerCertificateRenewalRoute } from './certificate-renewal.js';
+import { registerCourseGradeRoutes } from './course-grades.js';
 import { registerPageVersions } from './lesson-page-versions.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerLessonReport } from './lesson-report.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerMySurveyRoutes } from './my-survey.js';
+import { registerLibraryPackages } from './library-packages.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
@@ -44,6 +53,8 @@ interface Uploads {
   scorm?: ScormContent;
   /** The largest video taken; see `videoLimits`. */
   videoLimits?: UploadLimits;
+  /** Whether the library keeps packages too. */
+  libraryPackages?: boolean;
 }
 
 /** Learning paths: what is in them, who has them and how far those are. */
@@ -54,6 +65,36 @@ function registerPaths(api: Api, db: () => Database): void {
   registerPathReportRoutes(api, db);
 }
 
+/** What a course asks its people and what they answer, and what it tells them. */
+function registerFeedbackAndNews(api: Api, db: () => Database): void {
+  registerCourseSurveyRoutes(api, db);
+  registerMySurveyRoutes(api, db);
+  registerCourseAnnouncementRoutes(api, db);
+}
+
+/** Whether a course gives a certificate or a grade, and the learner's own ones. */
+function registerAwards(api: Api, db: () => Database): void {
+  registerCourseCertificateRoutes(api, db);
+  registerCourseGradeRoutes(api, db);
+  registerCertificateDownloadRoutes(api, db);
+  registerCertificateRenewalRoute(api, db);
+}
+
+/** SCORM and cmi5 packages: whether they are taken, and where they go. */
+function registerPackages(
+  api: Api,
+  db: () => Database,
+  { scorm, libraryPackages = false }: Uploads,
+): void {
+  const configured = scorm !== undefined;
+  registerPackagesStatusRoute(api, { configured, library: configured && libraryPackages });
+  registerScormPackageRoutes(api, db, scorm?.store);
+  registerCmi5PackageRoutes(api, db, scorm?.store);
+  if (libraryPackages) {
+    registerLibraryPackages(api, db, scorm?.store);
+  }
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
@@ -62,6 +103,8 @@ export function registerContentRoutes(
   options: Uploads & LessonFileOptions & SampleOptions & { maker: PictureMaker },
 ): void {
   const { media, maker, scorm, videoLimits = defaultLimits(), ...sample } = options;
+  registerCatalogRoutes(api, db);
+  registerJoinRequestRoutes(api, db);
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerDraftCourses(api, db);
@@ -69,13 +112,12 @@ export function registerContentRoutes(
   registerCoursePictureRoutes(api, db);
   const { maxBytes: maxVideoBytes } = videoLimits;
   const { lessonFileMaxBytes: maxLessonFileBytes = lessonFileMaxBytes() } = options;
-  const here = { maxVideoBytes, maxLessonFileBytes };
   const settings = toolsAreOff(lti) ? undefined : lti().settings;
   const stores = { packages: scorm?.store, videos: media };
-  registerCourseFileRoutes(api, db, { ...stores, ...here, settings });
+  registerCourseFileRoutes(api, db, { ...stores, maxVideoBytes, maxLessonFileBytes, settings });
   registerCourseModuleRoutes(api, db, lti);
-  registerCourseSurveyRoutes(api, db);
-  registerMySurveyRoutes(api, db);
+  registerRemovedItems(api, db, lti);
+  registerFeedbackAndNews(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerCoursePreviewRoutes(api, readOnly(db), scorm);
   registerLessonPageRoutes(api, db);
@@ -84,13 +126,12 @@ export function registerContentRoutes(
   registerEnrolmentRoutes(api, db);
   registerAssignFile(api, db);
   registerCompletionMark(api, db);
-  registerPackagesStatusRoute(api, scorm !== undefined);
-  registerScormPackageRoutes(api, db, scorm?.store);
-  registerCmi5PackageRoutes(api, db, scorm?.store);
+  registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
   registerProgressReportRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
   registerPaths(api, db);
+  registerAwards(api, db);
 }

@@ -43,5 +43,6 @@ function render(state) {
   document.querySelector('h1').textContent = state.message || state.company || 'Loading…';
   document.querySelector('main img').toggleAttribute('hidden', !state.company);
   button('retry').hidden = !state.message;
+  document.querySelector('hr').hidden = state.phase !== 'loading';
 }
 window.bar.subscribe(render, () => button(button('find').hidden ? 'settings' : 'find').focus());

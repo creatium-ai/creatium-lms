@@ -5,6 +5,7 @@ const LINKED = 'Link or embed code';
 export const ADD_COPY = {
   ask: 'Add content',
   back: 'Back',
+  reviewCourse: 'Review course',
   format: 'How do you add it?',
   link: 'Link',
   embed: 'Embed code',
@@ -24,6 +25,12 @@ export const ADD_COPY = {
   startsAtOnce: 'Adding starts when you choose the file.',
   mayRecord: 'Let it use the microphone and camera',
   mayRecordHint: 'Learners need this to talk. Only turn it on for a site you trust.',
+} as const;
+
+/** A package that is there already, in place of an upload. */
+export const LIBRARY_PACKAGE = {
+  lead: 'Is it in the library already?',
+  choose: 'Choose from the library',
 } as const;
 
 /** What a kind of lesson is called on its tile, and the format it comes in. */
@@ -78,6 +85,7 @@ export const RECEIPT = {
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
   file: 'File',
   package: 'Package, zip file',
+  libraryPackage: 'Package, from the library',
   upload: 'Video, file',
   tool: ROW.tool,
   allLessons: 'All its lessons',

@@ -44,8 +44,15 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params video_id
-       thumbnail_url cover_photo cover_version has_modules in_order modules_revision deleted_at
+       thumbnail_url cover_photo cover_version has_modules in_order grades_enabled modules_revision deleted_at
        deleted_by created_at updated_at`,
+    ),
+  },
+  {
+    table: schema.courseCatalogSettings,
+    moves: columns(
+      `course_id organisation_id enabled ask_first places requests_told_at
+       join_code join_code_until join_code_listed`,
     ),
   },
   {
@@ -54,12 +61,23 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.courseCertificateSettings,
+    moves: columns('course_id organisation_id enabled valid_for_months'),
+  },
+  {
     table: schema.courseSurveys,
     moves: columns('course_id organisation_id enabled with_names questions updated_at'),
   },
   {
+    table: schema.courseAnnouncements,
+    moves: columns('id organisation_id course_id title text created_at edited_at'),
+  },
+  {
     table: schema.courseModules,
-    moves: columns('id organisation_id course_id title position created_at updated_at'),
+    moves: columns(
+      `id organisation_id course_id title position hidden opens_at opens_after_days created_at
+       updated_at`,
+    ),
   },
   {
     table: schema.lessonPictures,
@@ -104,9 +122,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.courseItems,
     moves: columns(
-      `id organisation_id course_id module_id kind title description position content_url
+      `id organisation_id course_id module_id optional hidden opens_at opens_after_days kind title
+       description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
-       activity open_in may_record page_id file_id video_id library_item_id removed_at created_at
+       activity open_in may_record page_id file_id video_id library_item_id grade_weight removed_at created_at
        updated_at`,
     ),
   },
@@ -148,6 +167,10 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id user_id course_id organisation_id completed_at completed_reason completed_day
        completed_by removed_at by_hand due_at ends_at created_at`,
     ),
+  },
+  {
+    table: schema.courseRequests,
+    moves: columns('id organisation_id course_id user_id created_at waiting_since'),
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {

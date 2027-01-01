@@ -79,6 +79,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     title: 'Learners',
     pages: [
       { file: 'learner-guide', title: 'For learners' },
+      { file: 'accessibility', title: 'Accessibility' },
       { file: 'ai-assistants', title: 'Claude and ChatGPT' },
     ],
   },

@@ -21,7 +21,7 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
-import { keepaliveResult } from '../_practice/skills';
+import { sendReport } from '../_practice/skills';
 
 /**
  * The browser's calls for a learner. Each goes to this site's own `/learner-api` handlers, which
@@ -34,6 +34,8 @@ export interface ClientFailure {
   /** The HTTP status; 0 when no answer came. */
   status: number;
   requestId: string | null;
+  /** What the server named in its refusal, for a call whose page has words for it. */
+  paths?: string[];
 }
 
 export type ClientResult<T> = { ok: true; data: T } | { ok: false; failure: ClientFailure };
@@ -72,8 +74,11 @@ const failed = <T>(code: string, status: number, requestId: string | null): Clie
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 function refusal<T>(status: number, body: unknown): ClientResult<T> {
-  const error = (body as { error?: { code?: unknown; requestId?: unknown } } | null)?.error;
-  return failed(text(error?.code) ?? UNEXPECTED, status, text(error?.requestId));
+  const error = (body as { error?: Record<string, unknown> } | null)?.error;
+  const code = text(error?.code) ?? UNEXPECTED;
+  const paths = z.array(z.string()).safeParse(error?.paths);
+  const named = paths.success ? { paths: paths.data } : {};
+  return { ok: false, failure: { code, status, requestId: text(error?.requestId), ...named } };
 }
 
 function send(call: ClientCall<unknown>): Promise<Response> {
@@ -185,23 +190,16 @@ export const launchPractice = (courseId: string): Promise<ClientResult<ContextLa
   });
 
 /** The session of that launch is over. It still arrives when the page is being left. */
-const postLaunchResult = (launchId: string, body: LaunchResultBody) =>
-  callLearnerApi({
-    method: 'POST',
-    path: `/me/launches/${launchId}/result`,
-    body: keepaliveResult(body),
-    shape: LaunchResultResponse,
-    keepalive: true,
-  });
-
-/** An older API rejects the skills field. Preserve completion even without a score. */
-export async function sendLaunchResult(launchId: string, body: LaunchResultBody) {
-  const result = await postLaunchResult(launchId, body);
-  if (!result.ok && result.failure.status === 400 && body.skills !== undefined) {
-    return postLaunchResult(launchId, { score: body.score });
-  }
-  return result;
-}
+export const sendLaunchResult = (launchId: string, body: LaunchResultBody) =>
+  sendReport(body, (report) =>
+    callLearnerApi({
+      method: 'POST',
+      path: `/me/launches/${launchId}/result`,
+      body: report,
+      shape: LaunchResultResponse,
+      keepalive: true,
+    }),
+  );
 
 /** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
 export const startSignIn = (

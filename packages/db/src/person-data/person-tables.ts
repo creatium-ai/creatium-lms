@@ -5,6 +5,9 @@ import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const ofAttempt = ({ userId }: PersonKey) =>
+  sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id
+    where e.user_id = ${userId})`;
 export const PLACE = columns('organisation_id user_id');
 
 /** Who a person is in the company, and what they connected and agreed to. */
@@ -153,23 +156,19 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
-    table: schema.pushDevices,
-    time: schema.pushDevices.createdAt,
+    table: schema.companyPolicyAcceptances,
+    time: schema.companyPolicyAcceptances.acceptedAt,
     file: 'person',
-    as: 'devices',
-    why: 'where they asked for phone alerts',
-    gives: columns('platform created_at'),
-    leaves: columns('id organisation_id user_id token key_hash time_zone seen_at'),
-    whose: own,
-  },
-  {
-    table: schema.notificationReceipts,
-    time: schema.notificationReceipts.sentAt,
-    file: 'person',
-    as: 'notifications',
-    why: 'when they received and opened notifications',
-    gives: columns('sent_at opened_at'),
-    leaves: [...PLACE, 'notification_id', 'pushed_at'],
+    as: 'accepted_policies',
+    why: 'the policies of the company they accepted',
+    gives: columns('version accepted_at'),
+    leaves: [...PLACE, 'policy_id'],
+    // By the name it had when they read it.
+    reads: {
+      policy: sql`(select v.title from company_policy_versions v
+        where v.policy_id = company_policy_acceptances.policy_id
+          and v.version = company_policy_acceptances.version)`,
+    },
     whose: own,
   },
   {

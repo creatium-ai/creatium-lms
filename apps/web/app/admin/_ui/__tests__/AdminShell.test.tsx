@@ -175,10 +175,11 @@ describe('the frame', () => {
   });
 
   it.each([
-    ['a square logo', [80, 80], '/icon.png', '/own.png'],
+    ['a square logo beside a tab icon', [80, 80], '/icon.png', '/icon.png'],
+    ['a square logo alone', [80, 80], null, '/own.png'],
     ['a wide logo beside a tab icon', [320, 40], '/icon.png', '/icon.png'],
     ['a wide logo alone', [320, 40], null, '/logo-mark.svg'],
-    ['a logo without a size', [0, 0], '/icon.png', '/own.png'],
+    ['a logo without a size', [0, 0], null, '/own.png'],
   ] as const)('shows the right mark for %s', async (_case, [width, height], icon, shown) => {
     const decoded = vi.fn(() => Promise.resolve());
     vi.stubGlobal(
@@ -196,11 +197,60 @@ describe('the frame', () => {
     );
     const mark = () =>
       screen.getByRole('link', { name: 'Admin home' }).querySelector('img')?.getAttribute('src');
-    // The logo stays until its size is known, so a square one never blinks.
-    expect(mark()).toBe('/own.png');
+    // The icon is there at once. A logo alone stays until its size is known, so it never blinks.
+    expect(mark()).toBe(icon ?? '/own.png');
     await vi.waitFor(() => expect(decoded).toHaveBeenCalled());
     await act(() => new Promise((done) => setTimeout(done)));
     expect(mark()).toBe(shown);
+  });
+
+  it('asks once more for an icon that does not load, then shows the standard mark', async () => {
+    vi.stubGlobal(
+      'Image',
+      class extends Image {
+        override decode = () => Promise.resolve();
+      },
+    );
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(320);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(40);
+    const shell = (icon: string) => (
+      <AdminShell data={MANAGER} logo="/own.png" icon={icon}>
+        page
+      </AdminShell>
+    );
+    const { rerender } = renderInTheme(shell('/icon.png'));
+    const mark = () =>
+      screen.getByRole('link', { name: 'Admin home' }).querySelector('img') as HTMLImageElement;
+    const first = mark();
+    expect(first.getAttribute('src')).toBe('/icon.png');
+
+    fireEvent.error(first);
+    expect(mark().getAttribute('src')).toBe('/icon.png');
+    expect(mark()).not.toBe(first);
+    fireEvent.error(mark());
+    await vi.waitFor(() => expect(mark().getAttribute('src')).toBe('/logo-mark.svg'));
+
+    rerender(shell('/icon.png?v=2'));
+    expect(mark().getAttribute('src')).toBe('/icon.png?v=2');
+  });
+
+  it('notices an icon that failed before the page could listen', async () => {
+    const decode = vi.fn(() => Promise.reject(new Error('EncodingError')));
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: decode,
+    });
+    try {
+      renderInTheme(
+        <AdminShell data={MANAGER} icon="/gone.png">
+          page
+        </AdminShell>,
+      );
+      const mark = () => screen.getByRole('link', { name: 'Admin home' }).querySelector('img');
+      await vi.waitFor(() => expect(mark()?.getAttribute('src')).toBe('/logo-mark.svg'));
+    } finally {
+      Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+    }
   });
 
   it("fills the window with the company's own photo, once", () => {

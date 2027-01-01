@@ -1,5 +1,5 @@
 import type { LozengeTone } from '@open-lms/maker-ui';
-import type { ShownKind } from '../../../../_api/course-shape';
+import type { Course, ShownKind } from '../../../../_api/course-shape';
 import { FILE_LABEL, type FileShown } from '../../../../_api/lesson-file';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
@@ -76,9 +76,10 @@ export const STATE_COPY: Readonly<Record<CourseState, StateCopy>> = {
 
 const counted = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`;
 
-/** What a live course holds: "3 modules, 6 lessons". */
-export const holdsText = ({ modules, items }: { modules: number; items: number }): string =>
-  `${counted(modules, 'module')}, ${counted(items, 'lesson')}`;
+export function holdsText({ modules, items, optional = 0 }: NonNullable<Course['moduleCounts']>) {
+  const lessons = counted(items + optional, 'lesson');
+  return `${counted(modules, 'module')}, ${lessons}` + (optional ? `, ${optional} optional` : '');
+}
 
 /** The line under a course's name where its type and state share it. */
 export const metaText = (course: CourseCard): string => {
@@ -201,7 +202,7 @@ export const PUBLISH_COPY = {
   unpublish: 'Unpublish',
   unpublishTitle: 'Unpublish this course?',
   unpublishBody:
-    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again.',
+    'Learners can no longer open it. What they did so far is kept, and comes back when you publish it again. Anyone who asked to join or waits for a place is taken off the list.',
   unpublished: 'Unpublished. Learners can no longer open it.',
 } as const;
 

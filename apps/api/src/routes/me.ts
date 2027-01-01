@@ -1,4 +1,7 @@
 import { MeResponse } from '@open-lms/contracts';
+import { hasCatalog, type Database } from '@open-lms/db';
+import { reasonOf } from '../errors.js';
+import type { Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { type Principal } from '../auth/principal.js';
 import { shortCache, type ShortCache } from '../overview/cache.js';
@@ -7,8 +10,18 @@ import { shortCache, type ShortCache } from '../overview/cache.js';
 const QUIET_MS = 10 * 60 * 60 * 1000;
 const MAX_PEOPLE = 1000;
 
+async function catalogMenu(db: (() => Database) | undefined, principal: Principal, log: Log) {
+  try {
+    return db && (await hasCatalog(db(), principal)) ? { hasCatalog: true as const } : {};
+  } catch (err) {
+    log({ level: 'warn', msg: 'Could not check catalog availability', error: reasonOf(err) });
+    return { catalogCheckFailed: true as const };
+  }
+}
+
 export function registerMeRoutes(
   api: Api,
+  db?: () => Database,
   showsMyLms: (principal: Principal) => boolean = () => false,
   told: ShortCache<void> = shortCache({ keepMs: QUIET_MS, maxEntries: MAX_PEOPLE }),
 ): void {
@@ -35,7 +48,11 @@ export function registerMeRoutes(
           ),
         );
       }
-      return showsMyLms(principal) ? { ...principal, manyLms: true as const } : principal;
+      return {
+        ...principal,
+        ...(showsMyLms(principal) ? { manyLms: true as const } : {}),
+        ...(await catalogMenu(db, principal, log)),
+      };
     },
   });
 }

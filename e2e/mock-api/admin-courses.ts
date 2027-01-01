@@ -1,9 +1,16 @@
 // The course, enrolment and progress routes of the mock API: the same paths, statuses and error
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { readPolicy, savePolicy } from './certificates.ts';
+import { gradebookFile, gradebookOf, readGrading, saveGrading } from './grades.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { endOfDay, IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
+import {
+  endOfDay,
+  ENROLMENT_REVIEW_CHANGED,
+  IMPORT_MEDIA_TYPE,
+  RemoveEnrolmentQuery,
+} from '@open-lms/contracts';
 import type {
   BrandPicture,
   Course,
@@ -27,6 +34,7 @@ import {
   isDivided,
   publishedUnseen,
   readModules,
+  restoreItem,
   saveModules,
   stored,
 } from './admin-modules.ts';
@@ -93,6 +101,7 @@ import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
 import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
+import { listRemoved } from './removed-items.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
@@ -133,6 +142,7 @@ interface State {
   /** The ids of the courses this token made. */
   made: Set<string>;
   enrolments: Enrolled[];
+  removalReviews: Map<string, string>;
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
@@ -235,6 +245,7 @@ function stateFor(token: string): State {
     enrolments: seedEnrolments(token),
     rules: [],
     byRule: new Set(),
+    removalReviews: new Map(),
     failure: null,
     refuseNext: false,
     breakNext: false,
@@ -528,18 +539,43 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   }
   const dueAt = due ? ownDueOf(due) : row.ownDueAt;
   const changed = !known || changes(call, row, dueAt);
+  if (row.removedAt !== null || call.state.byRule.has(row.enrolmentId)) {
+    call.state.removalReviews.delete(row.enrolmentId);
+  }
   row.removedAt = null;
   row.ownDueAt = dueAt;
   call.state.byRule.delete(row.enrolmentId);
   return ok({ ...enrolmentOf(shown(call, row)), changed });
 }
 
+function removalReview(state: State, enrolmentId: string): string {
+  const known = state.removalReviews.get(enrolmentId);
+  if (known !== undefined) {
+    return known;
+  }
+  const review = randomBytes(32).toString('hex');
+  state.removalReviews.set(enrolmentId, review);
+  return review;
+}
+
 function remove(call: Call, course: Course, userId: string | undefined): Answer {
+  const parsed = RemoveEnrolmentQuery.safeParse({ review: call.query.get('review') ?? undefined });
+  const detail = { path: ENROLMENT_REVIEW_CHANGED, message: 'Review the learner again.' };
+  if (!parsed.success) {
+    return failure('validation_failed', [detail]);
+  }
   const row = rowOf(call, course, userId);
   if (!row) {
     return failure('not_found');
   }
-  removeOwn(bookOf(call), row);
+  if (row.removedAt === null) {
+    const { review } = parsed.data;
+    if (review !== undefined && review !== removalReview(call.state, row.enrolmentId)) {
+      return failure('conflict', [detail]);
+    }
+    removeOwn(bookOf(call), row);
+    call.state.removalReviews.delete(row.enrolmentId);
+  }
   return ok(enrolmentOf(shown(call, row)));
 }
 
@@ -706,6 +742,9 @@ function assignFile(call: Call): Answer | null {
       if (!state.enrolments.includes(row)) {
         state.enrolments.push(row);
       }
+      if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
+        state.removalReviews.delete(row.enrolmentId);
+      }
       Object.assign(row, {
         ...{ removedAt: null, byHand: true },
         ...{ ownDueAt: due && endOfDay(due), endsAt: ends && endOfDay(ends) },
@@ -830,11 +869,33 @@ function historyOf(call: Call, course: Course, userId: string | undefined): Answ
 
 const onePage =
   (call: Call): Give =>
-  (rows) =>
-    pageOf(
-      rows.map(({ courseId: _courseId, ...row }) => row),
+  (rows) => {
+    const manages = permissionsNow(call.token).includes(ENROL);
+    return pageOf(
+      rows.map(({ courseId: _courseId, ...row }) =>
+        manages ? { ...row, removalReview: removalReview(call.state, row.enrolmentId) } : row,
+      ),
       call.query,
     );
+  };
+
+/** The people of a course by name, each with their scores. */
+function gradebook(call: Call, course: Course): Answer {
+  const typed = call.query.get('search')?.toLowerCase() ?? '';
+  return learnersOf(call, course, (rows) => {
+    const { people, ...book } = gradebookOf(call.token, course.id, rows);
+    const found = people
+      .filter(({ displayName, email }) =>
+        (displayName ?? email ?? '').toLowerCase().includes(typed),
+      )
+      .sort((one, two) => (one.displayName ?? '').localeCompare(two.displayName ?? ''));
+    const { status, body } = pageOf(found, call.query);
+    const { id, title } = course;
+    return status === 200
+      ? ok({ ...(body as object), ...book, course: { id, title } })
+      : { status, body };
+  });
+}
 
 /** Those of the unit the query names, or all of them. */
 function inUnitAsked({ token, mine, query }: Call, rows: Enrolled[]): Enrolled[] {
@@ -1007,6 +1068,50 @@ const ROUTES: readonly Route[] = [
       ),
   },
   {
+    method: 'GET',
+    pattern: at(`${ONE}\\/removed-items`),
+    access: MANAGE,
+    run: (call, [id]) =>
+      withCourse(call, id, (course) => pageOf(listRemoved(call.token, course.id), call.query)),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/removed-items\\/([^/]+)\\/restore`),
+    access: MANAGE,
+    run: (call, [id, itemId]) =>
+      withCourse(call, id, (course) =>
+        restoreItem(call.token, course, {
+          id: itemId,
+          seen: call.query.get('removal'),
+          wasPublished: call.query.get('wasPublished') === 'true',
+        }),
+      ),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readPolicy(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/certificate-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => savePolicy(call.token, id, call.body)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}/grade-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => readGrading(call.token, id)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}/grade-settings`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, () => saveGrading(call.token, id, call.body)),
+  },
+  {
     method: 'POST',
     pattern: at(`${ONE}\\/copy`),
     access: MANAGE,
@@ -1114,6 +1219,23 @@ const ROUTES: readonly Route[] = [
     access: REPORT,
     overUnits: true,
     run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course, onePage(call))),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/gradebook`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) => withCourse(call, id, (course) => gradebook(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`/progress${ONE}/gradebook/export`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) =>
+      withCourse(call, id, (course) =>
+        learnersOf(call, course, (rows) => gradebookFile(call.token, id, rows)),
+      ),
   },
   {
     method: 'GET',

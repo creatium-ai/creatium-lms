@@ -1,7 +1,7 @@
 'use client';
 
 import type { AttemptProgress } from '@open-lms/contracts';
-import { Button, Notice } from '@open-lms/maker-ui';
+import { Button } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
 import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
@@ -10,8 +10,10 @@ import { VisuallyHidden } from '../../admin/_ui/parts';
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import { useCalls } from './calls';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
+import { FinishNotice, type FinishOutcome, type FinishStatus } from './FinishNotice';
 import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
+import { afterLostConfirmation } from './midway';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -45,23 +47,24 @@ function settled(course: Playable): boolean {
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
   const watching = opened && !settled(live.course);
   useEffect(() => {
     if (!watching) {
       return undefined;
     }
-    const read = (): void => void refresh();
+    const read = (): void => void live.refresh();
     const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
     const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-  }, [watching, refresh]);
+  }, [watching, live.refresh]);
   const { sentTo } = useCalls();
   const lesson = live.course.course;
   const leaveStale = useFreshAfterLeaving();
@@ -83,34 +86,41 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
   return { opened, onSubmit };
 }
 
-type Finish = { status: 'idle' | 'pending' | 'failed'; run: () => void };
+type Finish = { status: FinishStatus; run: () => void };
 
-/** Takes the answer to a confirmation. False when it was not saved, as far as anybody knows. */
+/** The course has moved on: it is completed, or was begun again for a new certificate. */
+const READ_AGAIN: readonly string[] = ['conflict', 'launch_superseded'];
+
 function useSettled({ took, fail, refresh, read }: LivePlayable) {
   const leaveStale = useFreshAfterLeaving();
   return useCallback(
-    async (result: ClientResult<AttemptProgress>): Promise<boolean> => {
+    async (result: ClientResult<AttemptProgress>): Promise<FinishOutcome> => {
       if (result.ok) {
         took(result.data);
-        return true;
+        return 'idle';
       }
-      if (result.failure.code === 'conflict') {
+      if (READ_AGAIN.includes(result.failure.code)) {
         await refresh();
-        return true;
+        return 'idle';
       }
       if (!isTransient(result.failure)) {
         fail(result.failure);
-        return true;
+        return 'idle';
       }
       // It may be saved all the same, with only the answer lost.
       const now = await read();
+      const refused = afterLostConfirmation(now);
+      if (refused) {
+        fail({ ...refused, refreshOnLeave: true });
+        return 'idle';
+      }
       const attempt = now.ok ? now.data.attempt : null;
-      if (attempt !== null && attempt.completedAt !== null) {
+      if (attempt?.completedAt) {
         took(attempt);
-        return true;
+        return 'idle';
       }
       leaveStale();
-      return false;
+      return now.ok ? 'failed' : 'unknown';
     },
     [took, fail, refresh, read, leaveStale],
   );
@@ -130,9 +140,9 @@ export function useFinish(live: LivePlayable): Finish {
     busy.current = true;
     setStatus('pending');
     void confirmFinished(attemptId).then(async (result) => {
-      const isSettled = await settled(result);
+      const outcome = await settled(result);
       busy.current = false;
-      setStatus(isSettled ? 'idle' : 'failed');
+      setStatus(outcome);
     });
   }, [confirmFinished, attemptId, settled]);
   return { status, run };
@@ -169,7 +179,7 @@ function OpenForm(props: {
 
 type LinkPlayerProps = PlayerProps & { focusOpen?: boolean };
 
-/** A course that is a page on another site. It opens in a new tab. */
+/** A page that opens in a new tab, including pages on this site. */
 export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.Element {
   const say = useWords();
   const isFramed = useLessonFrame() !== null;
@@ -181,7 +191,7 @@ export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.El
     course.course.completion?.rule === 'on_confirm' && course.state === 'in_progress';
   return (
     <Panel>
-      <LessonMark course={course} plain={say('This course is a page on another site')} />
+      <LessonMark course={course} plain={say('Open this course')} />
       <Lines>
         <p>It opens in a new tab{host === null ? '' : ` at ${host}`}.</p>
         <p data-more={!isFramed || undefined}>{ruleLine(course)}</p>
@@ -202,9 +212,7 @@ export function LinkPlayer({ live, focusOpen = false }: LinkPlayerProps): JSX.El
         ) : null}
       </Actions>
       <Quiet role="status">{opening.opened ? 'The page is opening in a new tab.' : ''}</Quiet>
-      {finish.status === 'failed' ? (
-        <Notice tone="warning">That did not save. Try again.</Notice>
-      ) : null}
+      <FinishNotice status={finish.status} />
     </Panel>
   );
 }

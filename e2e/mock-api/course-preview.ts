@@ -2,14 +2,16 @@
 // lesson opens. Nothing is kept here either. Its lessons open what the mock itself serves.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type {
-  Course,
-  CourseContent,
-  CourseItem,
-  CourseModules,
-  ItemLaunchResponse,
-  MyItem,
-  MyOutline,
+import {
+  shownModules,
+  type Course,
+  type CourseContent,
+  type CourseItem,
+  type CourseModule,
+  type CourseModules,
+  type ItemLaunchResponse,
+  type MyItem,
+  type MyOutline,
 } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { readModules } from './admin-modules.ts';
@@ -22,11 +24,25 @@ import { MOCK_API_PORT } from './personas.ts';
 const PATH = /^\/courses\/([\w-]+)\/preview\/(?:outline|items\/([\w-]+)\/open)$/;
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
+/** A hidden lesson, or one in a hidden module, does not exist here. */
 const lessonsOf = ({ modules }: CourseModules): CourseItem[] =>
-  modules.flatMap(({ items }) => items);
+  shownModules(modules).flatMap(({ items }) => items);
 
-/** Nobody has begun here, so in an order every lesson waits for the one before it. */
-function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The later of the dates of a lesson and its module, for who starts now. Null when it has come. */
+function opensAtOf(item: CourseItem, module: CourseModule): string | null {
+  const now = Date.now();
+  const times = [item.opens, module.opens].flatMap((opens) =>
+    opens ? ['at' in opens ? Date.parse(opens.at) : now + opens.afterDays * 24 * HOUR_MS] : [],
+  );
+  const latest = Math.max(...times, now);
+  return latest > now ? new Date(latest).toISOString() : null;
+}
+
+/** Nobody has begun here. The page works out which ones wait when they open in order. */
+function toItem(item: CourseItem, module: CourseModule): MyItem {
+  const opensAt = opensAtOf(item, module);
   const { id, title, description, content } = item;
   const completion = completionOf(content);
   if (completion === null) {
@@ -36,6 +52,7 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
     id,
     title,
     description,
+    optional: item.optional,
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
@@ -43,7 +60,7 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
     ...(content.kind === 'video' && {
       video: { uploaded: content.file !== null, resumeAtSeconds: 0 },
     }),
-    ...(before && { opensAfter: { id: before.id, title: before.title } }),
+    ...(opensAt && { opensAt }),
     state: 'not_started',
     attempt: null,
   };
@@ -51,8 +68,6 @@ function toItem(item: CourseItem, before: CourseItem | undefined): MyItem {
 
 function outlineOf(course: Course, held: CourseModules): MyOutline {
   const lessons = lessonsOf(held);
-  const beforeOf = (item: CourseItem) =>
-    course.inOrder ? lessons[lessons.indexOf(item) - 1] : undefined;
   return {
     courseId: course.id,
     title: course.title,
@@ -63,17 +78,18 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     completedAt: null,
     dueAt: null,
     available: true,
-    itemCounts: { total: lessons.length, completed: 0 },
+    itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
-    modules: held.modules.map(({ id, title, items }) => ({
-      id,
-      title,
-      items: items.map((item) => toItem(item, beforeOf(item))),
+    ...(course.inOrder && { inOrder: true }),
+    modules: shownModules(held.modules).map((module) => ({
+      id: module.id,
+      title: module.title,
+      items: module.items.map((item) => toItem(item, module)),
     })),
   };
 }
 
-const PREVIEW_MS = 2 * 60 * 60 * 1000;
+const PREVIEW_MS = 2 * HOUR_MS;
 
 /** The package of a lesson, as a launch says where it plays. */
 function packageOf({ title, content }: CourseItem): Pick<ItemLaunchResponse, 'scorm' | 'cmi5'> {

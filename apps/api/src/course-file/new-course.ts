@@ -10,6 +10,7 @@ import {
   type ProbedVideo,
 } from '@open-lms/db';
 import { toFileValues } from '../routes/file-values.js';
+import { sentOpening } from '../routes/lesson-opening.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
 
@@ -125,11 +126,13 @@ function contentOf({ content }: CourseFile, lessons: Lessons): CourseFromFile['c
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
-  modules?.map(({ title, lessons: all }) => ({
+  modules?.map(({ title, hidden, opens, lessons: all }) => ({
     title,
-    items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
+    ...(hidden && { hidden }),
+    ...sentOpening(opens),
+    items: all.flatMap(({ content, title, description, opens: own, ...marks }): NewCourseItem[] => {
       const id = randomUUID();
-      const about = { id, title, description: description || null };
+      const about = { id, title, ...marks, ...sentOpening(own), description: description || null };
       const values = isTool(content) ? lessons.choice(content) : lessons.valuesOf(content, id);
       return values ? [{ ...about, content: values }] : [];
     }),

@@ -2,8 +2,15 @@ import { eq } from 'drizzle-orm';
 import { confirmCompletion } from '../courses/progress.js';
 import { launchItem } from '../courses/items/launch.js';
 import * as schema from '../schema.js';
-import { hideItem, saveItems, seedInModules, type InModules } from './course-item-seeds.js';
-import { seedItem, seedModule } from './module-seeds.js';
+import {
+  hideItem,
+  saveItems,
+  seedInModules,
+  setHidden,
+  type InModules,
+} from './course-item-seeds.js';
+import { SCORM_ITEM, seedItem, seedModule } from './module-seeds.js';
+import { seedScormPackage } from './scorm-seeds.js';
 import { type Lesson, type OrderCase } from './lesson-order-cases.js';
 import { type OpenTestDb } from './test-db.js';
 
@@ -44,7 +51,7 @@ async function restOfLessons(
   return lessons;
 }
 
-/** Started and finished lessons first, then those the author takes out. */
+/** Started and finished lessons first, then those the author takes out or hides. */
 async function reachAll(
   db: OpenTestDb['db'],
   who: InModules,
@@ -60,6 +67,9 @@ async function reachAll(
     if (state === 'removed') {
       await saveItems(db, who, (tx) => hideItem(tx, lessons[index]));
     }
+    if (state === 'hidden') {
+      await saveItems(db, who, (tx) => setHidden(tx, lessons[index]));
+    }
   }
 }
 
@@ -67,13 +77,32 @@ async function reachAll(
 export async function seedOrderCase(
   db: OpenTestDb['db'],
   organisationId: string,
-  { modules, inOrder = true }: OrderCase,
-  lessonOf: LessonOf,
+  { modules, inOrder = true, optional = [], prerequisite }: OrderCase,
+  contentOf: LessonOf,
 ): Promise<InModules & { lessons: string[] }> {
   const states = modules.flat();
+  const lessonOf: LessonOf = async (index) => {
+    const content = await contentOf(index);
+    const item = prerequisite?.includes(index)
+      ? { ...SCORM_ITEM, pageId: content?.pageId }
+      : content;
+    return { ...item, optional: optional.includes(index) };
+  };
   const who = await seedInModules(db, organisationId, [await lessonOf(0)]);
   const lessons = [who.items[0]];
   lessons.push(...(await restOfLessons(db, who, modules, lessonOf)));
+  if (prerequisite) {
+    const [a, b] = prerequisite;
+    const first = await seedScormPackage(db, organisationId, who.courseId, {
+      target: { itemId: lessons[a] },
+      lessonOrder: { identifier: 'A', rule: { id: 'B' } },
+    });
+    await seedScormPackage(db, organisationId, who.courseId, {
+      target: { itemId: lessons[b] },
+      storagePrefix: first.storagePrefix,
+      lessonOrder: { identifier: 'B' },
+    });
+  }
   // Got that far before anyone asked for an order.
   await reachAll(db, who, lessons, states);
   await db.update(courses).set({ inOrder }).where(eq(courses.id, who.courseId));

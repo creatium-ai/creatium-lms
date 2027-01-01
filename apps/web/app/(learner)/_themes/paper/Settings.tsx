@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { CalendarCard, CoachMemory, Connectors, GoogleSignIn, MyLms } from './parts';
+import { CalendarCard, CoachMemory, Connectors, GoogleSignIn, MyLms, MyPolicies } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -29,6 +29,7 @@ export function Settings({
   google,
   calendar,
   desktopApp,
+  policies,
   ...own
 }: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
@@ -42,6 +43,7 @@ export function Settings({
           {lms ? <MyLms items={lms} /> : null}
           <CalendarCard calendar={calendar} />
           {own.coachMemory ? <CoachMemory current={own.coachMemory} /> : null}
+          {policies ? <MyPolicies items={policies} /> : null}
           {desktopApp ? <DesktopLink /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}

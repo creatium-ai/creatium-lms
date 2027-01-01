@@ -1,29 +1,29 @@
 'use client';
 
-import { AlertIcon, EmptyState, Notice, PageHeader, SectionCard } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX } from 'react';
+import { AlertIcon, EmptyState, PageHeader, SectionCard } from '@open-lms/maker-ui';
+import { useState, type JSX, type ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
-import { COPY_COURSE } from '../_copy/copy';
-import { notDownloaded } from '../_copy/course-file';
-import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
+import { MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
+import { FeedbackSection } from '../_feedback/FeedbackSection';
+import type { FeedbackView } from '../_feedback/load';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
-import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
+import type { RemovedView } from '../_removed/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
 import { CourseHero } from './CourseHero';
-import { CourseNotices, Trail } from './CourseNotices';
+import { CourseNotices, RefusedFile, Trail, type CourseNoticesProps } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
 import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
@@ -31,20 +31,12 @@ import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
 import { contentsOf, knownOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
+import { MarkNotice, type Mark } from './MarkNotice';
 import { useCopyLink } from './useCopyLink';
+import { useMarkOnce } from './useMarkOnce';
 import { usePublish } from './usePublish';
 
-/** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
-
-/** Acted on once; the mark then leaves the address so a reload does not repeat it. */
-function useMarkOnce(isMarked: boolean): void {
-  useEffect(() => {
-    if (isMarked) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }, [isMarked]);
-}
+export type { Mark };
 
 /** Said by the page for a course that is not there, whoever asks. */
 export function MissingCourse({
@@ -68,18 +60,24 @@ export function MissingCourse({
   );
 }
 
-export interface CourseScreenProps {
+export interface CourseScreenProps extends Pick<DetailsPanelProps, 'catalog' | 'announcements'> {
   view: CourseView;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
+  certificates?: DetailsPanelProps['certificates'];
+  grades?: DetailsPanelProps['grades'];
+  /** What it asks once it is finished, and what came of it. */
+  feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
   tools?: ToolChoicesView;
   /** Left out for someone who may not change who gets the course. */
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
+  /** Who asked for the course or waits for a place, above the learners. */
+  requests?: ReactNode;
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
@@ -92,32 +90,10 @@ export interface CourseScreenProps {
   refusedFile?: string | null;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
+  /** The lessons that were taken out of it and can come back. */
+  removed?: RemovedView | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
-}
-
-const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
-
-/** What was just done. A copied coach starts without what the first one may read of a learner. */
-function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
-  if (mark === 'added' && course.published) {
-    return <Notice tone="info">{MARK_COPY.addedLive}</Notice>;
-  }
-  return mark === null || mark === 'enrol' ? null : (
-    <Notice tone="info">
-      {mark === 'copied' && course.published ? MARK_COPY.copiedLive : MARK_COPY[mark]}
-      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
-    </Notice>
-  );
-}
-
-/** The browser asked for a file and got this page. */
-function RefusedFile({ code }: { code: string | null }): JSX.Element | null {
-  return code === null ? null : (
-    <div role="alert">
-      <Notice tone="warning">{notDownloaded(code)}</Notice>
-    </div>
-  );
 }
 
 type OneCourseProps = CourseScreenProps & {
@@ -169,6 +145,11 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
     <DetailsPanel
       {...{ course, state, content, tools: props.tools }}
       canEdit={abilities.manageCourses}
+      feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
+      announcements={props.announcements}
+      certificates={abilities.manageCourses ? props.certificates : null}
+      grades={abilities.manageCourses ? props.grades : null}
+      catalog={props.catalog}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -176,6 +157,22 @@ function Details(props: OneCourseProps & Pick<DetailsPanelProps, 'state' | 'cont
         ) : null
       }
     />
+  );
+}
+
+type CourseHeadingProps = Pick<OneCourseProps, 'mark'> &
+  CourseNoticesProps & { content: ModulesView; refusedFile: string | null };
+
+function CourseHeading(props: CourseHeadingProps): JSX.Element {
+  const { course, content, state, counts, mark, refusedFile } = props;
+  return (
+    <S.Top>
+      <Trail current={course.title} />
+      <CourseNotices course={course} state={state} counts={counts}>
+        <MarkNotice mark={mark} course={course} content={content} />
+        <RefusedFile code={refusedFile} />
+      </CourseNotices>
+    </S.Top>
   );
 }
 
@@ -189,13 +186,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const shared = { course, state, content: knownOf(course, content) };
   return (
     <S.CoursePage>
-      <S.Top>
-        <Trail current={course.title} />
-        <CourseNotices course={course} state={state} counts={counts}>
-          <MarkNotice mark={mark} course={course} />
-          <RefusedFile code={refusedFile} />
-        </CourseNotices>
-      </S.Top>
+      <CourseHeading {...{ course, content, state, counts, mark, refusedFile }} />
       <CourseHero
         {...{ course, state, abilities, copying, refused, publishing }}
         enrolNow={mark === 'enrol'}
@@ -207,9 +198,15 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         first={firstTab(props)}
         learners={peopleOf(props)}
         course={
-          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+          <CoursePanel
+            {...shared}
+            objectives={course.objectives}
+            assistants={props.assistants}
+            removed={props.removed}
+          />
         }
         people={<People {...props} />}
+        requests={props.requests}
         details={<Details {...props} {...shared} />}
       />
     </S.CoursePage>

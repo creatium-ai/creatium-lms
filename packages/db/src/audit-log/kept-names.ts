@@ -13,6 +13,8 @@ export const KEEPS_NAME: ReadonlySet<string> = new Set([
   'own_field',
   'job_role',
   'notification',
+  'notification_group',
+  'company_policy',
 ]);
 
 interface Gone {

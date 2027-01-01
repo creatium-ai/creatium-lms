@@ -6,6 +6,7 @@ import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  LINK_CONTENT,
   seedCaptions,
   seedCourse,
   seedCourseFile,
@@ -15,13 +16,20 @@ import {
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { libraryPackage } from './library-package.js';
 import { keepRealCmi5Records } from './played-package.js';
+
+/** The same in both organisations: it opens a course of the caller's own only. */
+export const JOIN_CODE = 'HJKM2345';
 
 type Row = Record<string, unknown> & { id: string };
 
 /** One of each thing an organisation has that a request can name. */
 export interface Things {
+  noticeGroup: string;
   notification: string;
+  /** On the page of `course`. */
+  announcement: string;
   scheduled: string;
   iconVersion: string;
   lead: string;
@@ -32,6 +40,7 @@ export interface Things {
   scimGroup: string;
   mapping: string;
   jobRole: string;
+  companyPolicy: string;
   ownField: string;
   /** A choice of that field, which is a list. */
   ownOption: string;
@@ -39,6 +48,9 @@ export interface Things {
   skill: string;
   course: string;
   dividedCourse: string;
+  /** The lead asked for this one, and nobody answered yet. */
+  askedCourse: string;
+  courseRequest: string;
   videoCourse: string;
   ltiCourse: string;
   module: string;
@@ -46,7 +58,10 @@ export interface Things {
   rule: string;
   path: string;
   assignment: string;
+  certificate: string;
   libraryItem: string;
+  /** A SCORM package in the library, for any course. */
+  libraryPackage: string;
   /** Kept in the library, so nobody is reading it. */
   page: string;
   pagePicture: string;
@@ -69,6 +84,8 @@ export interface Things {
   video: string;
   /** One that was deleted, and can be brought back. */
   deletedCourse: string;
+  /** One that was taken out of `dividedCourse`, and can be brought back. */
+  removedItem: string;
   ltiTool: string;
   ltiChoice: string;
   lineItem: string;
@@ -76,7 +93,10 @@ export interface Things {
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse'>;
+type Found = Omit<
+  Things,
+  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -99,6 +119,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     (row) => row.userId === lead && row.courseId === course.id,
   );
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const asked = await first(schema.courseRequests);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
@@ -106,8 +127,10 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
+    noticeGroup: (await first(schema.notificationGroups)).id,
     notification: (await first(schema.notificationReceipts, (row) => row.openedAt === null))
       .notificationId as string,
+    announcement: (await first(schema.courseAnnouncements)).id,
     scheduled: (await first(schema.notifications, (row) => row.sentAt === null)).id,
     iconVersion: (await first(schema.brandIcons)).version as string,
     lead,
@@ -117,12 +140,15 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
     mapping: (await first(schema.groupRoleMappings)).id,
     jobRole: (await first(schema.jobRoles)).id,
+    companyPolicy: (await first(schema.companyPolicies)).id,
     ownField: (await first(schema.ownFields)).id,
     ownOption: (await first(schema.ownFieldOptions)).id,
     unit: (await first(schema.orgUnits)).id,
     skill: (await first(schema.skills)).id,
     course: course.id,
     dividedCourse: module.courseId as string,
+    courseRequest: asked.id,
+    askedCourse: asked.courseId as string,
     videoCourse: video.courseId as string,
     ltiCourse: lineItem.courseId as string,
     lineItem: lineItem.id,
@@ -136,6 +162,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     page: kept.pageId as string,
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
+    certificate: (await first(schema.courseCertificates)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
@@ -151,6 +178,13 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
 async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  await db
+    .update(schema.courseCatalogSettings)
+    .set({ enabled: true })
+    .where(eq(schema.courseCatalogSettings.courseId, things.course));
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ organisationId, courseId: dividedCourse, joinCode: JOIN_CODE });
   await db
     .update(schema.ltiTools)
     .set({ deepLinkUrl: schema.ltiTools.targetLinkUri })
@@ -261,6 +295,24 @@ async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   return id;
 }
 
+/** The same for a lesson taken out of a course, which can come back for a month only. */
+export const REMOVAL = new Date().toISOString().replace('Z', '000Z');
+
+async function removedItem(db: Db, organisationId: string, courseId: string): Promise<string> {
+  const place = { organisationId, courseId };
+  const [{ id }] = await db
+    .insert(schema.courseItems)
+    .values({
+      ...LINK_CONTENT,
+      ...place,
+      title: 'Taken out',
+      position: 0,
+      removedAt: new Date(REMOVAL),
+    })
+    .returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -280,6 +332,8 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
     deletedCourse: await deletedCourse(db, organisationId),
+    removedItem: await removedItem(db, organisationId, things.dividedCourse),
+    libraryPackage: await libraryPackage(db, organisationId, lead),
   };
 }
 

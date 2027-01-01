@@ -69,6 +69,127 @@ const video = () => {
 };
 const readCourseAnswers = (course: MyCourse) =>
   vi.mocked(readCourse).mockResolvedValue({ ok: true, data: course });
+const returnToVideo = async () => {
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  await pass(0);
+};
+
+it.each([
+  [
+    'access expired',
+    { ok: true as const, data: { ...myCourse(), ended: true, available: false } },
+    'This course has closed for you',
+  ],
+  [
+    'enrollment was removed',
+    refused('not_enrolled', 403),
+    'You are no longer enrolled in this course',
+  ],
+])('removes a paused video on return when %s', async (_case, answer, title) => {
+  show();
+  await begin();
+  expect(video().paused).toBe(true);
+  vi.mocked(readCourse).mockResolvedValueOnce(answer);
+
+  await returnToVideo();
+
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  expect(sendProgress).not.toHaveBeenCalled();
+  expect(document.querySelector('video')).toBeNull();
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+  // The message is narrower than the page. It has focus, and stands in the middle.
+  const { display, justifyItems } = getComputedStyle(document.activeElement as HTMLElement);
+  expect([display, justifyItems]).toEqual(['grid', 'center']);
+});
+
+it.each([
+  [401, 'unauthenticated'],
+  [500, 'internal'],
+] as const)('keeps the same video playing after a %s return read', async (status, code) => {
+  show();
+  await begin();
+  await play(2);
+  const player = video();
+  const pauses = vi.mocked(HTMLMediaElement.prototype.pause).mock.calls.length;
+  vi.mocked(readCourse).mockResolvedValueOnce(refused(code, status));
+
+  await returnToVideo();
+
+  expect(readCourse).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('video')).toBe(player);
+  expect(player.currentTime).toBe(2);
+  expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(pauses);
+  expect(screen.queryByRole('heading', { name: 'You are signed out' })).toBeNull();
+  expect(sendProgress).not.toHaveBeenCalled();
+
+  await play(1);
+  fireEvent.pause(player);
+  await pass(0);
+  expect(launch).toHaveBeenCalledTimes(1);
+  expect(sendProgress).toHaveBeenCalledExactlyOnceWith(
+    ATTEMPT_ID,
+    expect.objectContaining({ positionSeconds: 3, watchedSeconds: 3 }),
+  );
+});
+
+it('ends a watched video without a final progress report when the return read says access ended', async () => {
+  show();
+  await begin();
+  await play(2);
+  vi.mocked(sendProgress).mockResolvedValueOnce(refused('offline', 0));
+  fireEvent.pause(video());
+  await pass(0);
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+  readCourseAnswers({ ...myCourse(), ended: true, available: false });
+
+  await returnToVideo();
+
+  expect(document.querySelector('video')).toBeNull();
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/latest work here may not have been saved/)).toBeTruthy();
+});
+
+function accessReadLater() {
+  let finishRead: (answer: ClientResult<MyCourse>) => void = () => undefined;
+  vi.mocked(readCourse).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRead = resolve;
+    }),
+  );
+  return (answer: ClientResult<MyCourse>) => act(async () => finishRead(answer));
+}
+
+it('keeps a paused video when a newer access read succeeds before an older refusal', async () => {
+  const finishRead = accessReadLater();
+  show();
+  await begin();
+  const player = video();
+  await returnToVideo();
+  await returnToVideo();
+  await finishRead(refused('not_enrolled', 403));
+
+  expect(readCourse).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('video')).toBe(player);
+  expect(sendProgress).not.toHaveBeenCalled();
+});
+
+it('keeps the video when a progress report is accepted after the return read began', async () => {
+  const finishRead = accessReadLater();
+  show();
+  await begin();
+  const player = video();
+  await returnToVideo();
+  vi.mocked(sendProgress).mockResolvedValueOnce(ok({ timeSpentSeconds: 2 }));
+  await play(2);
+  fireEvent.pause(player);
+  await pass(0);
+  expect(sendProgress).toHaveBeenCalledTimes(1);
+
+  await finishRead(refused('not_enrolled', 403));
+
+  expect(document.querySelector('video')).toBe(player);
+  expect(readCourse).toHaveBeenCalledTimes(1);
+});
 const bar = () => screen.getByRole('progressbar', { name: 'Your progress' });
 
 /** Presses the cover's button and waits for the browser's player to be on the page. */
@@ -221,6 +342,173 @@ describe('reading a video transcript', () => {
     english.load('First line');
     expect(screen.getByText('First line')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+  });
+
+  async function renewCaptions(captions?: ('de' | 'en' | 'fr')[]) {
+    const data = playback({ url: '/media/videos/renewed', ...(captions && { captions }) });
+    vi.mocked(renewPlayback).mockResolvedValueOnce({ ok: true, data });
+    await act(async () => {
+      fireEvent.error(video());
+    });
+  }
+
+  async function renewGermanText() {
+    const data = playback({
+      url: '/media/videos/renewed',
+      captions: ['de', 'en'],
+      captionSavedAt: { de: DONE },
+    });
+    vi.mocked(renewPlayback).mockResolvedValueOnce({ ok: true, data });
+    await act(async () => {
+      fireEvent.error(video());
+    });
+  }
+
+  it.each([
+    [21, 10, /Old 21/, 1, 'player'],
+    [41, 21, /Old 41/, 21, 'player'],
+    [21, 25, /Old 21/, 21, 'cue'],
+    [25, 21, /Old 21/, 21, 'cue'],
+  ] as const)(
+    'keeps a valid transcript page when %i cues become %i',
+    async (before, after, name, first, focus) => {
+      const { german } = await captioned();
+      await toggleTranscript();
+      german.load(...Array.from({ length: before }, (_, i) => `Old ${i + 1}`));
+      for (let i = 20; i < before; i += 20) {
+        fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      }
+      const cue = screen.getByRole('button', { name });
+      cue.focus();
+      await renewGermanText();
+      german.load(...Array.from({ length: after }, (_, i) => `Updated ${i + 1}`));
+      expect(screen.getByText(`Updated ${first}`)).toBeTruthy();
+      expect(document.activeElement).toBe(focus === 'player' ? video() : cue);
+      if (after > 20) {
+        fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+        expect(screen.getByText('Updated 1')).toBeTruthy();
+      } else {
+        expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+      }
+    },
+  );
+
+  it('returns focus to the player when refreshed captions remove the pager', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load(...Array.from({ length: 21 }, (_, i) => `Line ${i + 1}`));
+    screen.getByRole('button', { name: 'Next page' }).focus();
+    await renewGermanText();
+    german.load('Only line');
+    expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+    expect(document.activeElement).toBe(video());
+  });
+
+  it('respects a focus move while the refreshed text is loading', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('First', 'Second');
+    screen.getByRole('button', { name: /Second/ }).focus();
+    await renewGermanText();
+    const language = screen.getByRole('combobox');
+    language.focus();
+    german.load('First');
+    expect(screen.queryByText('Second')).toBeNull();
+    expect(document.activeElement).toBe(language);
+  });
+
+  it('returns focus to the player when a caption error removes the focused cue', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('Original');
+    screen.getByRole('button', { name: /Original/ }).focus();
+    await renewGermanText();
+    fireEvent.error(german.element);
+    expect(screen.getByText('Transcript could not load.')).toBeTruthy();
+    expect(document.activeElement).toBe(video());
+  });
+
+  it('refreshes changed captions in place without replacing the active cue or the other language', async () => {
+    const { german, english } = await captioned();
+    await toggleTranscript();
+    german.load('Original');
+    const cue = screen.getByRole('button', { name: /Original/ });
+    cue.focus();
+    const sibling = english.element.src;
+    await renewGermanText();
+    expect(new URL(german.element.src).searchParams.get('v')).toBe(DONE);
+    expect(english.element.src).toBe(sibling);
+    german.load('Updated');
+    expect(screen.getByRole('button', { name: /Updated/ })).toBe(cue);
+    expect(document.activeElement).toBe(cue);
+    await userEvent.keyboard('{Enter}');
+    expect(video().currentTime).toBe(65.75);
+  });
+
+  it('falls back to a remaining language when renewal drops the selected track', async () => {
+    const { german, english } = await captioned();
+    const player = video();
+    await toggleTranscript();
+    german.load('Old line');
+    english.load('Remaining line');
+    screen.getByRole('button', { name: /Old line/ }).focus();
+    await renewCaptions(['en']);
+    german.load('Late line');
+    expect(video()).toBe(player);
+    expect([...player.querySelectorAll('track')]).toEqual([english.element]);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText(/Old line|Late line/)).toBeNull();
+    expect(screen.getByText('Remaining line')).toBeTruthy();
+    expect(document.activeElement).toBe(player);
+  });
+
+  it('keeps a surviving selection and cue focus when renewal drops another track', async () => {
+    const { english } = await captioned();
+    await toggleTranscript();
+    screen.getByRole('combobox', { name: 'Transcript language' }).focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+    english.load('Still here');
+    const cue = screen.getByRole('button', { name: /Still here/ });
+    cue.focus();
+    await renewCaptions(['en']);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(english.track.mode).toBe('hidden');
+    expect(document.activeElement).toBe(cue);
+  });
+
+  it('adds a new language on renewal without disturbing the current line or outside focus', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('First line');
+    const cue = screen.getByText('First line');
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    // jsdom does not create a TextTrack for the new French track.
+    Object.defineProperty(HTMLTrackElement.prototype, 'track', {
+      configurable: true,
+      value: { mode: 'disabled' },
+    });
+    try {
+      outside.focus();
+      await renewCaptions(['de', 'en', 'fr']);
+      expect(video().querySelector('track[srclang="fr"]')).toBeTruthy();
+      expect(screen.getByText('First line')).toBe(cue);
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+      Reflect.deleteProperty(HTMLTrackElement.prototype, 'track');
+    }
+  });
+
+  it('returns focus to the player when renewal removes the last captions', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('Old line');
+    screen.getByRole('button', { name: /Old line/ }).focus();
+    await renewCaptions();
+    expect(video().querySelector('track')).toBeNull();
+    expect(screen.queryByText('Transcript')).toBeNull();
+    expect(document.activeElement).toBe(video());
   });
 
   it('drops the transcript when another file without captions replaces the video', async () => {
@@ -520,17 +808,42 @@ describe('starting a video', () => {
     expect(video().getAttribute('aria-label')).toBe('Fire safety at work');
   });
 
-  it.each([
-    ['the server fails', refused('internal', 500)],
-    ['the connection drops', refused('offline', 0)],
-  ])('says the video could not start when %s, and can be pressed again', async (_name, failure) => {
-    launches(failure);
-    show();
-    await begin();
-    expect(screen.getByText('The video could not start. Try again.')).toBeTruthy();
-    launches();
-    await begin();
-    expect(video()).toBeTruthy();
+  it.each<[string, Partial<MyCourse>]>([
+    [START, {}],
+    ['Resume video', { state: 'in_progress', attempt: attemptProgress({ progress: 0.4 }) }],
+  ])('announces each failed %s once and keeps focus for a keyboard retry', async (name, over) => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    vi.mocked(launch)
+      .mockResolvedValueOnce(refused('internal', 500))
+      .mockResolvedValueOnce(refused('offline', 0));
+    show(myCourse(over));
+    const button = screen.getByRole('button', { name });
+    button.focus();
+
+    // Listen before the press so a status mounted with the warning would fail the test.
+    const warning = 'The video could not start. Try again.';
+    const messages: string[] = [];
+    const observer = new MutationObserver((changes) => {
+      for (const change of changes) {
+        if (change.target.textContent) {
+          messages.push(change.target.textContent);
+        }
+      }
+    });
+    for (const region of screen.getAllByRole('status')) {
+      observer.observe(region, { childList: true });
+    }
+    for (const count of [1, 2]) {
+      await user.keyboard('{Enter}');
+      expect(screen.getByText(warning)).toBeTruthy();
+      expect(messages).toEqual(Array<string>(count).fill(warning));
+      expect(document.activeElement).toBe(button);
+    }
+    observer.disconnect();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(document.activeElement).toBe(video());
   });
 
   it.each([
@@ -943,6 +1256,39 @@ describe('two tabs and leaving', () => {
     expect(document.querySelector('video')).toBeNull();
     expect(screen.getByText('This course carried on in another tab.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Resume video' })).toBeTruthy();
+  });
+
+  it.each([
+    [
+      'access expired',
+      { ok: true as const, data: { ...myCourse(), ended: true, available: false } },
+      'This course has closed for you',
+    ],
+    [
+      'enrollment was removed',
+      refused('not_enrolled', 403),
+      'You are no longer enrolled in this course',
+    ],
+  ])('refreshes pages kept for Back only after leaving when %s', async (_case, answer, title) => {
+    const view = show();
+    await begin();
+    await play(2);
+    fireEvent.pause(video());
+    await pass(0);
+    expect(sendProgress).toHaveBeenCalledOnce();
+    navigation.refresh.mockClear();
+    vi.mocked(readCourse).mockResolvedValueOnce(answer);
+
+    await returnToVideo();
+
+    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    expect(document.querySelector('video')).toBeNull();
+    expect(sendProgress).toHaveBeenCalledOnce();
+    expect(navigation.refresh).not.toHaveBeenCalled();
+
+    view.unmount();
+
+    expect(navigation.refresh).toHaveBeenCalledOnce();
   });
 
   it('saves the last stretch on leaving the page, then asks for fresh pages once', async () => {

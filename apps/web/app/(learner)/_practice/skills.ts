@@ -48,6 +48,18 @@ export function keepaliveResult(body: LaunchResultBody): LaunchResultBody {
   return result;
 }
 
+type Answer = { ok: true } | { ok: false; failure: { status: number } };
+const isRefused = (answer: Answer): boolean => !answer.ok && answer.failure.status === 400;
+
+/** An older API rejects the skills field. Preserve completion even without a score. */
+export async function sendReport<Sent extends Answer>(
+  body: LaunchResultBody,
+  send: (report: LaunchResultBody) => Promise<Sent>,
+): Promise<Sent> {
+  const answer = await send(keepaliveResult(body));
+  return isRefused(answer) && body.skills !== undefined ? send({ score: body.score }) : answer;
+}
+
 /** The objectives of a coach's skill report. */
 export const coachSkills = (report: Fields, top: number): PracticeSkill[] =>
   listOf(report.objectives).flatMap((one) =>

@@ -150,11 +150,19 @@ export const Head = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { marginBottom: theme.maker.space.xxs },
 }));
 
+/** How it is now, in a few words. */
+export const CardWords = styled('p')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  margin: 0,
+  color: theme.maker.text.secondary,
+}));
+
 /**
  * The ways to change it, at the end of the heading's line. Two of them are too long for that on a
  * phone, so there they have the line under it.
  */
 export const Ways = styled('div')(({ theme }) => ({
+  '&:empty': { display: 'none' },
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',

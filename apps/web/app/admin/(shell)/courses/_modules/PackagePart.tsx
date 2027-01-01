@@ -42,20 +42,28 @@ export interface PackagePartProps {
   note?: string | null;
   /** What the file can be, when that is not a package with one lesson. */
   hint?: string;
+  /** No file can be chosen just now. */
+  disabled?: boolean;
 }
 
 /** Choosing a package, sending it and what came of that, inside a dialog. */
-export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX.Element {
+export function PackagePart(props: PackagePartProps): JSX.Element {
+  const { upload, lead, note, hint, disabled } = props;
   const { stage, refused, said, choose, forget, retry, cancel } = upload;
   const isWorking = stage.kind !== 'choosing' && stage.kind !== 'done';
   return (
     <S.PackageArea>
       {refused ? <Refused {...refused} /> : null}
-      {stage.kind === 'choosing' ? (
+      {stage.kind === 'choosing' && !refused?.requiresReview ? (
         <>
           {lead ? <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft> : null}
           <S.Plain>
-            <Choosing onChoose={choose} onWrong={forget} hint={hint} takeFocus={said !== ''} />
+            <Choosing
+              {...{ hint, disabled }}
+              onChoose={choose}
+              onWrong={forget}
+              takeFocus={said !== ''}
+            />
           </S.Plain>
         </>
       ) : null}

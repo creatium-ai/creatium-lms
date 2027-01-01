@@ -31,6 +31,14 @@ describe('a migration that changes a table people already use', () => {
     expect(index).toBeLessThan(sql.indexOf('ALTER TABLE'));
   });
 
+  it('explicitly opts the removed lesson index into the production online runner', () => {
+    const name = migrations.find((file) => file.endsWith('_removed_lessons'));
+    expect(name).toBeDefined();
+    const content = readFileSync(join(MIGRATIONS_FOLDER, `${name}.sql`), 'utf8');
+    expect(content).toMatch(/^-- open-lms:online-index course_items_removed\b/m);
+    expect(content.match(/^CREATE INDEX\b/gm)).toHaveLength(1);
+  });
+
   it('gives up waiting for it after a while', () => {
     const waiting = migrations
       .filter((name) => parseInt(name, 10) >= FIRST_WITH_THE_RULE)

@@ -17,8 +17,20 @@ export const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Eleme
   </S.Title>
 );
 
-export const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
-  <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
+interface BackProps {
+  onClick: () => void;
+  /** An answer is awaited, and going back would miss it. */
+  disabled: boolean;
+}
+
+export const Back = ({ onClick, disabled }: BackProps): JSX.Element => (
+  <IconButton
+    size="md"
+    variant="secondary"
+    aria-label={C.back}
+    disabled={disabled}
+    onClick={onClick}
+  >
     <ChevronLeftIcon size={18} />
   </IconButton>
 );

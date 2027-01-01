@@ -52,6 +52,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'What your company keeps about people besides their name, email, team and role.',
   },
   {
+    key: 'policies',
+    label: 'Policies',
+    path: '/admin/settings/policies',
+    icon: 'shieldCheck',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'What people have to read and accept.',
+  },
+  {
     key: 'email',
     label: 'Email',
     path: '/admin/settings/email',
@@ -60,6 +70,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     section: 'settings',
     tab: 'company',
     summary: 'How email is sent, and emails about courses.',
+  },
+  {
+    key: 'jobs',
+    label: 'Background jobs',
+    path: '/admin/settings/jobs',
+    icon: 'clock',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'Check the work the server does automatically.',
   },
   {
     key: 'notifications',

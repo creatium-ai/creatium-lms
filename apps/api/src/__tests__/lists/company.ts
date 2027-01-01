@@ -1,5 +1,6 @@
+import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { LINK_CONTENT } from '@open-lms/db/testing';
+import { LINK_CONTENT, seedCompanyPolicy, seedCourse } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
 import { ALIKE, at, each, idOf, idsOf, KEPT, nameOf, skillNameOf, uniqueNameOf } from './alike.js';
 import { enrol, giveCourse, givePaths, seedCourses, seedPaths } from './course-rows.js';
@@ -31,8 +32,12 @@ export interface ListedCompany {
   learner: Actor;
   /** Has everybody in it, and is given to every group. */
   course: string;
+  /** A draft with recently removed lessons, with ties in removal time. */
+  removedItemsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
+  /** Published, and accepted by every second person. */
+  policy: string;
   path: string;
   group: string;
   unit: string;
@@ -96,6 +101,29 @@ async function seedJobTitlesAndSkills(db: Db, organisationId: string, people: st
   return jobRoleId;
 }
 
+async function seedRemovedItems(db: Db, organisationId: string): Promise<string> {
+  const courseId = await seedCourse(db, organisationId, {
+    kind: null,
+    contentUrl: null,
+    completionRule: null,
+    published: false,
+    hasModules: true,
+  });
+  await db.insert(s.courseItems).values(
+    each((index) => ({
+      organisationId,
+      courseId,
+      kind: 'link' as const,
+      title: nameOf(index),
+      position: 0,
+      contentUrl: LINK_CONTENT.contentUrl,
+      completionRule: LINK_CONTENT.completionRule,
+      removedAt: sql`now() - interval '1 day' + ${Math.floor(index / 30)} * interval '1 microsecond'`,
+    })),
+  );
+  return courseId;
+}
+
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
 async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
   const { organisationId, course: courseId, question: id } = company;
@@ -109,6 +137,19 @@ async function seedSurvey(db: Db, company: ListedCompany, people: string[]) {
     answers: { [id]: { text: uniqueNameOf(i) } },
   }));
   await db.insert(s.surveyAnswers).values(rows);
+}
+
+async function seedAnnouncements(db: Db, { organisationId, course: courseId }: ListedCompany) {
+  await db.insert(s.courseAnnouncements).values(
+    each((i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      courseId,
+      title: nameOf(i).slice(0, 80),
+      text: 'A new lesson is here',
+      createdAt: at(i),
+    })),
+  );
 }
 
 async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, people: string[]) {
@@ -160,16 +201,36 @@ export async function openListedCompany(): Promise<ListedCompany> {
   const people = await seedPeople(db, organisationId);
   const groups = await seedGroups(db, organisationId, people, learner.id);
   const { courses, deleted } = await seedCourses(db, organisationId);
+  const removedItemsCourse = await seedRemovedItems(db, organisationId);
   const enrolled = await enrol(db, organisationId, courses, [learner.id, ...people]);
   const paths = await seedPaths(db, organisationId, courses[KEPT]);
   const unit = await seedUnits(db, organisationId);
   const job = await seedJobTitlesAndSkills(db, organisationId, [learner.id, ...people]);
   const { items, events } = await seedLibraryAndLog(db, organisationId);
   const rows = { people, groups, courses, deleted, enrolled, paths, items, events };
+  const acceptedBy = people.filter((_, i) => i % 2 === 0);
+  const policy = await seedCompanyPolicy(db, organisationId, { acceptedBy });
   const question = crypto.randomUUID();
-  const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit, question };
-  const company = { world, organisationId, admin, learner, job, rows, ...about };
+  const about = {
+    course: courses[KEPT],
+    path: paths[KEPT],
+    group: groups[KEPT],
+    unit,
+    question,
+    policy,
+  };
+  const company = {
+    world,
+    organisationId,
+    admin,
+    learner,
+    job,
+    rows,
+    removedItemsCourse,
+    ...about,
+  };
   await seedSurvey(db, company, people);
+  await seedAnnouncements(db, company);
   await seedNotifications(db, company);
   await seedUnitPeople(db, company, people);
   await givePaths(db, company, paths, groups);

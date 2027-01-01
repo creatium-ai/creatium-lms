@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
@@ -129,11 +130,36 @@ describe('next steps', () => {
     },
   );
 
-  it('tells a screen reader when trying again changed nothing', () => {
-    renderInTheme(<StateCard state={state('auth_unavailable')} {...NO_PATHS} />);
-    expect(screen.getByRole('status').textContent).toBe('');
-    fireEvent.click(button('Try again') as HTMLElement);
-    expect(screen.getByRole('status').textContent).toBe('That did not work. You can try again.');
+  it('shows and announces each failed retry once and clears the message on recovery', async () => {
+    const user = userEvent.setup();
+    const failure = 'That did not work. You can try again.';
+    const { rerender } = renderInTheme(
+      <StateCard state={state('auth_unavailable')} {...NO_PATHS} />,
+    );
+    const status = screen.getByRole('status');
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    expect(status.textContent).toBe('');
+    await user.tab();
+    expect(document.activeElement).toBe(retry);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const request = Promise.withResolvers<void>();
+      navigation.refresh.mockReturnValueOnce(request.promise);
+      await user.keyboard('{Enter}');
+      expect(status.textContent).toBe('Checking again.');
+      expect(screen.queryByText(failure)).toBeNull();
+      await act(async () => request.resolve());
+      expect(screen.getByRole('status')).toBe(status);
+      expect(screen.getByText(failure)).toBe(status);
+      expect(getComputedStyle(status).position).not.toBe('absolute');
+      expect(document.activeElement).toBe(retry);
+    }
+
+    navigation.refresh.mockImplementationOnce(() => rerender(<h1>People</h1>));
+    await user.keyboard('{Enter}');
+    expect(heading()).toBe('People');
+    expect(screen.queryByText(failure)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('offers no retry to a signed-out person', () => {

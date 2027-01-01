@@ -18,7 +18,7 @@ import CoachPage from '../coach/page';
 import CoursePage, { generateMetadata } from '../courses/[courseId]/(course)/page';
 import CoursesPage from '../courses/(list)/page';
 import LearnerLayout from '../layout';
-import HomePage from '../learner/page';
+import HomePage from '../learner/(home)/page';
 import PlayPage from '../play/page';
 import SettingsPage from '../settings/page';
 import UpskillPage, { generateMetadata as upskillTitle } from '../skills/[skillId]/page';
@@ -33,6 +33,7 @@ vi.mock('../../_api/ai-coach', async (load) => ({
   readAiCoach: vi.fn(),
 }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../_announcements/latest', () => ({ latestNews: async () => null }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
 vi.mock('../../_api/calendar-link', () => ({
   readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
@@ -183,7 +184,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/learner', () => HomePage({}), 'Home', /^You don['’]t have any courses yet\./],
+    ['/learner', () => HomePage({}), 'Home', /^No courses yet$/],
     ['/coach', () => CoachPage({}), 'Your coach', /not connected yet/],
     ['/play', () => PlayPage({}), 'Your course', /not connected yet/],
   ])('says what is missing on %s, with the real person', async (path, page, heading, text) => {
@@ -359,7 +360,7 @@ it('shows the name of the install, in the page and in the browser tab', async ()
   await open('/learner', await HomePage({}));
   expect(screen.getByRole('link', { name: 'Example Academy' })).toBeTruthy();
   expect(screen.getByRole('contentinfo').textContent).toContain('Example Academy');
-  const home = await import('../learner/page');
+  const home = await import('../learner/(home)/page');
   expect(await home.generateMetadata({})).toEqual({ title: 'Home · Example Academy' });
 });
 
