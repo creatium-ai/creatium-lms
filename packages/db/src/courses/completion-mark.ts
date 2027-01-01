@@ -167,7 +167,7 @@ export const takeBackMark = (
       return { status: 'mark_changed' };
     }
     const byThemselves = sql`(select min(a.completed_at) from attempts a
-      where a.enrolment_id = ${held.id} and a.item_id is null)`;
+      where a.enrolment_id = ${held.id} and a.item_id is null and a.past_item_id is null)`;
     const [enrolment] = await tx
       .update(enrolments)
       .set({

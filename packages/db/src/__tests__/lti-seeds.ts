@@ -131,14 +131,15 @@ export async function seedEveryLtiTable(db: TestDb, organisationId: string): Pro
     .insert(schema.ltiLineItems)
     .values({ ...ids, courseId })
     .returning();
-  await db.insert(schema.ltiResults).values({
+  const score = {
     organisationId,
     lineItemId: lineItem.id,
-    userId,
     attemptId: attempt.id,
     activityProgress: 'Started',
     gradingProgress: 'NotReady',
     scoredAt: new Date(),
-  });
+  };
+  await db.insert(schema.ltiResults).values({ ...score, userId });
+  await db.insert(schema.ltiEarlierResults).values({ ...score, updatedAt: new Date() });
   return toolId;
 }

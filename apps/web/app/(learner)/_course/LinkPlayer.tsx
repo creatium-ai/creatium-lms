@@ -88,6 +88,9 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
 type Finish = { status: 'idle' | 'pending' | 'failed'; run: () => void };
 
 /** Takes the answer to a confirmation. False when it was not saved, as far as anybody knows. */
+/** The course has moved on: it is completed, or was begun again for a new certificate. */
+const READ_AGAIN: readonly string[] = ['conflict', 'launch_superseded'];
+
 function useSettled({ took, fail, refresh, read }: LivePlayable) {
   const leaveStale = useFreshAfterLeaving();
   return useCallback(
@@ -96,7 +99,7 @@ function useSettled({ took, fail, refresh, read }: LivePlayable) {
         took(result.data);
         return true;
       }
-      if (result.failure.code === 'conflict') {
+      if (READ_AGAIN.includes(result.failure.code)) {
         await refresh();
         return true;
       }

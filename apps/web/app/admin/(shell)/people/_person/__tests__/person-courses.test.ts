@@ -36,6 +36,14 @@ describe('the courses of a person', () => {
     });
   });
 
+  it('say which are taken again for a new certificate', async () => {
+    const again = { ...DONE, renewing: true };
+    answer({ ok: true, data: { items: [again, DONE], nextCursor: null } });
+    const view = await load();
+    expect(view).toMatchObject({ courses: [{ state: 'completed', renewing: true }, {}] });
+    expect(view?.kind === 'given' && view.courses[1]?.renewing).toBeUndefined();
+  });
+
   it('say which are not published now', async () => {
     const hidden = { ...DONE, course: { ...course('e'), published: false } };
     answer({ ok: true, data: { items: [hidden, NEW], nextCursor: null } });

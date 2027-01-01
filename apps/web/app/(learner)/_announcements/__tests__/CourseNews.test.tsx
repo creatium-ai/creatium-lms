@@ -1,0 +1,146 @@
+import type { LearnerAnnouncement } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_ID } from '../../../../test/learning';
+import { outline } from '../../../../test/outline';
+import { renderInTheme } from '../../../../test/render';
+import { myAnnouncements } from '../../../_api/course-announcements';
+import { readAnnouncements } from '../../_client/announcements';
+import { toCourse } from '../../_learning/from-outline';
+import { Course as Atlas } from '../../_themes/atlas/Course';
+import { PHONE } from '../../_themes/atlas/CourseSearch';
+import { Course as Paper } from '../../_themes/paper/Course';
+import { Course as Room } from '../../_themes/studio/Course';
+import { CourseNews, NewsProvider } from '../CourseNews';
+import { latestNews } from '../latest';
+
+vi.mock('../../../_api/course-announcements', () => ({ myAnnouncements: vi.fn() }));
+vi.mock('../../_client/announcements', () => ({ readAnnouncements: vi.fn() }));
+
+const one = (title: string, text = 'Short.'): LearnerAnnouncement => ({
+  id: `id of ${title}`,
+  title,
+  text,
+  createdAt: '2026-12-14T09:00:00.000Z',
+});
+const page = (items: LearnerAnnouncement[], nextCursor: string | null = null) =>
+  ({ ok: true, data: { items, nextCursor } }) as const;
+const failed = { ok: false, failure: { code: 'internal', status: 500, requestId: null } } as const;
+
+const show = (newest: LearnerAnnouncement, hasOlder = false, line = false) =>
+  renderInTheme(
+    <NewsProvider news={{ courseId: COURSE_ID, newest, hasOlder }}>
+      <CourseNews line={line} />
+    </NewsProvider>,
+  );
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const titles = () => screen.getAllByRole('heading', { level: 3 }).map((row) => row.textContent);
+
+beforeEach(() => {
+  vi.mocked(readAnnouncements).mockReset();
+});
+afterEach(cleanup);
+
+describe('the newest announcement on a course page', () => {
+  it('stands there with its links, and no way to others when there are none', () => {
+    show(one('New lesson', 'See https://example.test/a.'));
+    const card = screen.getByRole('region', { name: 'Announcement' });
+    expect(within(card).getByRole('heading').textContent).toBe('New lesson');
+    expect(within(card).getByRole('link').getAttribute('href')).toBe('https://example.test/a');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('can be read whole when it is long', async () => {
+    const text = 'word '.repeat(100).trim();
+    vi.mocked(readAnnouncements).mockResolvedValue(page([one('Long', text)]));
+    show(one('Long', text));
+    expect(screen.queryByText(text)).toBeNull();
+    press('Read all');
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('is nothing without news', () => {
+    renderInTheme(<CourseNews />);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('is one line in a look that keeps the page bare', async () => {
+    vi.mocked(readAnnouncements).mockResolvedValue(page([one('New lesson')]));
+    show(one('New lesson'), false, true);
+    expect(screen.queryByRole('region')).toBeNull();
+    press('Announcement: New lesson');
+    expect(await screen.findByRole('dialog', { name: 'Announcements' })).toBeTruthy();
+  });
+});
+
+describe('the course page of every look', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['Paper', Paper],
+    ['Atlas on a phone', Atlas],
+    ['Room', Room],
+  ])('has the newest announcement: %s', (_look, Course) => {
+    vi.stubGlobal('matchMedia', (media: string) =>
+      Object.assign(new EventTarget(), { media, matches: media === PHONE }),
+    );
+    const news = { courseId: COURSE_ID, newest: one('New lesson'), hasOlder: false };
+    renderInTheme(
+      <NewsProvider news={news}>
+        <Course course={toCourse(outline(), null)} />
+      </NewsProvider>,
+    );
+    expect(screen.getAllByText(/New lesson/)).toHaveLength(1);
+  });
+});
+
+describe('all announcements', () => {
+  it('are read a page at a time, in the order they came', async () => {
+    vi.mocked(readAnnouncements)
+      .mockResolvedValueOnce(page([one('Three'), one('Two')], 'after-two'))
+      .mockResolvedValueOnce(page([one('One')]));
+    show(one('Three'), true);
+    press('All announcements');
+    await waitFor(() => expect(titles()).toEqual(['Three', 'Two']));
+    press('Show more');
+    await waitFor(() => expect(titles()).toEqual(['Three', 'Two', 'One']));
+    expect(vi.mocked(readAnnouncements).mock.calls).toEqual([
+      [COURSE_ID, null],
+      [COURSE_ID, 'after-two'],
+    ]);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('can be tried again after a failure', async () => {
+    vi.mocked(readAnnouncements)
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce(page([one('Three')]));
+    show(one('Three'), true);
+    press('All announcements');
+    await screen.findByRole('alert');
+    press('Try again');
+    await waitFor(() => expect(titles()).toEqual(['Three']));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('what the course page asks for', () => {
+  it('is the newest one, and whether there are older ones', async () => {
+    vi.mocked(myAnnouncements).mockResolvedValue(page([one('Three')], 'more'));
+    expect(await latestNews(COURSE_ID)).toEqual({
+      courseId: COURSE_ID,
+      newest: one('Three'),
+      hasOlder: true,
+    });
+    expect(myAnnouncements).toHaveBeenCalledWith({ courseId: COURSE_ID, limit: '1' });
+  });
+
+  it('is nothing when there is none or it cannot be read, so the course still opens', async () => {
+    vi.mocked(myAnnouncements).mockResolvedValueOnce(page([]));
+    expect(await latestNews(COURSE_ID)).toBeNull();
+    vi.mocked(myAnnouncements).mockResolvedValueOnce(failed);
+    expect(await latestNews(COURSE_ID)).toBeNull();
+    vi.mocked(myAnnouncements).mockRejectedValueOnce(new Error('no answer'));
+    expect(await latestNews(COURSE_ID)).toBeNull();
+  });
+});

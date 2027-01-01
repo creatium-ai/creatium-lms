@@ -13,6 +13,7 @@ import { type UnitScope } from '../unit-scope.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
 import { standsAs, type LearnerStatus } from './learner-status.js';
 import { notDeleted } from './not-deleted.js';
+import { attemptItemId } from './played.js';
 import { countedInReports } from './progress-counts.js';
 
 interface LessonRequest extends Among {
@@ -21,11 +22,12 @@ interface LessonRequest extends Among {
   status?: LearnerStatus;
 }
 
+// What was reached before a renewal still counts.
 // As in the course counts, only current enrollments of people who have not been deactivated.
 function countsByItem(db: Database, { scope, courseId, status, ...among }: LessonRequest) {
   return db
     .select({
-      itemId: attempts.itemId,
+      itemId: attemptItemId.as('item_id'),
       started: countDistinct(enrolments.userId).as('started'),
       finished: countDistinct(
         sql`case when ${attempts.completedAt} is not null then ${enrolments.userId} end`,
@@ -43,7 +45,7 @@ function countsByItem(db: Database, { scope, courseId, status, ...among }: Lesso
         standsAs(status),
       ),
     )
-    .groupBy(attempts.itemId)
+    .groupBy(attemptItemId)
     .as('counts');
 }
 

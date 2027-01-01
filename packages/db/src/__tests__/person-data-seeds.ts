@@ -128,16 +128,22 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.surveyAsked)
     .values({ organisationId, enrolmentId: enrolment.id, outcome: 'sent' });
-  await db.insert(schema.courseCertificates).values({
-    organisationId,
-    enrolmentId: enrolment.id,
-    completedAt: new Date('2026-12-08T09:00:00Z'),
-    completedOn: '2026-12-08',
-    company: 'Northwind',
-    course: 'Listening and feedback',
-    recipient: person.name,
-    issuedAt: new Date(),
-  });
+  const [award] = await db
+    .insert(schema.courseCertificates)
+    .values({
+      organisationId,
+      enrolmentId: enrolment.id,
+      completedAt: new Date('2026-12-08T09:00:00Z'),
+      completedOn: '2026-12-08',
+      company: 'Northwind',
+      course: 'Listening and feedback',
+      recipient: person.name,
+      issuedAt: new Date(),
+    })
+    .returning();
+  await db
+    .insert(schema.courseRenewals)
+    .values({ organisationId, enrolmentId: enrolment.id, certificateId: award.id });
   await db.insert(schema.surveyAnswers).values([
     {
       ...place,
@@ -169,8 +175,8 @@ async function openTools(db: TestDb, around: Around, { courseId, attemptId }: At
     .insert(schema.ltiLineItems)
     .values({ organisationId, toolId, courseId })
     .returning();
-  await db.insert(schema.ltiResults).values({
-    ...place,
+  const score = {
+    organisationId,
     lineItemId: line.id,
     attemptId,
     comment: `Well done. ${mentor.name}`,
@@ -179,7 +185,9 @@ async function openTools(db: TestDb, around: Around, { courseId, attemptId }: At
     scoreGiven: 7,
     scoreMaximum: 10,
     scoredAt: new Date(),
-  });
+  };
+  await db.insert(schema.ltiResults).values({ ...score, userId: person.id });
+  await db.insert(schema.ltiEarlierResults).values({ ...score, updatedAt: new Date() });
   const sealedKey = `sealed-${secret()}`;
   const [connection] = await db
     .insert(schema.connectorConnections)
