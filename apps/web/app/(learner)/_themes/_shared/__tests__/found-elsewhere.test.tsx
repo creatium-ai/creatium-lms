@@ -27,7 +27,7 @@ const note = (changes: Partial<LearnerNotification> = {}): LearnerNotification =
 });
 const policy = (changes: Partial<MyCompanyPolicy> = {}): MyCompanyPolicy => ({
   ...{ id: 'p1', title: 'Lifting rules', url: null },
-  ...{ acceptedAt: null, acceptedVersion: null },
+  ...{ acceptedAt: null, acceptedVersion: null, version: 1 },
   ...changes,
 });
 const find = vi.mocked(findElsewhere);
