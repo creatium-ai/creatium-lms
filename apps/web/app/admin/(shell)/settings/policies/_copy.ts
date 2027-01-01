@@ -19,19 +19,30 @@ export const EMPTY = {
   title: 'No policies yet',
   body: 'Add one, such as a code of conduct. Nobody is asked for anything until you publish it.',
 } as const;
-export const FULL = `You can have up to ${COMPANY_POLICY_LIMITS.policies} policies.`;
+export const FULL = `You can have up to ${COMPANY_POLICY_LIMITS.policies} policies at a time. Delete a draft or stop using one to add another.`;
 
-export function stateText({ version, mustAccept }: CompanyPolicySummary): string {
+/** Whether people are asked to accept it now. Not for a draft, or one to read only. */
+export const isAsked = ({ version, mustAccept, stoppedAt }: CompanyPolicySummary): boolean =>
+  version > 0 && mustAccept && stoppedAt === null;
+
+export function stateText({ version, mustAccept, stoppedAt }: CompanyPolicySummary): string {
+  if (stoppedAt !== null) {
+    return 'No longer used';
+  }
   if (version === 0) {
     return 'Draft';
   }
   return mustAccept ? 'Must be accepted' : 'To read only';
 }
 
-export const versionText = ({ version, publishedAt }: CompanyPolicySummary): string =>
-  publishedAt === null
+export function versionText({ version, publishedAt, stoppedAt }: CompanyPolicySummary): string {
+  if (stoppedAt !== null) {
+    return `Version ${version}, used until ${dayText(stoppedAt)}`;
+  }
+  return publishedAt === null
     ? 'Only admins see it'
     : `Version ${version}, published ${dayText(publishedAt)}`;
+}
 
 export const countText = ({ accepted, people }: CompanyPolicySummary): string =>
   `${accepted} of ${people} accepted`;
@@ -42,12 +53,17 @@ export const FORM = {
   titleHint: 'Code of conduct',
   what: 'The policy is',
   kinds: [
-    { value: 'text', label: 'Text' },
+    { value: 'page', label: 'Text' },
     { value: 'link', label: 'A link' },
   ],
-  text: 'Text',
-  textHint: 'Paste or write the policy here',
-  textNote: 'Plain text. People see it just as you type it.',
+  text: {
+    label: 'Text',
+    placeholder: 'Write or paste the policy here',
+    hint: 'Paste from a document, an email or a web page. Bold, lists, tables and colors stay.',
+  },
+  opening: 'Opening the editor',
+  notOpened: 'The editor did not open.',
+  again: 'Try again',
   link: 'Link',
   linkHint: 'https://',
   linkNote: "A page of your own. It has to open for people who aren't signed in here.",
@@ -65,13 +81,17 @@ export const WRONG = {
   title: 'Give it a title.',
   text: 'Write the policy.',
   tooLong: `Use up to ${COMPANY_POLICY_LIMITS.text.toLocaleString('en-US')} characters, or give a link.`,
+  parts: 'This is too much for one policy. Make it shorter, or give a link.',
   link: 'Give a full address that starts with https://',
 } as const;
 
 export const ASK = {
   first: 'Publish this policy?',
   next: 'Publish a new version?',
+  turnedOn: 'Ask people to accept this policy?',
   everyone: 'Everyone has to accept it before they go on, you too.',
+  others: 'Everyone who has not accepted it yet has to do so before they go on, you too.',
+  askThem: 'Ask people',
   reading: 'People can read it in their settings.',
   again: 'Who has to accept it?',
   choices: [
@@ -87,7 +107,18 @@ export const REMOVE = {
   message: 'It was never published, so nobody has seen it. You cannot get it back.',
 } as const;
 
-export const SAID = { draft: 'Your draft was saved.', saved: 'Saved.' } as const;
+export const STOP = {
+  button: 'Stop using',
+  title: 'Stop using this policy?',
+  message:
+    'Nobody is asked to accept it any more, and it leaves their settings. Who accepted it is kept here. You cannot start using it again.',
+} as const;
+
+export const SAID = {
+  draft: 'Your draft was saved.',
+  saved: 'Saved.',
+  stopped: 'This policy is no longer used.',
+} as const;
 export const publishedText = (version: number): string => `Version ${version} is published.`;
 
 export const PEOPLE = {
@@ -106,7 +137,7 @@ export const SHOWS: readonly { value: Show; label: string }[] = (['all', 'yes', 
   (value) => ({ value, label: PEOPLE[value] }),
 );
 
-export const NOBODY: Readonly<Record<Show, string>> = {
+const NOBODY: Readonly<Record<Show, string>> = {
   all: 'There is nobody here yet.',
   yes: 'Nobody has accepted it yet.',
   no: 'Everyone has accepted it.',
@@ -114,6 +145,17 @@ export const NOBODY: Readonly<Record<Show, string>> = {
 
 export const peopleText = (total: number): string =>
   `${total.toLocaleString('en-US')} ${total === 1 ? 'person' : 'people'}`;
+
+/** For a policy that asks nobody now: only those who accepted it are shown. */
+export const acceptedBefore = ({ accepted }: CompanyPolicySummary): string =>
+  accepted === 0
+    ? 'Nobody is asked now.'
+    : `${peopleText(accepted)} accepted it. Nobody is asked now.`;
+
+export const nobodyText = (policy: CompanyPolicySummary, show: Show): string =>
+  isAsked(policy)
+    ? NOBODY[show]
+    : 'Nobody here now has accepted it. The CSV also lists those who have left.';
 
 export const acceptedOn = (at: string, version: number | null): string =>
   `${dayText(at)}, version ${version ?? 1}`;

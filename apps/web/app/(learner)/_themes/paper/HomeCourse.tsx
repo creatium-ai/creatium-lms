@@ -4,6 +4,7 @@ import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { useSavedChoice } from '../../_courses/use-saved-choice';
 import type { HomeCourse as Course, LearnerHome } from '../../_home/model';
+import { NextDay } from '../../_learning/LockReason';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { ChangeCourse } from './ChangeCourse';
 import { Cover } from './Cover';
@@ -58,7 +59,7 @@ function Ways({ course }: { course: Course }): JSX.Element {
 
 /** The course the person is on: its picture, how far they are, and the way to go on. */
 export function HomeCourse({ home, course }: { home: LearnerHome; course: Course }): JSX.Element {
-  const { id, title, cover, state, percent } = course;
+  const { id, title, cover, state, percent, opensAt } = course;
   const heading = useFocusOnChange(id);
   const { save, isUnsure } = useSavedChoice(home.keepsChoice === true);
   const words = home.hasFinishedAll ? 'You have finished all your courses' : courseWords(course);
@@ -77,7 +78,7 @@ export function HomeCourse({ home, course }: { home: LearnerHome; course: Course
             onPick={save}
           />
         </div>
-        <p>{words}</p>
+        <p>{opensAt ? <NextDay iso={opensAt} /> : words}</p>
         <div className={styles.meter} aria-hidden="true">
           <i style={{ width: `${percent ?? 0}%` }} />
         </div>

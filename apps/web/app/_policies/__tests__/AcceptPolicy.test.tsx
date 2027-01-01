@@ -1,3 +1,4 @@
+import type { PageDoc, PolicyWords } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,7 @@ import { navigation, resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { acceptPolicyAction } from '../accept-action';
 import { AcceptPolicy } from '../AcceptPolicy';
-import { PolicyContent, type PolicyWords } from '../PolicyContent';
+import { PolicyContent } from '../PolicyContent';
 
 vi.mock(
   'next/navigation',
@@ -61,6 +62,39 @@ describe('accepting', () => {
   });
 });
 
+it('starts the next policy with its own boxes, as its author left them', async () => {
+  const list = (id: string, words: string) => ({
+    ...POLICY,
+    id,
+    content: {
+      kind: 'page',
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'taskList',
+            content: [
+              {
+                type: 'taskItem',
+                attrs: { checked: false },
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }],
+              },
+            ],
+          },
+        ],
+      },
+    } as PolicyWords,
+  });
+  const screenOf = (policy: typeof POLICY) => (
+    <AcceptPolicy policy={policy} signOutPath="/auth/sign-out" />
+  );
+  const { rerender } = renderInTheme(screenOf(list(POLICY.id, 'Lock the screen')));
+  await actor.click(await screen.findByRole('checkbox', { name: 'Lock the screen' }));
+  rerender(screenOf(list('22222222-2222-4222-8222-222222222222', 'Shut the door')));
+  const next = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Shut the door' });
+  expect(next.checked).toBe(false);
+});
+
 it('says how many follow, only when some do', () => {
   show({ left: 3 });
   expect(screen.getByText('2 more after this')).toBeTruthy();
@@ -75,6 +109,27 @@ describe('the words of a policy', () => {
     const { container } = renderInTheme(<PolicyContent content={{ kind: 'text', text }} />);
     expect(container.textContent).toBe(text);
     expect(container.querySelector('img, a')).toBeNull();
+  });
+
+  it('have the look they were written with, and never run', async () => {
+    const doc: PageDoc = {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Rules' }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Always', marks: [{ type: 'bold' }] },
+            { type: 'text', text: '<img src=x onerror=alert(1)>' },
+          ],
+        },
+      ],
+    };
+    const { container } = renderInTheme(<PolicyContent content={{ kind: 'page', doc }} />);
+    expect(await screen.findByRole('heading', { name: 'Rules' })).toBeTruthy();
+    expect(container.querySelector('strong')?.textContent).toBe('Always');
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(container.querySelector('img, [contenteditable]')).toBeNull();
   });
 
   it('are a link in a new tab that tells the page nothing', () => {

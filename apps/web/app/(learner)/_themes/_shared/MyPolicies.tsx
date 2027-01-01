@@ -45,7 +45,7 @@ export function MyPolicies({ items }: { items: readonly MyCompanyPolicy[] }): JS
           <li key={policy.id} className={connectors.row}>
             <span className={ui.text}>
               <b>{policy.title}</b>
-              {policy.acceptedAt === null ? null : <span>{acceptedText(policy.acceptedAt)}</span>}
+              {policy.acceptedAt === null ? null : <span>{acceptedText(policy)}</span>}
             </span>
             <Read policy={policy} reader={reader} />
           </li>

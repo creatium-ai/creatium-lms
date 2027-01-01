@@ -80,8 +80,8 @@ export interface LessonFileRequest extends LaunchRequest {
 }
 
 /**
- * The file of an item, for someone who may open that item right now: the rule of a launch, also in a
- * course that opens in order. It starts nothing. Undefined for every reason why not. The course is
+ * The file of an item, for someone who may open that item right now: the rule of a launch, also of a
+ * lesson with a date and in a course that opens in order. It starts nothing. Undefined for every reason why not. The course is
  * held as for a launch, so no lesson is taken out or moved between the questions.
  */
 export const lessonFileFor = (
@@ -113,7 +113,7 @@ async function findFile(
     return undefined;
   }
   const { isInOrder, ...file } = found;
-  return isInOrder && (await opensLater(tx, request, isInOrder))
+  return (await opensLater(tx, request, isInOrder))
     ? undefined
     : { ...file, byteSize: Number(file.byteSize) };
 }

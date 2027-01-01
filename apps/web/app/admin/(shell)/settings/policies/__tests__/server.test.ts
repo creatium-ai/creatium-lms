@@ -5,10 +5,12 @@ import { managerOfATeam, personWith } from '../../../../../../test/me';
 import { callApi, type FailureCode } from '../../../../../_api/call';
 import { callApiFile } from '../../../../../_api/call-file';
 import { loadMe } from '../../../../../_api/me';
-import { savePolicyAction } from '../_actions';
+import { forgetClear } from '../../../../../_policies/open-policy';
+import { savePolicyAction, stopPolicyAction } from '../_actions';
 import { GET } from '../[policyId]/export/route';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_policies/open-policy', () => ({ forgetClear: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../../_api/call', () => ({ callApi: vi.fn() }));
 vi.mock('../../../../../_api/call-file', () => ({ callApiFile: vi.fn() }));
@@ -37,6 +39,26 @@ describe('saving a policy', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/policies');
   });
 
+  it('asks everybody from the next page on, and only once it is saved', async () => {
+    fails('conflict', 409, 'limit');
+    await savePolicyAction(null, { ...GIVEN, key: ID });
+    expect(forgetClear).not.toHaveBeenCalled();
+    vi.mocked(callApi).mockResolvedValue({ ok: true, data: { id: ID } });
+    await savePolicyAction(null, { ...GIVEN, key: ID });
+    expect(forgetClear).toHaveBeenCalledOnce();
+  });
+
+  it('stops using one as it was shown', async () => {
+    vi.mocked(callApi).mockResolvedValue({ ok: true, data: { id: ID } });
+    expect(await stopPolicyAction(ID, 3)).toEqual({ kind: 'stopped', policy: { id: ID } });
+    expect(vi.mocked(callApi).mock.calls[0]?.[0]).toMatchObject({
+      ...{ method: 'POST', path: `/company-policies/${ID}/stop`, body: { revision: 3 } },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/policies');
+    expect(await stopPolicyAction(ID, 'x')).toMatchObject({ kind: 'refused', reason: 'failed' });
+    expect(callApi).toHaveBeenCalledOnce();
+  });
+
   it('sends nothing the API would refuse', async () => {
     const refused = { kind: 'refused', reason: 'failed', requestId: null };
     expect(await savePolicyAction('../x', { ...GIVEN, revision: 1 })).toEqual(refused);
@@ -48,6 +70,7 @@ describe('saving a policy', () => {
     ['moved', ['conflict', 409, 'body.revision']],
     ['full', ['conflict', 409, 'limit']],
     ['made_otherwise', ['conflict', 409, 'body.key']],
+    ['stopped', ['conflict', 409, 'stoppedAt']],
     ['busy', ['conflict', 409]],
     ['gone', ['not_found', 404]],
     ['not_allowed', ['forbidden', 403]],

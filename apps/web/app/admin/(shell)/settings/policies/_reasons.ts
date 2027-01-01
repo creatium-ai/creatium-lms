@@ -5,6 +5,10 @@ const OWN = {
   full: FULL,
   moved:
     'Someone else changed this policy meanwhile, so nothing was saved. Copy what you typed, then reload the page.',
+  /** The same, after a try here that got no answer. */
+  maybe_saved:
+    'This policy was changed after you opened it, maybe by your last try, so nothing was saved now. Save again. If that fails too, copy what you typed, then reload the page.',
+  stopped: 'This policy is no longer used, so it cannot be changed.',
   made_otherwise:
     'Your first try had saved this policy already. Open it from the list to change it.',
   published: 'This policy was published meanwhile, so it stays.',

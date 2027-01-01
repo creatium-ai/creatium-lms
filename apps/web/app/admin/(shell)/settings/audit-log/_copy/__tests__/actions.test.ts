@@ -68,6 +68,7 @@ describe('what the log calls each change', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
+      'enrolment.declined',
       'enrolment.due_changed',
       'enrolment.end_changed',
       'enrolment.exported',
@@ -75,6 +76,7 @@ describe('what the log calls each change', () => {
       'enrolment.marked_complete',
       'enrolment.removed',
       'enrolment.renewed',
+      'enrolment.waitlisted',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',

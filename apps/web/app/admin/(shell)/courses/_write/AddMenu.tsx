@@ -14,7 +14,7 @@ interface Place {
 }
 
 /** Where a block of the page is in its sheet. It moves when a picture over it comes in. */
-function usePlace(
+export function usePlace(
   editor: Editor,
   at: number,
   mark: RefObject<HTMLElement | null>,
