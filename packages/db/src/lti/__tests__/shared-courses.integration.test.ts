@@ -106,10 +106,14 @@ describe('a course shared with another LMS', () => {
 
   it('is closed while the course is not published, and once it is deleted', async () => {
     const { id } = await shared();
-    await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    const set = (values: Partial<typeof courses.$inferInsert>) =>
+      t.db.update(courses).set(values).where(eq(courses.id, courseId));
+    await set({ published: false });
     expect(await findOpenSharedCourse(t.db, id)).toBeUndefined();
-    const deleted = { published: true, deletedAt: new Date() };
-    await t.db.update(courses).set(deleted).where(eq(courses.id, courseId));
+    await set({ published: true });
+    expect(await findOpenSharedCourse(t.db, id)).toBeDefined();
+    // Deleting a course makes it a draft as well.
+    await set({ published: false, deletedAt: new Date() });
     expect(await findOpenSharedCourse(t.db, id)).toBeUndefined();
   });
 
@@ -237,10 +241,10 @@ describe('somebody who comes from another LMS', () => {
     const course = await shared();
     const { token, visitor } = await comes(course);
     const them = eq(users.id, visitor?.id ?? '');
-    await t.db.update(users).set({ status: 'deactivated' }).where(them);
+    await t.db.update(users).set({ status: 'deactivated', deactivatedAt: new Date() }).where(them);
     expect(await findLtiVisitor(t.db, token)).toBeUndefined();
     expect((await comes(course)).outcome).toBe('deactivated');
-    await t.db.update(users).set({ status: 'active' }).where(them);
+    await t.db.update(users).set({ status: 'active', deactivatedAt: null }).where(them);
     await t.db.update(ltiSharedVisits).set({ expiresAt: new Date(Date.now() - 1000) });
     expect(await findLtiVisitor(t.db, token)).toBeUndefined();
   });
