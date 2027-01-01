@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { controlCourses } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -9,9 +10,10 @@ test.skip(noMockApi, 'signs in through the mock API');
 test('an admin gives a whole category to a group, and takes it back', async ({
   page,
   signInAs,
+  request,
 }) => {
   const courses = new CoursesPage(page);
-  await signInAs('admin');
+  await controlCourses(request, await signInAs('admin'), { op: 'file' });
 
   await test.step('the page says how much it is before it is saved', async () => {
     await courses.open('/admin/courses/categories?category=Sales');

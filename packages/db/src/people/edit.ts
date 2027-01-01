@@ -90,7 +90,11 @@ export interface PersonChanges extends WorkGiven {
   /** Values of the company's own fields. */
   ownFields?: readonly OwnValueGiven[];
   /** What the sender saw. What is left out is written whatever is there. */
-  was?: WorkGiven & { email?: string; ownFields?: readonly OwnValueGiven[] };
+  was?: WorkGiven & {
+    email?: string;
+    displayName?: string | null;
+    ownFields?: readonly OwnValueGiven[];
+  };
 }
 
 function canLink(row: typeof users.$inferSelect) {
@@ -126,6 +130,14 @@ function directoryChanges(
   return updates;
 }
 
+const changes = (asked: string | null | undefined, current: string | null): boolean =>
+  asked !== undefined && asked !== current;
+
+function nameMoved(row: typeof users.$inferSelect, given: PersonChanges): boolean {
+  const displayName = given.was?.displayName;
+  return displayName !== undefined && movedFields(row, given, { displayName }).length > 0;
+}
+
 function emailRefusal(row: typeof users.$inferSelect, given: PersonChanges): Refusal | undefined {
   if (row.externalId !== null || row.source === FROM_OTHER_LMS) {
     return 'email_fixed';
@@ -142,10 +154,13 @@ export function editStep(given: PersonChanges | ScimAttributes): Step<AccountSce
     requireSeen('displayName', given.displayName, row.displayName);
     const changed: PersonField[] = [];
     const email = given.email?.toLowerCase();
-    if (given.displayName !== undefined && given.displayName !== row.displayName) {
+    if (changes(given.displayName, row.displayName)) {
+      if (nameMoved(row, given)) {
+        return 'name_moved';
+      }
       changed.push('displayName');
     }
-    if (email !== undefined && email !== row.email) {
+    if (changes(email, row.email)) {
       const refusal = emailRefusal(row, given);
       if (refusal) {
         return refusal;

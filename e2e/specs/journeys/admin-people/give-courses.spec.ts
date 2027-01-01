@@ -8,7 +8,7 @@ import { GroupsPage } from '../../../pages/groups-page';
 import { PeoplePage } from '../../../pages/people-page';
 
 // Two published courses, and a group made by hand with people in it.
-const [FIRST, SECOND] = ['A hard renewal call', 'Joining the team'];
+const [FIRST, SECOND] = ['A hard renewal call', 'Handling price objections'];
 const DRAFT = 'Renewal call practice (not published yet, by itself only)';
 const GROUP = 'Book club';
 
