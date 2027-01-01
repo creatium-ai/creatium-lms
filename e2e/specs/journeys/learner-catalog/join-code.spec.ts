@@ -68,6 +68,7 @@ test('a code for a course that asks first sends a request', async ({ page, signI
   await button(page, 'Join').click();
   await expect(page.getByRole('dialog', { name: 'Request sent' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await button(page, 'Close').click();
+  // The one with the word: the cross above has the same name.
+  await button(page, 'Close').filter({ hasText: 'Close' }).click();
   await expect(learner.row(TITLE).getByRole('button')).toHaveText('Requested');
 });
