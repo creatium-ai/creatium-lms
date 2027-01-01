@@ -49,6 +49,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Survey answers sent with your name',
     columns: [COURSE, ['answered_at', 'Answered']],
   },
+  lesson_notes: {
+    title: 'Your own notes',
+    columns: [
+      ['created_at', 'Written'],
+      COURSE,
+      ['lesson', 'Lesson'],
+      ['at_seconds', 'Second of the video'],
+      ['text', 'Note'],
+    ],
+  },
   enrollments: {
     title: 'Enrollments',
     columns: [

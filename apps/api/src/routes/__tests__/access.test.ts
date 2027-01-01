@@ -76,6 +76,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/me/active-course', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
   ['get', '/me/lesson-search', 'signed-in'],
+  ['get', '/me/notes', 'signed-in'],
+  ['get', '/me/notes/:noteId', 'signed-in'],
+  ['post', '/me/notes', 'signed-in'],
+  ['put', '/me/notes/:noteId', 'signed-in'],
+  ['delete', '/me/notes/:noteId', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
@@ -135,7 +140,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|notes|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

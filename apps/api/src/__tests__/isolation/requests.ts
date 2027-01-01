@@ -43,6 +43,7 @@ const TOOL = {
 };
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
+const NEW_NOTE = { id: '5b0e6a52-1d3c-4f7e-8a90-6c1d2e3f4a5b', text: 'New', atSeconds: 12 };
 const PROVIDER = '/admin/ai-provider/openai';
 const devices = '/me/devices';
 const phone = { token: 'test-phone' };
@@ -752,6 +753,28 @@ const requests: Record<string, With | With[]> = {
     () => ({ withNames: true, answers: [{ questionId: LAUNCH, stars: 5 }] }),
   ),
   'POST /me/courses/:courseId/survey/skip': at((a) => `/me/courses/${a.course}/survey/skip`),
+  'GET /me/notes': [
+    at(() => '/me/notes'),
+    at((a) => `/me/notes?courseId=${a.course}`),
+    at((a) => `/me/notes?courseId=${a.dividedCourse}&itemId=${a.item}`),
+  ],
+  'GET /me/notes/:noteId': at((a) => `/me/notes/${a.note}`),
+  // Its own id is the sender's to pick, so it names nothing.
+  'POST /me/notes': [
+    at(
+      () => '/me/notes',
+      (a) => ({ ...NEW_NOTE, courseId: a.course }),
+    ),
+    at(
+      () => '/me/notes',
+      (a) => ({ ...NEW_NOTE, courseId: a.dividedCourse, itemId: a.item }),
+    ),
+  ],
+  'PUT /me/notes/:noteId': at(
+    (a) => `/me/notes/${a.note}`,
+    () => ({ text: 'Changed', atSeconds: null, version: 1 }),
+  ),
+  'DELETE /me/notes/:noteId': at((a) => `/me/notes/${a.note}?version=1`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'GET /me/courses/:courseId/items/:itemId/file': at(

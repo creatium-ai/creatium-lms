@@ -51,6 +51,8 @@ export interface Things {
   path: string;
   assignment: string;
   certificate: string;
+  /** The caller's own, on `course`. They have one on `item` too. */
+  note: string;
   libraryItem: string;
   /** A SCORM package in the library, for any course. */
   libraryPackage: string;
@@ -151,6 +153,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     pageVersion: (await first(schema.lessonPageVersions)).id,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     certificate: (await first(schema.courseCertificates)).id,
+    note: (await first(schema.learnerNotes)).id,
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,
@@ -194,6 +197,14 @@ async function join(db: Db, organisationId: string, things: Found): Promise<void
   await db
     .insert(schema.enrolments)
     .values({ organisationId, userId: lead, courseId: dividedCourse });
+  await db.insert(schema.learnerNotes).values({
+    id: randomUUID(),
+    organisationId,
+    userId: lead,
+    courseId: dividedCourse,
+    itemId: things.item,
+    text: 'Real note on a lesson',
+  });
   await db
     .update(schema.courses)
     .set({ published: true })
