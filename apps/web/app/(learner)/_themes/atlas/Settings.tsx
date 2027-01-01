@@ -10,11 +10,13 @@ import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { LEARNER_HOME, SETTINGS_TITLE } from '../../_ui/routes';
 import { useSelf } from '../_shared/account-context';
+import { COPY as MEMORY } from '../_shared/coach-memory-copy';
 import { ConnectedCount } from '../_shared/ConnectorNews';
 import { NOTICES_COPY } from '../_shared/notice-copy';
 import { RememberEmpty } from '../known-empty';
 import {
   CalendarCard,
+  CoachMemory,
   Connectors,
   DownloadMyData,
   GoogleSignIn,
@@ -89,8 +91,31 @@ function AccountLinks({ download, hasMessage }: LinksProps): JSX.Element | null 
 
 type Parts = SettingsProps & { phone: boolean };
 
+/** What the person gets and what is kept about them, and the company's policies. */
+function Choices({ coachMemory, notices, policies, phone }: Parts): JSX.Element {
+  return (
+    <>
+      {coachMemory && (
+        <Disclosure label={MEMORY.title} inline={!phone} titled>
+          <CoachMemory current={coachMemory} />
+        </Disclosure>
+      )}
+      {notices && (
+        <Disclosure label={NOTICES_COPY.title} inline={!phone} titled>
+          <NoticeSwitches items={notices} />
+        </Disclosure>
+      )}
+      {policies && (
+        <Disclosure label={MINE.title} inline={!phone} titled>
+          <MyPolicies items={policies} />
+        </Disclosure>
+      )}
+    </>
+  );
+}
+
 function Services(props: Parts): JSX.Element {
-  const { google, lms, calendar, desktopApp, policies, notices, phone } = props;
+  const { google, lms, calendar, desktopApp, phone } = props;
   const showSignIn = useShowsApps(google ? 1 : 0);
   return (
     <div className={styles.services}>
@@ -109,16 +134,7 @@ function Services(props: Parts): JSX.Element {
           <CalendarCard calendar={calendar} />
         </Disclosure>
       )}
-      {notices && (
-        <Disclosure label={NOTICES_COPY.title} inline={!phone} titled>
-          <NoticeSwitches items={notices} />
-        </Disclosure>
-      )}
-      {policies && (
-        <Disclosure label={MINE.title} inline={!phone} titled>
-          <MyPolicies items={policies} />
-        </Disclosure>
-      )}
+      <Choices {...props} />
       {desktopApp && <DesktopLink />}
     </div>
   );
@@ -170,7 +186,7 @@ export function Settings(props: SettingsProps): JSX.Element {
           </>
         )}
       </DownloadMyData>
-      <RememberEmpty screen="settings" isEmpty={!apps} />
+      <RememberEmpty screen="settings" isEmpty={!props.coachMemory && !apps} />
     </div>
   );
 }
