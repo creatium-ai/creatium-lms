@@ -101,7 +101,8 @@ export function BrandFields(props: BrandFieldsProps): JSX.Element {
             saved={props.layout}
             theme={brand.theme}
             look={brand.look}
-            picture={brand.pictures.background ?? themePicture(props)}
+            own={brand.pictures.background}
+            standard={themePicture(props)}
           />
           <Pictures {...props} />
         </S.Groups>

@@ -110,6 +110,7 @@ export const Picture = styled('img')(({ theme }) => ({
 
 export const Caption = styled('figcaption')(({ theme }) => ({
   ...theme.typography.bodySm,
+  fontSize: sized(14),
   marginTop: 12,
   textAlign: 'center',
   color: theme.maker.text.secondary,

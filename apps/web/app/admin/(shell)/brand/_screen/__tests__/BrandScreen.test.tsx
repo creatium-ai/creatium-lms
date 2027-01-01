@@ -9,6 +9,7 @@ import home from '../../../../_ui/photos/home.webp';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
+import { LAYOUT_COPY } from '../layout-copy';
 import { shrinkFor } from '../shrink';
 import { whyNot } from '../why-not';
 
@@ -17,6 +18,7 @@ vi.mock(
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../actions', () => ({
+  changeLayoutAction: vi.fn(),
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
   changeThemeAction: vi.fn(),
@@ -119,6 +121,7 @@ describe('the Brand page', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
       COPY.theme,
+      LAYOUT_COPY.title,
       COPY.pictures,
     ]);
     expect(screen.queryByText('Change')).toBeNull();

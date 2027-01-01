@@ -26,12 +26,18 @@ export const Choice = styled('div')(({ theme }) => ({
 
 /** What is behind the pages, with a part of a lesson on it. */
 export const Ground = styled('div')(({ theme }) => ({
+  position: 'relative',
+  isolation: 'isolate',
+  overflow: 'hidden',
   boxSizing: 'border-box',
   minWidth: 0,
   padding: theme.maker.space.md,
   borderRadius: theme.maker.corner.controlLg,
   boxShadow: '0 0 0 1px #EFE7D8',
 }));
+
+/** A layer of its own: what mutes the picture must not mute the lesson on it. */
+export const Behind = styled('div')({ position: 'absolute', inset: 0, zIndex: -1 });
 
 export const Lesson = styled('div')(({ theme }) => ({
   padding: theme.maker.space.md,

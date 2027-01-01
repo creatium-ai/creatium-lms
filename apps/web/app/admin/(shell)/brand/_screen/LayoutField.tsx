@@ -1,9 +1,10 @@
 'use client';
 
-import type { BrandLook, LearnerLayout, LearnerThemeId } from '@open-lms/contracts';
+import type { LearnerLayout } from '@open-lms/contracts';
 import { ToggleGroup } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { LAYOUT_COPY as C } from './layout-copy';
+import type { Shown } from './layout-ground';
 import * as L from './layout-styles';
 import { LayoutPreview } from './LayoutPreview';
 import { Failure } from './Outcome';
@@ -11,12 +12,9 @@ import { Note } from './save-styles';
 import * as S from './theme-styles';
 import { useLayout } from './use-layout';
 
-interface LayoutFieldProps {
+interface LayoutFieldProps extends Omit<Shown, 'layout'> {
   /** Missing: nothing was ever chosen. */
   saved?: LearnerLayout;
-  theme: LearnerThemeId;
-  look: BrandLook;
-  picture: string | null;
 }
 
 const FIELDS = ['ground', 'text', 'spacing'] as const;

@@ -11,7 +11,9 @@ const action = vi.mocked(changeLayoutAction);
 
 const DONE = { kind: 'done' as const, brand: {} as BrandView };
 const show = () =>
-  renderInTheme(<LayoutField theme="atlas" look={STANDARD_LOOK} picture="/ground.webp" />);
+  renderInTheme(
+    <LayoutField theme="atlas" look={STANDARD_LOOK} own={null} standard="/ground.webp" />,
+  );
 const option = (group: string, name: string) =>
   within(screen.getByRole('group', { name: group })).getByRole('button', { name });
 const isOn = (group: string, name: string) =>

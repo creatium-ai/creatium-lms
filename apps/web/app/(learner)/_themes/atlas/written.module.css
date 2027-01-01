@@ -90,7 +90,7 @@
   }
 
   .column article :is(figcaption, small) {
-    font-size: 0.875rem;
+    font-size: calc(0.875rem * var(--lesson-scale, 1));
     line-height: 1.45;
   }
 

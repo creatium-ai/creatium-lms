@@ -96,6 +96,7 @@
 :global([data-ground='plain']) .shell.shell.shell::before,
 :global([data-ground='plain']) .shell.shell.shell .main::after {
   background: var(--paper);
+  filter: none;
 }
 
 .shell *,
