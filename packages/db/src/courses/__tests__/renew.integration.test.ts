@@ -195,6 +195,21 @@ describe('the new certificate', () => {
     expect(await byId(renewed.id)).toMatchObject({ certificateId: renewed.id });
   });
 
+  it('is released when it waited for a name that came while the person was off the course', async () => {
+    await certified(5);
+    const name = (displayName: string | null) =>
+      t.db.update(users).set({ displayName }).where(eq(users.id, who.userId));
+    await renew(t.db, who);
+    await name(null);
+    await take();
+    await change({ removedAt: new Date() });
+    await name('Amelia Rose');
+    await change({ removedAt: null });
+    const [, renewed] = await awardsOf(t.db, who);
+    expect(renewed.issuedAt).toBeNull();
+    expect(await ownCompletedCertificate(t.db, who)).toMatchObject({ certificateId: renewed.id });
+  });
+
   it('is not given when certificates were switched off meanwhile, and the renewal ends', async () => {
     await certified(5);
     await renew(t.db, who);

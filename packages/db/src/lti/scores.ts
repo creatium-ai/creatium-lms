@@ -65,6 +65,7 @@ async function learnerOf(
             and a.item_id is not distinct from li.item_id and a.number > 0
            order by a.number desc limit 1) as "attemptId",
           exists (select 1 from enrolments e join course_renewals r on r.enrolment_id = e.id
+           join users u on u.id = e.user_id and u.status = 'active'
            where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
              and ${stillOpen()} and r.finished_at is null) as "renews"
         from ${LIVE_LINE_ITEMS} li
@@ -89,8 +90,8 @@ type Found = Awaited<ReturnType<typeof learnerOf>>;
 
 /**
  * Asked again and held, as the score is written by later statements. The attempt is held first, as
- * every writer does, a lesson's after the course's own. A person has one attempt at a course, but a
- * save may have taken a lesson out while this waited, so a lesson is looked up again.
+ * every writer does, a lesson's after the course's own. Then it is looked up again: while this
+ * waited, a save may have taken the lesson out, or a renewal may have set the attempt aside.
  */
 async function heldLearner(tx: Transaction, scope: ToolScope, record: ScoreRecord): Promise<Found> {
   const found = await learnerOf(tx, scope, record);
@@ -102,7 +103,7 @@ async function heldLearner(tx: Transaction, scope: ToolScope, record: ScoreRecor
   if (!(await holdAccess(tx, enrolmentOfAttempt(attemptId)))) {
     return 'not_enrolled';
   }
-  return found.isLesson ? learnerOf(tx, scope, record) : found;
+  return learnerOf(tx, scope, record);
 }
 
 /**
