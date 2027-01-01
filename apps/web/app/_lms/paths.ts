@@ -16,12 +16,13 @@ export const OPEN_SETUP = ['setup', 'new'] as const;
  * Opens one of the account's LMSs. Always a link the browser follows itself, never a page Next.js
  * reads ahead or puts in place: everything on the screen belongs to the LMS before it. `to` is
  * their home after sign-in, or a company link to Analytics or the course catalog.
+ * `report` is a saved report in Analytics.
  * `course` is one to open there, and `item` one in that course.
  */
 export const openLmsPath = (
   which:
     | { id: string; to?: string }
-    | { address: string; to?: string; course?: string; item?: string }
+    | { address: string; to?: string; course?: string; item?: string; report?: string }
     | { address: string; desktop: 'admin' | '1' },
   { setup = false } = {},
 ): string => {

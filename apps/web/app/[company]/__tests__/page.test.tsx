@@ -14,8 +14,11 @@ const missing = 'This page does not exist';
 const heading = 'heading';
 const continueLabel = 'Continue';
 const button = 'button';
-const page = (company = slug, to?: string) =>
-  CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
+const page = (company = slug, to?: string, report?: string) =>
+  CompanyPage({
+    params: Promise.resolve({ company }),
+    searchParams: Promise.resolve({ to, report }),
+  });
 
 const unknownCompany = () =>
   send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
@@ -127,6 +130,7 @@ describe('company sign-in redirects and access', () => {
     await expect(page(slug, 'analytics')).rejects.toThrow(
       /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
     );
+    await expect(page(slug, 'analytics', 'r1')).rejects.toThrow(/to=analytics&report=r1$/);
   });
 });
 

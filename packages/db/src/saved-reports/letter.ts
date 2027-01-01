@@ -19,7 +19,7 @@ interface Recipient {
 export interface ReportLetter<T> extends Pick<Recipient, 'to' | 'name'> {
   company: { name: string; slug: string | null };
   /** By name. What each says is read for this person. */
-  reports: { name: string; told: T }[];
+  reports: { id: string; name: string; told: T }[];
 }
 
 /** What a report says to this reader. Read with the rest, at one moment. */
@@ -55,7 +55,7 @@ async function toldTo<T>(
   for (const id of ids) {
     const report = await findSavedReport(tx, reader, id);
     if (report) {
-      reports.push({ name: report.name, told: await tell(tx, reader, report) });
+      reports.push({ id, name: report.name, told: await tell(tx, reader, report) });
     }
   }
   return reports.sort((a, b) => a.name.localeCompare(b.name));

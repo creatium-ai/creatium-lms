@@ -8,6 +8,10 @@ import { tellReport } from './rows.js';
 /** Of each report. The page has the rest. */
 const LINES = 20;
 
+/** The report itself. A company address opens the right LMS first, and then the report. */
+const reportAt = (analytics: string, id: string): string =>
+  analytics.includes('?') ? `${analytics}&report=${id}` : `${analytics}/reports/${id}`;
+
 /** The reports somebody asked for, as they stand now and as far as the person may see them now. */
 export const writeReports =
   (webOrigin: string): WriteEmail =>
@@ -15,7 +19,9 @@ export const writeReports =
     const letter = await readReportLetter(db, email, readerNow, (tx, { scope }, report) =>
       tellReport(tx, { scope, report }, LINES),
     );
-    return (
-      letter && reportsMessage(letter, await analyticsLinks(db, webOrigin, letter.company.slug))
-    );
+    if (!letter) {
+      return undefined;
+    }
+    const links = await analyticsLinks(db, webOrigin, letter.company.slug);
+    return reportsMessage(letter, { ...links, reportUrl: (id) => reportAt(links.url, id) });
   };

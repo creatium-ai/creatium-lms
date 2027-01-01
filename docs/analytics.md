@@ -129,7 +129,7 @@ is opened it says how things stand at that moment.
 chooses this for themselves, never for others, for up to 10 reports.
 
 - All reports of one person that are due come in one email, each with its first 20 lines, how many
-  there are, and the report's own columns. It is sent as well when nobody is in a report.
+  there are, the report's own columns and a link to it. It is sent as well when nobody is in a report.
 - **What somebody may see is checked again right before each email is sent**: their account, their
   roles, their teams, and whether they can still open the report. Without that, nothing is sent. What
   they see in the email is what they would see on the page at that moment.

@@ -19,6 +19,7 @@ import { sentenceText } from './sentence.js';
 
 interface ReportLinks extends MailLinks {
   primaryColor?: string;
+  reportUrl: (id: string) => string;
 }
 
 /** A line of a report: whom it is about, when the report says so, and the rest in one line. */
@@ -29,14 +30,15 @@ interface Line {
 
 interface Part {
   name: string;
+  url: string;
   count: string;
   lines: Line[];
   more: string[];
 }
 
 const OPEN = 'Open Analytics';
-const WHERE =
-  'Saved reports, at the top of Analytics, has the full lists. You can stop these emails there.';
+const OPEN_ONE = 'Open the report';
+const WHERE = 'The page of a report has the full list. You can stop these emails there.';
 const GONE = 'The team, group or course of this report is gone, or you cannot see it any more.';
 const NOBODY = 'Nobody is in this report now.';
 const A_REPORT = 'Your report';
@@ -65,7 +67,11 @@ function countOf({ total, gone }: ToldReport): string {
   return total === 0 ? NOBODY : `${total} ${total === 1 ? 'line' : 'lines'}`;
 }
 
-const partOf = ({ name, told }: ReportLetter<ToldReport>['reports'][number]): Part => ({
+const partOf = (
+  { id, name, told }: ReportLetter<ToldReport>['reports'][number],
+  { reportUrl }: ReportLinks,
+): Part => ({
+  url: reportUrl(id),
   name: plainName(name) || A_REPORT,
   count: countOf(told),
   lines: told.lines.map((cells) => lineOf(told.fields, cells)),
@@ -89,24 +95,29 @@ const lineHtml = ({ name, rest }: Line): string =>
         ]),
   ].join('\n');
 
-const partHtml = ({ name, count, lines, more }: Part): string =>
-  [
-    paragraph(`${DETAIL_TYPE}margin:24px 0 0`, `<strong>${escapeHtml(name)}</strong>`),
+const nameHtml = ({ name, url }: Part): string =>
+  `<a href="${escapeHtml(url)}" class="ink" style="color:inherit;text-decoration:underline"><strong>${escapeHtml(name)}</strong></a>`;
+
+const partHtml = (part: Part): string => {
+  const { count, lines, more } = part;
+  return [
+    paragraph(`${DETAIL_TYPE}margin:24px 0 0`, nameHtml(part)),
     paragraph(`${HELPER_TYPE}margin:0`, escapeHtml(count), 'muted'),
     ...lines.map(lineHtml),
     ...more.map((line) => paragraph(`${DETAIL_TYPE}margin:12px 0 0`, escapeHtml(line))),
   ].join('\n');
+};
 
-const partText = ({ name, count, lines, more }: Part): string =>
+const partText = ({ name, url, count, lines, more }: Part): string =>
   [
-    `${name}\n${count}`,
+    `${name}\n${url}\n${count}`,
     ...lines.map((line) => [line.name, line.rest].filter(Boolean).join('\n')),
     ...more,
   ].join('\n\n');
 
 /** One email for all the reports that are due for this person. */
 export function reportsMessage(letter: ReportLetter<ToldReport>, links: ReportLinks): MailMessage {
-  const parts = letter.reports.map(partOf);
+  const parts = letter.reports.map((report) => partOf(report, links));
   const frame = learnerWords(letter);
   const isOne = parts.length === 1;
   const words: MailWords = {
@@ -120,8 +131,9 @@ export function reportsMessage(letter: ReportLetter<ToldReport>, links: ReportLi
     details: [],
   };
   const colours = inviteColours(links.primaryColor);
+  const [open, url] = isOne ? [OPEN_ONE, parts[0].url] : [OPEN, links.url];
   const where = paragraph(`${HELPER_TYPE}margin:0 0 16px`, WHERE, 'muted');
-  const actions = [...parts.map(partHtml), SPACE, where, button(OPEN, colours, links.url)];
+  const actions = [...parts.map(partHtml), SPACE, where, button(open, colours, url)];
   return {
     to: oneLine(letter.to),
     subject: isOne ? `Report: ${parts[0].name}` : `Your ${parts.length} reports`,
@@ -131,7 +143,7 @@ export function reportsMessage(letter: ReportLetter<ToldReport>, links: ReportLi
       sentenceText(words.message),
       ...parts.map(partText),
       WHERE,
-      `${OPEN}:\n${links.url}`,
+      `${open}:\n${url}`,
       words.footer.join(' '),
     ].join('\n\n'),
   };

@@ -25,6 +25,7 @@ let t: OpenTestDb;
 let org: string;
 let manager: string;
 let sales: string;
+let reportId: string;
 
 beforeAll(async () => {
   t = await openTestDb();
@@ -56,7 +57,7 @@ beforeEach(async () => {
   const courseId = await seedCourse(db, org, { title: 'Fire safety' });
   await late('Asha', sales, courseId);
   await late('Bo', await seedUnit(db, org, { name: 'Support' }), courseId);
-  const reportId = await seedSavedReport(db, org, admin, { shared: true });
+  reportId = await seedSavedReport(db, org, admin, { shared: true });
   await seedReportEmail(db, { organisationId: org, userId: manager, reportId });
 });
 
@@ -71,19 +72,21 @@ it('sends the report once, with the people of the team manager who gets it and n
   const sent = await round();
   expect(sent).toMatchObject([{ to: MANAGER, subject: 'Report: Who is late' }]);
   const [{ html, text }] = sent;
-  expect(text).toContain('Who is late\n1 line\n\nAsha\nCourse: Fire safety · Late: Yes');
+  expect(text).toContain('1 line\n\nAsha\nCourse: Fire safety · Late: Yes');
   expect(html).toContain('Course: Fire safety · Late: Yes');
   for (const part of [html, text]) {
-    expect(part).toContain(`${ORIGIN}/admin/analytics`);
+    expect(part).toContain(`${ORIGIN}/admin/analytics/reports/${reportId}`);
     expect(part).not.toMatch(/\bBo\b/);
   }
   expect(await round()).toEqual([]);
 });
 
-it('opens the right company from a company address', async () => {
+it('opens the report in the right company from a company address', async () => {
   vi.stubEnv('COMPANY_ADDRESSES', 'true');
   await t.db.update(organisations).set({ slug: 'harbor' }).where(eq(organisations.id, org));
-  expect((await round())[0].text).toContain(`${ORIGIN}/harbor?to=analytics\n`);
+  expect((await round())[0].text).toContain(
+    `Open the report:\n${ORIGIN}/harbor?to=analytics&report=${reportId}\n`,
+  );
 });
 
 it('sends nothing the week after the access was taken away', async () => {
@@ -97,5 +100,5 @@ it('sends nothing the week after the access was taken away', async () => {
 
 it('says so when nobody is in the report', async () => {
   await t.db.update(enrolments).set({ completedAt: new Date() });
-  expect((await round())[0].text).toContain('Who is late\nNobody is in this report now.');
+  expect((await round())[0].text).toContain('\nNobody is in this report now.');
 });
