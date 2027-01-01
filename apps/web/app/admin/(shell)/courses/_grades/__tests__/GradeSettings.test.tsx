@@ -191,7 +191,7 @@ describe('what a course may add to its grade', () => {
       levels: [{ name: 'Developing', from: 0 }],
     });
     const { weights, categories } = settings as Extract<CourseGradeSettings, { enabled: true }>;
-    expect(weights.map(({ categoryId }) => categoryId)).toEqual(Array(2).fill(categories?.[0].id));
+    expect(weights.map(({ categoryId }) => categoryId)).toEqual(Array(2).fill(categories?.[0]?.id));
   });
 
   it('moves the lessons of a category that goes to the one that is left', async () => {

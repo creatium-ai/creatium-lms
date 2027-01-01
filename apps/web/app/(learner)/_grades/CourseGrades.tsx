@@ -133,8 +133,8 @@ function countedOf({ lessons, scores, categories }: CourseGradesProps['grades'])
   const shares = shareTexts(lessons, categories);
   return lessonLines(lessons, scores).map((line, index) => ({
     ...line,
-    share: shares[index],
-    categoryId: lessons[index].categoryId,
+    share: shares[index] ?? '',
+    categoryId: lessons[index]?.categoryId,
   }));
 }
 
