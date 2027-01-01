@@ -92,7 +92,7 @@ test('a trainer adds a date and marks who was there', async ({ page, signInAs, r
   await courses.dialogButton('Add date').click();
   await expect(courses.dialog.getByText('Give a place or an online link.')).toBeVisible();
   await courses.dialogField('Starts').fill('2090-05-04T10:00');
-  await courses.dialogField('Place').fill('Room 7');
+  await courses.dialog.getByRole('textbox', { name: 'Place', exact: true }).fill('Room 7');
   await expectNoA11yViolations(page);
   await courses.dialogButton('Add date').click();
   await expect(sessions.getByText('Room 7. 0 signed up')).toBeVisible();
