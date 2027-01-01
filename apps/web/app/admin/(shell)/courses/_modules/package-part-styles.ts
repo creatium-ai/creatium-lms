@@ -17,3 +17,6 @@ export const Plain = styled('div')({
   // Without padding, the card's rounded corners would cut the first letters.
   '&& > *': { padding: 0, border: 0, borderRadius: 0, background: 'none', boxShadow: 'none' },
 });
+
+/** Buttons under what a notice says. */
+export const Below = styled('div')(({ theme }) => ({ marginTop: theme.maker.space.sm }));

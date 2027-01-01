@@ -11,6 +11,7 @@ import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 
@@ -23,6 +24,8 @@ export interface ActionsProps {
   tool: AddTool;
   file: NewFile;
   parts: CourseParts;
+  library: LibraryPackage;
+  /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
