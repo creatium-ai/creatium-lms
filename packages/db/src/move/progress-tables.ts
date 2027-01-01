@@ -118,7 +118,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.calendarEvents,
     moves: columns(
       `id organisation_id title all_day starts_at ends_at time_zone place link note audience
-       course_id revision created_at updated_at`,
+       course_id revision import_uid import_part import_hash created_at updated_at`,
     ),
   },
   {

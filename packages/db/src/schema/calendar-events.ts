@@ -46,6 +46,11 @@ export const calendarEvents = pgTable(
     courseId: uuid('course_id'),
     /** One more with each change, so that of two people the second is told. */
     revision: integer('revision').notNull().default(0),
+    /** From a file: which event of it this is, made short, and which time of one that repeats. */
+    importUid: text('import_uid'),
+    importPart: text('import_part'),
+    /** What the file said last. The same again is no change, also after a change by hand. */
+    importHash: text('import_hash'),
     createdAt: at('created_at').defaultNow(),
     updatedAt: at('updated_at')
       .defaultNow()
@@ -56,6 +61,7 @@ export const calendarEvents = pgTable(
     unique('calendar_events_company').on(t.id, t.organisationId),
     index('calendar_events_by_end').on(t.organisationId, t.endsAt, t.id),
     index('calendar_events_course').on(t.courseId),
+    unique('calendar_events_import').on(t.organisationId, t.importUid, t.importPart),
     foreignKey({
       name: 'calendar_events_course_company_fk',
       columns: [t.courseId, t.organisationId],
@@ -72,6 +78,10 @@ export const calendarEvents = pgTable(
       sql`not ${t.allDay} or (${isMidnight(t.startsAt)} and ${isMidnight(t.endsAt)})`,
     ),
     check('calendar_events_audience', sql`${t.audience} in ('everyone', 'chosen', 'course')`),
+    check(
+      'calendar_events_import_is_whole',
+      sql`num_nonnulls(${t.importUid}, ${t.importPart}, ${t.importHash}) in (0, 3)`,
+    ),
     check(
       'calendar_events_course_has_one',
       sql`(${t.audience} = 'course') = (${t.courseId} is not null)`,

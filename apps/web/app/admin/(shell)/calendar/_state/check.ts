@@ -11,7 +11,7 @@ import { isLocal, momentOf } from './zones';
 /** From the top of the form down: the first that is wrong takes the focus. */
 export const FIELDS = [
   ...(['title', 'starts', 'ends', 'first', 'last'] as const),
-  ...(['chosen', 'course', 'place', 'link', 'note'] as const),
+  ...(['who', 'chosen', 'course', 'place', 'link', 'note'] as const),
 ];
 export type Field = (typeof FIELDS)[number];
 export type DraftErrors = Partial<Record<Field, string>>;
@@ -71,7 +71,14 @@ function wordsOf({ title, place, link, note }: EventDraft) {
 const idsOf = (chosen: readonly Chosen[], kind: Chosen['kind']): string[] =>
   chosen.filter((one) => one.kind === kind).map(({ id }) => id);
 
-function audienceOf({ who, chosen, course }: EventDraft): Checked<CalendarAudience> {
+type Choice = Pick<EventDraft, 'who' | 'chosen' | 'course'>;
+/** `who` is null while nothing is chosen. */
+export type AudienceDraft = Omit<Choice, 'who'> & { who: Choice['who'] | null };
+export type AudienceChange = Partial<Choice>;
+export function audienceOf({ who, chosen, course }: AudienceDraft): Checked<CalendarAudience> {
+  if (who === null) {
+    return wrong({ who: WRONG.who });
+  }
   if (who === 'everyone') {
     return { ok: true, value: { kind: who } };
   }

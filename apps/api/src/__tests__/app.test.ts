@@ -364,6 +364,8 @@ describe('the routes', () => {
       'get /calendar-events': 'courses.manage',
       'post /calendar-events': 'courses.manage',
       'put /calendar-events/:id': 'courses.manage',
+      'post /calendar-events/import': 'platform.manage',
+      'post /calendar-events/import/check': 'platform.manage',
       'delete /calendar-events/:id': 'courses.manage',
       'get /me/calendar': 'signed-in',
       'get /badges': 'platform.manage',

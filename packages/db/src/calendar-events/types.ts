@@ -52,12 +52,56 @@ export interface EventScope {
 
 /**
  * `changed`: somebody else changed it meanwhile. `no_audience`: a group, team or course of it is
- * not there. `made_otherwise`: the same try had made another one.
+ * not there. `ask_audience`: it was not said who new events are for. `made_otherwise`: the same try had made another one.
  */
 export type CalendarEventRefusal =
-  'not_allowed' | 'not_found' | 'no_audience' | 'too_many' | 'made_otherwise' | 'changed' | 'busy';
+  | 'not_allowed'
+  | 'not_found'
+  | 'no_audience'
+  | 'too_many'
+  | 'made_otherwise'
+  | 'changed'
+  | 'busy'
+  | 'ask_audience';
 export interface CalendarEventRefused {
   ok: false;
   refused: CalendarEventRefusal;
 }
 export type CalendarEventOutcome = { ok: true; event: CalendarEventRow } | CalendarEventRefused;
+
+/** One event of a file, or one time of an event that repeats. */
+export interface ImportedEvent extends EventWords {
+  timeZone: string;
+  /** The name of the event in its file, made short. */
+  uid: string;
+  /** Which time of a repeated event. Empty for one that does not repeat. */
+  part: string;
+  /** Of all that the file says about it. */
+  hash: string;
+}
+
+export interface ImportedFile {
+  events: readonly ImportedEvent[];
+  /** The events that the file tells all of. What is here of them and not in the file goes away. */
+  whole: readonly string[];
+  /** Whether the file has this time of an event as over. Such a time never goes away. */
+  isOver: (one: Pick<ImportedEvent, 'uid' | 'part'>) => boolean;
+}
+
+/** An event that a file adds, changes or takes away. Others are here already. */
+export interface ImportStep {
+  state: 'new' | 'changed' | 'gone';
+  event: EventWords & { timeZone: string };
+}
+export interface ImportPlan {
+  /** Of all that it would do. It is another one once the calendar was changed. */
+  key: string;
+  /**
+   * `following`: of the new ones, those of an event that is here already, for the same people.
+   * `hidden`: of all in the file, those here that no one sees, as their course was deleted.
+   */
+  counts: Record<ImportStep['state'] | 'same' | 'following' | 'hidden', number>;
+  /** The titles of events here whose new times somebody has to say who they are for. */
+  unclear: string[];
+  steps: ImportStep[];
+}

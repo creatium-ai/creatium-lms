@@ -4,9 +4,16 @@ import { AudiencePicker } from '../../courses/_assigned/AudiencePicker';
 import { CoursePicker } from '../../courses/_assigned/CoursePicker';
 import { Said } from '../../settings/sign-in/_screen/styles';
 import { FORM as F, takeText } from '../_copy';
-import type { EventDraft } from '../_state/draft';
+import type { AudienceChange, AudienceDraft, DraftErrors } from '../_state/check';
 import * as S from './styles';
-import { fieldId, type EventForm } from './useEvent';
+import { fieldId } from './useEvent';
+
+/** As much of a form as it takes to choose. */
+export interface AudienceForm {
+  draft: AudienceDraft;
+  errors: DraftErrors;
+  set: (change: AudienceChange) => void;
+}
 
 /** The pickers have no place for an error of their own, so it stands under them. */
 const Problem = ({ id, text }: { id: string; text?: string }): JSX.Element | null =>
@@ -19,7 +26,7 @@ const Problem = ({ id, text }: { id: string; text?: string }): JSX.Element | nul
   );
 
 /** Groups and teams are picked one at a time; those picked stand under the field. */
-function ChosenGroups({ draft, errors, set }: EventForm): JSX.Element {
+function ChosenGroups({ draft, errors, set }: AudienceForm): JSX.Element {
   const { chosen } = draft;
   return (
     <>
@@ -55,16 +62,18 @@ function ChosenGroups({ draft, errors, set }: EventForm): JSX.Element {
 }
 
 /** Who an event is for. `forAll` is false for someone who may plan for a course alone. */
-export function AudienceFields({ form, forAll }: { form: EventForm; forAll: boolean }) {
+export function AudienceFields({ form, forAll }: { form: AudienceForm; forAll: boolean }) {
   const { draft, errors, set } = form;
   return (
     <>
       {forAll ? (
         <Select
+          id={fieldId('who')}
           label={F.who}
+          error={errors.who}
           options={F.whoOptions}
           value={draft.who}
-          onChange={(who) => set({ who: who as EventDraft['who'] })}
+          onChange={(who) => set({ who: who as AudienceChange['who'] })}
         />
       ) : null}
       {draft.who === 'chosen' ? <ChosenGroups {...form} /> : null}

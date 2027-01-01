@@ -19,21 +19,26 @@ import {
 
 const WHOLE_DAY_GRACE_MS = 12 * 60 * 60 * 1000;
 
-type Given = NewCalendarEvent | CalendarEventRow;
+type Given = Omit<NewCalendarEvent, 'audience'>;
 const timesOf = ({ allDay, startsAt, endsAt, timeZone }: Given) =>
   [allDay, startsAt.getTime(), endsAt.getTime(), timeZone].join();
 const placeOf = ({ place, link }: Given) => JSON.stringify([place, link]);
 
-/** What a save changes of an event. */
-function partsChanged(before: CalendarEventRow, given: NewCalendarEvent): CalendarEventPart[] {
-  const isSame: Record<CalendarEventPart, boolean> = {
+/** What another version changes of the words of an event, and when and where it is. */
+export function changedParts(before: Given, given: Given): CalendarEventPart[] {
+  const isSame = {
     title: before.title === given.title,
     time: timesOf(before) === timesOf(given),
     where: placeOf(before) === placeOf(given),
     note: before.note === given.note,
-    audience: audienceKey(before.audience) === audienceKey(given.audience),
   };
-  return (Object.keys(isSame) as CalendarEventPart[]).filter((part) => !isSame[part]);
+  return (Object.keys(isSame) as (keyof typeof isSame)[]).filter((part) => !isSame[part]);
+}
+
+/** What a save changes of an event. */
+function partsChanged(before: CalendarEventRow, given: NewCalendarEvent): CalendarEventPart[] {
+  const isForTheSame = audienceKey(before.audience) === audienceKey(given.audience);
+  return [...changedParts(before, given), ...(isForTheSame ? [] : ['audience' as const])];
 }
 
 /** The same rule as `notOver`, for an event that is not stored yet. */

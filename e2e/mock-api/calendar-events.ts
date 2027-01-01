@@ -12,10 +12,11 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { keyOf } from './brand.ts';
+import { answerCalendarImport, isCalendarImport } from './calendar-import.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { sessionFor } from './sessions.ts';
 
-type Kept = CalendarEvent & { sent: string };
+export type Kept = CalendarEvent & { sent: string };
 
 const EVENTS = '/calendar-events';
 const MINE = '/me/calendar';
@@ -33,7 +34,7 @@ function listOf(token: string): Kept[] {
 }
 
 const named = (id: string) => ({ id, name: 'Chosen here' });
-function audienceOf(audience: CalendarAudience): CalendarEvent['audience'] {
+export function audienceOf(audience: CalendarAudience): CalendarEvent['audience'] {
   if (audience.kind === 'everyone') {
     return audience;
   }
@@ -89,6 +90,9 @@ async function answerPlanner(req: IncomingMessage, token: string, url: URL): Pro
   }
   const forAll = held.includes('platform.manage');
   const all = listOf(token);
+  if (isCalendarImport(url.pathname)) {
+    return forAll ? answerCalendarImport(req, all, url) : failure('forbidden');
+  }
   const mine = all.filter(({ audience }) => forAll || audience.kind === 'course');
   const id = url.pathname.slice(EVENTS.length + 1);
   if (id === '') {

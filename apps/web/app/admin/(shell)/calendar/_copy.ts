@@ -11,6 +11,7 @@ export const LEAD = 'Your own events. People see them beside the days their cour
 /** What could not be read, in the plural. */
 export const ROWS = 'events';
 export const ADD = 'Add an event';
+export const IMPORT = 'Import a file';
 export const FULL = `You can have up to ${MAX.coming} events to come.`;
 export const TABS = [
   { key: 'coming', label: 'Coming up', path: CALENDAR_PATH },
@@ -28,7 +29,8 @@ export const FOOT: Readonly<Record<CalendarEventsWhen, string>> = {
 export const LINK = 'Link';
 export const CHANGE = 'Change';
 
-export const whenText = (event: CalendarEvent): string =>
+type When = Pick<CalendarEvent, 'allDay' | 'startsAt' | 'endsAt' | 'timeZone'>;
+export const whenText = (event: When): string =>
   event.allDay
     ? daysText(event)
     : `${timeText(event, event.timeZone)} (${zoneText(event.timeZone)})`;
@@ -85,6 +87,7 @@ export const WRONG = {
   place: `Use up to ${MAX.place} characters.`,
   link: 'Give a full address that starts with https://',
   note: `Use up to ${MAX.note} characters.`,
+  who: 'Choose who it is for.',
   chosen: 'Choose at least one group or team.',
   tooMany: `Choose up to ${MAX.chosen} groups and teams.`,
   course: 'Choose a course.',

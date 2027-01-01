@@ -97,5 +97,5 @@ export async function findCalendarEvent(
 }
 
 /** How many of a company's events are not over, those of deleted courses among them. */
-export const countComing = (tx: Transaction, organisationId: string): Promise<number> =>
+export const countComing = (tx: Database | Transaction, organisationId: string): Promise<number> =>
   tx.$count(e, and(eq(e.organisationId, organisationId), notOver));

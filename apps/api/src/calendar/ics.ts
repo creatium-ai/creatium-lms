@@ -31,6 +31,8 @@ export interface Calendar {
   at: Date;
 }
 
+/** Who made the file. An import knows its own files by it. */
+export const PRODUCT = '-//open-lms//Due dates//EN';
 const LINE_END = '\r\n';
 const LINE_OCTETS = 75;
 const DAY_MS = 24 * 60 * 60_000;
@@ -119,7 +121,7 @@ export function calendarText({ name, entries, at }: Calendar): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//open-lms//Due dates//EN',
+    `PRODID:${PRODUCT}`,
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${textValue(name)}`,
     `REFRESH-INTERVAL;VALUE=DURATION:${ASK_AGAIN}`,
