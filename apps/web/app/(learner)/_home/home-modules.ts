@@ -9,14 +9,20 @@ const shareOf = ({ done, progress = 0 }: CourseItem): number => (done ? 1 : prog
 
 /** The average of its items, as the server counts a whole course. */
 const percentIn = (items: readonly CourseItem[]): number =>
-  percentOf(items.reduce((sum, item) => sum + shareOf(item), 0) / items.length);
+  percentOf(items.reduce((sum, item) => sum + shareOf(item), 0) / (items.length || 1));
+
+/** What counts in it: the required lessons, or all where none is required. */
+function countedIn(items: readonly CourseItem[]): readonly CourseItem[] {
+  const required = items.filter((item) => !item.optional);
+  return required.length > 0 ? required : items;
+}
 
 function stateOf({ items }: Part, next: CourseItem | undefined): HomeModule['state'] {
-  if (items.every(({ done }) => done)) {
-    return 'done';
-  }
   if (next !== undefined && items.includes(next)) {
     return 'current';
+  }
+  if (items.length > 0 && countedIn(items).every(({ done }) => done)) {
+    return 'done';
   }
   return items.some(({ done, started }) => done || started) ? 'started' : 'not_started';
 }
@@ -30,14 +36,21 @@ const lessonsOf = ({ modules }: Course): Part[] =>
     items.map((item) => ({ id: item.id, title: item.title, items: [item], opensAfter })),
   );
 
-function hrefOf(courseId: string, part: Part): string {
+const optionalOnly = ({ items }: Part): boolean => items.every((item) => item.optional);
+
+function hrefOf(courseId: string, part: Part, next: CourseItem | undefined): string {
   // One that waits for another has nothing to open yet; the course's page says for which.
   if (part.opensAfter !== null) {
     return coursePath(courseId);
   }
+  if (next && part.items.includes(next)) {
+    return next.href;
+  }
   const [first] = part.items;
-  const item = nextItemOf({ modules: [part] }) ?? (first?.opensAfter ? undefined : first);
-  return item?.href ?? coursePath(courseId);
+  const item = optionalOnly(part)
+    ? part.items.find(({ done, opensAfter }) => !done && opensAfter === undefined)
+    : nextItemOf({ modules: [part] });
+  return item?.href ?? (first && !first.opensAfter ? first.href : coursePath(courseId));
 }
 
 /** The cards beside the course: its modules, or its lessons where it has no modules. */
@@ -56,8 +69,9 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
       id: part.id,
       title: part.title,
       state: stateOf(part, next),
-      percent: percentIn(part.items),
-      href: hrefOf(course.id, part),
+      percent: percentIn(countedIn(part.items)),
+      ...(optionalOnly(part) && { optional: true }),
+      href: hrefOf(course.id, part, next),
     })),
   };
 }

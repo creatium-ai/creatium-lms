@@ -1,34 +1,54 @@
 import type { CopiedItem, CopiedModule } from './library.js';
-import type { ReadItem } from './read.js';
+import type { ReadItem, ReadModule } from './read.js';
 import { type IncomingItem, type IncomingModule, itemColumns, keepsFile } from './values.js';
 
 /** The items that are there, by id. */
 export type HeldItems = ReadonlyMap<string, ReadItem>;
 
+type Marked = Pick<CopiedItem, 'optional' | 'hidden'>;
+
+const marksOf = (sent: Marked, before: Marked = {}) => ({
+  optional: sent.optional ?? before.optional ?? false,
+  hidden: sent.hidden ?? before.hidden ?? false,
+});
+
 /** The item as it should be, or undefined when it keeps something the course does not have. */
-function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
+function filledIn(
+  { content, optional, hidden, ...item }: CopiedItem,
+  held: HeldItems,
+): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
+  const marks = marksOf({ optional, hidden }, before);
   if (content && !keepsFile(content)) {
-    return { ...item, ...itemColumns(content) };
+    return { ...item, ...marks, ...itemColumns(content) };
   }
   if (!before) {
     return undefined;
   }
   const { started: _started, ...values } = before;
-  return { ...values, ...item, ...(content && { completionPercent: content.completionPercent }) };
+  return {
+    ...values,
+    ...item,
+    ...marks,
+    ...(content && { completionPercent: content.completionPercent }),
+  };
 }
 
+/** The modules as they should be. What an author left out stays as it is `current`ly. */
 export function allFilledIn(
   sent: readonly CopiedModule[],
   held: HeldItems,
+  current: readonly Pick<ReadModule, 'id' | 'hidden'>[],
 ): IncomingModule[] | undefined {
+  const hiddenNow = new Set(current.filter((module) => module.hidden).map(({ id }) => id));
   const modules: IncomingModule[] = [];
   for (const module of sent) {
     const items = module.items.map((item) => filledIn(item, held));
     if (items.includes(undefined)) {
       return undefined;
     }
-    modules.push({ ...module, items: items as IncomingItem[] });
+    const hidden = module.hidden ?? hiddenNow.has(module.id ?? '');
+    modules.push({ ...module, hidden, items: items as IncomingItem[] });
   }
   return modules;
 }

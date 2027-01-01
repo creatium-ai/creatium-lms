@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { CourseModules, RemovedItemList } from '@open-lms/contracts';
+import {
+  CourseModules,
+  MAX_COURSE_ITEMS,
+  MAX_MODULE_ITEMS,
+  RemovedItemList,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
@@ -9,6 +14,7 @@ import {
   seedLtiTool,
   seedModule,
   toolItem,
+  VIDEO_ITEM,
 } from '@open-lms/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -58,6 +64,20 @@ async function keepOnly(...ids: string[]) {
   expect((await author.call('put', `/courses/${courseId}/modules`, saved)).status).toBe(200);
 }
 
+it('restores an optional lesson only after a required one is back', async () => {
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Practice');
+  const extra = await seedItem(w.db, module, 0, { optional: true });
+  await keepOnly();
+  const refused = await restore(extra);
+  expect(refused.status).toBe(409);
+  expect(refused.body.error).toMatchObject({
+    message: 'Keep at least one required lesson in the course.',
+    details: [{ path: 'modules' }],
+  });
+  expect((await restore(lessons.guide)).status).toBe(200);
+  expect((await restore(extra)).status).toBe(200);
+});
+
 it('lists the lessons taken out, page by page', async () => {
   await keepOnly(lessons.guide, lessons.talk);
   await keepOnly(lessons.guide);
@@ -76,7 +96,9 @@ it('brings one back, answers the course and logs only ids', async () => {
   const { modules } = CourseModules.parse(answer.body);
   expect(modules).toMatchObject([{ items: [{ title: 'Guide' }, { id: lessons.talk }] }]);
   expect((await list()).items.map(({ id }) => id)).toEqual([lessons.coach]);
-  const line = w.logLines().find(({ msg }) => msg === 'removed lesson restored');
+  const line = w
+    .logLines()
+    .find((entry) => entry.msg === 'removed lesson restored' && entry.courseId === courseId);
   expect(line).toMatchObject({ courseId, itemId: lessons.talk });
   expect(JSON.stringify(line)).not.toContain('Talk');
 });
@@ -106,6 +128,52 @@ it('refuses one that learners cannot open, while the course is published', async
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
   const answer = await restore(lessons.coach, undefined, true);
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+});
+
+it('points to the last module when it is full', async () => {
+  await keepOnly(lessons.guide);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Full');
+  await Promise.all(
+    Array.from({ length: MAX_MODULE_ITEMS }, (_, at) => seedItem(w.db, module, at)),
+  );
+  const { status, body } = await restore(lessons.talk);
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.details).toMatchObject([{ path: 'moduleId' }]);
+});
+
+it('points to a full course even when the last module has room', async () => {
+  await keepOnly(lessons.guide);
+  const course = { organisationId: w.org, courseId };
+  // One lesson is already in Basics. Fill the course without overfilling any module.
+  const left = MAX_COURSE_ITEMS - 1;
+  for (let start = 0; start < left; start += MAX_MODULE_ITEMS) {
+    const module = await seedModule(w.db, course, 1 + start / MAX_MODULE_ITEMS);
+    const length = Math.min(left - start, MAX_MODULE_ITEMS);
+    const rows = Array.from({ length }, (_, position) => ({
+      ...VIDEO_ITEM,
+      ...course,
+      moduleId: module.id,
+      position,
+    }));
+    await w.db.insert(schema.courseItems).values(rows);
+  }
+  const before = await list();
+  const { status, body } = await restore(lessons.talk);
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.details).toMatchObject([{ path: 'courseId' }]);
+  expect(await list()).toEqual(before);
+});
+
+it('points to the missing video length on a published course', async () => {
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1);
+  const video = await seedItem(w.db, module, 0, { ...VIDEO_ITEM, durationSeconds: null });
+  await keepOnly(lessons.guide);
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const before = await list();
+  const { status, body } = await restore(video, undefined, true);
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.details).toMatchObject([{ path: 'durationSeconds' }]);
+  expect(await list()).toEqual(before);
 });
 
 it('refuses one whose tool was removed, while the course is published, and says which', async () => {

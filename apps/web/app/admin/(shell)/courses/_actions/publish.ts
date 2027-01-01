@@ -3,7 +3,7 @@ import { CourseParams, PublishCourseBody } from '@open-lms/contracts';
 import { setCoursePublished } from '../../../../_api/courses';
 import { stateOf, type CourseState } from '../_course/model';
 import { BROKEN, done } from './form-input';
-import { failureOf, type Failure } from './outcome';
+import { failureOf, nothingShown, type Failure } from './outcome';
 
 export type PublishResult =
   | { kind: 'done'; state: CourseState }
@@ -27,7 +27,10 @@ export async function publishCourse(
   }
   const answer = await setCoursePublished(params.data.courseId, published, body.data.revision);
   if (!answer.ok) {
-    return answer.kind === 'modules_changed' ? { kind: answer.kind } : failureOf(answer);
+    if (answer.kind === 'modules_changed') {
+      return { kind: answer.kind };
+    }
+    return nothingShown(answer) ? { kind: 'nothing_shown' } : failureOf(answer);
   }
   done(answer.data.id);
   return { kind: 'done', state: stateOf(answer.data) };

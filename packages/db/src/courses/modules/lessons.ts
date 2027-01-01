@@ -34,7 +34,7 @@ export type LessonsRefusal = PlaceRefusal | 'modules_full';
 export type PlacedLessons =
   { status: 'placed'; course: CourseRow; itemIds: string[] } | { status: LessonsRefusal };
 
-type Module = Pick<typeof courseModules.$inferSelect, 'id' | 'position'>;
+type Module = Pick<typeof courseModules.$inferSelect, 'id' | 'position' | 'hidden'>;
 
 /** What stands in the way, asked before anything is written. */
 async function noRoom(
@@ -55,7 +55,7 @@ async function noRoom(
   return modules + more > MAX_COURSE_MODULES ? 'modules_full' : undefined;
 }
 
-/** Makes the new modules right after the one uploaded to, and gives their ids. */
+/** Makes the new modules right after the one uploaded to, hidden like it, and gives their ids. */
 async function addModules(
   tx: Transaction,
   { organisationId, courseId, kind = 'scorm' }: LessonsPlace,
@@ -79,6 +79,7 @@ async function addModules(
     courseId,
     title: itemTitle(title, kind),
     position: after.position + 1 + at,
+    hidden: after.hidden,
   }));
   await tx.insert(courseModules).values(rows);
   return rows.map(({ id }) => id);
@@ -123,7 +124,11 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
     return { status: 'not_divided' };
   }
   const [module] = await tx
-    .select({ id: courseModules.id, position: courseModules.position })
+    .select({
+      id: courseModules.id,
+      position: courseModules.position,
+      hidden: courseModules.hidden,
+    })
     .from(courseModules)
     .where(and(eq(courseModules.id, moduleId), eq(courseModules.courseId, courseId)));
   if (!module) {

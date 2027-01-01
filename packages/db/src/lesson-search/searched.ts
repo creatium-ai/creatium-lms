@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
@@ -16,6 +16,7 @@ import {
   type OrderedLesson,
 } from '../courses/scorm/order.js';
 import { stateOf, waitingIn } from '../courses/items/in-order.js';
+import { isShown, THE_ITEM } from '../courses/items/shown.js';
 import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
@@ -23,8 +24,8 @@ export const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and c
   and ${stillOpen(sql`enrolments`)}`;
 
 /**
- * The lessons a search looks in, and the only place that says which: every lesson of every course
- * the person can open. A lesson that still waits keeps its title and description, which the outline
+ * The lessons a search looks in, and the only place that says which: every lesson they see of
+ * every course they can open. A lesson that still waits keeps its title and description, which the outline
  * shows anyway, and is given no page: nothing in it is matched or quoted.
  *
  * A course without modules is one lesson without an id. The person finds it by its title in their
@@ -41,7 +42,7 @@ export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL =
     m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
-  join course_items i on i.course_id = courses.id and i.removed_at is null
+  join course_items i on i.course_id = courses.id and ${isShown()}
   join course_modules m on m.id = i.module_id
   where ${openTo(learner)} and courses.has_modules
   union all
@@ -53,7 +54,7 @@ export const lessonsSearched = (learner: Learner, blocked: string[] = []): SQL =
     and courses.kind is not null`;
 
 function withRules(db: Database, learner: Learner) {
-  // An old version or a removed lesson cannot restrict the current course.
+  // An old version, or a lesson removed or hidden, cannot restrict the current course.
   return db
     .select({ id: scormPackages.courseId })
     .from(scormPackages)
@@ -61,7 +62,7 @@ function withRules(db: Database, learner: Learner) {
     .where(
       and(
         eq(scormPackages.organisationId, learner.organisationId),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
         sql`${scormPackages.lessonOrder}->'rule' is not null`,
       ),
     );
@@ -75,6 +76,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
       inOrder: courses.inOrder,
       id: courseItems.id,
       title: courseItems.title,
+      optional: courseItems.optional,
       completedAt: attempts.completedAt,
       attemptId: attempts.id,
       ...orderColumns,
@@ -93,7 +95,7 @@ export async function lockedPackages(db: Database, learner: Learner) {
       and(
         openTo(learner),
         or(courses.inOrder, inArray(courses.id, withRules(db, learner))),
-        isNull(courseItems.removedAt),
+        isShown(THE_ITEM),
       ),
     )
     .orderBy(courseModules.position, courseItems.position);

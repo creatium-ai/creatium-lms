@@ -68,6 +68,7 @@ export const ModuleToggle = styled('button')(({ theme }) => ({
   borderRadius: 12,
   background: 'none',
   color: theme.maker.scale.teal['700'],
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   fontSize: 18,
   lineHeight: 1.25,
   textAlign: 'left',
@@ -83,6 +84,11 @@ export const ModuleCount = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
   whiteSpace: 'nowrap',
+}));
+
+/** Left out on a phone, where the name of the module needs the room. */
+export const OptionalCount = styled('span')(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
 export const ModuleBody = styled('div')(({ theme }) => ({
@@ -132,6 +138,7 @@ export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
+  '&[data-quiet]': { color: theme.maker.text.secondary },
   fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
@@ -154,6 +161,10 @@ export const Soft = styled('span')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
-/** What kind of item it is: first in the line under the name, or in a column where that has room. */
+export const Description = styled(Soft)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'none' },
+}));
+
+/** Show the lesson type inline or in its own column when there is room. */
 export const TypeInLine = styled('span')({ [WIDE]: { display: 'none' } });
 export const TypeColumn = styled(Soft)({ display: 'none', [WIDE]: { display: 'block' } });

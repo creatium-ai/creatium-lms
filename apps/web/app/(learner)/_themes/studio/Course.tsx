@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type JSX } from 'react';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseNews } from '../../_announcements/CourseNews';
+import { CourseAward } from '../../_certificates/CourseAward';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
@@ -45,7 +46,7 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
     return (
       <p>
         Completed on <LocalDate iso={course.finishedOn} />
-        {done === total ? null : ` · ${count}`}
+        {course.marked || done === total ? null : ` · ${count}`}
         <AndAccess access={course.access ?? null} />
       </p>
     );
@@ -71,7 +72,8 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
         <div className={styles.name}>
           <h1>{course.title}</h1>
           <Standing course={course} />
-          {course.finishedOn === null ? null : <EarnedCertificate courseId={course.id} />}
+          <CourseNews line />
+          <CourseAward course={course} />
         </div>
         <div className={styles.tabs} role="group" aria-label="Show">
           {TABS.map((each) => (

@@ -4,14 +4,18 @@ import { CatalogEdit, CourseParams } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { fetchCatalogSetting, saveCatalogSetting } from '../../../../_api/course-catalog';
 import { coursePath } from '../_course/model';
+import type { CatalogRead } from './use-catalog';
 
-export async function readCatalogSetting(id: string): Promise<boolean | null> {
+export async function readCatalogSetting(id: string): Promise<CatalogRead> {
   const course = CourseParams.safeParse({ courseId: id });
   if (!course.success) {
     return null;
   }
   const result = await fetchCatalogSetting(course.data.courseId);
-  return result.ok ? result.data.enabled : null;
+  if (result.ok) {
+    return result.data.enabled;
+  }
+  return result.kind === 'forbidden' || result.kind === 'not_found' ? 'refused' : null;
 }
 
 export async function changeCatalogSetting(id: string, input: unknown): Promise<boolean> {

@@ -160,12 +160,21 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+type Marked = { title: string; optional?: boolean; hidden?: boolean };
+
+const marked = ({ title, optional, hidden }: Marked): Marked => ({
+  title,
+  ...(optional && { optional }),
+  ...(hidden && { hidden }),
+});
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
   { cover, toolKey, identifiers = new Map() }: FoundOut = {},
 ): CourseFile {
   const { course, modules, items, played, uploads, videos, lessonFiles } = contents;
+  const { title, description, objectives, category, inOrder } = course;
   const names: Names = {
     toolKey,
     pages: pagesOf(items),
@@ -179,23 +188,22 @@ export function describe(
     items
       .filter((item) => item.moduleId === moduleId)
       .map((item) => ({
-        title: item.title,
+        ...marked(item),
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   const inModules = course.hasModules
-    ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+    ? modules.map(({ id, title, hidden }) => ({
+        ...marked({ title, hidden }),
+        lessons: lessonsIn(id),
+      }))
     : null;
   const content = course.hasModules
     ? null
     : (contentOf(course, null, names) as ContentInFile | null);
   return {
     ...headerOf(inModules, content),
-    title: course.title,
-    description: course.description,
-    objectives: course.objectives,
-    category: course.category,
-    inOrder: course.inOrder,
+    ...{ title, description, objectives, category, inOrder },
     cover: coverOf(course, cover),
     content,
     modules: inModules,

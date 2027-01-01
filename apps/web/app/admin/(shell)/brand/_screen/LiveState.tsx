@@ -14,34 +14,37 @@ export const NotLiveYet = ({ unless, id }: { unless: boolean; id?: string }): JS
   unless ? null : <VisuallyHidden id={id}>{COPY.notLive}</VisuallyHidden>;
 
 function Header({ brand, undo }: { brand: BrandDraft; undo: () => void }) {
+  const waits = brand.toPublish.length > 0;
   return (
     <S.Place data-live-state>
       <PageHeader title={COPY.title} />
-      <S.Waiting aria-hidden="true">{brand.changed ? COPY.notLive : null}</S.Waiting>
+      <S.Waiting aria-hidden="true">{waits ? COPY.notLive : null}</S.Waiting>
       <S.Actions>
-        {brand.changed && (
+        {waits && (
           <Button variant="tertiary" disabled={brand.busy} onClick={undo}>
             {COPY.undo}
           </Button>
         )}
-        <Button
-          disabled={!brand.changed}
-          loading={brand.busy}
-          busyLabel={COPY.publishing}
-          onClick={() => void brand.publish()}
-        >
-          {COPY.publish}
-        </Button>
+        {(waits || brand.busy) && (
+          <Button
+            loading={brand.busy}
+            busyLabel={COPY.publishing}
+            onClick={() => void brand.publish()}
+          >
+            {COPY.publish}
+          </Button>
+        )}
       </S.Actions>
       <VisuallyHidden role="status" aria-label={COPY.state}>
-        {brand.changed ? sentenceOf(brand.changes) : ''}
+        {waits ? sentenceOf(brand.toPublish) : ''}
       </VisuallyHidden>
     </S.Place>
   );
 }
 export function LiveState({ brand }: { brand: BrandDraft }): JSX.Element {
   const failed = brand.message?.tone === 'failed' ? brand.message : null;
-  const done = failed || brand.changed ? null : brand.message;
+  const waits = brand.toPublish.length > 0;
+  const done = failed || waits ? null : brand.message;
   const status = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLDivElement>(null);
   const undoing = useRef(false);
@@ -56,7 +59,7 @@ export function LiveState({ brand }: { brand: BrandDraft }): JSX.Element {
       target?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
     }
     undoing.current = false;
-  }, [done, failed, brand.changed]);
+  }, [done, failed, waits]);
 
   return (
     <>

@@ -43,6 +43,9 @@ export type ItemParams = z.infer<typeof ItemParams>;
 
 /** One thing to do in a module. Its id stays the same for as long as it is kept, wherever it moves. */
 export const CourseItem = z.object({
+  optional: z.boolean().optional(),
+  /** Learners do not see it. Left out when they do. */
+  hidden: z.boolean().optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -58,9 +61,23 @@ export const CourseModule = z.object({
   id: z.guid(),
   /** Null for the one part of a course that was never divided. */
   title: z.string().nullable(),
+  /** Learners see neither it nor the items in it. Left out when they do. */
+  hidden: z.boolean().optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
+
+interface Hideable {
+  hidden?: boolean;
+}
+
+/** The modules as learners get them: without the hidden ones and the hidden items in the others. */
+export const shownModules = <M extends Hideable & { items: readonly Hideable[] }>(
+  modules: readonly M[],
+): M[] =>
+  modules
+    .filter((module) => !module.hidden)
+    .map((module) => ({ ...module, items: module.items.filter((item) => !item.hidden) }));
 
 /**
  * What any course is made of, in order. A course that was never divided answers as one module with
@@ -87,6 +104,9 @@ export type CourseModules = z.infer<typeof CourseModules>;
  */
 export const SavedItem = z
   .strictObject({
+    optional: z.boolean().optional(),
+    /** Left out, it stays as it is. The same for a module. */
+    hidden: z.boolean().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
@@ -122,6 +142,7 @@ export type SavedItem = z.infer<typeof SavedItem>;
 export const SavedModule = z.strictObject({
   id: z.guid().optional(),
   title: Title,
+  hidden: z.boolean().optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;

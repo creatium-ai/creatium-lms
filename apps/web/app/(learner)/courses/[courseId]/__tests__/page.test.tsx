@@ -10,6 +10,7 @@ import type { ApiFailure } from '../../../../_api/call';
 import { launchCourse, readMyCourse, readMyOutline } from '../../../../_api/learning';
 import { loadMe } from '../../../../_api/me';
 import { courseElsewhere } from '../../../../_lms/course-elsewhere';
+import { latestNews } from '../../../_announcements/latest';
 import CoursePage, { generateMetadata } from '../(course)/page';
 
 vi.mock(
@@ -18,13 +19,25 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_grades/load', () => ({ loadMyGrades: () => Promise.resolve(null) }));
 vi.mock('../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
+vi.mock('../../../_announcements/latest', () => ({ latestNews: vi.fn() }));
 vi.mock('../../../../_api/learning', () => ({
   readMyCourse: vi.fn(),
   readMyOutline: vi.fn(),
   launchCourse: vi.fn(),
 }));
 
+const NEWS = {
+  courseId: COURSE_ID,
+  newest: {
+    id: 'a11a11a1-0000-4000-8000-000000000001',
+    title: 'New lesson',
+    text: 'It is after the second one.',
+    createdAt: '2026-12-14T09:00:00.000Z',
+  },
+  hasOlder: false,
+};
 const props = (courseId = COURSE_ID, query: Record<string, string> = {}) => ({
   params: Promise.resolve({ courseId }),
   searchParams: Promise.resolve(query),
@@ -44,6 +57,7 @@ beforeEach(() => {
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   vi.mocked(courseElsewhere).mockReset().mockResolvedValue(null);
   vi.mocked(launchCourse).mockReset();
+  vi.mocked(latestNews).mockReset().mockResolvedValue(null);
   vi.mocked(readMyOutline).mockReset();
   vi.mocked(readMyCourse).mockReset().mockResolvedValue({ ok: true, data: myCourse() });
 });
@@ -53,6 +67,13 @@ describe('the course page', () => {
   it('is headed by the course title', async () => {
     await open();
     expect(heading()).toBe('Fire safety at work');
+  });
+
+  it('shows no announcement of a course that is refused', async () => {
+    vi.mocked(latestNews).mockResolvedValue(NEWS);
+    fail({ code: 'not_enrolled', status: 403 });
+    await open();
+    expect(screen.queryByText('New lesson')).toBeNull();
   });
 
   it('reads the course by the id in the address', async () => {
@@ -178,6 +199,19 @@ describe('a course made of modules', () => {
     fireEvent.click(screen.getByRole('button', { name: /^The basics/ }));
     expect(screen.getByRole('link', { name: 'Start Price objections' }).getAttribute('href')).toBe(
       `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
+    );
+  });
+
+  it.each([
+    ['one lesson', only(ITEMS.pricing)],
+    ['several lessons', outline()],
+  ])('shows the newest announcement over a course of %s', async (_name, whole) => {
+    holds(whole);
+    vi.mocked(latestNews).mockResolvedValue(NEWS);
+    await open();
+    expect(latestNews).toHaveBeenCalledWith(COURSE_ID);
+    expect(screen.getByRole('region', { name: 'Announcement' }).textContent).toContain(
+      'New lesson',
     );
   });
 

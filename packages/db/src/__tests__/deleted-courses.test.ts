@@ -11,6 +11,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/copy/contents.ts itemsIn',
     'courses/copy/contents.ts modulesIn',
     'courses/copy/contents.ts packageNow',
+    'courses/course-grades.ts writePolicy',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -19,7 +20,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/lessons.ts noRoom',
     'courses/modules/lessons.ts placeLessons',
     // saveInto builds the plan from the items in the course locked by holdForItems.
-    'courses/modules/own-packages.ts haveAllPackages',
+    'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
     'courses/modules/restore.ts lastModule',
@@ -86,13 +87,17 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'part of a read of an enrolment, or after one': [
     'courses/due.ts dueOfEnrolmentAt',
+    'courses/item-counts.ts itemCounts',
     // The preview reads it without an enrolment, once it found the course with the condition.
     'courses/items/outline.ts rowsOf',
-    'courses/my-course.ts itemCounts',
     // findMyCourse checks the course, enrolment and availability before reading the item.
     'lesson-pages/mine.ts findMyItemPage',
     'lesson-pages/pictures.ts findMyLessonPicture',
     'lesson-search/search.ts found',
+  ],
+  'part of a condition on a lesson, in a statement that finds its course itself': [
+    'courses/items/shown.ts THE_ITEM',
+    'courses/items/shown.ts isShown',
   ],
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',

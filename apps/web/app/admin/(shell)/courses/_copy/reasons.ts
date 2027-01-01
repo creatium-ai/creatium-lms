@@ -56,7 +56,12 @@ export const PUBLISHED_MEANWHILE =
   'Someone else published this course in the meantime, so nothing is saved yet. What you changed is still here.';
 
 /** The reasons that need nothing more to be told. */
+export const REQUIRED_LESSON = 'Keep at least one required lesson in the course.';
+export const NOTHING_SHOWN = 'Learners cannot see any lesson of this course. Show at least one.';
+
 const ALWAYS = {
+  nothing_shown: NOTHING_SHOWN,
+  required_lesson: REQUIRED_LESSON,
   choice_expired: CHOICE_EXPIRED,
   signed_out: 'Your session has ended. Reload the page to sign in again.',
   forbidden:

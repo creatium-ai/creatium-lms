@@ -14,6 +14,7 @@ import { theModules } from '../../../../../../test/modules';
 import { draftOf } from '../../_modules/draft';
 import { curriculumOf, curriculumOfModules } from '../course-modules';
 import { Curriculum } from '../Curriculum';
+import { factsOf } from '../DetailsCard';
 
 function rowOf(course: Course) {
   renderInTheme(
@@ -27,6 +28,66 @@ function rowOf(course: Course) {
 const iconIn = (row: HTMLElement) => row.querySelector('[data-icon="newTab"]');
 
 afterEach(cleanup);
+
+it('counts all lessons among the facts, and says how many are optional', () => {
+  const data = theModules();
+  const lessons = () =>
+    factsOf({ modules: curriculumOfModules(draftOf(data)), status: null }).find(
+      ([name]) => name === 'Lessons',
+    )?.[1];
+  const total = data.modules.flatMap(({ items }) => items).length;
+  expect(lessons()).toBe(String(total));
+  data.modules[0]!.items[1]!.optional = true;
+  expect(lessons()).toBe(`${total}, 1 optional`);
+});
+
+it('shows optional lessons when only the counts are available', () => {
+  const counts = { modules: 1, items: 1, optional: 2 };
+  expect(factsOf({ modules: [], counts, status: null })).toContainEqual([
+    'Lessons',
+    '3, 2 optional',
+  ]);
+});
+
+it('marks an optional lesson, and says how many there are', () => {
+  const data = theModules();
+  data.modules[0]!.items[1]!.optional = true;
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  const basics = screen.getByRole('button', { name: /The basics/ });
+  expect(basics.textContent).toContain('2 lessons, 1 optional');
+  fireEvent.click(basics);
+  expect(screen.getByText(/Optional/)).toBeTruthy();
+});
+
+it('marks what is hidden, in its place', () => {
+  const data = theModules();
+  data.modules[0]!.items[1]!.hidden = true;
+  data.modules[1]!.hidden = true;
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  const [first, second] = screen.getAllByRole('button');
+  expect(first!.textContent).not.toContain('Hidden');
+  expect(second!.textContent).toContain('Hidden');
+  fireEvent.click(first!);
+  const rows = screen
+    .getAllByRole('listitem')
+    .filter(({ textContent }) => /Hidden/.test(textContent));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.textContent).toContain(data.modules[0]!.items[1]!.title);
+});
+
+it.each([
+  [2, '2 optional lessons'],
+  [1, '1 optional lesson'],
+])('says of a module with only optional lessons: %i', (count, text) => {
+  const data = theModules();
+  data.modules[0]!.items = data.modules[0]!.items.slice(0, count);
+  data.modules[0]!.items.forEach((item) => (item.optional = true));
+  const modules = curriculumOfModules(draftOf(data));
+  renderInTheme(<Curriculum modules={modules} labelledBy="curriculum" />);
+  expect(screen.getByRole('button', { name: /The basics/ }).textContent).toContain(text);
+});
 
 describe('one item of the curriculum', () => {
   it.each([

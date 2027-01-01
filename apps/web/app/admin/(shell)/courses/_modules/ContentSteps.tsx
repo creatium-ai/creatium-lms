@@ -3,7 +3,7 @@
 import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, RefObject } from 'react';
-import { ActionLink } from '../../../_ui/parts';
+import { ActionLink, PageStack } from '../../../_ui/parts';
 import { useIsClient } from '../../../../_ui/useIsClient';
 import { coursePath, editPath, publishPath } from '../_course/model';
 import { NEW_COPY } from '../_new/new-copy';
@@ -31,11 +31,12 @@ export function DraftSteps({
   go,
 }: HeaderProps & Pick<ContentState, 'go'>): JSX.Element {
   const path = { details: editPath(course.id), preview: publishPath(course.id) };
+  // Keep one header row so the lesson area gets the spare height of the page.
   return (
-    <>
+    <PageStack>
       <Steps current="content" onGo={(step) => step !== 'content' && void go(path[step])} />
       <ContentHead title={course.title} at={at} />
-    </>
+    </PageStack>
   );
 }
 

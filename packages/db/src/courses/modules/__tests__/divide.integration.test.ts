@@ -61,6 +61,8 @@ describe('a course from before modules', () => {
               id,
               title: 'Film',
               description: null,
+              optional: false,
+              hidden: false,
               launchTargetId: null,
               ltiToolId: null,
               activity: null,
@@ -100,6 +102,13 @@ describe('a course from before modules', () => {
       contentUrl: null,
       durationSeconds: null,
     });
+  });
+
+  it('counts only what was added when its own lesson stays as it was', async () => {
+    const id = await seedCourse(t.db, org, { ...VIDEO_CONTENT, title: 'Film', published: false });
+    const film = { ...kept(id), title: 'Film' };
+    const result = await save(id, [{ id, title: 'First', items: [film, added] }]);
+    expect(result).toMatchObject({ counts: { itemsAdded: 1, itemsChanged: 0, itemsRemoved: 0 } });
   });
 
   it('can be divided without what it held', async () => {

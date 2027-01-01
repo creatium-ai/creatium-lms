@@ -6,6 +6,12 @@ import { noSuchCourse } from './course-shapes.js';
 const conflict = (message: string, path?: string) => () =>
   new ApiError('conflict', message, path ? [{ path, message }] : undefined);
 
+/** For a published course, or one to publish. */
+export const nothingShown = conflict(
+  'Learners cannot see any lesson of this course. Show at least one.',
+  'hidden',
+);
+
 export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_found: noSuchCourse,
   published_meanwhile: publishedMeanwhile,
@@ -18,5 +24,11 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   no_such_skill: conflict('There is no such skill', 'skillIds'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
   no_package: conflict('This item has no package, so upload one first'),
+  ordered_package_already_in_course: conflict(
+    'This course already uses this ordered SCORM lesson or has a removed copy.',
+    'ordered_package_already_in_course',
+  ),
+  required_lesson: conflict('Keep at least one required lesson in the course.', 'modules'),
+  shown_lesson: nothingShown,
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };

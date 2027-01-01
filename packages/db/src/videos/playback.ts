@@ -3,10 +3,12 @@ import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
 import { type LearningEvent } from '../courses/events.js';
+import { isShown } from '../courses/items/shown.js';
 import { holdAttempt } from '../courses/items/total.js';
 import { playsAnother, replacedDuring, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { captionTimes } from './captions.js';
 import { FILE_OF_ATTEMPT, WATCHABLE_IN_ATTEMPT } from './watchable.js';
 
 /** Long enough to watch with pauses; each range request is checked anyway, so this only bounds a leaked address. */
@@ -24,7 +26,7 @@ export interface PlaybackRequest {
 
 /**
  * `no_file`: the course or item plays an address, not an uploaded file. `item_not_found`: the item
- * was taken out of the course.
+ * was taken out of the course, or hidden.
  */
 export type PlaybackRefusal =
   | 'not_found'
@@ -54,8 +56,7 @@ interface Granted {
   expiresAt: string;
   expiresInSeconds: number;
   contentType: string;
-  /** The languages it has captions in. */
-  captions: string[];
+  captionSavedAt: Record<string, string>;
 }
 
 /**
@@ -99,8 +100,7 @@ async function grant(db: Transaction, request: PlaybackRequest): Promise<Playbac
           to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "expiresAt",
           floor(extract(epoch from expires_at - now()))::int as "expiresInSeconds",
           (select content_type from videos where id = video_id) as "contentType",
-          array(select t.language from video_captions t
-            where t.video_id = video_playback_grants.video_id order by t.language) as "captions"`,
+          ${captionTimes(sql`video_playback_grants.video_id`)} as "captionSavedAt"`,
   );
   if (granted) {
     const events = await startOverInAnotherFile(db, request, granted.videoId);
@@ -154,7 +154,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
                u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
                a.item_id is null or exists (select 1 from course_items i
-                 where i.id = a.item_id and i.removed_at is null) as "there",
+                 where i.id = a.item_id and ${isShown()}) as "there",
                ${FILE_OF_ATTEMPT} is not null as "file"
         from attempts a
         join enrolments e on e.id = a.enrolment_id

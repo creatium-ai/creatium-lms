@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isGone,
   ORDER_CASES,
   type OrderCase,
 } from '../../../../../../packages/db/src/__tests__/lesson-order-cases';
 import { attemptProgress } from '../../../../test/learning';
 import { changed, ITEMS, only, outline } from '../../../../test/outline';
-import { doneIn, isSingle, itemsOf, opensAfterIn, placeOf, withAttemptAt } from '../outline-model';
+import {
+  doneIn,
+  isSingle,
+  itemsOf,
+  openNext,
+  opensAfterIn,
+  placeOf,
+  withAttemptAt,
+} from '../outline-model';
 import type { MyOutline } from '../../../_api/my-outline';
 
 const DONE = '2026-12-06T10:00:00.000Z';
@@ -15,6 +24,15 @@ const titles = (itemId: string) => {
 };
 
 describe('where an item is in its course', () => {
+  it('skips optional lessons when finding the next required lesson', () => {
+    const data = changed(outline(), (item) => ({
+      ...item,
+      optional: item.id === ITEMS.objections,
+    }));
+    expect(openNext(data)?.id).toBe(ITEMS.pricing);
+    expect(opensAfterIn(itemsOf(data)).has(ITEMS.pricing)).toBe(false);
+  });
+
   it('goes on from one module to the next, and ends at both ends', () => {
     expect(titles(ITEMS.welcome)).toEqual([undefined, 'The basics', 1, 'Price objections']);
     expect(titles(ITEMS.objections)).toEqual(['Welcome', 'The basics', 2, 'Our pricing page']);
@@ -68,17 +86,25 @@ it('knows a course of one item, whatever modules it has', () => {
   expect(isSingle(changed(outline(), (item) => (item.id === ITEMS.game ? item : null)))).toBe(true);
 });
 
-// The server's own table (packages/db), so that the two rules cannot drift apart.
-const lessonsOf = ({ modules }: OrderCase) =>
+// The browser uses course order alone. The server checks package prerequisites.
+const lessonsOf = ({ modules, optional = [] }: OrderCase) =>
   modules
     .flat()
-    .map((lesson, at) => ({ id: String(at), title: `Lesson ${at}`, lesson }))
-    .filter(({ lesson }) => lesson !== 'removed')
+    .map((lesson, at) => ({
+      id: String(at),
+      title: `Lesson ${at}`,
+      optional: optional.includes(at),
+      lesson,
+    }))
+    .filter(({ lesson }) => !isGone(lesson))
     .map(({ lesson, ...named }) => ({ ...named, state: STATE[lesson as keyof typeof STATE] }));
 const STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;
 
 describe('what a lesson of a course in order waits for', () => {
-  it.each(ORDER_CASES.filter(({ inOrder }) => inOrder !== false))('$name', (row) => {
+  const cases = ORDER_CASES.filter(
+    ({ inOrder, prerequisite }) => inOrder !== false && !prerequisite,
+  );
+  it.each(cases)('$name', (row) => {
     const locked = [...opensAfterIn(lessonsOf(row)).keys()].map(Number);
     expect(locked).toEqual(row.locked);
   });

@@ -8,7 +8,7 @@ import { useFoundLessons } from '../../_courses/use-found-lessons';
 import { useListed } from '../../_courses/use-listed';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { StaleLearnerState } from '../../_ui/StaleLearnerState';
-import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { useAdded } from '../_shared/added-courses';
 import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
@@ -18,7 +18,6 @@ import { CourseList } from './CourseList';
 import styles from './courses.module.css';
 import type { ListParts } from './list-parts';
 import { NoCourses } from './NoCourses';
-import { MoreCourses } from './parts';
 import { PathCourse } from './PathCourse';
 import ui from './ui.module.css';
 
@@ -40,8 +39,8 @@ function Listed(
   const { paths, parts, searchState } = props;
   const root = useRef<HTMLDivElement>(null);
   const listed = useListed({ ...props, root, bySoonest: parts.bySoonest });
-  const { pages, active, offered, lists, showMore, dueOf } = listed;
-  useFocusAdded(root, pages);
+  const { pages, active, offered, lists, moreOf, dueOf } = listed;
+  const added = useAdded(root, pages, offered.pages);
   useFocusPicked(root, active.pickedHere);
   return (
     <div ref={root} className={parts.styles.listed}>
@@ -56,13 +55,12 @@ function Listed(
         active={active.row}
         dueOf={dueOf}
         onMakeActive={active.pick}
-        moreToLoad={pages.cursor !== null}
         parts={parts}
         searchState={searchState}
         note={<ChoiceDoubt isUnsure={active.isUnsure} className={styles.doubt} />}
-        more={<MoreCourses pages={pages} more={showMore} />}
+        moreOf={moreOf}
       />
-      <Shown pages={pages} />
+      {added}
     </div>
   );
 }

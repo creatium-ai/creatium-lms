@@ -47,6 +47,8 @@ export interface NewVideoFile extends ProbedVideo {
 }
 
 export interface NewCourseItem {
+  optional?: boolean;
+  hidden?: boolean;
   id: string;
   title: string;
   description: string | null;
@@ -69,7 +71,7 @@ export interface CourseFromFile {
   cover?: Later<NewCoursePicture>;
   /** What a course without modules plays. */
   content: OwnContent | null;
-  modules: { title: string; items: NewCourseItem[] }[] | null;
+  modules: { title: string; hidden?: boolean; items: NewCourseItem[] }[] | null;
   pictures: Later<NewCoursePicture>[];
   pages: Later<WrittenPage>[];
   packages: NewPackageRow[];

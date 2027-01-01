@@ -13,11 +13,13 @@ import {
   sampleCourses,
 } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
+import type { MockCertificate } from './renewals.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
 export interface MockCourse {
+  optional?: boolean;
   id: string;
   title: string;
   description: string | null;
@@ -59,6 +61,10 @@ export interface MockEnrolment {
   completedByHand?: true;
   /** The day it was marked for. */
   completedDay?: string;
+  /** The newest they have from it, where a test gave them one. */
+  certificate?: MockCertificate;
+  /** They take it again for the next one. */
+  renewing?: true;
   removed: boolean;
   dueAt: string | null;
   /** The day the person's access ends, where an admin set one. */

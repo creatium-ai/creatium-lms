@@ -51,7 +51,15 @@ const notifications = '/admin/notifications';
 const noticeGroups = notifications + '/groups';
 const savedNotice = (a: Things) => noticeGroups + '/' + a.noticeGroup;
 const notice = { title: 'Notice', message: 'Hello' };
+const policies = '/company-policies';
+const POLICY = {
+  title: 'Travel',
+  content: { kind: 'text', text: 'Take the train.' },
+  mustAccept: true,
+  publish: true,
+};
 const inbox = '/me/notifications';
+const announcements = (course: string) => `/courses/${course}/announcements`;
 const APP = '/admin/connector-apps/google_drive';
 
 /**
@@ -212,6 +220,28 @@ const requests: Record<string, With | With[]> = {
     () => ({ name: 'Updated title', expectedName: 'Real job' }),
   ),
   'DELETE /job-roles/:id': at((a) => `/job-roles/${a.jobRole}`),
+  'GET /company-policies': at(() => policies),
+  'POST /company-policies': at(
+    () => policies,
+    () => ({ ...POLICY, key: LAUNCH }),
+  ),
+  'GET /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}`),
+  'PUT /company-policies/:id': at(
+    (a) => `${policies}/${a.companyPolicy}`,
+    () => ({ ...POLICY, revision: 0, acceptAgain: true }),
+  ),
+  'DELETE /company-policies/:id': at((a) => `${policies}/${a.companyPolicy}?revision=0`),
+  'GET /company-policies/:id/people': at((a) => `${policies}/${a.companyPolicy}/people`),
+  'GET /company-policies/:id/people/export': at(
+    (a) => `${policies}/${a.companyPolicy}/people/export`,
+  ),
+  'GET /me/company-policies': at(() => '/me/company-policies'),
+  'GET /me/company-policies/open': at(() => '/me/company-policies/open'),
+  'GET /me/company-policies/:id': at((a) => `/me/company-policies/${a.companyPolicy}`),
+  'POST /me/company-policies/:id/accept': at(
+    (a) => `/me/company-policies/${a.companyPolicy}/accept`,
+    () => ({ version: 1 }),
+  ),
   'GET /own-fields': at(() => '/own-fields'),
   'POST /own-fields': at(
     () => '/own-fields',
@@ -459,6 +489,28 @@ const requests: Record<string, With | With[]> = {
     (a) => `/courses/${a.course}/certificate-settings`,
     () => ({ was: { enabled: false }, settings: { enabled: true, validForMonths: 12 } }),
   ),
+  'GET /courses/:courseId/grade-settings': at((a) => `/courses/${a.course}/grade-settings`),
+  'PUT /courses/:courseId/grade-settings': at(
+    (a) => `/courses/${a.course}/grade-settings`,
+    () => ({ was: { enabled: false }, settings: { enabled: false } }),
+  ),
+  'GET /courses/:courseId/announcements': at((a) => announcements(a.course)),
+  'POST /courses/:courseId/announcements': at(
+    (a) => announcements(a.course),
+    () => ({ id: LAUNCH, title: 'New', text: 'New', notify: true }),
+  ),
+  'PUT /courses/:courseId/announcements/:announcementId': at(
+    (a) => `${announcements(a.course)}/${a.announcement}`,
+    () => ({
+      title: 'New',
+      text: 'New',
+      was: { title: 'Real news', text: 'The second lesson has a new video.' },
+    }),
+  ),
+  'DELETE /courses/:courseId/announcements/:announcementId': at(
+    (a) => `${announcements(a.course)}/${a.announcement}`,
+  ),
+  'GET /me/courses/:courseId/announcements': at((a) => `/me${announcements(a.course)}`),
   'GET /courses/:courseId/survey': at((a) => `/courses/${a.course}/survey`),
   'PUT /courses/:courseId/survey': at(
     (a) => `/courses/${a.course}/survey`,
@@ -712,7 +764,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/courses/:courseId/grades': at((a) => `/me/courses/${a.course}/grades`),
   'GET /me/courses/:courseId/certificate': at((a) => `/me/courses/${a.course}/certificate`),
+  'POST /me/courses/:courseId/certificate/renewal': at(
+    (a) => `/me/courses/${a.course}/certificate/renewal`,
+  ),
   'GET /me/certificates/:certificateId': at((a) => `/me/certificates/${a.certificate}`),
   'GET /me/certificates/:certificateId/download': at(
     (a) => `/me/certificates/${a.certificate}/download`,
@@ -806,6 +862,13 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
+  'GET /progress/courses/:courseId/gradebook': [
+    at((a) => `/progress/courses/${a.dividedCourse}/gradebook`),
+    at((a) => `/progress/courses/${a.course}/gradebook?search=a`),
+  ],
+  'GET /progress/courses/:courseId/gradebook/export': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
+  ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
@@ -862,6 +925,28 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /admin/notifications/groups/:id': at(savedNotice, () => ({ name: 'East' })),
   'DELETE /admin/notifications/groups/:id': at(savedNotice),
+  'POST /admin/notifications/reach': [
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'everyone' }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'team', id: a.unit }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'course', id: a.course }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'group', id: a.noticeGroup }, courseId: a.course }),
+    ),
+    at(
+      () => notifications + '/reach',
+      (a) => ({ audience: { kind: 'people', ids: [a.lead] }, courseId: a.course }),
+    ),
+  ],
   'GET /admin/notifications/:id/result': at(
     (a) => notifications + '/' + a.notification + '/result',
   ),

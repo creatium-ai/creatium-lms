@@ -1,5 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { visibleModules } from '../_course/outline-model';
+import { visibleModules, waitsForOf } from '../_course/outline-model';
 import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
@@ -34,6 +34,7 @@ const toItem = (
 ): CourseItem => ({
   id: item.id,
   title: item.title,
+  ...(item.optional && { optional: true }),
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
@@ -44,6 +45,7 @@ const toItem = (
   ...(item.opensAfter &&
     !ended && {
       opensAfter: item.opensAfter.title,
+      waitsFor: waitsForOf(item),
       ...(item.opensAfter.condition && {
         condition:
           item.opensAfter.alternatives?.length === 0
@@ -86,11 +88,14 @@ export function toCourse(
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: places.coverOf({ ...outline, id: courseId }),
-    due: outline.ended ? null : (due?.at ?? dueAt),
+    due: outline.ended || outline.renewing ? null : (due?.at ?? dueAt),
     access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedOn(outline),
+    // While the certificate is renewed the first completion stays, and the lessons are to do.
+    ...(outline.renewing
+      ? { finishedOn: null, renewing: true }
+      : { finishedOn: completedOn(outline) }),
     marked: outline.completedByHand,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.

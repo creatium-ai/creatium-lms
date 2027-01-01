@@ -4,13 +4,22 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { ChevronRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { EarnedCertificate } from '../../_certificates/EarnedCertificate';
+import { CourseNews } from '../../_announcements/CourseNews';
+import { CourseAward } from '../../_certificates/CourseAward';
 import type { LessonCalls } from '../../_course/calls';
 import { Outcomes } from '../../_course/Outcomes';
 import { AccessLine } from '../../_courses/AccessLine';
 import { LocalDate } from '../../_courses/LocalDate';
-import { longDay, nextItemOf, progressOf, type Course as CourseData } from '../../_learning/model';
+import { lessonsText } from '../../_learning/lessons-text';
+import {
+  longDay,
+  isBegun,
+  nextItemOf,
+  progressOf,
+  type Course as CourseData,
+} from '../../_learning/model';
 import { Course as PaperCourse } from '../paper/Course';
+import { RequiredLessonsLeft } from '../paper/CourseAbout';
 import { Cover } from '../paper/Cover';
 import { PHONE } from './CourseSearch';
 import { Back } from './LessonBar';
@@ -24,11 +33,10 @@ interface Props {
 function Progress({ course }: Props): JSX.Element {
   const { done, total } = progressOf(course);
   const { due, overdue, access, certificateAt, finishedOn, marked } = course;
-  const added = marked ? 0 : total - done;
   return (
     <div className={styles.facts}>
       <p>
-        {done} of {total} {total === 1 ? 'lesson' : 'lessons'}
+        {done} of {lessonsText(total, course.modules)}
         {due && `, due ${longDay(due)}`}
         {overdue && <strong> (Overdue)</strong>}
       </p>
@@ -39,15 +47,10 @@ function Progress({ course }: Props): JSX.Element {
           <p>
             Completed <LocalDate iso={finishedOn} />
           </p>
-          {added > 0 && (
-            <p>
-              {added === 1 ? '1 lesson was' : `${added} lessons were`} added since then. The course
-              stays completed.
-            </p>
-          )}
-          <EarnedCertificate courseId={course.id} />
+          {!marked && <RequiredLessonsLeft count={total - done} />}
         </>
       )}
+      <CourseAward course={course} />
     </div>
   );
 }
@@ -76,17 +79,17 @@ export function Course({ course, back }: Props & { back?: LessonCalls['home'] })
     return <PaperCourse course={course} />;
   }
   const next = nextItemOf(course);
-  const started = progressOf(course).done > 0 || next?.started;
   return (
     <div className={styles.course}>
       <Back {...back} />
+      <CourseNews />
       <section aria-label="Course details">
         <Cover title={course.title} picture={course.cover} />
         <h1>{course.title}</h1>
         <Progress course={course} />
         {next && (
           <ShellLink className={styles.go} href={next.href}>
-            {started ? 'Continue' : 'Start'}
+            {isBegun(course) ? 'Continue' : 'Start'}
           </ShellLink>
         )}
       </section>

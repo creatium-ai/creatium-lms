@@ -21,6 +21,7 @@ import type { SaveResult } from '../../_actions/change';
 import { addCourse } from '../../_actions/add-course';
 import { createCourse } from '../../../../../_api/courses';
 import { shrink } from '../../../brand/_screen/shrink';
+import { NOTHING_SHOWN } from '../../_copy/reasons';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
@@ -173,7 +174,74 @@ async function addPage(address = PAGE): Promise<void> {
 }
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
 
+const pickPackage = () => {
+  const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
+  const picker = document.querySelector('input[type="file"]')!;
+  fireEvent.change(picker, { target: { files: [file] } });
+};
+
+const choosePackage = async () => {
+  await openDialog(/^SCORM or cmi5/);
+  pickPackage();
+};
+
 describe('the three steps of a new course', () => {
+  function onlyOptional() {
+    const item = { ...anItem(1, 'Guide', { optional: true }), id: null, key: 'new-2' };
+    const home = NEW_EDIT.draft[0]!;
+    const edit = withChange(NEW_EDIT, { do: 'add_item', home, item });
+    keepCourse(ADMIN, { step: 'content', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+  }
+
+  it('keeps the author on Content until a lesson is required', async () => {
+    onlyOptional();
+    await press(NEW_COPY.toPreview);
+    const focused = document.activeElement;
+    expect(focused?.getAttribute('role')).toBe('alert');
+    expect(focused?.textContent).toBe('Mark at least one lesson as required.');
+    button(NEW_COPY.toPreview).focus();
+    await press(NEW_COPY.toPreview);
+    expect(document.activeElement).toBe(focused);
+    noButton(NEW_COPY.publish);
+    noButton(/^Save as draft/);
+    expect(addCourseAction).not.toHaveBeenCalled();
+    await addPage(`${PAGE}/practice`);
+    await press(NEW_COPY.toPreview);
+    expect(button(NEW_COPY.publish)).toBeTruthy();
+  });
+
+  it('shows in the preview what learners will see, without what is hidden', async () => {
+    const [shown, hidden] = [anItem(1, 'Guide'), anItem(2, 'Not yet', { hidden: true })];
+    const home = NEW_EDIT.draft[0]!;
+    const edit = [shown, hidden].reduce(
+      (now, item, at) =>
+        withChange(now, {
+          do: 'add_item',
+          home,
+          item: { ...item, id: null, key: `new-${at + 2}` },
+        }),
+      NEW_EDIT,
+    );
+    keepCourse(ADMIN, { step: 'content', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText('Not yet')).toBeTruthy();
+    await press(NEW_COPY.toPreview);
+    expect(screen.getByText('Guide')).toBeTruthy();
+    expect(screen.queryByText('Not yet')).toBeNull();
+  });
+
+  it('says that an upload needs a required lesson first', async () => {
+    onlyOptional();
+    await openDialog(/^SCORM or cmi5/);
+    expect(screen.getByRole('dialog').textContent).toContain(NEW_COPY.requiredFirst);
+    pickPackage();
+    await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('alert'));
+    expect(document.activeElement?.textContent).toBe('Mark at least one lesson as required.');
+    expect(addCourseAction).not.toHaveBeenCalled();
+    expect(sendPackage).not.toHaveBeenCalled();
+  });
+
   it('offers a spreadsheet on the first step only', async () => {
     renderInTheme(<NewCourse owner={ADMIN} />);
     const link = screen.getByRole('link', { name: 'From a spreadsheet' });
@@ -243,13 +311,6 @@ describe('the three steps of a new course', () => {
     expect(router.push).toHaveBeenCalledWith('/admin/courses');
   });
 
-  const choosePackage = async () => {
-    await openDialog(/^SCORM or cmi5/);
-    const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
-    const picker = document.querySelector('input[type="file"]')!;
-    fireEvent.change(picker, { target: { files: [file] } });
-  };
-
   it.each([false, true])(
     'keeps the package draft and pending cover on the same course (pending: %s)',
     async (own) => {
@@ -310,6 +371,15 @@ describe('the three steps of a new course', () => {
     await backOnThePage();
     await openDialog(/^SCORM or cmi5/);
     expect(screen.getByRole('dialog').textContent).toContain(EDITOR_COPY.packageSavesLive);
+  });
+
+  it('checks for a required lesson before creating a draft for a package', async () => {
+    vi.mocked(addCourseAction).mockResolvedValue({ kind: 'forbidden' });
+    onlyOptional();
+    await choosePackage();
+    await backOnThePage();
+    expect(addCourseAction).not.toHaveBeenCalled();
+    expect(screen.getByText('Mark at least one lesson as required.')).toBeTruthy();
   });
 
   it('stays, and says so, when the draft for a package could not be saved', async () => {
@@ -514,6 +584,16 @@ describe('saving a new course', () => {
     noButton('Add content');
     expect(isMainButton(NEW_COPY.draft.full)).toBe(true);
     expect(stepsShown()[1]).toBe('Content');
+  });
+
+  it('asks for a lesson that learners see before it can be published', () => {
+    const item = { ...anItem(1, 'Guide', { hidden: true }), id: null, key: 'new-2' };
+    const home = NEW_EDIT.draft[0]!;
+    const edit = withChange(NEW_EDIT, { do: 'add_item', home, item });
+    keepCourse(ADMIN, { step: 'preview', values: { ...EMPTY_FORM, title: 'Practice' }, edit });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText(NOTHING_SHOWN)).toBeTruthy();
+    noButton(/^Publish/);
   });
 
   it('leads to the draft when publishing fails, so nothing is created twice', async () => {

@@ -80,6 +80,16 @@ function replaceLabel({ content, id }: DraftItem, takesPackages: boolean): strin
   return takesPackages && isPackage(content) ? C.replace : null;
 }
 
+/** What the menu of a lesson or a module calls taking it out of sight, or bringing it back. */
+export const hideEntry = (
+  hidden: boolean | undefined,
+  set: (hidden: boolean) => void,
+): MenuEntry => ({
+  id: 'hide',
+  label: hidden ? C.show : C.hide,
+  onSelect: () => set(!hidden),
+});
+
 interface ItemRowProps extends RowProps {
   item: DraftItem;
   module: DraftModule;
@@ -101,6 +111,18 @@ function uploadEntries(
   return [{ id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) }, ...replace];
 }
 
+function editEntries(item: DraftItem, module: DraftModule, editor: Editor): MenuEntry[] {
+  const fields = () => editor.ask({ kind: 'change', key: item.key });
+  const change = { id: 'change', label: C.change, onSelect: fields };
+  if (!pageOf(item.content)) {
+    return [change];
+  }
+  return [
+    { ...change, onSelect: () => editor.write(module.key, item) },
+    { id: 'fields', label: 'Lesson settings', onSelect: fields },
+  ];
+}
+
 function entriesOf(
   { item, module, editor, hasOthers }: ItemRowProps,
   takesPackages: boolean,
@@ -111,14 +133,7 @@ function entriesOf(
   const uploaded = uploadEntries(item, takesPackages, askReplace);
   const isLast = at === module.items.length - 1;
   return [
-    {
-      id: 'change',
-      label: C.change,
-      onSelect: () =>
-        pageOf(item.content) !== null
-          ? editor.write(module.key, item)
-          : editor.ask({ kind: 'change', key: item.key }),
-    },
+    ...editEntries(item, module, editor),
     ...uploaded,
     { kind: 'divider', id: 'moving' },
     { id: 'up', label: C.up, disabled: at === 0, onSelect: () => move(at - 1) },
@@ -130,6 +145,7 @@ function entriesOf(
       onSelect: () => editor.ask({ kind: 'move', key: item.key }),
     },
     { kind: 'divider', id: 'removing' },
+    hideEntry(item.hidden, (hidden) => editor.hideItem(item, hidden)),
     {
       id: 'remove',
       label: C.remove,
@@ -141,7 +157,7 @@ function entriesOf(
 
 /** One item of a module, with everything that can be done with it in its menu. */
 export function ItemRow(props: ItemRowProps): JSX.Element {
-  const { item, start, drag, mark, busy } = props;
+  const { item, module, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
   const type = typeOf(item);
@@ -152,10 +168,21 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
         <KindIcon kind={signOf(item)} />
       </KindTile>
       <S.ItemText>
-        <S.ItemName>{item.title}</S.ItemName>
+        <S.ItemName data-quiet={item.hidden || module.hidden || undefined}>{item.title}</S.ItemName>
         <S.Soft>
-          <span>{about ? `${type} · ` : type}</span>
-          {about}
+          {item.hidden && (
+            <>
+              <span>{C.hidden}</span> &middot;{' '}
+            </>
+          )}
+          {type}
+          {item.optional && (
+            <>
+              {' '}
+              &middot; <span>Optional</span>
+            </>
+          )}
+          {about && <S.Description> &middot; {about}</S.Description>}
         </S.Soft>
         {item.package?.prerequisiteNote ? <S.Soft>{item.package.prerequisiteNote}</S.Soft> : null}
       </S.ItemText>

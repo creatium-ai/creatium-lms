@@ -118,8 +118,8 @@ describe('signed-in company typography', () => {
     choose();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(send).toHaveBeenCalledTimes(1);
-    const publish = screen.getByRole('button', { name: 'Publish' });
-    onReady.mockImplementationOnce(() => publish.click());
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    onReady.mockImplementationOnce(() => screen.getByRole('button', { name: 'Publish' }).click());
     fireEvent.change(await screen.findByLabelText('Regular font', { selector: 'input' }), {
       target: { files: [file] },
     });

@@ -6,6 +6,8 @@ import { kindLabel } from '../_copy/courses';
 import { completionOf, readableTime } from '../_course/facts';
 
 export interface CurriculumItem {
+  optional?: boolean;
+  hidden?: boolean;
   key: string;
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
@@ -27,6 +29,7 @@ export interface CurriculumModule {
   key: string;
   /** Null for the one part of a course that is not divided, empty for a module without a name. */
   title: string | null;
+  hidden?: boolean;
   items: readonly CurriculumItem[];
 }
 
@@ -103,21 +106,27 @@ interface Module {
   /** Its id, or what stands for it until it is saved. */
   key: string;
   title: string;
+  hidden?: boolean;
   items: readonly {
     key: string;
     title: string;
     description: string | null;
+    optional?: boolean;
+    hidden?: boolean;
     content: ShownContent;
   }[];
 }
 
 /** What a course of modules is made of, saved or still being made. */
 export const curriculumOfModules = (modules: readonly Module[]): CurriculumModule[] =>
-  modules.map(({ key, title, items }) => ({
+  modules.map(({ key, title, hidden: isHidden, items }) => ({
     key,
     title,
-    items: items.map(({ key: itemKey, title: name, description, content }) => ({
+    ...(isHidden && { hidden: true }),
+    items: items.map(({ key: itemKey, title: name, description, content, optional, hidden }) => ({
       key: itemKey,
+      ...(optional && { optional }),
+      ...(hidden && { hidden }),
       name,
       ...(description ? { description } : {}),
       ...factsOf(content),
