@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { expect, it } from 'vitest';
-import { seedCourse } from '../../../__tests__/course-seeds.js';
 import {
   migrationBefore,
   migrationsUpTo,
@@ -19,14 +18,10 @@ it('lets only a SCORM kind be done on opening, and keeps what was there', async 
   const t = await openTestDb(migrationsUpTo(migrationBefore('_content_packages')));
   try {
     const organisationId = await seedOrganisation(t.db);
-    const courseId = await seedCourse(t.db, organisationId, {
-      published: false,
-      kind: null,
-      contentUrl: null,
-      completionRule: null,
-    });
-    // Written out: the seeds name columns that a module and an item have only since a later migration.
-    await t.db.execute(sql`update courses set has_modules = true where id = ${courseId}`);
+    const courseId = crypto.randomUUID();
+    // Written out: the seeds name columns that a course, a module and an item have only since later.
+    await t.db.execute(sql`insert into courses (id, organisation_id, title, published, has_modules)
+      values (${courseId}, ${organisationId}, 'Safety at work', false, true)`);
     await t.db.execute(sql`insert into course_modules (organisation_id, course_id, position, title)
       values (${organisationId}, ${courseId}, 0, 'Module 1')`);
     await t.db.execute(sql`insert into course_items
