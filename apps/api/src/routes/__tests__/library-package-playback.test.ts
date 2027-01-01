@@ -224,6 +224,60 @@ async function playing(
   return { ...session, result };
 }
 
+function certificatesFor(enrolmentId: string) {
+  const awards = schema.courseCertificates;
+  return world.db
+    .select({ id: awards.id, shared: awards.shared })
+    .from(awards)
+    .where(eq(awards.enrolmentId, enrolmentId));
+}
+
+async function awardFor(learner: Actor, courseId: string, enrolmentId: string) {
+  const rows = await certificatesFor(enrolmentId);
+  expect(rows).toEqual([{ id: expect.any(String), shared: false }]);
+  const id = rows[0]?.id;
+  const response = await learner.call('get', `/me/courses/${courseId}/certificate`);
+  expect(response.status).toBe(200);
+  expect(response.headers['cache-control']).toBe('private, no-store');
+  expect(response.body).toMatchObject({ certificateId: id, status: 'valid' });
+  return id;
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'awards separate certificates when a learner completes two courses sharing one %s package',
+  async (kind) => {
+    const libraryItemId = await uploadShared(kind);
+    const first = await copyForCourse(libraryItemId);
+    const second = await copyForCourse(libraryItemId);
+    const learner = await world.actor();
+    await world.db
+      .update(schema.users)
+      .set({ displayName: 'Taylor Reed' })
+      .where(eq(schema.users.id, learner.id));
+    for (const { courseId } of [first, second]) {
+      const enabled = await world.author.call('put', `/courses/${courseId}/certificate-settings`, {
+        settings: { enabled: true, validForMonths: null },
+        was: { enabled: false },
+      });
+      expect(enabled.status).toBe(200);
+    }
+    const left = await playing(kind, first, learner);
+    const right = await playing(kind, second, learner);
+    expect((await left.finish()).status).toBe(200);
+    const completed = await left.result(1);
+    const original = await awardFor(learner, first.courseId, completed.enrolmentId);
+    const unfinished = await right.result(0);
+    expect(await certificatesFor(unfinished.enrolmentId)).toEqual([]);
+    const pending = await learner.call('get', `/me/courses/${second.courseId}/certificate`);
+    expect(pending.status).toBe(404);
+
+    expect((await right.finish()).status).toBe(200);
+    const sibling = await right.result(1);
+    expect(await awardFor(learner, second.courseId, sibling.enrolmentId)).not.toBe(original);
+    expect(await awardFor(learner, first.courseId, completed.enrolmentId)).toBe(original);
+  },
+);
+
 it.each(['scorm', 'cmi5'] as const)(
   'revokes only the withdrawn %s course when its archived package shares bytes',
   async (kind) => {
