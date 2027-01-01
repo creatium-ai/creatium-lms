@@ -93,3 +93,27 @@ describe('a person whose newest courses were all taken away', () => {
     expect(await load()).toEqual({ kind: 'problem' });
   });
 });
+
+describe('a later page after some current courses', () => {
+  beforeEach(() => {
+    vi.mocked(callAdminApi).mockResolvedValueOnce({
+      ok: true,
+      data: { items: [BEGUN, TAKEN_AWAY], nextCursor: 'older' },
+    } as never);
+  });
+
+  it('keeps the current rows and reports an interruption when the next request fails', async () => {
+    answer({ ok: false, kind: 'unavailable', reason: 'network' });
+    expect(await load()).toMatchObject({
+      kind: 'given',
+      courses: [{ id: 'b' }],
+      more: true,
+      interrupted: true,
+    });
+  });
+
+  it.each(['not_found', 'forbidden'])('still omits the section after %s', async (kind) => {
+    answer({ ok: false, kind });
+    expect(await load()).toBeNull();
+  });
+});
