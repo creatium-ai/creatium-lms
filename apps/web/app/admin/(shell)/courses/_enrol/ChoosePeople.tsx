@@ -132,7 +132,6 @@ export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): J
         placeholder={C.search}
         size="md"
         maxLength={MAX_SEARCH_LENGTH}
-        debounceMs={350}
         onChange={found.search}
       />
       <ChoiceBar found={found} enrolment={enrolment} />
