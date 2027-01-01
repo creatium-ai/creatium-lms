@@ -17,6 +17,7 @@ import {
   seedCourse,
   seedItem,
   seedModule,
+  seedUnit,
 } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
@@ -167,6 +168,30 @@ describe('the author side of a collection', () => {
     expect((await admin.call('delete', `${entries}/${id}`)).status).toBe(204);
     expect(codeOf(await admin.call('delete', `${entries}/${id}`))).toEqual([404, 'not_found']);
     expect((await read(one.who, one.mine)).items).toEqual([]);
+  });
+
+  it('is for nobody who works on courses without seeing how everyone is doing', async () => {
+    const { entries, join } = await collection({ approval: true });
+    const one = await join(await w.actor());
+    const sent = await one.who.call('post', one.mine, written());
+    const { id, changedAt: was } = CollectionEntry.parse(sent.body);
+    const lead = await w.actor(['author']);
+    const orgUnitId = await seedUnit(w.db, w.org);
+    await w.db
+      .insert(schema.roleAssignments)
+      .values({ organisationId: w.org, userId: lead.id, orgUnitId, role: 'manager' });
+    for (const who of [await w.actor(['author']), lead]) {
+      const answers = [
+        await who.call('get', `${entries}?show=waiting`),
+        await who.call('post', `${entries}/${id}/approve`, { was }),
+        await who.call('delete', `${entries}/${id}`),
+      ];
+      expect(answers.map(codeOf)).toEqual(answers.map(() => [403, 'forbidden']));
+      expect(JSON.stringify(answers.map(({ body }) => body))).not.toContain('Onboarding');
+    }
+    expect((await read(one.who, one.mine)).items).toMatchObject([{ id, waiting: true }]);
+    const both = await w.actor(['author', 'manager']);
+    expect((await both.call('post', `${entries}/${id}/approve`, { was })).status).toBe(200);
   });
 
   it('keeps a form as it was sent, with the field that was taken out', async () => {

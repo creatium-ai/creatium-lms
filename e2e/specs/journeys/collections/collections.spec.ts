@@ -15,14 +15,14 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const LESSON = `/courses/${MODULE_COURSES.collection}/items/${itemId('collection', 1)}`;
 
-test('an author makes a collection, lets an entry in and takes it out', async ({
+test('an admin makes a collection, lets an entry in and takes it out', async ({
   page,
   signInAs,
   request,
 }) => {
   const modules = new ModulesPage(page);
   const { courses } = modules;
-  const token = await signInAs('author');
+  const token = await signInAs('admin');
 
   await test.step('the form has the fields that were typed', async () => {
     await modules.open(COURSES.divided);

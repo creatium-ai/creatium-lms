@@ -207,7 +207,8 @@ async function answerCourse(req: IncomingMessage, url: URL): Promise<Answer> {
   if ('status' in caller) {
     return personaFailure(caller);
   }
-  if (!permissionsNow(caller.token).includes('courses.manage')) {
+  const permissions = permissionsNow(caller.token);
+  if (!['courses.manage', 'progress.read'].every((one) => permissions.includes(one))) {
     return failure('forbidden');
   }
   const [, courseId = '', entryId, approves] = COURSE.exec(url.pathname) ?? [];

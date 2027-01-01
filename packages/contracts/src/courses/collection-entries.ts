@@ -53,7 +53,7 @@ const entry = {
   answers: z.array(ShownAnswer),
   addedAt: Timestamp,
   changedAt: Timestamp,
-  /** Only its writer and those who manage courses see it until it is approved. */
+  /** Only its writer and those who run courses see it until it is approved. */
   waiting: z.literal(true).optional(),
 };
 
@@ -82,7 +82,7 @@ export const CourseEntry = z.object({
 });
 export type CourseEntry = z.infer<typeof CourseEntry>;
 
-/** What is in every collection of a course, for those who manage courses. */
+/** What is in every collection of a course, for those who manage courses and see progress. */
 export const CourseEntries = pageOf(CourseEntry);
 export type CourseEntries = z.infer<typeof CourseEntries>;
 
