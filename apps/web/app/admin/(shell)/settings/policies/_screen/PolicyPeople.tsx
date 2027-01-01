@@ -46,7 +46,7 @@ function PeopleRows({ policy, view }: { policy: CompanyPolicy; view: PeopleView 
       ))}
     </Rows.WideRows>
   ) : (
-    <S.Soft>{C.NOBODY[state.show ?? 'all']}</S.Soft>
+    <S.Soft>{C.nobodyText(policy, state.show ?? 'all')}</S.Soft>
   );
 }
 
@@ -90,12 +90,14 @@ function Shown({ policy, view, pending, paging }: ShownProps): JSX.Element {
     );
   return (
     <>
-      <ToggleGroup
-        aria-label={PEOPLE.show}
-        options={C.SHOWS}
-        value={view.state.show ?? 'all'}
-        onChange={show}
-      />
+      {C.isAsked(policy) ? (
+        <ToggleGroup
+          aria-label={PEOPLE.show}
+          options={C.SHOWS}
+          value={view.state.show ?? 'all'}
+          onChange={show}
+        />
+      ) : null}
       <Results
         ref={paging.results}
         tabIndex={-1}
@@ -113,7 +115,7 @@ function Shown({ policy, view, pending, paging }: ShownProps): JSX.Element {
   );
 }
 
-/** Who accepted a policy, and who did not yet, with all of them as a file. */
+/** Who accepted a policy, and who did not yet when they are asked, with all of them as a file. */
 export function PolicyPeople(props: { policy: CompanyPolicy; view: PeopleView }): JSX.Element {
   const { policy, view } = props;
   const { id } = policy;
@@ -123,7 +125,7 @@ export function PolicyPeople(props: { policy: CompanyPolicy; view: PeopleView })
   return (
     <SectionCard
       title={PEOPLE.title}
-      description={C.countText(policy)}
+      description={C.isAsked(policy) ? C.countText(policy) : C.acceptedBefore(policy)}
       actions={
         <Button variant="secondary" loading={file.busy} onClick={file.run}>
           {PEOPLE.csv}

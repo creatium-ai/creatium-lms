@@ -10,7 +10,9 @@ import { secretBox } from '../../modules/secrets/secret-box.js';
 
 const PATH = '/admin/creatium';
 const OLD = 'sk_live_made-up-0001';
-const NEW = 'sk_live_made-up-0002';
+// A numeric suffix can turn up in unrelated request IDs and timestamps.
+const NEW_SUFFIX = 'QZ9R';
+const NEW = `sk_live_made-up-${NEW_SUFFIX}`;
 const MINE = 'sk_live_made-up-0003';
 const creatium = { ...NO_CREATIUM, status: 'ready' as const, box: secretBox(randomBytes(32)) };
 let t: OpenTestDb;
@@ -48,8 +50,10 @@ it('keeps a key a colleague saved since the page was opened', async () => {
   await save(NEW).expect(200);
   const refused = [await save(MINE, seen), await save(MINE, 'none'), await remove(seen)];
   refused.forEach(aboutWhatWasSeen);
-  expect(await keyNow()).toMatchObject({ lastFour: '0002' });
-  expect(JSON.stringify([refused.map(({ text }) => text), server.lines()])).not.toContain('0002');
+  expect(await keyNow()).toMatchObject({ lastFour: NEW_SUFFIX });
+  expect(JSON.stringify([refused.map(({ text }) => text), server.lines()])).not.toContain(
+    NEW_SUFFIX,
+  );
 });
 
 it('changes and removes the key that was seen', async () => {

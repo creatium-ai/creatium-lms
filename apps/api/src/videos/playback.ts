@@ -14,6 +14,7 @@ export const MEDIA_PATH = '/media/videos';
 const REFUSED: Record<PlaybackRefusal, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is nothing of yours at this address'),
   item_not_found: () => new ApiError('not_found', 'This item is no longer part of the course'),
+  opens_after: () => new ApiError('opens_after', 'This lesson is not open yet'),
   not_enrolled: () => new ApiError('not_enrolled', 'You are not enrolled in this course'),
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),

@@ -859,8 +859,43 @@
     {
       "idx": 124,
       "version": "7",
+      "when": 1798788015442,
+      "tag": "0124_policy_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798788019679,
+      "tag": "0125_policy_stopped",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798788070233,
+      "tag": "0126_course_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1798788117678,
+      "tag": "0127_opening_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798788588571,
+      "tag": "0128_join_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
       "when": 1798791000000,
-      "tag": "0124_learner_layout",
+      "tag": "0129_learner_layout",
       "breakpoints": true
     }
   ]

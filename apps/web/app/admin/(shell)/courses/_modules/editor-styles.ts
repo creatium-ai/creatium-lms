@@ -170,6 +170,9 @@ export const Soft = styled('span')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
+/** Under the name of the module, and clear of its first lesson. */
+export const Opens = styled(Soft)({ paddingBottom: 10, [L]: { paddingLeft: 30 } });
+
 export const Description = styled('span')({ display: 'none', [M]: { display: 'inline' } });
 
 export const Empty = styled('div')(({ theme }) => ({

@@ -55,6 +55,7 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   email_taken: conflict('A person with this email already exists'),
   email_fixed: conflict('This person has signed in, so their email can no longer be changed here'),
   email_moved: () => changedMeanwhile('this person', ['email']),
+  name_moved: () => changedMeanwhile('this person', ['displayName']),
   name_from_directory: conflict(
     "Your name comes from your organization's directory, so it can only be changed there",
   ),

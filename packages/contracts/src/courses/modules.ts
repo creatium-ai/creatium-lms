@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { hasUsualYear, USUAL_YEARS } from '../due-date.js';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { Course, CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, NO_CONTROL, oneLine, Title, YesOrNo } from './course.js';
 import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
@@ -21,9 +22,10 @@ export const ItemDescription = z
 
 const Revision = z.int().min(0);
 
-/** The module revision reviewed before appending a ZIP. Older clients may omit it. */
+/** What the author reviewed before appending a ZIP. Older clients may omit either field. */
 export const AppendModulePackageQuery = z.object({
   revision: z.string().regex(/^\d+$/).transform(Number).pipe(Revision).optional(),
+  wasPublished: YesOrNo.optional(),
 });
 export type AppendModulePackageQuery = z.infer<typeof AppendModulePackageQuery>;
 
@@ -41,11 +43,27 @@ export type AttachLibraryPackageBody = z.infer<typeof AttachLibraryPackageBody>;
 export const ItemParams = CourseParams.extend({ itemId: z.guid() });
 export type ItemParams = z.infer<typeof ItemParams>;
 
+/** The longest a lesson can stay closed after someone starts the course: two years. */
+export const MAX_OPENS_AFTER_DAYS = 730;
+
+/** When learners can open a lesson, or those of a module. When both say it, the later one counts. */
+export const LessonOpening = z.union([
+  /** At this moment, for everyone. */
+  z.strictObject({
+    at: z.iso.datetime().refine(hasUsualYear, `The day has to be ${USUAL_YEARS}`),
+  }),
+  /** So many days of 24 hours after the learner was enrolled. */
+  z.strictObject({ afterDays: z.int().min(0).max(MAX_OPENS_AFTER_DAYS) }),
+]);
+export type LessonOpening = z.infer<typeof LessonOpening>;
+
 /** One thing to do in a module. Its id stays the same for as long as it is kept, wherever it moves. */
 export const CourseItem = z.object({
   optional: z.boolean().optional(),
   /** Learners do not see it. Left out when they do. */
   hidden: z.boolean().optional(),
+  /** Left out when it is open from the start. */
+  opens: LessonOpening.optional(),
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
@@ -63,6 +81,7 @@ export const CourseModule = z.object({
   title: z.string().nullable(),
   /** Learners see neither it nor the items in it. Left out when they do. */
   hidden: z.boolean().optional(),
+  opens: LessonOpening.optional(),
   items: z.array(CourseItem),
 });
 export type CourseModule = z.infer<typeof CourseModule>;
@@ -107,6 +126,8 @@ export const SavedItem = z
     optional: z.boolean().optional(),
     /** Left out, it stays as it is. The same for a module. */
     hidden: z.boolean().optional(),
+    /** The same. Null, it is open from the start. */
+    opens: LessonOpening.nullable().optional(),
     id: z.guid().optional(),
     /** Only a copy from the library can leave it out: it is then called what it is called there. */
     title: Title.optional(),
@@ -143,6 +164,7 @@ export const SavedModule = z.strictObject({
   id: z.guid().optional(),
   title: Title,
   hidden: z.boolean().optional(),
+  opens: LessonOpening.nullable().optional(),
   items: z.array(SavedItem).max(MAX_MODULE_ITEMS),
 });
 export type SavedModule = z.infer<typeof SavedModule>;

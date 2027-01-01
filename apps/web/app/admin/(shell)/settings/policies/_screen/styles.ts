@@ -22,6 +22,13 @@ export const Buttons = styled('div')(({ theme }) => ({
   gap: theme.maker.space.sm,
 }));
 
+/** As high as the editor that comes here, so nothing under it moves. */
+export const Waiting = styled('div')({
+  display: 'grid',
+  placeItems: 'center',
+  minHeight: 380,
+});
+
 /** When it was accepted, or that it was not: under the name on a phone. */
 export const When = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,

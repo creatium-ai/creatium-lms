@@ -158,8 +158,18 @@ function answerText({ code, limit, changesType, allSent, into }: Refusal): strin
   return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
 
+export function publishedMeanwhile(
+  into: Into,
+  { code, problems }: Pick<Refusal, 'code' | 'problems'>,
+) {
+  return into === 'module' && code === 'conflict' && problems.includes('wasPublished');
+}
+
 /** Why a package was not added, each reason once, in words of our own. */
 export function refusalTexts(refusal: Refusal): string[] {
+  if (publishedMeanwhile(refusal.into, refusal)) {
+    return ['The course was published. Review the course before uploading again.'];
+  }
   const texts =
     refusal.into === 'item' ? { ...PROBLEMS, multi_sco_unsupported: ONE_ITEM } : PROBLEMS;
   const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);

@@ -75,7 +75,7 @@ it('blocks replay after uncertainty and gives the author an explicit review acti
   expect((await screen.findByRole('alert')).textContent).toContain('may have been attached');
   expect(attach).toHaveProperty('disabled', true);
   await userEvent.click(screen.getByRole('button', { name: 'Review course' }));
-  expect(onReview).toHaveBeenCalledExactlyOnceWith(modules);
+  expect(onReview).toHaveBeenCalledExactlyOnceWith({ modules });
   expect(onAttached).not.toHaveBeenCalled();
   expect(send).toHaveBeenCalledOnce();
 });
@@ -90,7 +90,7 @@ it('requires review after another author changes the modules', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('The course changed');
   expect(attach).toHaveProperty('disabled', true);
   await userEvent.click(screen.getByRole('button', { name: 'Review course' }));
-  expect(onReview).toHaveBeenCalledExactlyOnceWith(null);
+  expect(onReview).toHaveBeenCalledExactlyOnceWith({ modules: null });
   expect(send).toHaveBeenCalledOnce();
 });
 
@@ -164,6 +164,6 @@ it('offers an explicit course review when the package or module is gone', async 
   expect((await screen.findByRole('alert')).textContent).toContain('review the course');
   expect(attach).toHaveProperty('disabled', true);
   await userEvent.click(screen.getByRole('button', { name: 'Review course' }));
-  expect(onReview).toHaveBeenCalledExactlyOnceWith(null);
+  expect(onReview).toHaveBeenCalledExactlyOnceWith({ modules: null });
   expect(send).toHaveBeenCalledOnce();
 });
