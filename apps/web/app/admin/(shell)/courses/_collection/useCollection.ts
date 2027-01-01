@@ -1,5 +1,6 @@
 'use client';
 
+import type { ShownLessonGroups } from '@open-lms/contracts';
 import { useState } from 'react';
 import { nextKey, type Draft, type DraftItem } from '../_modules/draft';
 import type { AddForm } from '../_modules/_add/useAddForm';
@@ -30,14 +31,24 @@ function focusWrong({ title, fields }: CollectionErrors, drafts: readonly DraftF
   }
 }
 
+/** Which entries stay with the group they were added for, while new ones are for others too. */
+function openingToGroups(before?: ShownLessonGroups, now?: ShownLessonGroups) {
+  const wasApart = before?.mode === 'apart';
+  const isApart = now?.mode === 'apart';
+  return {
+    opensGroups: wasApart && !isApart,
+    /** They were written for the groups of another set. */
+    changesSet: wasApart && isApart && before.setId !== now.setId,
+  };
+}
+
 /** What a change of a saved lesson opens, which the entries that are there do not follow. */
 function openingOf(was: DraftItem | null, { seenBy, groups }: CollectionValues) {
   const before = was?.id && was.content.kind === 'collection' ? was.content : undefined;
   return {
     /** They were written for the authors alone, and new ones are for everyone. */
     opensUp: before?.seenBy === 'authors' && seenBy === 'everyone',
-    /** They were written for one group, and new ones are for others too. */
-    opensGroups: before?.groups?.mode === 'apart' && groups?.mode !== 'apart',
+    ...openingToGroups(before?.groups, groups),
   };
 }
 

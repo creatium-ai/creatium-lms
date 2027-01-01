@@ -54,7 +54,7 @@ const fitting = (values: EntryAnswers, fields: readonly EntryField[]): EntryAnsw
   Object.fromEntries(shownFields(fields).map(({ id }) => [id, values[id] ?? '']));
 
 /** The set of groups, where the page says that no other group reads what is added. */
-const ownGroupIn = (groups?: MyLessonGroups): string | null | undefined =>
+export const ownGroupIn = (groups?: MyLessonGroups): string | null | undefined =>
   groups && (groups.mode === 'apart' || !groups.items.some(({ mine }) => mine))
     ? groups.setId
     : undefined;

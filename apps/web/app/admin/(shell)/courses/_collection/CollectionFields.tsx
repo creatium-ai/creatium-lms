@@ -23,11 +23,8 @@ const NEEDED = Array.from({ length: MAX_ENTRIES_NEEDED }, (_, index) => ({
 }));
 
 /** Who reads the entries, and when the lesson is done. */
-function Settings({
-  form: { values, set, opensUp, opensGroups },
-}: {
-  form: CollectionForm;
-}): JSX.Element {
+function Settings({ form }: { form: CollectionForm }): JSX.Element {
+  const { values, set, opensUp } = form;
   const answers = useAnswersEntries();
   return (
     <>
@@ -38,7 +35,7 @@ function Settings({
         value={values.seenBy}
         onChange={(value) => set({ seenBy: EntriesSeenBy.parse(value) })}
       />
-      <GroupFields values={values} set={set} opensGroups={opensGroups} />
+      <GroupFields form={form} />
       <Switch
         label={C.approval}
         description={values.approval && !answers ? C.approvedBy : undefined}

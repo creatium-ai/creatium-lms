@@ -118,6 +118,20 @@ describe('the groups of a collection', () => {
     },
   );
 
+  it('say that older entries stay with their old group, once another set is chosen', () => {
+    const stays = new RegExp(C.staysInOldGroup);
+    open(inGroups({ mode: 'apart', setId: id(50) }), true, SETS);
+    expect(screen.queryByText(stays)).toBeNull();
+    choose(C.whichSet, 'Sites');
+    expect(screen.getByText(stays)).toBeTruthy();
+    choose(C.whichSet, 'Classes');
+    expect(screen.queryByText(stays)).toBeNull();
+    cleanup();
+    open(inGroups({ mode: 'visible', setId: id(50) }), true, SETS);
+    choose(C.whichSet, 'Sites');
+    expect(screen.queryByText(stays)).toBeNull();
+  });
+
   it('can be taken back, so everybody does it together', () => {
     const onSave = open(inGroups({ mode: 'visible', setId: id(50) }), true, SETS);
     choose(C.groups, C.together);

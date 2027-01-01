@@ -79,6 +79,8 @@ const entry = {
 export const CollectionEntry = z.object({
   ...entry,
   mine: z.literal(true).optional(),
+  /** Of the caller's own: written while no other group was to read it, and that stays so. */
+  ownGroup: z.literal(true).optional(),
 });
 export type CollectionEntry = z.infer<typeof CollectionEntry>;
 

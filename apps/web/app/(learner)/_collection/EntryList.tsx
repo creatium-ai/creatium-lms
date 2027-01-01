@@ -8,6 +8,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { COLLECTION_COPY as C, TROUBLE, yourGroup } from './copy';
 import * as S from './styles';
 import type { Entries } from './use-entries';
+import { ownGroupIn } from './use-entry-form';
 
 const SEARCH_WAIT_MS = 300;
 
@@ -16,6 +17,12 @@ interface OneProps {
   isTyping: boolean;
   onChange: (entry: CollectionEntry) => void;
   onRemove: (entry: CollectionEntry) => void;
+}
+
+interface EntryProps {
+  entry: CollectionEntry;
+  /** Other groups read what is added now, so an entry that they do not read says so. */
+  isShared: boolean;
 }
 
 const nameOf = ({ mine, person }: CollectionEntry): string => (mine ? C.you : (person ?? C.noName));
@@ -36,12 +43,22 @@ const Answers = ({ answers }: Pick<CollectionEntry, 'answers'>): JSX.Element => 
   </S.Answers>
 );
 
+/** Who does not read it, where others read the entries beside it. */
+const WhoNot = ({ entry, isShared }: EntryProps): JSX.Element => (
+  <>
+    {entry.waiting ? <span>{C.waiting}</span> : null}
+    {entry.onlyAuthors ? <span>{C.private}</span> : null}
+    {entry.ownGroup && isShared ? <span>{C.ownGroup}</span> : null}
+  </>
+);
+
 function Entry({
   entry,
   isTyping,
+  isShared,
   onChange,
   onRemove,
-}: OneProps & { entry: CollectionEntry }): JSX.Element {
+}: OneProps & EntryProps): JSX.Element {
   const own = [
     [C.change, onChange],
     [C.remove, onRemove],
@@ -53,8 +70,7 @@ function Entry({
         <span>
           <LocalDate iso={entry.addedAt} short />
         </span>
-        {entry.waiting ? <span>{C.waiting}</span> : null}
-        {entry.onlyAuthors ? <span>{C.private}</span> : null}
+        <WhoNot entry={entry} isShared={isShared} />
       </S.Who>
       <Answers answers={entry.answers} />
       {entry.mine && !isTyping ? (
@@ -136,6 +152,7 @@ function Unread({ again }: Entries): JSX.Element {
 export function EntryList({ entries, ...one }: OneProps & { entries: Entries }): JSX.Element {
   const { list, isUnread, isReading, search, more } = entries;
   const items = list?.items ?? [];
+  const isShared = ownGroupIn(list?.groups) === undefined;
   const hasMore = typeof list?.nextCursor === 'string';
   return (
     <>
@@ -146,7 +163,7 @@ export function EntryList({ entries, ...one }: OneProps & { entries: Entries }):
       {items.length > 0 ? (
         <S.List>
           {items.map((entry) => (
-            <Entry key={entry.id} entry={entry} {...one} />
+            <Entry key={entry.id} entry={entry} isShared={isShared} {...one} />
           ))}
         </S.List>
       ) : null}
