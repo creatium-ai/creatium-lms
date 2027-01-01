@@ -10,6 +10,13 @@ export type Here = 'nobody' | 'same' | { name: string | null };
 const meOf = (token: string | null) =>
   fetchMe({ token, renewalPending: false, baseUrl: apiBaseUrl(), company: {} });
 
+/** Somebody from another LMS, who has no sign-in of their own here. */
+export async function isVisitor(jar: CookieReader): Promise<boolean> {
+  const token = accessTokenOf(jar);
+  const here = token === null ? null : await meOf(token);
+  return here?.kind === 'ok' && here.me.onlyCourse !== undefined;
+}
+
 /** When it cannot be told who it is, it is somebody else: then the person is asked. */
 export async function whoIsHere(jar: CookieReader, visitToken: string): Promise<Here> {
   if (!holdsSignIn(jar)) {

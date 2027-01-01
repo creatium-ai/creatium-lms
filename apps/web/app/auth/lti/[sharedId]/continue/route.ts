@@ -11,7 +11,7 @@ import {
   waitingVisit,
   type WaitingVisit,
 } from '../../../../_auth/waiting-visit';
-import { whoIsHere } from '../../../../_auth/who-is-here';
+import { isVisitor, whoIsHere } from '../../../../_auth/who-is-here';
 import { forgetLms } from '../../../../_lms/open-lms';
 import { isSameOrigin } from '../../../../learner-api/learner-route';
 
@@ -30,14 +30,20 @@ function letIn(sharedId: string, visit: WaitingVisit, location: string): NextRes
   return response;
 }
 
-/** Signs out who was here, as the sign-out button does. */
+/**
+ * Signs out who was here, as the sign-out button does. Signing out there ends the sign-in
+ * everywhere. A visitor has none.
+ */
 async function pastSignIn(request: NextRequest, page: string): Promise<string> {
   const settings = signInSettings();
-  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
-  if (settings === null || !refreshToken || (await endSession(settings, refreshToken))) {
+  if (settings === null) {
     return page;
   }
-  return signOutUrl(settings, page);
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  const isOut = refreshToken
+    ? await endSession(settings, refreshToken)
+    : await isVisitor(request.cookies);
+  return isOut ? page : signOutUrl(settings, page);
 }
 
 /** Lets the visitor in where nobody else is signed in. Otherwise the person is asked. */

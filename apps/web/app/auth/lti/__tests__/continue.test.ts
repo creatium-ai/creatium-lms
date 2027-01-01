@@ -13,6 +13,7 @@ vi.mock('../../../_auth/oidc', async (load) => ({
 }));
 
 const WEB = 'https://lms.example.test';
+const ISSUER = 'https://id.example.test/realms/lms';
 const SHARED = '7c1d2a52-8f0e-4d5e-9a57-2f1f8f0c0a77';
 const COURSE = '8d2e3b63-9f1f-4e6f-8b68-3a2a9a1d1b88';
 const AT = `/auth/lti/${SHARED}`;
@@ -48,6 +49,7 @@ const comes = (cookies: Record<string, string>) => GET(asked(cookies), context()
 
 beforeEach(() => {
   vi.stubEnv('LMS_WEB_URL', WEB);
+  vi.stubEnv('OIDC_ISSUER', ISSUER);
   people({ here: { kind: 'ok', me: personWith('admin') }, olv_new: visitor('v1') });
   vi.mocked(endSession).mockReset().mockResolvedValue(true);
 });
@@ -97,6 +99,27 @@ describe('somebody who comes from another LMS', () => {
     const response = await POST(asked(cookies, { answer: 'open' }), context());
     isIn(response);
     expect(setBy(response, 'lms_refresh_token')).toMatch(/Max-Age=0/);
+  });
+
+  const opens = (cookies: Record<string, string>) =>
+    POST(asked({ ...WAITING, ...cookies }, { answer: 'open' }), context());
+
+  it.each<[string, Record<string, string>]>([
+    ['this browser keeps nothing to end it with', HERE],
+    ['the sign-in server did not end it', { ...HERE, ...KEPT }],
+  ])('signs out at the sign-in server when %s', async (_when, cookies) => {
+    vi.mocked(endSession).mockResolvedValue(false);
+    const response = await opens(cookies);
+    const url = new URL(location(response) ?? '');
+    expect(url.origin + url.pathname).toBe(`${ISSUER}/protocol/openid-connect/logout`);
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${WEB}/courses/${COURSE}`);
+    expect(setBy(response, 'lms_access_token')).toContain('olv_new');
+  });
+
+  it('goes straight to the course after another visitor', async () => {
+    people({ here: visitor('v2'), olv_new: visitor('v1') });
+    isIn(await opens(HERE));
+    expect(endSession).not.toHaveBeenCalled();
   });
 
   it('leaves the person alone when they stay', async () => {
