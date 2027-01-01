@@ -121,6 +121,10 @@ describe('a video that an upload of it would not take', () => {
   });
 });
 
+const waitsFor = (lesson: number) => ({
+  opens: { when: { match: 'all', conditions: [{ lesson }] } },
+});
+
 describe('the file of a course is refused, and nothing of it stays', () => {
   const COURSE = 'course.json';
   const [PAGE, PICTURE] = ['pages/1.json', 'pictures/2.png'];
@@ -130,7 +134,17 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     ['has no course in it', without(COURSE), 'file'],
     ['has a course that is not JSON', put(COURSE, '{'), COURSE],
     ['is something else', said((c) => (c.format = 'other')), COURSE],
-    ['is from a newer LMS', said((c) => (c.version = 9)), `${COURSE}.version`],
+    ['is from a newer LMS', said((c) => (c.version = 10)), `${COURSE}.version`],
+    [
+      'has a lesson that waits for itself',
+      said((c) => Object.assign(c.modules[0].lessons[1], waitsFor(2))),
+      COURSE,
+    ],
+    [
+      'has a lesson that waits for one that is not there',
+      said((c) => Object.assign(c.modules[0].lessons[1], waitsFor(99))),
+      COURSE,
+    ],
     ['says something unknown', said((c) => (c.price = 1)), COURSE],
     ['has no name', said((c) => (c.title = '')), `${COURSE}.title`],
     [

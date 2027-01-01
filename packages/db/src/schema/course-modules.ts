@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -16,6 +17,7 @@ import { contentChecks, linkShownColumns, namedByItem } from './content-checks.j
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
+import { type OpensWhen } from '../courses/items/opens-when.js';
 import { organisations } from './organisations.js';
 
 /** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
@@ -41,18 +43,28 @@ const lastPlace = (count: number) => sql.raw(String(count - 1));
 /** The longest a lesson can stay closed after someone starts the course. */
 export const MAX_OPENS_AFTER_DAYS = 730;
 
-/** When learners can open it: at one moment, so many days after they were enrolled, or always. */
+/**
+ * When learners can open it: at one moment, so many days after they were enrolled, or always, and
+ * after what other lessons. Those are named by id and may be gone: then they ask for nothing.
+ */
 const openingColumns = () => ({
   opensAt: timestamp('opens_at', { withTimezone: true }),
   opensAfterDays: integer('opens_after_days'),
+  opensWhen: jsonb('opens_when').$type<OpensWhen>(),
 });
 
-const openingChecks = (table: string, t: Record<'opensAt' | 'opensAfterDays', AnyPgColumn>) => [
+type OpeningColumn = 'opensAt' | 'opensAfterDays' | 'opensWhen';
+
+const openingChecks = (table: string, t: Record<OpeningColumn, AnyPgColumn>) => [
   check(
     `${table}_opens_after_days_in_range`,
     sql`${t.opensAfterDays} between 0 and ${sql.raw(String(MAX_OPENS_AFTER_DAYS))}`,
   ),
   check(`${table}_opens_one_way`, sql`${t.opensAt} is null or ${t.opensAfterDays} is null`),
+  check(
+    `${table}_opens_when_lists`,
+    sql`${t.opensWhen} is null or coalesce(jsonb_typeof(${t.opensWhen}->'conditions') = 'array', false)`,
+  ),
 ];
 
 const timestamps = {

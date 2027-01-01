@@ -14,6 +14,7 @@ import * as S from './editor-styles';
 import { ModuleRow } from './ModuleRow';
 import { useDrag } from './useDrag';
 import { useEditor, type Editor } from './useEditor';
+import { coursePartsOf, PartsContext } from './parts';
 import type { PackageHost } from './usePackageItem';
 
 export interface ModulesEditorProps {
@@ -98,7 +99,7 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
   const start = (as: Choice) =>
     as === 'page' ? editor.write(moduleKey) : editor.ask({ kind: 'add', moduleKey, as });
   return (
-    <>
+    <PartsContext.Provider value={coursePartsOf(draft, editor.asking)}>
       <S.Editor aria-label={C.editor} inert={dialog !== null}>
         {first ? (
           <div data-menu={moduleKey}>{first(start, busy)}</div>
@@ -108,6 +109,6 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
       </S.Editor>
       <VisuallyHidden role="status">{editor.said}</VisuallyHidden>
       {dialog}
-    </>
+    </PartsContext.Provider>
   );
 }

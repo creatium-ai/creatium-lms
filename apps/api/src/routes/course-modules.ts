@@ -57,9 +57,9 @@ export async function toCourseModules(
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
-    modules: modules.map(({ hidden, opensAt, opensAfterDays, ...module }) => ({
+    modules: modules.map(({ hidden, opensAt, opensAfterDays, opensWhen, ...module }) => ({
       ...module,
-      ...shownMarks({ hidden, opensAt, opensAfterDays }),
+      ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
       items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };

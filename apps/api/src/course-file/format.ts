@@ -8,7 +8,6 @@ import {
   CreateVideoUploadBody,
   Description,
   ItemDescription,
-  LessonOpening,
   LibraryContentInput,
   MAX_CAPTION_LANGUAGES,
   MAX_COURSE_ITEMS,
@@ -19,6 +18,7 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
+import { canOpen, OpeningInFile } from './opening.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -34,8 +34,9 @@ const FILE_LESSON_VERSION = 4;
 export const ORDER_VERSION = 5;
 const OPTIONAL_VERSION = 6;
 const HIDDEN_VERSION = 7;
-/** The newest that is read here. It knows when lessons open. */
-export const NEWEST_VERSION = 8;
+const OPENING_VERSION = 8;
+/** The newest that is read here. It knows what a lesson waits for. */
+export const NEWEST_VERSION = 9;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -123,7 +124,7 @@ export const isTool = (content: ContentInFile | ItemContentInFile): content is T
 const Lesson = z.strictObject({
   optional: z.boolean().optional(),
   hidden: z.boolean().optional(),
-  opens: LessonOpening.optional(),
+  opens: OpeningInFile.optional(),
   title: NewTitle,
   description: ItemDescription,
   content: ItemContent,
@@ -131,7 +132,7 @@ const Lesson = z.strictObject({
 const Module = z.strictObject({
   title: NewTitle,
   hidden: z.boolean().optional(),
-  opens: LessonOpening.optional(),
+  opens: OpeningInFile.optional(),
   lessons: z.array(Lesson).max(MAX_MODULE_ITEMS),
 });
 const Modules = z
@@ -140,7 +141,8 @@ const Modules = z
   .refine(
     (all) => all.reduce((sum, { lessons }) => sum + lessons.length, 0) <= MAX_COURSE_ITEMS,
     `A course holds at most ${MAX_COURSE_ITEMS} lessons`,
-  );
+  )
+  .refine(canOpen, 'A lesson or a module waits for itself, or for one that is not there');
 
 /** At most one picture: a photo that comes with the LMS, an address, or a file. */
 const Cover = z.union([
@@ -195,8 +197,9 @@ type Marks = Partial<Pick<z.infer<typeof Lesson>, 'optional' | 'hidden' | 'opens
 
 /** The first version that knows what the author set on these lessons and modules. */
 function markedVersion(all: readonly Marks[]): number | undefined {
-  if (all.some(({ opens }) => opens)) {
-    return NEWEST_VERSION;
+  const openings = all.flatMap(({ opens }) => opens ?? []);
+  if (openings.length > 0) {
+    return openings.some(({ when }) => when) ? NEWEST_VERSION : OPENING_VERSION;
   }
   if (all.some(({ hidden }) => hidden)) {
     return HIDDEN_VERSION;

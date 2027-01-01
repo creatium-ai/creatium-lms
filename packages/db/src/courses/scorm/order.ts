@@ -2,6 +2,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { attempts, courseItems, scormAttempts, scormPackages } from '../../schema.js';
 import { notDeletedIn } from '../not-deleted.js';
 import type { LessonBefore, LessonInOrder } from '../items/in-order.js';
+import { type Waits, waitsFor } from '../items/opens-when.js';
+import { THE_ITEM } from '../items/shown.js';
 import { enoughOf, type Sets } from './enough.js';
 
 // A small data-only tree. Identifiers stay local to the upload even when copied to a new course.
@@ -28,6 +30,7 @@ export const ownRun = and(
 export const orderColumns = {
   order: scormPackages.lessonOrder,
   upload: scormPackages.storagePrefix,
+  waits: waitsFor(THE_ITEM, sql`enrolments`),
   status: sql<string | null>`coalesce(nullif(${scormAttempts.success},'unknown'),
  case when ${attempts.completedAt} is not null then 'completed' end,
  ${scormAttempts.live}->>'lessonStatus',${scormAttempts.base}->>'lessonStatus')`,
@@ -37,6 +40,8 @@ export interface OrderedLesson extends LessonInOrder {
   order: ScormOrder | null;
   upload: string | null;
   status: string | null;
+  /** What its author wants done first and is not. Null or left out: nothing. */
+  waits?: Waits[] | null;
 }
 interface Answer {
   met: boolean;

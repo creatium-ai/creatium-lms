@@ -6,6 +6,8 @@ import { type CourseRow } from '../authoring.js';
 import { isRequired, THE_ITEM } from '../items/shown.js';
 import { settleCourse } from '../items/total.js';
 import { timeText } from '../raw.js';
+import { type OpensWhen } from '../items/opens-when.js';
+import { hasCircle, withoutLesson } from './circle.js';
 import { itemsWhere } from './room.js';
 import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
@@ -103,6 +105,26 @@ async function notForLearners(
   return undefined;
 }
 
+/**
+ * While it was away, others may have been set to wait for what it waits for. Then it comes back
+ * without its conditions, and nothing waits for it any more.
+ */
+async function dropCircle(tx: Transaction, course: CourseRow, itemId: string): Promise<void> {
+  const { modules } = await readModules(tx, { ...course, hasModules: true });
+  if (!hasCircle(modules)) {
+    return;
+  }
+  const less = ({ id, opensWhen = null }: { id: string; opensWhen?: OpensWhen | null }) => ({
+    opensWhen: id === itemId ? null : withoutLesson(opensWhen, itemId),
+  });
+  for (const module of modules) {
+    await tx.update(courseModules).set(less(module)).where(eq(courseModules.id, module.id));
+    for (const item of module.items) {
+      await tx.update(courseItems).set(less(item)).where(eq(courseItems.id, item.id));
+    }
+  }
+}
+
 async function putBack(
   tx: Transaction,
   actor: AuditActor,
@@ -127,6 +149,7 @@ async function putBack(
     .update(courseItems)
     .set({ moduleId, position, removedAt: null })
     .where(eq(courseItems.id, item.id));
+  await dropCircle(tx, course, item.id);
   if (published) {
     await settleCourse(tx, courseId);
   }

@@ -1,5 +1,6 @@
 import type { ItemContentInput, ItemPackage, SavedItem, SavedModule } from '@open-lms/contracts';
 import type { CourseModules, ShownContent } from '../../../../_api/course-shape';
+import { withKnown } from './conditions';
 import { marksOf, sameMarks } from './marks';
 import type { DraftOpening } from './opening';
 import { moduleName, NO_NAME, ownName } from '../../../../_api/module-name';
@@ -254,13 +255,14 @@ function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
 /** The draft as the API takes it. `was` is what the course had when the draft was started. */
 export function savedOf(draft: Draft, was: Draft): SavedModule[] {
   const before = itemsById(was);
-  return draft.map((module) => ({
+  const known = withKnown(draft, was);
+  return draft.map(known).map((module) => ({
     ...(module.id === null ? {} : { id: module.id }),
     title: nameOf(module),
     ...marksOf(
       module,
       was.find(({ id }) => id !== null && id === module.id),
     ),
-    items: module.items.map((item) => savedItem(item, before.get(item.id ?? ''))),
+    items: module.items.map(known).map((item) => savedItem(item, before.get(item.id ?? ''))),
   }));
 }

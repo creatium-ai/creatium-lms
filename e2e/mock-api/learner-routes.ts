@@ -309,6 +309,7 @@ interface Control {
   dueAt?: string;
   endsAt?: string | null;
   opensAt?: string;
+  waitsFor?: { id: string; percent?: number };
   title?: string;
 }
 
@@ -399,6 +400,12 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .flatMap((held) => itemsOf(held))
       .filter(({ course }) => course.id === itemId)
       .forEach(({ course }) => void (course.opensAt = opensAt)),
+  // An author says which lesson comes before another one.
+  'waits-for': (session, { courseId, itemId, waitsFor }) =>
+    heldIn(session, courseId)
+      .flatMap((held) => itemsOf(held))
+      .filter(({ course }) => course.id === itemId)
+      .forEach(({ course }) => void (course.waitsFor = waitsFor)),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])

@@ -33,9 +33,12 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The later of the dates of a lesson and its module, for who starts now. Null when it has come. */
 function opensAtOf(item: CourseItem, module: CourseModule): string | null {
   const now = Date.now();
-  const times = [item.opens, module.opens].flatMap((opens) =>
-    opens ? ['at' in opens ? Date.parse(opens.at) : now + opens.afterDays * 24 * HOUR_MS] : [],
-  );
+  const times = [item.opens, module.opens].flatMap((opens) => {
+    if (opens && 'at' in opens) {
+      return [Date.parse(opens.at)];
+    }
+    return opens && 'afterDays' in opens ? [now + opens.afterDays * 24 * HOUR_MS] : [];
+  });
   const latest = Math.max(...times, now);
   return latest > now ? new Date(latest).toISOString() : null;
 }

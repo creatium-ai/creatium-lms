@@ -10,7 +10,13 @@ import { allFilledIn, type HeldItems } from './fill.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { withOwnPages } from './own-pages.js';
-import { refusalOfItems, refusalOfPackages, refusalOfParts, refusalOfSkills } from './refusals.js';
+import {
+  refusalOfConditions,
+  refusalOfItems,
+  refusalOfPackages,
+  refusalOfParts,
+  refusalOfSkills,
+} from './refusals.js';
 import { overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
 import { requireSeenTitles } from './seen-titles.js';
@@ -138,7 +144,7 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const plan = await playable(tx, course, ready, held);
+  const plan = refusalOfConditions(ready, modules) ?? (await playable(tx, course, ready, held));
   if ('status' in plan) {
     return plan;
   }

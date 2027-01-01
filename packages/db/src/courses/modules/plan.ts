@@ -1,4 +1,5 @@
 import { type Opening, openingOf } from '../items/opening.js';
+import { type OpensWhen } from '../items/opens-when.js';
 import {
   type IncomingModule,
   type ItemValues,
@@ -56,13 +57,21 @@ interface Sent<Row> {
 
 type NewId = () => string;
 
-const MODULE_FIELDS = ['title', 'hidden', 'opensAt', 'opensAfterDays', 'position'] as const;
+const MODULE_FIELDS = [
+  'title',
+  'hidden',
+  'opensAt',
+  'opensAfterDays',
+  'opensWhen',
+  'position',
+] as const;
 const ITEM_FIELDS = [
   'moduleId',
   'optional',
   'hidden',
   'opensAt',
   'opensAfterDays',
+  'opensWhen',
   'position',
   'kind',
   'title',
@@ -130,9 +139,27 @@ function unknownIn<Row extends { id: string }>(sent: Sent<Row>[], known: Map<str
   return [...unknown];
 }
 
+const isWhen = (value: unknown): value is OpensWhen =>
+  typeof value === 'object' && value !== null && 'conditions' in value;
+
+/** The database gives the parts of a condition back in an order of its own. */
+const textOf = ({ match, conditions }: OpensWhen): string =>
+  JSON.stringify([
+    match,
+    ...conditions.map((one) =>
+      'lesson' in one ? [one.lesson, one.percent ?? null] : [one.module],
+    ),
+  ]);
+
 /** Two dates are the same when their moment is. */
-const isSame = (one: unknown, other: unknown): boolean =>
-  one instanceof Date && other instanceof Date ? one.getTime() === other.getTime() : one === other;
+function isSame(one: unknown, other: unknown): boolean {
+  if (isWhen(one) && isWhen(other)) {
+    return textOf(one) === textOf(other);
+  }
+  return one instanceof Date && other instanceof Date
+    ? one.getTime() === other.getTime()
+    : one === other;
+}
 
 function changesOf<Row extends { id: string }>(
   before: Map<string, Row>,

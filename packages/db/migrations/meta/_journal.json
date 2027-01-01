@@ -841,6 +841,13 @@
       "when": 1798783365438,
       "tag": "0121_opening_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798786950006,
+      "tag": "0122_opening_conditions",
+      "breakpoints": true
     }
   ]
 }

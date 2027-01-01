@@ -1,7 +1,6 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, type Opening, type PlayedPackage } from '@open-lms/db';
 import { seal } from '../lti/sealing.js';
-import { shownOpening } from '../routes/lesson-opening.js';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, headerOf, type ItemContentInFile } from './format.js';
 import {
@@ -12,6 +11,7 @@ import {
   namedVideos,
   pagesOf,
 } from './names.js';
+import { type Numbered, openingToFile } from './opening.js';
 import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
@@ -163,11 +163,14 @@ interface FoundOut {
 
 type Marked = { title: string; optional?: boolean; hidden?: boolean };
 
-const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Opening>) => ({
+const marked = (
+  { title, optional, hidden, ...opening }: Marked & Partial<Opening>,
+  numbered: Numbered,
+) => ({
   title,
   ...(optional && { optional }),
   ...(hidden && { hidden }),
-  ...shownOpening(opening),
+  ...openingToFile(opening, numbered),
 });
 
 /** What `course.json` says. */
@@ -186,16 +189,19 @@ export function describe(
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
     identifiers,
   };
+  const inModule = (moduleId: string) => items.filter((item) => item.moduleId === moduleId);
+  const numbered = {
+    lessons: modules.flatMap(({ id }) => inModule(id).map((item) => item.id)),
+    modules: modules.map(({ id }) => id),
+  };
   const lessonsIn = (moduleId: string) =>
-    items
-      .filter((item) => item.moduleId === moduleId)
-      .map((item) => ({
-        ...marked(item),
-        description: item.description,
-        content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
-      }));
+    inModule(moduleId).map((item) => ({
+      ...marked(item, numbered),
+      description: item.description,
+      content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
+    }));
   const inModules = course.hasModules
-    ? modules.map((module) => ({ ...marked(module), lessons: lessonsIn(module.id) }))
+    ? modules.map((module) => ({ ...marked(module, numbered), lessons: lessonsIn(module.id) }))
     : null;
   const content = course.hasModules
     ? null

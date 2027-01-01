@@ -26,5 +26,9 @@ export const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   no_package: conflict('This item has no package, so upload one first'),
   required_lesson: conflict('Keep at least one required lesson in the course.', 'modules'),
   shown_lesson: nothingShown,
+  waits_in_circle: conflict(
+    'Some lessons or modules wait for each other, so nobody could open them. Change what one of them waits for.',
+    'opens',
+  ),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };

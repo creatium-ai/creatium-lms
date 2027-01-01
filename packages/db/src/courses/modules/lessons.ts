@@ -132,6 +132,7 @@ export async function placeLessons(tx: Transaction, place: LessonsPlace): Promis
       hidden: courseModules.hidden,
       opensAt: courseModules.opensAt,
       opensAfterDays: courseModules.opensAfterDays,
+      opensWhen: courseModules.opensWhen,
     })
     .from(courseModules)
     .where(and(eq(courseModules.id, moduleId), eq(courseModules.courseId, courseId)));
