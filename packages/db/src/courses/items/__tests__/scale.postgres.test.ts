@@ -28,6 +28,8 @@ const ITEMS = 200;
 /** How many of the items each person has done, and how many people have done all but one. */
 const DONE = 10;
 const NEARLY = 1_000;
+/** The web waits eight seconds for most answers. A PC with other work is several times slower. */
+const SAVE_LIMIT_MS = process.env.CI ? 8_000 : 30_000;
 
 it.runIf(process.env.CI)('has a real Postgres to run on in CI', () => {
   expect(url).toBeTruthy();
@@ -183,7 +185,7 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
       .where(sql`${attempts.itemId} is null and ${enrolments.completedAt} is null`)
       .limit(1);
     expect(progress).toBeCloseTo(DONE / ITEMS);
-    expect(Math.max(took.removing, took.adding)).toBeLessThan(30_000);
+    expect(Math.max(took.removing, took.adding)).toBeLessThan(SAVE_LIMIT_MS);
   });
 
   it('a save is as quick when 40 lessons are for some people only', async () => {
@@ -200,7 +202,7 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
         tx.update(courseItems).set({ opensFor }).where(inArray(courseItems.id, ids)),
       ),
     );
-    expect(took.forSome).toBeLessThan(30_000);
+    expect(took.forSome).toBeLessThan(SAVE_LIMIT_MS);
     // Nobody is in the group, so a learner who began none of the 40 has that many fewer to do.
     const least = await pg.pool.query<{ share: number }>(
       `select max(own.progress) as share from attempts own
@@ -209,5 +211,43 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
       [who.courseId],
     );
     expect(least.rows[0].share).toBeGreaterThanOrEqual(DONE / (ITEMS - 30));
+  });
+
+  it('and when each of the 40 has a rule of its own', async () => {
+    const { courseId, organisationId } = who;
+    const limited = await pg.pool.query<{ id: string }>(
+      'select id from course_items where course_id = $1 and opens_for is not null order by id',
+      [courseId],
+    );
+    const own = await Promise.all(
+      limited.rows.map(async ({ id }) => ({ id, group: await seedGroup(db, organisationId) })),
+    );
+    await pg.pool.query(
+      `insert into group_members (organisation_id, group_id, user_id)
+       select $1, g.id, e.user_id
+       from unnest($2::uuid[]) with ordinality g(id, place)
+       join (select user_id, row_number() over (order by id) as place from enrolments
+             where course_id = $3) e on (e.place + g.place) % 4 = 0`,
+      [organisationId, own.map(({ group }) => group), courseId],
+    );
+    await timed('ownRules', () =>
+      saveItems(db, who, async (tx) => {
+        for (const { id, group } of own) {
+          const opensFor = { match: 'all' as const, conditions: [{ group }] };
+          await tx.update(courseItems).set({ opensFor }).where(eq(courseItems.id, id));
+        }
+      }),
+    );
+    expect(took.ownRules).toBeLessThan(SAVE_LIMIT_MS);
+    // Each is in a quarter of the groups, and a learner who began ten lessons has those to do too.
+    const { rows } = await pg.pool.query<{ least: number; most: number }>(
+      `select min(round(${DONE} / own.progress))::int as least,
+         max(round(${DONE} / own.progress))::int as most
+       from attempts own join enrolments e on e.id = own.enrolment_id
+       where e.course_id = $1 and own.item_id is null and own.completed_at is null`,
+      [courseId],
+    );
+    expect(rows[0].least).toBeGreaterThanOrEqual(ITEMS - 40 + 10);
+    expect(rows[0].most).toBeLessThanOrEqual(ITEMS - 40 + 10 + DONE);
   });
 });

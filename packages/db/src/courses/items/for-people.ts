@@ -13,23 +13,33 @@ export interface OpensFor {
 // kept out by it. So does a field of a kind that cannot be asked about. What a rule does not name is
 // not looked for, and the id of a group is read once and not for every group: this is asked for each
 // learner of a course.
-const asked = (enrolment: SQL): SQL => sql`
-  select exists (select 1 from group_members member
-    where member.group_id = named.id and member.user_id = ${enrolment}.user_id) as met
-  from groups named
+
+/** The group `named` that one condition, read as `rule`, is about. */
+export const groupNamed = (company: SQL): SQL => sql`from groups named
   where rule->>'group' is not null and named.id = (select (rule->>'group')::uuid)
-    and named.organisation_id = ${enrolment}.organisation_id
-  union all
-  select exists (select 1 from person_field_values own
-    where own.field_id = named.id and own.user_id = ${enrolment}.user_id
-      and (own.option_id = choice.id or lower(own.text_value) = lower(rule->>'is')))
-  from own_fields named
+    and named.organisation_id = ${company}`;
+
+/** The field `named` that it is about, with its `choice`. */
+export const fieldNamed = (company: SQL): SQL => sql`from own_fields named
   left join own_field_options choice on choice.field_id = named.id
     and choice.id::text = lower(rule->>'is')
   where rule->>'field' is not null and named.id = (rule->>'field')::uuid
-    and named.about = 'person'
-    and named.organisation_id = ${enrolment}.organisation_id
+    and named.about = 'person' and named.organisation_id = ${company}
     and (named.kind = 'text' or choice.id is not null)`;
+
+/** Whether what a person has in that field, read as `own`, is what it asks for. */
+export const hasValue = (choiceId: SQL, rule: SQL): SQL =>
+  sql`(own.option_id = ${choiceId} or lower(own.text_value) = lower(${rule}->>'is'))`;
+
+const asked = (enrolment: SQL): SQL => sql`
+  select exists (select 1 from group_members member
+    where member.group_id = named.id and member.user_id = ${enrolment}.user_id) as met
+  ${groupNamed(sql`${enrolment}.organisation_id`)}
+  union all
+  select exists (select 1 from person_field_values own
+    where own.field_id = named.id and own.user_id = ${enrolment}.user_id
+      and ${hasValue(sql`choice.id`, sql`rule`)})
+  ${fieldNamed(sql`${enrolment}.organisation_id`)}`;
 
 /** Whether one rule, read as `held.rules`, lets this learner in. */
 const isMet = (enrolment: SQL): SQL => sql`coalesce((

@@ -5,7 +5,8 @@ import { type Database } from '../../sign-in.js';
 import { stillOpen } from '../access.js';
 import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
-import { isMeantFor, rulesOn } from './for-people.js';
+import { ALL_TOGETHER, type Counting, LIMITED, ONE_BY_ONE } from './count-for-people.js';
+import { rulesOn } from './for-people.js';
 import { isRequired } from './shown.js';
 
 /**
@@ -72,23 +73,8 @@ const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microseco
 
 /** The required items, and who each is for. Both rules null: it is for everyone. */
 const requiredOf = (courseId: SQL): SQL => sql`
-  select i.id, ${rulesOn(sql`i`)} as rules
+  select i.id, i.organisation_id, ${rulesOn(sql`i`)} as rules
   from course_items i where i.course_id = ${courseId} and ${isRequired()}`;
-
-/** Those for some people only, together where the rules are the same: each is asked about once. */
-const LIMITED = sql`
-  select rules, count(*) as lessons, array_agg(id) as ids from items
-  where rules <> array[null, null]::jsonb[] group by rules`;
-
-/**
- * How many of them are for the learner of `d`, as `isForThem` says: meant for them, or started. This
- * is asked for every learner, so it reads only the limited ones and never the enrolment again.
- */
-const COUNT_FOR_THEM = sql`(select count(*) from items where rules = array[null, null]::jsonb[])
-  + case when exists (select 1 from limited) then (
-    select coalesce(sum(case when ${isMeantFor(sql`l.rules`, sql`d`)} then l.lessons else (
-      select count(*) from unnest(d.begun) own(id) where own.id = any(l.ids)
-    ) end), 0) from limited l) else 0 end`;
 
 // Looked up, and not joined: without figures Postgres expects one lesson, and compared every attempt
 // of every learner with each of them.
@@ -100,7 +86,12 @@ const IS_LIMITED = sql`a.item_id in (select unnest(ids) from limited)`;
  * before anything is joined to it. Postgres expects the rules to cost so much that next to them every
  * way to join looks the same, and it then compared each learner with every other.
  */
-const totalOf = (courseId: SQL, people: SQL, finishedAt: SQL): SQL => sql`
+const totalOf = (
+  courseId: SQL,
+  people: SQL,
+  { first, learners, count }: Counting,
+  finishedAt = sql`now()`,
+): SQL => sql`
   items as materialized (${requiredOf(courseId)}),
   limited as materialized (${LIMITED}),
   done as (
@@ -116,12 +107,13 @@ const totalOf = (courseId: SQL, people: SQL, finishedAt: SQL): SQL => sql`
     where e.course_id = ${courseId} and ${people}
     group by e.id
   ),
+  ${first}
   total as materialized (
     select d.id as enrolment_id, d.seconds, d.last_activity_at,
       case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
       case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
         as completed_at
-    from done d cross join lateral (select ${COUNT_FOR_THEM} as "count" offset 0) n
+    from ${learners} d cross join lateral (select ${count} as "count" offset 0) n
   )`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
@@ -131,12 +123,13 @@ async function addUp(
   db: Database,
   courseId: SQL,
   people: SQL,
-  finishedAt = sql`now()`,
+  counting: Counting,
+  finishedAt?: SQL,
 ): Promise<Finished> {
   const [finished] = await rowsOf<Finished>(
     db,
     sql`
-    with ${totalOf(courseId, people, finishedAt)},
+    with ${totalOf(courseId, people, counting, finishedAt)},
     ${MOVED_ON},
     ${FIRST_COMPLETION}
     select count(*)::int as "people", min(changed.id::text) as "attemptId"
@@ -159,7 +152,7 @@ export async function countedOtherwise(
 ): Promise<string[]> {
   const found = await rowsOf<{ id: string }>(
     db,
-    sql`with ${totalOf(sql`${courseId}::uuid`, among(enrolmentIds), sql`now()`)}
+    sql`with ${totalOf(sql`${courseId}::uuid`, among(enrolmentIds), ALL_TOGETHER)}
       select own.enrolment_id::text as "id"
       from attempts own join total t on t.enrolment_id = own.enrolment_id
       where own.item_id is null and own.number > 0 and own.completed_at is null
@@ -180,6 +173,7 @@ export async function addUpEnrolment(
     tx,
     sql`(select course_id from enrolments where id = ${enrolmentId})`,
     sql`e.id = ${enrolmentId}`,
+    ONE_BY_ONE,
   );
   return attemptId ?? undefined;
 }
@@ -215,7 +209,7 @@ async function settle(tx: Transaction, courseId: string, people: SQL): Promise<n
       and ${people}
     order by a.id
     for no key update of a) held`);
-  const finished = await addUp(tx, sql`${courseId}::uuid`, people, AFTER_LOSING_IT);
+  const finished = await addUp(tx, sql`${courseId}::uuid`, people, ALL_TOGETHER, AFTER_LOSING_IT);
   if (finished.people > 0) {
     await giveAfterSettling(tx, courseId);
   }
