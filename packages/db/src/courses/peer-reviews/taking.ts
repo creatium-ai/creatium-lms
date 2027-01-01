@@ -17,7 +17,7 @@ export interface PeerTask {
 const EXPECTED_FOR = sql`interval '7 days'`;
 
 /** In the course now, for enrolment `e` of person `u`. */
-const IS_IN: SQL = sql`(e.removed_at is null and u.status <> 'deactivated' and ${stillOpen()})`;
+export const IS_IN: SQL = sql`(e.removed_at is null and u.status <> 'deactivated' and ${stillOpen()})`;
 
 /** Whether review `p` is there: no trainer took it away. */
 export const STANDS: SQL = sql`p.taken_away_at is null`;

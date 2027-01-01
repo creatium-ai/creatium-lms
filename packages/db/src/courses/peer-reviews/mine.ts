@@ -4,7 +4,7 @@ import { type Database } from '../../sign-in.js';
 import { type HandInRow, type MyVersion, type Work } from '../hand-ins/rows.js';
 import { rowsOf } from '../raw.js';
 import { pickWork } from './pick.js';
-import { type PeerTask, STANDS, takingOf } from './taking.js';
+import { IS_IN, type PeerTask, STANDS, takingOf } from './taking.js';
 
 export interface PeerStanding {
   next: 'hand_in' | 'review' | 'take' | 'no_work' | 'reviews' | 'trainer' | 'done';
@@ -43,7 +43,7 @@ export async function receivedOf(
   );
 }
 
-/** The work they were given and have not reviewed. That of someone who left went with them. */
+/** The work they were given and have not reviewed, while whoever wrote it is in the course. */
 async function workOf(db: Database, attemptId: string): Promise<PeerStanding['toReview']> {
   const [work] = await rowsOf<{ id: string } & Work>(
     db,
@@ -54,7 +54,7 @@ async function workOf(db: Database, attemptId: string): Promise<PeerStanding['to
         join enrolments e on e.id = a.enrolment_id
         join users u on u.id = e.user_id
         where p.reviewer_attempt_id = ${attemptId} and p.sent_at is null and ${STANDS}
-          and e.removed_at is null and u.status <> 'deactivated'
+          and ${IS_IN}
         order by p.given_at, p.id limit 1`,
   );
   return work ?? null;

@@ -138,6 +138,22 @@ describe('an assignment that learners review', () => {
     expect(await ann.take()).toEqual({ status: 'not_enrolled' });
   });
 
+  it('hides the work of somebody whose access ended, until they are back', async () => {
+    const a = await seedPeers(t.db, org, 2, 1);
+    await allHandIn(a.people);
+    const [ann, ben] = a.people;
+    await ann.take();
+    const endsAt = (days: number) =>
+      t.db
+        .update(schema.enrolments)
+        .set({ endsAt: sql`now() + make_interval(days => ${days}::int)` })
+        .where(eq(schema.enrolments.userId, ben.userId));
+    await endsAt(-1);
+    expect(standing(await ann.read())).toMatchObject({ next: 'no_work', toReview: null });
+    await endsAt(1);
+    expect(await nextOf(ann)).toBe('review');
+  });
+
   it('keeps the review of somebody who is deleted, and asks for no other one', async () => {
     const a = await seedPeers(t.db, org, 3, 1);
     await allHandIn(a.people);
