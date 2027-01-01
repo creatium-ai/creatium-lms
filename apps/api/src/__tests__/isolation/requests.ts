@@ -419,6 +419,11 @@ const requests: Record<string, With | With[]> = {
   'GET /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
   // Its own company has a key that does not open here, so nothing is asked of a provider.
   'POST /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  'GET /admin/lesson-explanations': at(() => '/admin/lesson-explanations'),
+  'PUT /admin/lesson-explanations': at(
+    () => '/admin/lesson-explanations',
+    () => ({ forLearners: true }),
+  ),
   'GET /admin/course-picture-settings': at(() => '/admin/course-picture-settings'),
   'PUT /admin/course-picture-settings': at(
     () => '/admin/course-picture-settings',

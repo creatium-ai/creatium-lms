@@ -9,6 +9,7 @@ import * as schema from './schema.js';
 
 export { schema };
 export * from './ai-provider.js';
+export * from './lesson-explanations.js';
 export * from './creatium.js';
 export * from './creatium-courses.js';
 export * from './creatium-drafts.js';

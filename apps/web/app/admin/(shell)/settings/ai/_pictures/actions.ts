@@ -4,11 +4,10 @@ import { CoursePictureSettingsBody } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { mayBeDone } from '../../../../../_api/may-be-done';
 import { savePictureSettings } from '../../../../../_api/made-pictures';
-
-export type PicturesAnswer = 'saved' | 'unsure' | 'failed';
+import type { SwitchAnswer } from '../_shared/use-saved-switch';
 
 /** Turns pictures for new courses on or off. The input is read as untrusted. */
-export async function picturesAction(forNewCourses: boolean): Promise<PicturesAnswer> {
+export async function picturesAction(forNewCourses: boolean): Promise<SwitchAnswer> {
   const body = CoursePictureSettingsBody.safeParse({ forNewCourses });
   if (!body.success) {
     return 'failed';

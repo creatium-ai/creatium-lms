@@ -1,5 +1,5 @@
 import { type PageDoc, type PageExplanation } from '@open-lms/contracts';
-import { type Database } from '@open-lms/db';
+import { lessonsAreExplained, type Database } from '@open-lms/db';
 import { pageBlocks } from '../lesson-pages/markdown/blocks.js';
 import { partOf } from '../lesson-pages/markdown/part.js';
 import { canGenerateText, generateText } from '../modules/ai-provider/generate-text.js';
@@ -27,6 +27,11 @@ export function textToExplain(page: PageDoc): string | undefined {
   return nextBlock === null && markdown.length >= SHORTEST ? markdown : undefined;
 }
 
+/** Whether an admin turned it on, and there is a provider to ask. */
+export const mayExplain = async (services: Explaining, organisationId: string): Promise<boolean> =>
+  (await lessonsAreExplained(services.db, organisationId)) &&
+  canGenerateText(services, organisationId);
+
 /** For the answer that opens a page. Asks no provider. */
 export async function explaining(
   services: Explaining,
@@ -34,7 +39,7 @@ export async function explaining(
   page: PageDoc | undefined,
 ): Promise<{ canExplain?: true }> {
   const hasText = page !== undefined && textToExplain(page) !== undefined;
-  return hasText && (await canGenerateText(services, organisationId)) ? { canExplain: true } : {};
+  return hasText && (await mayExplain(services, organisationId)) ? { canExplain: true } : {};
 }
 
 /** Only the words of the lesson are sent, and nothing about who asks. */

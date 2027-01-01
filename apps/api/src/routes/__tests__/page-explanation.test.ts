@@ -32,10 +32,17 @@ async function saveKey(organisationId: string): Promise<void> {
   });
 }
 
+const turnOn = (id: string, lessonExplanations = true) =>
+  t.db
+    .update(schema.organisations)
+    .set({ lessonExplanations })
+    .where(eq(schema.organisations.id, id));
+
 beforeAll(async () => {
   t = await openTestDb();
   company = await seedOrganisation(t.db);
   await saveKey(company);
+  await turnOn(company);
 });
 afterAll(() => t.close());
 beforeEach(() => {
@@ -101,16 +108,32 @@ describe('a written lesson in short', () => {
   });
 
   it('is not offered, and sends nothing, where no AI may be asked or no key is saved', async () => {
+    const keyless = await seedOrganisation(t.db);
+    await turnOn(keyless);
     const cases = [
       await reader({ ai: { ...READY, noLearnerData: true } }),
       await reader({ ai: { status: 'no_install_key' } }),
-      await reader({ org: await seedOrganisation(t.db) }),
+      await reader({ org: keyless }),
     ];
     for (const { launch, explain } of cases) {
       expect(await launch()).not.toHaveProperty('canExplain');
       await explain().expect(409);
     }
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('stays off, and sends nothing, until an admin turns it on', async () => {
+    const org = await seedOrganisation(t.db);
+    await saveKey(org);
+    const { launch, explain } = await reader({ org });
+    expect(await launch()).not.toHaveProperty('canExplain');
+    await explain().expect(409);
+    await turnOn(org);
+    expect(await launch()).toMatchObject({ canExplain: true });
+    await explain().expect(200);
+    await turnOn(org, false);
+    await explain().expect(409);
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it('is not offered for a lesson of a line or two', async () => {

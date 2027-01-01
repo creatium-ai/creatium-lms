@@ -100,6 +100,7 @@ describe('what the log calls each change', () => {
       'ai_provider.removed',
       'ai_provider.chosen',
       'ai_provider.new_course_pictures_set',
+      'ai_provider.lesson_explanations_set',
       'creatium.key_saved',
       'creatium.key_removed',
       'creatium.course_asked',

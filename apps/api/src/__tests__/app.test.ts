@@ -371,6 +371,8 @@ describe('the routes', () => {
       'post /admin/mail/test': 'platform.manage',
       'get /admin/course-picture-settings': 'platform.manage',
       'put /admin/course-picture-settings': 'platform.manage',
+      'get /admin/lesson-explanations': 'platform.manage',
+      'put /admin/lesson-explanations': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',
