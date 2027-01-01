@@ -1723,7 +1723,8 @@ without `LMS_WEB_URL`.
 
 An admin can also [email learners about new courses](course-emails.md),
 [remind them of due dates](due-reminders.md), and
-[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers).
+[email team managers once a week](due-reminders.md#weekly-emails-to-team-managers). Each person can
+[turn these emails off for themselves](notice-choices.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

@@ -1,5 +1,5 @@
 {
-  "id": "6d27b7a3-5dd3-4c80-9512-309aecd8cb66",
+  "id": "afef53d3-5a10-4362-974b-73dac6114776",
   "prevId": "f1c60dc4-1cef-4f90-b410-07d39f451b36",
   "version": "7",
   "dialect": "postgresql",
@@ -534,13 +534,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "coach_memory_off": {
-          "name": "coach_memory_off",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -7931,34 +7924,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "attempts_enrolment_finished": {
-          "name": "attempts_enrolment_finished",
-          "columns": [
-            {
-              "expression": "enrolment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "completed_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"attempts\".\"completed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -8095,19 +8060,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "coach_note": {
-          "name": "coach_note",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note_forgotten": {
-          "name": "note_forgotten",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -12257,13 +12209,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "remembers": {
-          "name": "remembers",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         }
       },
       "indexes": {},
@@ -15811,6 +15756,12 @@
         },
         "managers_since": {
           "name": "managers_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completions_since": {
+          "name": "completions_since",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

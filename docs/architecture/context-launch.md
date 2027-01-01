@@ -252,7 +252,7 @@ sends, or 5 when it sends none.
 
 ## What coaches remember
 
-Migration `0130_coach_memory` adds the memory settings and session notes. Coaches and
+Migration `0137_coach_memory` adds the memory settings and session notes. Coaches and
 roleplays can use earlier sessions without a prompt when all three conditions hold.
 
 - `COACH_MEMORY_ORIGINS` names the site of the coach or roleplay. It lists the install's own, by

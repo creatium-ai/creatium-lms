@@ -3,16 +3,15 @@ import type { EnrolOutcome } from '../../courses/_enrol/rounds';
 
 export const CHOOSE_COPY = {
   region: 'Chosen people',
-  enrol: 'Enroll in a course',
   group: 'Add to a group',
   clear: 'Clear',
+  all: 'Choose all',
   cancel: 'Cancel',
   done: 'Done',
   retry: ENROL_COPY.retry,
   failures: 'Not done',
   results: ENROL_COPY.reviewTitle,
   membershipResults: 'Membership results',
-  enrolSend: 'Enroll',
   groupSend: 'Add to group',
   groupField: 'Group',
   chooseGroup: 'Choose a group',
@@ -26,7 +25,6 @@ export const outcomeText = (outcome: EnrolOutcome): string => enrolOutcomeText(o
 
 const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 
-export const enrolTitle = (count: number): string => `Enroll ${people(count)} in a course`;
 export const groupTitle = (count: number): string => `Add ${people(count)} to a group`;
 export const sendingText = (verb: string, done: number, total: number): string =>
   `${verb}: ${done} of ${total} done. Keep this window open.`;

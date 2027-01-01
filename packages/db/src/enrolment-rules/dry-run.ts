@@ -16,7 +16,7 @@ export interface RuleCounts {
 export type RuleDryRun = RuleCounts | { status: Missing } | Circle;
 
 // The same people as the matching branch of the view "enrolment_rule_matches".
-function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
+export function coveredBy({ organisationId, target }: Omit<RuleOfCourse, 'courseId'>): SQL {
   if (target.kind === 'group') {
     return sql`select m.user_id from group_members m where m.group_id = ${target.groupId}`;
   }
@@ -24,6 +24,10 @@ function coveredBy({ organisationId, target }: RuleOfCourse): SQL {
     return sql`select m.user_id from org_unit_ancestors a
       join org_unit_members m on m.org_unit_id = a.descendant_id
       where a.ancestor_id = ${target.orgUnitId} and (${target.includeDescendants} or a.depth = 0)`;
+  }
+  if (target.kind === 'course' && target.enrolled) {
+    return sql`select a.user_id from enrolments a
+      where a.course_id = ${target.afterCourseId} and a.removed_at is null`;
   }
   if (target.kind === 'course') {
     return sql`select a.user_id from enrolments a

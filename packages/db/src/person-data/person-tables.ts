@@ -71,6 +71,20 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   {
+    table: schema.workDetails,
+    time: schema.workDetails.updatedAt,
+    file: 'person',
+    as: 'work',
+    why: 'whether they have a direct manager, and since when they work here',
+    gives: columns('start_date updated_at'),
+    leaves: [...PLACE, 'direct_manager_id'],
+    reads: {
+      // The file names nobody else, so it says only that there is one.
+      direct_manager: sql`case when direct_manager_id is not null then 'a colleague' end`,
+    },
+    whose: own,
+  },
+  {
     table: schema.roleAssignments,
     time: schema.roleAssignments.createdAt,
     file: 'person',

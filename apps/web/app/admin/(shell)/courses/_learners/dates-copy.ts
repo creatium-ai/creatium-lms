@@ -9,6 +9,7 @@ export const DATES_COPY = {
   ended: 'Access ended',
   endsHint: 'They can open lessons until the end of this day.',
   lastDay: 'Last day of access',
+  change: 'Change due dates',
   changeDates: 'Change dates',
   changeEnd: 'Change when access ends',
   endWrong: DUE_COPY.dateWrong,
@@ -16,6 +17,12 @@ export const DATES_COPY = {
   afterEnd: 'This is after the day access ends. Move Access ends first.',
   dueElsewhere: 'Their due date comes from a group, team or learning path.',
 } as const;
+
+/** Of the people chosen, those this does not change. */
+export const staysText = (count: number): string =>
+  count === 1
+    ? '1 due date comes from a group, team or learning path, and stays.'
+    : `${count} due dates come from a group, team or learning path, and stay.`;
 
 export const datesTitle = (name: string): string => `Dates for ${name}`;
 export const accessTitle = (name: string): string => `Access for ${name}`;

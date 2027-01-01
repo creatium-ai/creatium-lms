@@ -60,13 +60,16 @@ async function readTable(
   await tx.execute(sql`close person_rows`);
 }
 
-/** Everything the list gives of one person, all as of one moment. */
+/**
+ * Everything the list gives of one person, all as of one moment. `isOneself` only for somebody who
+ * asks for their own: anybody else gets no word of what the person wrote for themselves.
+ */
 export async function readPersonData(
   db: Database,
-  person: PersonKey,
+  { isOneself, ...person }: PersonKey & { isOneself: boolean },
   take: TakeRows,
-  own = false,
 ): Promise<void> {
+  const given = GIVEN_TABLES.filter(({ onlyForOneself }) => isOneself || !onlyForOneself);
   await db.transaction(
     async (tx) => {
       await tx.execute(sql`set local timezone = 'UTC'`);
@@ -75,11 +78,11 @@ export async function readPersonData(
         sql`select email from users
           where id = ${person.userId} and organisation_id = ${person.organisationId}`,
       );
-      for (const given of found ? GIVEN_TABLES : []) {
-        const gives = own
-          ? given.gives
-          : given.gives.filter((key) => !given.ownOnly?.includes(key));
-        await readTable(tx, { ...given, gives }, { person, email: found.email, take });
+      for (const one of found ? given : []) {
+        const gives = isOneself
+          ? one.gives
+          : one.gives.filter((key) => !one.ownOnly?.includes(key));
+        await readTable(tx, { ...one, gives }, { person, email: found.email, take });
       }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
