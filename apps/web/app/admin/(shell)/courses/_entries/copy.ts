@@ -20,6 +20,7 @@ export const ENTRIES_COPY = {
   removeTitle: 'Remove this entry?',
   removeBody: 'It is deleted for everyone and cannot come back.',
   noName: 'Name not given',
+  private: 'Stays private. Others in the course do not see it.',
 } as const;
 
 const FAILED = 'That did not work. Try again.';
@@ -34,5 +35,6 @@ export const troubleOf = (kind: EntryOutcome['kind'] | 'lost'): string =>
   (kind === 'lost' ? undefined : TROUBLE[kind]) ?? FAILED;
 
 export const writerOf = ({ person }: CourseEntry): string => person ?? ENTRIES_COPY.noName;
-export const saidApproved = (name: string): string => `The entry of ${name} is in the list.`;
+export const saidApproved = (name: string, isPrivate = false): string =>
+  `The entry of ${name} is ${isPrivate ? 'approved and stays private' : 'in the list'}.`;
 export const saidRemoved = (name: string): string => `The entry of ${name} is removed.`;

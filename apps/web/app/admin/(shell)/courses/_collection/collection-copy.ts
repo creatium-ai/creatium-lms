@@ -21,7 +21,7 @@ export const COLLECTION_COPY = {
   bringBack: 'Bring back',
   seenBy: 'Who sees the entries',
   /** For a list that only admins and the writers saw until now. */
-  staysPrivate: 'Entries added before this change stay private.',
+  staysPrivate: 'Entries added while others could not see them stay private.',
   groups: 'Groups',
   together: 'Everybody together',
   whichSet: 'Set of groups',
