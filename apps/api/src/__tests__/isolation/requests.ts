@@ -436,6 +436,11 @@ const requests: Record<string, With | With[]> = {
   'GET /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
   // Its own company has a key that does not open here, so nothing is asked of a provider.
   'POST /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  'GET /admin/lesson-explanations': at(() => '/admin/lesson-explanations'),
+  'PUT /admin/lesson-explanations': at(
+    () => '/admin/lesson-explanations',
+    () => ({ forLearners: true }),
+  ),
   'GET /admin/course-picture-settings': at(() => '/admin/course-picture-settings'),
   'PUT /admin/course-picture-settings': at(
     () => '/admin/course-picture-settings',
@@ -822,6 +827,9 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /me/courses/:courseId/items/:itemId/page': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
+  ),
+  'POST /me/courses/:courseId/items/:itemId/explanation': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/explanation`,
   ),
   'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,

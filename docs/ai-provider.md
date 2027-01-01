@@ -2,7 +2,8 @@
 
 AI features use the organization's own account at a provider. An admin picks the provider and
 saves its key in **Settings > AI > AI provider**. An OpenAI key also makes [course pictures](#course-pictures).
-On a connected server, authors can use the selected provider to draft a written lesson.
+On a connected server, authors can use the selected provider to draft a written lesson, and, when
+an admin allows it, learners can ask it to explain one.
 
 | Provider     | Where requests go                                                      |
 | ------------ | ---------------------------------------------------------------------- |
@@ -71,6 +72,18 @@ On an empty page, choose **Draft with AI**, enter a topic and select **Generate 
 The provider receives the topic and writing instructions. It may charge the company's account.
 Review the text, then choose **Discard** to try again or **Insert draft** to edit and save it
 like any other text. The title and existing page content stay private.
+
+### Explain a lesson to a learner
+
+A learner can choose **Explain this lesson** above a written lesson, and gets its main points in a few
+short paragraphs. The provider receives the words of the lesson and writing instructions, and nothing
+about the learner. It may charge the company's account. Nothing is kept: the next time it is written again.
+
+This is off until an admin turns it on in **Settings > AI > AI provider**. Turning it on or off is in the
+audit log. It also needs a provider in use and a server that allows AI features that write text
+(`CONTEXT_INSTALL_MODE=connected`). The button is missing for a lesson of a line or two and for one too long to send
+whole. Only somebody who can open the lesson can ask, up to 10 times in 10 minutes. All learners of a
+company together can ask 300 times an hour.
 
 ## Course pictures
 

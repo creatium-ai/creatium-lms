@@ -377,6 +377,8 @@ describe('the routes', () => {
       'post /admin/mail/test': 'platform.manage',
       'get /admin/course-picture-settings': 'platform.manage',
       'put /admin/course-picture-settings': 'platform.manage',
+      'get /admin/lesson-explanations': 'platform.manage',
+      'put /admin/lesson-explanations': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',
@@ -622,6 +624,7 @@ describe('the routes', () => {
       'get /lesson-pictures/:pictureId': 'courses.manage',
       'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/page': 'signed-in',
+      'post /me/courses/:courseId/items/:itemId/explanation': 'signed-in',
     });
   });
 

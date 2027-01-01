@@ -14,6 +14,7 @@ import { ownerOf, type AiProviders } from '../modules/ai-provider/settings.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { registerAiProviderCheck } from './ai-provider-check.js';
+import { registerLessonExplanations } from './lesson-explanations.js';
 
 const PATH = '/admin/ai-provider';
 const ONE = `${PATH}/:provider` as const;
@@ -113,4 +114,5 @@ export function registerAiProviderRoutes(api: Api, db: GetDb, ai: AiProviders): 
   registerUse(api, db, ai);
   registerRemove(api, db, ai);
   registerAiProviderCheck(api, db, ai);
+  registerLessonExplanations(api, db, ai);
 }

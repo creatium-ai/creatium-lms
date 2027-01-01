@@ -17,6 +17,7 @@ export type CallName =
   | 'launch'
   | 'progress'
   | 'complete'
+  | 'explain'
   | 'coach'
   | 'result'
   | 'paths'
@@ -75,6 +76,8 @@ export interface Session {
   launchLastsSeconds: number;
   /** True for a server that is not set up to play packages. */
   packagesOff: boolean;
+  /** The company's AI provider can explain a written lesson. */
+  explains: boolean;
   calls: Record<CallName, number>;
 }
 
@@ -125,6 +128,7 @@ function newSession(person: PersonKey): Session {
     failCalendar: 0,
     launchLastsSeconds: TWELVE_HOURS,
     packagesOff: false,
+    explains: false,
     calls: {
       list: 0,
       read: 0,
@@ -133,6 +137,7 @@ function newSession(person: PersonKey): Session {
       launch: 0,
       progress: 0,
       complete: 0,
+      explain: 0,
       choice: 0,
       connections: 0,
       certificate: 0,

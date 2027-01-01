@@ -64,6 +64,8 @@ export const LaunchResponse = z.object({
   cmi5: Cmi5Launch.nullable(),
   /** What is written in a page. Left out for any other kind. */
   page: PageDoc.optional(),
+  /** The page can be explained in short. Left out when it cannot, or when no AI may be asked. */
+  canExplain: z.literal(true).optional(),
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
 

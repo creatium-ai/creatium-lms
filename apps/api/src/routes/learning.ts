@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { NO_AI_PROVIDERS, type AiProviders } from '../modules/ai-provider/settings.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
@@ -38,6 +39,7 @@ import { REFUSED } from './learning-refusals.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyOutline } from './my-outline.js';
 import { registerMySummary } from './my-summary.js';
+import { registerPageExplanation } from './page-explanation.js';
 
 // Every route here is about the signed-in person: no person id is ever read from the request.
 const ACCESS = 'signed-in';
@@ -191,6 +193,7 @@ export function registerLearningRoutes(
   db: () => Database,
   lti: () => LtiContext,
   scorm?: ScormContent,
+  ai: AiProviders = NO_AI_PROVIDERS,
 ): void {
   registerMyCourses(api, db);
   registerActiveCourse(api, db);
@@ -198,6 +201,7 @@ export function registerLearningRoutes(
   registerMySummary(api, db);
   registerMyOutline(api, db);
   registerMyLessonSearch(api, db);
-  registerLaunch(api, db, lti, scorm);
+  registerLaunch(api, db, lti, scorm, ai);
+  registerPageExplanation(api, db, ai);
   registerAttempt(api, db);
 }

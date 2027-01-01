@@ -102,6 +102,16 @@ export const AiProviderSettings = z.object({
 });
 export type AiProviderSettings = z.infer<typeof AiProviderSettings>;
 
+export const LessonExplanationsBody = z.strictObject({
+  /** Learners can ask for a short explanation of a written lesson. Off until an admin turns it on. */
+  forLearners: z.boolean(),
+});
+export const LessonExplanations = LessonExplanationsBody.extend({
+  /** A provider is in use, and this server lets it write text. */
+  available: z.boolean(),
+});
+export type LessonExplanations = z.infer<typeof LessonExplanations>;
+
 export const AI_CHECK_RESULTS = [
   'ok',
   'key_refused',

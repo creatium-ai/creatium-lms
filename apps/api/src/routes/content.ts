@@ -127,7 +127,7 @@ export function registerContentRoutes(
   registerAssignFile(api, db);
   registerCompletionMark(api, db);
   registerPackages(api, db, options);
-  registerLearningRoutes(api, db, lti, scorm);
+  registerLearningRoutes(api, db, lti, scorm, maker.ai);
   registerProgressReportRoutes(api, db);
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);

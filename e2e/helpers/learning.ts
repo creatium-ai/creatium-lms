@@ -15,6 +15,7 @@ export type Control =
         | 'deactivate'
         | 'slow-reports'
         | 'packages-off'
+        | 'explain-lessons'
         | 'paths-down'
         | 'no-skills'
         | 'no-choices'
