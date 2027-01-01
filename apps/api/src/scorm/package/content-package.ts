@@ -1,6 +1,7 @@
 import { type PackagePage } from '@open-lms/contracts';
+import { fileOfHref } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
-import { fileOfHref, refuseManifest } from './manifest-text.js';
+import { refuseManifest } from './manifest-text.js';
 import { type PackageLaunch } from './manifest.js';
 import { refuse } from './problems.js';
 import { shortTitle } from './title.js';

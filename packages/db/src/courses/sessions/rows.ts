@@ -2,6 +2,7 @@ import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { courseItems, courses, sessionDates, type sessionSignUps } from '../../schema.js';
 import { stillOpen } from '../access.js';
+import { isOpen } from '../items/opening.js';
 import { isShown } from '../items/shown.js';
 import { notDeleted } from '../not-deleted.js';
 
@@ -47,8 +48,11 @@ export const differing = <K extends keyof SessionDateValues>(
 export const isComing = (date: SQL = sql`d`): SQL =>
   sql`(${date}.canceled_at is null and ${date}.starts_at > now())`;
 
-/** Whether learners can open the lesson now. `i` and `c` are the lesson and its course. */
-export const isOpenLesson = sql`(c.published and c.deleted_at is null and ${isShown()})`;
+/** Whether learners see the lesson now. `i` and `c` are the lesson and its course. */
+export const isShownLesson = sql`(c.published and c.deleted_at is null and ${isShown()})`;
+
+/** Whether the learner of enrolment `e` can open it now: its date can be another for each of them. */
+export const isOpenLesson = sql`(${isShownLesson} and ${isOpen()})`;
 
 /**
  * Who may still take a place. `a`, `e` and `u` are the attempt, the enrolment and the person of the

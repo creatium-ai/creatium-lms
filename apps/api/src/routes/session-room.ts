@@ -107,7 +107,7 @@ function registerSessionRoom(api: Api, db: () => Database, meetings: Meetings): 
     access: 'signed-in',
     params: MySessionDateParams,
     response: RoomAddress,
-    errors: ['not_found', 'conflict', 'too_many_requests', 'provider_unavailable'],
+    errors: ['not_found', 'conflict', 'opens_after', 'too_many_requests', 'provider_unavailable'],
     cacheControl: PRIVATE,
     handler: ({ principal, params, log }) => {
       const { organisationId, id: userId } = principal;

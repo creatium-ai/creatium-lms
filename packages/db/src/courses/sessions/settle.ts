@@ -19,13 +19,14 @@ interface MovedUp {
   hadPlace: boolean;
 }
 
-/** Free places go to whoever has waited the longest, once the lesson can be opened. */
+/** Free places go to whoever has waited the longest and can open the lesson now. */
 const moveUp = (tx: Transaction, { id, places }: SessionDateRow) =>
   rowsOf<MovedUp>(
     tx,
     sql`with up as (
           update session_sign_ups set state = 'going' where id in (
             select s.id from session_sign_ups s
+            join attempts a on a.id = s.attempt_id join enrolments e on e.id = a.enrolment_id
             where s.date_id = ${id} and s.state = 'waiting' and exists (
               select 1 from session_dates d join course_items i on i.id = d.item_id
               join courses c on c.id = i.course_id where d.id = ${id} and ${isOpenLesson})

@@ -21,7 +21,13 @@ export const chooseSession = (
 ): Promise<ClientResult<MySessions>> =>
   callLearnerApi({ method: 'PUT', path: pathOf(attemptId), body, shape: MySessions });
 
-const SHUT: readonly string[] = ['conflict', 'not_found', 'not_enrolled', 'access_ended'];
+const SHUT: readonly string[] = [
+  'conflict',
+  'not_found',
+  'not_enrolled',
+  'access_ended',
+  'opens_after',
+];
 
 /** The address of the meeting room of a date the learner has a place on. */
 export async function joinRoom(attemptId: string, dateId: string): Promise<RoomAnswer> {
