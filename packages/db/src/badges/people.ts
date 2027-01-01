@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
-import { recordAudit } from '../audit.js';
+import { recordAudit, type Transaction } from '../audit.js';
 import { afterPosition } from '../groups/read.js';
 import { type GroupListPosition } from '../groups/types.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
@@ -55,6 +55,20 @@ interface Given {
   userId: string;
 }
 
+async function canHold(tx: Transaction, organisationId: string, userId: string): Promise<boolean> {
+  const found = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, userId),
+        eq(users.organisationId, organisationId),
+        ne(users.status, 'deactivated'),
+      ),
+    );
+  return found.length > 0;
+}
+
 /** Gives a badge by hand. Somebody who has it keeps the one they have. */
 export const giveBadge = (
   db: Database,
@@ -74,17 +88,7 @@ export const giveBadge = (
     if (!badge.active) {
       return refused('inactive');
     }
-    const [person] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.id, userId),
-          eq(users.organisationId, organisationId),
-          ne(users.status, 'deactivated'),
-        ),
-      );
-    if (!person) {
+    if (!(await canHold(tx, organisationId, userId))) {
       return refused('no_person');
     }
     const added = await tx

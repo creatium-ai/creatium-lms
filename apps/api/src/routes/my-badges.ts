@@ -15,21 +15,7 @@ const noName = (): ApiError =>
     { path: 'name', message: 'missing' },
   ]);
 
-// Every route acts on the caller only: whose badge it is comes from the token.
-export function registerMyBadgeRoutes(api: Api, db: () => Database): void {
-  api.route({
-    method: 'get',
-    path: '/me/badges',
-    access: 'signed-in',
-    response: MyBadges,
-    handler: async ({ principal: { id: userId, organisationId } }) => ({
-      items: (await listMyBadges(db(), { organisationId, userId })).map((badge) => ({
-        ...badge,
-        givenAt: badge.givenAt.toISOString(),
-      })),
-    }),
-  });
-
+function registerPage(api: Api, db: () => Database): void {
   /** Turns the public page on. Asking twice is the same as asking once. */
   api.route({
     method: 'post',
@@ -64,4 +50,21 @@ export function registerMyBadgeRoutes(api: Api, db: () => Database): void {
       return null;
     },
   });
+}
+
+// Every route acts on the caller only: whose badge it is comes from the token.
+export function registerMyBadgeRoutes(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/me/badges',
+    access: 'signed-in',
+    response: MyBadges,
+    handler: async ({ principal: { id: userId, organisationId } }) => ({
+      items: (await listMyBadges(db(), { organisationId, userId })).map((badge) => ({
+        ...badge,
+        givenAt: badge.givenAt.toISOString(),
+      })),
+    }),
+  });
+  registerPage(api, db);
 }
