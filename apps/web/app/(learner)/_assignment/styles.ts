@@ -1,18 +1,21 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { RadioGroup } from '@open-lms/maker-ui';
 import { FILL, GLASS_EDGE, ON_FILL, TEAL } from '../_course/tones';
 
 const LINE = '1px solid color-mix(in srgb, currentColor 14%, transparent)';
 
 /** The parts of an assignment under each other, on the sheet of the lesson. */
 export const Parts = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
+  display: 'flex',
+  flexDirection: 'column',
   gap: theme.maker.space.lg,
   minWidth: 0,
   textAlign: 'start',
   color: theme.maker.text.primary,
+  // A line with nothing to say takes no room, nor the gap above it. A screen reader still has it.
+  '& > :is([role="alert"], [role="status"]):empty': { marginTop: -theme.maker.space.lg },
 }));
 
 /** What somebody wrote, with their own line breaks. */
@@ -72,6 +75,18 @@ export const Form = styled('form')(({ theme }) => ({
     '&::after': { background: ON_FILL },
   },
   [theme.breakpoints.down('sm')]: { '& > button': { justifySelf: 'stretch' } },
+}));
+
+/** 1 to 5 points: on a phone in one row, each with the 44 px that a finger needs. */
+export const Points = styled(RadioGroup)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: {
+    '& [role="radiogroup"][aria-orientation]': {
+      flexWrap: 'nowrap',
+      justifyContent: 'space-between',
+      columnGap: 0,
+      maxWidth: 320,
+    },
+  },
 }));
 
 export const Files = styled('div')(({ theme }) => ({

@@ -88,6 +88,8 @@ describe('an assignment for a learner', () => {
     await show();
     expect(await screen.findByText(TASK)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
+    // On a phone, Atlas fills the button of such a sheet and not the next lesson.
+    expect(screen.getByRole('article').hasAttribute('data-task')).toBe(true);
     write('  I start with a story. ');
     await press(C.send);
     expect(sendHandIn).toHaveBeenCalledWith(ATTEMPT_ID, {

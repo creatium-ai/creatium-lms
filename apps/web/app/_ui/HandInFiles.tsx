@@ -11,8 +11,9 @@ const List = styled('ul')(({ theme }) => ({
   gap: theme.maker.space.xs,
   minWidth: 0,
   margin: 0,
-  padding: 0,
   listStyle: 'none',
+  // Twice, as a theme can give each list on a written page room at its start.
+  '&&': { padding: 0 },
 }));
 
 const Row = styled('li')(({ theme }) => ({
@@ -23,7 +24,7 @@ const Row = styled('li')(({ theme }) => ({
   minWidth: 0,
   minHeight: 44,
   overflowWrap: 'anywhere',
-  '& > a': { minWidth: 0 },
+  '& > a': { display: 'inline-flex', alignItems: 'center', minWidth: 0, minHeight: 44 },
   '& > span': { ...theme.typography.bodySm, color: theme.maker.text.secondary },
 }));
 

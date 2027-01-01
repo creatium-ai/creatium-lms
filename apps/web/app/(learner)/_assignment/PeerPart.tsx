@@ -6,7 +6,7 @@ import {
   type MyPeerReviews,
   type PeerReviewContent,
 } from '@open-lms/contracts';
-import { Button, Notice, RadioGroup, TextArea } from '@open-lms/maker-ui';
+import { Button, Notice, TextArea } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { Work } from './HandedIn';
 import { nextText, PEER_COPY as C, PEER_TROUBLE, reviewTitle } from './peer-copy';
@@ -38,7 +38,7 @@ function Question({ question, at, review }: QuestionProps): JSX.Element {
     error: errors[at],
   };
   return question.answer === 'points' ? (
-    <RadioGroup
+    <S.Points
       {...shared}
       orientation="horizontal"
       hint={C.pointsHint}

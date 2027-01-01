@@ -128,7 +128,10 @@ function Mine(props: MineProps): JSX.Element {
   return <Found {...props} work={work} mine={mine} />;
 }
 
-/** Work to hand in: what to do, the learner's own work, and what the trainer said of it. */
+/**
+ * Work to hand in: what to do, the learner's own work, and what the trainer said of it. `data-task`
+ * tells a theme that the sheet can have a step to do, which comes before the next lesson.
+ */
 export function AssignmentPlayer({ live }: PlayerProps): JSX.Element {
   const { opened: task, failed, again } = useArrival(live, taskOf);
   const isFramed = useLessonFrame() !== null;
@@ -138,7 +141,7 @@ export function AssignmentPlayer({ live }: PlayerProps): JSX.Element {
   }
   return (
     <Stage>
-      <Sheet data-framed={isFramed || undefined}>
+      <Sheet data-task="" data-framed={isFramed || undefined}>
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <S.Parts>
           <S.Written>{task.instructions}</S.Written>
