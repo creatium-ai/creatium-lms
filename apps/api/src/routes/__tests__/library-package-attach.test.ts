@@ -7,6 +7,7 @@ import {
   MAX_MODULE_ITEMS,
   RemovedItemList,
   RestorableCourseList,
+  SavedPage,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
@@ -516,6 +517,74 @@ it.each(['scorm', 'cmi5'] as const)(
     const saved = CourseModules.parse(two.body);
     expect(saved.revision).toBe(revision + 1);
     expect(saved.modules[0].items.map(({ title }) => title)).toEqual([...titles, ...titles]);
+  },
+);
+
+async function editablePackage(ordered: boolean) {
+  const { org, author } = fixture;
+  const { libraryItemId } = await seedPackage(org, 'scorm', ordered);
+  const destination = await target(org);
+  const attach = await sender(org);
+  const add = (revision: number, to = destination) =>
+    attach(to, { ...bodyFor(libraryItemId), revision });
+  const path = `/courses/${destination.courseId}/modules`;
+  const read = async () => CourseModules.parse((await author.call('get', path)).body);
+  const first = CourseModules.parse((await add(0)).body);
+  const original = first.modules[0].items[0].id;
+  const page = await author.call('post', '/lesson-pages', {
+    doc: { type: 'doc', content: [{ type: 'package' }] },
+  });
+  const pageId = SavedPage.parse(page.body).id;
+  const save = async (mode: 'links' | 'page' | 'remove') => {
+    const { revision, modules } = await read();
+    const link = { kind: 'link', url: 'https://example.test/read', completionRule: 'on_confirm' };
+    const items = modules[0].items
+      .filter(
+        ({ id }) => mode !== 'remove' || first.modules[0].items.some((item) => item.id === id),
+      )
+      .map(({ id, title }) => {
+        const content = id === original && mode === 'page' ? { kind: 'scorm', pageId } : undefined;
+        return { id, title, content: mode === 'links' ? link : content };
+      });
+    return author.call('put', path, {
+      revision,
+      modules: [{ id: destination.moduleId, title: 'Safety', items }],
+    });
+  };
+  return { add, save, read, destination };
+}
+
+it('rejects restoring an ordered SCORM page over a live or recoverable copy without partial edits', async () => {
+  const { add, save, read, destination } = await editablePackage(true);
+  const linked = CourseModules.parse((await save('links')).body);
+  expect((await add(linked.revision)).status).toBe(200);
+  const { db } = fixture;
+  const audits = () =>
+    db.$count(schema.auditEvents, eq(schema.auditEvents.targetId, destination.courseId));
+  const refused = async () => {
+    const before = await read();
+    const count = await audits();
+    const reply = await save('page');
+    expect(reply.status).toBe(409);
+    expect(ErrorBody.parse(reply.body).error.details).toMatchObject([
+      { path: 'ordered_package_already_in_course' },
+    ]);
+    expect(await read()).toEqual(before);
+    expect(await audits()).toBe(count);
+  };
+  await refused();
+  expect((await save('remove')).status).toBe(200);
+  await refused();
+});
+
+it.each([true, false])(
+  'allows a unique SCORM page after a kind change (ordered %s)',
+  async (ordered) => {
+    const { add, save } = await editablePackage(ordered);
+    const linked = CourseModules.parse((await save('links')).body);
+    const copy = ordered ? await add(0, await target(fixture.org)) : await add(linked.revision);
+    expect(copy.status).toBe(200);
+    expect((await save('page')).status).toBe(200);
   },
 );
 
