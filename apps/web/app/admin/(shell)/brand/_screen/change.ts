@@ -103,15 +103,19 @@ const isKind = (kind: unknown): kind is PictureKind =>
 
 // The inputs are read as untrusted, like any server action's.
 
+type Checked = BrandResult | { kind: 'ready'; brand: Brand };
+const colorsOf = (brand: Brand) => brand.look ?? STANDARD_LOOK;
+const hasBoth = (look: Partial<BrandLook>) => Boolean(look.mainColor && look.accentColor);
+
 /**
  * For a change that saves itself: the person did not press a button for it, so it must not go over
- * what someone else saved since this page was read. Null: it may be saved. Sent again after an
- * answer that never came, it can be there already, and then nothing is left to do.
+ * what someone else saved since this page was read. Keep the version just checked for the write.
+ * After a lost response the change may already be there, leaving nothing to do.
  */
 async function meanwhile(
   isSeen: (brand: Brand) => boolean,
   isThere: (brand: Brand) => boolean,
-): Promise<BrandResult | null> {
+): Promise<Checked> {
   const latest = await readBrandToEdit();
   if (!latest.ok) {
     const failure = pictureFailure(latest);
@@ -120,18 +124,16 @@ async function meanwhile(
   if (isThere(latest.data)) {
     return outcomeOf(latest);
   }
-  return isSeen(latest.data) ? null : { kind: 'brand_changed' };
+  return isSeen(latest.data) ? { kind: 'ready', brand: latest.data } : { kind: 'brand_changed' };
 }
 
 function lookMeanwhile(
   change: Partial<BrandLook>,
   seen: readonly Partial<BrandLook>[],
-): Promise<BrandResult | null> {
+): Promise<Checked> {
   const fields = (['mainColor', 'accentColor'] as const).filter((field) => change[field]);
   const isOneOf = (looks: readonly Partial<BrandLook>[]) => (brand: Brand) =>
-    fields.every((field) =>
-      looks.some((look) => look[field] === (brand.look ?? STANDARD_LOOK)[field]),
-    );
+    fields.every((field) => looks.some((look) => look[field] === colorsOf(brand)[field]));
   return meanwhile(isOneOf(seen), isOneOf([change]));
 }
 
@@ -149,38 +151,48 @@ export async function changeLook(
   if (!look.success || !before.success) {
     return INVALID;
   }
-  const stopped = before.data && (await lookMeanwhile(look.data, before.data));
-  if (stopped) {
-    return stopped;
+  const checked = before.data && (await lookMeanwhile(look.data, before.data));
+  if (checked && checked.kind !== 'ready') {
+    return checked;
   }
-  const { mainColor, accentColor } = look.data;
-  const answer = await saveLook(look.data);
-  if (answer.ok || answer.kind !== 'invalid' || (mainColor && accentColor) || !expectedOther) {
-    return outcomeOf(answer);
+  const current = checked && colorsOf(checked.brand);
+  const answer = await saveColors(look.data, current);
+  if (answer.kind !== 'invalid' || hasBoth(look.data) || !expectedOther) {
+    return answer;
   }
-  return retryLook(look.data, expectedOther);
+  return retryLook(look.data, expectedOther, current);
 }
 
-// Older APIs require both colors. Check the untouched one again before sending a pair.
+async function saveColors(change: Partial<BrandLook>, seen?: BrandLook): Promise<BrandResult> {
+  const answer = seen ? await saveLook(change, undefined, seen) : await saveLook(change);
+  return !answer.ok && answer.kind === 'conflict' && !answer.companyLimit
+    ? { kind: 'brand_changed' }
+    : outcomeOf(answer);
+}
+
+// Older APIs require both colors. Check both again before sending a pair.
 async function retryLook(
-  { mainColor, accentColor }: Partial<BrandLook>,
+  change: Partial<BrandLook>,
   expectedOther: string,
+  seen?: BrandLook,
 ): Promise<BrandResult> {
   const latest = await readBrandToEdit();
   if (!latest.ok) {
     return INVALID;
   }
-  const current = latest.data.look ?? STANDARD_LOOK;
-  const other = mainColor ? current.accentColor : current.mainColor;
+  const current = colorsOf(latest.data);
+  const edited = change.mainColor ? 'mainColor' : 'accentColor';
+  if (current[edited] === change[edited]) {
+    return outcomeOf(latest);
+  }
+  if (seen && current[edited] !== seen[edited]) {
+    return { kind: 'brand_changed' };
+  }
+  const other = change.mainColor ? current.accentColor : current.mainColor;
   if (other !== expectedOther) {
     return INVALID;
   }
-  return outcomeOf(
-    await saveLook({
-      mainColor: mainColor ?? current.mainColor,
-      accentColor: accentColor ?? current.accentColor,
-    }),
-  );
+  return saveColors({ ...current, [edited]: change[edited] }, seen && current);
 }
 
 /** `seen`: the themes the page knows of, in the same way. */
@@ -192,7 +204,7 @@ export async function changeTheme(theme: unknown, seen?: unknown): Promise<Brand
   }
   const isOneOf = (themes: readonly unknown[]) => (brand: Brand) => themes.includes(brand.theme);
   const stopped = before.data && (await meanwhile(isOneOf(before.data), isOneOf([theme])));
-  return stopped || outcomeOf(await saveTheme(choice.data));
+  return stopped && stopped.kind !== 'ready' ? stopped : outcomeOf(await saveTheme(choice.data));
 }
 
 /** Sets a picture; null goes back to having none. */

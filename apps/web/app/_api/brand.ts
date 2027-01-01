@@ -95,8 +95,17 @@ export const readBrandToEdit = (session?: ApiSession): Promise<AdminResult<Brand
 export const saveLook = (
   body: Partial<BrandLook>,
   session?: ApiSession,
-): Promise<AdminResult<Brand>> =>
-  callAdminApi({ method: 'PUT', path: '/admin/brand/look', body, shape: Brand }, session);
+  seen?: BrandLook,
+): Promise<AdminResult<Brand>> => {
+  const query = seen && {
+    seenMainColor: body.mainColor && seen.mainColor,
+    seenAccentColor: body.accentColor && seen.accentColor,
+  };
+  return callAdminApi(
+    { method: 'PUT', path: '/admin/brand/look', query, body, shape: Brand },
+    session,
+  );
+};
 
 export const saveTheme = (
   body: LearnerThemeChoice,
