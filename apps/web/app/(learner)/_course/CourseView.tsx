@@ -148,6 +148,7 @@ interface PlayedProps {
 function Played({ live, paths, openFailed }: PlayedProps): JSX.Element {
   const { course } = live;
   const Player = playerFor(course);
+  const Frame = useLessonFrame();
   return (
     <>
       {openFailed && canTryAgain(course) ? <OpenFailed /> : null}
