@@ -35,6 +35,8 @@ export const PackagePage = z.object({
   level: z.int().positive(),
   /** Its address below `playerUrl`. Left out for a heading above other pages. */
   href: z.string().optional(),
+  /** No browser shows it in a frame, such as a PDF: it opens in a tab. Left out for the others. */
+  newTab: z.literal(true).optional(),
 });
 export type PackagePage = z.infer<typeof PackagePage>;
 

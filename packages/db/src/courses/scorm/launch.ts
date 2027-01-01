@@ -48,9 +48,9 @@ async function keptData(tx: Transaction, launch: NewScormLaunch): Promise<Kept |
   return { package: previous.package, state, secondsBefore };
 }
 
-async function newestPackage(
+export async function newestPackage(
   tx: Transaction,
-  { courseId, itemId }: NewScormLaunch,
+  { courseId, itemId }: Pick<NewScormLaunch, 'courseId' | 'itemId'>,
 ): Promise<ScormPackageRow> {
   const [newest] = await tx
     .select()

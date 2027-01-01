@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setOpening } from '../../../__tests__/course-item-seeds.js';
 import { unnamed } from '../../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
@@ -51,6 +52,22 @@ describe('the reminder of a session', () => {
       .set({ hidden: true })
       .where(eq(schema.courseItems.id, hidden.itemId));
     expect(await remindOfSessions(t.db)).toBe(0);
+  });
+
+  it('waits while the lesson is closed, and goes only to who can open it', async () => {
+    const s = await seedSession(t.db, org);
+    const dateId = await s.date({ inHours: 20 });
+    const second = await s.another();
+    await s.first.choose(dateId);
+    await second.choose(dateId);
+    await setOpening(t.db, s.itemId, { opensAfterDays: 3 });
+    expect(await remindOfSessions(t.db)).toBe(0);
+    await t.db
+      .update(schema.enrolments)
+      .set({ createdAt: new Date(Date.now() - 96 * HOUR) })
+      .where(eq(schema.enrolments.id, second.enrolmentId));
+    expect(await remindOfSessions(t.db)).toBe(1);
+    expect([await s.first.news(), await second.news()]).toEqual([[], [SOON]]);
   });
 
   it('comes again for a new time, but not when that is within a day', async () => {

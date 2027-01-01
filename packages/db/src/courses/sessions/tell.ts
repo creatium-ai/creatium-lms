@@ -3,6 +3,7 @@ import { type Transaction } from '../../audit.js';
 import { sendIfDue } from '../../notifications/send.js';
 import { notificationPeople, notifications } from '../../schema.js';
 import { rowsOf } from '../raw.js';
+import { isOpen } from '../items/opening.js';
 import { mayAttend, type SessionDateRow, type SignUpRow } from './rows.js';
 
 const MAX_MESSAGE = 300;
@@ -69,11 +70,15 @@ export async function tell(tx: Transaction, { userIds, message, ...news }: News)
   await sendIfDue(tx, organisationId, row.id);
 }
 
-/** Everyone on a date who can still come: with a place, waiting, or only one of these. */
+/**
+ * Everyone on a date who can still come: with a place, waiting, or only one of these. `opens`:
+ * only those who can open the lesson now.
+ */
 export async function peopleOn(
   tx: Transaction,
   dateId: string,
   state?: SignUpRow['state'],
+  opens = false,
 ): Promise<string[]> {
   const rows = await rowsOf<{ userId: string }>(
     tx,
@@ -81,8 +86,11 @@ export async function peopleOn(
         join attempts a on a.id = s.attempt_id
         join enrolments e on e.id = a.enrolment_id
         join users u on u.id = e.user_id
+        join session_dates d on d.id = s.date_id
+        join course_items i on i.id = d.item_id
         where s.date_id = ${dateId} and ${mayAttend}
-          ${state === undefined ? sql`` : sql`and s.state = ${state}`}`,
+          ${state === undefined ? sql`` : sql`and s.state = ${state}`}
+          ${opens ? sql`and ${isOpen()}` : sql``}`,
   );
   return rows.map(({ userId }) => userId);
 }
