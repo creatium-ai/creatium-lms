@@ -1,5 +1,5 @@
 import { MOODLE_LEFT_OUT_REASONS, type MoodleLeftOut } from '@open-lms/contracts';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -101,7 +101,8 @@ describe('making a course from Moodle', () => {
   ])('says why the LMS made no course: %s %s', async (code, paths, words) => {
     refuses(code, paths);
     await choose();
-    expect(screen.getByRole('heading', { name: 'fire.mbz was not added' })).toBeTruthy();
-    expect(screen.getByText(words)).toBeTruthy();
+    // Beside the title: the field below has a hint of its own about the same backup.
+    const title = screen.getByRole('heading', { name: 'fire.mbz was not added' });
+    expect(within(title.parentElement!).getByText(words)).toBeTruthy();
   });
 });
