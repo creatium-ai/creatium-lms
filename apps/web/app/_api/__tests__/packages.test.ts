@@ -202,6 +202,31 @@ it('passes on which package the page showed, and refuses what is no such thing',
   expect(seen.url).toBe(`/courses/${COURSE}/scorm-package?seenPackage=none`);
 });
 
+it.each(['scorm', 'cmi5'])(
+  'keeps the reviewed publication state for a whole %s course',
+  async (kind) => {
+    const zip = upload(CHUNK);
+    const { seen, context } = await api(zip.given, 201, ADDED);
+    const showing = (state: string) =>
+      new Request(
+        `http://lms.test/x?seenPackage=none&wasPublished=${state}`,
+        upload(CHUNK).request,
+      );
+    for (const state of ['1', 'true&wasPublished=false']) {
+      expect(await forwardPackage(showing(state), { ...TO, kind }, context)).toMatchObject({
+        failure: { code: 'validation_failed' },
+      });
+    }
+    expect(seen.url).toBeUndefined();
+    for (const state of ['false', 'true']) {
+      await forwardPackage(showing(state), { ...TO, kind }, context);
+      expect(seen.url).toBe(
+        `/courses/${COURSE}/${kind}-package?seenPackage=none&wasPublished=${state}`,
+      );
+    }
+  },
+);
+
 it.each(['scorm', 'cmi5'])('forwards a reviewed module revision for %s', async (kind) => {
   const zip = upload(CHUNK);
   const error = { code: 'modules_changed', message: 'Changed', requestId: 'req-1' };

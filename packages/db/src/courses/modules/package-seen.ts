@@ -18,6 +18,8 @@ export interface PackageSeen {
    * who do not say.
    */
   packageSeen?: string | null;
+  /** Publication state shown for a whole-course upload. Omitted by older editors. */
+  courseWasPublished?: boolean;
 }
 
 interface Replaced extends PackageSeen {

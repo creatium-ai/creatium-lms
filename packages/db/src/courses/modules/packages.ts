@@ -180,7 +180,7 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
     notDeleted,
   );
   const [held] = await tx
-    .select({ kind: courses.kind, hasModules: courses.hasModules })
+    .select({ kind: courses.kind, hasModules: courses.hasModules, published: courses.published })
     .from(courses)
     .where(theCourse)
     .for('no key update');
@@ -188,12 +188,13 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
     return { status: 'not_found' };
   }
   // Item uploads already checked the package under this lock. A divided course is refused below.
-  if (
-    !place.target &&
-    !held.hasModules &&
-    (await isPackageReplaced(tx, { ...place, itemId: null, ...held }))
-  ) {
-    return { status: 'package_changed' };
+  if (!place.target && !held.hasModules) {
+    if (await isPackageReplaced(tx, { ...place, itemId: null, kind: held.kind })) {
+      return { status: 'package_changed' };
+    }
+    if (held.published && place.courseWasPublished === false) {
+      return { status: 'published_meanwhile' };
+    }
   }
   const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;
   const changed = await changeCourse(tx, organisationId, courseId, { content }, actor);

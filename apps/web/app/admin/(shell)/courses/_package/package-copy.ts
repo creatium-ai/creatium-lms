@@ -64,6 +64,7 @@ export const PACKAGE_COPY = {
   checkingBody: 'Everything is sent. The LMS now unpacks it and checks that it can be played.',
   doneTitle: 'The package is in the course',
   toCourse: 'Go to the course',
+  review: 'Review course',
   refused: (fileName: string): string => `${fileName} was not added`,
   unconfirmed: 'We couldn’t confirm the upload',
   replaced: {

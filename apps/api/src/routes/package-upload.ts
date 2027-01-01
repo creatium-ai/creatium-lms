@@ -5,7 +5,6 @@ import {
   type ErrorCode,
   ItemParams,
   ModuleParams,
-  PackageSeen,
   ReplaceItemPackageQuery,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
@@ -78,6 +77,11 @@ const atItem = ({ courseId, itemId }: ItemParams, seen: ReplaceItemPackageQuery)
   target: { itemId: lower(itemId), wasPublished: seen.wasPublished },
   packageSeen: seenOf(seen),
 });
+const atCourse = (params: CourseParams, seen: ReplaceItemPackageQuery): Place => ({
+  ...params,
+  packageSeen: seenOf(seen),
+  courseWasPublished: seen.wasPublished,
+});
 
 interface ItemRoute<P, Q> {
   method: 'post' | 'put';
@@ -129,11 +133,11 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     method: 'put',
     path: `/courses/:courseId/${kind}-package`,
     params: CourseParams,
-    query: PackageSeen,
+    query: ReplaceItemPackageQuery,
     response: shape,
     errors: ERRORS,
     handler: async (sent) => {
-      const place = { ...sent.params, packageSeen: seenOf(sent.query) };
+      const place = atCourse(sent.params, sent.query);
       return toShape((await receive(sent, place)).package);
     },
   });

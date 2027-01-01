@@ -13,12 +13,11 @@ const { cmi5Packages } = schema;
 
 export type Cmi5PackageRow = typeof cmi5Packages.$inferSelect;
 
-export interface NewCmi5Package {
+export interface NewCmi5Package extends PackageSeen {
   id: string;
   courseId: string;
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
-  packageSeen?: PackageSeen['packageSeen'];
   revisionSeen?: number;
   /** Its place in a course made of modules. */
   target?: PackageTarget;

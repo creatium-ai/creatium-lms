@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type JSX } from 'react';
 import { refreshAfterChange } from '../../../../_update/old-page';
 import { isPackageKind } from '../../../../_api/package-kind';
-import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
+import { ActionLink, ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
 import { readStored } from '../_modules/read-stored';
 import { Page } from '../_form/styles';
@@ -82,43 +82,64 @@ function Ahead({ course }: CourseProps): JSX.Element {
   );
 }
 
-function NotAdded({ refused, replaced }: Pick<Replacing, 'refused' | 'replaced'>) {
+function NotAdded({
+  refused,
+  replaced,
+  course,
+}: Pick<Replacing, 'refused' | 'replaced'> & CourseProps) {
   if (replaced) {
     return <ReplacedMeanwhile {...replaced} gone={C.replaced.goneCourse} />;
   }
-  return refused ? <Refused {...refused} /> : null;
+  const action = refused?.requiresReview ? (
+    <ActionLink href={coursePath(course.id)}>{C.review}</ActionLink>
+  ) : undefined;
+  return refused ? <Refused {...refused} action={action} /> : null;
 }
 
-/** Pages kept for Back were made before the package was in the course, so they are dropped. */
-function useFreshPages(isDone: boolean): void {
+function PackageChoice({ course, upload }: CourseProps & { upload: Replacing }) {
+  const { refused, replaced, stage, choose, forget, said } = upload;
+  return (
+    <>
+      <NotAdded refused={refused} replaced={replaced} course={course} />
+      {stage.kind === 'choosing' && !refused?.requiresReview ? (
+        <Choosing onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
+      ) : null}
+    </>
+  );
+}
+
+/** Pages kept for Back can predate the upload or another author's publication. */
+function useFreshPages(changed: boolean): void {
   const router = useRouter();
   useEffect(() => {
-    if (isDone) {
+    if (changed) {
       refreshAfterChange(router);
     }
-  }, [isDone, router]);
+  }, [changed, router]);
 }
 
 function PackageUploadScreen(props: CourseProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
   const { id, has, shown } = course;
-  const { stage, refused, replaced, said, choose, forget, retry, cancel } = useReplacing(
-    { has, into: 'course', target: () => Promise.resolve({ courseId: id }) },
+  const upload = useReplacing(
+    {
+      has,
+      into: 'course',
+      target: () => Promise.resolve({ courseId: id, wasPublished: course.published }),
+    },
     { shown, look: async () => foundIn(await readStored(id), 'course', id) },
   );
+  const { stage, refused, said, retry, cancel } = upload;
   const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
   useScreenOn(during !== null);
-  useFreshPages(stage.kind === 'done');
+  useFreshPages(stage.kind === 'done' || !!refused?.requiresReview);
   const isWorking = stage.kind !== 'choosing' && stage.kind !== 'done';
   return (
     <Page>
       <Header course={course} />
       {stage.kind === 'done' ? null : <Ahead course={course} />}
-      <NotAdded refused={refused} replaced={replaced} />
-      {stage.kind === 'choosing' ? (
-        <Choosing onChoose={choose} onWrong={forget} takeFocus={said !== ''} />
-      ) : null}
+      <PackageChoice course={course} upload={upload} />
       {isWorking ? <Working stage={stage} onRetry={retry} onCancel={cancel} /> : null}
       {stage.kind === 'done' ? <Added added={stage.added} /> : null}
       <VisuallyHidden role="status">{saidOf(stage, said)}</VisuallyHidden>

@@ -18,12 +18,11 @@ export interface NewScormFile {
   contentType: string;
 }
 
-export interface NewScormPackage {
+export interface NewScormPackage extends PackageSeen {
   id: string;
   courseId: string;
   /** What `lastDeletionOf` gave before the upload was read. */
   deletionSeen?: string | null;
-  packageSeen?: PackageSeen['packageSeen'];
   revisionSeen?: number;
   /** Its place in a course made of modules. */
   target?: PackageTarget;

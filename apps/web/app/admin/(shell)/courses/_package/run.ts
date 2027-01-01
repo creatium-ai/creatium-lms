@@ -52,7 +52,7 @@ export const isLost = (code: string): boolean => code === 'unreachable' || code 
 /** The page around the upload hears what this says about the place, before anything is shown. */
 async function tellPlace(run: PackageRun, end: NotAdded, needsRead: boolean): Promise<void> {
   if (needsRead && !run.signal.aborted) {
-    if (publishedMeanwhile(run.into, end)) {
+    if (publishedMeanwhile(end)) {
       run.onPublished?.();
     }
     await run.onLost?.(run.signal);
@@ -71,8 +71,7 @@ interface PackageRefusal {
 async function refusedAt(run: PackageRun, what: PackageToSend, end: NotAdded, allSent: boolean) {
   const lost = isLost(end.code);
   const requiresReview =
-    publishedMeanwhile(run.into, end) ||
-    (run.into === 'module' && (lost || end.code === 'modules_changed'));
+    publishedMeanwhile(end) || (run.into === 'module' && (lost || end.code === 'modules_changed'));
   await tellPlace(run, end, requiresReview || (allSent && lost));
   const changesType = run.has !== 'nothing' && run.has !== what.kind;
   const reasons = refusalTexts({
