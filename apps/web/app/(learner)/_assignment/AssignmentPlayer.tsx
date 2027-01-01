@@ -60,7 +60,7 @@ interface ReviewsProps extends Omit<MineProps, 'task'> {
 
 /** The reviews that the learner gives to others. */
 function Reviews({ peer, peerReview: { questions }, ...about }: ReviewsProps): JSX.Element {
-  const review = usePeerReview({ ...about, questions });
+  const review = usePeerReview({ ...about, questions, reviewId: peer.toReview?.id });
   return <PeerPart peer={peer} questions={questions} review={review} />;
 }
 

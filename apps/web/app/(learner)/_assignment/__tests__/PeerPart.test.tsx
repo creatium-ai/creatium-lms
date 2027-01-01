@@ -27,7 +27,10 @@ const live = { refresh: vi.fn(async () => undefined), fail: vi.fn() };
 
 function Part({ peer }: { peer: MyPeerReviews }): JSX.Element {
   const about = { attemptId: 'a1', live: live as never, work: { show, read } as never };
-  const review = usePeerReview({ ...about, questions, readTask });
+  const review = usePeerReview({
+    ...{ ...about, questions, readTask },
+    reviewId: peer.toReview?.id,
+  });
   return <PeerPart peer={peer} questions={questions} review={review} />;
 }
 const open = (peer: Partial<MyPeerReviews> & Pick<MyPeerReviews, 'next'>) =>
@@ -82,6 +85,17 @@ describe('a review of the work of somebody else', () => {
     const answers = [{ words: 'The start.' }, { points: 4 }];
     expect(sendPeerReview).toHaveBeenCalledWith('a1', 'r1', { answers });
     expect(live.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('opens the next work with nothing typed, also when the last one was taken away', () => {
+    const peer = { ...base, next: 'review' as const, toReview: given };
+    const { rerender } = renderInTheme(<Part peer={peer} />);
+    const words = () => screen.getByLabelText('What is good?') as HTMLTextAreaElement;
+    fireEvent.change(words(), { target: { value: 'The start.' } });
+    rerender(<Part peer={{ ...peer, toReview: { ...given } }} />);
+    expect(words().value).toBe('The start.');
+    rerender(<Part peer={{ ...peer, toReview: { ...given, id: 'r2' } }} />);
+    expect(words().value).toBe('');
   });
 
   it('keeps what was typed when it was not sent, and reads again after a change', async () => {

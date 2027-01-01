@@ -8,7 +8,8 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests_
 import { myNotifications } from '../../../notifications/read.js';
 import * as schema from '../../../schema.js';
 import { readCourseGrading } from '../../course-grades.js';
-import { findLessonToCorrect } from '../../grade-corrections/index.js';
+import { correctGrade, findLessonToCorrect } from '../../grade-corrections/index.js';
+import { peopleInBook, placesOf } from '../../grade-corrections/places.js';
 import { findHandIn } from '../../hand-ins/index.js';
 import { listKeptResults } from '../../scores.js';
 import { findCourseModules, saveCourseModules } from '../../modules/index.js';
@@ -334,14 +335,25 @@ describe('a course with a pass grade', () => {
     expect(await finishedAt(t.db, a.id)).not.toBeNull();
   });
 
-  it('lets a trainer correct the score once learners reviewed the work', async () => {
+  it('lets a trainer correct the score once learners reviewed it, by hand and with a file', async () => {
     const a = await seedPeers(t.db, org, 2, 1);
     await allHandIn(a.people);
     const [ann, ben] = a.people;
     const of = { ...a.of, userId: ben.userId, lessonId: a.items[0] };
-    expect(await findLessonToCorrect(t.db, of)).toMatchObject({ notYet: 'not_accepted' });
+    const notYet = async () => {
+      const [{ enrolmentId }] = await peopleInBook(t.db, a.of, [ben.userId]);
+      const places = await placesOf(t.db, org, [enrolmentId]);
+      const inFile = places.find(({ lessonId }) => lessonId === of.lessonId);
+      return [(await findLessonToCorrect(t.db, of))?.notYet, inFile?.notYet];
+    };
+    expect(await notYet()).toEqual(['not_accepted', 'not_accepted']);
     await ann.reviewNext(4);
-    expect(await findLessonToCorrect(t.db, of)).toMatchObject({ notYet: null });
+    expect(await notYet()).toEqual([null, null]);
+    const correction = { score: 90, reason: 'Said aloud', seen: 0 };
+    expect(await correctGrade(t.db, a.trainer, { ...of, ...correction })).toMatchObject({
+      status: 'saved',
+      changed: true,
+    });
   });
 });
 

@@ -21,13 +21,13 @@ function useCall({ live, work, readTask }: Calling) {
   const [trouble, setTrouble] = useState<PeerTrouble | null>(null);
   const [isBusy, setBusy] = useState(false);
   const busy = useRef(false);
-  /** `otherwise`: what to say when no answer came. True once it is done. */
+  /** `otherwise`: what to say when no answer came. */
   const run = async (
     call: () => Promise<ClientResult<MyHandIns>>,
     otherwise: PeerTrouble,
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     if (busy.current) {
-      return false;
+      return;
     }
     busy.current = true;
     setBusy(true);
@@ -45,7 +45,6 @@ function useCall({ live, work, readTask }: Calling) {
     }
     busy.current = false;
     setBusy(false);
-    return answer.ok;
   };
   return { trouble, isBusy, run };
 }
@@ -53,28 +52,37 @@ function useCall({ live, work, readTask }: Calling) {
 interface Reviewing extends Calling {
   attemptId: string;
   questions: PeerReviewContent['questions'];
+  /** The review that is asked for now. */
+  reviewId: string | undefined;
 }
 
+interface Typed {
+  /** Of which review it is. */
+  reviewId: string | undefined;
+  draft: ReviewDraft;
+  errors: ReviewErrors;
+}
+
+const EMPTY: Pick<Typed, 'draft' | 'errors'> = { draft: {}, errors: {} };
+
 /** Taking the work of somebody else, and sending what the learner says of it. */
-export function usePeerReview({ attemptId, questions, ...calling }: Reviewing) {
-  const [draft, setDraft] = useState<ReviewDraft>({});
-  const [errors, setErrors] = useState<ReviewErrors>({});
+export function usePeerReview({ attemptId, questions, reviewId, ...calling }: Reviewing) {
+  const [typed, setTyped] = useState<Typed>({ reviewId, draft: {}, errors: {} });
+  // The next work never opens with what was typed about the last one.
+  const { draft, errors } = typed.reviewId === reviewId ? typed : EMPTY;
   const { run, trouble, isBusy } = useCall(calling);
   const change = (at: number, text: string) => {
-    setErrors({});
-    setDraft((now) => ({ ...now, [at]: text }));
+    setTyped({ reviewId, draft: { ...draft, [at]: text }, errors: {} });
   };
   const take = () => run(() => takePeerWork(attemptId), 'not_taken');
-  const send = async (reviewId: string): Promise<void> => {
+  const send = async (sending: string): Promise<void> => {
     const checked = checkAnswers(questions, draft);
-    setErrors(checked.ok ? {} : checked.errors);
+    setTyped({ reviewId, draft, errors: checked.ok ? {} : checked.errors });
     if (!checked.ok) {
       return;
     }
     const { answers } = checked;
-    if (await run(() => sendPeerReview(attemptId, reviewId, { answers }), 'failed')) {
-      setDraft({});
-    }
+    await run(() => sendPeerReview(attemptId, sending, { answers }), 'failed');
   };
   return { draft, errors, trouble, isBusy, change, take, send };
 }

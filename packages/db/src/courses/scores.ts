@@ -15,7 +15,7 @@ import {
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isNewestCorrection } from './grade-corrections/rows.js';
-import { isNewestAnswer, scoreOf } from './hand-ins/rows.js';
+import { decisionOf, isNewestAnswer, scoreOf } from './hand-ins/rows.js';
 import { currentAttempt } from './my-course.js';
 import { attemptItemId, itemOfAttempt, reportedKind } from './played.js';
 
@@ -89,11 +89,7 @@ const RESULT = {
   earlierLti: saidByTool(ltiEarlierResults),
   handIn: {
     score: scoreOf,
-    // Enough learners reviewed it: unless a trainer says otherwise, that is final.
-    decision: sql<
-      (typeof handIns.$inferSelect)['decision']
-    >`case when ${handIns.peersDoneAt} is null then ${handIns.decision}
-      else coalesce(${handIns.decision}, 'accept') end`,
+    decision: decisionOf,
   },
   corrected: gradeCorrections.score,
 };

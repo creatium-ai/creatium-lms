@@ -4,10 +4,11 @@ import { type Database } from '../../sign-in.js';
 import { type UnitScope } from '../../unit-scope.js';
 import { enrolledIn } from '../course-scope.js';
 import { findGradedCourse } from '../graded-lessons.js';
+import { isAccepted } from '../hand-ins/rows.js';
 import { isAt } from '../played.js';
 import { countedInReports } from '../progress-counts.js';
 
-const { attempts, enrolments, gradeCorrections, handIns, users } = schema;
+const { attempts, enrolments, gradeCorrections, users } = schema;
 
 /** One person's score in one lesson. The course's own id is the lesson of one without lessons. */
 export interface ScoreOfPerson {
@@ -60,12 +61,11 @@ async function isOpenWork(db: Database, attemptId: string, itemId: string | null
   const [found] = await db
     .select({
       kind: schema.courseItems.kind,
-      decision: sql<string | null>`(select h.decision from ${handIns} h
-        where h.attempt_id = ${attemptId}::uuid order by h.number desc limit 1)`,
+      accepted: isAccepted(sql`${attemptId}::uuid`),
     })
     .from(schema.courseItems)
     .where(itemId === null ? sql`false` : eq(schema.courseItems.id, itemId));
-  return found?.kind === 'assignment' && found.decision !== 'accept';
+  return found?.kind === 'assignment' && !found.accepted;
 }
 
 const correctionsOf = (db: Database, organisationId: string, attemptId: string) =>

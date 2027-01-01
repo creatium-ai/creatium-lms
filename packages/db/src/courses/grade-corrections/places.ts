@@ -4,6 +4,7 @@ import { type Database } from '../../sign-in.js';
 import { type UnitScope } from '../../unit-scope.js';
 import { enrolledIn } from '../course-scope.js';
 import { countedInReports } from '../progress-counts.js';
+import { isAccepted } from '../hand-ins/rows.js';
 import { rowsOf } from '../raw.js';
 import { type NotYet } from './rows.js';
 
@@ -60,11 +61,7 @@ export const placesOf = (
           coalesce(a.item_id, a.past_item_id, e.course_id)::text as "lessonId",
           case
             when a.number < 0 then 'not_started'
-            when i.kind = 'assignment' and (select
-              coalesce(h.decision, case when h.peers_done_at is not null then 'accept' end)
-              from hand_ins h
-              where h.attempt_id = a.id order by h.number desc limit 1)
-              is distinct from 'accept' then 'not_accepted'
+            when i.kind = 'assignment' and not ${isAccepted(sql`a.id`)} then 'not_accepted'
           end as "notYet",
           coalesce(g.number, 0) as "corrections", g.score as "corrected"
         from attempts a
