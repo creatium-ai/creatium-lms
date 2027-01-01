@@ -51,6 +51,7 @@ const lessonAsked = (item: SQL, enrolment: SQL): SQL => sql`
     and (rule->>'percent' is null or wanted.kind in ${SCORED_KINDS})`;
 
 // Done when its required lessons for this learner are. Without any it asks for nothing.
+// Asked first whether it names a module, or every lesson of the course is read for nothing.
 const moduleAsked = (item: SQL, enrolment: SQL): SQL => sql`
   select min(part.title), true, null::int,
     coalesce(jsonb_agg(wanted.id order by wanted.position)
@@ -59,7 +60,8 @@ const moduleAsked = (item: SQL, enrolment: SQL): SQL => sql`
   from course_modules part
   join course_items wanted on wanted.module_id = part.id and ${isRequired(sql`wanted`)}
     and ${isForThem(sql`wanted`, enrolment)}
-  where part.id = (rule->>'module')::uuid and part.course_id = ${item}.course_id
+  where rule->>'module' is not null and part.id = (rule->>'module')::uuid
+    and part.course_id = ${item}.course_id
   group by part.id`;
 
 /**

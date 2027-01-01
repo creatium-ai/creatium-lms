@@ -13,6 +13,7 @@ import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
 import { FOR_OTHERS } from './for-people.js';
 import { closedUntil } from './opening.js';
+import { rulesIn } from './rules-in.js';
 import { isShown, THE_ITEM } from './shown.js';
 import { applyWaits, toScoreAgain } from './waits.js';
 
@@ -89,7 +90,7 @@ async function lessonsOf(
       optional: courseItems.optional,
       attempt: attempts,
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
-      ...orderColumns,
+      ...orderColumns(await rulesIn(tx, courseId)),
     })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
