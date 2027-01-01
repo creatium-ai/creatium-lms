@@ -20,12 +20,15 @@ beforeAll(async () => {
 afterAll(() => t.close());
 beforeEach(async () => {
   org = await seedOrganisation(t.db);
-  [admin, learner] = [await seedActor(t.db, org, 'it_admin'), await seedActor(t.db, org, 'manager')];
+  [admin, learner] = [
+    await seedActor(t.db, org, 'it_admin'),
+    await seedActor(t.db, org, 'manager'),
+  ];
 });
 
 const saved = () =>
   t.db
-    .select({ details: auditEvents.details, actorUserId: auditEvents.actorUserId })
+    .select({ details: auditEvents.details, actorId: auditEvents.actorId })
     .from(auditEvents)
     .where(
       and(
@@ -75,7 +78,7 @@ describe('the language of the company', () => {
     expect(await saveCompanyLanguage(t.db, admin, rules, 'es')).toBe(true);
     expect(await saveCompanyLanguage(t.db, admin, rules, 'es')).toBe(true);
     expect(await findLanguages(t.db, learner)).toEqual({ own: null, company: 'es' });
-    expect(await saved()).toEqual([{ details: { language: 'es' }, actorUserId: admin.id }]);
+    expect(await saved()).toEqual([{ details: { language: 'es' }, actorId: admin.id }]);
     const other = await seedActor(t.db, await seedOrganisation(t.db), 'manager');
     expect(await findLanguages(t.db, other)).toMatchObject({ company: null });
   });
