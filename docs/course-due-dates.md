@@ -86,3 +86,14 @@ whatever is there. `PATCH /learning-paths/{id}/assignments/{assignmentId}` takes
 Due dates of learning paths are separate: `dueAt` never holds one. `pathDueAt` is the soonest day a
 learning path of the person asks for the course. It is left out when there is none, once the course
 is completed, and in the list of courses. A course's own page shows the sooner of the two.
+
+### If an assignment reply is lost
+
+Do not automatically repeat `POST /courses/{id}/enrolment-rules` or
+`POST /learning-paths/{id}/assignments`. While the assignment exists, the same request returns
+`200`. If another admin has removed it, repeating the request creates a new assignment (`201`)
+and can restore learner access.
+
+Use `GET` on the same URL to check the audience and due date. Follow `nextCursor` with `cursor`
+until you find the assignment or reach the last page. If it is missing, confirm that the audience
+should have access again before sending a new `POST`.
