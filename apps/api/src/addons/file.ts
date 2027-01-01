@@ -1,9 +1,17 @@
-import { addonAbout, AddonFile, addonTool, type AddonRead } from '@open-lms/contracts';
+import {
+  addonAbout,
+  AddonFile,
+  addonRunsAt,
+  addonToldAt,
+  partsWithoutHttps,
+  type AddonRead,
+} from '@open-lms/contracts';
+import { type z } from 'zod';
 import { halfCharacterAt, hasTooManyValues } from '../http/json-values.js';
-import { hostsIn, isListed } from './hosts.js';
+import { isListed } from './hosts.js';
 import { addonIcon } from './icon.js';
 
-export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_listed' }>;
+export type WrongFile = Extract<AddonRead, { kind: 'wrong' | 'not_https' | 'not_listed' }>;
 export type ReadFile =
   { kind: 'file'; file: AddonFile; hosts: string[]; icon?: string } | WrongFile;
 
@@ -22,12 +30,27 @@ function jsonOf(text: string): unknown {
   }
 }
 
+const HOOK = ['open_lms_addon', 'webhook', 'url'];
+const valueAt = (json: unknown, path: readonly PropertyKey[]): unknown =>
+  path.reduce<unknown>(
+    (value, key) => (value as Record<PropertyKey, unknown> | null | undefined)?.[key],
+    json,
+  );
+
+/** Why it is not an add-on. A webhook never goes in the clear, so its format says no to http. */
+function whyWrong(json: unknown, { issues }: z.ZodError): WrongFile {
+  const parts = issues.map(({ path }) => path.join('.'));
+  const hook = valueAt(json, HOOK);
+  const isPlainHook = typeof hook === 'string' && /^\s*http:/i.test(hook);
+  return isPlainHook && parts.every((part) => part === HOOK.join('.'))
+    ? { kind: 'not_https', parts: [HOOK.join('.')] }
+    : wrong(parts);
+}
+
 /** Every host the file names: where people are sent, and where we call or send to. */
 function hostsOf(file: AddonFile): string[] {
-  const { loginUrl, redirectUris, targetLinkUri, deepLinkUrl, key } = addonTool(file);
-  const webhook = file.open_lms_addon.webhook?.url;
-  const addresses = [loginUrl, ...redirectUris, targetLinkUri, deepLinkUrl, key.url, webhook];
-  return [...new Set([addonAbout(file).domain, ...hostsIn(addresses)])];
+  const toldAt = addonToldAt(file) ?? [];
+  return [...new Set([addonAbout(file).domain, ...addonRunsAt(file), toldAt].flat())];
 }
 
 /** Reads its icon last: an add-on that is not allowed costs no work on pictures. */
@@ -40,11 +63,27 @@ async function withIcon(file: AddonFile, hosts: string[]): Promise<ReadFile> {
   return icon ? { kind: 'file', file, hosts, icon } : wrong(['open_lms_addon.icon']);
 }
 
+/** What the server takes: add-ons of these hosts, and over http only where a test needs it. */
+export interface Takes {
+  listed: readonly string[];
+  allowHttp: boolean;
+}
+
+/** What is wrong with the addresses of a file that can be read. What its maker has to mend is first. */
+function wrongAddresses(file: AddonFile, hosts: string[], takes: Takes): WrongFile | undefined {
+  const parts = takes.allowHttp ? [] : partsWithoutHttps(file);
+  if (parts.length > 0) {
+    return { kind: 'not_https', parts };
+  }
+  const missing = hosts.filter((host) => !isListed(host, takes.listed));
+  return missing.length > 0 ? { kind: 'not_listed', hosts: missing } : undefined;
+}
+
 /**
  * What the file says, when it is an add-on and each of its addresses is on the list of the server.
  * The list is about hosts and not about names, so another file cannot pass for a listed one.
  */
-export async function readAddonFile(text: string, listed: readonly string[]): Promise<ReadFile> {
+export async function readAddonFile(text: string, takes: Takes): Promise<ReadFile> {
   const json = jsonOf(text);
   if (json === undefined || hasTooManyValues(json)) {
     return wrong();
@@ -55,9 +94,8 @@ export async function readAddonFile(text: string, listed: readonly string[]): Pr
   }
   const read = AddonFile.safeParse(json);
   if (!read.success) {
-    return wrong(read.error.issues.map(({ path }) => path.join('.')));
+    return whyWrong(json, read.error);
   }
   const hosts = hostsOf(read.data);
-  const missing = hosts.filter((host) => !isListed(host, listed));
-  return missing.length > 0 ? { kind: 'not_listed', hosts: missing } : withIcon(read.data, hosts);
+  return wrongAddresses(read.data, hosts, takes) ?? withIcon(read.data, hosts);
 }

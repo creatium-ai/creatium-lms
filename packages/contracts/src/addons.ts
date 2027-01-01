@@ -7,7 +7,8 @@ import { WEBHOOK_EVENTS, WebhookEvent, WebhookUrl } from './webhooks.js';
 
 export const ADDON_LIMITS = { file: 65_536, name: 200, description: 500, icon: 32_768 } as const;
 
-const TOOL_PART = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
+/** The name LTI has for the part about the tool. */
+export const TOOL_PART = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
 const ROSTER_SCOPE = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
 const ROLES_CLAIM = 'https://purl.imsglobal.org/spec/lti/claim/roles';
 const NAME_CLAIMS: readonly string[] = ['name', 'given_name', 'family_name'];
@@ -195,7 +196,12 @@ export const AddonRead = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('addon'),
     name: z.string(),
+    /** What the file calls it. Its addresses can be elsewhere. */
     domain: z.string(),
+    /** The hosts it really runs at, as its addresses say. */
+    runsAt: z.array(z.string()),
+    /** The host its webhook messages go to. Left out when it has no webhook. */
+    toldAt: z.string().optional(),
     maker: z.string(),
     description: z.string().optional(),
     /** As it will be shown: drawn anew, and small. */
@@ -212,6 +218,8 @@ export const AddonRead = z.discriminatedUnion('kind', [
   }),
   /** Not a file we can use. `parts`: where it is wrong, for its maker. */
   z.object({ kind: z.literal('wrong'), parts: z.array(z.string()) }),
+  /** These parts have an address that does not start with https://. */
+  z.object({ kind: z.literal('not_https'), parts: z.array(z.string()) }),
   /** Whoever runs the server has not listed one of its addresses. */
   z.object({ kind: z.literal('not_listed'), hosts: z.array(z.string()) }),
   /** It is there, and the file says nothing new. */

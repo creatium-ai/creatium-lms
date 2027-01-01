@@ -83,6 +83,8 @@ describe('an add-on', () => {
       kind: 'addon',
       name: 'Made-up quiz',
       domain: 'addon.example.test',
+      runsAt: ['addon.example.test'],
+      toldAt: 'addon.example.test',
       maker: 'A made-up maker',
       description: 'Quizzes that are not real.',
       asks: {
@@ -92,6 +94,32 @@ describe('an add-on', () => {
       },
     });
     expect((await tools()).body.items).toEqual([]);
+  });
+
+  it('names the hosts that are really used, whatever the file calls itself', async () => {
+    const at = (host: string) => `https://${host}.example.test/a`;
+    const part = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
+    const file = anAddonFile({
+      ...{ initiate_login_uri: at('lab'), redirect_uris: [at('lab')], jwks_uri: at('keys') },
+      [part]: { ...ADDON[part], target_link_uri: at('lab'), messages: [] },
+      open_lms_addon: {
+        maker: 'A made-up maker',
+        webhook: { url: at('hooks'), events: ['course.completed'] },
+      },
+    });
+    const given = { lti: { ...LTI, addonHosts: ['example.test'] } };
+    expect((await read(file, given).expect(200)).body).toMatchObject({
+      domain: 'addon.example.test',
+      runsAt: ['lab.example.test', 'keys.example.test'],
+      toldAt: 'hooks.example.test',
+    });
+  });
+
+  it('is refused as it is read when an address starts with http', async () => {
+    const file = anAddonFile({ jwks_uri: 'http://addon.example.test/keys' });
+    expect((await read(file).expect(200)).body).toEqual({ kind: 'not_https', parts: ['jwks_uri'] });
+    const refused = await install(NOTHING, {}, file).expect(400);
+    expect(refused.body.error.details[0].path).toBe('file.jwks_uri');
   });
 
   it('says which values of its maker are kept and sent back', async () => {

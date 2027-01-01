@@ -8,7 +8,7 @@ import { EVENT_LABELS, NEEDS_KEY } from '../../webhooks/_copy';
 import { ALLOWED, PRIVACY, ROSTER } from '../_copy/form';
 import * as S from '../_screen/styles';
 import { asksNothing, withEvent, withField } from './access';
-import { ASK, askTitle, madeBy } from './copy';
+import { ASK, askTitle, madeBy, toldAt } from './copy';
 import { WhatChanges } from './WhatChanges';
 
 type Addon = Extract<AddonRead, { kind: 'addon' }>;
@@ -81,6 +81,7 @@ function Events({ addon, allow, onAllow }: ConsentProps): JSX.Element | null {
           onChange={(isOn) => onAllow(withEvent(allow, event, isOn))}
         />
       ))}
+      {addon.toldAt ? <S.Soft>{toldAt(addon.toldAt)}</S.Soft> : null}
       <S.Soft>{ASK.eventsHint}</S.Soft>
     </S.Privacy>
   );

@@ -59,8 +59,9 @@ export function registerAddonUpdate(api: Api, { db, lti, webhooks }: Parts.Addon
     errors: ['not_found', 'conflict', 'lti_unavailable'],
     cacheControl: 'no-store',
     handler: async ({ principal, requestId, body: { file: text, allow, seen } }) => {
-      const { settings, addonHosts, installMode } = Parts.addonContext(lti);
-      const read = await Parts.usableFile(text, addonHosts);
+      const context = Parts.addonContext(lti);
+      const { settings, installMode } = context;
+      const read = await Parts.usableFile(text, Parts.takesOf(context));
       const about = Parts.keptOf(read);
       const now = await addonNow(db(), principal.organisationId, about.domain);
       if (now?.seen !== seen) {
