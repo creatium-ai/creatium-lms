@@ -17,7 +17,8 @@ const request = (n: number, name: string | null) => ({
   course: 'Price objections',
   since: '2026-12-01T09:00:00.000Z',
 });
-const TWO = [request(1, 'Sam Osei'), request(2, null)];
+const SAM = request(1, 'Sam Osei');
+const TWO = [SAM, request(2, null)];
 const fetcher = vi.fn<typeof fetch>();
 const show = (requests = TWO, total = requests.length) =>
   renderInTheme(<TeamRequests waiting={{ total, requests }} />);
@@ -53,7 +54,7 @@ it('approves one, says so, and keeps the others', async () => {
 });
 
 it('declines with a reason, after one question', async () => {
-  show([TWO[0]]);
+  show([SAM]);
   click('Decline Sam Osei');
   expect(fetcher).not.toHaveBeenCalled();
   const field = screen.getByRole<HTMLInputElement>('textbox', { name: /Reason/ });
@@ -62,12 +63,12 @@ it('declines with a reason, after one question', async () => {
   answers('declined');
   click('Decline');
   expect(await screen.findByText('The request of Sam Osei was declined.')).toBeTruthy();
-  expect(sent()[0][1]).toBe('{"approve":false,"reason":"Next month."}');
+  expect(sent()[0]?.[1]).toBe('{"approve":false,"reason":"Next month."}');
   expect(screen.queryByRole('list')).toBeNull();
 });
 
 it('goes back from declining without an answer', () => {
-  show([TWO[0]]);
+  show([SAM]);
   click('Decline Sam Osei');
   click('Cancel');
   expect(screen.getByRole('button', { name: 'Approve Sam Osei' })).toBeTruthy();

@@ -17,7 +17,7 @@ it('reads what waits for the caller, and answers one of them', async () => {
   const done = { status: 'enrolled' };
   const { send, context } = api(done);
   expect(await answerTeamRequest(ID, { approve: true }, context)).toEqual({ ok: true, data: done });
-  const [[url, init]] = send.mock.calls;
+  const [url, init] = send.mock.calls[0] ?? [];
   expect([url, init?.method, init?.body]).toEqual([
     `http://api.test/me/team-requests/${ID}/answer`,
     'POST',
