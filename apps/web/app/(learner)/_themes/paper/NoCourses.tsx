@@ -46,7 +46,7 @@ function Actions({ coach, hasHistory, hasOffers }: NoCoursesProps): JSX.Element 
   const talks = coach !== null && coach.href !== null;
   const toCourses = hasHistory || hasOffers;
   const hasCodes = useHasCodes();
-  if (!toCourses && !talks && !admin && !hasCodes) {
+  if (![toCourses, talks, admin, hasCodes].some(Boolean)) {
     return null;
   }
   return (
