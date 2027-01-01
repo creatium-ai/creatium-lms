@@ -75,6 +75,8 @@ export interface Things {
   handIn: string;
   /** The attempt it is in. */
   handInAttempt: string;
+  /** The file of `handIn`. */
+  handInFile: string;
   /** At an assignment nothing was handed in for. */
   openAttempt: string;
   /** The caller's, playing a file that is in storage. */
@@ -170,6 +172,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     handIn: handIn.id,
     handInAttempt: handIn.attemptId as string,
+    handInFile: (await first(schema.handInFiles)).id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,

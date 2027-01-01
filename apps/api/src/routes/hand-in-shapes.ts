@@ -1,10 +1,17 @@
 import {
   type HandedInWork,
   type HandIn,
+  type HandInFile,
   type HandInRow as HandInListRow,
   type MyHandIns,
 } from '@open-lms/contracts';
-import { type HandInOf, type HandInRow, type MyVersion, type Work } from '@open-lms/db';
+import {
+  type HandInFile as KeptFile,
+  type HandInOf,
+  type HandInRow,
+  type MyVersion,
+  type Work,
+} from '@open-lms/db';
 import { iso } from './course-shapes.js';
 
 export const toWork = (work: HandedInWork): Work => ({
@@ -12,10 +19,21 @@ export const toWork = (work: HandedInWork): Work => ({
   body: work.format === 'text' ? work.text : work.url,
 });
 
-export const toHandIn = ({ format, body, decision, reviewedAt, ...row }: HandInRow): HandIn => ({
+const toFile = ({ contentType: type, ...file }: KeptFile): HandInFile => ({ ...file, type });
+const toFiles = (files: readonly KeptFile[]) => files.length > 0 && { files: files.map(toFile) };
+
+export const toHandIn = ({
+  format,
+  body,
+  decision,
+  reviewedAt,
+  files,
+  ...row
+}: HandInRow & { files: KeptFile[] }): HandIn => ({
   id: row.id,
   number: row.number,
   work: format === 'text' ? { format, text: body } : { format, url: body },
+  ...toFiles(files),
   handedInAt: iso(row.handedInAt),
   review:
     decision && reviewedAt
@@ -28,12 +46,14 @@ export const roundOf = ({ earlierRound }: Pick<MyVersion, 'earlierRound'>) =>
   earlierRound && { earlierRound };
 
 interface Mine {
-  versions: MyVersion[];
+  versions: (MyVersion & { files: KeptFile[] })[];
+  files: KeptFile[];
   canHandIn: boolean;
 }
 
-export const toMyHandIns = ({ versions, canHandIn }: Mine): MyHandIns => ({
+export const toMyHandIns = ({ versions, files, canHandIn }: Mine): MyHandIns => ({
   items: versions.map((version) => ({ ...toHandIn(version), ...roundOf(version) })),
+  ...toFiles(files),
   canHandIn,
 });
 

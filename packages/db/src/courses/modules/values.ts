@@ -29,6 +29,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     /** Only an assignment has them. The ways are written as `text,link`. */
     instructions?: string | null;
     handInWays?: string | null;
+    /** The author did not say whether files can come too: an item that is there stays as it is. */
+    filesNotSaid?: true;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -47,6 +49,7 @@ export function itemColumns({
   videoId = null,
   instructions = null,
   handInWays = null,
+  filesNotSaid: _said,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });

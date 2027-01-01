@@ -27,6 +27,7 @@ export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';
 export * from './file-name.js';
+export * from './hand-in-files.js';
 export * from './hand-ins.js';
 export { withoutControl } from './plain-text.js';
 export * from './lesson-file.js';

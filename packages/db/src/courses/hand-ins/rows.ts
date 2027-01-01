@@ -27,6 +27,15 @@ export const versionsOf = (
 /** Whether it was handed in before the learner began to renew their certificate. */
 export const ofEarlierRound = sql<boolean>`(${attempts.pastItemId} is not null)`;
 
+/** `attempts` are those of the same person at the same lesson, in every round of the course. */
+export const ofSameLesson = (
+  asked: Pick<typeof attempts, 'enrolmentId' | 'itemId' | 'pastItemId'>,
+) =>
+  and(
+    eq(asked.enrolmentId, attempts.enrolmentId),
+    sql`coalesce(${asked.itemId}, ${asked.pastItemId}) = ${attemptItemId}`,
+  );
+
 export type MyVersion = HandInRow & { earlierRound: boolean };
 
 /** What this learner handed in for the same assignment in every round, the newest round first. */
@@ -35,12 +44,11 @@ export async function versionsInAllRounds(
   { organisationId, attemptId }: Pick<HandInRow, 'organisationId' | 'attemptId'>,
 ): Promise<MyVersion[]> {
   const asked = alias(attempts, 'asked');
-  const sameLesson = sql`coalesce(${asked.itemId}, ${asked.pastItemId}) = ${attemptItemId}`;
   const rows = await db
     .select({ version: handIns, earlierRound: ofEarlierRound })
     .from(handIns)
     .innerJoin(attempts, eq(attempts.id, handIns.attemptId))
-    .innerJoin(asked, and(eq(asked.enrolmentId, attempts.enrolmentId), sameLesson))
+    .innerJoin(asked, ofSameLesson(asked))
     .where(and(eq(handIns.organisationId, organisationId), eq(asked.id, attemptId)))
     .orderBy(desc(attempts.number), desc(handIns.number));
   return rows.map(({ version, earlierRound }) => ({ ...version, earlierRound }));

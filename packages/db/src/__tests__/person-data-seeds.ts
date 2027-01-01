@@ -11,6 +11,7 @@ import { seedCourse } from './course-seeds.js';
 import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { HANDED_IN_PDF } from './module-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -165,8 +166,9 @@ async function giveCourses(
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  const handInId = randomUUID();
   await db.insert(schema.handIns).values({
-    id: randomUUID(),
+    id: handInId,
     organisationId,
     attemptId: attempt.id,
     number: 1,
@@ -177,6 +179,12 @@ async function giveCourses(
     score: 90,
     reviewedAt: new Date(),
     reviewedBy: mentor.id,
+  });
+  await db.insert(schema.handInFiles).values({
+    ...{ id: randomUUID(), organisationId, attemptId: attempt.id, handInId },
+    name: 'Plan.pdf',
+    contentType: 'application/pdf',
+    bytes: HANDED_IN_PDF,
   });
   return { courseId, attemptId: attempt.id };
 }

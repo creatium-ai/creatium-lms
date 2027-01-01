@@ -5,6 +5,7 @@ import { type Api } from '../http/route.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { toMyHandIns, toWork } from './hand-in-shapes.js';
 import { REFUSED } from './learning-refusals.js';
+import { registerMyHandInFiles } from './my-hand-in-files.js';
 
 const PATH = '/me/attempts/:attemptId/hand-ins';
 
@@ -17,6 +18,7 @@ const NOT_HANDED_IN = {
 
 /** What I handed in for one assignment. An attempt of anyone else does not exist here. */
 export function registerMyHandIns(api: Api, db: () => Database): void {
+  registerMyHandInFiles(api, db);
   api.route({
     method: 'get',
     path: PATH,
@@ -45,7 +47,8 @@ export function registerMyHandIns(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, log }) => {
       const { organisationId, id: userId } = principal;
-      const sent = { organisationId, userId, ...params, id: body.id, ...toWork(body.work) };
+      const { id, files } = body;
+      const sent = { organisationId, userId, ...params, id, files, ...toWork(body.work) };
       const result = await handInWork(db(), sent);
       if (result.status !== 'handed_in_now') {
         throw NOT_HANDED_IN[result.status]();

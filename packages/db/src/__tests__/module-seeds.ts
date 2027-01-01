@@ -57,7 +57,10 @@ export const ASSIGNMENT_ITEM = {
   handInWays: 'text,link',
 } satisfies ItemValues;
 
-/** Someone's attempt at an assignment, with one version handed in that waits. */
+/** The bytes of a small PDF. */
+export const HANDED_IN_PDF = Buffer.from('%PDF-1.7\nMy talk\n%%EOF\n');
+
+/** Someone's attempt at an assignment, with one version and its file handed in that waits. */
 export async function seedHandIn(
   db: Database,
   {
@@ -82,6 +85,14 @@ export async function seedHandIn(
       body: 'My talk starts with a question.',
     })
     .returning();
+  const place = { organisationId, attemptId: attempt.id, handInId: version.id };
+  await db.insert(schema.handInFiles).values({
+    ...place,
+    id: randomUUID(),
+    name: 'My talk.pdf',
+    contentType: 'application/pdf',
+    bytes: HANDED_IN_PDF,
+  });
   return { attemptId: attempt.id, handInId: version.id };
 }
 

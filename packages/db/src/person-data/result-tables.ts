@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
 import { ofAttempt, own, PLACE } from './person-tables.js';
@@ -22,6 +23,18 @@ export const RESULT_TABLES: readonly GivenTable[] = [
     leaves: columns('organisation_id reviewed_by'),
     whose: ofAttempt,
     large: 10,
+  },
+  {
+    table: schema.handInFiles,
+    time: schema.handInFiles.createdAt,
+    file: 'learning',
+    as: 'assignment_files',
+    why: 'the files they sent with that work, as base64',
+    gives: columns('id attempt_id hand_in_id name content_type bytes created_at'),
+    leaves: ['organisation_id'],
+    reads: { bytes: sql`encode(bytes, 'base64')` },
+    whose: ofAttempt,
+    large: 1,
   },
   {
     table: schema.ltiResults,

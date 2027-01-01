@@ -33,7 +33,7 @@ const rowsOf = (attemptId: string) =>
 describe('handing in', () => {
   it('keeps the work, which waits and completes nothing', async () => {
     const a = await seedAssignment(t.db, org);
-    expect(await a.read()).toEqual({ status: 'found', versions: [], canHandIn: true });
+    expect(await a.read()).toEqual({ status: 'found', versions: [], files: [], canHandIn: true });
 
     expect(await a.handIn('My plan')).toMatchObject({
       status: 'handed_in_now',

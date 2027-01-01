@@ -36,8 +36,9 @@ const OPTIONAL_VERSION = 6;
 /** Knows what is hidden. */
 const HIDDEN_VERSION = 7;
 const ASSIGNMENT_VERSION = 8;
+const ASSIGNMENT_FILES_VERSION = 9;
 /** The newest that is read here. */
-export const NEWEST_VERSION = ASSIGNMENT_VERSION;
+export const NEWEST_VERSION = ASSIGNMENT_FILES_VERSION;
 
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
@@ -183,7 +184,7 @@ function versionOf(content: ItemContentInFile): number {
     return ORDER_VERSION;
   }
   if (content.kind === 'assignment') {
-    return ASSIGNMENT_VERSION;
+    return content.files ? ASSIGNMENT_FILES_VERSION : ASSIGNMENT_VERSION;
   }
   if (content.kind === 'file') {
     return FILE_LESSON_VERSION;
