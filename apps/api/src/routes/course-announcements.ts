@@ -9,9 +9,11 @@ import {
   isCursorTime,
   LearnerAnnouncements,
   permissionsOf,
+  SEES_ANNOUNCEMENT_COUNTS,
   SENDS_ANNOUNCEMENTS,
 } from '@open-lms/contracts';
 import {
+  type AnnouncementForAuthor,
   createAnnouncement,
   DAILY_NOTIFICATIONS,
   type Database,
@@ -21,6 +23,7 @@ import {
   myAnnouncements,
 } from '@open-lms/db';
 import { z } from 'zod';
+import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
 import { changedMeanwhile } from '../http/changed-meanwhile.js';
@@ -57,6 +60,13 @@ function answer<T extends { id: string; createdAt: string }>(rows: T[] | undefin
   return { items, nextCursor };
 }
 
+/** How many got and opened one is progress. Units alone do not count here. */
+function toAuthor(row: AnnouncementForAuthor, { permissions }: Principal): CourseAnnouncement {
+  return row.sent && !SEES_ANNOUNCEMENT_COUNTS.some((one) => permissions.includes(one))
+    ? { ...row, sent: { at: row.sent.at } }
+    : row;
+}
+
 const CREATE_REFUSED = {
   not_allowed: () => refusalOf('not_allowed'),
   not_found: noSuchCourse,
@@ -89,7 +99,11 @@ function registerReads(api: Api, db: UseDb): void {
     errors: ['not_found'],
     handler: async ({ principal, params, query }) => {
       const key = { organisationId: principal.organisationId, courseId: params.courseId };
-      return answer(await listAnnouncements(db(), key, page(query)), query.limit);
+      const rows = await listAnnouncements(db(), key, page(query));
+      return answer(
+        rows?.map((row) => toAuthor(row, principal)),
+        query.limit,
+      );
     },
   });
 
@@ -133,7 +147,7 @@ function registerCreate(api: Api, db: UseDb): void {
       if (result.status !== 'saved') {
         throw CREATE_REFUSED[result.status]();
       }
-      return result.announcement;
+      return toAuthor(result.announcement, principal);
     },
   });
 }
@@ -158,7 +172,7 @@ function registerChanges(api: Api, db: UseDb): void {
       if (result.status !== 'saved') {
         throw refused(result.status);
       }
-      return result.announcement;
+      return toAuthor(result.announcement, principal);
     },
   });
 

@@ -65,6 +65,15 @@ describe('the announcements of a course for its authors', () => {
     expect(card.textContent).toContain('Sent to 12 people, 5 opened');
   });
 
+  it('says nothing of a sending to who may not see the counts', async () => {
+    await show([one({ sent: { at: SENT.at } })]);
+    const card = screen.getByRole('group', { name: 'Announcements' });
+    expect(card.textContent).toContain('14 Dec 2026');
+    expect(card.textContent).not.toMatch(/sent|opened|unknown|undefined/i);
+    press('Delete New lesson');
+    expect(screen.getByText(/The notification that was sent stays/)).toBeTruthy();
+  });
+
   it('says so when they cannot be loaded, and shows nothing to who may not', async () => {
     vi.mocked(fetchAnnouncements).mockResolvedValueOnce(lost);
     renderInTheme(await loadAnnouncementsCard(aCourse(), true));

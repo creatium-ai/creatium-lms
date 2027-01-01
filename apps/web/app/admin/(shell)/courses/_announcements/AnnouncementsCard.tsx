@@ -28,7 +28,8 @@ type Opened = { kind: 'write' | 'delete'; item: CourseAnnouncement | null } | nu
 const SHOWN = 160;
 
 function Row({ item, open }: { item: CourseAnnouncement; open: (to: Opened) => void }) {
-  const { title, text, createdAt, editedAt, sent } = item;
+  const { title, text, createdAt, editedAt } = item;
+  const sent = sentText(item.sent);
   return (
     <li>
       <h3>{title}</h3>
@@ -40,7 +41,7 @@ function Row({ item, open }: { item: CourseAnnouncement; open: (to: Opened) => v
           <LocalDate iso={createdAt} dayFirst />
           {editedAt === null ? null : ', edited'}
         </span>
-        {sent === null ? null : <span>{sentText(sent)}</span>}
+        {sent === null ? null : <span>{sent}</span>}
         <S.RowWays>
           <EditButton
             type="button"

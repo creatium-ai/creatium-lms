@@ -114,7 +114,7 @@ describe('sending', () => {
     expect(inbox.body.items).toHaveLength(1);
     expect(inbox.body.items[0]).toMatchObject({ title: WORDS.title });
     await learner.call('put', `/me/notifications/${wanted.id}/opened`);
-    const { items } = CourseAnnouncements.parse((await author.call('get', path)).body);
+    const { items } = CourseAnnouncements.parse((await admin.call('get', path)).body);
     expect(items).toMatchObject([{ title: 'Changed', sent: { opened: 1 } }]);
   });
 
@@ -136,6 +136,22 @@ describe('sending', () => {
     const posted = await author.call('post', path, body());
     expect([posted.status, posted.body.sent]).toEqual([201, null]);
     expect((await learner.call('get', '/me/notifications')).body.items).toEqual([]);
+  });
+
+  it('tells how many got and opened it only to who may see progress', async () => {
+    const { path } = await course();
+    const wanted = body({ notify: true });
+    await admin.call('post', path, wanted);
+    const seenBy = async (person: Actor) => (await person.call('get', path)).body.items[0].sent;
+    const at = expect.any(String);
+    const counts = { at, recipients: 1, opened: 0 };
+    expect(await seenBy(author)).toEqual({ at });
+    expect(await seenBy(admin)).toEqual(counts);
+    expect(await seenBy(await w.actor(['author', 'manager']))).toEqual(counts);
+    const one = `${path}/${wanted.id}`;
+    const edit = { title: 'Changed', text: WORDS.text, was: WORDS };
+    expect((await author.call('put', one, edit)).body.sent).toEqual({ at });
+    expect((await admin.call('put', one, edit)).body.sent).toEqual(counts);
   });
 
   it('needs a published course', async () => {

@@ -1,3 +1,5 @@
+import type { CourseAnnouncement } from '@open-lms/contracts';
+
 export const ANNOUNCEMENTS_COPY = {
   title: 'Announcements',
   write: 'Write',
@@ -39,5 +41,8 @@ const WRONG: Readonly<Record<string, string>> = {
 export const wrongText = (kind: string): string => WRONG[kind] ?? TRY_AGAIN;
 
 const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
-export const sentText = ({ recipients, opened }: { recipients: number; opened: number }): string =>
-  `Sent to ${people(recipients)}, ${opened} opened`;
+/** Nothing for who may not see the counts: the API leaves them out. */
+export const sentText = (sent: CourseAnnouncement['sent']): string | null =>
+  sent?.recipients === undefined || sent.opened === undefined
+    ? null
+    : `Sent to ${people(sent.recipients)}, ${sent.opened} opened`;

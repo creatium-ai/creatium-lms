@@ -16,6 +16,12 @@ export const SENDS_ANNOUNCEMENTS = [
   'platform.manage',
 ] as const satisfies readonly Permission[];
 
+/** Who is told how many got and opened one: any of these, over the whole company. */
+export const SEES_ANNOUNCEMENT_COUNTS = [
+  'progress.read',
+  'platform.manage',
+] as const satisfies readonly Permission[];
+
 const id = z.guid();
 const count = z.int().nonnegative();
 const words = {
@@ -73,10 +79,15 @@ export type LearnerAnnouncement = z.infer<typeof LearnerAnnouncement>;
 export const LearnerAnnouncements = z.object({ items: z.array(LearnerAnnouncement), nextCursor });
 export type LearnerAnnouncements = z.infer<typeof LearnerAnnouncements>;
 
-/** As those who may change the course see it. `sent` is null when no notification went out. */
+/**
+ * As those who may change the course see it. `sent` is null when no notification went out, and
+ * without its counts for who may not see them.
+ */
 export const CourseAnnouncement = LearnerAnnouncement.extend({
   editedAt: z.string().nullable(),
-  sent: z.object({ at: z.string(), recipients: count, opened: count }).nullable(),
+  sent: z
+    .object({ at: z.string(), recipients: count.optional(), opened: count.optional() })
+    .nullable(),
 });
 export type CourseAnnouncement = z.infer<typeof CourseAnnouncement>;
 export const CourseAnnouncements = z.object({ items: z.array(CourseAnnouncement), nextCursor });
