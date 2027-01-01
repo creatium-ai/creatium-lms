@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject 
 import { clockText } from '../_courses/course-row';
 import { Quiet } from './CourseView.styles';
 import { GLASS } from './Outline.styles';
-import { useCaptionTrack } from './VideoCaptions';
+import { useCaptionState, useCaptionTrack } from './VideoCaptions';
 import { Rule } from './VideoCover.styles';
 
 const PAGE_SIZE = 20;
@@ -29,8 +29,8 @@ const Rows = styled(RowList)(({ theme }) => ({
 
 type Cues = VTTCue[] | 'error' | null;
 
-function useCues(element: HTMLTrackElement): Cues {
-  const [cues, setCues] = useState<Cues>(null);
+function useCues(player: HTMLVideoElement, element: HTMLTrackElement): Cues {
+  const [cues, setCues] = useCaptionState<Cues>(player, () => null);
   useEffect(() => {
     const loaded = () => setCues(Array.from(element.track.cues ?? []) as VTTCue[]);
     const failed = () => setCues('error');
@@ -46,7 +46,7 @@ function useCues(element: HTMLTrackElement): Cues {
       element.removeEventListener('load', loaded);
       element.removeEventListener('error', failed);
     };
-  }, [element]);
+  }, [element, setCues]);
   return cues;
 }
 
@@ -62,7 +62,7 @@ function transcriptPage(requested: number, count: number) {
 }
 
 function Lines({ player, element }: LinesProps): JSX.Element {
-  const cues = useCues(element);
+  const cues = useCues(player, element);
   const [requestedPage, setPage] = useState(1);
   if (cues === null) {
     return <Quiet role="status">Loading transcript...</Quiet>;

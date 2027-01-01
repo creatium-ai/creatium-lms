@@ -365,26 +365,67 @@ describe('reading a video transcript', () => {
   }
 
   it.each([
-    [21, 10, 1],
-    [41, 21, 21],
-    [21, 25, 21],
-  ])('keeps a valid transcript page when %i cues become %i', async (before, after, first) => {
+    [21, 10, /Old 21/, 1, 'player'],
+    [41, 21, /Old 41/, 21, 'player'],
+    [21, 25, /Old 21/, 21, 'cue'],
+    [25, 21, /Old 21/, 21, 'cue'],
+  ] as const)(
+    'keeps a valid transcript page when %i cues become %i',
+    async (before, after, name, first, focus) => {
+      const { german } = await captioned();
+      await toggleTranscript();
+      german.load(...Array.from({ length: before }, (_, i) => `Old ${i + 1}`));
+      for (let i = 20; i < before; i += 20) {
+        fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      }
+      const cue = screen.getByRole('button', { name });
+      cue.focus();
+      await renewGermanText();
+      german.load(...Array.from({ length: after }, (_, i) => `Updated ${i + 1}`));
+      expect(screen.getByText(`Updated ${first}`)).toBeTruthy();
+      expect(document.activeElement).toBe(focus === 'player' ? video() : cue);
+      if (after > 20) {
+        fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+        expect(screen.getByText('Updated 1')).toBeTruthy();
+      } else {
+        expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+      }
+    },
+  );
+
+  it('returns focus to the player when refreshed captions remove the pager', async () => {
     const { german } = await captioned();
     await toggleTranscript();
-    german.load(...Array.from({ length: before }, (_, i) => `Old ${i + 1}`));
-    for (let i = 20; i < before; i += 20) {
-      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    }
-    expect(screen.getByText(`Old ${before}`)).toBeTruthy();
+    german.load(...Array.from({ length: 21 }, (_, i) => `Line ${i + 1}`));
+    screen.getByRole('button', { name: 'Next page' }).focus();
     await renewGermanText();
-    german.load(...Array.from({ length: after }, (_, i) => `Updated ${i + 1}`));
-    expect(screen.getByText(`Updated ${first}`)).toBeTruthy();
-    if (after > 20) {
-      fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
-      expect(screen.getByText('Updated 1')).toBeTruthy();
-    } else {
-      expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
-    }
+    german.load('Only line');
+    expect(screen.queryByRole('navigation', { name: 'Transcript pages' })).toBeNull();
+    expect(document.activeElement).toBe(video());
+  });
+
+  it('respects a focus move while the refreshed text is loading', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('First', 'Second');
+    screen.getByRole('button', { name: /Second/ }).focus();
+    await renewGermanText();
+    const language = screen.getByRole('combobox');
+    language.focus();
+    german.load('First');
+    expect(screen.queryByText('Second')).toBeNull();
+    expect(document.activeElement).toBe(language);
+  });
+
+  it('returns focus to the player when a caption error removes the focused cue', async () => {
+    const { german } = await captioned();
+    await toggleTranscript();
+    german.load('Original');
+    screen.getByRole('button', { name: /Original/ }).focus();
+    await renewGermanText();
+    fireEvent.error(german.element);
+    expect(screen.getByText('Transcript could not load.')).toBeTruthy();
+    expect(document.activeElement).toBe(video());
   });
 
   it('refreshes changed captions in place without replacing the active cue or the other language', async () => {
