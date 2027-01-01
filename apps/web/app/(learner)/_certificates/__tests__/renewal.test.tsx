@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
@@ -11,6 +11,10 @@ import { EarnedCertificate } from '../EarnedCertificate';
 import { isRenewable, whyNot } from '../renewal';
 
 vi.mock('../../../_lms/leave', () => ({ leaveFor: vi.fn() }));
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../test/next-navigation')).navigationMock,
+);
 
 const courseId = 'aaaabbbb-7faf-4904-8308-e9f1445c5315';
 const RENEWAL = `/learner-api/me/courses/${courseId}/certificate/renewal`;
@@ -87,6 +91,97 @@ describe('when a certificate can be renewed', () => {
     expect(screen.getByText('Expired', { exact: false })).toBeTruthy();
     expect(question.textContent).toContain('The lessons start again.');
     expect(question.textContent).not.toContain('stays valid');
+  });
+});
+
+describe('returning to an open course', () => {
+  it('never leaves stale actions after a failed recheck and can recover', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Certificate' }));
+    (await screen.findByRole('button', { name: 'Print' })).focus();
+    const get = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error('Offline'));
+    vi.stubGlobal('fetch', get);
+    fireEvent.focus(window);
+    const retry = await screen.findByRole('button', { name: 'Retry certificate' });
+    expect(document.activeElement).toBe(retry);
+    expect(button('Certificate')).toBeNull();
+    expect(button('Renew')).toBeNull();
+    get.mockResolvedValueOnce(Response.json(award));
+    fireEvent.click(retry);
+    const certificate = await screen.findByRole('button', { name: 'Certificate' });
+    expect(document.activeElement).toBe(certificate);
+  });
+
+  it('ignores the old read when the renewal finishes before it returns', async () => {
+    const view = show({ renewing: true, opens: true });
+    await screen.findByText('Mar 28, 2027');
+    let release = (_: Response): void => undefined;
+    const pending = new Promise<Response>((resolve) => (release = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockReturnValueOnce(pending)
+        .mockResolvedValueOnce(Response.json({ ...award, expiresOn: '2028-03-28' })),
+    );
+    fireEvent.focus(window);
+    view.rerender(<EarnedCertificate courseId={courseId} opens />);
+    await screen.findByText('Mar 28, 2028');
+    await act(async () => release(Response.json(award)));
+    expect(screen.getByText('Mar 28, 2028')).toBeTruthy();
+    expect(button('Renew')).toBeNull();
+  });
+
+  it('keeps the in-flight renewal intact on return', async () => {
+    let release = (_: Response): void => undefined;
+    post.mockReturnValue(new Promise((resolve) => (release = resolve)));
+    const { yes } = await ask();
+    fireEvent.click(yes);
+    held = { ...award, status: 'withdrawn' };
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    release(Response.json(begun));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledOnce());
+  });
+
+  it('keeps the dialog open on expiry without letting the learner print a valid copy', async () => {
+    vi.setSystemTime(new Date('2027-03-27T23:59:59.000Z'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Certificate' }));
+    const dialog = await screen.findByRole('dialog');
+    const inside = within(dialog);
+    inside.getByRole('button', { name: 'Print' }).focus();
+    expect(inside.getByText('Valid')).toBeTruthy();
+
+    vi.setSystemTime(new Date('2027-03-28T00:00:00.000Z'));
+    held = { ...award, status: 'expired' };
+    fireEvent.focus(window);
+    await inside.findByText('Expired');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(inside.queryByRole('button', { name: 'Print' })).toBeNull();
+    expect(inside.queryByRole('button', { name: 'Download PDF' })).toBeNull();
+    expect(screen.getAllByText(award.recipient)).toHaveLength(1);
+  });
+
+  it('offers renewal on the first eligible UTC day without a reload', async () => {
+    vi.setSystemTime(new Date('2027-01-26T23:59:59.000Z'));
+    show();
+    await screen.findByRole('button', { name: 'Certificate' });
+    expect(button('Renew')).toBeNull();
+    vi.setSystemTime(new Date('2027-01-27T00:00:00.000Z'));
+    fireEvent.focus(window);
+    expect(await screen.findByRole('button', { name: 'Renew' })).toBeTruthy();
+  });
+
+  it('takes away the award if the server reports it withdrawn', async () => {
+    show();
+    await screen.findByRole('button', { name: 'Certificate' });
+    held = { ...award, status: 'withdrawn' };
+    fireEvent.focus(window);
+    await waitFor(() => expect(button('Certificate')).toBeNull());
+    expect(button('Renew')).toBeNull();
   });
 });
 
