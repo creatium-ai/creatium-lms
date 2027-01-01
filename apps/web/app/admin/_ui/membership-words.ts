@@ -14,6 +14,7 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'group.person_added': 'added',
   'group.person_removed': 'removed',
   'enrolment.added': 'enrolled',
+  'enrolment.several_added': 'gave courses to people in',
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
   'enrolment.waitlisted': 'put on the waitlist',

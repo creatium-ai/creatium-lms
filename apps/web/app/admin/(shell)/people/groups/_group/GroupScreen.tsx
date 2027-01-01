@@ -5,6 +5,7 @@ import { EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { useCleanAddress } from '../../../../_list/paging';
 import { GiveCourse } from '../../../courses/_assigned/GiveCourse';
+import { GiveEveryone } from '../../../courses/_give/GiveEveryone';
 import { Said } from '../../../courses/_assigned/Said';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { ActionLink, Card, PageStack } from '../../../../_ui/parts';
@@ -71,6 +72,7 @@ function GroupHead({ group, canAdd, canGiveCourse, changes }: GroupHeadProps): J
           {canGiveCourse ? (
             <GiveCourse group={{ kind: 'group', id, name, memberCount: size }} onSaid={setSaid} />
           ) : null}
+          {canGiveCourse && size > 0 ? <GiveEveryone from={{ kind: 'group', id }} /> : null}
           {canAdd ? <AddPeople groupId={group.id} changes={changes} /> : null}
         </S.HeadActions>
       </S.HeadRow>

@@ -274,6 +274,13 @@ describe('an audit record as a sentence', () => {
     );
   });
 
+  it('says that someone gave several courses at once', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.several_added', subject }))).toBe(
+      'Asha Rao gave courses to people in this organization',
+    );
+  });
+
   it('says that a category of courses got another name', () => {
     const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
     expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(

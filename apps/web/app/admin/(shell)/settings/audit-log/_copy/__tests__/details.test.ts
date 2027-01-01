@@ -166,6 +166,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
+  'enrolment.several_added': ['organisation', { people: '12', courses: '3', enrolments: '30' }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],

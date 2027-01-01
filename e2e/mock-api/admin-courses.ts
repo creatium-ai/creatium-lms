@@ -54,6 +54,7 @@ import {
 } from './course-due.ts';
 import { publishedUnseen as publishedSince } from './delete-seen.ts';
 import { checkAssignFile, saveAssignFile, type FileCall } from './assign-file.ts';
+import { checkGiveCourses, saveGiveCourses } from './give-courses.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -731,26 +732,51 @@ const fileCall = (call: Call): FileCall => ({
   },
 });
 
+interface Given {
+  person: Person;
+  course: Course;
+}
+
+/** Enrolls one person by hand, or takes them back, with these days. */
+function assign(
+  call: Call,
+  { person, course }: Given,
+  ownDueAt: string | null,
+  endsAt: string | null,
+): void {
+  const { state } = call;
+  const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
+  if (!state.enrolments.includes(row)) {
+    state.enrolments.push(row);
+  }
+  if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
+    state.removalReviews.delete(row.enrolmentId);
+  }
+  Object.assign(row, { removedAt: null, byHand: true, ownDueAt, endsAt });
+  state.byRule.delete(row.enrolmentId);
+}
+
+/** Every course for every person, unless the next enrollment is to be refused or to end unclear. */
+function giveCourses(call: Call): Answer {
+  const { state, body } = call;
+  const refused = refusedOnce(state, 'refuseNext');
+  if (refused) {
+    return refused;
+  }
+  const answer = saveGiveCourses(body, fileCall(call), (given, due) =>
+    assign(call, given, due ? ownDueOf(due) : null, null),
+  );
+  return refusedOnce(state, 'breakNext') ?? answer;
+}
+
 /** Null when the answer is to be lost: the courses are assigned all the same. */
 function assignFile(call: Call): Answer | null {
   const { state, query } = call;
   const answer = saveAssignFile({
     ...fileCall(call),
     seen: query.get('seen'),
-    assign: ({ person, course, due, ends }) => {
-      const row = rowOf(call, course, person.id) ?? enrolled(course.id, person, randomUUID());
-      if (!state.enrolments.includes(row)) {
-        state.enrolments.push(row);
-      }
-      if (row.removedAt !== null || state.byRule.has(row.enrolmentId)) {
-        state.removalReviews.delete(row.enrolmentId);
-      }
-      Object.assign(row, {
-        ...{ removedAt: null, byHand: true },
-        ...{ ownDueAt: due && endOfDay(due), endsAt: ends && endOfDay(ends) },
-      });
-      state.byRule.delete(row.enrolmentId);
-    },
+    assign: ({ person, course, due, ends }) =>
+      assign(call, { person, course }, due && endOfDay(due), ends && endOfDay(ends)),
   });
   const isLost = state.loseNext;
   state.loseNext = false;
@@ -968,6 +994,13 @@ const ROUTES: readonly Route[] = [
     run: (call) => checkAssignFile(fileCall(call)),
   },
   { method: 'POST', pattern: at('/enrolments/spreadsheet'), access: ENROL, run: assignFile },
+  {
+    method: 'POST',
+    pattern: at('/enrolments/several/check'),
+    access: ENROL,
+    run: (call) => checkGiveCourses(call.body, fileCall(call)),
+  },
+  { method: 'POST', pattern: at('/enrolments/several'), access: ENROL, run: giveCourses },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'PATCH',

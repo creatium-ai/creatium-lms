@@ -27,8 +27,16 @@ import {
   scormPackage,
 } from './audit-packages.js';
 import { count as countOf } from './audit-people.js';
+import {
+  type EnrolmentEnd,
+  enrolmentEnd,
+  type EnrolmentGiven,
+  enrolmentGiven,
+  type SeveralGiven,
+  severalGiven,
+} from './audit-courses-given.js';
 import { id, oneOf } from './audit-roles.js';
-import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
 
@@ -81,9 +89,6 @@ const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
 });
 
 const KEEPERS = ['rule', 'path'] as const;
-export type EnrolmentGiven = { courseId: string; due?: DueKind };
-/** UTC days, or `none`. */
-export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
@@ -91,24 +96,6 @@ export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[numbe
 type RequestAnswered = { courseId: string };
 const requestAnswered = ({ courseId }: RequestAnswered): RequestAnswered => ({
   courseId: id(courseId),
-});
-
-const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
-  courseId: id(courseId),
-  ...dueKind(due),
-});
-
-function day(value: unknown): string {
-  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
-    throw new Error('audit: an end of access is recorded by its days only');
-  }
-  return value;
-}
-
-const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
-  courseId: id(courseId),
-  from: day(from),
-  to: day(to),
 });
 
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
@@ -139,6 +126,7 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'course.survey_changed': SurveyChange;
   'course.picture_ordered': PictureOrdered;
   'enrolment.added': EnrolmentGiven;
+  'enrolment.several_added': SeveralGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.waitlisted': RequestAnswered;
@@ -169,6 +157,7 @@ export const COURSE_DETAILS = {
   'course.survey_changed': surveyChange,
   'course.picture_ordered': pictureOrdered,
   'enrolment.added': enrolmentGiven,
+  'enrolment.several_added': severalGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   'enrolment.waitlisted': requestAnswered,
@@ -200,6 +189,7 @@ export const COURSE_TARGETS = {
   'course.survey_changed': 'course',
   'course.picture_ordered': 'course',
   'enrolment.added': 'person',
+  'enrolment.several_added': 'organisation',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   'enrolment.waitlisted': 'person',

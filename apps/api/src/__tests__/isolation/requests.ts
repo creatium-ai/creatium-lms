@@ -1,6 +1,7 @@
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
+import { seenKey as giveKey } from '../../give-courses/weigh.js';
 import { type Ask } from './two-organisations.js';
 import { DELETION, JOIN_CODE, REMOVAL, type Things } from './things.js';
 
@@ -31,6 +32,12 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const CHOICE = (a: Things) => ({ userIds: [a.lead], courseIds: [a.videoCourse] });
+/** What the check says of that choice: all of it is new, nothing is left out, no emails. */
+const CHOICE_KEY = (a: Things) => {
+  const pair = { userId: a.lead, courseId: a.videoCourse, dueAt: null };
+  return giveKey([{ ...pair, endsAt: null, endIsNew: false }], new Map(), [[], [], false]);
+};
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
@@ -678,6 +685,11 @@ const requests: Record<string, With | With[]> = {
     (a) => `/enrolments/spreadsheet?seen=${assignKey(ASSIGNED(a), NO_LINE, false)}`,
     ASSIGNED,
     'text/csv',
+  ),
+  'POST /enrolments/several/check': at(() => '/enrolments/several/check', CHOICE),
+  'POST /enrolments/several': at(
+    () => '/enrolments/several',
+    (a) => ({ ...CHOICE(a), seen: CHOICE_KEY(a) }),
   ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,

@@ -61,6 +61,9 @@ export const Text = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** The lines that say what came of a step, and take the focus with it. */
+export const Told = styled('div')({ '&:focus': { outline: 'none' } });
+
 export const Summary = styled('p')(({ theme }) => ({
   ...theme.typography.label,
   margin: 0,
