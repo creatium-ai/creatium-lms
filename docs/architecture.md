@@ -127,10 +127,11 @@ Nothing, until you turn it on.
 | **Coaches and roleplays** | Only what the admin allows and the learner agreed to         | [The context packet](architecture/context-packet.md) |
 | **Connectors**            | A request to the service a learner connected. They only read | [Connectors](connectors.md)                          |
 | **Claude or ChatGPT**     | A learner's own profile, courses and progress                | [Assistants](architecture/mcp-server.md)             |
+| **Webhooks**              | Ids, the course title and a time, never a name or an email   | [An admin who adds one](webhooks.md)                 |
 | **Links and embeds**      | The browser opens the page you linked                        | Adding one to a course                               |
 
 `CONTEXT_INSTALL_MODE` is the main switch for learner data. While it is empty or `internal-only`, no
-learner data goes to a coach or a tool.
+learner data goes to a coach or a tool. It does not change what webhooks send.
 
 ## Where the code is
 

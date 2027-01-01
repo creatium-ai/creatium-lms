@@ -9,6 +9,7 @@ import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
 import { fetchSetup } from '../../../../../_api/setup';
+import { fetchWebhooks } from '../../../../../_api/webhooks';
 import { rowStatesOf } from '../states';
 
 vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
@@ -20,6 +21,7 @@ vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
+vi.mock('../../../../../_api/webhooks', () => ({ fetchWebhooks: vi.fn() }));
 
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
@@ -31,6 +33,7 @@ const READERS: Record<string, unknown> = {
   connectors: fetchConnectorApps,
   mcp: fetchMcpSettings,
   'outside-tools': fetchLtiTools,
+  webhooks: fetchWebhooks,
 };
 const KEYS = Object.keys(READERS);
 const readerOf = (key: string) => READERS[key] as Mock;
@@ -70,6 +73,9 @@ describe('how a settings page stands', () => {
     ['outside-tools', { items: [] }, 'None'],
     ['outside-tools', { items: [{}] }, '1 tool'],
     ['outside-tools', { items: [{}, {}] }, '2 tools'],
+    ['webhooks', { items: [] }, 'None'],
+    ['webhooks', { items: [{}] }, '1 webhook'],
+    ['webhooks', { items: [{}, {}] }, '2 webhooks'],
   ])('%s of %j is "%s"', async (key, data, expected) => {
     answers(key, { ok: true, data });
     expect(await stateOf(key)).toBe(expected);

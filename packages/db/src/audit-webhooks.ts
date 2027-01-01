@@ -1,0 +1,46 @@
+import { oneOf } from './audit-roles.js';
+
+const EVENTS = ['person.enrolled', 'course.completed', 'certificate.given'] as const;
+/** The same as `WebhookEvent` in the API's shapes. */
+export type WebhookEventName = (typeof EVENTS)[number];
+
+/** Only the host of the address: what stands after it can hold a key of the other system. */
+export interface WebhookPlace {
+  webhookHost: string;
+}
+export type WebhookWithEvents = WebhookPlace & { webhookEvents: WebhookEventName[] };
+
+export interface WebhooksAudit {
+  'webhook.added': WebhookWithEvents;
+  'webhook.changed': WebhookWithEvents;
+  'webhook.removed': WebhookPlace;
+  'webhook.tested': WebhookPlace;
+}
+
+function place({ webhookHost }: WebhookPlace): WebhookPlace {
+  if (typeof webhookHost !== 'string') {
+    throw new Error('audit: expected the host of a webhook');
+  }
+  return { webhookHost };
+}
+
+const withEvents = ({ webhookHost, webhookEvents }: WebhookWithEvents): WebhookWithEvents => ({
+  ...place({ webhookHost }),
+  webhookEvents: webhookEvents.map((event) => oneOf(EVENTS, event, 'an event')),
+});
+
+export const WEBHOOKS_DETAILS: {
+  [A in keyof WebhooksAudit]: (given: WebhooksAudit[A]) => WebhooksAudit[A];
+} = {
+  'webhook.added': withEvents,
+  'webhook.changed': withEvents,
+  'webhook.removed': place,
+  'webhook.tested': place,
+};
+
+export const WEBHOOKS_TARGETS = {
+  'webhook.added': 'organisation',
+  'webhook.changed': 'organisation',
+  'webhook.removed': 'organisation',
+  'webhook.tested': 'organisation',
+} as const satisfies Record<keyof WebhooksAudit, string>;

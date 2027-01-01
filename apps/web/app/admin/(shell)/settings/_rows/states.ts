@@ -9,6 +9,7 @@ import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
 import { fetchSetup } from '../../../../_api/setup';
+import { fetchWebhooks } from '../../../../_api/webhooks';
 import type { RowStates } from '../../../_ui/settings';
 
 const NOT_SET_UP = 'Not set up';
@@ -86,6 +87,15 @@ async function outsideTools(): Promise<string | null> {
   return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
 }
 
+async function webhooks(): Promise<string | null> {
+  const answer = await fetchWebhooks();
+  if (!answer.ok) {
+    return null;
+  }
+  const count = answer.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'webhook' : 'webhooks'}`;
+}
+
 async function policies(): Promise<string | null> {
   const answer = await fetchPolicies();
   if (!answer.ok) {
@@ -106,6 +116,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   connectors,
   mcp,
   'outside-tools': outsideTools,
+  webhooks,
 };
 
 /** Starts reading how each of these pages stands. Nothing waits for it: a slow one holds up no row. */

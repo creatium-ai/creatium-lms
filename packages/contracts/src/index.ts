@@ -56,6 +56,7 @@ export * from './due-date.js';
 export * from './enrolment-rules.js';
 export * from './learning-paths/index.js';
 export * from './scim-tokens.js';
+export * from './webhooks.js';
 export * from './setup.js';
 export * from './whole-characters.js';
 export * from './seen-name.js';

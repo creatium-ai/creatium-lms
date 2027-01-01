@@ -15,6 +15,7 @@ import { seedInbox } from './notification-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
+import { seedWebhook } from './webhook-seeds.js';
 import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
@@ -360,6 +361,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.mailQueue)
     .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
+  await seedWebhook(db, org, { userId: lead, courseId: course.id });
   const picture = {
     organisationId: org,
     contentType: 'image/png',

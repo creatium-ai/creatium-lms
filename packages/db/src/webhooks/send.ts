@@ -1,0 +1,124 @@
+import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { openOrganisation } from '../company-access.js';
+import { rowsOf } from '../courses/raw.js';
+import { webhookDeliveries as deliveries } from '../schema.js';
+import { type Database } from '../sign-in.js';
+
+/** Longer than a try takes, so only a server that stopped in the middle loses its turn. */
+export const LEASE_MINUTES = 5;
+/** The minutes after the first try, the second, and so on. The one after the last is the end. */
+const WAITS = [1, 5, 30, 120, 360, 720, 1440];
+/** Whatever was tried by then. Behind a long queue a message may be tried only once. */
+const GIVE_UP_DAYS = 3;
+/** How long a message that is over is kept, to look up how it went. */
+const KEEP_DAYS = 30;
+
+/** A message to send now, with what is needed to send it. No other server has it. */
+export interface TakenDelivery {
+  id: string;
+  organisationId: string;
+  webhookId: string;
+  event: string;
+  userId: string | null;
+  courseId: string | null;
+  courseTitle: string | null;
+  certificateId: string | null;
+  happenedAt: string;
+  tries: number;
+  url: string;
+  sealedSecret: string;
+  sealedWith: string;
+}
+
+export interface DeliveryOutcome {
+  /** Left out when it arrived. */
+  failure?: string;
+  httpStatus?: number;
+}
+
+/** The webhooks with something to send now. A company that is closed tells nobody anything. */
+export const webhooksToSend = async (db: Database): Promise<string[]> => {
+  const found = await rowsOf<{ id: string }>(
+    db,
+    sql`select w.id::text as "id" from webhooks w
+      where ${openOrganisation(sql`w.organisation_id`)} and exists (
+        select 1 from webhook_deliveries d
+        where d.webhook_id = w.id and d.ended_at is null and d.send_at <= now())
+      order by random()`,
+  );
+  return found.map(({ id }) => id);
+};
+
+/**
+ * Takes the oldest that it is time for. The try is counted first, so a server that stops in the
+ * middle leaves it to be tried again after the lease. The receiver knows it by its id.
+ */
+export const takeWebhookDeliveries = (
+  db: Database,
+  webhookId: string,
+  limit: number,
+): Promise<TakenDelivery[]> =>
+  rowsOf<TakenDelivery>(
+    db,
+    sql`with due as materialized (
+        select q.id from webhook_deliveries q
+        where q.webhook_id = ${webhookId} and q.ended_at is null and q.send_at <= now()
+        order by q.send_at limit ${limit} for update skip locked
+      )
+      update webhook_deliveries d set tries = d.tries + 1,
+        send_at = now() + make_interval(mins => ${LEASE_MINUTES})
+      from due, webhooks w
+      where d.id = due.id and w.id = d.webhook_id and ${openOrganisation(sql`w.organisation_id`)}
+      returning d.id::text as "id", d.organisation_id::text as "organisationId",
+        d.webhook_id::text as "webhookId", d.event, d.user_id::text as "userId",
+        d.course_id::text as "courseId", d.course_title as "courseTitle",
+        d.certificate_id::text as "certificateId",
+        to_char(d.happened_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "happenedAt",
+        d.tries, w.url, w.sealed_secret as "sealedSecret", w.sealed_with as "sealedWith"`,
+  );
+
+/**
+ * Writes how a try went. A test is tried once. Gives the row as it is then, or nothing when another
+ * server has taken the message since, or its webhook is gone.
+ */
+export async function noteWebhookDelivery(
+  db: Database,
+  { id, tries, event }: Pick<TakenDelivery, 'id' | 'tries' | 'event'>,
+  { failure, httpStatus }: DeliveryOutcome,
+) {
+  const wait = event === 'test' ? undefined : WAITS[tries - 1];
+  const again = failure !== undefined && wait !== undefined;
+  const ended = { state: failure === undefined ? ('sent' as const) : ('failed' as const) };
+  const [row] = await db
+    .update(deliveries)
+    .set({
+      httpStatus: httpStatus ?? null,
+      failure: failure ?? null,
+      ...(again
+        ? { sendAt: sql`now() + make_interval(mins => ${wait})` }
+        : { ...ended, endedAt: sql`now()` }),
+    })
+    .where(and(eq(deliveries.id, id), eq(deliveries.tries, tries), isNull(deliveries.endedAt)))
+    .returning();
+  return row as typeof row | undefined;
+}
+
+/** Ends what has waited for days, also of a company that is closed. Gives how many. */
+export async function endLateWebhookDeliveries(db: Database): Promise<number> {
+  const late = await rowsOf<{ id: string }>(
+    db,
+    sql`update webhook_deliveries set state = 'failed', ended_at = now(),
+        failure = coalesce(failure, 'TOO_LATE')
+      where id = any (array(select q.id from webhook_deliveries q
+        where q.ended_at is null and q.created_at < now() - make_interval(days => ${GIVE_UP_DAYS})
+          and q.send_at <= now()
+        for update skip locked))
+      returning id::text as "id"`,
+  );
+  return late.length;
+}
+
+export async function removeOldWebhookDeliveries(db: Database): Promise<void> {
+  const old = sql`now() - make_interval(days => ${KEEP_DAYS})`;
+  await db.delete(deliveries).where(lt(deliveries.endedAt, old));
+}

@@ -81,6 +81,7 @@ describe('the Settings address', () => {
         ['Connectors', '/admin/settings/connectors'],
         ['Claude and ChatGPT', '/admin/settings/mcp'],
         ['Outside tools', '/admin/settings/outside-tools'],
+        ['Webhooks', '/admin/settings/webhooks'],
       ],
     ],
   ])('lists the pages of its %s tab, and reads only those', async (tab, rows) => {

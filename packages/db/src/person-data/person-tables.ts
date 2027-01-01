@@ -181,4 +181,17 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     reads: { course: courseTitle(sql`course_id`) },
     whose: own,
   },
+  {
+    table: schema.webhookDeliveries,
+    time: schema.webhookDeliveries.createdAt,
+    file: 'services',
+    as: 'webhooks',
+    why: "what another system of the company was told, with the person's id",
+    gives: columns('event course_title state happened_at created_at ended_at'),
+    leaves: columns(
+      `id organisation_id webhook_id user_id course_id certificate_id tries send_at http_status
+       failure`,
+    ),
+    whose: own,
+  },
 ];

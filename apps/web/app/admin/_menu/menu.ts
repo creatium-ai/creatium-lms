@@ -20,7 +20,8 @@ export type AdminOwnIconName =
   | 'talk'
   | 'plug'
   | 'chip'
-  | 'openOut';
+  | 'openOut'
+  | 'send';
 export type AdminIconName = MakerIconName | AdminOwnIconName;
 
 export interface AdminMenuEntry {

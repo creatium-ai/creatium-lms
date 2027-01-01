@@ -991,6 +991,18 @@ const requests: Record<string, With | With[]> = {
   ),
   'GET /admin/scim/tokens': at(() => '/admin/scim/tokens'),
   'DELETE /admin/scim/tokens/:id': at((a) => `/admin/scim/tokens/${a.scimToken}`),
+  'GET /admin/webhooks': at(() => '/admin/webhooks'),
+  'POST /admin/webhooks': at(
+    () => '/admin/webhooks',
+    () => ({ url: 'https://hooks.example.test/new', events: ['course.completed'] }),
+  ),
+  'PUT /admin/webhooks/:id': at(
+    (a) => `/admin/webhooks/${a.webhook}`,
+    () => ({ events: ['person.enrolled'], was: ['course.completed'] }),
+  ),
+  'DELETE /admin/webhooks/:id': at((a) => `/admin/webhooks/${a.webhook}`),
+  'GET /admin/webhooks/:id/deliveries': at((a) => `/admin/webhooks/${a.webhook}/deliveries`),
+  'POST /admin/webhooks/:id/test': at((a) => `/admin/webhooks/${a.webhook}/test`),
   'POST /admin/lti/tools': at(
     () => '/admin/lti/tools',
     () => TOOL,

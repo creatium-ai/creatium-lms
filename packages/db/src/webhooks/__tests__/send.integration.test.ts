@@ -1,0 +1,110 @@
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedEnrolment } from '../../__tests__/course-seeds.js';
+import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
+import { organisations, webhookDeliveries } from '../../schema.js';
+import {
+  addTestDelivery,
+  endLateWebhookDeliveries,
+  noteWebhookDelivery,
+  removeOldWebhookDeliveries,
+  takeWebhookDeliveries,
+  webhooksToSend,
+} from '../index.js';
+import { ADMINS, companyWithWebhook, messagesOf } from './world.js';
+
+let t: OpenTestDb;
+let world: Awaited<ReturnType<typeof companyWithWebhook>>;
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+beforeEach(async () => {
+  world = await companyWithWebhook(t.db, ['person.enrolled']);
+  await seedEnrolment(t.db, world.org);
+});
+
+const take = () => takeWebhookDeliveries(t.db, world.webhook.id, 10);
+const rows = () => messagesOf(t.db, world.org);
+const change = (values: Partial<Record<'sendAt' | 'createdAt' | 'endedAt', unknown>>) =>
+  t.db
+    .update(webhookDeliveries)
+    .set(values as object)
+    .where(eq(webhookDeliveries.organisationId, world.org));
+const ago = (days: number) => sql`now() - ${days}::int * interval '24 hours'`;
+
+describe('a message', () => {
+  it('is taken by one server, and by another only after its time ran out', async () => {
+    expect(await webhooksToSend(t.db)).toContain(world.webhook.id);
+    const [taken] = await take();
+    expect(taken).toMatchObject({ url: world.webhook.url, sealedSecret: 'sealed', tries: 1 });
+    expect(taken.happenedAt).toMatch(/^\d{4}-\d\d-\d\dT[\d:]{8}\.\d{3}Z$/);
+    expect(await take()).toEqual([]);
+    expect(await webhooksToSend(t.db)).not.toContain(world.webhook.id);
+    await change({ sendAt: ago(0) });
+    const [again] = await take();
+    expect(again).toMatchObject({ id: taken.id, tries: 2 });
+    // The first server is late: the message is no longer its own.
+    expect(await noteWebhookDelivery(t.db, taken, {})).toBeUndefined();
+    expect(await noteWebhookDelivery(t.db, again, { httpStatus: 200 })).toMatchObject({
+      ...{ state: 'sent', httpStatus: 200, failure: null },
+    });
+  });
+
+  it('is tried eight times, later each time, and then no more', async () => {
+    const waits: number[] = [];
+    for (let n = 1; n <= 8; n += 1) {
+      await change({ sendAt: ago(0) });
+      const [taken] = await take();
+      const row = await noteWebhookDelivery(t.db, taken, { failure: 'NO_ANSWER' });
+      expect(row?.state).toBe(n < 8 ? 'waiting' : 'failed');
+      if (row?.state === 'waiting') {
+        waits.push(Math.round((row.sendAt.getTime() - Date.now()) / 60_000));
+      }
+    }
+    expect(waits).toEqual([1, 5, 30, 120, 360, 720, 1440]);
+    await change({ sendAt: ago(0) });
+    expect(await take()).toEqual([]);
+  });
+
+  it('is given up after three days, and forgotten a month after its end', async () => {
+    await change({ createdAt: ago(2) });
+    await endLateWebhookDeliveries(t.db);
+    expect(await rows()).toMatchObject([{ state: 'waiting' }]);
+    await change({ createdAt: ago(4), sendAt: ago(1) });
+    await endLateWebhookDeliveries(t.db);
+    expect(await rows()).toMatchObject([{ state: 'failed', failure: 'TOO_LATE' }]);
+    await removeOldWebhookDeliveries(t.db);
+    expect(await rows()).toHaveLength(1);
+    await change({ endedAt: ago(31) });
+    await removeOldWebhookDeliveries(t.db);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('stays here while the company is closed', async () => {
+    const isIt = eq(organisations.id, world.org);
+    await t.db.update(organisations).set({ closedAt: new Date() }).where(isIt);
+    expect(await webhooksToSend(t.db)).not.toContain(world.webhook.id);
+    expect(await take()).toEqual([]);
+    expect(await rows()).toMatchObject([{ tries: 0 }]);
+  });
+});
+
+describe('a test', () => {
+  const test = () => addTestDelivery(t.db, world.admin, ADMINS, world.webhook.id);
+
+  it('is about nobody, is tried once, and can be sent five times in ten minutes', async () => {
+    const taken = await test();
+    expect(taken).toMatchObject({ event: 'test', userId: null, courseId: null, tries: 1 });
+    if (typeof taken === 'string') {
+      throw new Error(taken);
+    }
+    expect(await noteWebhookDelivery(t.db, taken, { failure: 'NO_ANSWER' })).toMatchObject({
+      state: 'failed',
+    });
+    for (let n = 0; n < 4; n += 1) {
+      expect(await test()).toMatchObject({ event: 'test' });
+    }
+    expect(await test()).toBe('too_many');
+  });
+});

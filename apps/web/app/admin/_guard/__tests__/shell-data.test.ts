@@ -37,6 +37,7 @@ const ALL_SETTINGS = [
   'connectors',
   'mcp',
   'outside-tools',
+  'webhooks',
 ];
 
 const settingsOf = (person: Me) =>

@@ -17,6 +17,7 @@ import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
 import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
+import { outsideAddress } from '../webhooks.js';
 import {
   openUpload,
   seedThings,
@@ -127,6 +128,11 @@ export async function serverWith(
       status: 'ready',
       box: secretBox(INSTALL_KEY),
       fetch: () => Promise.reject(new Error('no network in this test')),
+    },
+    webhooks: {
+      box: secretBox(INSTALL_KEY),
+      post: () => Promise.resolve({ httpStatus: 204 }),
+      resolve: outsideAddress,
     },
     lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
     mcp: testAccess(authenticate),

@@ -276,6 +276,9 @@ describe('loading', () => {
       notification_receipts: 0,
       push_devices: 0,
       mail_queue: 0,
+      // None: no other system is told anything.
+      webhooks: 0,
+      webhook_deliveries: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.

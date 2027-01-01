@@ -34,6 +34,8 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.ltiLaunches, is: 'stays', why: OPENS },
   { table: schema.ltiAccessTokens, is: 'stays', why: OPENS },
   { table: schema.ltiAssertions, is: 'stays', why: OPENS },
+  { table: schema.webhooks, is: 'stays', why: SEALED },
+  { table: schema.webhookDeliveries, is: 'stays', why: 'are sent, or were, by this server' },
   { table: schema.scormLaunches, is: 'stays', why: OPENS },
   { table: schema.cmi5Launches, is: 'stays', why: OPENS },
   { table: schema.videoPlaybackGrants, is: 'stays', why: OPENS },

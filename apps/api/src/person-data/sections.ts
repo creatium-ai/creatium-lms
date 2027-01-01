@@ -1,3 +1,5 @@
+import { SENT_SECTIONS } from './sent-sections.js';
+
 /** A column of the page: the name in the row, and the words above it. */
 type Column = readonly [name: string, words: string];
 
@@ -182,16 +184,7 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['opened_at', 'Opened'],
     ],
   },
-  emails: {
-    title: 'Emails the LMS sends by itself',
-    columns: [
-      ['kind', 'About'],
-      COURSE,
-      ['state', 'Status'],
-      ['created_at', 'Added'],
-      ['ended_at', 'Done'],
-    ],
-  },
+  ...SENT_SECTIONS,
   log: {
     title: 'Log',
     columns: [

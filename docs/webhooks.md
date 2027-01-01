@@ -1,0 +1,87 @@
+# Webhooks
+
+A webhook tells another system that something happened in the LMS, as soon as it did. It is off until an
+admin adds an address at **Settings > Connections > Webhooks**.
+
+## Add one
+
+1. Get an address from the other system. It starts with `https://`.
+2. Choose **Add webhook**, paste the address, and choose what to send.
+3. Copy the secret into the other system. It is shown only this once.
+4. Choose **Send a test**, and look for it in the other system.
+
+You can have five. An address is not changed later: remove it and add the new one, which gets a secret of
+its own. What is sent can be changed.
+
+The server needs [`CONNECTOR_SECRETS_KEY`](deploy.md#encryption-keys), which encrypts the secrets.
+
+## What is sent
+
+| `type`              | When                                                                   |
+| ------------------- | ---------------------------------------------------------------------- |
+| `person.enrolled`   | Somebody gets a course, by hand, by a rule, by a file or by themselves |
+| `course.completed`  | Somebody finishes a course, or it is marked as completed for them      |
+| `certificate.given` | Somebody gets a certificate                                            |
+| `test`              | An admin chose **Send a test**. `data` is empty                        |
+
+```json
+{
+  "id": "5d0f0f5e-5a3c-4f0e-9f0c-3b7a5a0e7c11",
+  "type": "course.completed",
+  "timestamp": "2027-01-01T09:30:00.000Z",
+  "data": {
+    "personId": "0b9b7a0e-3c53-4f0b-8c0f-6e1f6d2b9a55",
+    "courseId": "c5a5e1f4-9f63-4a3f-8a5e-1f0f7d8f2b10",
+    "courseTitle": "Fire safety"
+  }
+}
+```
+
+`timestamp` is when it happened. `certificate.given` has a `certificateId` too. `personId` is the person's
+id in the LMS, the same as their `id` in [SCIM](scim.md). There is never a name, an email, a score or an
+answer in a message.
+
+## Check that it came from your LMS
+
+Each message has three headers, as in [Standard Webhooks](https://www.standardwebhooks.com), so you can
+check it with one of its libraries:
+
+- `webhook-id`: the id of the message
+- `webhook-timestamp`: when it was sent this time, in seconds
+- `webhook-signature`: `v1,` and the signature
+
+To check it yourself:
+
+1. Take the secret without `whsec_` and decode it from Base64. That is the key.
+2. Sign `id.timestamp.body` with HMAC-SHA256, with the body exactly as it came.
+3. Encode that as Base64 and compare it with what stands after `v1,`.
+4. Refuse a message whose timestamp is more than five minutes old.
+
+## Answers and tries
+
+- Answer with any 2xx status within ten seconds. Do slow work afterward.
+- Any other answer, or none, is tried again: after 1, 5 and 30 minutes, then 2, 6, 12 and 24 hours. After
+  eight tries, or three days, the LMS gives up. A test is tried once.
+- **The same message can arrive twice**, also when you answered the first. Keep the `id` and drop one you
+  have seen. The `id` is the same at each try.
+- Messages can arrive in another order than things happened. Use `timestamp`.
+- A redirect is not followed. Give the address it leads to.
+
+The page shows the last ten messages to each address and how they went. A message is deleted 30 days after
+it arrived or was given up.
+
+## Where it may send
+
+Only to addresses on the internet. One that leads to this server or to a private network is refused when
+you add it, and again each time a message is sent, in case the name leads somewhere else by then.
+
+Adding, changing, removing and testing a webhook is in the [audit log](audit-log.md), with the host of the
+address. The rest of the address and the secret are not.
+
+`CONTEXT_INSTALL_MODE` is about learner data for coaches and tools. It does not change what webhooks send.
+
+## If the key of the server was lost
+
+The page says that a secret can no longer be read, and nothing is sent. Remove the webhook and add it
+again. When you [replace the key](ai-provider.md) with the old one still set, the secrets are encrypted
+with the new one by themselves.
