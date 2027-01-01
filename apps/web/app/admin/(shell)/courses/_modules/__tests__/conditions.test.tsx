@@ -67,12 +67,14 @@ describe('what a module can wait for', () => {
 
 describe('what an author chose', () => {
   it.each([
-    ['cmi5', true],
-    ['scorm', false],
-  ])('says for %s with a score whether a pass is enough: %s', (kind, isSaid) => {
-    const { parts } = coursePartsOf(course({ [TEST]: { content: { kind } } }), null);
+    ['cmi5', undefined, C.passed],
+    ['cmi5', { finishIsEnough: true }, C.finished],
+    ['scorm', undefined, undefined],
+  ])('says for %s with a score what is enough (%o)', (kind, plays, note) => {
+    const lesson = { content: { kind }, ...(plays && { package: plays }) };
+    const { parts } = coursePartsOf(course({ [TEST]: lesson }), null);
     const test = parts.get(`lesson:${TEST}`);
-    expect(noteOn(test, true)).toBe(isSaid ? C.passed : undefined);
+    expect(noteOn(test, true)).toBe(note);
     expect(noteOn(test, false)).toBeUndefined();
   });
 

@@ -1,3 +1,4 @@
+import type { ItemPackage } from '@open-lms/contracts';
 import { createContext } from 'react';
 import type { ShownKind } from '../../../../_api/course-shape';
 import { moduleName } from '../../../../_api/module-name';
@@ -21,6 +22,8 @@ export interface Part {
   scored: boolean;
   /** Who passed it cannot score better, so learners do not need the score as well. */
   passedOnce?: boolean;
+  /** Who finished it cannot score better either. */
+  finishIsEnough?: boolean;
   isModule: boolean;
 }
 
@@ -44,7 +47,13 @@ interface Listed {
   key: string;
   title: string | null;
   hidden?: boolean;
-  items: readonly { key: string; name: string; kind: ShownKind; hidden?: boolean }[];
+  items: readonly {
+    key: string;
+    name: string;
+    kind: ShownKind;
+    hidden?: boolean;
+    package?: ItemPackage | null;
+  }[];
 }
 
 export function partsOf(modules: readonly Listed[]): Parts {
@@ -56,7 +65,9 @@ export function partsOf(modules: readonly Listed[]): Parts {
       const isHidden = hidden || item.hidden === true;
       const scored = SCORED.includes(kind);
       const passedOnce = PASSED_ONCE.includes(kind);
-      const part = { title: itemTitle, hidden: isHidden, scored, passedOnce, isModule: false };
+      const finishIsEnough = item.package?.finishIsEnough === true;
+      const ends = { passedOnce, finishIsEnough };
+      const part = { title: itemTitle, hidden: isHidden, scored, isModule: false, ...ends };
       parts.set(`lesson:${itemKey}`, part);
     }
   });
