@@ -209,6 +209,63 @@ it.runIf(POSTGRES_URL)(
 
 type MixedCourse = Awaited<ReturnType<typeof packagedCourse>>;
 
+async function checkReviewTime(course: MixedCourse, timeSpentSeconds: number) {
+  const { learner, courseId, cmi5Item, enrolmentId } = course;
+  const path = `/me/courses/${courseId}`;
+  const outline = MyOutline.parse((await learner.call('get', `${path}/outline`)).body);
+  const summary = MyCourse.parse((await learner.call('get', path)).body);
+  const parent = { state: 'in_progress', attempt: { timeSpentSeconds, completedAt: null } };
+  expect(summary).toMatchObject(parent);
+  expect(outline).toMatchObject({ ...parent, itemCounts: { completed: 1, total: 2 } });
+  const lesson = outline.modules[0].items.find(({ id }) => id === cmi5Item);
+  expect(lesson).toMatchObject({
+    state: 'completed',
+    attempt: { timeSpentSeconds, completedAt: expect.any(String) },
+  });
+  const stored = await w.db
+    .select({ itemId: schema.attempts.itemId, timeSpentSeconds: schema.attempts.timeSpentSeconds })
+    .from(schema.attempts)
+    .where(eq(schema.attempts.enrolmentId, enrolmentId));
+  expect(stored.find((row) => row.itemId === null)).toMatchObject({ timeSpentSeconds });
+  expect(stored.find((row) => row.itemId === cmi5Item)).toMatchObject({ timeSpentSeconds });
+  return lesson?.attempt?.completedAt;
+}
+
+it('credits a passed cmi5 lesson to the mixed course once when it reopens for review', async () => {
+  const archive = cmi5Zip(courseXml({ attributes: 'moveOn="CompletedAndPassed"' }));
+  const course = await packagedCourse(w, archive);
+  const seat = { courseId: course.courseId, learner: course.learner, itemId: course.cmi5Item };
+  const first = await start(w, seat);
+  expect((await first.post(first.says('initialized'))).status).toBe(200);
+  await ageSession(w, first.opened, 1);
+
+  // Neither visit sends Terminated. Only the first visit has been abandoned so far.
+  const second = await start(w, seat);
+  const result = await second.post(
+    second.says('initialized'),
+    second.says('completed', COMPLETED),
+    second.says('passed', PASSED),
+  );
+  expect(result.status).toBe(200);
+  await ageSession(w, second.opened, 12);
+  const completedAt = await checkReviewTime(course, 1);
+
+  const review = await start(w, seat);
+  expect(review.opened.named('registration')).toBe(second.opened.named('registration'));
+  expect(review.opened.launchId).not.toBe(second.opened.launchId);
+  const query = review.state('LMS.LaunchData');
+  const data = await review.send('get', 'activities/state', { query });
+  expect(data.body).toMatchObject({ launchMode: 'Review' });
+  expect(review.opened.attempt).toMatchObject({
+    attemptId: first.opened.attemptId,
+    timeSpentSeconds: 13,
+    completedAt,
+  });
+  expect(await checkReviewTime(course, 13)).toBe(completedAt);
+  expect((await review.post(review.says('initialized'))).status).toBe(200);
+  expect(await checkReviewTime(course, 13)).toBe(completedAt);
+});
+
 async function finishPackages(
   world: PlayerWorld,
   { courseId, learner, scormItem, cmi5Item }: MixedCourse,
