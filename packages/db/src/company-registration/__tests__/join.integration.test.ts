@@ -8,6 +8,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { hashOf } from '../../__tests__/scorm-seeds.js';
 import { countWrongCode, guessedTooOften } from '../../company-sign-up-guesses.js';
 import { type PeopleActor } from '../../people/types.js';
 import {
@@ -64,7 +65,7 @@ async function ask(address = email, lifetimeMs = MINUTES): Promise<string> {
 function check(id: string, code = RIGHT, maxTries = 5) {
   const now = new Date();
   const link = {
-    ...{ tokenHash: randomUUID(), now, minGapMs: 0 },
+    ...{ tokenHash: hashOf(randomUUID()), now, minGapMs: 0 },
     expiresAt: new Date(now.getTime() + 7 * DAY),
   };
   const attempt = { id, maxTries, waitMs: 30 * DAY, link };

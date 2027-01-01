@@ -97,8 +97,8 @@ describe('who may not finish in time', () => {
   it('is whoever did nothing for two weeks, before or after the first visit', async () => {
     await add('Never', { enrolled: 20 });
     await add('New', { enrolled: 13 });
-    await add('Away', { seen: 14, progress: 0.9 });
-    await add('Busy', { seen: 13, progress: 0.1 });
+    await add('Away', { enrolled: 20, seen: 14, progress: 0.9 });
+    await add('Busy', { enrolled: 20, seen: 13, progress: 0.1 });
     expect(await reasons()).toEqual({
       Never: [{ kind: 'not_started', days: 20 }],
       Away: [{ kind: 'inactive', days: 14 }],

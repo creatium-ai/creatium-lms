@@ -119,6 +119,7 @@ it('takes a text away with its lesson, and brings both back', async () => {
   const place = {
     ...{ courseId: who.courseId, itemId: second },
     removal: await removalOf(t.db, second),
+    wasPublished: true,
   };
   const back = await restoreItem(t.db, unnamed(who.organisationId), place);
   expect(back).toMatchObject({ status: 'restored' });

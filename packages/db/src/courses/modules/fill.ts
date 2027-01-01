@@ -27,7 +27,7 @@ const marksOf = (sent: Marked, before: Marked = {}) => ({
 
 /** What was sent for a lesson with files, from a page that does not know it can have several. */
 function withItsFiles(content: ItemContentValues, before: ReadItem | undefined): ItemContentValues {
-  const isToldOf = content.fileId == null || content.moreFileIds !== undefined;
+  const isToldOf = !content.fileId || content.moreFileIds !== undefined;
   if (isToldOf || !before || content.fileId !== before.fileId) {
     return content;
   }

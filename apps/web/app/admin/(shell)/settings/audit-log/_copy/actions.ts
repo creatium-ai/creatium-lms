@@ -15,13 +15,19 @@ export function newAction(action: string): string | null {
 const startingWith = (...prefixes: string[]): AuditAction[] =>
   AuditAction.options.filter((action) => prefixes.some((prefix) => action.startsWith(prefix)));
 
+/** Also `course.group_set_`. */
+const IN_COURSE_GROUPS = startingWith('course.group_');
+/** Filters of their own: the log is asked for 30 actions at most. */
+const APART = [...IN_COURSE_GROUPS];
+
 /** The kinds of change the log can be filtered by. Every action is in exactly one. */
 export const ACTION_GROUPS = {
   people: startingWith('person.'),
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_', 'job_role.'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'video_upload.'),
+  courses: startingWith('course.', 'video_upload.').filter((action) => !APART.includes(action)),
+  courseGroups: IN_COURSE_GROUPS,
   library: startingWith('library_item.'),
   captions: startingWith('video_captions.'),
   files: startingWith('lesson_file.'),
@@ -54,6 +60,7 @@ export const GROUP_KEYS = [
   'units',
   'groups',
   'courses',
+  'courseGroups',
   'library',
   'captions',
   'files',
@@ -77,6 +84,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   units: 'Teams, divisions, and job titles',
   groups: 'Groups',
   courses: 'Courses',
+  courseGroups: 'Groups in courses',
   library: 'Library',
   captions: 'Video captions',
   files: 'Files for lessons',
