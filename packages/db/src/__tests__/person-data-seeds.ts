@@ -105,6 +105,17 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   return { unit, group: group.id };
 }
 
+/** A course they asked for and do not have. */
+async function askForCourse(db: TestDb, { organisationId, person }: Around) {
+  const courseId = await seedCourse(db, organisationId, { title: `Asked for ${counter}` });
+  await db
+    .insert(schema.courseCatalogSettings)
+    .values({ courseId, organisationId, enabled: true, askFirst: true });
+  await db
+    .insert(schema.courseRequests)
+    .values({ organisationId, userId: person.id, courseId, waitingSince: new Date() });
+}
+
 async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
   const place = { organisationId, userId: person.id };
   const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
@@ -296,6 +307,7 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await askForCourse(db, around);
   await seedInbox(db, organisationId, person.id, attempted.courseId);
   const opened = await openTools(db, around, attempted);
   const { scormAttemptId, secrets } = await playPackages(db, around);

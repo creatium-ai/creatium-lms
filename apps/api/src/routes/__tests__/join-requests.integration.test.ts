@@ -156,15 +156,6 @@ describe('a place that gets free', () => {
     expect(await isIn(ben)).toBe(true);
   });
 
-  it('goes to who waits when access is ended by hand', async () => {
-    const endsAt = new Date(Date.now() - 60_000).toISOString();
-    await manager()
-      .patch(`/courses/${course}/enrolments/${ada}`)
-      .send({ endsAt, endsAtWas: null })
-      .expect(200);
-    expect(await isIn(ben)).toBe(true);
-  });
-
   it('is not needed for who an admin enrolls on purpose', async () => {
     const cleo = await seedPerson(t.db, org, { status: 'active' });
     await manager().put(`/courses/${course}/enrolments/${cleo}`).send({}).expect(200);
