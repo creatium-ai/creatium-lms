@@ -67,7 +67,8 @@ test('an admin turns on automatic course files, downloads one and restores it', 
     await expect(page.getByText(`“${COURSE}” is there as a new draft.`)).toBeVisible();
     await page.getByRole('link', { name: 'Open the course' }).click();
     await expect(courses.heading(COURSE)).toBeVisible();
-    await expect(page.getByText('Draft').first()).toBeVisible();
+    await courses.openTab('Details');
+    await expect(courses.details.getByText('Draft', { exact: true })).toBeVisible();
   });
 
   await test.step('one is deleted, and leaves the list', async () => {
