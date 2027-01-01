@@ -182,6 +182,18 @@ describe('the meeting room', () => {
     );
   });
 
+  it('says why it is there where the room does not open any more, and can be left', async () => {
+    const [lesson] = view().lessons;
+    const planned = { ...coming, place: null, meetingRoom: true };
+    await show(view({ lessons: [{ ...lesson!, coming: [planned], past: [] }] }));
+    await open(ROW);
+    await press(C.change);
+    expect(screen.getByText(F.roomClosed)).toBeTruthy();
+    expect(screen.queryByText(F.roomHint)).toBeNull();
+    await userEvent.click(screen.getByRole('switch', { name: F.room }));
+    expect(screen.getByLabelText(F.link)).toBeTruthy();
+  });
+
   it('lets in whoever marks the people', async () => {
     const replace = vi.fn();
     vi.stubGlobal('open', () => ({ location: { replace } }));

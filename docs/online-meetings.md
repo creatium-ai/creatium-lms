@@ -52,5 +52,5 @@ it. Somebody who copies theirs to someone else lets them in under their own name
 ## Change or remove it
 
 When you remove the server, the dates in its room stay. Nobody can join them until a server is connected
-again. To change the install key, see [AI provider](ai-provider.md#change-the-install-key): the log says
-`meeting server secrets sealed again`.
+again. An author is offered the room only where it can be opened. To change the install key, see
+[AI provider](ai-provider.md#change-the-install-key): the log says `meeting server secrets sealed again`.

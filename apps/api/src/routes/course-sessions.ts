@@ -20,7 +20,6 @@ import {
   listSessionPeople,
   markAttendance,
   type MarkingResult,
-  meetingServerSummary,
   type PlanResult,
   type UnitScope,
   wholeOrganisation,
@@ -31,6 +30,7 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Scopes } from '../http/access.js';
 import { allows, anyOf, changesOverUnits, overUnits, type Api } from '../http/route.js';
+import { hasMeetingRoom, type Meetings, NO_MEETINGS } from '../modules/meetings/settings.js';
 import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse } from './course-shapes.js';
@@ -135,7 +135,7 @@ const mayOf = (principal: Principal) => ({
 
 const LineCursor = z.object({ waits: z.boolean(), at: z.string(), id: z.guid() });
 
-function registerReading(api: Api, db: () => Database): void {
+function registerReading(api: Api, db: () => Database, meetings: Meetings): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -149,11 +149,10 @@ function registerReading(api: Api, db: () => Database): void {
       if (!lessons) {
         throw noSuchCourse();
       }
-      const server = await meetingServerSummary(db(), principal.organisationId);
       return {
         lessons: lessons.map(toSessionLesson),
         ...mayOf(principal),
-        hasMeetingRoom: !!server,
+        hasMeetingRoom: await hasMeetingRoom(db(), meetings, principal.organisationId),
       };
     },
   });
@@ -178,8 +177,8 @@ function registerReading(api: Api, db: () => Database): void {
 }
 
 /** The dates of a course's classroom sessions, who is on them, and who was there. */
-export function registerCourseSessions(api: Api, db: () => Database): void {
-  registerReading(api, db);
+export function registerCourseSessions(api: Api, db: () => Database, meetings = NO_MEETINGS): void {
+  registerReading(api, db, meetings);
   registerPlanning(api, db);
   registerChanging(api, db);
 

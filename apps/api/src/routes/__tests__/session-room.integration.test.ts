@@ -13,6 +13,7 @@ import {
 } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { type Fetch } from '../../lti/tool-fetch.js';
+import { hasMeetingRoom } from '../../modules/meetings/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 
 const EMPTY = { kind: null, contentUrl: null, completionRule: null, hasModules: true };
@@ -20,12 +21,13 @@ const SECRET = 'made-up-secret-0001';
 const ADDRESS = 'https://meet.example.test/bigbluebutton';
 const MADE = '<response><returncode>SUCCESS</returncode><createTime>17</createTime></response>';
 const send = vi.fn<Fetch>();
+const box = secretBox(randomBytes(32));
 let w: World;
 let author: Actor;
 
 beforeAll(async () => {
   w = await openWorld({
-    meetings: { status: 'ready', box: secretBox(randomBytes(32)), fetch: send },
+    meetings: { status: 'ready', box, fetch: send },
   });
   author = await w.actor(['author']);
   const admin = await w.actor(['it_admin']);
@@ -229,6 +231,19 @@ describe('whoever leads', () => {
     expect([canMark, canSeePeople]).toEqual([false, false]);
     expect(lessons[0].past).toMatchObject([{ id: date.dateId, going: 1, meetingRoom: true }]);
     expect(JSON.stringify(res.body)).not.toContain('joined');
+  });
+
+  it('is offered the room only where it can be opened', async () => {
+    const offered = (over: object, org = w.org) =>
+      hasMeetingRoom(w.db, { status: 'ready', box, fetch: send, ...over }, org);
+    expect(await offered({})).toBe(true);
+    expect(await offered({}, w.otherOrg)).toBe(false);
+    for (const status of ['internal_only', 'no_install_key', 'bad_install_key']) {
+      expect(await offered({ status })).toBe(false);
+    }
+    expect(await offered({ box: undefined })).toBe(false);
+    // The install key is another one, so the saved secret is lost.
+    expect(await offered({ box: secretBox(randomBytes(32)) })).toBe(false);
   });
 
   it('plans a date in the room only in a company with a meeting server', async () => {

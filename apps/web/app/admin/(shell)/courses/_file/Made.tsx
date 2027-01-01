@@ -11,6 +11,25 @@ import { PACKAGE_COPY } from '../_package/package-copy';
 import { Reasons } from '../_package/styles';
 import * as U from '../_upload/styles';
 
+interface Named {
+  module: string | null;
+  title: string;
+}
+
+function LessonNotice({ text, lessons }: { text: string; lessons: readonly Named[] }): JSX.Element {
+  return (
+    <Notice tone="warning">
+      {text}
+      <Reasons>
+        {lessons.map((lesson, at) => (
+          // Two lessons can have one name, and their order never changes.
+          <li key={at}>{C.toolLesson(lesson)}</li>
+        ))}
+      </Reasons>
+    </Notice>
+  );
+}
+
 /** The lessons that opened a tool, by name, so that someone can add them again. */
 function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): JSX.Element | null {
   const [first] = toolsLeftOut;
@@ -20,20 +39,12 @@ function ToolsLeftOut({ toolsLeftOut }: Pick<ImportedCourse, 'toolsLeftOut'>): J
   return first.module === null ? (
     <Notice tone="warning">{C.toolGone}</Notice>
   ) : (
-    <Notice tone="warning">
-      {C.toolsGone}
-      <Reasons>
-        {toolsLeftOut.map((lesson, at) => (
-          // Two lessons can have one name, and their order never changes.
-          <li key={at}>{C.toolLesson(lesson)}</li>
-        ))}
-      </Reasons>
-    </Notice>
+    <LessonNotice text={C.toolsGone} lessons={toolsLeftOut} />
   );
 }
 
 /** The course is there: what is in it, what is not, and the way to it. */
-export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
+export function Made({ course, toolsLeftOut, roomsLeftOut = [] }: ImportedCourse): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone.
   useEffect(() => title.current?.focus(), []);
@@ -46,6 +57,7 @@ export function Made({ course, toolsLeftOut }: ImportedCourse): JSX.Element {
       {course.moduleCounts ? <U.Soft>{holdsText(course.moduleCounts)}</U.Soft> : null}
       {course.published ? null : <U.Soft>{C.review}</U.Soft>}
       <ToolsLeftOut toolsLeftOut={toolsLeftOut} />
+      {roomsLeftOut.length > 0 ? <LessonNotice text={C.roomsGone} lessons={roomsLeftOut} /> : null}
       <div>
         <ActionLink href={coursePath(course.id)}>
           {PACKAGE_COPY.toCourse}
