@@ -83,11 +83,14 @@ describe('the lesson in short', () => {
     act(async () => {
       fireEvent.click(screen.getByRole('button', { name }));
     });
-  const open = async (more: object = { canExplain: true }) => {
-    const data = { ...(answer() as object), ...more } as never;
+  const words = (text: string) => ({
+    page: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
+  });
+  const open = async (more: object = {}) => {
+    const data = { ...(answer() as object), canExplain: true, ...more } as never;
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data });
     await show();
-    await screen.findByText('Read these words');
+    await screen.findByText(/^Read these/);
   };
   const failure = (code: string, status: number) => ({
     ok: false as const,
@@ -95,7 +98,7 @@ describe('the lesson in short', () => {
   });
 
   it('is not offered when the server does not say so', async () => {
-    await open({});
+    await open({ canExplain: false });
     expect(screen.queryByRole('button', EXPLAIN)).toBeNull();
   });
 
@@ -114,8 +117,23 @@ describe('the lesson in short', () => {
     expect(vi.mocked(explainPage).mock.calls[0][0]).toMatch(new RegExp(`/items/${ITEMS.pricing}$`));
   });
 
+  it('is not asked for again when the lesson is opened again, unless it was changed', async () => {
+    vi.mocked(explainPage).mockResolvedValue({ ok: true, data: { paragraphs: ['Kept.'] } });
+    await open(words('Read these first'));
+    await press(EXPLAIN.name);
+    cleanup();
+    await open(words('Read these first'));
+    expect(screen.queryByText('Kept.')).toBeNull();
+    await press('Show the explanation');
+    expect(screen.getByText('Kept.')).toBeTruthy();
+    expect(explainPage).toHaveBeenCalledOnce();
+    cleanup();
+    await open(words('Read these now'));
+    expect(screen.getByRole('button', EXPLAIN)).toBeTruthy();
+  });
+
   it('says why there is none, and can be asked again', async () => {
-    await open();
+    await open(words('Read these later'));
     vi.mocked(explainPage)
       .mockResolvedValueOnce(failure('too_many_requests', 429))
       .mockResolvedValueOnce(failure('internal', 500));
@@ -123,7 +141,7 @@ describe('the lesson in short', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/in a few minutes/);
     await press(EXPLAIN.name);
     expect(screen.getByRole('alert').textContent).toMatch(/did not work/);
-    expect(screen.getByText('Read these words')).toBeTruthy();
+    expect(screen.getByText('Read these later')).toBeTruthy();
   });
 });
 

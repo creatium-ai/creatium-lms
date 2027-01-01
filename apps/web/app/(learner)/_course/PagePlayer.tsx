@@ -63,7 +63,7 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
       <Written
         live={live}
         doc={page}
-        before={canExplain ? <Explanation at={live.at} /> : undefined}
+        before={canExplain ? <Explanation at={live.at} doc={page} /> : undefined}
       >
         {live.course.state === 'in_progress' ? (
           <Under>

@@ -5,6 +5,7 @@ import { Button, Notice } from '@open-lms/maker-ui';
 import { useId, useRef, useState, type JSX } from 'react';
 import type { ClientFailure } from '../_client/learner-api';
 import { useCalls } from './calls';
+import { keep, kept, type Explained } from './explained';
 
 const COPY = {
   explain: 'Explain this lesson',
@@ -47,12 +48,12 @@ function wordsFor({ code }: ClientFailure): string {
   return code === 'conflict' || code === 'not_found' ? COPY.off : COPY.failed;
 }
 
-function useExplanation(at: string) {
+function useExplanation(lesson: Explained) {
   const { explainPage } = useCalls();
-  const [paragraphs, setParagraphs] = useState<readonly string[]>();
+  const [paragraphs, setParagraphs] = useState(() => kept(lesson));
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(paragraphs === undefined);
   const asked = useRef(false);
   const ask = async (): Promise<void> => {
     if (!explainPage || asked.current) {
@@ -61,11 +62,13 @@ function useExplanation(at: string) {
     asked.current = true;
     setBusy(true);
     setProblem(undefined);
-    const result = await explainPage(at);
+    const result = await explainPage(lesson.at);
     asked.current = false;
     setBusy(false);
     if (result.ok) {
+      keep(lesson, result.data.paragraphs);
       setParagraphs(result.data.paragraphs);
+      setOpen(true);
     } else {
       setProblem(wordsFor(result.failure));
     }
@@ -88,9 +91,9 @@ function InShort({ id, paragraphs }: { id: string; paragraphs: readonly string[]
 }
 
 /** A written lesson in short, above its words, for whoever asks for it. */
-export function Explanation({ at }: { at: string }): JSX.Element | null {
+export function Explanation(lesson: Explained): JSX.Element | null {
   const id = useId();
-  const { isOffered, paragraphs, problem, busy, open, press } = useExplanation(at);
+  const { isOffered, paragraphs, problem, busy, open, press } = useExplanation(lesson);
   if (!isOffered) {
     return null;
   }

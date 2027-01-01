@@ -76,8 +76,10 @@ like any other text. The title and existing page content stay private.
 ### Explain a lesson to a learner
 
 A learner can choose **Explain this lesson** above a written lesson, and gets its main points in a few
-short paragraphs. The provider receives the words of the lesson and writing instructions, and nothing
-about the learner. It may charge the company's account. Nothing is kept: the next time it is written again.
+short paragraphs. The provider receives the words of the lesson, what its pictures are said to show, and
+writing instructions. It gets no addresses of links or videos, no pictures, and nothing about the learner.
+It may charge the company's account. The LMS does not save the explanation. It stays while the learner has
+the site open, so opening the lesson again asks nothing. After that it is written again.
 
 This is off until an admin turns it on in **Settings > AI > AI provider**. Turning it on or off is in the
 audit log. It also needs a provider in use and a server that allows AI features that write text
