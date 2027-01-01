@@ -91,7 +91,9 @@ async function policies(): Promise<string | null> {
   if (!answer.ok) {
     return null;
   }
-  const count = answer.data.items.filter(({ version, stoppedAt }) => version > 0 && !stoppedAt).length;
+  const count = answer.data.items.filter(
+    ({ version, stoppedAt }) => version > 0 && !stoppedAt,
+  ).length;
   return count === 0 ? NONE : `${count} published`;
 }
 

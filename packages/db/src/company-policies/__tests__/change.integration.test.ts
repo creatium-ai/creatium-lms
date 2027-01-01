@@ -72,7 +72,10 @@ describe('a new policy', () => {
     const draft = await createCompanyPolicy(t.db, admin, RULES, asked);
     const again = await createCompanyPolicy(t.db, admin, RULES, { ...asked, publish: true });
     expect(draft).toMatchObject({ ok: true, policy: { version: 0 } });
-    expect(again).toMatchObject({ ok: true, policy: { version: 1, publishedAt: expect.any(Date) } });
+    expect(again).toMatchObject({
+      ok: true,
+      policy: { version: 1, publishedAt: expect.any(Date) },
+    });
     expect(await createCompanyPolicy(t.db, admin, RULES, { ...asked, publish: true })).toEqual(
       again,
     );
@@ -147,7 +150,10 @@ describe('new words of a published policy', () => {
     await save(t.db, admin, policy, { content: TEXT('Two'), mustAccept: false });
     expect(await now(policy.id)).toMatchObject({ version: 2, accepted: 0 });
     await save(t.db, admin, (await now(policy.id))!, { mustAccept: true });
-    expect(await openCompanyPolicy(t.db, reader)).toMatchObject({ policy: { version: 2 }, left: 1 });
+    expect(await openCompanyPolicy(t.db, reader)).toMatchObject({
+      policy: { version: 2 },
+      left: 1,
+    });
   });
 
   it('make no version when only the switch moves, or nothing at all', async () => {

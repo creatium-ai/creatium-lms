@@ -32,8 +32,7 @@ vi.mock('../../(learner)/_themes/current', () => ({
 }));
 
 const COACH = { name: 'Mia', image: null };
-const beside = () =>
-  given.mock.calls.at(-1)?.[0] as Record<'person' | 'coach' | 'phone', unknown>;
+const beside = () => given.mock.calls.at(-1)?.[0] as Record<'person' | 'coach' | 'phone', unknown>;
 
 beforeEach(() => {
   resetRequest();

@@ -141,7 +141,8 @@ function people(policy: Kept): Answer {
   return ok({ items, nextCursor: null, total: items.length });
 }
 
-const CSV = '\ufeff"Name","Email","Policy","Accepted","Version accepted","Accepted on (UTC)","Has left"\r\n';
+const CSV =
+  '\ufeff"Name","Email","Policy","Accepted","Version accepted","Accepted on (UTC)","Has left"\r\n';
 
 async function answerAdmin(
   req: IncomingMessage,
@@ -196,9 +197,7 @@ async function answerMine(
   { token, actorId }: Caller,
   [id, part]: string[],
 ): Promise<Answer> {
-  const published = listOf(token).filter(
-    ({ version, stoppedAt }) => version > 0 && !stoppedAt,
-  );
+  const published = listOf(token).filter(({ version, stoppedAt }) => version > 0 && !stoppedAt);
   if (id === undefined) {
     return ok({ items: published.map((policy) => forPerson(policy, actorId)) });
   }

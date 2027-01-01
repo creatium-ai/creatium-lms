@@ -113,7 +113,10 @@ describe('accepting', () => {
 describe('what a person sees of the policies they accepted', () => {
   it('is their own answer, and never that of someone else in the company', async () => {
     const policy = await madePolicy(t.db, admin);
-    const ben = { organisationId: org, userId: await seedPerson(t.db, org, { displayName: 'Ben' }) };
+    const ben = {
+      organisationId: org,
+      userId: await seedPerson(t.db, org, { displayName: 'Ben' }),
+    };
     await accept(policy.id);
     const unanswered = { id: policy.id, acceptedAt: null, acceptedVersion: null };
     expect(await listMyPolicies(t.db, ben)).toMatchObject([unanswered]);

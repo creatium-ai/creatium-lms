@@ -114,7 +114,11 @@ export const STOP = {
     'Nobody is asked to accept it any more, and it leaves their settings. Who accepted it is kept here. You cannot start using it again.',
 } as const;
 
-export const SAID = { draft: 'Your draft was saved.', saved: 'Saved.', stopped: 'This policy is no longer used.' } as const;
+export const SAID = {
+  draft: 'Your draft was saved.',
+  saved: 'Saved.',
+  stopped: 'This policy is no longer used.',
+} as const;
 export const publishedText = (version: number): string => `Version ${version} is published.`;
 
 export const PEOPLE = {

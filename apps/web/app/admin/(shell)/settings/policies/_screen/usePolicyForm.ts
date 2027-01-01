@@ -2,7 +2,13 @@ import type { CompanyPolicy } from '@open-lms/contracts';
 import { useState } from 'react';
 import { useFocusOn } from '../../people-fields/_screen/useFocusOn';
 import { useAsk } from '../../sign-in/_screen/useAsk';
-import { draftOf, errorsOf, hasNewWords, type DraftErrors, type PolicyDraft } from '../_state/draft';
+import {
+  draftOf,
+  errorsOf,
+  hasNewWords,
+  type DraftErrors,
+  type PolicyDraft,
+} from '../_state/draft';
 import { useEnding } from './useEnding';
 import { useSending } from './useSending';
 

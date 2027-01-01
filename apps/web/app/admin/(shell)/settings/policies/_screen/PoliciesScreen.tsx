@@ -50,7 +50,8 @@ export function PoliciesScreen({ entry, view }: { entry: ShellEntry; view: View 
     );
   }
   const { items } = view;
-  const isFull = items.filter(({ stoppedAt }) => stoppedAt === null).length >= COMPANY_POLICY_LIMITS.policies;
+  const isFull =
+    items.filter(({ stoppedAt }) => stoppedAt === null).length >= COMPANY_POLICY_LIMITS.policies;
   return (
     <SettingsStack>
       <SettingsPageTop entry={entry} fact={C.LEAD} actions={isFull ? null : <AddPolicy />} />

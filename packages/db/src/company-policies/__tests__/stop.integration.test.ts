@@ -26,8 +26,7 @@ beforeEach(async () => {
 const stop = (id: string, revision = 0, who = admin) =>
   stopCompanyPolicy(t.db, who, RULES, { id, revision });
 const me = () => ({ organisationId: admin.organisationId, userId: admin.id });
-const accept = (policyId: string) =>
-  acceptCompanyPolicy(t.db, me(), { policyId, version: 1 });
+const accept = (policyId: string) => acceptCompanyPolicy(t.db, me(), { policyId, version: 1 });
 
 describe('a policy that is no longer used', () => {
   it('asks nobody and is read by nobody, also by who had it open', async () => {

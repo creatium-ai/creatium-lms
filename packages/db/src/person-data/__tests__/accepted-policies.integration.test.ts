@@ -25,7 +25,5 @@ it('a file of own data names a policy as it was when it was accepted', async () 
     rows.push(...(as === 'accepted_policies' ? found : []));
   };
   await exportOwnData(t.db, admin, { take, finish: () => Promise.resolve('the file') });
-  expect(rows).toEqual([
-    { policy: 'House rules', version: 1, accepted_at: expect.any(String) },
-  ]);
+  expect(rows).toEqual([{ policy: 'House rules', version: 1, accepted_at: expect.any(String) }]);
 });
