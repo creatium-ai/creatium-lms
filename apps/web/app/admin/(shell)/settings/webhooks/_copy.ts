@@ -12,7 +12,7 @@ export const LEAD =
   'Tell another system when somebody gets a course, finishes it or gets a certificate. A message has a random id for the person, the name of the course and the time: no names, emails or scores.';
 export const FULL = `You have ${WEBHOOK_LIMITS.webhooks} webhooks, which is the most there can be.`;
 export const NEEDS_KEY =
-  'This server has no key to keep a secret with yet, so no webhook can be added. Ask whoever runs it to set CONNECTOR_SECRETS_KEY.';
+  'This server has no key to keep a secret with yet, so no webhook can be added. Ask whoever runs it to set one.';
 export const SECRET_LOST =
   'Nothing is sent: the key of this server was changed, and the secret cannot be read any more. Make a new secret and put it into your other system.';
 export const ADDON_OFF =
