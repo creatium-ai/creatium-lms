@@ -105,8 +105,10 @@ function about(props: ReceiptProps): About {
       : { what: R.choose, where: R.place('', into) };
   }
   if (isFilled(choice)) {
-    const { title } = props.filled[choice].values;
-    return { what: TILE[choice].name, where: R.place(title.trim(), into) };
+    const filled = props.filled[choice];
+    // A poll without a name is called by its question.
+    const title = 'name' in filled ? filled.name : filled.values.title.trim();
+    return { what: TILE[choice].name, where: R.place(title, into) };
   }
   return aboutLesson(props);
 }

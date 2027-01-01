@@ -4,13 +4,17 @@ import {
   type ItemGroups,
   type LessonFileRow,
   type LinkShown,
+  type PeerReviewJson,
+  type PollJson,
   type QuestionSet,
   type VideoRow,
 } from '@open-lms/db';
 import { toFileContent } from '../lesson-files/shape.js';
 import { toVideoFile } from '../videos/shape.js';
+import { toAssignment } from './assignment-values.js';
 import { toCollection, toLessonGroups } from './collection-values.js';
 import { isPageBeside, packageContent, toLinkShown, toolContent } from './link-shown.js';
+import { toPollContent } from './poll-values.js';
 import { toQuestionSet } from './question-set-values.js';
 
 type ContentColumns = Pick<
@@ -32,6 +36,10 @@ type ContentColumns = Pick<
     collection?: string | null;
     skillIds?: string[];
     questionSet?: QuestionSet | null;
+    instructions?: string | null;
+    handInWays?: string | null;
+    peerReview?: PeerReviewJson | null;
+    poll?: PollJson | null;
   };
 
 const launchedContent = (
@@ -60,12 +68,23 @@ function contentAt(
   };
 }
 
-const NO_ADDRESS = ['page', 'file', 'questions', 'collection'] as const;
+const NO_ADDRESS = ['page', 'file', 'questions', 'collection', 'assignment', 'poll'] as const;
 const hasNoAddress = (kind: CourseRow['kind']): kind is (typeof NO_ADDRESS)[number] =>
   NO_ADDRESS.some((one) => one === kind);
 
+/** What its author asks of learners: an answer, or work. */
+function askedContent(course: ContentColumns): CourseContent | null {
+  if (course.kind === 'assignment') {
+    return toAssignment(course);
+  }
+  return course.poll ? toPollContent(course.poll) : null;
+}
+
 /** What has no address: a page or a form written here, questions of the bank, or an uploaded file. */
-function ownContent(course: ContentColumns, files?: readonly LessonFileRow[]): CourseContent | null {
+function ownContent(
+  course: ContentColumns,
+  files?: readonly LessonFileRow[],
+): CourseContent | null {
   const { kind, pageId } = course;
   if (kind === 'questions') {
     return toQuestionSet(course.questionSet);
@@ -77,7 +96,7 @@ function ownContent(course: ContentColumns, files?: readonly LessonFileRow[]): C
   if (kind === 'page') {
     return pageId ? { kind, pageId } : null;
   }
-  return toFileContent(files);
+  return kind === 'file' ? toFileContent(files) : askedContent(course);
 }
 
 /**

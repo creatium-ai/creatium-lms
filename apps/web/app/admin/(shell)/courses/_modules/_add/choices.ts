@@ -26,7 +26,7 @@ export const TO_PRACTICE = [
 ] as const satisfies readonly Choice[];
 
 /** What is filled in here, without a link and without a file. */
-export const FILLED = ['session', 'questions', 'collection'] as const;
+export const FILLED = ['session', 'questions', 'collection', 'poll', 'assignment'] as const;
 export type Filled = (typeof FILLED)[number];
 
 const ADDON = 'addon:';

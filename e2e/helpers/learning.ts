@@ -10,6 +10,8 @@ export type Control =
   | { action: 'mark-present'; itemId: string }
   /** They have a place on a date in the meeting room, which goes on now. */
   | { action: 'open-room'; itemId: string }
+  /** With a comment, changes are asked for. Without one, the work is accepted. */
+  | { action: 'review-hand-in'; itemId: string; comment?: string }
   | { action: 'prerequisite'; courseId: string }
   | { action: 'in-order'; courseId: string }
   | {

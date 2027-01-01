@@ -31,6 +31,7 @@ import { registerCourseRoutes } from './courses.js';
 import { registerDraftCourses } from './draft-courses.js';
 import { registerCategoryRuleRoutes } from './category-rules.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
+import { registerBulkDue } from './bulk-due.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerJoinRequestRoutes } from './join-requests.js';
@@ -54,6 +55,7 @@ import { registerLibraryPackages } from './library-packages.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
+import { registerPollReport } from './poll-report.js';
 import { registerProgressReportRoutes } from './progress-report.js';
 import { type LessonFileOptions } from './lesson-files.js';
 import { lessonFileMaxBytes } from '../lesson-files/settings.js';
@@ -108,6 +110,7 @@ function registerReports(api: Api, db: () => Database, meetings?: Meetings): voi
   registerProgressReportRoutes(api, db);
   registerCourseSkillRoutes(api, db);
   registerLessonReport(api, db);
+  registerPollReport(api, db);
   registerCourseGroupRoutes(api, db);
   registerCourseSessions(api, db, meetings);
   registerProgressSummaryRoutes(api, db);
@@ -140,6 +143,7 @@ function registerPages(api: Api, db: () => Database): void {
 function registerEnrolments(api: Api, db: () => Database): void {
   registerEnrolmentRoutes(api, db);
   registerAssignFile(api, db);
+  registerBulkDue(api, db);
   registerEnrolmentList(api, db);
   registerCompletionMark(api, db);
 }

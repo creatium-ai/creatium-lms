@@ -15,6 +15,14 @@ export const KEEP_COMPLETION: SQL = sql`kept_completion as (
   from first_completion join enrolments e on e.id = first_completion.id
 )`;
 
+/** People finish a lesson because its author asks for less of it. Goes after `settled`. */
+export const KEEP_SETTLED: SQL = sql`
+  ${INTO}
+  select e.organisation_id, e.user_id, e.course_id, settled.item_id, 'lesson_completed',
+    now() + ${LATER}
+  from settled join enrolments e on e.id = settled.enrolment_id
+  where settled.completed_at is not null`;
+
 /**
  * What one statement on an attempt says the person did: they started, they came back on a later day
  * (UTC), or they finished a lesson. Goes after `changed` and `learner_of_change`. `earlier` is the

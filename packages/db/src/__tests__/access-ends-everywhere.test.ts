@@ -31,6 +31,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
     1,
     'people without a group are counted among everyone in the course',
   ],
+  'courses/items/lesson-mark.ts': [1, 'an admin marks a lesson also after the end'],
   'courses/items/total.ts': [1, 'only when somebody who lost the course finished it'],
   'courses/learner-status.ts': [1, 'reports keep everyone, as the counts do'],
   'courses/my-course.ts': [2, 'the lists still show the course, and say that access ended'],

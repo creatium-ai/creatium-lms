@@ -8,6 +8,7 @@ import { rowsOf } from '../raw.js';
 import { OPEN_RENEWAL } from '../renewing.js';
 import { ALL_TOGETHER, type Counting, LIMITED, ONE_BY_ONE } from './count-for-people.js';
 import { rulesOn } from './for-people.js';
+import { heldBackByGrade, NOBODY } from './pass-grade.js';
 import { isRequired } from './shown.js';
 
 /**
@@ -85,6 +86,25 @@ const COUNTS = sql`a.item_id in (select id from items)`;
 const IS_LIMITED = sql`a.item_id in (select unnest(ids) from limited)`;
 
 /**
+ * What `e` did in each lesson. One that was marked as completed by hand is done, whether or not they
+ * ever opened it, and adds no time.
+ */
+const REACHED: SQL = sql`lateral (
+  select item_id, coalesce(own.completed_at, m.marked_at) as completed_at,
+    coalesce(own.progress, 0) as progress, coalesce(own.time_spent_seconds, 0) as time_spent_seconds,
+    own.last_activity_at
+  from (select * from attempts where enrolment_id = e.id and item_id is not null) own
+  full join (select item_id, marked_at from lesson_marks
+    where enrolment_id = e.id and set_aside_at is null) m
+    using (item_id))`;
+
+/** When whoever did all of it is finished, and whom their grade still holds back. */
+interface Ending {
+  finishedAt?: SQL;
+  heldBack?: SQL;
+}
+
+/**
  * How far these learners are by what the items hold now: `total`, with one row for each. Worked out
  * before anything is joined to it. Postgres expects the rules to cost so much that next to them every
  * way to join looks the same, and it then compared each learner with every other.
@@ -93,7 +113,7 @@ const totalOf = (
   courseId: SQL,
   people: SQL,
   { first, learners, count }: Counting,
-  finishedAt = sql`now()`,
+  { finishedAt = sql`now()`, heldBack = NOBODY }: Ending = {},
 ): SQL => sql`
   items as materialized (${requiredOf(courseId)}),
   limited as materialized (${LIMITED}),
@@ -106,7 +126,7 @@ const totalOf = (
       sum(a.time_spent_seconds) as seconds,
       max(a.last_activity_at) as last_activity_at
     from enrolments e
-    join attempts a on a.enrolment_id = e.id and a.item_id is not null
+    join ${REACHED} a on true
     where e.course_id = ${courseId} and ${people}
     group by e.id
   ),
@@ -114,14 +134,15 @@ const totalOf = (
   total as materialized (
     select d.id as enrolment_id, d.seconds, d.last_activity_at,
       case when n."count" = 0 then 0 else least(1, d.shares / n."count") end as progress,
-      case when n."count" > 0 and d.finished = n."count" then ${finishedAt} end
-        as completed_at
+      case when n."count" > 0 and d.finished = n."count" and d.id <> all(${heldBack})
+        then ${finishedAt} end as completed_at
     from ${learners} d cross join lateral (select ${count} as "count" offset 0) n
   )`;
 
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
 // once finished stays finished, and the time of an item taken out or hidden was still spent. What is
-// for other people is not waited for.
+// for other people is not waited for. With a pass grade the lessons alone finish nobody:
+// `pass-grade.ts` says whom they do not.
 async function addUp(
   db: Database,
   courseId: SQL,
@@ -129,10 +150,11 @@ async function addUp(
   counting: Counting,
   finishedAt?: SQL,
 ): Promise<Finished> {
+  const heldBack = await heldBackByGrade(db, courseId, people);
   const [finished] = await rowsOf<Finished>(
     db,
     sql`
-    with ${totalOf(courseId, people, counting, finishedAt)},
+    with ${totalOf(courseId, people, counting, { finishedAt, heldBack })},
     ${MOVED_ON},
     ${FIRST_COMPLETION}
     select count(*)::int as "people", min(changed.id::text) as "attemptId"
@@ -153,9 +175,12 @@ export async function countedOtherwise(
   courseId: string,
   enrolmentIds: readonly string[],
 ): Promise<string[]> {
+  const course = sql`${courseId}::uuid`;
+  const people = among(enrolmentIds);
+  const heldBack = await heldBackByGrade(db, course, people);
   const found = await rowsOf<{ id: string }>(
     db,
-    sql`with ${totalOf(sql`${courseId}::uuid`, among(enrolmentIds), ALL_TOGETHER)}
+    sql`with ${totalOf(course, people, ALL_TOGETHER, { heldBack })}
       select own.enrolment_id::text as "id"
       from attempts own join total t on t.enrolment_id = own.enrolment_id
       where own.item_id is null and own.number > 0 and own.completed_at is null

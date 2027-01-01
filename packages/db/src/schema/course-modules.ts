@@ -14,28 +14,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
 import { groupChecks, groupColumns } from './lesson-groups.js';
-import { fitsQuestions, questionSetColumn } from './question-set.js';
+import { askedColumns, askedOfLearners, ITEM_KINDS, ownKindChecks } from './item-kinds.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { openingChecks, openingColumns } from './opening-columns.js';
 import { organisations } from './organisations.js';
 
-/** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
-export const ITEM_KINDS = [
-  'link',
-  'video',
-  'coach',
-  'roleplay',
-  'scorm',
-  'cmi5',
-  'page',
-  'file',
-  'lti',
-  'session',
-  'questions',
-  'collection',
-] as const;
+export { ITEM_KINDS };
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
 export const MAX_COURSE_MODULES = 50;
@@ -136,19 +122,6 @@ const takenOut = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
   check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
 ];
 
-/** Only a lesson of questions has those, and only a collection has a form, which is an object. */
-const askedOfLearners = (t: Record<'collection' | 'kind' | 'questionSet', AnyPgColumn>) => [
-  fitsQuestions(t),
-  check(
-    'course_items_collection_fits_kind',
-    sql`(${t.collection} is not null) = (${t.kind} = 'collection')`,
-  ),
-  check(
-    'course_items_collection_is_a_form',
-    sql`jsonb_typeof(${t.collection}::jsonb -> 'fields') = 'array'`,
-  ),
-];
-
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -195,15 +168,15 @@ export const courseItems = pgTable(
     /** Only a tool lesson has one: the tool its address belongs to. */
     ltiToolId: uuid('lti_tool_id'),
     ltiParams: text('lti_params'),
-    questionSet: questionSetColumn(),
-    /** Only a collection has one: its form and settings, as JSON the API wrote. */
-    collection: text('collection'),
+    ...askedColumns(),
     ...groupColumns(),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
     /** How much its score counts in the course grade next to the others. With 0 not at all. */
     gradeWeight: integer('grade_weight').notNull().default(1),
+    /** One of the course's `grade_categories`. One that is not there any more is as none. */
+    gradeCategoryId: uuid('grade_category_id'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     ...timestamps,
   },
@@ -230,7 +203,7 @@ export const courseItems = pgTable(
     check('course_items_text_length', outlineText(t.textAbove)),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti', 'session', 'questions', 'collection', 'assignment', 'poll')`,
     ),
     ...takenOut(t),
     check('course_items_position_in_range', inPlace(t.position, MAX_MODULE_ITEMS)),
@@ -242,5 +215,6 @@ export const courseItems = pgTable(
     ...contentChecks('course_items', t),
     ...askedOfLearners(t),
     ...groupChecks(t),
+    ...ownKindChecks(t),
   ],
 );

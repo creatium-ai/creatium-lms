@@ -1,5 +1,11 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { fieldNamed, groupNamed, hasValue, isMeantFor } from './for-people.js';
+import {
+  fieldNamed,
+  groupNamed,
+  hasValue,
+  isMeantFor,
+  type PeopleCondition,
+} from './for-people.js';
 
 // How many required lessons are for a learner, as `isForThem` says: meant for them, or started. It is
 // found in two ways that give the same. Both are parts of the statement in `total`: they read its
@@ -33,6 +39,16 @@ export const ONE_BY_ONE: Counting = {
 
 const COMPANY = sql`(select organisation_id from items limit 1)`;
 
+type KeysOf<T> = T extends unknown ? keyof T : never;
+
+/** What each kind of condition is about. A new kind has to be added here, or it asks for nothing. */
+const ASKED_ABOUT: Readonly<Record<Exclude<KeysOf<PeopleCondition>, 'is'>, SQL>> = {
+  group: sql`select named.id as group_id, null::uuid as field_id, null::uuid as choice_id
+    ${groupNamed(COMPANY)}`,
+  field: sql`select null::uuid as group_id, named.id as field_id, choice.id as choice_id
+    ${fieldNamed(COMPANY)}`,
+};
+
 // Each condition of any rule once, with a number, and the group or field that is there for it. One
 // without a row asks for nothing.
 const ASKS = sql`
@@ -42,12 +58,7 @@ const ASKS = sql`
     cross join lateral unnest(limited.rules) held(rules)
     cross join lateral jsonb_array_elements(held.rules->'conditions') one(rule)
   ) listed
-  cross join lateral (
-    select named.id as group_id, null::uuid as field_id, null::uuid as choice_id
-      ${groupNamed(COMPANY)}
-    union all
-    select null, named.id, choice.id ${fieldNamed(COMPANY)}
-  ) each_one`;
+  cross join lateral (${sql.join(Object.values(ASKED_ABOUT), sql` union all `)}) each_one`;
 
 /** Who meets each of them: everybody of the company, found once. */
 const MEETS = sql`

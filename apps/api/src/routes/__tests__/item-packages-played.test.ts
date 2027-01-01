@@ -13,6 +13,7 @@ import {
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   collectionItem,
   expiresIn,
@@ -24,6 +25,8 @@ import {
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
+  pollItem,
+  pollOf,
   seedLessonFile,
   seedModule,
   seedPage,
@@ -472,6 +475,8 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     session: SESSION_ITEM,
     questions: questionsItem({ category: 'Safety', count: 1 }),
     collection: collectionItem(),
+    assignment: ASSIGNMENT_ITEM,
+    poll: pollItem(pollOf()),
   };
 
   /** What a page and a file have in place of an address. */

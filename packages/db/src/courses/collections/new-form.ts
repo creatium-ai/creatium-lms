@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
+import { KEEP_SETTLED } from '../keep-events.js';
 import { formOf } from './rows.js';
 
 interface Written {
@@ -24,16 +25,21 @@ const letIn = (tx: Transaction, itemId: string) =>
     where a.id = c.attempt_id and c.approved_at is null
       and (a.item_id = ${itemId} or a.past_item_id = ${itemId})`);
 
-/** As `settleAttempt`, for everyone at once: only up, and nobody who is done is touched. */
+/**
+ * As `settleAttempt`, for everyone at once: only up, and nobody who is done is touched. Who is done
+ * by this has the lesson in the learning log.
+ */
 const settleAll = (tx: Transaction, itemId: string, needed: number) =>
-  tx.execute(sql`update attempts set
+  tx.execute(sql`with settled as (update attempts set
       progress = greatest(attempts.progress, least(1, n.counted::float8 / ${needed}::int)),
       completed_at = case when n.counted >= ${needed}::int then now() end
     from (select c.attempt_id, count(*) as counted
       from collection_entries c join attempts a on a.id = c.attempt_id
       where a.item_id = ${itemId} and c.approved_at is not null
       group by c.attempt_id) n
-    where attempts.id = n.attempt_id and attempts.completed_at is null`);
+    where attempts.id = n.attempt_id and attempts.completed_at is null
+    returning attempts.enrolment_id, attempts.item_id, attempts.completed_at)
+    ${KEEP_SETTLED}`);
 
 /**
  * After an author changed the form of a collection: whoever has enough entries by the new one has

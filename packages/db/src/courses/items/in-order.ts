@@ -12,6 +12,7 @@ import { stillOpen } from '../access.js';
 import { type LaunchRequest } from '../launch.js';
 import { type MyCourse } from '../my-course.js';
 import { FOR_OTHERS } from './for-people.js';
+import { markedLesson } from './marked.js';
 import { closedUntil } from './opening.js';
 import { rulesIn } from './rules-in.js';
 import { isShown, THE_ITEM } from './shown.js';
@@ -21,10 +22,12 @@ const { attempts, courseItems, courseModules, enrolments, scormPackages, scormAt
 
 export type LearnerState = MyCourse['state'];
 
+/** `marked`: somebody marked the lesson as completed by hand, whatever its attempt says. */
 export const stateOf = (
   attempt: Pick<typeof attempts.$inferSelect, 'completedAt'> | null,
+  marked = false,
 ): LearnerState => {
-  if (attempt?.completedAt) {
+  if (marked || attempt?.completedAt) {
     return 'completed';
   }
   return attempt ? 'in_progress' : 'not_started';
@@ -78,6 +81,15 @@ export function opensAfterIn(lessons: readonly LessonInOrder[]): Map<string, Les
   return waiting;
 }
 
+/** The enrolment of this person in the course of the lesson, while it is open. */
+const standingOf = (userId: string) =>
+  and(
+    eq(enrolments.courseId, courseItems.courseId),
+    eq(enrolments.userId, userId),
+    isNull(enrolments.removedAt),
+    stillOpen(sql`enrolments`),
+  );
+
 /** How far one person is in each lesson of a course they see, in order. A hidden one holds up none. */
 async function lessonsOf(
   tx: Transaction,
@@ -90,19 +102,12 @@ async function lessonsOf(
       optional: courseItems.optional,
       attempt: attempts,
       opensAt: closedUntil(THE_ITEM, sql`enrolments`),
+      marked: markedLesson(enrolments.id, courseItems.id),
       ...orderColumns(await rulesIn(tx, courseId)),
     })
     .from(courseItems)
     .innerJoin(courseModules, eq(courseModules.id, courseItems.moduleId))
-    .leftJoin(
-      enrolments,
-      and(
-        eq(enrolments.courseId, courseItems.courseId),
-        eq(enrolments.userId, userId),
-        isNull(enrolments.removedAt),
-        stillOpen(sql`enrolments`),
-      ),
-    )
+    .leftJoin(enrolments, standingOf(userId))
     .leftJoin(
       attempts,
       and(eq(attempts.enrolmentId, enrolments.id), eq(attempts.itemId, courseItems.id)),
@@ -117,7 +122,10 @@ async function lessonsOf(
       ),
     )
     .orderBy(asc(courseModules.position), asc(courseItems.position));
-  return rows.map(({ attempt, ...lesson }) => ({ ...lesson, state: stateOf(attempt) }));
+  return rows.map(({ attempt, ...lesson }) => ({
+    ...lesson,
+    state: stateOf(attempt, lesson.marked),
+  }));
 }
 
 /** Launch holds the course attempt so the status cannot change under this check. */

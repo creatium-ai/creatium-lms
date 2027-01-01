@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { ltiAssessment } from './assessment.js';
+import { AssignmentContent, AssignmentInput } from './assignment-content.js';
 import { CollectionContent, CollectionInput } from './collection-form.js';
 import { LessonFile, MAX_FILES_OF_LESSON } from './lesson-file.js';
+import { PollContent, PollInput } from './poll.js';
 import { QuestionSetContent, QuestionSetInput } from './question-set.js';
 import { SessionContent, SessionInput } from './session-content.js';
 
@@ -189,6 +191,8 @@ export const ItemContentInput = z.discriminatedUnion('kind', [
   SessionInput,
   QuestionSetInput,
   CollectionInput,
+  AssignmentInput,
+  PollInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
@@ -237,5 +241,7 @@ export const CourseContent = z.discriminatedUnion('kind', [
   SessionContent,
   QuestionSetContent,
   CollectionContent,
+  AssignmentContent,
+  PollContent,
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

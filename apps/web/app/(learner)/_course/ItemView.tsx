@@ -59,8 +59,13 @@ function useBack(outline: MyOutline): { title: string; href: string } {
   return isWhole(outline) ? home : { title, href: coursePath(courseId) };
 }
 
+interface Placed {
+  outline: MyOutline;
+  place: Place;
+}
+
 /** Under the title: where it is in the course. Alone, what it is. */
-function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+function Where({ outline, place }: Placed): JSX.Element {
   const { item } = place;
   if (item.optional) {
     return <p>Optional</p>;
@@ -83,7 +88,7 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
   );
 }
 
-const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
+const ItemTitle = ({ outline, place }: Placed): JSX.Element => (
   <Title>
     <h1>{isWhole(outline) ? outline.title : place.item.title}</h1>
     <Where outline={outline} place={place} />

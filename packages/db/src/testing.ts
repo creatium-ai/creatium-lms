@@ -14,6 +14,7 @@ export {
   type InModules,
 } from './__tests__/course-item-seeds.js';
 export {
+  ASSIGNMENT_ITEM,
   COACH_ITEM,
   questionsItem,
   COLLECTION_FORM,
@@ -21,6 +22,7 @@ export {
   ENTRY_FIELDS,
   ROLEPLAY_ITEM,
   seedEntry,
+  seedHandIn,
   seedItem,
   seedModule,
   SESSION_ITEM,
@@ -36,6 +38,8 @@ export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seed
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';
 export { seedSessionDate, seedSignUp } from './__tests__/session-seeds.js';
+export { peerItem, SAID, seedPeerReview } from './__tests__/peer-review-seeds.js';
+export { pollItem, pollOf, seedAnsweredPoll } from './__tests__/poll-seeds.js';
 export { seedLibraryItem } from './__tests__/library-seeds.js';
 export { renewIdsInside } from './__tests__/ids-inside.js';
 export {

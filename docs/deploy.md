@@ -1441,6 +1441,11 @@ and 20 MB together. Those files are in the database, go when their person is del
 `COMPANY_MAX_STORAGE_MB` too. The API reads their type from the file and does not look for viruses here
 either, so a reviewer always saves such a file and never opens it inside the LMS.
 
+Learners can add files to their work for an assignment where its author allows it: PDF, Word, PowerPoint,
+Excel, PNG or JPEG, up to 5 MB each, 5 with each version and 50 MB together for each person. These are in
+the database, go when their person is deleted, and count toward `COMPANY_MAX_STORAGE_MB`. The API reads
+their type from the file and does not look for viruses here either.
+
 ### Captions
 
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept

@@ -4,6 +4,7 @@ import {
   findPage,
   lessonFilesById,
   lessonFilesIn,
+  pollStateOf,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
@@ -22,6 +23,11 @@ type Owner = { organisationId: string; userId: string };
 async function writtenIn(db: Database, { organisationId }: Owner, pageId: string | null) {
   const page = pageId === null ? undefined : await findPage(db, organisationId, pageId);
   return page ? { page: PageDoc.parse(page.doc) } : {};
+}
+
+/** What the person answered in a poll before, and the results if they may see them. */
+async function answeredIn(db: Database, { attempt, item }: Launched) {
+  return item?.poll ? { poll: await pollStateOf(db, item, item.poll, attempt.id) } : {};
 }
 
 /** The PDFs, Word files and slide decks that an item is. */
@@ -46,9 +52,10 @@ async function playbackOf(
 export async function launchAnswer(
   db: Database,
   owner: Owner,
-  { attempt, course, item, launchId }: Launched,
+  launched: Launched,
   log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
+  const { attempt, course, item, launchId } = launched;
   const opened = item ?? course;
   const { videoId } = opened;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
@@ -74,6 +81,7 @@ export async function launchAnswer(
     ...(content.kind === 'video' && { supportsReportSequence: true as const }),
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
+    ...(await answeredIn(db, launched)),
     playback,
   };
 }

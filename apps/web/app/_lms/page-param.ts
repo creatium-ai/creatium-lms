@@ -9,6 +9,7 @@ const ASKED_PLAINLY = [
   '/admin-api/lesson-pictures/',
   '/admin-api/lesson-files/',
   '/admin-api/people/',
+  '/admin-api/courses/',
 ];
 
 /** A plain form sends no header, so its address says which LMS its page was made for. */

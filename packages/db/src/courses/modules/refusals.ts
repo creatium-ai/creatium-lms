@@ -16,7 +16,8 @@ import { type HeldItems } from './fill.js';
 import { packageRefusal } from './own-packages.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
-import { canBePublished, closedItem, isAllHidden } from './values.js';
+import { canBePublished, isAllHidden } from './publishable.js';
+import { closedItem } from './values.js';
 
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);

@@ -17,6 +17,7 @@ import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { recordLtiScore, type ScoreRecord } from '../../lti/scores.js';
 import { enrolments, ltiResults } from '../../schema.js';
 import { launchItem } from '../items/launch.js';
+import { markLesson } from '../items/lesson-mark.js';
 import { launchCourse } from '../launch.js';
 import { confirmCompletion } from '../progress.js';
 
@@ -150,6 +151,25 @@ describe.skipIf(!url)('a renewal and something of the same moment', { timeout: 1
       expect(now.every(({ completedAt }) => completedAt === null)).toBe(true);
       expect((await stored.attemptsOf(db, who.id)).length).toBe(3 + now.length);
     }
+  });
+
+  it('puts a lesson marked at that moment in one round or the other, whole', async () => {
+    const who = await certified();
+    const { rows } = await pg.pool.query<{ id: string }>(
+      'select id from users where organisation_id = $1 limit 1',
+      [org],
+    );
+    const actor = { id: rows[0].id, organisationId: org, requestId: 'req-mark' };
+    const lesson = { courseId: who.courseId, userId: who.userId, itemId: who.items[0] };
+    let marked: Promise<{ status: string }> | undefined;
+    await db.transaction(async (tx) => {
+      expect(await renew(tx as unknown as TestDb, who)).toMatchObject({ status: 'started' });
+      marked = markLesson(db, actor, { ...lesson, reason: 'On site' });
+      await untilWaiting(1);
+    });
+    expect(await marked).toMatchObject({ status: 'marked', lessonCompleted: true });
+    const now = await roundOf(db, who);
+    expect(now).toMatchObject([{ itemId: null, progress: 0.5, completedAt: null }]);
   });
 
   it('waits for the first lesson of a course without any attempt yet', async () => {

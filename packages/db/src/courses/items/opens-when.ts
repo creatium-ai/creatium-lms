@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { isForThem } from './for-people.js';
+import { markedLesson } from './marked.js';
 import { isRequired, isShown } from './shown.js';
 import { isOver, percentOf, SCORED_KINDS } from './score.js';
 
@@ -27,9 +28,10 @@ export interface Waits {
   unmet: Unmet[];
 }
 
-const doneBy = (enrolment: SQL, item: SQL): SQL => sql`exists (select 1 from attempts done
+// By the learner, or marked as completed for them.
+const doneBy = (enrolment: SQL, item: SQL): SQL => sql`(exists (select 1 from attempts done
   where done.enrolment_id = ${enrolment}.id and done.item_id = ${item}.id
-    and done.completed_at is not null)`;
+    and done.completed_at is not null) or ${markedLesson(sql`${enrolment}.id`, sql`${item}.id`)})`;
 
 // A lesson of questions is never scored again once it is passed, so no more than its own pass mark is
 // asked for.

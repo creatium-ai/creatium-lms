@@ -82,6 +82,8 @@ function toOpened(found: Found, within: Within): ItemLaunchResponse {
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     ...(page && { page }),
+    // Nothing of what learners answered: a preview is not one of them.
+    ...(content.kind === 'poll' && { poll: { optionIds: [], results: null } }),
     playback: video ? previewPlayback({ courseId: course.id, itemId: opened.id }, video) : null,
     scorm,
     cmi5,

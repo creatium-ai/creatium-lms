@@ -41,6 +41,9 @@ const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null
 const SAID_BY: readonly (readonly [string, Failure])[] = [
   ['opens', { kind: 'waits_in_circle' }],
   ['opensFor', { kind: 'people_gone' }],
+  // What people did already that a save would undo.
+  ['poll', { kind: 'poll_answered' }],
+  ['peerReview', { kind: 'reviews_begun' }],
   ['modules', { kind: 'required_lesson' }],
   ['group_set', { kind: 'no_such_group_set' }],
   ['skillIds', { kind: 'no_such_skill' }],

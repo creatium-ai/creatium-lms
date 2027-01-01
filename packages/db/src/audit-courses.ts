@@ -22,6 +22,12 @@ import {
 } from './audit-course-files.js';
 import { ENTRY_DETAILS, ENTRY_TARGETS, type EntryAudit } from './audit-collections.js';
 import { type CourseChange, courseChange } from './audit-course-fields.js';
+import {
+  type HandInReviewed,
+  handInReviewed,
+  type PeerReviewChanged,
+  peerReviewChanged,
+} from './audit-hand-ins.js';
 import * as groups from './audit-course-groups.js';
 import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
@@ -34,6 +40,8 @@ import {
   scormPackage,
 } from './audit-packages.js';
 import {
+  type DueDatesChanged,
+  dueDatesChanged,
   type EnrolmentEnd,
   enrolmentEnd,
   type EnrolmentGiven,
@@ -87,12 +95,16 @@ export interface CourseAudit
   'course.category_renamed': CategoryRenamed;
   'course.survey_changed': SurveyChange;
   'course.picture_ordered': PictureOrdered;
+  'course.due_dates_changed': DueDatesChanged;
   'enrolment.added': EnrolmentGiven;
   'enrolment.several_added': SeveralGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.waitlisted': RequestAnswered;
   'enrolment.declined': RequestAnswered;
+  'enrolment.hand_in_reviewed': HandInReviewed;
+  'enrolment.peer_review_given': PeerReviewChanged;
+  'enrolment.peer_review_removed': PeerReviewChanged;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -126,6 +138,7 @@ export const COURSE_DETAILS = {
   'course.category_renamed': categoryRenamed,
   'course.survey_changed': surveyChange,
   'course.picture_ordered': pictureOrdered,
+  'course.due_dates_changed': dueDatesChanged,
   'enrolment.added': enrolmentGiven,
   'enrolment.several_added': severalGiven,
   'enrolment.removed': enrolmentTaken,
@@ -134,6 +147,9 @@ export const COURSE_DETAILS = {
   'enrolment.declined': requestAnswered,
   ...COMPLETION_DETAILS,
   ...ENTRY_DETAILS,
+  'enrolment.hand_in_reviewed': handInReviewed,
+  'enrolment.peer_review_given': peerReviewChanged,
+  'enrolment.peer_review_removed': peerReviewChanged,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -167,6 +183,7 @@ export const COURSE_TARGETS = {
   'course.category_renamed': 'organisation',
   'course.survey_changed': 'course',
   'course.picture_ordered': 'course',
+  'course.due_dates_changed': 'course',
   'enrolment.added': 'person',
   'enrolment.several_added': 'organisation',
   'enrolment.removed': 'person',
@@ -175,6 +192,9 @@ export const COURSE_TARGETS = {
   'enrolment.declined': 'person',
   ...COMPLETION_TARGETS,
   ...ENTRY_TARGETS,
+  'enrolment.hand_in_reviewed': 'person',
+  'enrolment.peer_review_given': 'person',
+  'enrolment.peer_review_removed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

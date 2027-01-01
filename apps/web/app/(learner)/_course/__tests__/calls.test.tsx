@@ -39,6 +39,7 @@ const others = (): LessonCalls => ({
   readItemPage: vi.fn<LessonCalls['readItemPage']>(),
   confirmFinished: vi.fn(async () => saved),
   sendProgress: vi.fn(async () => saved),
+  sendPoll: vi.fn<LessonCalls['sendPoll']>(),
   renewPlayback: vi.fn<LessonCalls['renewPlayback']>(),
   launchPractice: vi.fn(async () => ({
     ok: true as const,

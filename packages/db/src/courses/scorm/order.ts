@@ -50,6 +50,8 @@ export interface OrderedLesson extends LessonInOrder {
   waits?: Waits[] | null;
   /** It is for other people, so this learner never does it. */
   others?: boolean;
+  /** Somebody marked it as completed by hand. */
+  marked: boolean;
 }
 interface Answer {
   met: boolean;
@@ -75,6 +77,14 @@ function description(title: string, status: string | undefined, negative: boolea
   return title + (negative ? ' does not have' : ' has') + ' the status "' + status + '"';
 }
 
+/** A mark completes a lesson whatever its package said last. It never says that somebody passed. */
+function statusOf({ status, state, marked }: OrderedLesson): string {
+  if (marked && status !== 'passed') {
+    return 'completed';
+  }
+  return status ?? (state === 'completed' ? 'completed' : 'not attempted');
+}
+
 function leaf(
   rule: Extract<Rule, { id: string }>,
   members: Members,
@@ -84,7 +94,7 @@ function leaf(
   if (!lesson) {
     return;
   }
-  const status = lesson.status ?? (lesson.state === 'completed' ? 'completed' : 'not attempted');
+  const status = statusOf(lesson);
   const title = '"' + lesson.title + '"';
   const met = rule.status ? status === rule.status : ['passed', 'completed'].includes(status);
   const words = description(title, rule.status, negative);

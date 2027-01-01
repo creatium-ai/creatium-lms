@@ -66,7 +66,7 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return <ChangeItem {...dialog} onSave={editor.changeItem} />;
+      return <ChangeItem {...dialog} stored={props.stored} onSave={editor.changeItem} />;
     case 'move':
       return (
         <MoveDialog

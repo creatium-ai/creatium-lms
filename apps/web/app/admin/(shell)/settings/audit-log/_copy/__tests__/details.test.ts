@@ -13,6 +13,7 @@ const ASSIGNED = { assignmentId: ID, kind: 'unit', due: 'fixed' };
 const MAPPING = { groupPath: '/Staff', role: 'manager', orgUnitId: ID };
 
 /** Everything the API stores for each kind of change. A new kind has to be added here. */
+const LESSON_MARK = { courseId: ID, itemId: ID, lesson: 'Intro', reason: 'On site' };
 const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]> = {
   'scim_token.created': ['scim_token', {}],
   'scim_token.revoked': ['scim_token', {}],
@@ -246,11 +247,18 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.waitlisted': ['person', { courseId: ID }],
   'enrolment.declined': ['person', { courseId: ID }],
+  'course.due_dates_changed': ['course', { people: '12', due: 'fixed' }],
   'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
   'enrolment.mark_removed': ['person', { courseId: ID }],
+  'enrolment.lesson_marked': ['person', LESSON_MARK],
+  'enrolment.lesson_mark_removed': ['person', { courseId: ID, itemId: ID, lesson: 'Intro' }],
   'enrolment.renewed': ['person', { courseId: ID }],
   'enrolment.entry_approved': ['person', { courseId: ID, itemId: ID }],
   'enrolment.entry_removed': ['person', { courseId: ID, itemId: ID }],
+  'enrolment.grade_corrected': ['person', { courseId: ID }],
+  'enrolment.hand_in_reviewed': ['person', { courseId: ID, decision: 'revise' }],
+  'enrolment.peer_review_given': ['person', { courseId: ID }],
+  'enrolment.peer_review_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],

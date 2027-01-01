@@ -132,6 +132,9 @@ async function setRoundAside(tx: Transaction, enrolmentId: string): Promise<void
       number = -2000000000 - number + 1000000 * (
         select count(*)::int from course_renewals r where r.enrolment_id = ${enrolmentId})
     where enrolment_id = ${enrolmentId} and number > 0`);
+  // The lessons marked as completed by hand are to do again too.
+  await tx.execute(sql`update lesson_marks set set_aside_at = now()
+    where enrolment_id = ${enrolmentId} and set_aside_at is null`);
 }
 
 /**

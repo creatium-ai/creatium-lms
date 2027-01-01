@@ -7,6 +7,7 @@ import { DAY_BY_RULE, PATH_DAYS, RULES } from './due.js';
 import { type EnrolmentKey } from './enrolment-page.js';
 import { onlyKeeps } from './given-by-list.js';
 import { isOpen, opensAt } from './items/opening.js';
+import { markedLesson } from './items/marked.js';
 import { isRequired } from './items/shown.js';
 import { notDeletedIn } from './not-deleted.js';
 
@@ -93,6 +94,9 @@ const LAST_GIVEN = sql`greatest(enrolments.created_at,
 const HERE = sql`enrolments`;
 const LESSON = sql`i`;
 
+// By themselves in attempt `a`, or marked as completed for them.
+const IS_DONE = sql`(a.completed_at is not null or ${markedLesson(sql`enrolments.id`, sql`i.id`)})`;
+
 /**
  * The lessons they have to finish, by whether the day of each has come: nobody is behind with one
  * they cannot open. `opened` is since when there is something to do.
@@ -104,9 +108,9 @@ const WORK = sql`
     sum(lesson.share) filter (where lesson.open) as shares,
     min(lesson.since) filter (where lesson.open and not lesson.done) as opened
   from (
-    select ${isOpen(LESSON, HERE)} as open, a.completed_at is not null as done,
+    select ${isOpen(LESSON, HERE)} as open, ${IS_DONE} as done,
       coalesce(${opensAt(LESSON, HERE)}, enrolments.created_at) as since,
-      case when a.completed_at is not null then 1 else coalesce(a.progress, 0) end as share
+      case when ${IS_DONE} then 1 else coalesce(a.progress, 0) end as share
     from course_items i
     left join attempts a on a.enrolment_id = enrolments.id and a.item_id = i.id and a.number > 0
     where i.course_id = enrolments.course_id and ${isRequired(LESSON)}) lesson`;
@@ -117,7 +121,8 @@ const FAILED_LESSONS = sql`
   left join scorm_attempts run on run.attempt_id = a.id
   left join cmi5_registrations played on played.attempt_id = a.id
   where a.enrolment_id = near.id and a.number > 0 and a.completed_at is null
-    and (i.id is null or (${isRequired(LESSON)} and ${isOpen(LESSON, HERE)})) and ${HAS_FAILED}`;
+    and (i.id is null or (${isRequired(LESSON)} and ${isOpen(LESSON, HERE)}
+      and not ${markedLesson(sql`near.id`, sql`i.id`)})) and ${HAS_FAILED}`;
 
 /**
  * What the rules ask of each of them, read for the people with a day in reach and nobody else.

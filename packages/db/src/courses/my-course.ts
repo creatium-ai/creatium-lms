@@ -68,7 +68,7 @@ export function attemptStateOf(attempt: AttemptRecord | null): AttemptState | nu
 
 /** How a course is completed, in words a page can explain. */
 export type LearnerCompletion =
-  | { rule: 'on_open' | 'on_confirm' | 'on_result' | 'content_reports' | 'tool_reports' }
+  | { rule: Exclude<CourseRecord['completionRule'], 'watched_share' | null> }
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
@@ -138,8 +138,8 @@ export function completionOf(course: Played<CourseKindName>): LearnerCompletion 
   if (course.kind === 'lti') {
     return { rule: 'tool_reports' };
   }
-  if (course.completionRule === 'on_result') {
-    return { rule: 'on_result' };
+  if (course.completionRule === 'on_result' || course.completionRule === 'on_answer') {
+    return { rule: course.completionRule };
   }
   return { rule: course.completionRule === 'on_open' ? 'on_open' : 'on_confirm' };
 }

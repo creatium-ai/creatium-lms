@@ -4,6 +4,7 @@
  */
 import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
+  assignmentCourses,
   bookCourses,
   collectionCourses,
   fileCourses,
@@ -12,6 +13,7 @@ import {
   moduleCourses,
   pathModuleCourses,
   questionCourses,
+  pollCourses,
   sampleCourses,
   sessionCourses,
 } from './module-courses.ts';
@@ -60,6 +62,8 @@ export interface MockAttempt extends AttemptProgress {
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */
   videoId: string | null;
+  /** What was picked in a poll. */
+  picked?: string[];
 }
 
 export interface MockEnrolment {
@@ -417,6 +421,8 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'session-learner': sessionCourses,
   'question-learner': questionCourses,
   'collection-learner': collectionCourses,
+  'poll-learner': pollCourses,
+  'assignment-learner': assignmentCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

@@ -47,6 +47,8 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   session: { name: 'Classroom session', format: 'Dates to sign up for' },
   questions: { name: 'Questions', format: 'From the question bank' },
   collection: { name: 'Collection', format: 'Learners add entries' },
+  poll: { name: 'Poll', format: 'Ask one question' },
+  assignment: { name: 'Assignment', format: 'Learners hand in work' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, AddonChoice | 'page'>, string>> = {
@@ -61,6 +63,8 @@ export const TITLE: Readonly<Record<Exclude<Choice, AddonChoice | 'page'>, strin
   session: 'Add a classroom session',
   questions: 'Add questions',
   collection: 'Add a collection',
+  poll: 'Add a poll',
+  assignment: 'Add an assignment',
   tool: 'Add an outside tool',
   library: 'From the library',
   course: 'From another course',
@@ -82,10 +86,14 @@ export const addChosen = (count: number): string =>
   count > 1 ? `Add ${count} lessons` : 'Add lesson';
 
 export const ADD_TOOL = 'Add tool';
+export const ADD_POLL = 'Add poll';
+export const ADD_ASSIGNMENT = 'Add assignment';
 export const ADD_FILLED: Readonly<Record<Filled, string>> = {
   session: 'Add session',
   questions: TITLE.questions,
   collection: 'Add collection',
+  poll: ADD_POLL,
+  assignment: ADD_ASSIGNMENT,
 };
 
 /** A lesson of an add-on, which has a name of its own. */

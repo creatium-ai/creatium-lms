@@ -95,7 +95,7 @@ const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =
       }
     : {};
 
-const HERE = ['page', 'session', 'questions', 'collection'] as const;
+const HERE = ['page', 'session', 'questions', 'collection', 'assignment', 'poll'] as const;
 /** Written or filled in here, so only when it is done is worth saying. */
 const isHere = (
   content: ShownContent,

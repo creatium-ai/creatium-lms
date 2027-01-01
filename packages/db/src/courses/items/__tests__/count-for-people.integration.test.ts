@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedInModules, type InModules } from '../../../__tests__/course-item-seeds.js';
 import { seedGroup, seedMember } from '../../../__tests__/groups.js';
@@ -59,7 +59,8 @@ async function addLearner(
   const begun = who.items.filter((_, place) => place === 0 || next() < 0.3);
   for (const [place, itemId] of begun.entries()) {
     const row = { organisationId, enrolmentId: id, itemId, number: place + 2, progress: 0.5 };
-    await t.db.insert(attempts).values(row);
+    const isDone = next() < 0.6;
+    await t.db.insert(attempts).values({ ...row, completedAt: isDone ? new Date() : null });
   }
 }
 
@@ -116,6 +117,23 @@ async function newRules(): Promise<void> {
   }
 }
 
+/** As if nobody had been counted yet. */
+async function startOver(): Promise<void> {
+  const ofCourse = sql`${attempts.itemId} is null`;
+  await t.db.update(attempts).set({ progress: 0, completedAt: null }).where(ofCourse);
+  await t.db.update(enrolments).set({ completedAt: null });
+}
+
+/** Who finished the course, in the same order. */
+const finished = async (): Promise<boolean[]> => {
+  const rows = await t.db
+    .select({ completedAt: enrolments.completedAt })
+    .from(enrolments)
+    .where(inArray(enrolments.id, people))
+    .orderBy(asc(enrolments.id));
+  return rows.map(({ completedAt }) => completedAt !== null);
+};
+
 /** How far the course says each of them is. */
 const progress = async (): Promise<number[]> => {
   const rows = await t.db
@@ -129,7 +147,7 @@ const progress = async (): Promise<number[]> => {
 /** The same from `isForThem`, which a launch and the outline ask of each lesson. */
 async function expected(): Promise<number[]> {
   const { rows } = await t.db.execute<{ share: number }>(sql`
-    select coalesce(sum(a.progress) / nullif(count(i.id), 0), 0)::float8 as share
+    select coalesce(sum(case when a.completed_at is null then a.progress else 1 end) / nullif(count(i.id), 0), 0)::float8 as share
     from enrolments e
     left join course_items i on i.course_id = e.course_id and ${isRequired()}
       and ${isForThem(sql`i`, sql`e`)}
@@ -146,16 +164,18 @@ it('counts the same for everybody at once, for one learner, and lesson by lesson
     const right = await expected();
     await t.db.transaction((tx) => settleCourse(tx, who.courseId));
     expect(await progress(), `everybody, round ${round}`).toEqual(right);
-    await t.db
-      .update(attempts)
-      .set({ progress: 0 })
-      .where(sql`${attempts.itemId} is null`);
+    const isDone = right.map((share) => share === 1);
+    expect(await finished(), `finished, round ${round}`).toEqual(isDone);
+    await startOver();
     for (const id of people) {
       await addUpEnrolment(t.db, id);
     }
     expect(await progress(), `one by one, round ${round}`).toEqual(right);
+    expect(await finished(), `finished one by one, round ${round}`).toEqual(isDone);
+    await startOver();
     right.forEach((share) => seen.add(share));
   }
   // The rounds are not all alike.
   expect(seen.size).toBeGreaterThan(5);
+  expect(seen).toContain(1);
 });

@@ -17,13 +17,14 @@ import { loadGlossaryCard } from '../_glossary/load';
 import { loadGradesCard } from '../_grades/load';
 import { ComingPicture } from '../_cover/ComingPicture';
 import { isPictureComing } from '../_cover/load-making';
+import { hasAssignment, loadHandIns } from '../_hand-ins/load';
 import { amongOf, statusOf } from '../_learners/learner-filter';
 import { FullCourse } from '../_joining/FullCourse';
 import { loadJoining } from '../_joining/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
-import { loadModules } from '../_modules/load';
+import { loadModules, type ModulesView } from '../_modules/load';
 import { hasSession, loadSessions } from '../_sessions/load';
 import { SessionsSection } from '../_sessions/SessionsSection';
 import { loadRemoved } from '../_removed/load';
@@ -127,6 +128,16 @@ async function loadParts(course: Course, abilities: Abilities, query: AddressPar
   return { ...own, address, tools, assistants, feedback };
 }
 
+/** What learners added to collections, and what they handed in, for whoever may read that. */
+async function loadWork(courseId: string, content: ModulesView, abilities: Abilities) {
+  const reads = abilities.readProgress && hasAssignment(content);
+  const [entries, handIns] = await Promise.all([
+    loadEntries(courseId, content, abilities),
+    reads ? loadHandIns(courseId) : undefined,
+  ]);
+  return { entries, handIns };
+}
+
 /** The course in the address, and what else the address asks for. */
 async function askedFor(props: PageProps | undefined) {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
@@ -157,7 +168,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       loadMayRead(course, me.permissions),
       isPictureComing(course),
     ]);
-  const entries = await loadEntries(course.id, content, abilities);
+  const work = await loadWork(course.id, content, abilities);
   return (
     <FullCourse full={joining?.full ?? false}>
       <CourseScreen
@@ -171,7 +182,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         removed={removed}
         sessions={await sessionsOf(course, content)}
         {...numbers}
-        entries={entries}
+        {...work}
         atLearners={asksLearners(query)}
         mayRead={mayRead}
       />

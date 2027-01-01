@@ -2,7 +2,7 @@ import type { CollectionContent, ItemContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 import { sentFiles } from './files-of';
 
-const SENT_WHOLE = ['link', 'page', 'session', 'questions'] as const;
+const SENT_WHOLE = ['link', 'page', 'session', 'questions', 'assignment', 'poll'] as const;
 type Whole = Extract<ShownContent, { kind: (typeof SENT_WHOLE)[number] }>;
 const isSentWhole = (content: ShownContent): content is Whole =>
   SENT_WHOLE.some((kind) => kind === content.kind);

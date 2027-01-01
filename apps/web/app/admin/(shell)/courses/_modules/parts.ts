@@ -10,7 +10,7 @@ import type { DraftOpening } from './opening';
 import { peopleText } from './people';
 
 /** The kinds of lesson that can report a score. */
-const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti', 'questions'];
+const SCORED: readonly ShownKind[] = ['scorm', 'cmi5', 'lti', 'questions', 'assignment'];
 
 /** Those that are never scored again once they are passed. */
 const PASSED_ONCE: readonly ShownKind[] = ['cmi5', 'questions'];
@@ -68,7 +68,8 @@ export function partsOf(modules: readonly Listed[]): Parts {
       const isHidden = hidden || item.hidden === true;
       const scored = SCORED.includes(kind);
       const passedOnce = PASSED_ONCE.includes(kind);
-      const finishIsEnough = item.package?.finishIsEnough === true;
+      // Accepted work is not handed in again.
+      const finishIsEnough = item.package?.finishIsEnough === true || kind === 'assignment';
       const ends = { passedOnce, finishIsEnough };
       const part = { title: itemTitle, hidden: isHidden, scored, isModule: false, ...ends };
       parts.set(`lesson:${itemKey}`, part);

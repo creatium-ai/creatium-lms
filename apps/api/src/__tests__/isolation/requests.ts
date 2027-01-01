@@ -45,6 +45,8 @@ const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 /** A course that the admin does not have yet. */
 const ASSIGNED = (a: Things) => Buffer.from(`email,course\n${a.leadEmail},${a.videoCourse}\n`);
+const GRADES = (a: Things) =>
+  Buffer.from(`email,lesson,score,reason\n${a.leadEmail},No such lesson,80,Marked again\n`);
 const CHOICE = (a: Things) => ({ userIds: [a.lead], courseIds: [a.askedCourse] });
 /** What the check says of that choice: all of it is new, nothing is left out, and emails go out. */
 const CHOICE_KEY = (a: Things) => {
@@ -1001,6 +1003,22 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PUT /courses/:courseId/enrolments/:userId/lessons/:itemId/completion': at(
+    (a) => `/courses/${a.dividedCourse}/enrolments/${a.lead}/lessons/${a.item}/completion`,
+    () => ({ reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/lessons/:itemId/completion': at(
+    (a) => `/courses/${a.dividedCourse}/enrolments/${a.lead}/lessons/${a.item}/completion`,
+    () => ({ markId: crypto.randomUUID() }),
+  ),
+  'POST /courses/:courseId/due-dates/check': at(
+    (a) => `/courses/${a.course}/due-dates/check`,
+    (a) => ({ due: DUE, who: { people: [a.person] } }),
+  ),
+  'POST /courses/:courseId/due-dates': at(
+    (a) => `/courses/${a.course}/due-dates`,
+    () => ({ due: DUE, who: { status: 'all' }, seen: 'a key of a check' }),
+  ),
   'PUT /courses/:courseId/enrolments/:userId/completion': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
     () => ({ day: '2026-01-05', reason: 'Attended the class' }),
@@ -1195,6 +1213,10 @@ const requests: Record<string, With | With[]> = {
     () => ({ launchId: LAUNCH, positionSeconds: 1, watchedSeconds: 1 }),
   ),
   'POST /me/attempts/:attemptId/complete': at((a) => `/me/attempts/${a.attempt}/complete`),
+  'POST /me/attempts/:attemptId/poll': at(
+    (a) => `/me/attempts/${a.attempt}/poll`,
+    () => ({ optionIds: [LAUNCH], withNames: false }),
+  ),
   'POST /me/attempts/:attemptId/playback': at(
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
@@ -1260,6 +1282,29 @@ const requests: Record<string, With | With[]> = {
   'DELETE /me/attempts/:attemptId/entries/:entryId': at(
     (a) => `/me/attempts/${a.entryAttempt}/entries/${a.oldEntry}`,
   ),
+  'GET /me/attempts/:attemptId/hand-ins': at((a) => `/me/attempts/${a.handInAttempt}/hand-ins`),
+  'POST /me/attempts/:attemptId/hand-ins': at(
+    (a) => `/me/attempts/${a.openAttempt}/hand-ins`,
+    () => ({ id: LAUNCH, work: { format: 'text', text: 'My plan' } }),
+  ),
+  'GET /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/hand-in-files/${a.handInFile}`,
+  ),
+  'PUT /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.openAttempt}/hand-in-files/${LAUNCH}?fileName=Plan.pdf`,
+    () => Buffer.from('%PDF-1.7 %%EOF'),
+    'application/octet-stream',
+  ),
+  'DELETE /me/attempts/:attemptId/hand-in-files/:fileId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/hand-in-files/${a.handInFile}`,
+  ),
+  'POST /me/attempts/:attemptId/peer-reviews': at(
+    (a) => `/me/attempts/${a.handInAttempt}/peer-reviews`,
+  ),
+  'POST /me/attempts/:attemptId/peer-reviews/:reviewId': at(
+    (a) => `/me/attempts/${a.handInAttempt}/peer-reviews/${a.peerReview}`,
+    () => ({ answers: [{ words: 'Clear.' }, { points: 1 }] }),
+  ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
@@ -1317,12 +1362,59 @@ const requests: Record<string, With | With[]> = {
     at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
     at((a) => `/progress/courses/${a.course}/lessons?courseGroupId=${a.courseGroup}`),
   ],
+  'GET /progress/courses/:courseId/polls/:itemId': at(
+    (a) => `/progress/courses/${a.pollCourse}/polls/${a.pollItem}`,
+  ),
+  'GET /progress/courses/:courseId/polls/:itemId/export': at(
+    (a) => `/progress/courses/${a.pollCourse}/polls/${a.pollItem}/export`,
+  ),
   'GET /progress/courses/:courseId/gradebook': [
     at((a) => `/progress/courses/${a.dividedCourse}/gradebook`),
     at((a) => `/progress/courses/${a.course}/gradebook?search=a`),
   ],
   'GET /progress/courses/:courseId/gradebook/export': at(
     (a) => `/progress/courses/${a.dividedCourse}/gradebook/export`,
+  ),
+  'POST /progress/courses/:courseId/gradebook/spreadsheet/check': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/spreadsheet/check`,
+    GRADES,
+    'text/csv',
+  ),
+  // The key of no check: refused once the course is found, whoever is named. The check asks for
+  // somebody of another organisation.
+  'POST /progress/courses/:courseId/gradebook/spreadsheet': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/spreadsheet?seen=${'0'.repeat(128)}`,
+    () => Buffer.from('email,lesson,score,reason\nnobody@example.test,Any,80,Marked again\n'),
+    'text/csv',
+  ),
+  'GET /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/gradebook/${a.lead}/lessons/${a.handInLesson}`,
+  ),
+  'POST /progress/courses/:courseId/gradebook/:userId/lessons/:lessonId/corrections': at(
+    (a) =>
+      `/progress/courses/${a.dividedCourse}/gradebook/${a.lead}/lessons/${a.handInLesson}/corrections`,
+    () => ({ score: 90, reason: 'Said aloud', seen: 1 }),
+  ),
+  'GET /progress/courses/:courseId/hand-ins': [
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins`),
+    at((a) => `/progress/courses/${a.dividedCourse}/hand-ins?show=reviewed`),
+  ],
+  'GET /progress/courses/:courseId/hand-ins/:handInId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}`,
+  ),
+  'GET /progress/courses/:courseId/hand-ins/:handInId/files/:fileId': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/files/${a.handInFile}`,
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/review': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.handIn}/review`,
+    () => ({ decision: 'accept' }),
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/peer-reviews': at(
+    (a) => `/progress/courses/${a.dividedCourse}/hand-ins/${a.reviewedWork}/peer-reviews`,
+  ),
+  'POST /progress/courses/:courseId/hand-ins/:handInId/peer-reviews/:reviewId/take-away': at(
+    (a) =>
+      `/progress/courses/${a.dividedCourse}/hand-ins/${a.reviewedWork}/peer-reviews/${a.peerReview}/take-away`,
   ),
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),

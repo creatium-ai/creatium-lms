@@ -7,7 +7,8 @@ import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
 import { lessonsWithoutTool } from './tools.js';
-import { canBePublished, closedItem, isAllHidden, type NamedItem } from './values.js';
+import { canBePublished, isAllHidden } from './publishable.js';
+import { closedItem, type NamedItem } from './values.js';
 
 const { courses } = schema;
 

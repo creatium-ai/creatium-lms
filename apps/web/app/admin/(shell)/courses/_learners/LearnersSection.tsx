@@ -19,6 +19,7 @@ import { LearnerDialog } from './LearnerDialog';
 import { ChangeDates } from './ChangeDates';
 import { datesSaved } from './dates-copy';
 import { BulkDates } from './BulkDates';
+import { amongQuery } from './learner-filter';
 import type { LearnersView, Listed } from './load';
 import type { LearnerRow } from './model';
 import { NoLearners } from './NoLearners';
@@ -34,6 +35,9 @@ interface LearnersProps {
   list: LearnerList;
   actions?: LearnerActions;
 }
+
+/** Everyone the filter leaves, on every page of the list. */
+const whoOf = ({ status, among }: Listed) => ({ status, ...amongQuery(among ?? null) });
 
 function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
@@ -54,7 +58,8 @@ function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element
           busy={pending}
           onOpen={({ key }) => setSeen(key)}
           listRef={rows}
-          onSaid={actions?.say}
+          filter={view.next || view.after ? whoOf(view) : undefined}
+          onSaid={(words) => actions?.say(words)}
         />
       )}
       {open ? <LearnerDialog {...{ courseId, actions, onClose }} row={open} /> : null}

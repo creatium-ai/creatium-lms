@@ -5,6 +5,7 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
+  ASSIGNMENT_ITEM,
   COACH_CONTENT,
   LINK_CONTENT,
   questionsItem,
@@ -103,6 +104,9 @@ export interface Things {
   itemPicture: string;
   /** An item of the divided course that plays a file in storage. */
   videoItem: string;
+  /** A poll that shows names, and the course it is in. */
+  pollCourse: string;
+  pollItem: string;
   attempt: string;
   /** A classroom session in `dividedCourse`, a date of it, and the caller's place on that. */
   sessionItem: string;
@@ -120,6 +124,18 @@ export interface Things {
   oldEntry: string;
   waitingEntry: string;
   spareEntry: string;
+  /** Waits for a review, in `dividedCourse`. */
+  handIn: string;
+  /** The attempt it is in, and the assignment of that attempt. */
+  handInAttempt: string;
+  handInLesson: string;
+  /** The file of `handIn`. */
+  handInFile: string;
+  /** What the caller said of the work of somebody else, and that work. */
+  peerReview: string;
+  reviewedWork: string;
+  /** At an assignment nothing was handed in for. */
+  openAttempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -185,10 +201,13 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
   const signUp = await first(schema.sessionSignUps);
   const asked = await first(schema.courseRequests);
+  const review = await first(schema.peerReviews);
+  const handIn = await first(schema.handIns, ({ id }) => id !== review.handInId);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
   const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
   const fileItem = await first(schema.courseItems, ({ kind }) => kind === 'file');
+  const poll = await first(schema.courseItems, ({ kind }) => kind === 'poll');
   const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
   const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
@@ -230,6 +249,8 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     file: fileItem.fileId as string,
     fileItem: fileItem.id,
     backup: (await first(schema.courseBackups)).id,
+    pollCourse: poll.courseId as string,
+    pollItem: poll.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
     wikiPicture: ((await pageOf(await first(schema.courseWikis))).pictureIds as string[])[0],
@@ -250,6 +271,12 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     sessionDate: signUp.dateId as string,
     sessionAttempt: signUp.attemptId as string,
     signUp: signUp.id,
+    handIn: handIn.id,
+    handInAttempt: handIn.attemptId as string,
+    handInLesson: (await first(schema.courseItems, ({ kind }) => kind === 'assignment')).id,
+    handInFile: (await first(schema.handInFiles, (row) => row.handInId === handIn.id)).id,
+    peerReview: review.id,
+    reviewedWork: review.handInId as string,
     video: video.id,
     priorLearning: (await first(schema.priorLearning)).id,
     ltiTool: (await first(schema.ltiTools)).id,
@@ -369,6 +396,21 @@ async function entries(db: Db, organisationId: string): Promise<Entries> {
   await db.insert(collectionEntries).values(made);
   const [entry, oldEntry, waitingEntry, spareEntry] = made.map(({ id }) => id);
   return { entryAttempt: attemptId, entry, oldEntry, waitingEntry, spareEntry };
+}
+
+/** An assignment that the person has begun, with nothing handed in. */
+async function openAssignment(db: Db, organisationId: string, things: Found): Promise<string> {
+  const { dividedCourse: courseId, module: id, handInAttempt } = things;
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, ASSIGNMENT_ITEM);
+  const [{ enrolmentId }] = await db
+    .select()
+    .from(schema.attempts)
+    .where(eq(schema.attempts.id, handInAttempt));
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .returning();
+  return attempt.id;
 }
 
 /** An uploaded video the person may watch. */
@@ -492,6 +534,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     launch: await launchCoach(db, organisationId, lead),
     ...(await openQuestions(db, organisationId, things)),
     ...(await entries(db, organisationId)),
+    openAttempt: await openAssignment(db, organisationId, things),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),

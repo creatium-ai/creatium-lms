@@ -68,7 +68,15 @@ export const WAITS_IN_CIRCLE =
 export const PEOPLE_GONE =
   'A lesson or module opens for a group or field that was removed, or that you cannot see. Choose another one, then save again.';
 
+export const POLL_ANSWERED =
+  'People have just answered a poll in this course, so its answers and the choice about names stay as they are. Put them back, then save again.';
+
+export const REVIEWS_BEGUN =
+  'Learners have just begun to review each other in this course, so who reviews an assignment and what it asks stay as they are. Put them back, then save again.';
+
 const ALWAYS = {
+  reviews_begun: REVIEWS_BEGUN,
+  poll_answered: POLL_ANSWERED,
   nothing_shown: NOTHING_SHOWN,
   waits_in_circle: WAITS_IN_CIRCLE,
   people_gone: PEOPLE_GONE,

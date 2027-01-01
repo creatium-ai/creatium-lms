@@ -1,6 +1,7 @@
 import { type Transaction } from '../../audit.js';
 import { lessonsWithoutTool, type MayOpenAt } from './tools.js';
-import { canLaunchItem, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+import { canLaunchItem } from './publishable.js';
+import { closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 export type NotForLearners =
   { status: 'not_openable' | 'tool_removed'; item: NamedItem } | { status: 'not_launchable' };

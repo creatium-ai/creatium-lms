@@ -1,17 +1,22 @@
 import { type ItemContentInput } from '@open-lms/contracts';
 import { type ItemContentValues, type KeptFile } from '@open-lms/db';
+import { toAssignmentValues } from './assignment-values.js';
 import { toCollectionValues } from './collection-values.js';
 import { toContentValues } from './course-shapes.js';
 import { toFileValues } from './file-values.js';
 import { linkShown } from './link-shown.js';
 import { toPageValues } from './page-values.js';
+import { toPollValues } from './poll-values.js';
 import { toQuestionSetValues } from './question-set-values.js';
 import { SESSION_VALUES } from './session-shapes.js';
 
-type Addressed = Exclude<
-  ItemContentInput,
-  { kind: 'page' | 'scorm' | 'file' | 'session' | 'questions' | 'collection' }
->;
+type Kept = { kind: 'page' | 'scorm' | 'file' | 'session' | 'questions' | 'collection' };
+type Asked = { kind: 'poll' | 'assignment' };
+type Addressed = Exclude<ItemContentInput, Kept | Asked>;
+
+/** What its author wrote for learners to answer or hand in. */
+const toAsked = (content: Extract<ItemContentInput, Asked>): ItemContentValues =>
+  content.kind === 'poll' ? toPollValues(content) : toAssignmentValues(content);
 
 /** A video, or what is at an address. */
 function toAddressed(content: Addressed): ItemContentValues | KeptFile {
@@ -41,5 +46,7 @@ export function toItemContent(content: ItemContentInput): ItemContentValues | Ke
   if (content.kind === 'collection') {
     return toCollectionValues(content);
   }
-  return toAddressed(content);
+  return content.kind === 'poll' || content.kind === 'assignment'
+    ? toAsked(content)
+    : toAddressed(content);
 }

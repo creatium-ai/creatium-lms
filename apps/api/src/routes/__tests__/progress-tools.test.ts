@@ -28,6 +28,17 @@ const learner = {
 } as LearnerProgress;
 const course = { id: ID, title: 'Fire safety', published: true, coverPhoto: ID };
 
+describe('someone who never opened the course, with a lesson marked by hand', () => {
+  it('has progress, and neither a start nor a visit', () => {
+    const at = '2026-01-31T00:00:00.000Z';
+    const figures = { progress: 0.5, timeSpentSeconds: 0 };
+    const attempt = { ...figures, startedAt: at, lastActivityAt: at, unopened: true };
+    const body = { items: [{ ...learner, attempt }], nextCursor: null };
+    const { items } = courseLearnersTool.select?.(body) as { items: { attempt: unknown }[] };
+    expect(items[0].attempt).toEqual({ ...figures, startedAt: null, lastActivityAt: null });
+  });
+});
+
 describe('the scores an assistant gets', () => {
   it.each([
     ['of a course', courseLearnersTool],

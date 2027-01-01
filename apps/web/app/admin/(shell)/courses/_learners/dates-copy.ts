@@ -18,12 +18,6 @@ export const DATES_COPY = {
   dueElsewhere: 'Their due date comes from a group, team or learning path.',
 } as const;
 
-/** Of the people chosen, those this does not change. */
-export const staysText = (count: number): string =>
-  count === 1
-    ? '1 due date comes from a group, team or learning path, and stays.'
-    : `${count} due dates come from a group, team or learning path, and stay.`;
-
 export const datesTitle = (name: string): string => `Dates for ${name}`;
 export const accessTitle = (name: string): string => `Access for ${name}`;
 export const datesSaved = (name: string): string => `The dates for ${name} are saved.`;

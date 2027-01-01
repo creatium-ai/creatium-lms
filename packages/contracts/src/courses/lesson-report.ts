@@ -11,6 +11,8 @@ export const LessonReport = z.object({
         moduleTitle: z.string().nullable(),
         started: z.int().nonnegative(),
         finished: z.int().nonnegative(),
+        /** It has answers to look at, see `PollReport`. Left out for any other kind. */
+        poll: z.literal(true).optional(),
       }),
     )
     .max(MAX_COURSE_ITEMS),

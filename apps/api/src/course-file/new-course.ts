@@ -10,10 +10,12 @@ import {
   type ProbedVideo,
   ruleOfPackage,
 } from '@open-lms/db';
+import { toAssignmentValues } from '../routes/assignment-values.js';
 import { toCollectionValues } from '../routes/collection-values.js';
 import { toFileValues } from '../routes/file-values.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
+import { toPollValues } from '../routes/poll-values.js';
 import { toQuestionSetValues } from '../routes/question-set-values.js';
 import { SESSION_VALUES, toDateValues } from '../routes/session-shapes.js';
 
@@ -38,6 +40,14 @@ function placeOf(places: Places['lessonFiles'], file: string): Place {
   }
   return place;
 }
+
+type Asked = Extract<ComingAlong, { kind: 'poll' | 'assignment' }>;
+const isAsked = (content: ComingAlong): content is Asked =>
+  content.kind === 'poll' || content.kind === 'assignment';
+
+/** What its author wrote for learners to answer or hand in. */
+const askedValues = (content: Asked): ItemContentValues =>
+  content.kind === 'poll' ? toPollValues(content) : toAssignmentValues(content);
 
 type PlayedContent = Extract<ComingAlong, { package: string }>;
 
@@ -76,7 +86,7 @@ class Lessons {
       case 'collection':
         return toCollectionValues(content);
       default:
-        return toValues(content) as ItemContentValues;
+        return isAsked(content) ? askedValues(content) : (toValues(content) as ItemContentValues);
     }
   }
 
@@ -157,8 +167,9 @@ function modulesOf({ modules }: CourseFile, lessons: Lessons): CourseFromFile['m
   const numbered = newlyNumbered(modules);
   const ids = numbered.lessons.values();
   return modules.map(({ opens, lessons: all, ...module }, at) => ({
-    id: numbered.modules[at],
     ...module,
+    // Made here, and never read from the file.
+    id: numbered.modules[at],
     ...openingFromFile(opens, numbered),
     items: all.flatMap(({ content, title, description, opens: own, ...marks }): NewCourseItem[] => {
       const id = ids.next().value as string;

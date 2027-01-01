@@ -231,6 +231,12 @@ describe('loading', () => {
       launch_results: 0,
       question_tries: 0,
       collection_entries: 0,
+      // None: nobody marks a lesson by hand here.
+      lesson_marks: 0,
+      hand_ins: 0,
+      grade_corrections: 0,
+      hand_in_files: 0,
+      peer_reviews: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       sign_in_pictures: 0,
@@ -257,6 +263,8 @@ describe('loading', () => {
       course_renewals: 0,
       survey_asked: 0,
       survey_answers: 0,
+      // None, as for attempts.
+      poll_answers: 0,
       learner_notes: 0,
       course_picture_settings: 0,
       made_pictures: 0,

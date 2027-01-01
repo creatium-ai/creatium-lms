@@ -3,6 +3,11 @@ const KEPT_BY: Readonly<Record<string, string>> = {
   path: 'a learning path',
 };
 
+const ANSWERS: Readonly<Record<string, string>> = {
+  accept: 'Accepted',
+  revise: 'Changes asked',
+};
+
 const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
 export const counted = (count: string, one: string, many: string): string =>
@@ -33,6 +38,7 @@ const FILE_OF: Readonly<Record<string, string>> = {
 export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   enrolled: () => 'Being enrolled in that course is enough',
   keptBy: ([keeper = '']) => `Still enrolled by ${KEPT_BY[keeper] ?? keeper}`,
+  decision: ([decision = '']) => ANSWERS[decision] ?? decision,
   givenBy: () => 'From a list of another system',
   mark: ([mark = '']) => MARKS[mark] ?? mark,
   startsAt: ([at = '']) => `Starts on ${START.format(new Date(at))} UTC`,

@@ -38,8 +38,12 @@ type ContentColumns = Record<
   collection?: AnyPgColumn;
   /** Only an item of a course can have files after its first. */
   moreFileIds?: AnyPgColumn;
+  /** Only an item of a course has it: what to do in an assignment. */
+  instructions?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
+  /** Only an item of a course has one: what a poll asks. */
+  poll?: AnyPgColumn;
 };
 
 /** A video plays an address or an uploaded file, never both. A removed one may have neither. */
@@ -150,6 +154,22 @@ const orCollection = (t: ContentColumns) =>
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
     : sql``;
 
+/** The library has no polls. */
+const orPoll = (t: ContentColumns) =>
+  t.poll
+    ? sql`
+    or (${t.kind} = 'poll' and ${t.completionRule} = 'on_answer'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
+/** Only a course has assignments, and only a trainer completes one. */
+const orAssignment = (t: ContentColumns) =>
+  t.instructions
+    ? sql`
+    or (${t.kind} = 'assignment' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -166,7 +186,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${readRule(t)}
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}${orCollection(t)}`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}${orCollection(t)}${orAssignment(t)}${orPoll(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

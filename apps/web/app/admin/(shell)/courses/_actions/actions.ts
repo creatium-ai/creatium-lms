@@ -16,7 +16,7 @@ import { readCatalogSetting } from '../_catalog/actions';
 import type { CatalogRead } from '../_catalog/use-catalog';
 import { makeAgain, makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
-import { setBulkDue, setDates, type DatesResult, type DueAnswer } from './dates';
+import { setDates, type DatesResult } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import { markLearner, unmarkLearner, type MarkResult } from './mark';
 import {
@@ -146,10 +146,6 @@ export async function changeDatesAction(
   change: unknown,
 ): Promise<DatesResult> {
   return setDates(courseId, userId, change);
-}
-
-export async function changeBulkDueAction(input: unknown): Promise<DueAnswer[]> {
-  return setBulkDue(input);
 }
 
 export async function changeOwnDueAction(

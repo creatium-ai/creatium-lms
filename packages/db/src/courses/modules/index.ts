@@ -11,8 +11,6 @@ export {
 export { type ModuleCounts } from './plan.js';
 export {
   findCourseModules,
-  moduleTotals,
-  type ModuleTotals,
   type ReadItem,
   type ReadModule,
   type ItemFiles,
@@ -42,3 +40,4 @@ export {
   type NamedItem,
   OPENED_ITEM_KINDS,
 } from './values.js';
+export { moduleTotals, type ModuleTotals } from './totals.js';

@@ -57,6 +57,8 @@ describe('what the content of an enrolment reported', () => {
         lti: null,
         questions: null,
         outOfTries: false,
+        handIn: null,
+        corrected: null,
       },
     ]);
     expect(await resultsOf(one.id, two.id)).toHaveLength(2);

@@ -127,8 +127,8 @@ Nothing, until you turn it on.
 | **Coaches and roleplays** | Only what the admin allows and the learner agreed to                                                                                                             | [The context packet](architecture/context-packet.md) |
 | **Connectors**            | A request to the service a learner connected. They only read                                                                                                     | [Connectors](connectors.md)                          |
 | **Claude or ChatGPT**     | A learner's own profile, courses and progress                                                                                                                    | [Assistants](architecture/mcp-server.md)             |
-| **Online meetings**       | The lesson title, and the name of each person who joins      | [Online meetings](online-meetings.md)                |
-| **Webhooks**              | Ids, the course title and a time, never a name or an email   | [An admin who adds one](webhooks.md)                 |
+| **Online meetings**       | The lesson title, and the name of each person who joins                                                                                                          | [Online meetings](online-meetings.md)                |
+| **Webhooks**              | Ids, the course title and a time, never a name or an email                                                                                                       | [An admin who adds one](webhooks.md)                 |
 | **Links and embeds**      | The browser opens the page you linked                                                                                                                            | Adding one to a course                               |
 
 `CONTEXT_INSTALL_MODE` is the main switch for learner data. While it is empty or `internal-only`, no

@@ -62,6 +62,7 @@ import {
   type MockFailure,
 } from './personas.ts';
 import { answerClassroom, isClassroomPath } from './classroom-sessions.ts';
+import { answerHandIns, isHandInsPath } from './hand-ins-trainer.ts';
 import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
@@ -172,6 +173,7 @@ const AREAS: readonly Area[] = [
   { holds: isClassroomPath, answer: answerClassroom },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
   { holds: isWikiPath, answer: answerWiki },
+  { holds: isHandInsPath, answer: answerHandIns },
   { holds: isNotesPath, answer: answerNotes },
   { holds: isCourseGroupsPath, answer: answerCourseGroups },
   { holds: isGlossaryPath, answer: answerGlossary },

@@ -130,7 +130,7 @@ it.each([
   expect(await eventsAbout(person)).toEqual([]);
 });
 
-it('keeps only deletion names, groups of a course, and titles of announcements and notifications', () => {
+it('keeps only the names of deleted things, marked lessons and groups of a course, and titles', () => {
   const name = 'Ada Lovelace';
   const role = 'manager';
   const inGroups = ['groups', 'peopleAdded', 'peopleRemoved'];
@@ -139,7 +139,7 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
   // Everything any record can hold at once, so no action is left out for a missing detail.
   const everything = {
     ...Object.fromEntries(zeros),
-    ...{ name, title: name, displayName: name, email: name, groupName: name },
+    ...{ name, lesson: name, title: name, displayName: name, email: name, groupName: name },
     ...{ courseGroup: name, groupSet: name },
     ...{ role, previousRole: role, groupPath, previousGroupPath: groupPath },
     ...Object.fromEntries(IDS.map((key) => [key, target])),
@@ -167,6 +167,8 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
       // The title of the course that the file was of.
       'course.backup_deleted',
       'course.deleted_for_good',
+      'enrolment.lesson_mark_removed',
+      'enrolment.lesson_marked',
       'course.group_added',
       'course.group_changed',
       'course.group_deleted',

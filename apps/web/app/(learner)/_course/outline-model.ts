@@ -77,7 +77,14 @@ export function placeOf(outline: MyOutline, itemId: string): Place | null {
 }
 
 /** What is played has its title under it. What is read, or still locked, begins with it. */
-const READ: readonly MyItem['kind'][] = ['page', 'session', 'questions', 'collection'];
+const READ: readonly MyItem['kind'][] = [
+  'page',
+  'session',
+  'questions',
+  'collection',
+  'assignment',
+  'poll',
+];
 export const isRead = ({ kind, hasPage, opensAfter }: MyItem): boolean =>
   READ.includes(kind) || hasPage === true || opensAfter !== undefined;
 

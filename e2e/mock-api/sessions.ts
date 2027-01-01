@@ -22,6 +22,8 @@ export type CallName =
   | 'questions'
   | 'entries'
   | 'explain'
+  | 'poll'
+  | 'handIns'
   | 'coach'
   | 'result'
   | 'paths'
@@ -154,6 +156,8 @@ function newSession(person: PersonKey): Session {
       questions: 0,
       entries: 0,
       explain: 0,
+      poll: 0,
+      handIns: 0,
       choice: 0,
       connections: 0,
       certificate: 0,

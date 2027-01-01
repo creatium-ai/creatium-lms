@@ -66,10 +66,10 @@ async function readTable(
  */
 export async function readPersonData(
   db: Database,
-  { isOneself, ...person }: PersonKey & { isOneself: boolean },
+  person: PersonKey & { isOneself: boolean },
   take: TakeRows,
 ): Promise<void> {
-  const given = GIVEN_TABLES.filter(({ onlyForOneself }) => isOneself || !onlyForOneself);
+  const given = GIVEN_TABLES.filter(({ onlyForOneself }) => person.isOneself || !onlyForOneself);
   await db.transaction(
     async (tx) => {
       await tx.execute(sql`set local timezone = 'UTC'`);

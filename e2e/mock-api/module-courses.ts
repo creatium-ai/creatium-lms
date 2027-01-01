@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CourseContent, LessonFile } from '@open-lms/contracts';
 import type { MockAttempt, MockCourse, MockEnrolment } from './courses.ts';
 import { LESSON_FILES } from './lesson-files.ts';
+import { helpPoll } from './poll-content.ts';
 import { MOCK_API_PORT } from './personas.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
@@ -43,6 +44,12 @@ export const MODULE_COURSES = {
   questions: course('15'),
   /** A list everyone adds to, then a page. */
   collection: course('16'),
+  /** Work to hand in, then a page. */
+  assignment: course('13'),
+  /** A poll, then a page elsewhere. */
+  poll: course('17'),
+  /** Work that other learners review. */
+  peers: course('18'),
 } as const;
 
 const NUMBER = {
@@ -60,6 +67,9 @@ const NUMBER = {
   session: 14,
   questions: 15,
   collection: 16,
+  assignment: 13,
+  poll: 17,
+  peers: 18,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -401,6 +411,62 @@ export const collectionCourses = (): MockEnrolment[] => [
         },
         { title: 'Before you plant', content: page('before-you-plant') },
         { title: 'Plants of each garden', content: plants() },
+      ],
+    },
+  ]),
+];
+
+export const pollCourses = (): MockEnrolment[] => [
+  made('poll', { title: 'Better sales calls' }, [
+    {
+      title: 'Before you start',
+      items: [
+        { title: 'What helps you', content: helpPoll() },
+        { title: 'How a call goes', content: page('a-call') },
+      ],
+    },
+  ]),
+];
+
+const SHORT_NOTE: CourseContent = {
+  kind: 'assignment',
+  instructions: 'Write a note to a colleague.',
+  accepts: ['text'],
+  peerReview: {
+    reviews: 1,
+    questions: [
+      { text: 'What is good?', answer: 'words' },
+      { text: 'How clear is it?', answer: 'points' },
+    ],
+  },
+};
+
+export const assignmentCourses = (): MockEnrolment[] => [
+  made('assignment', { title: 'Speaking up' }, [
+    {
+      title: 'Your talk',
+      items: [
+        {
+          title: 'Plan a talk',
+          content: {
+            kind: 'assignment',
+            instructions: 'Plan a talk of ten minutes. Say how it starts and how it ends.',
+            accepts: ['text', 'link'],
+            files: true,
+          },
+        },
+        { title: 'Before you go on', content: page('before-you-go-on') },
+      ],
+    },
+  ]),
+  made('peers', { title: 'Giving feedback' }, [
+    {
+      title: 'Each other',
+      items: [
+        {
+          title: 'A short note',
+          content: SHORT_NOTE,
+        },
       ],
     },
   ]),

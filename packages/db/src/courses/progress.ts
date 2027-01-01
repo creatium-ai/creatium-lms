@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
+import { type AttemptRefusal, type AttemptResult } from './attempt-result.js';
 import { AN_ITEM, THE_COURSE, type Content } from './attempt-content.js';
 import {
   ATTEMPT_COLUMNS,
@@ -8,13 +9,14 @@ import {
   RETURNING_ATTEMPT,
   toAttemptState,
   type AttemptRow,
-  type AttemptState,
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
 import { hasOneFileSince, spentOnThis, whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 import { resumeState } from './resume-state.js';
+
+export type { AttemptRefusal, AttemptResult };
 
 /** How often a video player is asked to report while it plays. */
 export const REPORT_EVERY_SECONDS = 30;
@@ -49,23 +51,6 @@ export interface ProgressReport extends AttemptOwner {
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
 }
-
-/**
- * `wrong_rule`: the course is not completed this way. `changed`: asking again settles it.
- * `superseded`: the course was launched again, so this player's reports no longer count.
- * `item_not_found`: the course is there, and this item was taken out of it.
- */
-export type AttemptRefusal =
-  | 'not_found'
-  | 'not_enrolled'
-  | 'not_published'
-  | 'item_not_found'
-  | 'access_ended'
-  | 'wrong_rule'
-  | 'changed'
-  | 'superseded';
-
-export type AttemptResult = { status: 'ok'; attempt: AttemptState } | { status: AttemptRefusal };
 
 const isOpenAndMine = (owner: AttemptOwner, content: Content): SQL => sql`
   attempts.id = ${owner.attemptId} and attempts.organisation_id = ${owner.organisationId}
@@ -233,17 +218,30 @@ export async function reportProgress(db: Database, report: ProgressReport): Prom
   });
 }
 
-/** The learner says they are done. Not for content that says so itself. */
-export async function confirmCompletion(db: Database, owner: AttemptOwner): Promise<AttemptResult> {
+/**
+ * Completes the caller's attempt at content with this rule. One that is completed stays as it is,
+ * and is asked all the same whether the person may still open it.
+ */
+export function completeByRule(
+  db: Database,
+  owner: AttemptOwner,
+  rule: 'on_confirm' | 'on_answer',
+): Promise<AttemptResult> {
+  const fits = (content: Content): SQL =>
+    rule === 'on_confirm' ? isConfirmed(content) : sql`${content.row}.completion_rule = ${rule}`;
   return change(
     db,
     owner,
-    { fits: isConfirmed, launch: sql`true` },
+    { fits, launch: sql`true` },
     (content) => sql`update attempts set
           progress = 1,
           completed_at = now(),
           last_activity_at = greatest(attempts.last_activity_at, now())
-        ${mine(owner, content, isConfirmed(content))}
+        ${mine(owner, content, fits(content))}
         ${RETURNING_ATTEMPT}`,
   );
 }
+
+/** The learner says they are done. Not for content that says so itself. */
+export const confirmCompletion = (db: Database, owner: AttemptOwner): Promise<AttemptResult> =>
+  completeByRule(db, owner, 'on_confirm');

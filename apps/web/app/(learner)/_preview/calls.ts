@@ -97,6 +97,7 @@ export const previewCalls = (progress: PreviewProgress, courseId: string): Lesso
   },
   readItemPage: (lesson) => readWords(courseId, lesson),
   confirmFinished: async (attemptId) => known(progress.finish(attemptId)),
+  sendPoll: async (attemptId, { optionIds }) => known(progress.answered(attemptId, optionIds)),
   sendProgress: async (attemptId, report) => known(progress.watched(attemptId, report)),
   renewPlayback: (attemptId) => playbackOf(progress, courseId, attemptId),
   // `whyNotHere` stands where a coach or a roleplay would start: neither begins or ends one here.

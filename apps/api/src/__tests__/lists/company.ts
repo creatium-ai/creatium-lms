@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import {
   aCourseBackup,
+  ASSIGNMENT_ITEM,
   collectionItem,
   ENTRY_FIELDS,
   LINK_CONTENT,
@@ -67,6 +68,8 @@ export interface ListedCompany {
   session: [string, string];
   /** A published course where the learner added to a collection, and their attempt at it. */
   entries: { course: string; attempt: string };
+  /** The learner handed in work for each of its assignments. */
+  assignmentsCourse: string;
   /** Asked after that course. Everybody wrote something. */
   question: string;
   /** Everybody has it. */
@@ -216,6 +219,41 @@ async function seedEntries(db: Db, organisationId: string, userId: string) {
   }));
   await db.insert(s.collectionEntries).values(rows);
   return { place: { course, attempt: first.attemptId }, ids: idsOf(rows) };
+}
+
+/** One learner with work for each of many assignments, handed in at a few moments only. */
+async function seedHandIns(db: Db, organisationId: string, userId: string): Promise<string> {
+  const none = { kind: null, contentUrl: null, completionRule: null };
+  const courseId = await seedCourse(db, organisationId, { ...none, hasModules: true });
+  const { id: moduleId } = await seedModule(db, { organisationId, courseId });
+  const place = { organisationId, courseId, moduleId };
+  const items = await db
+    .insert(s.courseItems)
+    .values(each((i) => ({ ...ASSIGNMENT_ITEM, ...place, title: nameOf(i), position: 0 })))
+    .returning({ id: s.courseItems.id });
+  const [enrolment] = await db
+    .insert(s.enrolments)
+    .values({ organisationId, courseId, userId })
+    .returning();
+  const begun = items.map(({ id: itemId }, i) => ({
+    organisationId,
+    enrolmentId: enrolment.id,
+    itemId,
+    number: i + 2,
+  }));
+  const attempts = await db.insert(s.attempts).values(begun).returning({ id: s.attempts.id });
+  await db.insert(s.handIns).values(
+    attempts.map(({ id: attemptId }, i) => ({
+      id: crypto.randomUUID(),
+      organisationId,
+      attemptId,
+      number: 1,
+      format: 'text' as const,
+      body: 'My plan',
+      handedInAt: at(i),
+    })),
+  );
+  return courseId;
 }
 
 /** Every second one is answered with a name. The others say neither who wrote nor when. */
@@ -375,6 +413,7 @@ export async function openListedCompany(): Promise<ListedCompany> {
     removedItemsCourse,
     session: await seedSession(db, organisationId, people),
     entries: added.place,
+    assignmentsCourse: await seedHandIns(db, organisationId, learner.id),
     ...about,
   };
   await seedSurvey(db, company, people);

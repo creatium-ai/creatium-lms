@@ -96,9 +96,9 @@ export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
     attemptId: attempt.id,
     progress: attempt.progress,
     timeSpentSeconds: attempt.timeSpentSeconds,
-    startedAt: iso(attempt.startedAt),
-    lastActivityAt: iso(attempt.lastActivityAt),
+    ...{ startedAt: iso(attempt.startedAt), lastActivityAt: iso(attempt.lastActivityAt) },
     completedAt: isoOrNull(attempt.completedAt),
+    ...(attempt.unopened && { unopened: attempt.unopened }),
   };
 }
 

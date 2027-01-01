@@ -1149,6 +1149,62 @@
       "when": 1798800019579,
       "tag": "0165_calendar_import",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798800079579,
+      "tag": "0166_lesson_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798800139579,
+      "tag": "0167_lesson_marks_set_aside",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798800199579,
+      "tag": "0168_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798800259579,
+      "tag": "0169_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798800319579,
+      "tag": "0170_grade_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1798800379579,
+      "tag": "0171_grade_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798800439579,
+      "tag": "0172_hand_in_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798800499579,
+      "tag": "0173_peer_reviews",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, ne, or } from 'drizzle-orm';
 import { courseItems, courseModules, courses } from '../schema.js';
+import { type GradeCategoryJson, type GradeLevelJson } from '../schema/course-rules.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { courseInScope } from './course-scope.js';
@@ -7,16 +8,25 @@ import { isRequired, THE_ITEM } from './items/shown.js';
 import { notDeleted } from './not-deleted.js';
 
 /** What can report a score: the kinds that `listKeptResults` reads, but for a content package. */
-const SCORED_KINDS = ['scorm', 'cmi5', 'lti', 'questions'] as const;
+const SCORED_KINDS = ['scorm', 'cmi5', 'lti', 'questions', 'assignment'] as const;
 const ALONE = 1;
 
 export interface GradedLessonRow {
   id: string;
   title: string;
   weight: number;
+  /** Left out for one that is in no category. */
+  categoryId?: string;
 }
 
-export interface GradedCourse {
+/** What a course adds to its grade. Each is left out by a course that does not use it. */
+export interface GradeExtras {
+  passPercent?: number;
+  categories?: GradeCategoryJson[];
+  levels?: GradeLevelJson[];
+}
+
+export interface GradedCourse extends GradeExtras {
   id: string;
   title: string;
   enabled: boolean;
@@ -34,6 +44,42 @@ const inTheGrade = and(
   or(ne(courseItems.kind, 'scorm'), ne(courseItems.completionRule, 'on_open')),
 );
 
+const EXTRAS = {
+  passPercent: courses.gradePassPercent,
+  categories: courses.gradeCategories,
+  levels: courses.gradeLevels,
+};
+const LESSON = {
+  id: courseItems.id,
+  title: courseItems.title,
+  weight: courseItems.gradeWeight,
+  categoryId: courseItems.gradeCategoryId,
+};
+
+const extrasOf = ({
+  passPercent,
+  categories,
+  levels,
+}: {
+  passPercent: number | null;
+  categories: GradeCategoryJson[];
+  levels: GradeLevelJson[];
+}): GradeExtras => ({
+  ...(passPercent !== null && { passPercent }),
+  ...(categories.length > 0 && { categories }),
+  ...(levels.length > 0 && { levels }),
+});
+
+/** One that comes back may name a category that went meanwhile, and is then in none. */
+function toLesson(
+  { categoryId, ...lesson }: Omit<GradedLessonRow, 'categoryId'> & { categoryId: string | null },
+  categories: readonly GradeCategoryJson[],
+): GradedLessonRow {
+  return categoryId !== null && categories.some(({ id }) => id === categoryId)
+    ? { ...lesson, categoryId }
+    : lesson;
+}
+
 /**
  * A course with the lessons that can bring a score, in order. Undefined for one the scope does not
  * cover. A course that is one thing of its own is its only lesson.
@@ -50,7 +96,8 @@ export async function findGradedCourse(
       hasModules: courses.hasModules,
       kind: courses.kind,
       rule: courses.completionRule,
-      lesson: { id: courseItems.id, title: courseItems.title, weight: courseItems.gradeWeight },
+      extras: EXTRAS,
+      lesson: LESSON,
     })
     .from(courses)
     .leftJoin(courseItems, and(eq(courseItems.courseId, courses.id), inTheGrade))
@@ -68,9 +115,11 @@ export async function findGradedCourse(
   if (!course) {
     return undefined;
   }
-  const { title, enabled, hasModules, kind, rule } = course;
+  const { title, enabled, hasModules, kind, rule, extras } = course;
   const isScored = rule !== 'on_open' && SCORED_KINDS.some((scored) => scored === kind);
   const alone = isScored ? [{ id: courseId, title, weight: ALONE }] : [];
-  const lessons = hasModules ? rows.flatMap(({ lesson }) => lesson ?? []) : alone;
-  return { id: courseId, title, enabled, lessons };
+  const lessons = hasModules
+    ? rows.flatMap(({ lesson }) => (lesson ? toLesson(lesson, extras.categories) : []))
+    : alone;
+  return { id: courseId, title, enabled, lessons, ...extrasOf(extras) };
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { courseSkillIds } from '../../assessment-skills.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -12,15 +12,17 @@ import { videoFiles } from '../../videos/files.js';
 import { type VideoRow } from '../../videos/uploads.js';
 import { NO_OPENING, type Opening } from '../items/opening.js';
 import { notDeleted } from '../not-deleted.js';
-import { isAt } from '../played.js';
 import { isCourseStarted } from '../started.js';
+import { isAnswered, isStarted } from './used.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
-const { attempts, courseItems, courseModules, courses } = schema;
+const { courseItems, courseModules, courses } = schema;
 
 export interface ReadItem extends StoredItem {
   /** Someone has opened it. */
   started: boolean;
+  /** People answered this poll, or got work of others to review for this assignment. Left out for the one item of a course that was never divided. */
+  answered?: boolean;
 }
 
 /** An item as it is read: the only one of a course that was never divided can be of any kind. */
@@ -61,6 +63,10 @@ const ITS_OWN = {
   collection: courseItems.collection,
   groupMode: courseItems.groupMode,
   groupSetId: courseItems.groupSetId,
+  instructions: courseItems.instructions,
+  handInWays: courseItems.handInWays,
+  peerReview: courseItems.peerReview,
+  poll: courseItems.poll,
 };
 
 /** The items of a course with the module each is in, without the removed ones. */
@@ -93,9 +99,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
         ...ITS_OWN,
-        started: exists(
-          tx.select({ id: attempts.id }).from(attempts).where(isAt(courseItems.id)),
-        ).mapWith(Boolean),
+        answered: isAnswered(tx),
+        started: isStarted(tx),
       },
     })
     .from(courseItems)
@@ -127,6 +132,7 @@ async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModul
 
 const ONLY_AN_ITEM_HAS = {
   ...{ pageId: null, fileId: null, questionSet: null, collection: null },
+  ...{ instructions: null, handInWays: null, peerReview: null, poll: null },
   ...{ groupMode: null, groupSetId: null },
 };
 
@@ -194,31 +200,3 @@ export const findCourseModules = (
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-
-export interface ModuleTotals {
-  modules: number;
-  items: number;
-  optional?: number;
-}
-
-/** How many modules and items each of these courses has. A course without modules has no entry. */
-export async function moduleTotals(
-  db: Database,
-  rows: readonly Pick<CourseRow, 'id' | 'hasModules'>[],
-): Promise<Map<string, ModuleTotals>> {
-  const ids = rows.filter((course) => course.hasModules).map((course) => course.id);
-  if (ids.length === 0) {
-    return new Map();
-  }
-  const modules = db.$count(courseModules, eq(courseModules.courseId, courses.id));
-  const ofCourse = and(eq(courseItems.courseId, courses.id), isNull(courseItems.removedAt));
-  const items = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, false)));
-  const optional = db.$count(courseItems, and(ofCourse, eq(courseItems.optional, true)));
-  const found = await db
-    .select({ id: courses.id, modules, items, optional })
-    .from(courses)
-    .where(inArray(courses.id, ids));
-  return new Map(
-    found.map(({ id, optional, ...totals }) => [id, optional ? { ...totals, optional } : totals]),
-  );
-}

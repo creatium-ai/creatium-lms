@@ -52,8 +52,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params video_id
-       thumbnail_url cover_photo cover_version has_modules in_order grades_enabled modules_revision deleted_at
-       deleted_by created_at updated_at`,
+       thumbnail_url cover_photo cover_version has_modules in_order grades_enabled
+       grade_pass_percent grade_categories grade_levels modules_revision deleted_at deleted_by created_at updated_at`,
     ),
   },
   {
@@ -152,8 +152,9 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id organisation_id course_id module_id optional hidden opens_at opens_after_days opens_when opens_for
        kind title description text_above position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id lti_params
-       activity open_in may_record page_id file_id more_file_ids video_id question_set collection group_mode group_set_id
-       library_item_id grade_weight removed_at created_at updated_at`,
+       instructions hand_in_ways peer_review poll activity open_in may_record page_id file_id more_file_ids
+       video_id question_set collection group_mode group_set_id library_item_id grade_weight
+       grade_category_id removed_at created_at updated_at`,
     ),
     // Who is in which group comes after the people of the courses.
     later: columns('group_set_id'),

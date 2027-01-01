@@ -47,18 +47,30 @@ function withItsFiles(content: ItemContentValues, before: ReadItem | undefined):
   return { ...content, moreFileIds, completionRule };
 }
 
+const FILES = ',file';
+
+/** A page from before learners could add files says nothing of them, which turns nothing off. */
+const waysOf = ({ filesNotSaid, handInWays }: ItemContentValues, before: ReadItem | undefined) =>
+  filesNotSaid && handInWays && before?.handInWays?.endsWith(FILES)
+    ? { handInWays: `${handInWays}${FILES}` }
+    : {};
+
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
   const before = held.get(item.id ?? '');
   const marks = marksOf(item, before);
   if (content && !keepsFile(content)) {
-    const kept = { ...ruleKept(content, before), ...groupsKept(content, before) };
+    const kept = {
+      ...ruleKept(content, before),
+      ...groupsKept(content, before),
+      ...waysOf(content, before),
+    };
     return { ...item, ...marks, ...itemColumns(withItsFiles(content, before)), ...kept };
   }
   if (!before) {
     return undefined;
   }
-  const { started: _started, ...values } = before;
+  const { started: _started, answered: _answered, ...values } = before;
   return {
     ...values,
     ...item,

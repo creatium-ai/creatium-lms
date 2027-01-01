@@ -19,6 +19,7 @@ import {
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
 import { currentPackage, ownRun, orderColumns, type OrderedLesson } from '../scorm/order.js';
 import { type LearnerState, type LessonBefore, rulesOf, waitingIn, stateOf } from './in-order.js';
+import { markedLesson } from './marked.js';
 import { closedUntil } from './opening.js';
 import { rulesIn } from './rules-in.js';
 import { isShown, THE_ITEM } from './shown.js';
@@ -77,7 +78,7 @@ type AttemptRecord = typeof attempts.$inferSelect;
 const toMyItem = (
   item: ItemRow,
   attempt: AttemptRecord | null,
-  addon: SeenAddon | null,
+  { addon, marked }: { addon: SeenAddon | null; marked: boolean },
 ): MyItem => ({
   id: item.id,
   ...(item.optional && { optional: true }),
@@ -93,7 +94,7 @@ const toMyItem = (
   completion: completionOf(item),
   ...(item.kind === 'scorm' && item.pageId !== null ? { hasPage: true } : {}),
   ...videoBeforeOf(item, attempt),
-  state: stateOf(attempt),
+  state: stateOf(attempt, marked),
   attempt: attemptStateOf(attempt),
 });
 
@@ -115,6 +116,8 @@ function inOrder(modules: readonly MyModule[], waiting: Map<string, LessonBefore
   return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
 }
 
+const theirMark = (enrolmentId: string) => markedLesson(sql`${enrolmentId}::uuid`, courseItems.id);
+
 /** Each lesson of a course that learners see, with how far an enrolment is in it. Without one nothing is started. */
 async function rowsOf(
   db: Database,
@@ -135,6 +138,7 @@ async function rowsOf(
       item: courseItems,
       attempt: attempts,
       addon: seenAddon(courseItems.ltiToolId),
+      marked: enrolmentId === null ? sql<boolean>`false` : theirMark(enrolmentId),
     })
     .from(courseModules)
     .innerJoin(courses, eq(courses.id, courseModules.courseId))
@@ -173,7 +177,7 @@ export async function modulesOf(
     const module = modules.get(row.id) ?? toMyModule(row);
     modules.set(row.id, module);
     if (item) {
-      const lesson = toMyItem(item, attempt, addon);
+      const lesson = toMyItem(item, attempt, { addon, marked: rule.marked });
       module.items.push({
         ...lesson,
         ...(rule.others && { optional: true }),

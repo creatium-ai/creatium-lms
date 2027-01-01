@@ -59,9 +59,12 @@ own page under **People**. When the content reported a score for somebody on the
 | `so far`           | The score may still change: the lesson is not finished, or not fully graded.  |
 | `3 scores`         | More than one lesson of the course reported a score. It opens a list of them. |
 
-Only SCORM and cmi5 packages, LTI tools and lessons of questions have scores. A tool never says
-whether someone passed. A lesson of questions has the score of the best try: "so far" while there is
-another try to take. A video, a page or a PDF has none.
+Only SCORM and cmi5 packages, LTI tools, lessons of questions and assignments have scores. A tool never
+says whether someone passed. A lesson of questions has the score of the best try: "so far" while there is
+another try to take. An assignment has the score its trainer gave, from 0 to 100: "so far" while the work
+has to be handed in again, and final once it is accepted. Where other learners review it, it has
+their points in percent once it has all its reviews, unless a trainer gives a score. Without points or
+a score it has none, as a video, a page or a PDF.
 
 The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
 overdue while the due date is past and the course is not done, so a person whose score says
@@ -186,27 +189,51 @@ Readers never find themselves in it, no learner page shows it, and the LMS sends
 
 ## API
 
-| Route                                                     | Gives                                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                 | The figures, each day, and the period before                                  |
-| `GET /progress/units?parentId=<id>&q=`                    | Teams, with enrollments and how many are completed                            |
-| `GET /learning-events?personId=<id>&courseId=<id>`        | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
-| `GET /progress/courses?unit=<id>`                         | Courses, with learners and how many have completed                            |
-| `GET /progress/courses/<id>/learners?status=late`         | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
-| `GET /progress/courses/<id>/learners/export?status=late`  | The same people as a CSV file                                                 |
-| `GET /progress/courses/<id>/gradebook?search=ada`         | Everyone who has the course now, with their scores and course grade           |
-| `GET /progress/courses/<id>/gradebook/export`             | The whole gradebook as a CSV file                                             |
-| `GET /progress/learners/export?status=late&unit=<id>`     | The people of every course as a CSV file                                      |
-| `GET /progress/at-risk?unit=<id>`                         | Who may not finish in time, each with the reasons                             |
-| `GET /saved-reports` and `/saved-reports/<id>`            | The reports the caller can open, and the choices of one                       |
-| `GET /saved-reports/<id>/rows`                            | What it says now, a page at a time                                            |
-| `GET /saved-reports/<id>/export`                          | The same lines as a CSV file                                                  |
-| `PUT /me/saved-reports/<id>/email`                        | `{ "every": "week" }`, `"month"`, or `null` to stop                           |
-| `POST /me/saved-reports`, `PUT` and `DELETE` with `/<id>` | Makes, changes or deletes a report                                            |
+| Route                                                          | Gives                                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                      | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                         | Teams, with enrollments and how many are completed                            |
+| `GET /learning-events?personId=<id>&courseId=<id>`             | The learning log, by page. Also `kind`, `from`, `to`, `limit` and `cursor`    |
+| `GET /progress/courses?unit=<id>`                              | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`              | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late`       | The same people as a CSV file                                                 |
+| `GET /progress/courses/<id>/gradebook?search=ada`              | Everyone who has the course now, with their scores and course grade           |
+| `GET /progress/courses/<id>/gradebook/export`                  | The whole gradebook as a CSV file                                             |
+| `GET /progress/courses/<id>/gradebook/<user>/lessons/<lesson>` | One score: what the lesson reported, and every correction                     |
+| `GET /progress/learners/export?status=late&unit=<id>`          | The people of every course as a CSV file                                      |
+| `GET /progress/at-risk?unit=<id>`                              | Who may not finish in time, each with the reasons                             |
+| `GET /saved-reports` and `/saved-reports/<id>`                 | The reports the caller can open, and the choices of one                       |
+| `GET /saved-reports/<id>/rows`                                 | What it says now, a page at a time                                            |
+| `GET /saved-reports/<id>/export`                               | The same lines as a CSV file                                                  |
+| `PUT /me/saved-reports/<id>/email`                             | `{ "every": "week" }`, `"month"`, or `null` to stop                           |
+| `POST /me/saved-reports`, `PUT` and `DELETE` with `/<id>`      | Makes, changes or deletes a report                                            |
 
 The gradebook has the latest score of each lesson. A course grade is final once every lesson that
 counts has reported a percentage, so a new lesson, or one that only says passed or failed, puts it back
 to "so far". Give such a lesson a weight of 0. Optional and hidden lessons never count.
+
+A lesson that somebody marked as completed by hand, and that has no final score, is left out of that
+person's grade. The gradebook, its file and the learner's own grades say "Marked complete" there. When
+every lesson that counts is so, the grade is "No grade, marked complete". A final score always counts,
+also one that comes after the mark, and when the mark is undone the lesson is waited for again.
+
+`POST /progress/courses/<id>/gradebook/<user>/lessons/<lesson>/corrections` corrects a score, with
+`{ "score": 85, "reason": "Marked again", "seen": 0 }`. `seen` is how many corrections the sender
+saw: with a newer one, nothing is saved and the answer is a 409. `"score": null` takes the last
+correction back. Whoever reads the gradebook of a person may do this, except for their own score and
+except an auditor. The corrected score is final and counts in the place of what the lesson reports,
+also of what it reports later. Every correction is kept with its reason. If the new grade reaches the
+pass grade and the lessons are done, the course is completed. No correction takes a completion away.
+A lesson has to be started first, and an assignment accepted. With a corrected score, a lesson that
+was marked as completed by hand counts in the grade again. For a course without lessons, `<lesson>`
+is the id of the course.
+
+Many scores are corrected at once from a CSV file with the columns `email`, `lesson` (its title),
+`score` and `reason`, up to 1,000 lines. `POST /progress/courses/<id>/gradebook/spreadsheet/check`
+takes the file as `text/csv`, saves nothing, and says of each line what it would do or why it cannot
+be used. Its `seen` goes with the same file to `POST .../gradebook/spreadsheet?seen=<seen>`, which
+saves all good lines in one go. A 409 says that a score was changed since the check. A file that is
+sent twice corrects nothing twice.
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
@@ -223,6 +250,13 @@ Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Att
 `null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
 409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
 a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
+
+`PUT /courses/<id>/enrolments/<user>/lessons/<lesson>/completion` does the same for one lesson of a
+course made of modules, with `{ "reason": "Attended the class" }`. The lesson then counts like any other:
+it opens the next one, and the last one completes the course. It writes no attempt, no time and no score.
+`DELETE` with `{ "markId": "<id>" }` takes back only that mark. A lesson the person finished themselves
+stays complete, and so does a course that was completed. The mark, with who made it, when and why, is in
+`GET /progress/courses/<id>/learners/<user>/lessons`. The learner sees the lesson as complete, never why.
 
 Once the person is off the course, both answer 404. A mark still stands then, and so does a course it
 gave them. To undo it, enroll them again, undo the completion, and take them off the course again.

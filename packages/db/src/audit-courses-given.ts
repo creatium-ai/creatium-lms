@@ -53,3 +53,11 @@ export const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentT
   courseId: id(courseId),
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
+
+/** `people`: how many got the date in one change. Each of them has a record of their own too. */
+export type DueDatesChanged = { people: string; due?: DueKind };
+
+export const dueDatesChanged = ({ people, due }: DueDatesChanged): DueDatesChanged => ({
+  people: count(people),
+  ...dueKind(due),
+});

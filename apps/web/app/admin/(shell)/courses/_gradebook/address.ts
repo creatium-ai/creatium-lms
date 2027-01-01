@@ -13,6 +13,7 @@ export const PAGE_SIZE = 25;
 
 export const gradebookPath = (courseId: string): string =>
   `${PROGRESS_PATH}/${encodeURIComponent(courseId)}/gradebook`;
+export const importPath = (courseId: string): string => `${gradebookPath(courseId)}/import`;
 export const gradebookHref = (courseId: string, state: SearchState): string =>
   searchHref(gradebookPath(courseId), state);
 export const parseGradebook = (params: AddressParams): SearchState =>

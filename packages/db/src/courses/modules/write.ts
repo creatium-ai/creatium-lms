@@ -41,6 +41,10 @@ const CONTENT = [
   courseItems.videoId,
   courseItems.questionSet,
   courseItems.collection,
+  courseItems.instructions,
+  courseItems.handInWays,
+  courseItems.peerReview,
+  courseItems.poll,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -72,7 +76,7 @@ export async function divide(
   if (!held) {
     return;
   }
-  const { started: _started, ...item } = held;
+  const { started: _started, answered: _answered, ...item } = held;
   const place = { ...ownedBy(course), position: 0 };
   await tx.insert(courseModules).values({ ...place, id, title });
   await tx.insert(courseItems).values({ ...place, ...item, moduleId: id });
@@ -104,6 +108,16 @@ async function writeModules(tx: Transaction, course: Owner, plan: ModulePlan): P
       },
     });
 }
+
+/** What only a few kinds of lesson have. */
+const SENT_TASK = {
+  questionSet: sent(courseItems.questionSet),
+  collection: sent(courseItems.collection),
+  instructions: sent(courseItems.instructions),
+  handInWays: sent(courseItems.handInWays),
+  peerReview: sent(courseItems.peerReview),
+  poll: sent(courseItems.poll),
+};
 
 /** Where an item is, and what is said about it. */
 const PLACED = {
@@ -154,8 +168,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         fileId: sent(courseItems.fileId),
         moreFileIds: sent(courseItems.moreFileIds),
         videoId: sent(courseItems.videoId),
-        questionSet: sent(courseItems.questionSet),
-        collection: sent(courseItems.collection),
+        ...SENT_TASK,
         libraryItemId: stillCopied(rows.filter((row) => row.skillsChanged).map((row) => row.id)),
         updatedAt: sql`now()`,
       },

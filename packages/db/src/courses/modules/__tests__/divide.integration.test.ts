@@ -74,12 +74,16 @@ describe('a course from before modules', () => {
               openIn: 'tab',
               mayRecord: false,
               pageId: null,
+              poll: null,
               fileId: null,
               videoId: null,
               questionSet: null,
               collection: null,
               groupMode: null,
               groupSetId: null,
+              handInWays: null,
+              instructions: null,
+              peerReview: null,
               started: false,
             },
           ],
@@ -206,7 +210,10 @@ describe('dividing a course of each kind', () => {
   };
   const PACKAGE = { contentUrl: null, completionRule: 'content_reports' } as const;
   // These are only ever a lesson of a course, never all of one.
-  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page' | 'file' | 'collection'>;
+  type WholeKind = Exclude<
+    (typeof schema.COURSE_KINDS)[number],
+    'page' | 'file' | 'collection' | 'assignment' | 'poll'
+  >;
   // Every other kind there is: one added later fails here until someone says what dividing it does.
   const CONTENT = {
     link: () => LINK_CONTENT,

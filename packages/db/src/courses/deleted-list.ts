@@ -5,7 +5,7 @@ import { type Database } from '../sign-in.js';
 import { DELETED_COURSE_DAYS } from './delete-for-good.js';
 import { type EnrolmentKey } from './enrolment-page.js';
 import { keptUntil } from './kept-days.js';
-import { type ModuleTotals, moduleTotals } from './modules/read.js';
+import { type ModuleTotals, moduleTotals } from './modules/totals.js';
 import { isDeleted } from './not-deleted.js';
 import { type Page, toPage } from './paging.js';
 import { timeText } from './raw.js';

@@ -47,8 +47,9 @@ describe('lesson history for one learner', () => {
           lastActivityAt: lastActivityAt.toISOString(),
           completedAt: completedAt?.toISOString(),
         },
+        mark: null,
       },
-      { id: next, title: 'Next', attempt: null },
+      { id: next, title: 'Next', attempt: null, mark: null },
     ]);
   });
 

@@ -66,6 +66,7 @@ const RECORDED = new Set([
   'GET /me/data-export',
   'GET /progress/learners/export',
   'GET /course-backups/:id/file',
+  'GET /progress/courses/:courseId/polls/:itemId/export',
 ]);
 export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 

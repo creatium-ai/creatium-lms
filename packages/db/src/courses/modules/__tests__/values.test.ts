@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canBePublished } from '../values.js';
+import { canBePublished } from '../publishable.js';
 
 const page = { kind: 'link', durationSeconds: null } as const;
 const film = { kind: 'video', durationSeconds: 600 } as const;

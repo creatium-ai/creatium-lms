@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AllLearnersFileQuery } from '../../analytics.js';
 import { AUDIT_LIMITS } from '../../audit.js';
-import { LEARNERS_FILE_ROWS, scorePercent } from '../attempt.js';
+import { LEARNERS_FILE_ROWS } from '../attempt.js';
 import { CourseLearnersQuery, LearnersFileQuery } from '../course-learners-query.js';
+import { scorePercent } from '../reported-score.js';
 
 describe('which learners of a course are asked for', () => {
   it.each([CourseLearnersQuery, LearnersFileQuery, AllLearnersFileQuery])(

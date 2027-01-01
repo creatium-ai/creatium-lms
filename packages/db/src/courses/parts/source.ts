@@ -46,7 +46,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
     hidden: false,
     textBelow: null,
     ...NO_OPENING,
-    items: items.map(({ started: _started, kind, ...item }) => ({
+    items: items.map(({ started: _started, answered: _answered, kind, ...item }) => ({
       ...item,
       // One of a kind that no item can be is refused as a lesson that cannot be opened.
       kind: kind as CourseItemKindName,
@@ -57,6 +57,10 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       questionSet: item.questionSet ?? null,
       moreFileIds: item.moreFileIds ?? [],
       textAbove: item.textAbove ?? null,
+      instructions: item.instructions ?? null,
+      handInWays: item.handInWays ?? null,
+      peerReview: item.peerReview ?? null,
+      poll: item.poll ?? null,
       optional: false,
       hidden: false,
       ...NO_OPENING,
@@ -67,6 +71,7 @@ async function asOneModule(tx: Transaction, course: CourseRow): Promise<SourceMo
       libraryItemId: null,
       // As the database has it for a new lesson.
       gradeWeight: 1,
+      gradeCategoryId: null,
       removedAt: null,
     })),
   }));

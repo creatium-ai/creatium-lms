@@ -1,8 +1,12 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
-import { type GroupModeName, type QuestionSet } from '../../schema.js';
+import {
+  type GroupModeName,
+  type PeerReviewJson,
+  type PollJson,
+  type QuestionSet,
+} from '../../schema.js';
 import { type Opening } from '../items/opening.js';
-import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
   placedColumns,
@@ -41,6 +45,15 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     questionSet?: QuestionSet | null;
     /** Only a collection has one: its form and settings, as JSON. */
     collection?: string | null;
+    /** Only an assignment has them. The ways are written as `text,link`. */
+    instructions?: string | null;
+    handInWays?: string | null;
+    /** Only an assignment that other learners review has it. */
+    peerReview?: PeerReviewJson | null;
+    /** Only a poll has one. */
+    poll?: PollJson | null;
+    /** The author did not say whether files can come too: an item that is there stays as it is. */
+    filesNotSaid?: true;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -52,6 +65,14 @@ export interface KeptFile {
 export const keepsFile = (content: ItemContentValues | KeptFile): content is KeptFile =>
   !('contentUrl' in content);
 
+/** What only an assignment or a poll has. */
+const askedColumns = ({
+  instructions = null,
+  handInWays = null,
+  peerReview = null,
+  poll = null,
+}: ItemContentValues) => ({ instructions, handInWays, peerReview, poll });
+
 export function itemColumns({
   kind,
   pageId = null,
@@ -62,6 +83,7 @@ export function itemColumns({
   collection = null,
   groupMode = null,
   groupSetId = null,
+  filesNotSaid: _said,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -77,6 +99,7 @@ export function itemColumns({
     collection,
     groupMode,
     groupSetId,
+    ...askedColumns({ kind, ...content }),
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
@@ -90,6 +113,8 @@ const WITHOUT_ADDRESS: readonly CourseKindName[] = [
   'session',
   'questions',
   'collection',
+  'assignment',
+  'poll',
 ];
 
 interface Playing {
@@ -124,6 +149,8 @@ export const OPENED_ITEM_KINDS = [
   'session',
   'questions',
   'collection',
+  'assignment',
+  'poll',
 ] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
@@ -188,6 +215,12 @@ export interface ItemValues extends Selection, ItemGroups, Partial<Opening> {
   questionSet?: QuestionSet | null;
   /** Only a collection has one: its form and settings, as JSON. */
   collection?: string | null;
+  /** Only an assignment has them. The ways are written as `text,link`. */
+  instructions?: string | null;
+  handInWays?: string | null;
+  peerReview?: PeerReviewJson | null;
+  /** Only a poll has one: what it asks. */
+  poll?: PollJson | null;
 }
 
 export interface StoredItem extends ItemValues {
@@ -219,30 +252,4 @@ export interface IncomingModule extends Partial<Opening> {
   hidden?: boolean;
   textBelow?: string | null;
   items: IncomingItem[];
-}
-
-interface Holding {
-  hidden?: boolean;
-  items: readonly {
-    optional?: boolean;
-    hidden?: boolean;
-    kind: CourseKindName;
-    durationSeconds: number | null;
-  }[];
-}
-
-export const canLaunchItem = (item: Holding['items'][number]): boolean =>
-  item.kind !== 'video' || item.durationSeconds !== null;
-
-/** Whether a course has lessons, and learners would see none of them. */
-export const isAllHidden = (modules: readonly Holding[]): boolean =>
-  modules.some(({ items }) => items.length > 0) && shownIn(modules).length === 0;
-
-/**
- * A course needs at least one required lesson that learners see, and a known length for each video,
- * a hidden one too: its author can show it at any time.
- */
-export function canBePublished(modules: readonly Holding[]): boolean {
-  const items = modules.flatMap((module) => module.items);
-  return shownIn(modules).some((item) => !item.optional) && items.every(canLaunchItem);
 }

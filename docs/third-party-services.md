@@ -28,4 +28,4 @@ provider's terms.
 | OpenAI, for course pictures               | An admin saved an OpenAI key, and an author presses **Make a picture** or an admin turned on pictures for new courses      |
 | The company's own website                 | An admin asks for the brand of that address; its pages, style sheets and pictures are read once, and nothing is saved      |
 | Creatium                                  | An admin saved a key for it, and checks it or an author asks for a course ([Creatium](creatium.md))                        |
-| The company's own BigBlueButton server    | An admin saved its secret, and checks it or someone joins a classroom session ([Online meetings](online-meetings.md)) |
+| The company's own BigBlueButton server    | An admin saved its secret, and checks it or someone joins a classroom session ([Online meetings](online-meetings.md))      |

@@ -27,12 +27,14 @@ import {
 import { answerMySessions, joinRoom, markPresent, openRoom } from './classroom-sessions.ts';
 import { answerMyQuestion, answerMyTries } from './my-questions.ts';
 import { answerMyEntries, answerMyEntry } from './entries.ts';
+import { answerMyHandInFiles, answerMyHandIns, answerMyPeers, reviewFor } from './hand-ins.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { itemsOf, withItems, type MockEnrolment } from './courses.ts';
+import { answerPoll } from './polls.ts';
 import { contentToRead, explainItem, launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
@@ -331,6 +333,30 @@ const ROUTES: readonly Route[] = [
     run: withId((c) => answerMyQuestion(c.session, [c.id, c.itemId], c.body)),
   },
   {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/hand-ins$`),
+    name: 'handIns',
+    run: withId((c) => answerMyHandIns(c.session, c.id, { body: c.body })),
+  },
+  ...[false, true].map((isSent): Route => ({
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/peer-reviews${isSent ? '/[^/]+' : ''}$`),
+    name: 'handIns',
+    run: withId((c) => answerMyPeers(c.session, c.id, { isSent, body: c.body })),
+  })),
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/poll$`),
+    name: 'poll',
+    run: withId((c) => answerPoll(c.session, c.id, c.body)),
+  },
+  {
     method: 'POST',
     path: new RegExp(`^/me/courses/${ANY}/context-launch$`),
     name: 'coach',
@@ -433,6 +459,7 @@ interface Control {
   opensAt?: string;
   waitsFor?: { id: string; percent?: number };
   title?: string;
+  comment?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -541,6 +568,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       .flatMap((held) => itemsOf(held))
       .filter(({ course }) => course.id === itemId)
       .forEach(({ course }) => Object.assign(course, { forOthers: true, optional: true })),
+  // A trainer answers the work of one lesson: with a comment it is to be changed.
+  'review-hand-in': (session, { itemId = '', comment }) =>
+    reviewFor(session, itemId, {
+      decision: comment ? 'revise' : 'accept',
+      comment: comment ?? null,
+      score: null,
+    }),
   'optional-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
       .flatMap(({ modules }) => modules?.flatMap(({ items }) => items) ?? [])
@@ -601,12 +635,16 @@ const answerFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolea
     contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
   );
 
+const answerWorkFile = (req: IncomingMessage, res: ServerResponse, url: URL): boolean =>
+  answerMyHandInFiles(req, res, url, sessionFor(tokenOf(req.headers.authorization)));
+
 // Each knows its own addresses, and is false for any other.
 const CONTENT = [
   answerCalendar,
   answerCertificateFile,
   answerUploaded,
   answerFile,
+  answerWorkFile,
   answerPackage,
   answerTool,
   answerMedia,

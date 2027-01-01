@@ -13,4 +13,6 @@ export const COURSE_KINDS = [
   'session',
   'questions',
   'collection',
+  'assignment',
+  'poll',
 ] as const;

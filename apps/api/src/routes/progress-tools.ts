@@ -16,7 +16,7 @@ const ONLY_DATA =
 const MINE =
   'A manager of teams sees only the people of those teams, and counts only them. A manager of the whole company sees and counts everyone.';
 const HOW_FAR =
-  'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
+  'attempt is null when they have not started, and its progress goes from 0 to 1. Its startedAt and lastActivityAt are null for someone who never opened the course and only has lessons somebody marked as completed for them. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
 
 const LONG =
   'When the scores make a page too long for one answer, they are left out and leftOut says so, with the limit to ask again with.';
@@ -46,8 +46,8 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
   attempt: attempt && {
     progress: attempt.progress,
     timeSpentSeconds: attempt.timeSpentSeconds,
-    startedAt: attempt.startedAt,
-    lastActivityAt: attempt.lastActivityAt,
+    startedAt: attempt.unopened ? null : attempt.startedAt,
+    lastActivityAt: attempt.unopened ? null : attempt.lastActivityAt,
   },
   scores: scores.map(({ item: lesson, scaled, raw, verdict, final }) => ({
     lesson: lesson && lesson.title,

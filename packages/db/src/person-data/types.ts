@@ -5,6 +5,8 @@ import { type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 export interface PersonKey {
   organisationId: string;
   userId: string;
+  /** The file is for the person themself, not for somebody who may change them. */
+  isOneself?: boolean;
 }
 
 /** The files the rows go into, by name. */

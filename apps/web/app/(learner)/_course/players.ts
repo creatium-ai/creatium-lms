@@ -2,6 +2,7 @@ import { createElement, useState, type ComponentType, type JSX } from 'react';
 import type { MyItem } from '../../_api/my-outline';
 import type { MyCourseKind } from '../../_api/my-course';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { AssignmentPlayer } from '../_assignment/AssignmentPlayer';
 import { CollectionPlayer } from '../_collection/CollectionPlayer';
 import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
 import { QuestionsPlayer } from '../_questions/QuestionsPlayer';
@@ -12,6 +13,7 @@ import { PackedPage } from './PackedPage';
 import { NoPlayerYet } from './NoPlayerYet';
 import { PackagePlayer } from './PackagePlayer';
 import { PagePlayer } from './PagePlayer';
+import { PollPlayer } from '../_poll/PollPlayer';
 import type { LivePlayable } from './use-course';
 import { VideoPlayer } from './VideoPlayer';
 
@@ -29,6 +31,8 @@ export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>>
   session: SessionPlayer,
   questions: QuestionsPlayer,
   collection: CollectionPlayer,
+  poll: PollPlayer,
+  assignment: AssignmentPlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,

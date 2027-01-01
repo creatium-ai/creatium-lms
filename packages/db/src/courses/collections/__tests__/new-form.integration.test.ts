@@ -46,6 +46,16 @@ describe('a form that asks for less', () => {
     expect(done.lastActivityAt).toEqual(before.lastActivityAt);
     expect(await finishedAt(t.db, id)).not.toBeNull();
     expect(await awardsOf(t.db, seeded)).toHaveLength(1);
+    const { learningEvents } = schema;
+    const log = await t.db
+      .select({ kind: learningEvents.kind, itemId: learningEvents.itemId })
+      .from(learningEvents)
+      .where(eq(learningEvents.courseId, seeded.courseId))
+      .orderBy(learningEvents.happenedAt);
+    expect(log.slice(-2)).toEqual([
+      { kind: 'lesson_completed', itemId: seeded.items[0] },
+      { kind: 'course_completed', itemId: null },
+    ]);
   });
 
   it('lets in what waits once nobody approves any more, and completes with it', async () => {

@@ -2,6 +2,7 @@ import { CourseParams } from '@open-lms/contracts';
 import { fetchLessonReport } from '../../../../_api/courses';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { abilitiesOf } from '../../courses/_course/abilities';
+import { loadHandIns } from '../../courses/_hand-ins/load';
 import { amongOf, amongQuery } from '../../courses/_learners/learner-filter';
 import { loadLearners, type LearnersView } from '../../courses/_learners/load';
 import type { AddressParams } from '../../courses/_list/list-state';
@@ -34,11 +35,12 @@ export default adminPage('analytics', async ({ me }, props: PageProps | undefine
     return <ReportScreen report={null} {...viewer} />;
   }
   const id = course.data.courseId;
-  const [title, view, sessions] = await Promise.all([
+  const [title, view, sessions, handIns] = await Promise.all([
     loadReportTitle(id, query?.course),
     loadLearners(id, query?.after, query?.status, amongOf(query ?? {})),
     loadSessions(id),
+    loadHandIns(id),
   ]);
   const lessons = lessonsFor(id, view);
-  return <ReportScreen report={{ id, title, view, lessons, sessions }} {...viewer} />;
+  return <ReportScreen report={{ id, title, view, lessons, sessions, handIns }} {...viewer} />;
 });

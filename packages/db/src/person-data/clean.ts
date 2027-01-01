@@ -69,9 +69,9 @@ export function cleanSaved(value: unknown, email: string, depth = 0): unknown {
   return Object.fromEntries(cleaned);
 }
 
-/** For words that somebody typed or a lesson saved, in these columns. */
+/** For words that somebody typed or a lesson saved: these columns, without the email of anybody else. */
 export const cleanColumns =
-  (...names: string[]) =>
+  (...names: readonly string[]) =>
   (row: PersonRow, email: string): PersonRow => ({
     ...row,
     ...Object.fromEntries(names.map((name) => [name, cleanSaved(row[name], email)])),
@@ -111,7 +111,10 @@ const isId = (value: unknown): boolean =>
     : typeof value === 'string' && UUID.test(value);
 
 /** Notes the staff wrote for each other, by the action that keeps them. */
-const FOR_STAFF: Readonly<Record<string, string>> = { 'enrolment.marked_complete': 'reason' };
+const FOR_STAFF: Readonly<Record<string, string>> = {
+  'enrolment.marked_complete': 'reason',
+  'enrolment.lesson_marked': 'reason',
+};
 
 /** A record's details by the rules of its action, without ids: what they name has its own field. */
 export function cleanLogRecord(row: PersonRow): PersonRow {

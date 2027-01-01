@@ -46,7 +46,7 @@ the chapter it goes to. Use an LMS version that supports books to open or import
 - The groups of the course, and which of its lessons each group does by itself. Everybody does them together
   in the new course, until its author chooses groups again. A copy of a course keeps the choice, except for
   a lesson whose set of groups is gone: in the copy everybody does it together.
-- Learners, their progress and scores, what they added to a collection, who the course is assigned to, and due dates.
+- Learners, their progress and scores, what they handed in, answered in polls and added to a collection, who the course is assigned to, and due dates.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
@@ -206,7 +206,9 @@ several files. Version 10 has a classroom session, with its dates to come and no
 [meeting room](online-meetings.md). Version 12 has a lesson of questions. Version 13 has a
 collection: its form and settings, never what people added to it. Version 14 has what comes before a
 lesson or a module; it names them by their number in the course, from 1.
-Version 16 has a text between lessons. Other courses still use version 1. Every version up to 16 can be
+Version 16 has a text between lessons. Version 17 has an assignment. Version 18 has a poll. Version 19 has
+an assignment to which learners can add files. Version 20 has an assignment that other learners review.
+What learners handed in is never in it. Other courses still use version 1. Every version up to 20 can be
 imported.
 
 Questions that a lesson has chosen are in the file with their right answers, and go into the question

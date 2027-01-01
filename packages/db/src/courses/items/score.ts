@@ -1,7 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { isAccepted, isNewestAnswer, scoreOf } from '../hand-ins/answer.js';
+import { markedLesson } from './marked.js';
 
 /** The kinds of lesson that can report a score. */
-export const SCORED_KINDS = sql.raw(`('scorm', 'cmi5', 'lti', 'questions')`);
+export const SCORED_KINDS = sql.raw(`('scorm', 'cmi5', 'lti', 'questions', 'assignment')`);
 
 // Text that `json` keeps and nothing can read out of it again. Such a record has no score.
 const READABLE = sql.raw(`run.record::text !~* '\\\\u(0000|d[89a-f])'`);
@@ -33,14 +35,26 @@ const ofTool = (item: SQL, attempt: SQL): SQL => sql`(
 const ofQuestions = (attempt: SQL): SQL => sql`(select max(t.score) / 100.0
   from question_tries t where t.attempt_id = ${attempt}.id)`;
 
+// Work that was sent back can still get another score.
+const ofWork = (attempt: SQL): SQL => sql`(select ${scoreOf} / 100.0 from hand_ins
+  where hand_ins.attempt_id = ${attempt}.id and ${isNewestAnswer(sql`${attempt}.id`)}
+    and ${isAccepted(sql`${attempt}.id`)})`;
+
+// What a trainer made of it since, in percent. Null without one, and once it was taken back.
+const ofCorrection = (attempt: SQL): SQL => sql`(select newest.score
+  from grade_corrections newest where newest.attempt_id = ${attempt}.id
+  order by newest.number desc limit 1)`;
+
 /**
  * The score of a learner in a lesson, as a percent. Null without one, and while it can still change
  * on its own: what reports call final (`reported-scores` in the API) is what counts here.
  */
 export const percentOf = (item: SQL, enrolment: SQL): SQL => sql`(
-  select round((100 * case ${item}.kind when 'scorm' then ${ofScorm(sql`run_of`)}
+  select coalesce(${ofCorrection(sql`run_of`)}, round((100 * case ${item}.kind when 'scorm' then ${ofScorm(sql`run_of`)}
     when 'cmi5' then ${ofCmi5(sql`run_of`)}
-    when 'questions' then ${ofQuestions(sql`run_of`)} else ${ofTool(item, sql`run_of`)} end)::numeric, 9)
+    when 'questions' then ${ofQuestions(sql`run_of`)}
+    when 'assignment' then ${ofWork(sql`run_of`)}
+    else ${ofTool(item, sql`run_of`)} end)::numeric, 9))
   from attempts run_of where run_of.enrolment_id = ${enrolment}.id and run_of.item_id = ${item}.id)`;
 
 // As `isEarned` in the API: from then on its content opens to look back at, and a second pass is
@@ -55,11 +69,16 @@ const isCmi5Over = (attempt: SQL): SQL => sql`exists (
 
 /**
  * Whether no better score can come: cmi5 content that is passed, or done without one, is never
- * scored again, and who passed questions gets no more tries. Then the score asked for is met,
- * however low theirs is, as nobody could ever reach it.
+ * scored again, who passed questions gets no more tries, and accepted work is not handed in again.
+ * Then the score asked for is met, however low theirs is, as nobody could ever reach it. So it is
+ * for a lesson that was marked as completed for them.
  */
-export const isOver = (item: SQL, enrolment: SQL): SQL => sql`exists (
+export const isOver = (item: SQL, enrolment: SQL): SQL => sql`(${markedLesson(
+  sql`${enrolment}.id`,
+  sql`${item}.id`,
+)} or exists (
   select 1 from attempts over_of
   where over_of.enrolment_id = ${enrolment}.id and over_of.item_id = ${item}.id
     and case ${item}.kind when 'questions' then over_of.completed_at is not null
-      when 'cmi5' then ${isCmi5Over(sql`over_of`)} else false end)`;
+      when 'cmi5' then ${isCmi5Over(sql`over_of`)}
+      when 'assignment' then ${isAccepted(sql`over_of.id`)} else false end))`;

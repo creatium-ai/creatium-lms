@@ -1,9 +1,11 @@
 import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
 import { type CourseContents, filesOfItem, type PlayedPackage } from '@open-lms/db';
+import { toAssignment } from '../routes/assignment-values.js';
 import { toDateInFile } from '../routes/session-shapes.js';
 import { addressed, formOf, type InFile, type Row, sealedChoice } from './describe-row.js';
 import { type ContentInFile, type CourseFile, type ItemContentInFile } from './format.js';
 import { marked } from './marked.js';
+import { pollInFile } from './poll-in-file.js';
 import { headerOf } from './version.js';
 import {
   foldersOf,
@@ -89,6 +91,14 @@ const pageOf = (row: Row, { pages }: Names): string | undefined =>
 const openedOf = (row: Row, names: Names): InFile | null =>
   uploaded(row, names) ?? (row.contentUrl === null ? formOf(row) : addressed(row, row.contentUrl));
 
+/** What an author wrote for learners to answer: a poll or an assignment. */
+function askedIn(row: Row): InFile | null {
+  if ('poll' in row && row.poll) {
+    return pollInFile(row.poll);
+  }
+  return row.kind === 'assignment' && 'instructions' in row ? toAssignment(row) : null;
+}
+
 function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     const choice = sealedChoice(row, names.toolKey);
@@ -100,6 +110,10 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
   }
   if ('questionSet' in row && row.questionSet) {
     return describeQuestions(row.questionSet, names.questions);
+  }
+  const asked = askedIn(row);
+  if (asked) {
+    return asked;
   }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {

@@ -99,6 +99,10 @@ const ITEM_FIELDS = [
   'collection',
   'groupMode',
   'groupSetId',
+  'instructions',
+  'handInWays',
+  'peerReview',
+  'poll',
   'skillsChanged',
 ] as const;
 

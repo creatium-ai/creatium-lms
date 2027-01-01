@@ -29,6 +29,15 @@ Learners can get [an email before and after the date](due-reminders.md).
 - **Two people at once:** the page sends the date it showed with the new one. If somebody changed it
   in between, nothing is saved. The page says what it is now, keeps what was typed, and saves over
   it only when asked again. This is so for one person, a group, a team and everyone.
+- **Many people at once:** choose learners on the People tab, or everyone the filter leaves, then
+  "Change due date". The page first says how many people it changes and how many keep their date: those
+  who completed the course, whose access has ended or would end before the date, who have the date
+  already, or who have the course only by a group, team or learning path. People who also have an
+  earlier date from a group, a team or a finished course are counted apart: the new date is saved, and
+  the earliest still counts. Then all of them are changed,
+  or none if anything changed since the count. One change moves up to 20,000 people. The audit log has
+  one entry with the count and one for each person. No mail is sent by the change itself: the reminders
+  read the new date at their next look, at most one mail a day for each person.
 - **Removing a person** also removes the date given to them. If a group still gives them the course,
   the date of the group stays.
 
@@ -67,6 +76,8 @@ the People tab of a course, for anyone enrolled there, with the same permission.
 | `GET /progress/courses/{id}/learners`              | `dueAt`, `overdue`, `ownDueAt`, `byHand` |
 | `GET /progress/people/{id}/courses`                | `dueAt`, `overdue`                       |
 | `PUT`, `PATCH /courses/{id}/enrolments/{userId}`   | takes `due`, answers `ownDueAt`          |
+| `POST /courses/{id}/due-dates/check`               | takes `due`, `who`, answers the counts   |
+| `POST /courses/{id}/due-dates`                     | takes the same and `seen` of the check   |
 | `POST`, `PATCH /courses/{id}/enrolment-rules`      | takes `due`, answers `due`               |
 | `POST /courses/{id}/enrolment-rules/dry-run`       | answers `assigned.due`                   |
 

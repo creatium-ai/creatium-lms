@@ -31,6 +31,7 @@ import { mustSee, mustSeeAmong } from '../progress/must-see.js';
 import { registerAtRiskRoute } from './at-risk.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
+import { registerHandIns } from './hand-ins.js';
 import { registerLessonHistory } from './lesson-history.js';
 import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
 
@@ -170,6 +171,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
 export function registerProgressReportRoutes(api: Api, db: () => Database): void {
   registerCourseReports(api, db);
   registerLessonHistory(api, db);
+  registerHandIns(api, db);
   registerLearnersFile(api, db);
   registerAllLearnersFile(api, db);
   registerPersonReport(api, db);

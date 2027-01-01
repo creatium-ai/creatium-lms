@@ -17,8 +17,13 @@ const COLLECTION_VERSION = 13;
 /** What a lesson or a module waits for, besides a day. */
 const CONDITIONS_VERSION = 14;
 const TEXTS_VERSION = 16;
+const ASSIGNMENT_VERSION = 17;
+const POLL_VERSION = 18;
+const ASSIGNMENT_FILES_VERSION = 19;
+/** Knows an assignment that other learners review. */
+const PEER_REVIEW_VERSION = 20;
 /** The newest that is read here. */
-export const NEWEST_VERSION = TEXTS_VERSION;
+export const NEWEST_VERSION = PEER_REVIEW_VERSION;
 
 /** What a course says that every LMS with course files can read. */
 export const HEADER = { format: FORMAT, version: 1 } as const;
@@ -26,12 +31,22 @@ export const HEADER = { format: FORMAT, version: 1 } as const;
 const hasOrder = (content: ContentInFile | ItemContentInFile | null) =>
   content?.kind === 'scorm' && content.prerequisites === true;
 
+type Assignment = Extract<ItemContentInFile, { kind: 'assignment' }>;
+
 /** The kinds that one version brought, whatever is in them. */
 const KIND_VERSIONS: Readonly<Partial<Record<ItemContentInFile['kind'], number>>> = {
   'video-file': VIDEO_LESSON_VERSION,
   questions: QUESTIONS_VERSION,
   collection: COLLECTION_VERSION,
+  poll: POLL_VERSION,
 };
+
+function assignmentVersion({ peerReview, files }: Assignment): number {
+  if (peerReview) {
+    return PEER_REVIEW_VERSION;
+  }
+  return files ? ASSIGNMENT_FILES_VERSION : ASSIGNMENT_VERSION;
+}
 
 /** The first version that knows what a lesson plays. */
 function versionOf(content: ItemContentInFile): number {
@@ -42,6 +57,9 @@ function versionOf(content: ItemContentInFile): number {
     return content.dates.some(({ meetingRoom }) => meetingRoom)
       ? MEETING_ROOM_VERSION
       : SESSION_VERSION;
+  }
+  if (content.kind === 'assignment') {
+    return assignmentVersion(content);
   }
   if (content.kind === 'file') {
     return content.more ? SEVERAL_FILES_VERSION : FILE_LESSON_VERSION;

@@ -119,7 +119,7 @@ function served(content: CourseContent, id: string): CourseContent | null {
   if (content.kind === 'link') {
     return { ...content, url: `${MOCK}/__pages/${id}` };
   }
-  if (content.kind === 'scorm' || content.kind === 'cmi5') {
+  if (content.kind === 'scorm' || content.kind === 'cmi5' || content.kind === 'poll') {
     return content;
   }
   return content.kind === 'video' && content.file === null
@@ -151,6 +151,7 @@ function open(course: Course, item: CourseItem): Answer {
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId: randomUUID(),
     playback: null,
+    ...(content.kind === 'poll' && { poll: { optionIds: [], results: null } }),
     ...packageOf(item),
   };
   return { status: 200, body };

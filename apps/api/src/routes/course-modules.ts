@@ -1,7 +1,6 @@
 import {
   CourseModules,
   CourseParams,
-  type SavedItem,
   type SavedModule,
   SaveModulesBody,
 } from '@open-lms/contracts';
@@ -13,9 +12,6 @@ import {
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
-  type SentCopy,
-  type SentItem,
-  type SentModule,
   type SeesPeople,
   type ShownItem,
 } from '@open-lms/db';
@@ -27,19 +23,19 @@ import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent } from './course-shapes.js';
-import { sentOpening, shownMarks } from './lesson-opening.js';
+import { shownMarks } from './lesson-opening.js';
 import { fileGone, pageChangedSince } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { packageTeller } from './package-seen.js';
-import { peopleTeller, seesPeople, sentOpensFor } from './people-rules.js';
-import { toItemContent } from './sent-item-content.js';
+import { peopleTeller, seesPeople } from './people-rules.js';
+import { toSentModule } from './sent-modules.js';
 import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
 function toItem(
-  { id, title, description, started, textAbove, ...columns }: ShownItem,
+  { id, title, description, started, answered, textAbove, ...columns }: ShownItem,
   files: ItemFiles,
 ) {
   const video = files.videos.get(columns.videoId ?? '');
@@ -48,7 +44,8 @@ function toItem(
     throw new Error(`item ${id} has nothing to open`);
   }
   const about = { id, title, description, ...(textAbove && { textAbove }) };
-  return { ...about, content, started, ...shownMarks(columns) };
+  const marks = { ...shownMarks(columns), ...(answered && { answered }) };
+  return { ...about, content, started, ...marks };
 }
 
 export async function toCourseModules(
@@ -63,60 +60,21 @@ export async function toCourseModules(
   const whom = await peopleTeller(db, organisationId, modules, sees);
   return {
     ...course,
-    modules: modules.map(({ hidden, opensAt, opensAfterDays, opensWhen, opensFor, textBelow, ...module }) => ({
-      ...module,
-      ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
-      ...whom(opensFor),
-      ...(textBelow && { textBelow }),
-      items: module.items.map((item) => ({
-        ...toItem(item, files),
-        ...whom(item.opensFor),
-        package: packageOf(item),
-      })),
-    })),
+    modules: modules.map(
+      ({ hidden, opensAt, opensAfterDays, opensWhen, opensFor, textBelow, ...module }) => ({
+        ...module,
+        ...shownMarks({ hidden, opensAt, opensAfterDays, opensWhen }),
+        ...whom(opensFor),
+        ...(textBelow && { textBelow }),
+        items: module.items.map((item) => ({
+          ...toItem(item, files),
+          ...whom(item.opensFor),
+          package: packageOf(item),
+        })),
+      }),
+    ),
   };
 }
-
-// The database writes ids in lower case, and here they are compared as text.
-const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
-
-const toSentItem = ({ id, title = '', description, content, ...marks }: SavedItem): SentItem => ({
-  ...known(id),
-  optional: marks.optional,
-  hidden: marks.hidden,
-  ...sentOpening(marks.opens),
-  ...sentOpensFor(marks.opensFor),
-  textAbove: marks.textAbove,
-  title,
-  description: description || null,
-  ...(content ? { content: toItemContent(content) } : {}),
-});
-
-const toSentCopy = (
-  libraryItemId: string,
-  { title, description, optional, hidden, opens, opensFor, textAbove }: SavedItem,
-): SentCopy => ({
-  optional,
-  hidden,
-  ...sentOpening(opens),
-  ...sentOpensFor(opensFor),
-  textAbove,
-  libraryItemId: libraryItemId.toLowerCase(),
-  ...(title === undefined ? {} : { title }),
-  ...(description === undefined ? {} : { description: description || null }),
-});
-
-const toSentModule = ({ id, title, hidden, opens, opensFor, textBelow, items }: SavedModule): SentModule => ({
-  ...known(id),
-  title,
-  hidden,
-  ...sentOpening(opens),
-  ...sentOpensFor(opensFor),
-  textBelow,
-  items: items.map((item) =>
-    item.libraryItemId ? toSentCopy(item.libraryItemId, item) : toSentItem(item),
-  ),
-});
 
 function registerRead(api: Api, db: () => Database): void {
   api.route({

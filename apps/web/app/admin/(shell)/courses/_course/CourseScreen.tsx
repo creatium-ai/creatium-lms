@@ -10,6 +10,7 @@ import { DELETE_COPY } from '../_copy/delete';
 import type { EntriesView } from '../_entries/load';
 import { FeedbackSection } from '../_feedback/FeedbackSection';
 import type { FeedbackView } from '../_feedback/load';
+import type { HandInsView } from '../_hand-ins/load';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import type { MayReadView } from '../_mayread/load';
@@ -62,6 +63,8 @@ export interface CourseScreenProps extends AuthorCards {
   sessions?: ReactNode;
   /** What people added. Left out where the course has no collection, or not for this person. */
   entries?: EntriesView;
+  /** What was handed in. Left out where the course has no assignment, or not for this person. */
+  handIns?: HandInsView;
   /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
   atLearners?: boolean;
   abilities: Abilities;

@@ -24,6 +24,7 @@ const Item = z.object({
   textAbove: Written,
   content: Content,
   started: z.boolean(),
+  answered: z.literal(true).optional(),
   optional: z.boolean().optional(),
   hidden: Hidden,
   opens: Opens,

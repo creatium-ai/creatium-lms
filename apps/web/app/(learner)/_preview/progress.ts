@@ -1,4 +1,5 @@
 import {
+  type AnswerPollResponse,
   type AttemptProgress,
   type ItemLaunchResponse,
   joinStretches,
@@ -27,6 +28,8 @@ interface Kept {
   attempt: AttemptProgress;
   positionSeconds: number;
   video: Watched | null;
+  /** What was picked in a poll. */
+  picked?: string[];
 }
 
 function videoOf({ content, playback }: ItemLaunchResponse): Watched | null {
@@ -109,8 +112,14 @@ export class PreviewProgress {
     const before = { ...(held?.attempt ?? begun(id)), lastActivityAt };
     const attempt = answer.attempt.completedAt === null ? before : finished(before);
     const next = goingOn(held, answer);
-    this.kept.set(id, { attempt, ...next });
-    return { ...answer, attempt, resumePositionSeconds: next.positionSeconds };
+    this.kept.set(id, { ...held, attempt, ...next });
+    const poll = answer.poll && { ...answer.poll, optionIds: held?.picked ?? [] };
+    return {
+      ...answer,
+      ...(poll && { poll }),
+      attempt,
+      resumePositionSeconds: next.positionSeconds,
+    };
   }
 
   /** A page on another site was opened in a new tab, which says nothing to this one. */
@@ -123,6 +132,17 @@ export class PreviewProgress {
   finish(attemptId: string): AttemptProgress | null {
     const held = this.kept.get(attemptId);
     return held ? this.keep(attemptId, finished(held.attempt)) : null;
+  }
+
+  /** An answer to a poll. It counts nowhere, so there are no results to show for it. */
+  answered(attemptId: string, optionIds: string[]): AnswerPollResponse | null {
+    const attempt = this.finish(attemptId);
+    const held = this.kept.get(attemptId);
+    if (attempt === null || held === undefined) {
+      return null;
+    }
+    held.picked = optionIds;
+    return { attempt, poll: { optionIds, results: null } };
   }
 
   /** What a player reports of a video. The parts that were seen count, each once. */

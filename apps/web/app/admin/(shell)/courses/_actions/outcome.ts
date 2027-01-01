@@ -18,6 +18,10 @@ export type Failure =
   /** A lesson is for a set of groups that this course has no more. */
   | { kind: 'no_such_group_set' }
   | { kind: 'required_lesson' }
+  /** People answered a poll whose answers or names setting would change. */
+  | { kind: 'poll_answered' }
+  /** Learners review each other for an assignment, and how they do that would change. */
+  | { kind: 'reviews_begun' }
   /** The course is published, or would be, and all its lessons are hidden. */
   | { kind: 'nothing_shown' }
   /** Lessons or modules would wait for each other, so nobody could open them. */
@@ -54,6 +58,8 @@ type OfOneScreen =
   | 'no_such_skill'
   | 'no_such_group_set'
   | 'required_lesson'
+  | 'poll_answered'
+  | 'reviews_begun'
   | 'nothing_shown'
   | 'waits_in_circle'
   | 'people_gone'

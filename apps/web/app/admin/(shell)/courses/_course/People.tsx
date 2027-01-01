@@ -4,6 +4,8 @@ import type { Course } from '../../../../_api/course-shape';
 import { PageStack } from '../../../_ui/parts';
 import { EntriesSection } from '../_entries/EntriesSection';
 import type { EntriesView } from '../_entries/load';
+import { HandInsSection } from '../_hand-ins/HandInsSection';
+import type { HandInsView } from '../_hand-ins/load';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
@@ -16,13 +18,20 @@ interface PeopleProps {
   course: Course;
   learners: LearnersView | null;
   entries?: EntriesView;
+  handIns?: HandInsView;
   abilities: Abilities;
   mark: Mark;
 }
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
-export function People({ course, learners, entries, abilities, mark }: PeopleProps): JSX.Element {
-  const added = entries ? <EntriesSection courseId={course.id} view={entries} /> : null;
+export function People(props: PeopleProps): JSX.Element {
+  const { course, learners, entries, handIns, abilities, mark } = props;
+  const added = (
+    <>
+      {handIns ? <HandInsSection courseId={course.id} view={handIns} /> : null}
+      {entries ? <EntriesSection courseId={course.id} view={entries} /> : null}
+    </>
+  );
   return learners === null || learners.kind === 'missing' ? (
     <PageStack>
       {added}
