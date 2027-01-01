@@ -23,6 +23,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/own-packages.ts packageRefusal',
     'courses/modules/own-pages.ts withOwnPages',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts dropCircle',
     'courses/modules/restore.ts lastModule',
     'courses/modules/restore.ts putBack',
     'courses/modules/restore.ts removedItem',
@@ -97,6 +98,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'part of a condition on a lesson, in a statement that finds its course itself': [
     'courses/items/opening.ts opensAt',
+    'courses/items/opens-when.ts lessonAsked',
+    'courses/items/opens-when.ts moduleAsked',
+    'courses/items/opens-when.ts waitsFor',
     'courses/items/shown.ts THE_ITEM',
     'courses/items/shown.ts isShown',
   ],
