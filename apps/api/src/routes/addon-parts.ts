@@ -8,7 +8,7 @@ import {
   type AddonFile,
 } from '@open-lms/contracts';
 import { type AddonRefusal, type Database } from '@open-lms/db';
-import { readAddonFile, type WrongFile } from '../addons/file.js';
+import { readAddonFile, type Takes, type WrongFile } from '../addons/file.js';
 import { type UsableFile } from '../addons/update.js';
 import { ApiError } from '../errors.js';
 import { type LtiContext } from '../lti/context.js';
@@ -39,6 +39,12 @@ export function addonContext(lti: AddonRoutes['lti']): LtiContext {
   return context;
 }
 
+/** Which files this server takes. */
+export const takesOf = ({ addonHosts, settings }: LtiContext): Takes => ({
+  listed: addonHosts,
+  allowHttp: settings.allowHttpTools,
+});
+
 const conflict = (path: string, message: string) =>
   new ApiError('conflict', message, [{ path, message }]);
 
@@ -48,13 +54,14 @@ function refusedFile(read: WrongFile): ApiError {
     return conflict('hosts', `Whoever runs this server has not allowed: ${hosts}`);
   }
   const at = read.parts.length > 0 ? read.parts : ['file'];
-  const details = at.map((path) => ({ path: `file.${path}`, message: 'Missing or not right' }));
+  const message = read.kind === 'not_https' ? 'Use an https address' : 'Missing or not right';
+  const details = at.map((path) => ({ path: `file.${path}`, message }));
   return new ApiError('validation_failed', 'This file is not an add-on we can use', details);
 }
 
 /** The file is read and checked again: what the page showed is not taken for granted. */
-export async function usableFile(text: string, listed: readonly string[]): Promise<UsableFile> {
-  const read = await readAddonFile(text, listed);
+export async function usableFile(text: string, takes: Takes): Promise<UsableFile> {
+  const read = await readAddonFile(text, takes);
   if (read.kind !== 'file') {
     throw refusedFile(read);
   }

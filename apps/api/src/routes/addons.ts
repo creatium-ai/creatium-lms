@@ -2,6 +2,8 @@ import {
   addonAbout,
   addonAsks,
   addonCustom,
+  addonRunsAt,
+  addonToldAt,
   AddonPausedBody,
   AddonRead,
   addonTool,
@@ -46,8 +48,8 @@ function registerRead(api: Api, { db, lti, webhooks }: Parts.AddonRoutes): void 
     response: AddonRead,
     errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body }) => {
-      const { addonHosts, installMode } = Parts.addonContext(lti);
-      const read = await readAddonFile(body.file, addonHosts);
+      const context = Parts.addonContext(lti);
+      const read = await readAddonFile(body.file, Parts.takesOf(context));
       if (read.kind !== 'file') {
         return read;
       }
@@ -63,10 +65,11 @@ function registerRead(api: Api, { db, lti, webhooks }: Parts.AddonRoutes): void 
         kind: 'addon' as const,
         name: addonTool(read.file).name,
         ...about,
+        ...{ runsAt: addonRunsAt(read.file), toldAt: addonToldAt(read.file) },
         ...(read.icon && { icon: read.icon }),
         asks: addonAsks(read.file),
         ...addonCustom(read.file),
-        ...(installMode !== 'connected' && { nothingShared: true as const }),
+        ...(context.installMode !== 'connected' && { nothingShared: true as const }),
         ...(!hasKey && { needsKey: true as const }),
         update,
       };
@@ -85,8 +88,9 @@ function registerInstall(api: Api, { db, lti, webhooks }: Parts.AddonRoutes): vo
     errors: ['not_found', 'conflict', 'lti_unavailable'],
     cacheControl: 'no-store',
     handler: async ({ principal, requestId, body: { file: text, allow } }) => {
-      const { settings, addonHosts, installMode } = Parts.addonContext(lti);
-      const read = await Parts.usableFile(text, addonHosts);
+      const context = Parts.addonContext(lti);
+      const { settings, installMode } = context;
+      const read = await Parts.usableFile(text, Parts.takesOf(context));
       checkAllowed(read.file, allow, installMode);
       const tool = (await Parts.toolFrom(read.file, allow, settings)) as LtiToolValues;
       const url = allow.events.length > 0 && read.file.open_lms_addon.webhook?.url;

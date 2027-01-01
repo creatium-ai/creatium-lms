@@ -6,7 +6,9 @@ import { readAddonFile } from '../file.js';
 const LISTED = ['addon.example.test'];
 const PART = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
 const ELSEWHERE = 'https://elsewhere.example.test/a';
-const read = (text: string) => readAddonFile(text, LISTED);
+const read = (text: string, allowHttp = false) =>
+  readAddonFile(text, { listed: LISTED, allowHttp });
+const PLAIN = 'http://addon.example.test/a';
 
 describe('reading the file of an add-on', () => {
   it('takes one whose every address is listed, also with a mark at its start', async () => {
@@ -27,6 +29,34 @@ describe('reading the file of an add-on', () => {
 
   it('refuses half a character, which the database does not take', async () => {
     expect((await read(anAddonFile({ client_name: 'Quiz \ud83d' }))).kind).toBe('wrong');
+  });
+
+  it.each([
+    ['initiate_login_uri', { initiate_login_uri: PLAIN }],
+    ['redirect_uris', { redirect_uris: [...ADDON.redirect_uris, PLAIN] }],
+    ['jwks_uri', { jwks_uri: PLAIN }],
+    [`${PART}.target_link_uri`, { [PART]: { ...ADDON[PART], target_link_uri: PLAIN } }],
+    [
+      `${PART}.messages`,
+      {
+        [PART]: {
+          ...ADDON[PART],
+          messages: [{ type: 'LtiDeepLinkingRequest', target_link_uri: PLAIN }],
+        },
+      },
+    ],
+  ])('names an http address for its maker: %s', async (part, changes) => {
+    const text = anAddonFile(changes);
+    expect(await read(text)).toEqual({ kind: 'not_https', parts: [part] });
+    expect((await read(text, true)).kind).toBe('file');
+  });
+
+  it('takes no webhook over http, also where tools may have it', async () => {
+    const webhook = { url: PLAIN, events: ['course.completed'] };
+    const text = anAddonFile({ open_lms_addon: { maker: 'E', webhook } });
+    const refused = { kind: 'not_https', parts: ['open_lms_addon.webhook.url'] };
+    expect(await read(text)).toEqual(refused);
+    expect(await read(text, true)).toEqual(refused);
   });
 
   it.each([

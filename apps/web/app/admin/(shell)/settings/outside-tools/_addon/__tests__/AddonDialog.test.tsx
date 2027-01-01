@@ -30,6 +30,8 @@ const ADDON: AddonRead = {
   kind: 'addon',
   name: 'Quiz',
   domain: 'quiz.example.test',
+  runsAt: ['quiz.example.test', 'eu.quiz.example.test'],
+  toldAt: 'hooks.example.test',
   maker: 'Example Learning',
   asks: { fields: ['name'], roster: 'emails', events: ['course.completed'] },
 };
@@ -114,6 +116,7 @@ it('offers no tick on a server that shares nothing about people', async () => {
 
 it.each<[AddonRead, RegExp]>([
   [{ kind: 'wrong', parts: ['jwks_uri'] }, /look at: jwks_uri/],
+  [{ kind: 'not_https', parts: ['jwks_uri'] }, /start with https:\/\/\. .* to change: jwks_uri/],
   [{ kind: 'not_listed', hosts: ['quiz.example.test'] }, /to allow quiz\.example\.test/],
   [
     { kind: 'there', name: 'Our quiz' },
@@ -165,6 +168,23 @@ it('says what a new file changes, and ticks only what was allowed before', async
   // Once to be read out, and once to be seen.
   expect((await screen.findAllByText('The tool was updated.')).length).toBeGreaterThan(0);
   expect(installAddonAction).not.toHaveBeenCalled();
+});
+
+it.each<[string, AddonRead]>([
+  ['a new one', ADDON],
+  ['another file of one', UPDATE],
+])('names every host that gets something: %s', async (_, read) => {
+  await choose(read);
+  const line = 'Made by Example Learning. It runs at quiz.example.test, eu.quiz.example.test.';
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(screen.getByText('It is sent to hooks.example.test.')).toBeTruthy();
+});
+
+it('says so when none of them is at the domain of the file', async () => {
+  await choose({ ...ADDON, runsAt: ['lab.example.test', 'notquiz.example.test'] });
+  const words =
+    /runs at lab\.example\.test, .* calls it quiz\.example\.test, but it has no address/;
+  expect(await screen.findByText(words)).toBeTruthy();
 });
 
 it('says where it opens', async () => {

@@ -27,6 +27,9 @@ any outside tool by hand: the list is about files only.
 An admin (`platform.manage`) opens **Settings > Connections > Outside tools** and chooses **Add from a file**. It
 is then there for that company alone, with keys and ids of its own. A company has one of each, by its domain.
 
+The page names every host the add-on runs at, as its addresses say, and the one its webhook messages go to. It says so
+too when none of them is at the `domain` of the file.
+
 Always: a random ID for each learner, the name of the course, and scores for its own lessons. Each of these
 only with a tick, and no tick is set:
 
@@ -153,6 +156,9 @@ It is a JSON file of at most 64 KB, in the format LTI has for the registration o
 
 `icon` is optional: a square PNG of at most 256 pixels and about 24 KB, in the file itself. The LMS draws it anew and
 keeps only its pixels. The address of a picture is refused, as it would tell its site who looks at it.
+
+Every address starts with `https://`. A file with another one is refused when it is chosen, and the page names the parts to
+change.
 
 It holds no secrets, and no version: the LMS compares what the file says. The page shows the maker's part of them, the addresses and the secret of the webhook, once the
 add-on is there. Anything else in the file is left out and not kept.

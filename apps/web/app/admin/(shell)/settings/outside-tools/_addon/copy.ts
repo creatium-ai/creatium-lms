@@ -17,8 +17,13 @@ type Addon = Extract<AddonRead, { kind: 'addon' }>;
 /** An update goes by the name the add-on has here. */
 export const askTitle = ({ name, update }: Addon): string =>
   update ? `Update ${update.name}?` : `Add ${name}?`;
-export const madeBy = ({ maker, domain }: Addon): string =>
-  `Made by ${maker} and run at ${domain}.`;
+/** Who gets what is allowed: the hosts of its addresses, and not only what the file calls it. */
+export function madeBy({ maker, domain, runsAt }: Addon): string {
+  const isThere = runsAt.some((host) => host === domain || host.endsWith(`.${domain}`));
+  const other = isThere ? '' : ` Its file calls it ${domain}, but it has no address there.`;
+  return `Made by ${maker}. It runs at ${runsAt.join(', ')}.${other}`;
+}
+export const toldAt = (host: string): string => `It is sent to ${host}.`;
 
 export const ASK = {
   always:
@@ -46,6 +51,9 @@ export function fileProblem(read: Exclude<AddonRead, Addon>): string {
   }
   if (read.kind === 'not_listed') {
     return `Your server does not allow this add-on. Ask whoever runs it to allow ${read.hosts.join(', ')}.`;
+  }
+  if (read.kind === 'not_https') {
+    return `An add-on needs addresses that start with https://. Tell its maker to change: ${read.parts.join(', ')}.`;
   }
   const parts =
     read.parts.length > 0 ? ` Tell its maker to look at: ${read.parts.join(', ')}.` : '';

@@ -3,6 +3,8 @@ import {
   addonAbout,
   addonAsks,
   addonCustom,
+  addonRunsAt,
+  addonToldAt,
   AddonPausedBody,
   AddonFile,
   addonTool,
@@ -55,6 +57,7 @@ function read(file: AddonFile | undefined, tools: readonly LtiTool[]): AddonRead
     ? { kind: 'there', name: there.name }
     : {
         ...{ kind: 'addon', name: addonTool(file).name, ...about, update: changed },
+        ...{ runsAt: addonRunsAt(file), toldAt: addonToldAt(file) },
         ...{ icon: file.open_lms_addon.icon, asks: addonAsks(file), ...addonCustom(file) },
       };
 }
