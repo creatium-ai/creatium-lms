@@ -141,6 +141,24 @@ describe('a learner', () => {
     expect((await second.seen()).dates[0]).toMatchObject({ mine: { state: 'going' } });
   });
 
+  it('has a file for a calendar with a place, and none without', async () => {
+    const course = await sessionCourse();
+    const id = idOf(await course.add());
+    const [first, second] = [await learnerIn(course), await learnerIn(course)];
+    await first.choose(id);
+    await second.choose(id, { waitlist: true });
+    const file = await first.who.call('get', `${first.path}/${id}/calendar`);
+    expect([file.status, file.headers['content-type']]).toEqual([
+      200,
+      'text/calendar; charset=utf-8',
+    ]);
+    expect(file.text).toContain('DTSTART:20900504T080000Z');
+    expect(file.text).toContain(`URL:${DATE.link}`);
+    const none = [404, 'not_found'];
+    expect(codeOf(await second.who.call('get', `${second.path}/${id}/calendar`))).toEqual(none);
+    expect(codeOf(await second.who.call('get', `${first.path}/${id}/calendar`))).toEqual(none);
+  });
+
   it('has nothing at the attempt of someone else', async () => {
     const course = await sessionCourse();
     const id = idOf(await course.add());

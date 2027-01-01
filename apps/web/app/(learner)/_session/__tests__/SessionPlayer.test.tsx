@@ -96,6 +96,9 @@ describe('a classroom session for a learner', () => {
     });
     expect(screen.getByText('You are signed up')).toBeTruthy();
     expect(screen.getByRole('link', { name: C.join }).getAttribute('href')).toBe(LINK);
+    expect(screen.getByRole('link', { name: C.calendar }).getAttribute('href')).toBe(
+      `/learner-api/me/attempts/${ATTEMPT_ID}/sessions/${date(4).id}/calendar`,
+    );
     expect((await line('Room 5')).getByRole('button', { name: C.change })).toBeTruthy();
   });
 

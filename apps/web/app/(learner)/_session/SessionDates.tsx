@@ -4,6 +4,7 @@ import type { MySessionDate } from '@open-lms/contracts';
 import { Button, ConfirmDialog } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { SessionTime } from '../../_ui/SessionTime';
+import { calendarFile } from './calendar-file';
 import { leaderText, roomText, SESSION_COPY as C, stateText } from './copy';
 import * as S from './styles';
 import type { Sessions } from './use-sessions';
@@ -12,10 +13,12 @@ interface AboutProps {
   date: MySessionDate;
   /** What is said first, in place of how many places are left. */
   state?: string;
+  /** Where its file for a calendar is, for someone with a place. */
+  calendar?: string;
 }
 
 /** When, where and with whom. Only someone with a place gets the link. */
-function About({ date, state }: AboutProps): JSX.Element {
+function About({ date, state, calendar }: AboutProps): JSX.Element {
   const { place, online, link, leader } = date;
   const where = [place, online ? C.online : null].filter(Boolean).join(', ');
   const room = state === undefined ? roomText(date.placesLeft) : null;
@@ -31,6 +34,13 @@ function About({ date, state }: AboutProps): JSX.Element {
         <p>
           <a href={link} target="_blank" rel="noopener noreferrer">
             {C.join}
+          </a>
+        </p>
+      ) : null}
+      {calendar ? (
+        <p>
+          <a href={calendar} download>
+            {C.calendar}
           </a>
         </p>
       ) : null}
@@ -66,7 +76,11 @@ function Mine({ date, sessions }: MineProps): JSX.Element {
   };
   return (
     <S.OneDate>
-      <About date={date} state={stateText(date)} />
+      <About
+        date={date}
+        state={stateText(date)}
+        calendar={canLeave && !waits ? calendarFile(sessions.attemptId, date.id) : undefined}
+      />
       {canLeave ? (
         <Button
           variant="secondary"

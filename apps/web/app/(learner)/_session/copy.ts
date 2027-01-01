@@ -16,6 +16,7 @@ export const SESSION_COPY = {
   leaveText: 'You lose your place in the line.',
   keep: 'Keep it',
   join: 'Join online',
+  calendar: 'Add to calendar',
   online: 'Online',
   saving: 'Saving',
   loading: 'Loading the dates',

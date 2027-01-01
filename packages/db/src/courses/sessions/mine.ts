@@ -19,6 +19,8 @@ export interface MyDate {
 }
 
 export interface MySessionDates {
+  /** That of the lesson. */
+  title: string;
   dates: MyDate[];
   /** The lesson is done, so there is nothing left to choose. */
   done: boolean;
@@ -30,7 +32,7 @@ export type MySessionsResult = ({ status: 'found' } & MySessionDates) | { status
 export type ChooseResult = MySessionsResult | { status: 'gone' | 'full' | 'done' };
 
 /** Those to come, and those the learner was on: a canceled one only until it would have begun. */
-async function datesFor(db: Database, attemptId: string, { itemId, done }: Standing) {
+async function datesFor(db: Database, attemptId: string, { itemId, title, done }: Standing) {
   const mine = and(
     eq(sessionSignUps.dateId, sessionDates.id),
     eq(sessionSignUps.attemptId, attemptId),
@@ -50,7 +52,7 @@ async function datesFor(db: Database, attemptId: string, { itemId, done }: Stand
       and(eq(sessionDates.itemId, itemId), sql`(${isComing(sql`session_dates`)} or ${ofMine})`),
     )
     .orderBy(asc(sessionDates.startsAt), asc(sessionDates.id));
-  return { status: 'found' as const, dates, done };
+  return { status: 'found' as const, title, dates, done };
 }
 
 export async function mySessions(db: Database, owner: AttemptOwner): Promise<MySessionsResult> {

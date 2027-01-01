@@ -516,6 +516,7 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/attempts/:attemptId/sessions': 'signed-in',
       'put /me/attempts/:attemptId/sessions': 'signed-in',
+      'get /me/attempts/:attemptId/sessions/:dateId/calendar': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /me/courses/:courseId/items/:itemId/video-preview': 'signed-in',
       'get /me/videos/:videoId/captions/:language': 'signed-in',

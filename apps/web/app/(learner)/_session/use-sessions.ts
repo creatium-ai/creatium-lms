@@ -66,7 +66,7 @@ export function useSessions(attemptId: string, { fail }: Pick<LivePlayable, 'fai
     busy.current = false;
     setSaving(null);
   };
-  return { now, read, trouble, saving, choose };
+  return { attemptId, now, read, trouble, saving, choose };
 }
 
 export type Sessions = ReturnType<typeof useSessions>;

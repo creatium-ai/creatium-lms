@@ -1,6 +1,12 @@
 import 'server-only';
-import { AttemptParams, ChooseSessionBody, MySessions } from '@open-lms/contracts';
+import {
+  AttemptParams,
+  ChooseSessionBody,
+  MySessionDateParams,
+  MySessions,
+} from '@open-lms/contracts';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
+import { callApiFile } from './call-file';
 
 const refused = <T>(code: 'not_found' | 'validation_failed', status: number): ApiResult<T> => ({
   ok: false,
@@ -38,4 +44,18 @@ export async function chooseMySession(
   return body.success
     ? callApi({ method: 'PUT', path, body: body.data, shape: MySessions }, context)
     : refused('validation_failed', 400);
+}
+
+/** A date of the signed-in person as a file for a calendar. */
+export async function readSessionCalendar(
+  date: { attemptId: string; dateId: string },
+  context?: ApiCallContext,
+): Promise<ApiResult<ArrayBuffer>> {
+  const params = MySessionDateParams.safeParse(date);
+  if (!params.success) {
+    return refused('not_found', 404);
+  }
+  const { attemptId, dateId } = params.data;
+  const path = `/me/attempts/${attemptId}/sessions/${dateId}/calendar`;
+  return callApiFile({ method: 'GET', path }, context);
 }

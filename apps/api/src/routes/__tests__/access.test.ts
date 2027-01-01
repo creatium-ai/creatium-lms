@@ -82,6 +82,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/complete', 'signed-in'],
   ['get', '/me/attempts/:attemptId/sessions', 'signed-in'],
   ['put', '/me/attempts/:attemptId/sessions', 'signed-in'],
+  ['get', '/me/attempts/:attemptId/sessions/:dateId/calendar', 'signed-in'],
   ['get', '/courses/:courseId/sessions', anyOf('courses.manage', OVER_UNITS)],
   ['post', '/courses/:courseId/sessions/:itemId/dates', 'courses.manage'],
   ['put', '/courses/:courseId/session-dates/:dateId', 'courses.manage'],

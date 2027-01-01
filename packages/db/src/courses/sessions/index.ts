@@ -16,4 +16,5 @@ export {
 } from './mine.js';
 export { addSessionDate, cancelSessionDate, changeSessionDate, type PlanResult } from './plan.js';
 export { type DateOf, type SessionDateRow, type SessionDateValues } from './rows.js';
+export { remindOfSessions } from './remind.js';
 export { settleSessions } from './sweep.js';

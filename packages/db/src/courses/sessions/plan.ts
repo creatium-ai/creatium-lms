@@ -12,6 +12,7 @@ import {
   type SessionDateValues,
   VALUES,
 } from './rows.js';
+import { isNear } from './remind.js';
 import { settleDate } from './settle.js';
 import { peopleOn, spokenLesson, spokenTime, tell } from './tell.js';
 
@@ -129,7 +130,10 @@ async function write(tx: Transaction, held: Held, values: SessionDateValues) {
     .set({
       ...values,
       revision: held.date.revision + 1,
-      ...(isMoved && { remindedAt: null }),
+      // Within a day of the start, the news of the new time is the reminder.
+      ...(isMoved && {
+        remindedAt: sql`case when ${isNear(sql`${values.startsAt.toISOString()}::timestamptz`)} then now() end`,
+      }),
     })
     .where(eq(sessionDates.id, held.date.id))
     .returning();

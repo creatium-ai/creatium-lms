@@ -794,6 +794,9 @@ const requests: Record<string, With | With[]> = {
     () => ({ launchId: LAUNCH }),
   ),
   'GET /me/attempts/:attemptId/sessions': at((a) => `/me/attempts/${a.sessionAttempt}/sessions`),
+  'GET /me/attempts/:attemptId/sessions/:dateId/calendar': at(
+    (a) => `/me/attempts/${a.sessionAttempt}/sessions/${a.sessionDate}/calendar`,
+  ),
   'PUT /me/attempts/:attemptId/sessions': [
     at(
       (a) => `/me/attempts/${a.sessionAttempt}/sessions`,

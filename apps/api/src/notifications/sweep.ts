@@ -1,4 +1,10 @@
-import { sendDueNotifications, settleSessions, type Database, type PhoneAlert } from '@open-lms/db';
+import {
+  remindOfSessions,
+  sendDueNotifications,
+  settleSessions,
+  type Database,
+  type PhoneAlert,
+} from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import type { Log } from '../http/request-context.js';
 import { jobSchedule } from '../jobs/track.js';
@@ -14,6 +20,7 @@ async function sweep(db: Database, log: Log) {
   };
   // First, so that whoever is given a place hears of it in the same round.
   await settleSessions(db, onFailure).catch(onFailure);
+  await remindOfSessions(db, onFailure).catch(onFailure);
   const succeeded = await sendDueNotifications(db, onFailure).catch((error: unknown) => {
     onFailure(error);
     return 0;

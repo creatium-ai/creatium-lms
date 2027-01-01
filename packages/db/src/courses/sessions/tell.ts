@@ -3,7 +3,7 @@ import { type Transaction } from '../../audit.js';
 import { sendIfDue } from '../../notifications/send.js';
 import { notificationPeople, notifications } from '../../schema.js';
 import { rowsOf } from '../raw.js';
-import { mayAttend, type SessionDateRow } from './rows.js';
+import { mayAttend, type SessionDateRow, type SignUpRow } from './rows.js';
 
 const MAX_MESSAGE = 300;
 const MAX_LESSON = 120;
@@ -67,15 +67,20 @@ export async function tell(tx: Transaction, { userIds, message, ...news }: News)
   await sendIfDue(tx, organisationId, row.id);
 }
 
-/** Everyone on a date who can still come, with a place or waiting. */
-export async function peopleOn(tx: Transaction, dateId: string): Promise<string[]> {
+/** Everyone on a date who can still come: with a place, waiting, or only one of these. */
+export async function peopleOn(
+  tx: Transaction,
+  dateId: string,
+  state?: SignUpRow['state'],
+): Promise<string[]> {
   const rows = await rowsOf<{ userId: string }>(
     tx,
     sql`select e.user_id::text as "userId" from session_sign_ups s
         join attempts a on a.id = s.attempt_id
         join enrolments e on e.id = a.enrolment_id
         join users u on u.id = e.user_id
-        where s.date_id = ${dateId} and ${mayAttend}`,
+        where s.date_id = ${dateId} and ${mayAttend}
+          ${state === undefined ? sql`` : sql`and s.state = ${state}`}`,
   );
   return rows.map(({ userId }) => userId);
 }

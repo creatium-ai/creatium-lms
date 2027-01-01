@@ -51,6 +51,10 @@ for (const theme of ['atlas', 'paper', 'studio'] as const) {
     await learner.button('Sign up').first().click();
     await expect(learner.main.getByText('You are signed up')).toBeVisible();
     await expect(learner.main.getByRole('link', { name: 'Join online' })).toHaveCount(0);
+    await expect(learner.main.getByRole('link', { name: 'Add to calendar' })).toHaveAttribute(
+      'href',
+      /\/calendar(\?|$)/,
+    );
     await learner.button('Change to this date').first().click();
     await expect(learner.main.getByRole('link', { name: 'Join online' })).toBeVisible();
     await expect(learner.main.getByText('8 places left')).toBeVisible();

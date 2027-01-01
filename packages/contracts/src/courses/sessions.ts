@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TimeZone } from '../time-zone.js';
+import { AttemptParams } from './attempt.js';
 import { ContentUrl } from './content.js';
 import { CourseParams, NO_CONTROL, oneLine } from './course.js';
 import { pageOf } from './paging.js';
@@ -172,6 +173,9 @@ export const MySessions = z.object({
   canChoose: z.boolean(),
 });
 export type MySessions = z.infer<typeof MySessions>;
+
+/** One date of the caller's own attempt. */
+export const MySessionDateParams = AttemptParams.extend({ dateId: z.guid() });
 
 /**
  * The date the learner chooses, in place of the one they had; null gives theirs up. `waitlist`: a
