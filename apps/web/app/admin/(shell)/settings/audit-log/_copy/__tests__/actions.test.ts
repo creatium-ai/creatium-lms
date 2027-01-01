@@ -78,6 +78,8 @@ describe('what the log calls each change', () => {
       'enrolment.renewed',
       'enrolment.several_added',
       'enrolment.waitlisted',
+      'enrolment_rule.category_added',
+      'enrolment_rule.category_removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
       'enrolment_rule.due_changed',

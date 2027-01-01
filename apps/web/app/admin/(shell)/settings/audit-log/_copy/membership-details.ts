@@ -18,7 +18,9 @@ const FILE_OF: Readonly<Record<string, string>> = {
 
 /** The lines about enrolling people and about the people in a group. */
 export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
+  enrolled: () => 'Being enrolled in that course is enough',
   keptBy: ([keeper = '']) => `Still enrolled by ${KEPT_BY[keeper] ?? keeper}`,
+  givenBy: () => 'From a list of another system',
   day: ([day = '']) => `Completed on ${DAY.format(new Date(day))}`,
   added: ([count = '']) => `${counted(count, 'person', 'people')} added`,
   updated: ([count = '']) => `${counted(count, 'person', 'people')} changed`,

@@ -32,6 +32,7 @@ export * from './consents.js';
 export * from './context-policies.js';
 export * from './courses/index.js';
 export * from './db-fault.js';
+export * from './category-rules/index.js';
 export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
 export * from './lesson-files/index.js';

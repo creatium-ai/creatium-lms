@@ -24,6 +24,8 @@ export const IMPORT_FILE_PROBLEMS = [
   'file.columns',
   'file.quotes',
   'file.lines',
+  /** Not XML that can be read, or XML with a part that is never read, as a DOCTYPE. */
+  'file.xml',
 ] as const;
 export type ImportFileProblem = (typeof IMPORT_FILE_PROBLEMS)[number];
 

@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { isHeldOpen, openOrganisation } from '../company-access.js';
 import type { Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
+import { lockFollowers } from './followers.js';
 import { notDeletedIn } from './not-deleted.js';
 import { rowsOf } from './raw.js';
 
@@ -37,12 +38,14 @@ export const placesTaken = (courseId: SQL): SQL => sql`(select count(*)::int fro
 
 /**
  * Everything that gives or takes a place, or answers a request, holds the course first and then
- * the company, as an upload does. Null when there is no such course, or the company closed.
+ * the company, as an upload does. Before both comes the lock of the rules, when one of them gives
+ * another course to whoever is in this one. Null when there is no such course, or the company closed.
  */
 export async function holdCourse(
   tx: Transaction,
   { courseId, organisationId }: CourseKey,
 ): Promise<{ title: string } | null> {
+  await lockFollowers(tx, { courseId, organisationId });
   const [course] = await rowsOf<{ title: string }>(
     tx,
     sql`select c.title from courses c where c.id=${courseId}

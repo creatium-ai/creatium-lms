@@ -76,6 +76,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet/check', 'enrolments.manage'],
   ['post', '/enrolments/spreadsheet', 'enrolments.manage'],
+  ['post', '/enrolments/list/check', 'enrolments.manage'],
+  ['post', '/enrolments/list', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
@@ -108,6 +110,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['patch', '/courses/:courseId/enrolment-rules/:ruleId', 'enrolments.manage'],
   ['post', '/courses/:courseId/enrolment-rules', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolment-rules/:ruleId', 'enrolments.manage'],
+  ['get', '/category-rules', 'enrolments.manage'],
+  ['post', '/category-rules/dry-run', 'enrolments.manage'],
+  ['post', '/category-rules', 'enrolments.manage'],
+  ['delete', '/category-rules/:ruleId', 'enrolments.manage'],
   ['post', '/learning-paths', 'courses.manage'],
   ['get', '/learning-paths', 'courses.manage'],
   ['get', '/learning-paths/:pathId', 'courses.manage'],
@@ -155,7 +161,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/(mail|jobs)|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|jobs)|category-rules|courses|enrolments|learning-paths|packages|video-uploads|me\/(active-course|catalog|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

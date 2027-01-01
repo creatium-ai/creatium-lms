@@ -250,6 +250,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.enrolmentRules)
     .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
+  await db
+    .insert(schema.categoryRules)
+    .values({ organisationId: org, category: 'Real category', kind: 'organisation' });
   const [path] = await db
     .insert(schema.learningPaths)
     .values({ organisationId: org, title: 'Real path' })

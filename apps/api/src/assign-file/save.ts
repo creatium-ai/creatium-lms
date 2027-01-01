@@ -43,7 +43,8 @@ export const refusalsWith = (changed: () => ApiError): Refusals => ({
       'Another change is being made right now. Nothing was saved. Try again.',
     ),
 });
-const REFUSALS = refusalsWith(changedSince);
+/** Why nothing of a file was saved. */
+export const REFUSALS = refusalsWith(changedSince);
 
 interface Asked extends AssignFileQuery {
   actor: PeopleActor;

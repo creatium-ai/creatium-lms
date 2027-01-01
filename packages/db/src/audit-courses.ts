@@ -37,6 +37,7 @@ import {
 } from './audit-courses-given.js';
 import { id, oneOf } from './audit-roles.js';
 import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
+import { categoryName, type RuleOnCategory, ruleOnCategory } from './audit-category.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
 
@@ -73,14 +74,6 @@ const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted
 
 /** A category has no id and no row of its own: its names are all there is to record. */
 export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
-const MAX_CATEGORY = 60;
-
-function categoryName(value: unknown): string {
-  if (typeof value !== 'string' || value === '' || [...value].length > MAX_CATEGORY) {
-    throw new Error('audit: a category is recorded by its name');
-  }
-  return value;
-}
 
 const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
@@ -136,6 +129,8 @@ export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
+  'enrolment_rule.category_added': RuleOnCategory;
+  'enrolment_rule.category_removed': RuleOnCategory;
 }
 
 export const COURSE_DETAILS = {
@@ -168,6 +163,8 @@ export const COURSE_DETAILS = {
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
+  'enrolment_rule.category_added': ruleOnCategory,
+  'enrolment_rule.category_removed': ruleOnCategory,
 };
 
 export const COURSE_TARGETS = {
@@ -200,4 +197,6 @@ export const COURSE_TARGETS = {
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',
+  'enrolment_rule.category_added': 'organisation',
+  'enrolment_rule.category_removed': 'organisation',
 } as const satisfies Record<keyof CourseAudit, string>;

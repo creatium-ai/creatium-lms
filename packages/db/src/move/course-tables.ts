@@ -174,10 +174,17 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {
+    table: schema.categoryRules,
+    moves: columns(
+      `id organisation_id category kind group_id org_unit_id include_descendants due_at due_days
+       created_at`,
+    ),
+  },
+  {
     table: schema.enrolmentRules,
     moves: columns(
       `id organisation_id course_id kind group_id org_unit_id after_course_id include_descendants
-       due_at due_days created_at`,
+       on_enrolled category_rule_id due_at due_days created_at`,
     ),
   },
   {

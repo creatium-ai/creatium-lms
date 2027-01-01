@@ -84,6 +84,8 @@ export const AUDIT_ACTIONS = [
   'enrolment_rule.created',
   'enrolment_rule.deleted',
   'enrolment_rule.due_changed',
+  'enrolment_rule.category_added',
+  'enrolment_rule.category_removed',
   'learning_path.created',
   'learning_path.updated',
   'learning_path.deleted',

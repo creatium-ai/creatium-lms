@@ -179,6 +179,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
+  'enrolment_rule.category_added': ['organisation', { category: 'Safety', kind: 'group' }],
+  'enrolment_rule.category_removed': ['organisation', { category: 'Safety', kind: 'group' }],
   'learning_path.created': ['learning_path', {}],
   'learning_path.updated': ['learning_path', { changed: ['title', 'description'] }],
   'learning_path.deleted': ['learning_path', { name: 'Field sales' }],

@@ -17,8 +17,10 @@ import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
+import { registerEnrolmentList } from './enrolment-list.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerDraftCourses } from './draft-courses.js';
+import { registerCategoryRuleRoutes } from './category-rules.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
@@ -125,6 +127,7 @@ export function registerContentRoutes(
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
   registerAssignFile(api, db);
+  registerEnrolmentList(api, db);
   registerCompletionMark(api, db);
   registerPackages(api, db, options);
   registerLearningRoutes(api, db, lti, scorm);
@@ -132,6 +135,7 @@ export function registerContentRoutes(
   registerLessonReport(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);
+  registerCategoryRuleRoutes(api, db);
   registerPaths(api, db);
   registerAwards(api, db);
 }

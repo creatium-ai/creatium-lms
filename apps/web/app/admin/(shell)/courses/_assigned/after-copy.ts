@@ -1,15 +1,30 @@
 import { summarizeCourseCircle, type EnrolmentRuleDryRun } from '@open-lms/contracts';
 import { people } from '../_enrol/enrol-copy';
 
-/** The words for a course that whoever finishes another one gets. */
+/** The words for a course that whoever finishes another one, or is in it, gets. */
 export const AFTER_COPY = {
   choice: 'People who finish a course',
   field: 'The course to finish first',
+  enrolledChoice: 'People enrolled in a course',
+  enrolledField: 'The course they are in',
   gone: 'One of the two courses no longer exists. Choose another one.',
   removeBody: 'People who got this course only from this rule lose it. What they did is kept.',
 } as const;
 
-const LATER = 'Anyone who finishes it later gets it then.';
+const FINISHING = {
+  nobody: 'has finished',
+  one: 'has finished',
+  many: 'have finished',
+  first: 'Anyone who finishes it gets this course then.',
+  later: 'Anyone who finishes it later gets it then.',
+};
+const BEING_IN = {
+  nobody: 'is enrolled in',
+  one: 'is enrolled in',
+  many: 'are enrolled in',
+  first: 'Anyone who joins it gets this course then.',
+  later: 'Anyone who joins it later gets it then, and whoever leaves it loses this one.',
+};
 
 function gettingIt({ people: all, wouldEnrol }: EnrolmentRuleDryRun): string {
   if (wouldEnrol === 0) {
@@ -19,16 +34,21 @@ function gettingIt({ people: all, wouldEnrol }: EnrolmentRuleDryRun): string {
   return `${who} of them ${wouldEnrol === 1 ? 'gets' : 'get'} this course now.`;
 }
 
-/** Who has finished the first course, and how many of them get this one, before it is saved. */
-export function afterCountText(first: string, counts: EnrolmentRuleDryRun): string {
+/** Who has finished or is in the first course, and how many of them get this one, before saving. */
+export function afterCountText(
+  first: string,
+  counts: EnrolmentRuleDryRun,
+  enrolled = false,
+): string {
+  const words = enrolled ? BEING_IN : FINISHING;
   if (counts.people === 0) {
-    return `Nobody has finished ${first} yet. Anyone who finishes it gets this course then.`;
+    return `Nobody ${words.nobody} ${first} yet. ${words.first}`;
   }
   if (counts.people === 1) {
     const now = counts.wouldEnrol === 1 ? 'gets this course now' : 'has this course already';
-    return `1 person has finished ${first} and ${now}. ${LATER}`;
+    return `1 person ${words.one} ${first} and ${now}. ${words.later}`;
   }
-  return `${people(counts.people)} have finished ${first}. ${gettingIt(counts)} ${LATER}`;
+  return `${people(counts.people)} ${words.many} ${first}. ${gettingIt(counts)} ${words.later}`;
 }
 
 export function circleText(courses: readonly string[]): string {
@@ -39,13 +59,16 @@ export function circleText(courses: readonly string[]): string {
   return `This would go in a circle: ${way}. Choose another course.`;
 }
 
-export const afterGivenText = (first: string, created: boolean): string =>
-  created
-    ? `Everyone who finishes ${first} now gets this course.`
-    : `Everyone who finishes ${first} got this course already, so nothing changed.`;
+export function afterGivenText(first: string, created: boolean, enrolled = false): string {
+  const who = enrolled ? `Everyone enrolled in ${first}` : `Everyone who finishes ${first}`;
+  return created
+    ? `${who} now gets this course.`
+    : `${who} got this course already, so nothing changed.`;
+}
 
 export const afterRemoveTitle = (first: string): string =>
   `Stop giving this course after ${first}?`;
-export const afterRemovedText = (first: string): string =>
-  `Finishing ${first} no longer gives this course.`;
-export const finishersOf = (first: string): string => `people who finish ${first}`;
+export const afterRemovedText = (first: string, enrolled = false): string =>
+  `${enrolled ? 'Being in' : 'Finishing'} ${first} no longer gives this course.`;
+export const finishersOf = (first: string, enrolled = false): string =>
+  enrolled ? `people enrolled in ${first}` : `people who finish ${first}`;

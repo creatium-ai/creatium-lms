@@ -54,7 +54,10 @@ export function AssignedList(props: AssignedListProps): JSX.Element {
             key: row.id,
             title: row.name,
             caption: row.caption,
-            badge: <RowMenu row={row} unassign={unassign} onChangeDue={onChangeDue} />,
+            badge:
+              row.category === undefined ? (
+                <RowMenu row={row} unassign={unassign} onChangeDue={onChangeDue} />
+              ) : undefined,
           }))}
         />
       )}

@@ -1,12 +1,14 @@
 import { count } from './audit-people.js';
-import { id } from './audit-roles.js';
+import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind } from './audit-rules.js';
 
-export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** `givenBy` is there when a list of another system gave it, which may take it away again. */
+export type EnrolmentGiven = { courseId: string; due?: DueKind; givenBy?: 'list' };
 
-export const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
+export const enrolmentGiven = ({ courseId, due, givenBy }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
   ...dueKind(due),
+  ...(givenBy && { givenBy: oneOf(['list'] as const, givenBy, 'what gave a course') }),
 });
 
 /** UTC days, or `none`. */

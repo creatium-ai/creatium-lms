@@ -1,5 +1,7 @@
 import { seenKey as assignKey } from '../../assign-file/assignments.js';
 import { type Judged } from '../../assign-file/judge.js';
+import { listKey } from '../../enrolment-list/changes.js';
+import { type Weighed } from '../../enrolment-list/weigh.js';
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { seenKey as giveKey } from '../../give-courses/weigh.js';
 import { type Ask } from './two-organisations.js';
@@ -39,6 +41,9 @@ const CHOICE_KEY = (a: Things) => {
   return giveKey([{ ...pair, endsAt: null, endIsNew: false }], new Map(), [[], [], false]);
 };
 const NO_LINE = [{ outcome: 'refused', line: { line: 2 } }] as Judged[];
+const LISTED = (a: Things) =>
+  Buffer.from(`email,course,change\n${a.leadEmail},${a.videoCourse},add\n`);
+const NO_LISTED = [{ outcome: 'refused', line: { line: 2 } }] as Weighed[];
 const FILE = Buffer.from('not a zip');
 const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
@@ -691,6 +696,16 @@ const requests: Record<string, With | With[]> = {
     () => '/enrolments/several',
     (a) => ({ ...CHOICE(a), seen: CHOICE_KEY(a) }),
   ),
+  'POST /enrolments/list/check': at(
+    () => '/enrolments/list/check',
+    LISTED,
+    'application/octet-stream',
+  ),
+  'POST /enrolments/list': at(
+    (a) => `/enrolments/list?seen=${listKey(LISTED(a), NO_LISTED, false)}`,
+    LISTED,
+    'application/octet-stream',
+  ),
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -708,6 +723,25 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId/completion': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
   ),
+  'GET /category-rules': at(() => '/category-rules'),
+  'POST /category-rules/dry-run': at(
+    () => '/category-rules/dry-run',
+    (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+  ),
+  'POST /category-rules': [
+    at(
+      () => '/category-rules',
+      (a) => ({ category: 'Real category', target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      () => '/category-rules',
+      (a) => ({
+        category: 'Real category',
+        target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true },
+      }),
+    ),
+  ],
+  'DELETE /category-rules/:ruleId': at((a) => `/category-rules/${a.categoryRule}`),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
     at(
@@ -743,6 +777,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.course}/enrolment-rules`,
       (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse, enrolled: true } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
