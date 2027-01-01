@@ -9,6 +9,7 @@ import { assignRequestId, logTo, requestFields, silentLog } from './http/request
 import { createApi, type Api } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
+import { withLtiVisitors } from './lti/visitor.js';
 import { notWorking } from './not-working.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
@@ -43,6 +44,7 @@ import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js'
 import { registerGroupRoutes } from './routes/groups.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
+import { registerLtiSharedCourseRoutes } from './routes/lti-shared-courses.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveInRoutes } from './routes/move-in.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
@@ -102,6 +104,7 @@ function registerDataRoutes(
   const maker = { ai, ...(options.coursePictures ?? PICTURE_DEFAULTS) };
   registerContentRoutes(api, db, lti, { ...options, maker, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
+  registerLtiSharedCourseRoutes(api, db, lti, invites.webOrigin);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, ai);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
@@ -147,7 +150,8 @@ export function createApp(given: AppOptions = {}): Express {
     });
   }
   app.use(helmet());
-  const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
+  const everyone = withLtiVisitors(options.db, options.authenticate ?? signInNotWired);
+  const authenticate = checkCompany(options.db, everyone);
   const log = options.logger ? logTo(options.logger) : silentLog;
   const mayChange = checkNoMoveFinishing(options.db);
   const api = createApi(app, authenticate, log, mayChange, options.running);

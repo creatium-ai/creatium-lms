@@ -81,6 +81,7 @@ export interface Things {
   /** One that was taken out of `dividedCourse`, and can be brought back. */
   removedItem: string;
   ltiTool: string;
+  sharedCourse: string;
   ltiChoice: string;
   lineItem: string;
   scimToken: string;
@@ -161,6 +162,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     attempt: attempt.id,
     video: video.id,
     ltiTool: (await first(schema.ltiTools)).id,
+    sharedCourse: (await first(schema.ltiSharedCourses)).id,
     ltiChoice: (await first(schema.ltiChoices)).id,
     scimToken: (await first(schema.scimTokens)).id,
   };

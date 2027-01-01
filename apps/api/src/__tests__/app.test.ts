@@ -147,8 +147,9 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too, and so does that of a person's calendar.
-  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
+  // address carries its own proof too, and so does that of a person's calendar. Somebody from
+  // another LMS proves who they are with what that LMS signed.
+  it('are public only for the status checks, links with a proof and the way in from another LMS', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
@@ -156,6 +157,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/from-other-lms/:sharedId/start',
+      '/from-other-lms/:sharedId/finish',
       '/media/videos/:token',
     ]);
   });
@@ -172,6 +175,8 @@ describe('the routes', () => {
       '/invites/open/:token',
       '/invites/open/:token/password',
       '/calendar/:key',
+      '/from-other-lms/:sharedId/start',
+      '/from-other-lms/:sharedId/finish',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -565,6 +570,12 @@ describe('the routes', () => {
       'patch /admin/lti/tools/:toolId': 'platform.manage',
       'delete /admin/lti/tools/:toolId': 'platform.manage',
       'post /admin/lti/tools/:toolId/test': 'platform.manage',
+      'get /admin/lti/shared-courses': 'platform.manage',
+      'post /admin/lti/shared-courses': 'platform.manage',
+      'patch /admin/lti/shared-courses/:sharedId': 'platform.manage',
+      'delete /admin/lti/shared-courses/:sharedId': 'platform.manage',
+      'post /from-other-lms/:sharedId/start': 'public',
+      'post /from-other-lms/:sharedId/finish': 'public',
       'get /admin/lti/keys': 'platform.manage',
       'post /admin/lti/keys/rotate': 'platform.manage',
       'get /courses/:courseId/enrolment-rules': 'enrolments.manage',

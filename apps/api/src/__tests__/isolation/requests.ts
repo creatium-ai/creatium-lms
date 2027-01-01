@@ -1006,6 +1006,18 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
   'POST /admin/lti/tools/:toolId/test': at((a) => `/admin/lti/tools/${a.ltiTool}/test`),
+  'GET /admin/lti/shared-courses': at(() => '/admin/lti/shared-courses'),
+  'POST /admin/lti/shared-courses': at(
+    () => '/admin/lti/shared-courses',
+    (a) => ({ name: 'New', courseId: a.course }),
+  ),
+  'PATCH /admin/lti/shared-courses/:sharedId': at(
+    (a) => `/admin/lti/shared-courses/${a.sharedCourse}`,
+    () => ({ name: 'New' }),
+  ),
+  'DELETE /admin/lti/shared-courses/:sharedId': at(
+    (a) => `/admin/lti/shared-courses/${a.sharedCourse}`,
+  ),
   'GET /admin/items/:itemId/context-policy': at((a) => `/admin/items/${a.course}/context-policy`),
   'PUT /admin/items/:itemId/context-policy': at(
     (a) => `/admin/items/${a.course}/context-policy`,
@@ -1094,6 +1106,8 @@ export const leftOut: Record<string, string> = {
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
   'GET /calendar/:key': 'the secret link is the credential',
+  'POST /from-other-lms/:sharedId/start': 'whoever comes from another LMS has no organization yet',
+  'POST /from-other-lms/:sharedId/finish': 'what the other LMS signed is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

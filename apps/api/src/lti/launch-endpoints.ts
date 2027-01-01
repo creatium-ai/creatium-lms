@@ -3,6 +3,7 @@ import {
   startChoice,
   findLtiTool,
   LAUNCH_LIFETIME_SECONDS,
+  sharedCourseKey,
   spendLtiAuth,
   spendLtiStart,
   type AuthenticatedLaunch,
@@ -202,6 +203,12 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
 export function registerLaunchEndpoints(router: Router, ctx: () => LtiContext): void {
   router.get('/jwks', async (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300').json(await ctx().keys.keySet());
+  });
+  router.get('/jwks/:sharedId', async (req, res) => {
+    const { sharedId } = req.params;
+    const key = UUID.test(sharedId) ? await sharedCourseKey(ctx().db(), sharedId) : undefined;
+    res.set('Cache-Control', 'public, max-age=300');
+    res.status(key ? 200 : 404).json({ keys: key ? [key] : [] });
   });
   router.post('/start', readForm, (req, res) => start(ctx(), req, res));
   router.get('/auth', (req, res) => authenticate(ctx(), req, res));

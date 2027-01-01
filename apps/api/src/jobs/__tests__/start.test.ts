@@ -31,6 +31,18 @@ const everything: Options = {
     anonymous: true,
   },
   media: {} as Options['media'],
+  lti: {
+    installMode: 'internal-only',
+    settings: {
+      ok: true,
+      settings: {
+        publicUrl: 'https://lms.example.test',
+        keyEncryptionKeys: { current: Buffer.alloc(32) },
+        allowHttpTools: false,
+        frameAncestors: [],
+      },
+    },
+  },
 };
 
 function gate() {
@@ -74,6 +86,7 @@ it('registers only the jobs scheduled without optional workers', () => {
   expect(workers.has(sample)).toBe(false);
   expect(workers.has('company-import')).toBe(false);
   expect(workers.has('connector-sync')).toBe(false);
+  expect(workers.has('scores-to-other-lms')).toBe(false);
 });
 
 it('registers file jobs only after storage setup finishes', async () => {
