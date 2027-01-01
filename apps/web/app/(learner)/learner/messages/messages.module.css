@@ -126,6 +126,23 @@
   field-sizing: content;
 }
 
+/* The three dots beside a message, light on Room's dark glass. */
+:global([data-learner-theme='studio']) .message [aria-haspopup='menu'] {
+  color: var(--ink-soft);
+}
+
+:global([data-learner-theme='studio'])
+  .message
+  [aria-haspopup='menu']:is(:focus-visible, [aria-expanded='true']) {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* The menu is outside the page's own part. Red does not read in Room's dark one. */
+:root:has([data-learner-theme='studio'] .talk) [role='menuitem'][data-danger='true'] {
+  color: #fff;
+}
+
 /* What is under the field stands on Room's dark glass. */
 :global([data-learner-theme='studio']) .write [id$='-hint'] {
   color: var(--ink-soft);
@@ -139,5 +156,10 @@
   .link:hover,
   .row:hover strong {
     text-decoration: underline;
+  }
+
+  :global([data-learner-theme='studio']) .message [aria-haspopup='menu']:hover {
+    color: var(--ink);
+    background: var(--line);
   }
 }
