@@ -5,7 +5,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import { AccessLine } from '../../_courses/AccessLine';
 import { addedText } from '../../_courses/course-row';
-import type { CourseCard, HomeCourses as HomeData } from '../../_home/model';
+import type { CourseCard, LearnerHome } from '../../_home/model';
 import { coursePath, MY_COURSES_PATH, upskillPath } from '../../_ui/routes';
 import { useCardTitle } from '../../_ui/useCardTitle';
 import { CardPages } from './CardPages';
@@ -84,11 +84,14 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
   );
 }
 
-type HomeCoursesProps = Pick<HomeData, 'courses' | 'hasFinishedAll' | 'hasHistory'>;
+type HomeCoursesProps = Pick<
+  LearnerHome,
+  'courses' | 'hasFinishedAll' | 'hasHistory' | 'hasOffers'
+>;
 
-function NoOpenCourses({ hasFinishedAll, hasHistory }: HomeCoursesProps): JSX.Element {
+function NoOpenCourses({ hasFinishedAll, hasHistory, hasOffers }: HomeCoursesProps): JSX.Element {
   if (!hasHistory && !hasFinishedAll) {
-    return <NoCourses />;
+    return <NoCourses hasOffers={hasOffers} />;
   }
   const title = hasFinishedAll
     ? 'You have finished all your courses.'

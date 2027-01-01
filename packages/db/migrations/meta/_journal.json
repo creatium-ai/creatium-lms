@@ -824,8 +824,43 @@
     {
       "idx": 119,
       "version": "7",
-      "when": 1798758197810,
-      "tag": "0119_polls",
+      "when": 1798751094256,
+      "tag": "0119_hidden_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798770489003,
+      "tag": "0120_company_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798771621367,
+      "tag": "0121_course_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798771850852,
+      "tag": "0122_gradebook",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798776860295,
+      "tag": "0123_course_renewals",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798778071345,
+      "tag": "0124_polls",
       "breakpoints": true
     }
   ]

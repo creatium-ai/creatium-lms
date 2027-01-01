@@ -20,6 +20,8 @@ export interface MockPerson {
 export interface MockFailure {
   status: number;
   code: string;
+  /** What the refusal names. */
+  details?: { path: string; message: string }[];
 }
 
 const ORGANISATION = '9b2f6c1e-1d7a-4a39-8a44-6f6f3a2b7c22';

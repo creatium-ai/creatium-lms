@@ -11,6 +11,7 @@ import { itemCounts, type ItemCounts } from './item-counts.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
 import { notDeleted } from './not-deleted.js';
+import { stateOf } from './renewing.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 export { itemCounts, type ItemCounts };
@@ -81,6 +82,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** They completed it, and are taking it again to renew their certificate. Left out otherwise. */
+  renewing?: true;
   /** Which figure of the person's summary counts it. */
   countedAs: CountedAs;
   /** False once the course is unpublished or the person's access ended. It stays in their lists. */
@@ -142,13 +145,6 @@ export function linkHostOf(course: Played<CourseKindName | null>): string | null
     : null;
 }
 
-function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
-  if (enrolment.completedAt) {
-    return 'completed';
-  }
-  return attempt ? 'in_progress' : 'not_started';
-}
-
 /** What a course says of itself before it is opened. */
 export function toSeenCourse(
   course: CourseRecord,
@@ -165,17 +161,19 @@ export function toSeenCourse(
 }
 
 export function toMyCourse(row: MyCourseRow): MyCourse {
-  const { enrolment, course, attempt, itemCounts: counts } = row;
+  const { enrolment, course, itemCounts: counts } = row;
+  // One set aside is of an earlier round: nothing is started in this one yet.
+  const attempt = row.attempt && row.attempt.number > 0 ? row.attempt : null;
   const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
-    ...toOwnMark(enrolment, attempt),
+    ...toOwnMark(enrolment, row.attempt),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
-    state: stateOf(row),
+    ...stateOf(enrolment.completedAt, row.countedAs, attempt !== null),
     countedAs: row.countedAs,
     available: course.published && !access.ended,
     course: toSeenCourse(course, attempt),

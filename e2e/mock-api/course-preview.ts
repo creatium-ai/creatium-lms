@@ -2,14 +2,15 @@
 // lesson opens. Nothing is kept here either. Its lessons open what the mock itself serves.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type {
-  Course,
-  CourseContent,
-  CourseItem,
-  CourseModules,
-  ItemLaunchResponse,
-  MyItem,
-  MyOutline,
+import {
+  shownModules,
+  type Course,
+  type CourseContent,
+  type CourseItem,
+  type CourseModules,
+  type ItemLaunchResponse,
+  type MyItem,
+  type MyOutline,
 } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { readModules } from './admin-modules.ts';
@@ -22,8 +23,9 @@ import { MOCK_API_PORT } from './personas.ts';
 const PATH = /^\/courses\/([\w-]+)\/preview\/(?:outline|items\/([\w-]+)\/open)$/;
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
+/** A hidden lesson, or one in a hidden module, does not exist here. */
 const lessonsOf = ({ modules }: CourseModules): CourseItem[] =>
-  modules.flatMap(({ items }) => items);
+  shownModules(modules).flatMap(({ items }) => items);
 
 /** Nobody has begun here. The page works out which ones wait when they open in order. */
 function toItem(item: CourseItem): MyItem {
@@ -64,7 +66,7 @@ function outlineOf(course: Course, held: CourseModules): MyOutline {
     itemCounts: { total: lessons.filter((lesson) => !lesson.optional).length, completed: 0 },
     attempt: null,
     ...(course.inOrder && { inOrder: true }),
-    modules: held.modules.map(({ id, title, items }) => ({
+    modules: shownModules(held.modules).map(({ id, title, items }) => ({
       id,
       title,
       items: items.map((item) => toItem(item)),

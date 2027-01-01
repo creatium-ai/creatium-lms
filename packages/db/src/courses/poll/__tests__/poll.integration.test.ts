@@ -5,6 +5,7 @@ import { seedInModules, type InModules } from '../../../__tests__/course-item-se
 import { deactivate, unnamed } from '../../../__tests__/course-seeds.js';
 import { LINK_ITEM } from '../../../__tests__/module-seeds.js';
 import { pollItem, pollOf } from '../../../__tests__/poll-seeds.js';
+import { dayIn, expiresIn, giveCertificates, renew } from '../../../__tests__/renewal-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -14,6 +15,7 @@ import {
 } from '../../../__tests__/test-db.js';
 import {
   auditEvents,
+  courseItems,
   enrolments,
   orgUnitMembers,
   pollAnswers,
@@ -25,9 +27,11 @@ import {
   confirmCompletion,
   copyCourse,
   findCourseModules,
+  findGradedCourse,
   findMyOutline,
   launchItem,
   lessonReport,
+  markComplete,
   pollReport,
   pollStateOf,
   saveCourseModules,
@@ -332,6 +336,102 @@ describe('what a trainer sees of a poll', () => {
     expect(await reportOf({ ...who, itemId: who.items[1] })).toBeUndefined();
     expect(await reportOf(who, [empty])).toBeUndefined();
   });
+});
+
+describe('a poll that is hidden', () => {
+  it('cannot be opened or answered, and keeps its results for the trainer', async () => {
+    const who = await asked();
+    await others(who, 0, 0, 1);
+    const before = await reportOf(who);
+    const attemptId = await open(who);
+    await t.db.update(courseItems).set({ hidden: true }).where(eq(courseItems.id, who.itemId));
+    expect(await launchItem(t.db, who)).toEqual({ status: 'item_not_found' });
+    const { organisationId, userId, poll } = who;
+    const late = { organisationId, userId, attemptId, withNames: false };
+    expect(await answerPoll(t.db, { ...late, optionIds: [poll.options[1].id] })).toEqual({
+      status: 'item_not_found',
+    });
+    expect(before?.results.answered).toBe(3);
+    expect(await reportOf(who)).toEqual(before);
+  });
+});
+
+describe('a poll in a course that is renewed', () => {
+  /** Finishes the course, whose certificate then runs out, and begins it again. */
+  async function renewed(who: Asked): Promise<void> {
+    await giveCertificates(t.db, who);
+    const { organisationId, userId, items } = who;
+    const launched = await launchItem(t.db, { ...who, itemId: items[1] });
+    const attemptId = launched.status === 'launched' ? launched.attempt.id : '';
+    await confirmCompletion(t.db, { organisationId, userId, attemptId });
+    await expiresIn(t.db, who, 10);
+    expect(await renew(t.db, who)).toMatchObject({ status: 'started' });
+  }
+
+  it('asks again, and the report counts each person once, by the newest answer', async () => {
+    const who = await asked({ withNames: true });
+    const old = await open(who);
+    await answer(who, [0]);
+    await renewed(who);
+    const [first, second] = who.poll.options;
+    // The answer from before stands until there is a new one.
+    expect(await reportOf(who)).toMatchObject({
+      results: { answered: 1 },
+      people: [{ userId: who.userId, optionIds: [first.id] }],
+    });
+    const again = await open(who);
+    const place = { id: who.itemId, organisationId: who.organisationId };
+    expect(await pollStateOf(t.db, place, who.poll, again)).toEqual({
+      optionIds: [],
+      results: null,
+    });
+    const { organisationId, userId } = who;
+    const late = { organisationId, userId, attemptId: old, withNames: true };
+    expect(await answerPoll(t.db, { ...late, optionIds: [second.id] })).toEqual({
+      status: 'superseded',
+    });
+    expect(await answer(who, [1])).toMatchObject({ attempt: { completedAt: expect.any(Date) } });
+    expect(await reportOf(who)).toMatchObject({
+      results: { answered: 1, counts: [{ count: 0 }, { count: 1 }] },
+      people: [{ userId: who.userId, optionIds: [second.id] }],
+    });
+  });
+
+  it('does not tell without names what the one who renews picks now or picked before', async () => {
+    const who = await asked();
+    await answer(who, [0]);
+    await others(who, 0, 1);
+    const shown = { answered: 3, counts: [{ count: 2 }, { count: 1 }] };
+    await renewed(who);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    const course = await findCourseModules(t.db, who.organisationId, who.courseId);
+    expect(course?.modules[0].items[0].answered).toBe(true);
+    await answer(who, [1]);
+    expect((await reportOf(who))?.results).toMatchObject(shown);
+    await others(who, 1, 1);
+    expect((await reportOf(who))?.results).toMatchObject({
+      answered: 5,
+      counts: [{ count: 1 }, { count: 4 }],
+    });
+  });
+});
+
+it('is not answered by marking somebody as having completed the course', async () => {
+  const who = await asked({ withNames: true });
+  const { courseId, userId, organisationId } = who;
+  const mark = { courseId, userId, day: dayIn(-1), reason: 'Took it in class' };
+  expect(await markComplete(t.db, unnamed(organisationId), mark)).toMatchObject({
+    status: 'marked',
+  });
+  expect(await reportOf(who)).toMatchObject({ results: { answered: 0 }, people: [] });
+  expect(await answer(who, [0])).toMatchObject({ poll: { results: { answered: 1 } } });
+});
+
+it('has no place in the grade of its course', async () => {
+  const who = await asked();
+  await answer(who, [0]);
+  const scope = wholeOrganisation(who.organisationId);
+  expect(await findGradedCourse(t.db, scope, who.courseId)).toMatchObject({ lessons: [] });
 });
 
 it('is copied with its course and without the answers', async () => {

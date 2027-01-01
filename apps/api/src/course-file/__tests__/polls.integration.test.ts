@@ -27,7 +27,7 @@ it('takes a poll along in the file of its course, with new ids for its answers',
   ).toBe(200);
   const zip = await w.download(author, id);
   const file = jsonIn(await filesIn(zip));
-  expect(file.version).toBe(7);
+  expect(file.version).toBe(9);
   const { course } = await w.bringIn(author, zip);
   expect(jsonIn(await filesIn(await w.download(author, course.id)))).toEqual(file);
 

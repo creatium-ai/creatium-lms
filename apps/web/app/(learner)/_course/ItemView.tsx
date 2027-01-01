@@ -4,12 +4,13 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CourseNews } from '../_announcements/CourseNews';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
-import { FramedCertificate, Survey } from './AfterCourse';
+import { FramedCertificate, FramedNews, Survey } from './AfterCourse';
 import { AfterItem, Steps } from './AfterItem';
 import { useCalls } from './calls';
 import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
@@ -121,6 +122,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       {noteOn ? <Under>{noteOn(place)}</Under> : null}
       {Frame ? <FramedCertificate outline={outline} /> : null}
+      {Frame ? <FramedNews /> : null}
       <LessonStage live={live} place={place} paths={paths} />
     </>
   );
@@ -159,6 +161,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   return (
     <Column className={parts.column}>
       <BackLink {...back} lesson={item} outline={outline} />
+      <CourseNews />
       {isRead ? title : null}
       <Opened {...props} />
       <TitleRow className={parts.titleRow}>

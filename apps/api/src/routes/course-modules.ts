@@ -40,7 +40,7 @@ const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
 
 function toItem(
-  { id, title, description, started, answered, optional, ...columns }: ShownItem,
+  { id, title, description, started, answered, optional, hidden, ...columns }: ShownItem,
   files: ItemFiles,
 ) {
   const video = files.videos.get(columns.videoId ?? '');
@@ -48,7 +48,11 @@ function toItem(
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
-  const marks = { ...(optional && { optional }), ...(answered && { answered }) };
+  const marks = {
+    ...(optional && { optional }),
+    ...(hidden && { hidden }),
+    ...(answered && { answered }),
+  };
   return { id, title, description, content, started, ...marks };
 }
 
@@ -61,8 +65,9 @@ export async function toCourseModules(
   const packageOf = await packageTeller(db, organisationId, course.courseId, items);
   return {
     ...course,
-    modules: modules.map((module) => ({
+    modules: modules.map(({ hidden, ...module }) => ({
       ...module,
+      ...(hidden && { hidden }),
       items: module.items.map((item) => ({ ...toItem(item, files), package: packageOf(item) })),
     })),
   };
@@ -90,9 +95,10 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
 }
 
-const toSentItem = ({ id, title = '', description, content, optional }: SavedItem): SentItem => ({
+const toSentItem = ({ id, title = '', description, content, ...marks }: SavedItem): SentItem => ({
   ...known(id),
-  optional,
+  optional: marks.optional,
+  hidden: marks.hidden,
   title,
   description: description || null,
   ...(content ? { content: toItemContent(content) } : {}),
@@ -100,17 +106,19 @@ const toSentItem = ({ id, title = '', description, content, optional }: SavedIte
 
 const toSentCopy = (
   libraryItemId: string,
-  { title, description, optional }: SavedItem,
+  { title, description, optional, hidden }: SavedItem,
 ): SentCopy => ({
   optional,
+  hidden,
   libraryItemId: libraryItemId.toLowerCase(),
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
 });
 
-const toSentModule = ({ id, title, items }: SavedModule): SentModule => ({
+const toSentModule = ({ id, title, hidden, items }: SavedModule): SentModule => ({
   ...known(id),
   title,
+  hidden,
   items: items.map((item) =>
     item.libraryItemId ? toSentCopy(item.libraryItemId, item) : toSentItem(item),
   ),

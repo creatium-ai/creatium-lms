@@ -77,6 +77,13 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['withdrawn_at', 'Withdrawn'],
     ],
   },
+  certificate_renewals: {
+    title: 'Certificate renewals',
+    columns: [
+      ['started_at', 'Started'],
+      ['finished_at', 'Finished'],
+    ],
+  },
   automatic_enrollments: {
     title: 'Automatic enrollments',
     columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
@@ -121,6 +128,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
       ['scored_at', 'Scored'],
     ],
   },
+  earlier_outside_tool_scores: {
+    title: 'Scores in outside tools before a renewal',
+    columns: [
+      ['score_given', 'Score'],
+      ['score_maximum', 'Out of'],
+      ['scored_at', 'Scored'],
+    ],
+  },
   skill_levels: {
     title: 'Skill levels',
     columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],
@@ -150,6 +165,14 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
   consent_history: {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
+  },
+  accepted_policies: {
+    title: 'Accepted policies',
+    columns: [
+      ['policy', 'Policy'],
+      ['version', 'Version'],
+      ['accepted_at', 'Accepted'],
+    ],
   },
   notification_groups: { title: 'Notification groups', columns: [['group', 'Group'], SINCE] },
   notification_people: { title: 'Chosen for notifications', columns: [['created_at', 'Chosen']] },

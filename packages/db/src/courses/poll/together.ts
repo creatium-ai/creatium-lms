@@ -5,11 +5,25 @@ import { SHOWN_TOGETHER } from '../survey/mine.js';
 
 export type PollPlace = Pick<CourseItemRow, 'id' | 'organisationId'>;
 
-/** The answers to a poll, one for each person: what they picked, and what is counted of it. */
+// A renewal sets the attempts before it aside, and their answers with them.
+const isOf = (id: string): SQL => sql`(a.item_id = ${id} or a.past_item_id = ${id})`;
+
+/**
+ * The newest answer of each person to a poll: what they picked, and what is counted of it. The one
+ * from before a renewal stands until they answer again. Taken out at once, it would be told.
+ */
 export const answersTo = ({ id, organisationId }: PollPlace): SQL => sql`
-  select p.attempt_id, p.option_ids, p.counted_option_ids
+  select distinct on (a.enrolment_id) p.attempt_id, p.option_ids, p.counted_option_ids
   from poll_answers p join attempts a on a.id = p.attempt_id
-  where a.item_id = ${id} and p.organisation_id = ${organisationId}`;
+  where ${isOf(id)} and p.organisation_id = ${organisationId}
+  order by a.enrolment_id, a.number desc`;
+
+/** What was counted of this person before the renewal they now answer in. It is, until the next count. */
+export const countedBefore = ({ id }: PollPlace, attemptId: string): SQL => sql`(
+  select p.counted_option_ids from poll_answers p join attempts a on a.id = p.attempt_id
+  where ${isOf(id)} and a.number < 0
+    and a.enrolment_id = (select now.enrolment_id from attempts now where now.id = ${attemptId})
+  order by a.number desc limit 1)`;
 
 /**
  * Counts new and changed answers once enough people gave one since the last time, all at once as the

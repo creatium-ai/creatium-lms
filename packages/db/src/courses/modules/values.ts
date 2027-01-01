@@ -1,6 +1,7 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import { type PollJson } from '../../schema.js';
+import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
   placedColumns,
@@ -122,6 +123,7 @@ export function closedItem(
 /** What an author sets on an item. */
 export interface ItemValues extends Selection {
   optional?: boolean;
+  hidden?: boolean;
   kind: CourseItemKindName;
   title: string;
   description: string | null;
@@ -162,6 +164,7 @@ export interface StoredItem extends ItemValues {
 export interface StoredModule {
   id: string;
   title: string;
+  hidden?: boolean;
   items: StoredItem[];
 }
 
@@ -175,18 +178,32 @@ export interface IncomingItem extends ItemValues {
 export interface IncomingModule {
   id?: string;
   title: string;
+  hidden?: boolean;
   items: IncomingItem[];
 }
 
 interface Holding {
-  items: readonly { optional?: boolean; kind: CourseKindName; durationSeconds: number | null }[];
+  hidden?: boolean;
+  items: readonly {
+    optional?: boolean;
+    hidden?: boolean;
+    kind: CourseKindName;
+    durationSeconds: number | null;
+  }[];
 }
 
 export const canLaunchItem = (item: Holding['items'][number]): boolean =>
   item.kind !== 'video' || item.durationSeconds !== null;
 
-/** A course needs at least one required lesson and a known length for each video. */
+/** Whether a course has lessons, and learners would see none of them. */
+export const isAllHidden = (modules: readonly Holding[]): boolean =>
+  modules.some(({ items }) => items.length > 0) && shownIn(modules).length === 0;
+
+/**
+ * A course needs at least one required lesson that learners see, and a known length for each video,
+ * a hidden one too: its author can show it at any time.
+ */
 export function canBePublished(modules: readonly Holding[]): boolean {
   const items = modules.flatMap((module) => module.items);
-  return items.some((item) => !item.optional) && items.every(canLaunchItem);
+  return shownIn(modules).some((item) => !item.optional) && items.every(canLaunchItem);
 }

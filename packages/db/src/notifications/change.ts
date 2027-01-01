@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { notDeleted } from '../courses/not-deleted.js';
@@ -25,6 +25,8 @@ const missing = 'not_found';
 const share = 'share';
 
 interface Draft {
+  /** Left out, the database makes one. */
+  id?: string;
   title: string;
   message: string;
   audience: NotificationAudience;
@@ -106,10 +108,11 @@ async function nameOf(tx: Transaction, organisationId: string, audience: Draft['
 
 async function save(tx: Transaction, actor: PeopleActor, draft: Draft, selected: Selection) {
   const { organisationId } = actor;
-  const { title, message, audience, courseId, sendAt } = draft;
+  const { id, title, message, audience, courseId, sendAt } = draft;
   const [row] = await tx
     .insert(notifications)
     .values({
+      id,
       organisationId,
       title,
       message,
@@ -130,6 +133,23 @@ async function save(tx: Transaction, actor: PeopleActor, draft: Draft, selected:
   await recordAudit(tx, actor, { action: created, targetId: row.id, details: { title } });
   return (await listNotifications(tx, organisationId, { limit: 1 }, row.id))[0];
 }
+
+/**
+ * Sends to the people of a course at once, with a link to it. The caller holds the course, and
+ * the company through `atLimit`, and has checked that the actor may do this.
+ */
+export const notifyCourse = (
+  tx: Transaction,
+  actor: PeopleActor,
+  course: { id: string; title: string },
+  words: Required<Pick<Draft, 'id' | 'title' | 'message'>>,
+) =>
+  save(
+    tx,
+    actor,
+    { ...words, courseId: course.id, audience: { kind: courseKind, id: course.id } },
+    { name: course.title },
+  );
 
 type Outcome =
   | AdminNotificationRow
@@ -174,38 +194,5 @@ export function createNotification(
       return 'limit' as const;
     }
     return save(tx, actor, draft, selected);
-  });
-}
-
-export function deleteNotification(
-  db: Database,
-  actor: PeopleActor,
-  policy: PeoplePolicy,
-  id: string,
-): Promise<'deleted' | typeof forbidden | typeof missing> {
-  return db.transaction(async (tx) => {
-    const scene = await openScene(tx, actor, policy);
-    if (!scene) {
-      return forbidden;
-    }
-    await holdOpenCompany(tx, actor.organisationId, share);
-    if (!(await stillAllowed(scene))) {
-      return forbidden;
-    }
-    const [row] = await tx
-      .delete(notifications)
-      .where(
-        and(
-          eq(notifications.organisationId, actor.organisationId),
-          eq(notifications.id, id),
-          isNull(notifications.sentAt),
-        ),
-      )
-      .returning({ title: notifications.title });
-    if (!row) {
-      return missing;
-    }
-    await recordAudit(tx, actor, { action: 'notification.deleted', targetId: id, details: row });
-    return 'deleted' as const;
   });
 }

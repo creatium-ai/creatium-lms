@@ -34,6 +34,12 @@ test('an admin offers a course and a learner enrolls on the Courses page', async
   await offerCourse(page);
 
   await signInAs('new-learner');
+  await page.goto('/learner');
+  // By role: while Home loads, the browser can hold a hidden copy of the text.
+  const offer = page.getByRole('paragraph').filter({ hasText: 'There are courses you can join.' });
+  await expect(offer).toBeVisible();
+  await page.getByRole('link', { name: 'See courses' }).click();
+  await expect(notEnrolled).toBeVisible();
   // The address the courses to join had before.
   await page.goto('/learner/catalog');
   await expect(page).toHaveURL('/courses');

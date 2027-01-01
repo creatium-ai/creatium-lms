@@ -43,6 +43,7 @@ export * from './company-count.js';
 export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage, localCompanyFonts } from './company-storage.js';
 export * from './company-access.js';
+export * from './company-policies/index.js';
 export * from './people/index.js';
 export * from './person-data/index.js';
 export * from './invites/index.js';

@@ -7,7 +7,7 @@ import { holdCourse } from '../launch.js';
 import { type CourseItemRow } from '../modules/values.js';
 import { type AttemptOwner, type AttemptRefusal, completeByRule } from '../progress.js';
 import { type MyPollState, pollStateOf } from './results.js';
-import { countTogether } from './together.js';
+import { countedBefore, countTogether } from './together.js';
 
 export interface PollAnswer extends AttemptOwner {
   optionIds: readonly string[];
@@ -31,9 +31,9 @@ export type PollAnswerResult =
 async function heldPoll(
   tx: Transaction,
   { organisationId, userId, attemptId }: AttemptOwner,
-): Promise<CourseItemRow | 'not_found' | 'wrong_rule'> {
+): Promise<CourseItemRow | 'not_found' | 'superseded' | 'wrong_rule'> {
   const [found] = await tx
-    .select({ courseId: enrolments.courseId, itemId: attempts.itemId })
+    .select({ courseId: enrolments.courseId, itemId: attempts.itemId, number: attempts.number })
     .from(attempts)
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .where(
@@ -46,6 +46,10 @@ async function heldPoll(
   const course = found && (await holdCourse(tx, { organisationId, courseId: found.courseId }));
   if (!course) {
     return 'not_found';
+  }
+  // Of the round before a renewal, which nothing changes any more.
+  if (found.number < 0) {
+    return 'superseded';
   }
   if (!found.itemId) {
     return 'wrong_rule';
@@ -90,7 +94,12 @@ export const answerPoll = (db: Database, answer: PollAnswer): Promise<PollAnswer
     const optionIds = [...answer.optionIds].sort();
     await tx
       .insert(pollAnswers)
-      .values({ attemptId, organisationId, optionIds })
+      .values({
+        attemptId,
+        organisationId,
+        optionIds,
+        countedOptionIds: countedBefore(item, attemptId),
+      })
       .onConflictDoUpdate({ target: pollAnswers.attemptId, set: { optionIds } });
     if (!poll.withNames) {
       await countTogether(tx, item);

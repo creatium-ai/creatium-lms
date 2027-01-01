@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
+import { isGone, ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
 import { seedOrderCase } from '../../__tests__/lesson-order-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { fileItem, READY, seedCaptions, seedVideo } from '../../__tests__/video-seeds.js';
@@ -26,7 +26,7 @@ async function filmed(of: Case) {
     if (of.prerequisite?.includes(index)) {
       return {};
     }
-    if (states[index] !== 'new') {
+    if (states[index] === 'begun' || states[index] === 'done') {
       return { ...PAGE_ITEM, pageId: (await seedPage(t.db, org, `Page ${index}`)).pageId };
     }
     const { id } = await seedVideo(t.db, org, null, READY);
@@ -41,7 +41,7 @@ describe('the video of a lesson in a course whose lessons open in order', () => 
   it.each(ORDER_CASES)('is seen and read only once the lesson opens: $name', async (of) => {
     const { who, films } = await filmed(of);
     for (const [index, videoId] of films) {
-      const isOpen = !of.locked.includes(index);
+      const isOpen = !of.locked.includes(index) && !isGone(of.modules.flat()[index]);
       const preview = await previewFor(t.db, { ...who, itemId: who.lessons[index] });
       const captions = await captionsFor(t.db, { ...who, videoId, language: 'en' });
       expect([index, preview !== undefined, captions !== undefined]).toEqual([

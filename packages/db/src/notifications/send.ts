@@ -9,10 +9,10 @@ export const active = sql`u.status='active' and u.scim_deleted_at is null`;
 const chosen = sql`exists (select 1 from notification_people p where p.notification_id=n.id
 and p.organisation_id=n.organisation_id and p.user_id=u.id)`;
 const due = sql`sent_at is null and send_at <= now()`;
-const member = sql`exists (select 1 from org_unit_members m
+export const member = sql`exists (select 1 from org_unit_members m
   join org_units t on t.id=m.org_unit_id and t.organisation_id=m.organisation_id and t.kind='team'
   where m.organisation_id=n.organisation_id and m.org_unit_id=n.team_id and m.user_id=u.id)`;
-const enrolled = sql`exists (select 1 from enrolments e
+export const enrolled = sql`exists (select 1 from enrolments e
   join courses c on c.id=e.course_id and c.organisation_id=e.organisation_id
   where e.organisation_id=n.organisation_id and e.course_id=n.audience_course_id
     and e.user_id=u.id and e.removed_at is null and ${stillOpen()} and ${notDeletedIn('c')})`;

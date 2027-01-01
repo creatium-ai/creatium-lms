@@ -10,7 +10,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.attempts,
     moves: columns(
-      `id organisation_id enrolment_id item_id number started_at last_activity_at progress
+      `id organisation_id enrolment_id item_id past_item_id number started_at last_activity_at progress
        time_spent_seconds state completed_at`,
     ),
   },
@@ -25,6 +25,10 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.pollAnswers,
     moves: columns('attempt_id organisation_id option_ids counted_option_ids'),
+  },
+  {
+    table: schema.courseRenewals,
+    moves: columns('id organisation_id enrolment_id certificate_id started_at finished_at'),
   },
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
@@ -74,6 +78,13 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.ltiResults,
     moves: columns(
       `line_item_id user_id organisation_id attempt_id score_given score_maximum comment
+       activity_progress grading_progress scored_at updated_at`,
+    ),
+  },
+  {
+    table: schema.ltiEarlierResults,
+    moves: columns(
+      `attempt_id line_item_id organisation_id score_given score_maximum comment
        activity_progress grading_progress scored_at updated_at`,
     ),
   },

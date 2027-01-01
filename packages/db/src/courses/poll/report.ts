@@ -12,6 +12,7 @@ import { type Database } from '../../sign-in.js';
 import { type UnitScope } from '../../unit-scope.js';
 import { courseInScope, enrolledIn } from '../course-scope.js';
 import { notDeleted } from '../not-deleted.js';
+import { isAt, standingAttempt } from '../played.js';
 import { countedInReports } from '../progress-counts.js';
 import { countPoll, type PollCounts } from './results.js';
 
@@ -76,7 +77,8 @@ const peopleOf = (db: Database, { scope, itemId, limit }: PollReportRequest) =>
     .innerJoin(users, eq(users.id, enrolments.userId))
     .where(
       and(
-        eq(attempts.itemId, itemId),
+        isAt(itemId),
+        standingAttempt(sql`${itemId}::uuid`),
         eq(pollAnswers.organisationId, scope.organisationId),
         countedInReports,
         enrolledIn(scope),

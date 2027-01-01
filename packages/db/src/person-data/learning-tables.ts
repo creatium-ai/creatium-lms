@@ -19,8 +19,14 @@ const pollAnswersOf = (person: PersonKey) =>
   person.isSelf
     ? ofAttempt(person)
     : sql`${ofAttempt(person)} and attempt_id in (select a.id from attempts a
-        join course_items i on i.id = a.item_id where (i.poll ->> 'withNames')::boolean)`;
-const POLL_ITEM = sql`(select a.item_id from attempts a where a.id = attempt_id)`;
+        join course_items i on i.id = coalesce(a.item_id, a.past_item_id)
+        where (i.poll ->> 'withNames')::boolean)`;
+const POLL_ITEM = sql`(select coalesce(a.item_id, a.past_item_id) from attempts a
+  where a.id = attempt_id)`;
+const OF_A_TOOL = columns(
+  `attempt_id score_given score_maximum activity_progress grading_progress scored_at updated_at`,
+);
+
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
   {
@@ -64,6 +70,16 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
         where i.id = ${POLL_ITEM} and poll_answers.option_ids ? (o.one ->> 'id'))`,
     },
     whose: pollAnswersOf,
+  },
+  {
+    table: schema.courseRenewals,
+    time: schema.courseRenewals.startedAt,
+    file: 'learning',
+    as: 'certificate_renewals',
+    why: 'the times they took a course again to renew a certificate',
+    gives: columns('certificate_id started_at finished_at'),
+    leaves: columns('id organisation_id enrolment_id'),
+    whose: ofEnrolment,
   },
   {
     table: schema.surveyAsked,
@@ -160,11 +176,13 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
       `id number started_at last_activity_at progress time_spent_seconds state
        completed_at`,
     ),
-    leaves: columns('organisation_id enrolment_id item_id'),
+    leaves: columns('organisation_id enrolment_id item_id past_item_id'),
     reads: {
+      // As it was before a renewal set it aside.
+      number: sql`case when number < 0 then -number % 1000000 else number end`,
       enrollment_id: sql`enrolment_id`,
       course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
-      lesson: itemTitle(sql`item_id`),
+      lesson: itemTitle(sql`coalesce(item_id, past_item_id)`),
     },
     whose: ofEnrolment,
     clean: cleanState,
@@ -185,13 +203,20 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'outside_tool_scores',
     why: 'their scores in outside tools',
-    gives: columns(
-      `attempt_id score_given score_maximum activity_progress grading_progress scored_at
-       updated_at`,
-    ),
+    gives: OF_A_TOOL,
     // Whoever graded wrote the comment, and can have signed it or named others in it.
     leaves: [...PLACE, 'line_item_id', 'comment'],
     whose: own,
+  },
+  {
+    table: schema.ltiEarlierResults,
+    time: schema.ltiEarlierResults.scoredAt,
+    file: 'learning',
+    as: 'earlier_outside_tool_scores',
+    why: 'their scores in outside tools from before they renewed a certificate',
+    gives: OF_A_TOOL,
+    leaves: columns('organisation_id line_item_id comment'),
+    whose: ofAttempt,
   },
   {
     table: schema.learnerSkillLevels,

@@ -26,6 +26,7 @@ export type CallName =
   | 'summary'
   | 'calendarLink'
   | 'certificate'
+  | 'grades'
   | 'readName'
   | 'saveName'
   | 'ownSignIn'
@@ -137,6 +138,7 @@ function newSession(person: PersonKey): Session {
       choice: 0,
       connections: 0,
       certificate: 0,
+      grades: 0,
       paths: 0,
       playback: 0,
       profile: 0,

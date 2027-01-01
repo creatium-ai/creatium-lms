@@ -15,7 +15,14 @@ import { useLive } from './use-live';
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<
   MyCourse,
-  'state' | 'available' | 'completedAt' | 'completedDay' | 'attempt' | 'endsAt' | 'ended'
+  | 'state'
+  | 'renewing'
+  | 'available'
+  | 'completedAt'
+  | 'completedDay'
+  | 'attempt'
+  | 'endsAt'
+  | 'ended'
 > & {
   outline?: MyOutline;
   /** Only a link that is an item says what it is and where it opens. */
@@ -55,12 +62,15 @@ export interface LiveCourse extends LivePlayable {
 
 function withAttempt(course: MyCourse, attempt: AttemptProgress): MyCourse {
   const completedAt = course.completedAt ?? attempt.completedAt;
+  // Taken again for a new certificate, it keeps its first day but is done only once this is.
+  const isDone = (course.renewing ? attempt.completedAt : completedAt) !== null;
   return {
     ...course,
     course: movedOn(course.course),
     attempt,
     completedAt,
-    state: completedAt === null ? 'in_progress' : 'completed',
+    renewing: course.renewing && !isDone,
+    state: isDone ? 'completed' : 'in_progress',
   };
 }
 

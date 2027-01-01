@@ -1,8 +1,8 @@
+import * as news from './audit-course-announcements.js';
 import {
-  type MarkedComplete,
-  markedComplete,
-  type MarkRemoved,
-  markRemoved,
+  COMPLETION_DETAILS,
+  COMPLETION_TARGETS,
+  type CompletionAudit,
 } from './audit-completion-marks.js';
 import {
   type AllLearnersExported,
@@ -16,6 +16,7 @@ import {
   type PictureOrdered,
   pictureOrdered,
 } from './audit-course-files.js';
+import { type SurveyChange, surveyChange } from './audit-course-survey.js';
 import { type ItemRestored, itemRestored } from './audit-course-modules.js';
 import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
@@ -68,11 +69,8 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 // A certificate policy is on its own row, outside the editable course columns.
-const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates'] as const;
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog', 'certificates', 'grades'] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
-export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
-export type SurveyField = (typeof SURVEY_FIELDS)[number];
-type SurveyChange = { changed: SurveyField[] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -135,11 +133,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
-const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
-  changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
-});
-
-export interface CourseAudit {
+export interface CourseAudit extends CompletionAudit, news.AnnouncementAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -159,8 +153,6 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
-  'enrolment.marked_complete': MarkedComplete;
-  'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -169,6 +161,7 @@ export interface CourseAudit {
 }
 
 export const COURSE_DETAILS = {
+  ...news.ANNOUNCEMENT_DETAILS,
   'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
@@ -188,8 +181,7 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
-  'enrolment.marked_complete': markedComplete,
-  'enrolment.mark_removed': markRemoved,
+  ...COMPLETION_DETAILS,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -198,6 +190,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...news.ANNOUNCEMENT_TARGETS,
   'course.created': 'course',
   'course.updated': 'course',
   'course.published': 'course',
@@ -217,8 +210,7 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
-  'enrolment.marked_complete': 'person',
-  'enrolment.mark_removed': 'person',
+  ...COMPLETION_TARGETS,
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',

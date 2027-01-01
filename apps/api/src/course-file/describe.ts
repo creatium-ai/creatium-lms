@@ -169,6 +169,14 @@ interface FoundOut {
   identifiers?: Identifiers;
 }
 
+type Marked = { title: string; optional?: boolean; hidden?: boolean };
+
+const marked = ({ title, optional, hidden }: Marked): Marked => ({
+  title,
+  ...(optional && { optional }),
+  ...(hidden && { hidden }),
+});
+
 /** What `course.json` says. */
 export function describe(
   contents: CourseContents,
@@ -189,13 +197,15 @@ export function describe(
     items
       .filter((item) => item.moduleId === moduleId)
       .map((item) => ({
-        title: item.title,
-        ...(item.optional && { optional: true }),
+        ...marked(item),
         description: item.description,
         content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   const inModules = course.hasModules
-    ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+    ? modules.map(({ id, title, hidden }) => ({
+        ...marked({ title, hidden }),
+        lessons: lessonsIn(id),
+      }))
     : null;
   const content = course.hasModules
     ? null

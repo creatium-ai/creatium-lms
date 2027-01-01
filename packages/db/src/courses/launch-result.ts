@@ -51,6 +51,7 @@ async function attemptAt(
         from enrolments e
         join courses c on c.id = e.course_id and c.kind in ('coach', 'roleplay')
         join attempts on attempts.enrolment_id = e.id and attempts.item_id is null
+          and attempts.number > 0
         where e.user_id = ${userId} and e.organisation_id = ${organisationId}
           and attempts.state->>'launchId' = ${launchId}::text
         for update of attempts for no key update of e`,
