@@ -1,5 +1,5 @@
 import { MAX_MODULE_ITEMS } from '@open-lms/contracts';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { applyChange } from '../../../changes';
 import { draftOf, type Draft } from '../../../draft';
 import { EDITOR_COPY } from '../../../editor-copy';
 import { ModulesEditor } from '../../../ModulesEditor';
-import { ROW } from '../../add-copy';
+import { ADD_COPY, ADD_LABEL, ROW, TILE } from '../../add-copy';
 import { PARTS_COPY as C, partsRefused } from '../parts-copy';
 
 const api = vi.hoisted(() => ({ addPartsAction: vi.fn(), readStored: vi.fn() }));
@@ -74,11 +74,26 @@ const press = (name: string | RegExp) => userEvent.click(screen.getByRole('butto
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const add = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Add( \d+)? lessons?$/ });
 
-async function openStep(before = BEFORE): Promise<void> {
-  renderInTheme(<Held before={before} />);
-  await press(EDITOR_COPY.addItemTo('Practice'));
+async function pickCourse(): Promise<void> {
   await press(ROW.course);
   await press('Pick');
+}
+async function openStep(): Promise<void> {
+  renderInTheme(<Held />);
+  await press(EDITOR_COPY.addItemTo('Practice'));
+  await pickCourse();
+}
+
+/** The page opens nothing for a full module, so its last lesson goes in while the dialog is open. */
+async function fillTheModule(): Promise<void> {
+  const items = Array.from({ length: MAX_MODULE_ITEMS - 1 }, (_, at) => anItem(200 + at, 'Full'));
+  renderInTheme(<Held before={theModules({ modules: [{ ...BEFORE.modules[1]!, items }] })} />);
+  await press(EDITOR_COPY.addItemTo('Practice'));
+  await press(`${TILE.coach.name} ${TILE.coach.format}`);
+  const value = 'https://coach.example.org/call';
+  fireEvent.change(screen.getByRole('textbox', { name: ADD_COPY.link }), { target: { value } });
+  await press(ADD_LABEL.coach);
+  await press(ADD_COPY.back);
 }
 
 beforeEach(() => {
@@ -125,8 +140,8 @@ describe('adding from another course', () => {
   });
 
   it('takes whole modules next to a full one, but no single lesson into it', async () => {
-    const items = Array.from({ length: MAX_MODULE_ITEMS }, (_, at) => anItem(200 + at, 'Full'));
-    await openStep(theModules({ modules: [{ ...BEFORE.modules[1]!, items }] }));
+    await fillTheModule();
+    await pickCourse();
     await screen.findByRole('checkbox', { name: 'Ladders' });
     await userEvent.click(box('Ladders'));
     expect(add().disabled).toBe(false);
