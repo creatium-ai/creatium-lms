@@ -116,14 +116,18 @@ days, the soonest first. The due date is the soonest one that asks for the cours
 a rule, or that of a learning path. Someone is in the list for one or more of these reasons, and the
 reason stands beside the name:
 
-- **No activity**: nothing done in the course for 14 days. Before the first visit, 14 days since they
-  were enrolled.
+- **No activity**: nothing done in the course for 14 days, counted from the last time they got the
+  course if that is later: by hand, by a rule or by a learning path.
 - **Little done**: seven days or fewer are left, and less than half is done.
 - **Failed a lesson**: the latest SCORM or cmi5 result of a lesson they still have to finish is failed.
+- **Late for a learning path**: the path's due date has passed and they have not finished the course.
+
+A lesson that is not open yet never counts against anyone: what is done is a share of the lessons that
+are open, and no activity counts from the day there is something open to do.
 
 These are fixed rules. No model and no AI provider is used, and nothing is stored: the list is worked
-out each time it is opened. Whoever is late already is not here but under Overdue, and neither is
-anybody who finished, lost access, or renews a certificate.
+out each time it is opened. Whoever is late for the course itself is not here but under Overdue, and
+neither is anybody who finished, lost access, or renews a certificate.
 
 It is for people with `progress.read`. A manager of some teams gets only the people in those teams.
 Readers never find themselves in it, no learner page shows it, and the LMS sends nothing because of it.

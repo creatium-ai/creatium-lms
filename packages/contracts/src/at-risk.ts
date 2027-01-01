@@ -5,13 +5,13 @@ import { OrgUnitStep } from './org-units.js';
 
 /**
  * Who may not finish in time, in rules a person can check. Only for a course that is due within
- * `daysAhead` days and is not late yet. Nothing is learned from data and no model is asked.
+ * `daysAhead` days and is not late yet, or that a learning path asked for earlier. Nothing is learned from data and no model is asked.
  */
 export const RISK_RULES = {
   daysAhead: 30,
-  /** Nothing done in the course for this many days, or never started since they got it. */
+  /** Nothing done in the course for this many days, or never started since they last got it. */
   quietDays: 14,
-  /** With this many days left or fewer, less than `littleShare` is done. */
+  /** With this many days left or fewer, less than `littleShare` of what is open is done. */
   nearDays: 7,
   littleShare: 0.5,
 } as const;
@@ -20,6 +20,8 @@ const Count = z.number().int().min(0);
 
 /** Why someone is in the list. Every row has one or more, so nobody is named without a reason. */
 export const RiskReason = z.discriminatedUnion('kind', [
+  /** The day of a learning path has passed. Overdue only has who is late for a course itself. */
+  z.object({ kind: z.literal('late_for_path') }),
   z.object({ kind: z.literal('not_started'), days: Count }),
   z.object({ kind: z.literal('inactive'), days: Count }),
   z.object({ kind: z.literal('little_done'), percent: Count, daysLeft: Count }),

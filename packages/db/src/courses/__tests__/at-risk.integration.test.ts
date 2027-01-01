@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedInModules, setHidden } from '../../__tests__/course-item-seeds.js';
-import { deactivate, seedCourse } from '../../__tests__/course-seeds.js';
+import { seedInModules, setHidden, setOpening } from '../../__tests__/course-item-seeds.js';
+import { deactivate, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import {
@@ -10,8 +10,17 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { attempts, courses, enrolmentRules, enrolments } from '../../schema.js';
+import {
+  attempts,
+  courses,
+  enrolmentRuleCoverage,
+  enrolmentRules,
+  enrolments,
+  learningPathCoverage,
+  learningPathLearners,
+} from '../../schema.js';
 import { listLearnersAtRisk, type AtRiskRequest } from '../at-risk.js';
+import { enrolByHand, removeByHand } from '../enrol-by-hand.js';
 
 const RULES = { daysAhead: 30, quietDays: 14, nearDays: 7, littleShare: 0.5 };
 const SCORM = { kind: 'scorm', contentUrl: null, completionRule: 'content_reports' } as const;
@@ -144,10 +153,29 @@ describe('who may not finish in time', () => {
 });
 
 describe('the day it goes by', () => {
-  const ruleInDays = (dueDays: number) =>
-    t.db
+  /** A rule that has covered everyone for thirty days: a new one starts the quiet days again. */
+  async function ruleInDays(days: number) {
+    const [{ id }] = await t.db
       .insert(enrolmentRules)
-      .values({ organisationId: org, courseId: course, kind: 'organisation', dueDays });
+      .values({ organisationId: org, courseId: course, kind: 'organisation', dueDays: days + 30 })
+      .returning();
+    await t.db
+      .update(enrolmentRuleCoverage)
+      .set({ since: fromNow(-30) })
+      .where(eq(enrolmentRuleCoverage.ruleId, id));
+  }
+  async function pathInDays(userId: string, days: number) {
+    const path = await seedPath(t.db, org, [course]);
+    const assignment = await seedAssignment(t.db, org, path, { kind: 'person', userId });
+    await t.db
+      .update(learningPathCoverage)
+      .set({ since: fromNow(-30) })
+      .where(eq(learningPathCoverage.assignmentId, assignment));
+    await t.db
+      .update(learningPathLearners)
+      .set({ dueAt: fromNow(days) })
+      .where(eq(learningPathLearners.pathId, path));
+  }
 
   it('is the soonest of their own, a rule and a learning path', async () => {
     const { userId } = await add('Ada', { due: 25, enrolled: 30 });
@@ -158,9 +186,19 @@ describe('the day it goes by', () => {
     expect(await daysLeft()).toBe(25);
     await ruleInDays(20);
     expect(await daysLeft()).toBe(20);
-    const path = await seedPath(t.db, org, [course]);
-    await seedAssignment(t.db, org, path, { kind: 'person', userId }, { dueDays: 12 });
+    await pathInDays(userId, 12);
     expect(await daysLeft()).toBe(12);
+  });
+
+  it('is that of a learning path also once it has passed, as Overdue does not have those', async () => {
+    const { userId, id } = await add('Ada', { due: 20, seen: 0 });
+    await pathInDays(userId, -2);
+    expect(await reasons()).toEqual({ Ada: [{ kind: 'late_for_path' }] });
+    await t.db
+      .update(enrolments)
+      .set({ dueAt: fromNow(-1) })
+      .where(eq(enrolments.id, id));
+    expect(await reasons()).toEqual({});
   });
 
   it('is not a later one once the soonest has passed', async () => {
@@ -169,6 +207,53 @@ describe('the day it goes by', () => {
     expect((await list()).items).toEqual([]);
     await t.db.update(enrolments).set({ dueAt: null }).where(eq(enrolments.id, id));
     expect((await list()).items).toHaveLength(1);
+  });
+});
+
+describe('somebody who gets the course again', () => {
+  it('has two weeks from then, whoever gives it', async () => {
+    const { userId } = await add('Ada', { enrolled: 60, seen: 50, progress: 0.2 });
+    expect(Object.keys(await reasons())).toEqual(['Ada']);
+    const asked = { courseId: course, userId };
+    await removeByHand(t.db, unnamed(org), asked);
+    await enrolByHand(t.db, unnamed(org), { ...asked, dueAt: new Date(Date.now() + 864_000_000) });
+    expect(await t.db.$count(enrolments, eq(enrolments.userId, userId))).toBe(1);
+    expect(await reasons()).toEqual({});
+  });
+});
+
+describe('lessons that are not open yet', () => {
+  const LESSON = { completionRule: 'on_open' } as const;
+  /** Enrolled thirty days ago, and did the first of two lessons twenty days ago. */
+  async function didTheFirst(due: number) {
+    const made = await seedInModules(t.db, org, [LESSON, LESSON]);
+    await t.db
+      .update(enrolments)
+      .set({ dueAt: fromNow(due), createdAt: fromNow(-30) })
+      .where(eq(enrolments.id, made.id));
+    const lastActivityAt = fromNow(-20);
+    const own = { organisationId: org, enrolmentId: made.id, lastActivityAt };
+    await t.db.insert(attempts).values([
+      { ...own, progress: 0.4 },
+      { ...own, itemId: made.items[0], number: 2, progress: 1, completedAt: fromNow(-20) },
+    ]);
+    return made;
+  }
+  const kinds = async () => (await list()).items.flatMap((row) => row.reasons);
+
+  it('count against nobody', async () => {
+    const made = await didTheFirst(5);
+    expect((await kinds()).map(({ kind }) => kind)).toEqual(['inactive', 'little_done']);
+    await setOpening(t.db, made.items[1], { opensAt: new Date(Date.now() + 86_400_000) });
+    expect(await kinds()).toEqual([]);
+  });
+
+  it('count from the day they open', async () => {
+    const made = await didTheFirst(20);
+    await setOpening(t.db, made.items[1], { opensAfterDays: 25 });
+    expect(await kinds()).toEqual([]);
+    await setOpening(t.db, made.items[1], { opensAfterDays: 15 });
+    expect(await kinds()).toEqual([{ kind: 'inactive', days: 15 }]);
   });
 });
 

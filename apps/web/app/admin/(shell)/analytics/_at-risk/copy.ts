@@ -17,7 +17,7 @@ export const AT_RISK_COPY = {
   why: 'Why',
   noName: 'No name',
   /** The rules as they are, so that anyone can check a row. */
-  rules: `Due in the next ${daysAhead} days, and no activity for ${quietDays} days, less than ${littleShare * PERCENT}% done with ${nearDays} days left, or a failed lesson. Late people are under Overdue.`,
+  rules: `Due in the next ${daysAhead} days, and no activity for ${quietDays} days, less than ${littleShare * PERCENT}% done with ${nearDays} days left, or a failed lesson. Or late for a learning path. People who are late for a course are under Overdue.`,
   unseen: 'Learners do not see this list, and nothing is sent to them.',
   nobody: 'Everyone is on track',
   nobodyBody: 'Nobody here has a course due soon that they may miss.',
@@ -33,6 +33,8 @@ export const rowsText = (count: number): string => counted(count, 'row', 'rows')
 /** One reason in the words of the list, such as "No activity for 20 days". */
 export function reasonText(reason: RiskReason): string {
   switch (reason.kind) {
+    case 'late_for_path':
+      return 'Late for a learning path';
     case 'not_started':
       return `Not started after ${daysText(reason.days)}`;
     case 'inactive':

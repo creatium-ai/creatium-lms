@@ -35,6 +35,7 @@ const bo: AtRiskLearner = {
   displayName: null,
   email: 'bo@example.test',
   reasons: [
+    { kind: 'late_for_path' },
     { kind: 'not_started', days: 14 },
     { kind: 'failed', lessons: 2 },
   ],
@@ -65,6 +66,7 @@ describe('the page of who may not finish in time', () => {
     expect(first?.textContent).toContain('No activity for 20 days');
     expect(first?.textContent).toContain('30% done, 1 day left');
     expect(second?.textContent).toContain('bo@example.test');
+    expect(second?.textContent).toContain('Late for a learning path');
     expect(second?.textContent).toContain('Not started after 14 days');
     expect(second?.textContent).toContain('Failed 2 lessons');
   });
