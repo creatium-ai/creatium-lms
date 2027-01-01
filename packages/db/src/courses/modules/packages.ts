@@ -7,9 +7,10 @@ import { settleCourse } from '../items/total.js';
 import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { notDeleted } from '../not-deleted.js';
 import { isPackageReplaced, type PackageSeen } from './package-seen.js';
-import { holdForItems, packageRefusal } from './publish.js';
+import { itemFor, targetRefusal } from './package-target.js';
+import { holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
-import { itemsWhere, roomIn } from './room.js';
+import { roomIn } from './room.js';
 import { type CourseItemRow, itemColumns } from './values.js';
 
 const { attempts, courseItems, courses } = schema;
@@ -74,19 +75,6 @@ export const inOneLine = (text: string, most: number): string =>
 /** A title from an upload, as an item's title may be: one line, not empty and not too long. */
 export const itemTitle = (title: string, kind: UploadedContent['kind']): string =>
   inOneLine(title, MAX_TITLE) || UNNAMED[kind];
-
-/** An item that a file of this kind can go into. Only a SCORM package plays inside a written page. */
-async function itemFor(
-  tx: Transaction,
-  courseId: string,
-  itemId: string,
-  kind: UploadedContent['kind'],
-): Promise<CourseItemRow | undefined> {
-  const mine = and(itemsWhere(courseId), eq(courseItems.id, itemId));
-  const [item] = await tx.select().from(courseItems).where(mine);
-  // A video may take the place of what is written there: its author asked for that.
-  return item?.pageId && kind === 'cmi5' ? undefined : item;
-}
 
 /** The item an upload takes the place of, or why it cannot. The caller holds the course. */
 export async function itemToChange(
@@ -168,12 +156,6 @@ async function placeInItem(
   target: PackageTarget,
 ): Promise<PlacedPackage> {
   const { kind, title, actor } = place;
-  if ('itemId' in target) {
-    const held = await itemFor(tx, course.id, target.itemId, kind);
-    if (held && (await isPackageReplaced(tx, { ...place, itemId: held.id, kind: held.kind }))) {
-      return { status: 'package_changed' };
-    }
-  }
   const placed = await placeInModules(tx, course, target, {
     kind,
     title,
@@ -205,8 +187,12 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
   if (!held || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  // One that was divided meanwhile is refused for that below.
-  if (!held.hasModules && (await isPackageReplaced(tx, { ...place, itemId: null, ...held }))) {
+  // Item uploads already checked the package under this lock. A divided course is refused below.
+  if (
+    !place.target &&
+    !held.hasModules &&
+    (await isPackageReplaced(tx, { ...place, itemId: null, ...held }))
+  ) {
     return { status: 'package_changed' };
   }
   const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;
@@ -229,8 +215,7 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
   if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
-  const revision = 'moduleId' in target ? place.revisionSeen : undefined;
-  const refusal = packageRefusal(course, revision, target.wasPublished);
+  const refusal = await targetRefusal(tx, place, course, target);
   if (refusal) {
     return refusal;
   }
