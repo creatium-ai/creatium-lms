@@ -34,15 +34,22 @@ for (const { look, theme } of LOOKS) {
 
     await page.goto(`/courses/${COURSE}`);
     const row = learner.main.getByText(/Opens after/).first();
+    // In Room every lesson is in sight. Elsewhere each module starts closed.
+    if (look !== 'room') {
+      await learner.openModule('Practice');
+      await learner.openModule('Before you go');
+    }
     await expect(row).toBeVisible();
     await takePicture(page, `conditions-7-course-${look}`, row);
 
     await page.goto(`/courses/${COURSE}/items/${lesson(5)}`);
-    await expect(learner.main.getByText(/^Opens after/).first()).toBeVisible();
+    await expect(learner.main.getByText(/not open yet\s*Opens after/)).toBeVisible();
     await takePicture(page, `conditions-8-closed-lesson-${look}`);
 
     await page.goto(`/courses/${COURSE}/items/${lesson(6)}`);
-    await expect(learner.main.getByText(/you score at least 80% in/).first()).toBeVisible();
+    await expect(
+      learner.main.getByText(/not open yet\s*Opens when you score at least 80% in/),
+    ).toBeVisible();
     await takePicture(page, `conditions-9-closed-by-score-${look}`);
   });
 }

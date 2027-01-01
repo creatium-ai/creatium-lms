@@ -17,8 +17,7 @@ function openedOn(page: Page) {
     await dialog.getByRole('button', { name: `Lesson or module ${place}:` }).click();
     await page.getByRole('option', { name, exact: true }).click();
   };
-  const settingsOf = (lesson: string) =>
-    modules.choose(modules.itemMenu(lesson), 'Lesson settings');
+  const settingsOf = (lesson: string) => modules.choose(modules.itemMenu(lesson), 'Change');
   /** In the settings that are open: one lesson or module comes first. */
   const waitFor = async (name: string) => {
     await button('Add a lesson to finish first').click();
