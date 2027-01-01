@@ -118,9 +118,11 @@ describe('whether two policies say the same', () => {
   const text = (words: string) => ({ kind: 'text', text: words }) as const;
 
   it('does not mind the order the database gives the parts back in', () => {
-    const turned = doc(
-      { content: [{ text: 'Rules', type: 'text' }], attrs: { align: 'center', level: 2 }, type: 'heading' },
-    );
+    const turned = doc({
+      content: [{ text: 'Rules', type: 'text' }],
+      attrs: { align: 'center', level: 2 },
+      type: 'heading',
+    });
     const own = doc(FULL.content[0] as object);
     expect(isSamePolicy(page(own), page(turned))).toBe(true);
   });

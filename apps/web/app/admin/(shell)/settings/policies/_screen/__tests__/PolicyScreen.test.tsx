@@ -89,11 +89,7 @@ describe('a new policy', () => {
     await publish();
     expect(save).toHaveBeenCalledWith(null, {
       ...{ title: 'Rules', mustAccept: true },
-      content: pageOf(
-        words('Be '),
-        { ...words('kind'), marks: [{ type: 'bold' }] },
-        words('.'),
-      ),
+      content: pageOf(words('Be '), { ...words('kind'), marks: [{ type: 'bold' }] }, words('.')),
       ...{ publish: true, key: expect.any(String) },
     });
     expect(navigation.replace).toHaveBeenCalledWith(`/admin/settings/policies/${ID}`);

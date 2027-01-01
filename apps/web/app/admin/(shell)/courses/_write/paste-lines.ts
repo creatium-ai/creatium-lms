@@ -67,6 +67,16 @@ function movedIn(body: HTMLElement): void {
   }
 }
 
+const holdsWords = (part: HTMLElement): boolean =>
+  part.matches(HOLDERS) && part.textContent.trim() !== '' && !part.querySelector(BLOCKS);
+
+/** Words with no line of their own get one, when there is something to say about it. */
+function placeWords(part: HTMLElement, side: string | undefined, indent: number): void {
+  if (side || indent > 0) {
+    place(lineOf(part), side, indent);
+  }
+}
+
 export function lineLooks(body: HTMLElement): void {
   movedIn(body);
   // A part always comes after the one it is in.
@@ -75,16 +85,10 @@ export function lineLooks(body: HTMLElement): void {
     const said = saidOf(part);
     const side = said ? SIDES[said] : sides.get(part.parentElement ?? body);
     sides.set(part, side);
-    const indent = part.matches(`${LINES}, ${HOLDERS}`) ? indentOf(part) : 0;
     if (part.matches(LINES)) {
-      place(part, side, indent);
-    } else if (
-      (side || indent > 0) &&
-      part.matches(HOLDERS) &&
-      part.textContent.trim() &&
-      !part.querySelector(BLOCKS)
-    ) {
-      place(lineOf(part), side, indent);
+      place(part, side, indentOf(part));
+    } else if (holdsWords(part)) {
+      placeWords(part, side, indentOf(part));
     }
   }
 }

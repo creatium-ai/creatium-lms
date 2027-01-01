@@ -34,7 +34,10 @@ export function hexOf(color: string): string | null {
   const said = color.trim().toLowerCase();
   const short = SHORT.exec(said);
   if (short) {
-    return `#${short.slice(1).map((part) => part + part).join('')}`;
+    return `#${short
+      .slice(1)
+      .map((part) => part + part)
+      .join('')}`;
   }
   const long = LONG.exec(said)?.[1];
   if (long) {

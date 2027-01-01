@@ -160,14 +160,7 @@ interface DeskProps extends Pick<DeskState, 'editor' | 'panel' | 'setPanel' | 't
 }
 
 /** The toolbar, and what one of its tools asks for. */
-export function Desk({
-  editor,
-  panel,
-  setPanel,
-  times,
-  picker,
-  children,
-}: DeskProps): JSX.Element {
+export function Desk({ editor, panel, setPanel, times, picker, children }: DeskProps): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>

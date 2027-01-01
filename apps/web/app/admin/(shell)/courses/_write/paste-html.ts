@@ -73,8 +73,11 @@ function placedFirst(slice: Slice, { state }: EditorView): Slice {
     : slice;
 }
 
-function pastePlugin(now: { paste: Paste }, told: PasteTold) {
-  const read = (html: string, view: EditorView): string => {
+type Now = { paste: Paste };
+
+const reading =
+  (now: Now, told: PasteTold) =>
+  (html: string, view: EditorView): string => {
     const { paste } = now;
     if (!paste.isReading) {
       paste.source = isInCode(view.state) ? null : sourceIn(html, paste.plain);
@@ -85,7 +88,10 @@ function pastePlugin(now: { paste: Paste }, told: PasteTold) {
     told.pictures(losesPictures(shown));
     return page;
   };
-  const take = (view: EditorView, event: ClipboardEvent): boolean => {
+
+const taking =
+  (now: Now) =>
+  (view: EditorView, event: ClipboardEvent): boolean => {
     const { source, isReading } = now.paste;
     if (source === null) {
       return false;
@@ -100,7 +106,9 @@ function pastePlugin(now: { paste: Paste }, told: PasteTold) {
     now.paste = nothing();
     return isDone;
   };
-  return new Plugin({
+
+const pastePlugin = (now: Now, told: PasteTold) =>
+  new Plugin({
     props: {
       handleDOMEvents: {
         paste: (_view, event) => {
@@ -115,12 +123,11 @@ function pastePlugin(now: { paste: Paste }, told: PasteTold) {
         now.paste = { ...nothing(), source: !stays && isHtmlSource(text) ? text : null };
         return null as never;
       },
-      transformPastedHTML: read,
+      transformPastedHTML: reading(now, told),
       transformPasted: placedFirst,
-      handlePaste: take,
+      handlePaste: taking(now),
     },
   });
-}
 
 /** Reads what is pasted: code of a page as that page, and the look of other programs as ours. */
 export function pasteHtml(told: PasteTold) {

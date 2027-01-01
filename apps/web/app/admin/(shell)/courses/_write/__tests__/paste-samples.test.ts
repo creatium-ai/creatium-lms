@@ -30,7 +30,10 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
     `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-2">
       <p dir="ltr" style="line-height:1.38;text-align: center;"><span style="font-size:26pt;font-family:Arial,sans-serif;color:#000000;white-space:pre-wrap;">Travel</span></p>
       <p dir="ltr"><span style="font-size:11pt;color:#000000;white-space:pre-wrap;">Book early and </span><span style="font-size:11pt;color:#c00000;font-weight:700;white-space:pre-wrap;">ask first</span></p></b>`,
-    [at('center', words('Travel', size('huge'))), line(words('Book early and '), words('ask first', RED, bold))],
+    [
+      at('center', words('Travel', size('huge'))),
+      line(words('Book early and '), words('ask first', RED, bold)),
+    ],
   ],
   [
     'Google Docs: an indented line, sub and superscript',
@@ -93,7 +96,10 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
   [
     'a mail: old tags',
     `<center><font size="5" color="#c00000">Notice</font></center><p align="right">May <i>1</i></p>`,
-    [at('center', words('Notice', RED, size('huge'))), at('end', words('May '), words('1', italic))],
+    [
+      at('center', words('Notice', RED, size('huge'))),
+      at('end', words('May '), words('1', italic)),
+    ],
   ],
   [
     'a mail: a line moved in, and lines that are parts',
@@ -275,23 +281,24 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
   ],
 ];
 
+/** The order of marks says nothing. */
+function inOrder(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(inOrder);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  const parts = Object.entries(value).map(([name, part]) => [
+    name,
+    name === 'marks' ? (part as object[]).map((mark) => JSON.stringify(mark)).sort() : inOrder(part),
+  ]);
+  return Object.fromEntries(parts);
+}
+
 describe('a paste keeps what it looked like', () => {
   it.each(SAMPLES)('%s', (_name, html, kept) => {
-    const sorted = (value: unknown): unknown =>
-      Array.isArray(value)
-        ? value.map(sorted)
-        : value && typeof value === 'object'
-          ? Object.fromEntries(
-              Object.entries(value).map(([name, part]) => [
-                name,
-                // The order of marks says nothing.
-                name === 'marks'
-                  ? (part as object[]).map((mark) => JSON.stringify(mark)).sort()
-                  : sorted(part),
-              ]),
-            )
-          : value;
-    expect(sorted(pasted(html))).toEqual(sorted(kept));
+    expect(inOrder(pasted(html))).toEqual(inOrder(kept));
   });
 });
 
@@ -303,24 +310,51 @@ const NASTY: readonly [name: string, html: string][] = [
   ['a picture that fails', '<p>Safe<img src=x onerror="alert(1)"></p>'],
   ['a link that runs code', '<p><a href="javascript:alert(1)">Safe</a></p>'],
   ['one that hides it', '<p><a href="&#106;ava\tscript&colon;alert(1)">Safe</a></p>'],
-  ['a link with a page in it', '<p><a href="data:text/html,<script>alert(1)</script>">Safe</a></p>'],
+  [
+    'a link with a page in it',
+    '<p><a href="data:text/html,<script>alert(1)</script>">Safe</a></p>',
+  ],
   ['an old kind of script', '<p><a href="vbscript:alert(1)">Safe</a></p>'],
   ['a frame', '<p>Safe</p><iframe srcdoc="<script>alert(1)</script>" src="//evil.test"></iframe>'],
   ['a frame dressed as ours', '<p>Safe</p><figure data-embed="javascript:alert(1)"></figure>'],
   ['a video dressed as ours', '<p>Safe</p><figure data-video="data:text/html,alert"></figure>'],
-  ['a button dressed as ours', '<p>Safe</p><figure data-button="javascript:alert(1)" data-label="alert"></figure>'],
-  ['a color that is code', '<p><span data-color="x" data-page-color="red;background:url(//evil.test)">Safe</span></p>'],
+  [
+    'a button dressed as ours',
+    '<p>Safe</p><figure data-button="javascript:alert(1)" data-label="alert"></figure>',
+  ],
+  [
+    'a color that is code',
+    '<p><span data-color="x" data-page-color="red;background:url(//evil.test)">Safe</span></p>',
+  ],
   ['a size that is code', '<p><span data-size="huge;position:fixed">Safe</span></p>'],
-  ['a style that covers the page', '<p style="position:fixed;inset:0;background:url(//evil.test/alert)">Safe</p>'],
-  ['a style block that loads', '<style>@import "//evil.test"; p{background:url(//evil.test/alert);color:expression(alert(1))}</style><p>Safe</p>'],
-  ['a form', '<form action="//evil.test"><p>Safe</p><input type="password" value="alert"><button formaction="javascript:alert(1)">alert</button></form>'],
+  [
+    'a style that covers the page',
+    '<p style="position:fixed;inset:0;background:url(//evil.test/alert)">Safe</p>',
+  ],
+  [
+    'a style block that loads',
+    '<style>@import "//evil.test"; p{background:url(//evil.test/alert);color:expression(alert(1))}</style><p>Safe</p>',
+  ],
+  [
+    'a form',
+    '<form action="//evil.test"><p>Safe</p><input type="password" value="alert"><button formaction="javascript:alert(1)">alert</button></form>',
+  ],
   ['an object', '<p>Safe</p><object data="//evil.test"><embed src="//evil.test">alert</object>'],
-  ['a base and a refresh', '<base href="//evil.test"><meta http-equiv="refresh" content="0;//evil.test"><p>Safe</p>'],
+  [
+    'a base and a refresh',
+    '<base href="//evil.test"><meta http-equiv="refresh" content="0;//evil.test"><p>Safe</p>',
+  ],
   ['a template', '<p>Safe</p><template><img src=x onerror=alert(1)></template>'],
   ['a tag that is not closed', '<p>Safe</p><img src="x" onerror="alert(1)"'],
   ['one tag inside another', '<p>Safe</p><scr<script>ipt>alert(1)</script>'],
-  ['a part that says it is ours', '<div data-pm-slice="0 0 []"><p onclick="alert(1)">Safe</p><a href="javascript:alert(1)"></a><script>alert(1)</script></div>'],
-  ['words nobody sees', '<p>Safe<span style="font-size:0">alert</span><span style="visibility:hidden">alert</span><span hidden>alert</span></p>'],
+  [
+    'a part that says it is ours',
+    '<div data-pm-slice="0 0 []"><p onclick="alert(1)">Safe</p><a href="javascript:alert(1)"></a><script>alert(1)</script></div>',
+  ],
+  [
+    'words nobody sees',
+    '<p>Safe<span style="font-size:0">alert</span><span style="visibility:hidden">alert</span><span hidden>alert</span></p>',
+  ],
 ];
 
 describe('a paste brings nothing that runs or loads', () => {

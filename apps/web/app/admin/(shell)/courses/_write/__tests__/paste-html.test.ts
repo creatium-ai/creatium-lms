@@ -28,7 +28,12 @@ const kept = () => cleanDoc(editor.getJSON()).content;
 function paste(data: Record<string, string>): void {
   const event = new Event('paste', { bubbles: true, cancelable: true });
   Object.assign(event, {
-    clipboardData: { files: [], items: [], types: Object.keys(data), getData: (t: string) => data[t] ?? '' },
+    clipboardData: {
+      files: [],
+      items: [],
+      types: Object.keys(data),
+      getData: (t: string) => data[t] ?? '',
+    },
   });
   editor.view.dom.dispatchEvent(event);
 }

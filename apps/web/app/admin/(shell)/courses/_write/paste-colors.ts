@@ -81,7 +81,9 @@ function highlightOf(part: HTMLElement): PageColor | null {
 /** The fills of cells, also of a whole row, and what is highlighted. */
 export function pageColors(body: HTMLElement): void {
   for (const cell of body.querySelectorAll<HTMLElement>('td, th')) {
-    const ground = groundOf(colorOf(cell) || (cell.parentElement ? colorOf(cell.parentElement) : ''));
+    const ground = groundOf(
+      colorOf(cell) || (cell.parentElement ? colorOf(cell.parentElement) : ''),
+    );
     if (ground) {
       name(cell, 'cell', ground);
     }

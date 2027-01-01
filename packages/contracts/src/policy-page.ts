@@ -63,9 +63,7 @@ export const pageOfText = (text: string): PageDoc => ({
 });
 
 export type PolicyWords =
-  | { kind: 'page'; doc: PageDoc }
-  | { kind: 'text'; text: string }
-  | { kind: 'link'; url: string };
+  { kind: 'page'; doc: PageDoc } | { kind: 'text'; text: string } | { kind: 'link'; url: string };
 
 /** The same for two values that say the same, in whatever order their parts are named. */
 function inOrder(value: unknown): unknown {

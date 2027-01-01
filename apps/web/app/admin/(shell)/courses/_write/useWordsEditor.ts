@@ -38,11 +38,7 @@ export function useWordsEditor(options: WordsEditorOptions): Editor | null {
     return true;
   };
   return useEditor({
-    extensions: [
-      ...parts,
-      tableLimit(() => notes.setTableProblem(C.tableLimit)),
-      pasted.extension,
-    ],
+    extensions: [...parts, tableLimit(() => notes.setTableProblem(C.tableLimit)), pasted.extension],
     // Null makes the first empty line. A page without any line has nowhere to write.
     content: start.content.length === 0 ? null : start,
     editorProps: {

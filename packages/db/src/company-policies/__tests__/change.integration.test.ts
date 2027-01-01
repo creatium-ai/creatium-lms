@@ -14,12 +14,7 @@ import { type PeopleActor } from '../../people/types.js';
 import { companyPolicies, companyPolicyAcceptances, companyPolicyVersions } from '../../schema.js';
 import { changeCompanyPolicy, createCompanyPolicy } from '../change.js';
 import { deleteCompanyPolicyDraft } from '../delete.js';
-import {
-  acceptCompanyPolicy,
-  listMyPolicies,
-  openCompanyPolicy,
-  readMyPolicy,
-} from '../mine.js';
+import { acceptCompanyPolicy, listMyPolicies, openCompanyPolicy, readMyPolicy } from '../mine.js';
 import { findCompanyPolicy, listCompanyPolicies } from '../read.js';
 import { LIMIT, madePolicy, newPolicy, RULES, save, TEXT } from './seeds.js';
 

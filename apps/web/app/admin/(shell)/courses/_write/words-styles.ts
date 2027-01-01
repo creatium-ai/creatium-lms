@@ -23,6 +23,14 @@ const footnoteNumbers = (theme: Theme): CSSObject => ({
   },
 });
 
+const foundWords = (theme: Theme): CSSObject => ({
+  '& .is-found': { background: theme.maker.scale.gold['100'] },
+  '& .is-now': {
+    background: theme.maker.scale.gold['400'],
+    color: wordsOn(theme.maker.scale.gold['400']),
+  },
+});
+
 /** The page while it is written: as it is read, with what only its author sees. */
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -41,11 +49,7 @@ export const Words = styled('div')(({ theme }) => ({
       outline: `2px solid ${theme.maker.scale.gold['400']}`,
       outlineOffset: 2,
     },
-    '& .is-found': { background: theme.maker.scale.gold['100'] },
-    '& .is-now': {
-      background: theme.maker.scale.gold['400'],
-      color: wordsOn(theme.maker.scale.gold['400']),
-    },
+    ...foundWords(theme),
     '& figure': { margin: '1.5em 0' },
     '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {

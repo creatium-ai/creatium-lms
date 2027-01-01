@@ -22,5 +22,7 @@ export const EXTENSIONS = [
   PageContentsNode,
   ...FOLD_PARTS,
   FindWords,
-  placeholder((part) => (part === 'detailsSummary' ? WRITE_COPY.foldTitle : WRITE_COPY.placeholder)),
+  placeholder((part) =>
+    part === 'detailsSummary' ? WRITE_COPY.foldTitle : WRITE_COPY.placeholder,
+  ),
 ];

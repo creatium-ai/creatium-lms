@@ -71,7 +71,10 @@ it('opens with what there is, and says what is wrong', () => {
   expect(box().textContent).toBe('Be kind.');
   expect(box().getAttribute('aria-invalid')).toBe('true');
   const said = box().getAttribute('aria-describedby')?.split(' ') ?? [];
-  expect(said.map((id) => document.getElementById(id)?.textContent)).toEqual(['Too long', 'A hint']);
+  expect(said.map((id) => document.getElementById(id)?.textContent)).toEqual([
+    'Too long',
+    'A hint',
+  ]);
 });
 
 it('puts a link without sending the form around it', async () => {

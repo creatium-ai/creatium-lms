@@ -37,6 +37,20 @@ export interface WritingScreenProps {
   meanwhile?: string | null;
 }
 
+interface OutProps {
+  isBusy: boolean;
+  isClosing: boolean;
+  onDone: () => void;
+}
+
+const Out = ({ isBusy, isClosing, onDone }: OutProps): JSX.Element => (
+  <S.Out>
+    <Button disabled={isBusy} loading={isClosing} onClick={onDone}>
+      {C.done}
+    </Button>
+  </S.Out>
+);
+
 /** A calm sheet to write a lesson on. It is kept while it is written. */
 export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const { writing, onClose } = props;
@@ -64,13 +78,7 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
       <PastedNote editor={editor} pasted={pasted} />
     </SaveNote>
   );
-  const out = (
-    <S.Out>
-      <Button disabled={pictures.isAdding} loading={isClosing} onClick={() => void done()}>
-        {C.done}
-      </Button>
-    </S.Out>
-  );
+  const out = <Out isBusy={pictures.isAdding} isClosing={isClosing} onDone={() => void done()} />;
   return editor ? (
     <Page
       {...{ editor, pictures, writing, note, out, history }}
