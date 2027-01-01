@@ -75,11 +75,11 @@ async function isActive(
   organisationId: string,
   badgeId: string,
 ): Promise<boolean | undefined> {
-  const [badge] = await tx
+  const found = await tx
     .select({ active: badges.active })
     .from(badges)
     .where(and(eq(badges.id, badgeId), eq(badges.organisationId, organisationId)));
-  return (badge as typeof badge | undefined)?.active;
+  return found.at(0)?.active;
 }
 
 /** Gives a badge by hand. Somebody who has it keeps the one they have. */
