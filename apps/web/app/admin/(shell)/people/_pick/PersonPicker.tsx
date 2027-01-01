@@ -13,13 +13,34 @@ export interface PersonPickerProps {
   label: string;
   picked: Person | null;
   onPick: (person: Person | null) => void;
+  /** Team and job forms can stay open with a selected person while another search runs. */
+  checkEligibility?: boolean;
   /** Why the person picked cannot be used: said at once, and read out with the field. */
   error?: string | null;
 }
 
 /** Find one person by part of a name or email. */
-export function PersonPicker({ label, picked, onPick, error }: PersonPickerProps): JSX.Element {
-  const search = usePeopleSearch();
+export function PersonPicker({
+  label,
+  picked,
+  onPick,
+  error,
+  checkEligibility,
+}: PersonPickerProps): JSX.Element {
+  const search = usePeopleSearch((people) => {
+    if (!checkEligibility || !picked) {
+      return;
+    }
+    const current = people.find(({ id }) => id === picked.id);
+    if (!current) {
+      return;
+    }
+    const inactive = current.status === 'deactivated';
+    if (inactive !== (picked.status === 'deactivated')) {
+      // Show the form's existing block. On reactivation require a deliberate new pick.
+      onPick(inactive ? current : null);
+    }
+  });
   return (
     <RemoteSearchSelect
       label={label}

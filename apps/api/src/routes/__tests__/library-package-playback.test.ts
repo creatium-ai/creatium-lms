@@ -347,6 +347,75 @@ async function sharedFiles(kind: Kind, libraryItemId: string) {
   return { table, objectKeys, sharedObjects, prefix: source.storagePrefix };
 }
 
+async function purgeCourse(courseId: string) {
+  const deletion = await trash(courseId);
+  const path = `/deleted-courses/${courseId}?deletion=${deletion}`;
+  expect((await world.author.call('delete', path)).status).toBe(200);
+}
+
+/** Both requests in each pair must settle before storage finishes deleting the unused files. */
+async function sweepDuringPlayback(
+  unused: string,
+  left: Awaited<ReturnType<typeof playing>>,
+  right: Awaited<ReturnType<typeof playing>>,
+) {
+  const { store, db } = world;
+  const replies: PromiseSettledResult<{ status: number }>[] = [];
+  const checking = {
+    ...store,
+    async deletePrefix(key: string) {
+      if (key.includes(unused)) {
+        replies.push(...(await Promise.allSettled([left.file(), right.file()])));
+        replies.push(...(await Promise.allSettled([left.finish(), right.finish()])));
+      }
+      await store.deletePrefix(key);
+    },
+  };
+  const sweep = await sweepPackages(db, checking, () => undefined);
+  expect(sweep.failed).toBe(0);
+  return replies.map((answer) =>
+    answer.status === 'fulfilled' ? answer.value.status : 'rejected',
+  );
+}
+
+it.each(['scorm', 'cmi5'] as const)(
+  'finishes two shared %s lessons while cleanup removes an unrelated package',
+  async (kind) => {
+    const { author, db, store } = world;
+    const source = await uploadShared(kind);
+    const { table, prefix, objectKeys, sharedObjects } = await sharedFiles(kind, source);
+    const learner = await world.actor();
+    const left = await playing(kind, await copyForCourse(source), learner);
+    const right = await playing(kind, await copyForCourse(source), learner);
+    const first = await left.result(0);
+    const second = await right.result(0);
+    expect(first.id).not.toBe(second.id);
+    expect(first.enrolmentId).not.toBe(second.enrolmentId);
+
+    const spare = await copyForCourse(source);
+    expect((await author.call('post', `/library-items/${source}/archive`)).status).toBe(200);
+    await purgeCourse(spare.courseId);
+    const queue = schema.packageLeftovers;
+    const due = and(eq(queue.storagePrefix, prefix), lte(queue.removedAt, sql`now()`));
+    expect(await db.$count(queue, due)).toBe(1);
+
+    const unused = await newCourse(world);
+    const zip = kind === 'scorm' ? packageZip() : cmi5Zip();
+    expect((await author.upload(`/courses/${unused}/${kind}-package`, zip)).status).toBe(201);
+    const orphan = () => [...store.objects.keys()].filter((key) => key.includes(unused));
+    expect(orphan().length).toBeGreaterThan(0);
+    await purgeCourse(unused);
+
+    const statuses = await sweepDuringPlayback(unused, left, right);
+    expect(orphan()).toEqual([]);
+    expect(objectKeys()).toEqual(sharedObjects);
+    expect(await db.$count(table, eq(table.storagePrefix, prefix))).toBe(3);
+    expect(statuses).toEqual([200, 200, 200, 200]);
+    expect(await left.result(1)).toMatchObject({ id: first.id, completedAt: expect.any(Date) });
+    expect(await right.result(1)).toMatchObject({ id: second.id, completedAt: expect.any(Date) });
+  },
+);
+
 it.each(['scorm', 'cmi5'] as const)(
   'plays a restored %s package after cleanup with only its archived library copy left',
   async (kind) => {
@@ -361,9 +430,7 @@ it.each(['scorm', 'cmi5'] as const)(
     expect(archived.body).toMatchObject({ archivedAt: expect.any(String), usedInCourses: 1 });
     expect(await copies()).toBe(2);
 
-    const deletion = await trash(courseId);
-    const purged = await author.call('delete', `/deleted-courses/${courseId}?deletion=${deletion}`);
-    expect(purged.status).toBe(200);
+    await purgeCourse(courseId);
     expect(await copies()).toBe(1);
     const queue = schema.packageLeftovers;
     const due = and(eq(queue.storagePrefix, prefix), lte(queue.removedAt, sql`now()`));
