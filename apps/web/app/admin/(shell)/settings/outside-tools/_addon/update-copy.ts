@@ -55,6 +55,11 @@ const changeLine = (change: AddonChange, { opensAt, keyAt, toldAt }: AddonUpdate
   return named[change] || CHANGES[change];
 };
 
+const stayLine = (staying: number): string =>
+  staying === 1
+    ? '1 lesson or library item stays at the address it was chosen with.'
+    : `${staying} lessons or library items stay at the address they were chosen with.`;
+
 /** `lost`: what it has and no longer asks for. `keepsPeople`: it still asks who is in a course. */
 export function changeLines(
   update: AddonUpdate,
@@ -64,6 +69,7 @@ export function changeLines(
   const people = lost.roster !== 'off' && keepsPeople ? ONLY_EMAILS : PEOPLE[lost.roster];
   return [
     ...update.changes.map((change) => changeLine(change, update)),
+    ...(update.staying ? [stayLine(update.staying)] : []),
     ...(asksNothing(lost)
       ? []
       : [`It no longer asks for this, and loses it: ${named(lost, people)}.`]),

@@ -18,7 +18,7 @@ import {
 import { addonNow, installAddon, setAddonPaused, type LtiToolValues } from '@open-lms/db';
 import { z } from 'zod';
 import { readAddonFile } from '../addons/file.js';
-import { addonUpdate, webhooksOf } from '../addons/update.js';
+import { updateShown, webhooksOf } from '../addons/update.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
@@ -55,7 +55,7 @@ function registerRead(api: Api, { db, lti, webhooks }: Parts.AddonRoutes): void 
       }
       const about = addonAbout(read.file);
       const now = await addonNow(db(), principal.organisationId, about.domain);
-      const update = now && addonUpdate(read, now);
+      const update = now && (await updateShown(db(), read, now));
       if (now && !update) {
         return { kind: 'there' as const, name: now.tool.name };
       }

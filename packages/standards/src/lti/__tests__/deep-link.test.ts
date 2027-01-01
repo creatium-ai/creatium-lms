@@ -30,6 +30,11 @@ it('accepts one resource, using plain text and the registered address by default
   expect(read([{ ...item, title: 'a'.repeat(300) }])?.title).toHaveLength(200);
   expect(read([])?.outcome).toBe('empty');
 });
+it('remembers that the tool gave no address, also when it gave its own', () => {
+  expect(read([item])).toMatchObject({ toolAddress: true });
+  const url = expected.targetLinkUri;
+  expect(read([{ ...item, url }])).not.toHaveProperty('toolAddress');
+});
 it('reads only the start of a long title', () => {
   const title = 'Go ' + '<'.repeat(300_000) + '<b>late</b>';
   const began = performance.now();

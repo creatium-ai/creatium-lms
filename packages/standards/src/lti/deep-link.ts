@@ -122,6 +122,8 @@ function selection(
     nonce: nonceValue,
     title: plain(item.title) || plain(item.text),
     url: item.url ?? e.targetLinkUri,
+    // Kept with the choice: one without an address goes along when the tool moves.
+    ...(item.url === undefined && { toolAddress: true as const }),
     custom: item.custom,
   };
 }

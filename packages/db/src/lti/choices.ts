@@ -135,6 +135,8 @@ export interface Selection {
   outcome: 'empty' | 'error' | 'chosen';
   title?: string;
   url?: string;
+  /** The tool gave no address, so `url` is its own. */
+  toolAddress?: true;
   custom?: Record<string, string>;
 }
 
@@ -148,9 +150,12 @@ async function unchanged(tx: Transaction, tool: LtiToolRow) {
 }
 
 // The binding is checked again at launch because an old API can change the address alone.
-function parameters({ id: choiceId, toolId }: Choice, { outcome, url, custom }: Selection) {
+function parameters(
+  { id: choiceId, toolId }: Choice,
+  { outcome, url, toolAddress, custom }: Selection,
+) {
   return outcome === 'chosen'
-    ? JSON.stringify({ choiceId, toolId, url, custom: custom ?? {} })
+    ? JSON.stringify({ choiceId, toolId, url, toolAddress, custom: custom ?? {} })
     : null;
 }
 

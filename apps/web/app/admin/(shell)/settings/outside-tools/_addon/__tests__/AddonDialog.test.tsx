@@ -194,6 +194,14 @@ it('says where it opens', async () => {
   expect(await screen.findByText(line)).toBeTruthy();
 });
 
+it.each([
+  [1, '1 lesson or library item stays at the address it was chosen with.'],
+  [3, '3 lessons or library items stay at the address they were chosen with.'],
+])('says how many do not move with it: %s', async (staying, line) => {
+  await choose({ ...ADDON, update: { ...CHANGES, staying } });
+  expect(await screen.findByText(line)).toBeTruthy();
+});
+
 it('names the new host of the key and of the webhook', async () => {
   const changes: AddonUpdate['changes'] = ['key', 'webhook_address'];
   const now = { keyAt: 'keys.example.test', toldAt: 'hooks.example.test:8443' };
