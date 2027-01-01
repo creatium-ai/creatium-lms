@@ -41,13 +41,8 @@ export type RosterPage =
   /** Not a course learners can open this tool in, or not of this organisation. */
   | { status: 'not_found' };
 
-const opensTool = (resourceLinkId: string | undefined): SQL => {
-  const isAsked = (id: SQL): SQL =>
-    resourceLinkId === undefined ? sql`true` : sql`${id}::text = ${resourceLinkId}`;
-  return sql`((c.lti_tool_id = t.id and ${isAsked(sql`c.id`)}) or exists (
-    select 1 from course_items i
-    where i.course_id = c.id and i.lti_tool_id = t.id and ${isShown()} and ${isAsked(sql`i.id`)}))`;
-};
+const isAsked = (id: SQL, { resourceLinkId }: RosterAsk): SQL =>
+  resourceLinkId === undefined ? sql`true` : sql`${id}::text = ${resourceLinkId}`;
 
 /** The course, only while it is published and a learner can open the tool in it. */
 async function courseFor(tx: Transaction, scope: ToolScope, ask: RosterAsk) {
@@ -56,7 +51,10 @@ async function courseFor(tx: Transaction, scope: ToolScope, ask: RosterAsk) {
     sql`select c.title as "title" from courses c
         join lti_tools t on t.id = ${scope.toolId} and t.organisation_id = c.organisation_id
         where c.id = ${ask.courseId} and c.organisation_id = ${scope.organisationId}
-          and c.published and ${notDeletedIn('c')} and ${opensTool(ask.resourceLinkId)}`,
+          and c.published and ${notDeletedIn('c')}
+          and ((c.lti_tool_id = t.id and ${isAsked(sql`c.id`, ask)}) or exists (
+            select 1 from course_items i where i.course_id = c.id and i.lti_tool_id = t.id
+              and ${isShown()} and ${isAsked(sql`i.id`, ask)}))`,
   );
   return course;
 }
@@ -80,7 +78,7 @@ const peopleIn = (tx: Transaction, scope: ToolScope, { courseId, after, limit }:
 async function subjectsOf(tx: Transaction, { toolId, organisationId }: ToolScope, ids: string[]) {
   const those = sql`any(${sql.param(ids)}::uuid[])`;
   await tx.execute(sql`insert into lti_subjects (tool_id, user_id, organisation_id)
-    select ${toolId}, u.id, u.organisation_id from users u
+    select ${toolId}::uuid, u.id, u.organisation_id from users u
     where u.id = ${those} and u.organisation_id = ${organisationId} order by u.id
     on conflict (tool_id, user_id) do nothing`);
   const rows = await rowsIn<{ userId: string; subject: string }>(
