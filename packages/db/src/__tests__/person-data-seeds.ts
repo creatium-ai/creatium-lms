@@ -12,6 +12,7 @@ import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { seedInbox } from './notification-seeds.js';
+import { seedPriorLearning } from './prior-learning-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
 
@@ -98,6 +99,7 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
     .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
   await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
   await fillOwnFields(db, place);
+  await seedPriorLearning(db, place);
   await seedCompanyPolicy(db, place.organisationId, { acceptedBy: [place.userId] });
   await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;

@@ -2,6 +2,7 @@
 export * from './__tests__/test-db.js';
 export { seedEvent, seedToken, type SeededEvent } from './__tests__/audit-log.js';
 export { seedCompanyPolicy } from './__tests__/company-policy-seeds.js';
+export { PDF_BYTES, seedPriorLearning } from './__tests__/prior-learning-seeds.js';
 export * from './__tests__/course-seeds.js';
 export {
   finishedAt,
