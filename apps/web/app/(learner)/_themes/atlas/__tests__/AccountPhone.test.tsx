@@ -179,6 +179,23 @@ it('keeps the receipt and updates the count after a disconnect', async () => {
   expect(main().getByText(/is disconnected/)).toBeTruthy();
 });
 
+it('marks each row whose panel has a heading with the same words, and no other', () => {
+  const acceptedAt = { acceptedAt: AT, acceptedVersion: 1, version: 1 };
+  const policy = { id: LMS[0]!.id, title: 'Code of conduct', url: null, ...acceptedAt };
+  const all = { calendar: { since: null }, google: AT, lms: LMS, policies: [policy] };
+  renderInTheme(page({ ...all, connectors: [notes] }));
+  const rows = main()
+    .getAllByRole(BUTTON)
+    .filter((row) => row.hasAttribute('aria-controls'));
+  const words = rows.map((row) => row.firstChild?.textContent);
+  expect(words).toEqual(expect.arrayContaining(['Sign-in', 'My LMSs', 'Calendar', 'Policies']));
+  for (const [index, row] of rows.entries()) {
+    const panel = document.getElementById(row.getAttribute('aria-controls')!)!;
+    const headings = [...panel.querySelectorAll('h2')].map((heading) => heading.textContent);
+    expect(panel.hasAttribute('data-repeats')).toBe(headings.includes(words[index]!));
+  }
+});
+
 it('keeps calendar recovery, sign-in, LMS switching and the desktop download', () => {
   const { rerender } = renderInTheme(
     page({ calendar: 'failed', google: AT, desktopApp: true, lms: LMS }),

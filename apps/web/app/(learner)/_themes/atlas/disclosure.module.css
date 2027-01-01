@@ -53,4 +53,8 @@
   .row > div {
     padding-bottom: 20px;
   }
+
+  .row > button + div[data-repeats] h2 {
+    display: none;
+  }
 }

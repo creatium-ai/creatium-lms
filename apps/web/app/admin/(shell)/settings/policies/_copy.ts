@@ -3,7 +3,7 @@ import {
   type CompanyPolicySummary,
   type PolicyPeopleShown,
 } from '@open-lms/contracts';
-import { dayText } from '../../../../_policies/copy';
+import type { DayText } from '../../../../_policies/copy';
 import type { FileProblem } from '../../../_ui/useFileExport';
 
 export const POLICIES_PATH = '/admin/settings/policies';
@@ -35,13 +35,16 @@ export function stateText({ version, mustAccept, stoppedAt }: CompanyPolicySumma
   return mustAccept ? 'Must be accepted' : 'To read only';
 }
 
-export function versionText({ version, publishedAt, stoppedAt }: CompanyPolicySummary): string {
+export function versionText(
+  { version, publishedAt, stoppedAt }: CompanyPolicySummary,
+  dayOf: DayText,
+): string {
   if (stoppedAt !== null) {
-    return `Version ${version}, used until ${dayText(stoppedAt)}`;
+    return `Version ${version}, used until ${dayOf(stoppedAt)}`;
   }
   return publishedAt === null
     ? 'Only admins see it'
-    : `Version ${version}, published ${dayText(publishedAt)}`;
+    : `Version ${version}, published ${dayOf(publishedAt)}`;
 }
 
 export const countText = ({ accepted, people }: CompanyPolicySummary): string =>
@@ -157,8 +160,8 @@ export const nobodyText = (policy: CompanyPolicySummary, show: Show): string =>
     ? NOBODY[show]
     : 'Nobody here now has accepted it. The CSV also lists those who have left.';
 
-export const acceptedOn = (at: string, version: number | null): string =>
-  `${dayText(at)}, version ${version ?? 1}`;
+export const acceptedOn = (at: string, version: number | null, dayOf: DayText): string =>
+  `${dayOf(at)}, version ${version ?? 1}`;
 
 export const FILE_PROBLEMS: Readonly<Record<FileProblem, string>> = {
   too_broad: 'There are too many people for one file.',

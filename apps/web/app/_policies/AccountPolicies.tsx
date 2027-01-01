@@ -8,6 +8,7 @@ import { Head, List, Words } from '../_lms/list-styles';
 import { ActionLink, VisuallyHidden } from '../admin/_ui/parts';
 import { acceptedText, GATE, MINE } from './copy';
 import { PolicyDialog, usePolicyReader } from './PolicyDialog';
+import { useDayText } from './useDayText';
 
 const Row = styled('li')(({ theme }) => ({
   ...theme.typography.body,
@@ -22,6 +23,7 @@ const Row = styled('li')(({ theme }) => ({
 /** For Settings > Your account: the company's policies, and when this person accepted them. */
 export function AccountPolicies({ items }: { items: readonly MyCompanyPolicy[] }): JSX.Element {
   const reader = usePolicyReader();
+  const dayOf = useDayText();
   return (
     <section aria-label={MINE.title}>
       <Head>
@@ -32,7 +34,7 @@ export function AccountPolicies({ items }: { items: readonly MyCompanyPolicy[] }
           <Row key={policy.id}>
             <Words>
               <strong>{policy.title}</strong>
-              {policy.acceptedAt === null ? null : <span>{acceptedText(policy)}</span>}
+              {policy.acceptedAt === null ? null : <span>{acceptedText(policy, dayOf)}</span>}
             </Words>
             {policy.url?.startsWith('https://') ? (
               <ActionLink href={policy.url} target="_blank" rel="noopener noreferrer">
