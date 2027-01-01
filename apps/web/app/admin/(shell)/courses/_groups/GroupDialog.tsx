@@ -83,21 +83,29 @@ export interface GroupDialogProps extends Pick<StepProps, 'opener' | 'onBack' | 
   children: ReactNode;
 }
 
+interface ActionsProps extends Pick<StepProps, 'onBack'> {
+  /** The id of the form that the second one saves. */
+  form: string;
+  save: string;
+  busy: boolean;
+}
+
+const Actions = ({ form, save, busy, onBack }: ActionsProps): JSX.Element => (
+  <>
+    <Button variant="tertiary" disabled={busy} onClick={onBack}>
+      {C.back}
+    </Button>
+    <Button type="submit" form={form} loading={busy}>
+      {save}
+    </Button>
+  </>
+);
+
 /** One step of the groups of a course: a form, with the way back beside saving it. */
 export function GroupDialog(props: GroupDialogProps): JSX.Element {
   const { title, sending, deletes, save = C.save, onSave, children } = props;
   const { busy, problem } = sending;
   const id = useId();
-  const actions = (
-    <>
-      <Button variant="tertiary" disabled={busy} onClick={props.onBack}>
-        {C.back}
-      </Button>
-      <Button type="submit" form={id} loading={busy}>
-        {save}
-      </Button>
-    </>
-  );
   return (
     <Dialog
       open
@@ -106,7 +114,7 @@ export function GroupDialog(props: GroupDialogProps): JSX.Element {
       busy={busy}
       onClose={props.onClose}
       returnFocus={props.opener}
-      actions={actions}
+      actions={<Actions form={id} save={save} busy={busy} onBack={props.onBack} />}
     >
       <S.Form
         id={id}

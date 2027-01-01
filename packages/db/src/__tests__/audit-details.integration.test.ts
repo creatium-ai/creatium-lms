@@ -134,7 +134,7 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
   const name = 'Ada Lovelace';
   const role = 'manager';
   const inGroups = ['groups', 'peopleAdded', 'peopleRemoved'];
-  const counts = ['added', 'existing', 'people', 'members', ...inGroups, ...MODULE_COUNTS];
+  const counts = ['added', 'existing', 'people', 'members', 'rows', ...inGroups, ...MODULE_COUNTS];
   const zeros = counts.map((key) => [key, '0']);
   // Everything any record can hold at once, so no action is left out for a missing detail.
   const everything = {
@@ -144,7 +144,14 @@ it('keeps only deletion names, groups of a course, and titles of announcements a
     ...{ role, previousRole: role, groupPath, previousGroupPath: groupPath },
     ...Object.fromEntries(IDS.map((key) => [key, target])),
     ...{ changed: [], allowedFields: [], previousAllowedFields: [] },
-    ...{ kind: 'group', due: 'none', status: 'invited', reason: 'codec', provider: 'sample' },
+    ...{
+      filter: 'all',
+      kind: 'group',
+      due: 'none',
+      status: 'invited',
+      reason: 'codec',
+      provider: 'sample',
+    },
     ...{ keptBy: 'rule', version: '1', scormVersion: '1.2', contentType: 'video/mp4' },
   };
   const holding = RECORDED_ACTIONS.filter((action) =>

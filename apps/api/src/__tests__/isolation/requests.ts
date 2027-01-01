@@ -572,7 +572,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PATCH /courses/:courseId/groups/:groupId': at(
     (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
-    (a) => ({ name: 'Evening class', remove: [a.lead] }),
+    (a) => ({ name: 'Evening class', add: [a.lead] }),
   ),
   'DELETE /courses/:courseId/groups/:groupId': at(
     (a) => `/courses/${a.course}/groups/${a.courseGroup}`,
@@ -591,10 +591,9 @@ const requests: Record<string, With | With[]> = {
       ],
     }),
   ),
-  // One of the two groups is unknown everywhere.
   'POST /courses/:courseId/group-sets': at(
     (a) => `/courses/${a.course}/group-sets`,
-    (a) => ({ name: 'Classes', groupIds: [a.courseGroup, LAUNCH] }),
+    (a) => ({ name: 'Classes', groupIds: [a.courseGroup, a.otherCourseGroup] }),
   ),
   'PATCH /courses/:courseId/group-sets/:setId': at(
     (a) => `/courses/${a.course}/group-sets/${a.courseGroupSet}`,

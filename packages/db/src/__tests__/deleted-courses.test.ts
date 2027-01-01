@@ -113,6 +113,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/watchable.ts WATCHABLE',
     'videos/watchable.ts watchableInItem',
   ],
+  'it reads the week of `finishedLastWeek`, which has the condition': [
+    'due-reminders/finished-letter.ts finishedPeople',
+  ],
   'only courses that a rule names, and a deleted one took its rules along': [
     'enrolment-rules/circle.ts circleOf',
     'enrolment-rules/read.ts namedRules',

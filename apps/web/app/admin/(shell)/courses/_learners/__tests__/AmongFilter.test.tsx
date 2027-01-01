@@ -89,7 +89,7 @@ afterEach(cleanup);
 describe('the groups of the course itself', () => {
   const morning = { id: anId(), name: 'Morning class', people: 2 };
   const day = { id: anId(), name: 'Day classes', people: 2, groupIds: [morning.id] };
-  const lists = { kind: 'ok', data: { groups: [morning], sets: [day] } } as const;
+  const lists = { kind: 'ok' as const, data: { groups: [morning], sets: [day] } };
 
   it('stand first, and filter the list as teams do', async () => {
     serve([], [team('North')]);

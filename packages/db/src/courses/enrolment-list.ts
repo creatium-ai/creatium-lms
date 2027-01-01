@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { type Database } from '../sign-in.js';
@@ -75,6 +75,31 @@ export const handCourses = (
 
 type Taken = PersonAndCourse & { keptBy: KeptBy | null };
 
+/** What was given by hand goes, and a course that a rule or a path gives as well stays. */
+const takeAway = (organisationId: string, take: readonly PersonAndCourse[]): SQL =>
+  sql`with asked as (${pairs(take)}), cover as materialized (${COVER}),
+    standing as materialized (
+      select held.id, held.user_id, held.course_id
+      from asked
+      join enrolments held on held.user_id = asked.user_id
+        and held.course_id = asked.course_id
+      where held.organisation_id = ${organisationId}
+        and held.removed_at is null and held.by_hand
+      order by held.user_id, held.course_id
+      for update of held
+    )
+    update enrolments
+    set by_hand = cover.kept_by is null, due_at = null,
+      -- A course finished while this waited was finished before it was lost.
+      removed_at = case when cover.kept_by is null
+        then greatest(now(), enrolments.completed_at) end
+    from standing
+    left join cover on cover.user_id = standing.user_id
+      and cover.course_id = standing.course_id
+    where enrolments.id = standing.id
+    returning enrolments.user_id::text as "userId", enrolments.course_id::text as "courseId",
+      cover.kept_by as "keptBy"`;
+
 /** As `removeEnrolment` does it for one. The row, its attempts and its completion stay. */
 async function takeCourses(
   tx: Transaction,
@@ -84,31 +109,7 @@ async function takeCourses(
   if (take.length === 0) {
     return;
   }
-  const taken = await rowsOf<Taken>(
-    tx,
-    sql`with asked as (${pairs(take)}), cover as materialized (${COVER}),
-        standing as materialized (
-          select held.id, held.user_id, held.course_id
-          from asked
-          join enrolments held on held.user_id = asked.user_id
-            and held.course_id = asked.course_id
-          where held.organisation_id = ${actor.organisationId}
-            and held.removed_at is null and held.by_hand
-          order by held.user_id, held.course_id
-          for update of held
-        )
-        update enrolments
-        set by_hand = cover.kept_by is null, due_at = null,
-          -- A course finished while this waited was finished before it was lost.
-          removed_at = case when cover.kept_by is null
-            then greatest(now(), enrolments.completed_at) end
-        from standing
-        left join cover on cover.user_id = standing.user_id
-          and cover.course_id = standing.course_id
-        where enrolments.id = standing.id
-        returning enrolments.user_id::text as "userId", enrolments.course_id::text as "courseId",
-          cover.kept_by as "keptBy"`,
-  );
+  const taken = await rowsOf<Taken>(tx, takeAway(actor.organisationId, take));
   if (taken.length !== take.length) {
     throw new ChangedSince();
   }

@@ -38,6 +38,8 @@ export interface Things {
   group: string;
   /** A group of `course` itself, and a set that it is in. */
   courseGroup: string;
+  /** Of the same course, as a set has at least two. */
+  otherCourseGroup: string;
   courseGroupSet: string;
   /** One the company directory keeps, which only SCIM changes. */
   scimGroup: string;
@@ -101,7 +103,13 @@ export interface Things {
 /** What `seedEveryTable` leaves to be found. */
 type Found = Omit<
   Things,
-  'launch' | 'playedCourse' | 'playedVideo' | 'deletedCourse' | 'removedItem' | 'libraryPackage'
+  | 'launch'
+  | 'playedCourse'
+  | 'playedVideo'
+  | 'deletedCourse'
+  | 'removedItem'
+  | 'libraryPackage'
+  | 'otherCourseGroup'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -331,6 +339,12 @@ async function removedItem(db: Db, organisationId: string, courseId: string): Pr
   return id;
 }
 
+async function otherCourseGroup(db: Db, organisationId: string, courseId: string) {
+  const values = { organisationId, courseId, name: 'Other real class' };
+  const [{ id }] = await db.insert(schema.courseGroups).values(values).returning();
+  return id;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -354,6 +368,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),
+    otherCourseGroup: await otherCourseGroup(db, organisationId, things.course),
   };
 }
 
