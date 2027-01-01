@@ -114,6 +114,15 @@ describe('what stays text', () => {
     expect(told.source).toHaveBeenLastCalledWith(null);
   });
 
+  it('is the code of a video, which shows nothing here', () => {
+    const code = '<iframe src="https://videos.example.test/embed/1"></iframe>';
+    open('<p>Watch this</p>');
+    editor.commands.selectAll();
+    paste({ 'text/plain': code });
+    expect(kept()).toEqual([line(words(code))]);
+    expect(told.source).toHaveBeenLastCalledWith(null);
+  });
+
   it('is code pasted into code', () => {
     open('<p><code>see</code></p>');
     paste({ 'text/plain': '<b>x</b>' });

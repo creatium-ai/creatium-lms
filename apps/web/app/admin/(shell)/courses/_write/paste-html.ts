@@ -3,7 +3,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Slice, type ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { codeIn, losesPictures, preparePaste } from './paste';
+import { codeIn, losesPictures, preparePaste, showsNothing } from './paste';
 import { isHtmlSource } from './paste-source';
 
 /** What there is to say about a paste. */
@@ -49,13 +49,16 @@ interface Paste {
 
 const nothing = (): Paste => ({ plain: '', source: null, isReading: false });
 
+/** Code that shows nothing stays as its letters: it would only be gone. */
+const isPage = (text: string): boolean => isHtmlSource(text) && !showsNothing(text);
+
 /** An editor for code gives its colors along: then the page is in the words, not in the look. */
 function sourceIn(html: string, plain: string): string | null {
   const words = codeIn(html);
-  if (!words?.trimStart().startsWith('<') || !isHtmlSource(words)) {
+  if (!words?.trimStart().startsWith('<') || !isPage(words)) {
     return null;
   }
-  return isHtmlSource(plain) ? plain : words;
+  return isPage(plain) ? plain : words;
 }
 
 /**
@@ -120,7 +123,7 @@ const pastePlugin = (now: Now, told: PasteTold) =>
       // Called for plain text only. Nothing is given back, so that the editor reads it as always.
       clipboardTextParser: (text, place, isPlain, view) => {
         const stays = isPlain || asText.has(view) || isCodeAt(place) || isInCode(view.state);
-        now.paste = { ...nothing(), source: !stays && isHtmlSource(text) ? text : null };
+        now.paste = { ...nothing(), source: !stays && isPage(text) ? text : null };
         return null as never;
       },
       transformPastedHTML: reading(now, told),

@@ -176,6 +176,10 @@ learners and counts it.
 reminder, until no older API is running.** An older API marks a scheduled one as sent, but nobody
 gets it. It also cannot show the notification list while such a notification or a reminder is in it.
 
+**Don't publish a policy, or change the words of one, until no older API is running.** An older API
+knows only plain text and links. It shows a policy that was written in the editor as an empty one, and
+people could accept it without having read it.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.

@@ -279,6 +279,20 @@ const SAMPLES: readonly [name: string, html: string, kept: object[]][] = [
       ),
     ],
   ],
+  [
+    'a mail: no size around the columns, and one of its own for the words',
+    `<div style="display:none;font-size:1px">Filter words</div>
+      <table><tr><td style="font-size:0px;padding:10px 25px">
+      <div style="font-size:13px">Every employee must lock the screen.</div>
+      </td></tr></table><p>Next</p>`,
+    [line(words('Every employee must lock the screen.')), line(words('Next'))],
+  ],
+  [
+    'a mail: what goes by the size around it, and what is seen again',
+    `<div style="font-size:0"><p style="font-size:2em">Gone</p><p style="font-size:16px">Here</p></div>
+      <div style="visibility:hidden"><p>Gone</p><p style="visibility:visible">Back</p></div>`,
+    [line(words('Here')), line(words('Back'))],
+  ],
 ];
 
 /** The order of marks says nothing. */
@@ -385,6 +399,14 @@ describe('a paste brings nothing that runs or loads', () => {
       Object.defineProperty(HTMLImageElement.prototype, 'src', own);
     }
     expect(asked).toEqual([]);
+  });
+
+  it('stops at the most rules, however many names one of them has', () => {
+    const names = Array.from({ length: 30_000 }, (_, at) => `.a${at}`).join(',');
+    const html = `<style>${names}{ color: #C00000 }</style><p class="a1">Safe</p>`;
+    const start = performance.now();
+    expect(pasted(html)).toEqual([line(words('Safe', RED))]);
+    expect(performance.now() - start).toBeLessThan(5000);
   });
 
   it('reads a very large and a very broken page without stopping', () => {

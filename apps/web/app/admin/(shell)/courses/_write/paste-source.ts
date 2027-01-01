@@ -32,9 +32,9 @@ const TAG = /<(\/?)([a-z][a-z\d]*)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'"<>])*>/g;
 const APP_PART = /<\/?[A-Z]+[a-z][A-Za-z.]*[\s/>]/;
 const CODE = [
   /=>|\)\s*\{/,
-  /^\s*(?:const|let|var)\s+[\w{[].*=/m,
-  /^\s*import\s.+\sfrom\s/m,
-  /^\s*[}\])]+[;,)]*\s*$/m,
+  /^[ \t]*(?:const|let|var)\s+[\w{[].*=/m,
+  /^[ \t]*import\s.+\sfrom\s/m,
+  /^[ \t]*[}\])][}\]);,]*[ \t\r]*$/m,
   /[\w\])]\s*=\s*["'`]/,
 ];
 
@@ -44,6 +44,9 @@ const isKnown = (name: string): boolean =>
 /** How many tags close what they opened, and how many do not. */
 function pairsIn(shown: string): { pairs: number; odd: number } {
   const open: string[] = [];
+  /** How many of each are open, so that a tag that closes nothing is not looked for. */
+  const left = new Map<string, number>();
+  const count = (name: string, by: number) => left.set(name, (left.get(name) ?? 0) + by);
   let pairs = 0;
   let odd = 0;
   for (const [, close, name = ''] of shown.matchAll(TAG)) {
@@ -52,15 +55,17 @@ function pairsIn(shown: string): { pairs: number; odd: number } {
     }
     if (!close) {
       open.push(name);
+      count(name, 1);
       continue;
     }
-    const at = open.lastIndexOf(name);
-    if (at < 0) {
+    if (!left.get(name)) {
       odd += 1;
-    } else {
-      pairs += 1;
-      odd += open.splice(at).filter((one) => one !== name && !LEFT_OPEN.has(one)).length;
+      continue;
     }
+    const closed = open.splice(open.lastIndexOf(name));
+    closed.forEach((one) => count(one, -1));
+    pairs += 1;
+    odd += closed.filter((one) => one !== name && !LEFT_OPEN.has(one)).length;
   }
   return { pairs, odd: odd + open.filter((name) => !LEFT_OPEN.has(name)).length };
 }

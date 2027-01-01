@@ -43,12 +43,18 @@ export const PolicyDoc: z.ZodType<PageDoc, PageDoc> = PageDoc.refine(isPolicy, N
 
 const BETWEEN_PARAGRAPHS = /\n(?:[ \t]*\n)+/;
 
+/** A page draws the spaces at the start of a line as nothing. These it keeps, so `a)` stays under `1.`. */
+const withIndent = (line: string): string =>
+  line.replace(/^[ \t]+(?=\S)/, (start) =>
+    start.replaceAll('\t', '    ').replaceAll(' ', '\u00a0'),
+  );
+
 function paragraphOf(text: string): PageParagraph {
   const content = text
     .split('\n')
     .flatMap((line, at): PageInline[] => [
       ...(at > 0 ? [{ type: 'hardBreak' } as const] : []),
-      ...(line ? [{ type: 'text', text: line } as const] : []),
+      ...(line ? [{ type: 'text', text: withIndent(line) } as const] : []),
     ]);
   return { type: 'paragraph', content };
 }

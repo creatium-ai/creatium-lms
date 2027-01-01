@@ -59,7 +59,9 @@ function rulesIn(source: string, probe: HTMLElement): Rule[] {
     const head = css.slice(at, open).split(';').at(-1)?.trim() ?? '';
     const looks = head.startsWith('@') ? [] : looksOf(css.slice(open + 1, end), probe);
     if (looks.length > 0) {
-      rules.push(...head.split(',').map((selector) => ({ selector, looks })));
+      // Each name before the block is looked for by itself, so each one counts.
+      const selectors = head.split(',').slice(0, MOST_RULES - rules.length);
+      rules.push(...selectors.map((selector) => ({ selector, looks })));
     }
     at = end + 1;
   }
@@ -109,8 +111,11 @@ export function wearStyles(root: Document): void {
   const worn = new Map<HTMLElement, Won>();
   let left = MOST_PARTS;
   for (const rule of rules) {
+    if (left <= 0) {
+      break;
+    }
     const weight = weightOf(rule.selector);
-    for (const part of partsAt(root, rule.selector).slice(0, Math.max(left, 0))) {
+    for (const part of partsAt(root, rule.selector).slice(0, left)) {
       const won: Won = worn.get(part) ?? new Map();
       worn.set(part, won);
       choose(won, rule, weight);

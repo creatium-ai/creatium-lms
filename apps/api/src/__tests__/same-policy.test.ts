@@ -2,7 +2,16 @@ import { isSamePolicy, pageOfText, type PageDoc, type PolicyWords } from '@open-
 import { isSamePolicyContent, pageOfPolicyText } from '@open-lms/db';
 import { expect, it } from 'vitest';
 
-const TEXTS = ['', '\n', 'One', 'One\nTwo', 'One\n\nTwo', 'One\n \t\n\n\nTwo\n', '\n\nOne\n\n'];
+const TEXTS = [
+  '',
+  '\n',
+  'One',
+  'One\nTwo',
+  'One\n\nTwo',
+  'One\n \t\n\n\nTwo\n',
+  '\n\nOne\n\n',
+  '1. One\n  a) \tTwo\n\t\n\tb) Three\n ',
+];
 const text = (words: string): PolicyWords => ({ kind: 'text', text: words });
 const page = (doc: PageDoc): PolicyWords => ({ kind: 'page', doc });
 const bold = (level: 2 | 3): PageDoc => ({
