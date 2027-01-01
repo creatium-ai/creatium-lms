@@ -2,10 +2,10 @@ const ROOM = '--maker-rail-room';
 const FULL = 8;
 
 // The rail with nine places and a tile under its brand is 920px high at its full spacing, and
-// 624px at its closest. In between it gives up exactly what the window lacks, so nothing is hidden
+// 626px at its closest. In between it gives up exactly what the window lacks, so nothing is hidden
 // and no gap opens at its foot.
 const TALL = 920;
-const LOW = 624;
+const LOW = 626;
 
 /** How much of its spacing the rail keeps in a window this high: 8px is all of it, 0 the least. */
 export const railRoom = (height: string): Record<string, string> => ({
