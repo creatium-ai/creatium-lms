@@ -72,6 +72,7 @@ export function useItems(given: Items, { isBusy, seen }: Watch): ShownItems {
   const shown = useRef(0);
   const running = useRef(false);
   const take = (change = asBefore): void => {
+    discardReturn();
     asked.current += 1;
     shown.current = asked.current;
     setItems(change);
@@ -103,6 +104,6 @@ export function useItems(given: Items, { isBusy, seen }: Watch): ShownItems {
   useOnBack(given, () => void lookOnce());
   // A page that is brought back is still busy with leaving, which is over.
   useOnComeBack(() => void lookOnce());
-  useSeenAgain(lookWhenIdle);
+  const discardReturn = useSeenAgain(lookWhenIdle);
   return { items, take, look };
 }

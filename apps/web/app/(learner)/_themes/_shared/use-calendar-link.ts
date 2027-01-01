@@ -106,6 +106,7 @@ export function useCalendarLink(since: string | null): CalendarLinkState {
     turns.current += 1;
     setBusy(true);
     const news = await step(latest.current);
+    discardReturn();
     setAsked(null);
     show({ said: '', ...news, changes: latest.current.changes + 1 });
     setBusy(false);
@@ -117,7 +118,7 @@ export function useCalendarLink(since: string | null): CalendarLinkState {
   // The link may have been replaced or turned off in another window while this one stayed open.
   // An answer from around a change made here does not count: the change itself shows what there is,
   // and a new link that is taken away cannot be shown again.
-  useSeenAgain(async () => {
+  const discardReturn = useSeenAgain(async () => {
     if (running.current) {
       return;
     }
