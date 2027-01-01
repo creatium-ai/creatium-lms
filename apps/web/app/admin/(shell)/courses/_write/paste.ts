@@ -117,6 +117,13 @@ const isSeen = (picture: Element): boolean =>
 export const losesPictures = (html: string): boolean =>
   [...bodyOf(html).querySelectorAll('img')].some(isSeen);
 
+/** Whether a page has nothing for a reader, as the code that puts a video on a page. */
+export function showsNothing(html: string): boolean {
+  const body = bodyOf(html);
+  dropUnseen(body);
+  return body.textContent.trim() === '' && !body.querySelector('img, hr');
+}
+
 /** Takes the line along that held only pictures. */
 function dropPictures(body: HTMLElement): void {
   for (const picture of body.querySelectorAll('img')) {

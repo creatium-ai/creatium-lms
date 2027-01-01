@@ -3,13 +3,19 @@ import { type PolicyContent } from './types.js';
 
 const BETWEEN_PARAGRAPHS = /\n(?:[ \t]*\n)+/;
 
+/** A page draws the spaces at the start of a line as nothing. These it keeps, so `a)` stays under `1.`. */
+const withIndent = (line: string): string =>
+  line.replace(/^[ \t]+(?=\S)/, (start) =>
+    start.replaceAll('\t', '    ').replaceAll(' ', '\u00a0'),
+  );
+
 const paragraphOf = (text: string) => ({
   type: 'paragraph',
   content: text
     .split('\n')
     .flatMap((line, at) => [
       ...(at > 0 ? [{ type: 'hardBreak' }] : []),
-      ...(line ? [{ type: 'text', text: line }] : []),
+      ...(line ? [{ type: 'text', text: withIndent(line) }] : []),
     ]),
 });
 

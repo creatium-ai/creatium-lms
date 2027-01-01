@@ -96,7 +96,8 @@ export function AcceptPolicy({ policy, signOutPath, stale }: AcceptPolicyProps):
         {GATE.title}
       </Title>
       <Name>{policy.title}</Name>
-      <PolicyContent content={policy.content} />
+      {/* A new one for each policy: a box that was ticked belongs to the policy it was in. */}
+      <PolicyContent key={`${policy.id} ${policy.version}`} content={policy.content} />
       {said ? (
         <Notice tone="warning" role="alert">
           {said}

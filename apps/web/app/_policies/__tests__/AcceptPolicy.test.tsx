@@ -62,6 +62,39 @@ describe('accepting', () => {
   });
 });
 
+it('starts the next policy with its own boxes, as its author left them', async () => {
+  const list = (id: string, words: string) => ({
+    ...POLICY,
+    id,
+    content: {
+      kind: 'page',
+      doc: {
+        type: 'doc',
+        content: [
+          {
+            type: 'taskList',
+            content: [
+              {
+                type: 'taskItem',
+                attrs: { checked: false },
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }],
+              },
+            ],
+          },
+        ],
+      },
+    } as PolicyWords,
+  });
+  const screenOf = (policy: typeof POLICY) => (
+    <AcceptPolicy policy={policy} signOutPath="/auth/sign-out" />
+  );
+  const { rerender } = renderInTheme(screenOf(list(POLICY.id, 'Lock the screen')));
+  await actor.click(await screen.findByRole('checkbox', { name: 'Lock the screen' }));
+  rerender(screenOf(list('22222222-2222-4222-8222-222222222222', 'Shut the door')));
+  const next = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Shut the door' });
+  expect(next.checked).toBe(false);
+});
+
 it('says how many follow, only when some do', () => {
   show({ left: 3 });
   expect(screen.getByText('2 more after this')).toBeTruthy();

@@ -119,6 +119,20 @@ describe('plain text as a page', () => {
       doc(line(words('One'), { type: 'hardBreak' }, words('Two')), line(words('<b>Three</b>'))),
     );
   });
+
+  it('keeps the spaces a line starts with, which a page would not show', () => {
+    expect(pageOfText('1. Lock\n  a) the screen\n\tb) the door  now')).toEqual(
+      doc(
+        line(
+          words('1. Lock'),
+          { type: 'hardBreak' },
+          words('\u00a0\u00a0a) the screen'),
+          { type: 'hardBreak' },
+          words('\u00a0\u00a0\u00a0\u00a0b) the door  now'),
+        ),
+      ),
+    );
+  });
 });
 
 describe('whether two policies say the same', () => {

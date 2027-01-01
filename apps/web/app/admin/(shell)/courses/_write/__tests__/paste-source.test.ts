@@ -40,9 +40,24 @@ describe('text that stays text', () => {
 
   it('is told apart at once, also when it tries to take long', () => {
     const start = performance.now();
-    for (const part of ['<!--', '<script', '<a b="', "<a '", '<', '<b>', '</b>', '{ ', ') ']) {
+    for (const part of [
+      '<!--',
+      '<script',
+      '<a b="',
+      "<a '",
+      '<',
+      '<b>',
+      '</b>',
+      '{ ',
+      ') ',
+      ')',
+      '\n',
+    ]) {
       isHtmlSource(part.repeat(200_000 / part.length));
     }
+    isHtmlSource(`<b>${'</i>'.repeat(40_000)}`);
+    isHtmlSource(`${'<b>'.repeat(40_000)}${'</i>'.repeat(40_000)}`);
+    isHtmlSource(`<b>x</b>${')'.repeat(100_000)}x`);
     expect(performance.now() - start).toBeLessThan(5000);
   });
 });
