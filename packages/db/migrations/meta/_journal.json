@@ -939,6 +939,13 @@
       "when": 1798791137442,
       "tag": "0135_work_details",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798791197442,
+      "tag": "0136_classroom_sessions",
+      "breakpoints": true
     }
   ]
 }

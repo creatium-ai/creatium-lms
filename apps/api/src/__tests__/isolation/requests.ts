@@ -56,6 +56,15 @@ const TOOL = {
   targetLinkUri: 'https://tool.example.test/launch',
   key: { kind: 'jwks_url', url: 'https://tool.example.test/jwks' },
 };
+const SESSION_DATE = {
+  startsAt: '2090-05-04T08:00:00Z',
+  endsAt: '2090-05-04T10:00:00Z',
+  timeZone: 'Europe/Berlin',
+  place: 'Room 5',
+  link: null,
+  places: 8,
+  leader: null,
+};
 // Only ever compared with the one on the attempt.
 const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
 const NEW_NOTE = { id: '5b0e6a52-1d3c-4f7e-8a90-6c1d2e3f4a5b', text: 'New', atSeconds: 12 };
@@ -966,6 +975,45 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/attempts/${a.attempt}/playback`,
     () => ({ launchId: LAUNCH }),
   ),
+  'GET /me/attempts/:attemptId/sessions': at((a) => `/me/attempts/${a.sessionAttempt}/sessions`),
+  'GET /me/attempts/:attemptId/sessions/:dateId/calendar': at(
+    (a) => `/me/attempts/${a.sessionAttempt}/sessions/${a.sessionDate}/calendar`,
+  ),
+  'PUT /me/attempts/:attemptId/sessions': [
+    at(
+      (a) => `/me/attempts/${a.sessionAttempt}/sessions`,
+      (a) => ({ dateId: a.sessionDate }),
+    ),
+    at(
+      (a) => `/me/attempts/${a.sessionAttempt}/sessions`,
+      () => ({ dateId: null }),
+    ),
+  ],
+  'GET /courses/:courseId/sessions': at((a) => `/courses/${a.dividedCourse}/sessions`),
+  'POST /courses/:courseId/sessions/:itemId/dates': at(
+    (a) => `/courses/${a.dividedCourse}/sessions/${a.sessionItem}/dates`,
+    () => ({ id: LAUNCH, ...SESSION_DATE }),
+  ),
+  'PUT /courses/:courseId/session-dates/:dateId': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}`,
+    () => ({ revision: 0, ...SESSION_DATE }),
+  ),
+  'POST /courses/:courseId/session-dates/:dateId/cancel': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/cancel`,
+  ),
+  'GET /courses/:courseId/session-dates/:dateId/people': at(
+    (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/people`,
+  ),
+  'POST /courses/:courseId/session-dates/:dateId/attendance': [
+    at(
+      (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/attendance`,
+      () => ({ mark: 'present' }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/session-dates/${a.sessionDate}/attendance`,
+      (a) => ({ signUpId: a.signUp, mark: 'absent' }),
+    ),
+  ],
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),

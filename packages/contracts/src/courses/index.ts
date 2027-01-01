@@ -48,6 +48,8 @@ export * from './parts.js';
 export * from './removed-items.js';
 export * from './scorm.js';
 export * from './seen.js';
+export * from './session-content.js';
+export * from './sessions.js';
 export * from './spreadsheet.js';
 export * from './survey.js';
 export * from './video.js';

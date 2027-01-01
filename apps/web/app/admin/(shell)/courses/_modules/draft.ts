@@ -48,12 +48,7 @@ export function nextKey(draft: Draft): string {
   return `new-${Math.max(Date.now(), ...used.map((last) => last + 1))}`;
 }
 
-export const emptyModule = (key: string): DraftModule => ({
-  key,
-  id: null,
-  title: '',
-  items: [],
-});
+export const emptyModule = (key: string): DraftModule => ({ key, id: null, title: '', items: [] });
 
 /** What every new course starts with. */
 export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
@@ -205,13 +200,17 @@ export function changedTo(was: DraftItem, now: Typed): DraftItem {
   };
 }
 
+type Whole = Extract<ShownContent, { kind: 'link' | 'page' | 'session' }>;
+const isSentWhole = (content: ShownContent): content is Whole =>
+  content.kind === 'link' || content.kind === 'page' || content.kind === 'session';
+
 /** What was typed about an item: a new one with this key, or what an item becomes. */
 export const itemOf = (was: DraftItem | null, typed: Typed, key: string): DraftItem =>
   was ? changedTo(was, typed) : { key, id: null, started: false, ...typed };
 
 /** What an item opens as it is sent. An upload changes by another one: only its page is sent. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link' || content.kind === 'page') {
+  if (isSentWhole(content)) {
     return content;
   }
   if (content.kind === 'file') {

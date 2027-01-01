@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { RECEIPT as R } from './add-copy';
+import { RECEIPT as R, TILE } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
 import { KindIcon } from '../../_outline/KindIcon';
@@ -10,6 +10,7 @@ import { LessonIcon } from './ChooseStep';
 import { PARTS_COPY as P } from './parts/parts-copy';
 import type { CourseParts } from './parts/useCourseParts';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
+import type { AddSession } from '../../_session/useAddSession';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
@@ -26,6 +27,7 @@ interface ReceiptProps {
   file: NewFile;
   parts: CourseParts;
   library: LibraryPackage;
+  session: AddSession;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -89,6 +91,10 @@ function about(props: ReceiptProps): About {
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
   }
+  if (choice === 'session') {
+    const title = props.session.values.title.trim();
+    return { what: TILE.session.name, where: R.place(title, into) };
+  }
   return aboutLesson(props);
 }
 
@@ -99,7 +105,10 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** Whether something of the next one is there already. */
-function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
+function isTypingIn({ choice, form, file, tool, session }: ReceiptProps): boolean {
+  if (choice === 'session') {
+    return session.isTyped;
+  }
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';
   }

@@ -18,6 +18,7 @@ import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCoursePreviewRoutes } from './course-preview.js';
 import { registerCourseAnnouncementRoutes } from './course-announcements.js';
 import { registerCourseGroupRoutes } from './course-groups.js';
+import { registerCourseSessions } from './course-sessions.js';
 import { registerCourseSurveyRoutes } from './course-survey.js';
 import { registerAssignFile } from './assign-file.js';
 import { registerEnrolmentList } from './enrolment-list.js';
@@ -91,6 +92,7 @@ function registerReports(api: Api, db: () => Database): void {
   registerCourseSkillRoutes(api, db);
   registerLessonReport(api, db);
   registerCourseGroupRoutes(api, db);
+  registerCourseSessions(api, db);
   registerProgressSummaryRoutes(api, db);
 }
 

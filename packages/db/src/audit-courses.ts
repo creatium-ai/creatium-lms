@@ -39,6 +39,7 @@ import {
 import { id, oneOf } from './audit-roles.js';
 import { type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import { categoryName, type RuleOnCategory, ruleOnCategory } from './audit-category.js';
+import { SESSION_DETAILS, SESSION_TARGETS, type SessionAudit } from './audit-sessions.js';
 
 export { countsToRecord, type ModulesChanged, modulesChanged };
 
@@ -104,7 +105,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
 });
 
 export interface CourseAudit
-  extends CompletionAudit, news.AnnouncementAudit, groups.CourseGroupsAudit {
+  extends CompletionAudit, news.AnnouncementAudit, groups.CourseGroupsAudit, SessionAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
@@ -137,6 +138,7 @@ export interface CourseAudit
 }
 
 export const COURSE_DETAILS = {
+  ...SESSION_DETAILS,
   ...news.ANNOUNCEMENT_DETAILS,
   ...groups.COURSE_GROUP_DETAILS,
   'course.created': courseCreated,
@@ -172,6 +174,7 @@ export const COURSE_DETAILS = {
 };
 
 export const COURSE_TARGETS = {
+  ...SESSION_TARGETS,
   ...news.ANNOUNCEMENT_TARGETS,
   ...groups.COURSE_GROUP_TARGETS,
   'course.created': 'course',

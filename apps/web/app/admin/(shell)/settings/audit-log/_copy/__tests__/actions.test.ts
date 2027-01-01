@@ -32,6 +32,9 @@ describe('what the log calls each change', () => {
       'course.published',
       'course.restored',
       'course.scorm_package_added',
+      'course.session_date_added',
+      'course.session_date_canceled',
+      'course.session_date_changed',
       'course.survey_changed',
       'course.unpublished',
       'course.updated',
@@ -74,6 +77,7 @@ describe('what the log calls each change', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
+      'enrolment.attendance_marked',
       'enrolment.declined',
       'enrolment.due_changed',
       'enrolment.end_changed',

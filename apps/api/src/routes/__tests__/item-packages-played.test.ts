@@ -21,6 +21,7 @@ import {
   seedLessonFile,
   seedModule,
   seedPage,
+  SESSION_ITEM,
   type OpenTestDb,
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
@@ -365,6 +366,7 @@ describe('a course with one item, for every kind that needs no outside tool', ()
     cmi5: cmi5Zip(),
     page: PAGE_ITEM,
     file: FILE_ITEM,
+    session: SESSION_ITEM,
   };
 
   /** What a page and a file have in place of an address. */

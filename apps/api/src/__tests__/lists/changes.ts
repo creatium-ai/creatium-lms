@@ -154,6 +154,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     add: addRemovedItems,
   },
   // Nobody can change what they wrote. It goes with its author, or when its course does.
+  '/courses/:courseId/session-dates/:dateId/people': { remove: removeFrom('session_sign_ups') },
   '/courses/:courseId/survey/questions/:questionId/texts': {
     remove: (text, { question }) =>
       sql`delete from survey_answers where answers -> ${question}::text ->> 'text' = ${text}`,

@@ -3,6 +3,7 @@ import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
+import { cancelDatesOf } from '../sessions/gone.js';
 import { recordLetGo, withoutFile } from './files.js';
 import { copiedIn, type CopiedModule, type ItemAt } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
@@ -148,6 +149,7 @@ async function saveInto(
   const written = await write(tx, course, plan, held);
   const counts = countsOf(plan);
   await recordChange(tx, actor, course.id, counts);
+  await cancelDatesOf(tx, actor, { ...course, courseId: course.id }, plan.items.removed);
   await recordLetGo(tx, actor, course.id, plan, held);
   return { status: 'saved', ...written, counts };
 }

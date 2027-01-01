@@ -8,6 +8,7 @@ import { holdCategories, requireRoom } from '../category-limit.js';
 import { contentColumns, type CourseRow } from '../content-values.js';
 import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
+import { addDates } from '../sessions/copy.js';
 import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
 import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
@@ -60,7 +61,7 @@ async function addModules(
     await tx.insert(courseModules).values(placed.map(({ row }) => row));
   }
   const items = placed.flatMap(({ row: { id: moduleId }, items }) =>
-    items.map(({ content, ...item }, position) => ({
+    items.map(({ content, dates: _dates, ...item }, position) => ({
       ...item,
       ...itemColumns(content),
       ...{ organisationId, courseId, moduleId, position },
@@ -69,6 +70,10 @@ async function addModules(
   if (items.length > 0) {
     await tx.insert(courseItems).values(items);
   }
+  const dates = modules.flatMap(({ items: all }) =>
+    all.flatMap((item) => (item.dates ?? []).map((date) => ({ ...date, itemId: item.id }))),
+  );
+  await addDates(tx, organisationId, dates);
 }
 
 const countsOf = ({ modules, content }: CourseFromFile) => ({

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import { PUBLISH_COPY as C } from '../_copy/courses';
 import { CONFLICTS, failureText, LOOK_AGAIN } from '../_copy/reasons';
+import { useKeptInCourse } from '../_sessions/useSignedUp';
 import { canPublish, publishPath, type CourseState } from './model';
 import { useAnswerInView } from './use-answer-in-view';
 import type { Publishing } from './usePublish';
@@ -21,15 +22,17 @@ export function PublishControl({ id, state }: PublishControlProps): JSX.Element 
   ) : null;
 }
 
-export function UnpublishQuestion({
-  publishing,
-  open,
-  close,
-}: {
+interface UnpublishQuestionProps {
   publishing: Publishing;
   open: boolean;
   close: () => void;
-}): JSX.Element {
+  /** Of a course with a classroom session, where people may be signed up. */
+  sessionsOf?: string;
+}
+
+export function UnpublishQuestion(props: UnpublishQuestionProps): JSX.Element {
+  const { publishing, open, close, sessionsOf } = props;
+  const kept = useKeptInCourse(open ? sessionsOf : undefined);
   const unpublish = async () => {
     await publishing.change(false);
     close();
@@ -40,7 +43,7 @@ export function UnpublishQuestion({
       onClose={close}
       onConfirm={() => void unpublish()}
       title={C.unpublishTitle}
-      message={C.unpublishBody}
+      message={kept ? `${C.unpublishBody} ${kept}` : C.unpublishBody}
       confirmLabel={C.unpublish}
       loading={publishing.busy}
     />

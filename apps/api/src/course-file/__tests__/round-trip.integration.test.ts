@@ -1,9 +1,18 @@
 import { CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
-import { COACH_ITEM, ROLEPLAY_ITEM } from '@open-lms/db/testing';
+import {
+  COACH_ITEM,
+  ROLEPLAY_ITEM,
+  seedCourse,
+  seedItem,
+  seedModule,
+  seedSessionDate,
+  SESSION_ITEM,
+} from '@open-lms/db/testing';
 import {
   type CourseWorld,
+  EMPTY,
   filesIn,
   jsonIn,
   openCourseWorld,
@@ -89,6 +98,22 @@ describe('a course that is downloaded and brought in again', () => {
       durationSeconds: 60,
       file: { fileName: 'lesson.mp4' },
     });
+    expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+  });
+
+  it('keeps the dates to come of a classroom session, and no others', async () => {
+    const organisationId = w.org;
+    const courseId = await seedCourse(w.db, organisationId, EMPTY);
+    const module = await seedModule(w.db, { organisationId, courseId });
+    const of = { organisationId, itemId: await seedItem(w.db, module, 0, SESSION_ITEM) };
+    await seedSessionDate(w.db, { ...of, place: 'Room 7', places: 3 });
+    await seedSessionDate(w.db, { ...of, inHours: -72 });
+    await seedSessionDate(w.db, { ...of, canceledAt: new Date() });
+    const zip = await w.download(author, courseId);
+    const { version, modules } = jsonIn(await filesIn(zip));
+    const dates = [expect.objectContaining({ place: 'Room 7', places: 3, link: null })];
+    expect([version, modules[0].lessons[0].content]).toEqual([10, { kind: 'session', dates }]);
+    const { course } = await w.bringIn(author, zip);
     expect((await w.download(author, course.id)).equals(zip)).toBe(true);
   });
 

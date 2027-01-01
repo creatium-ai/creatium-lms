@@ -6,6 +6,7 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
+import { useAddSession, type AddSession } from '../../_session/useAddSession';
 import { isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
@@ -83,12 +84,13 @@ interface SubmitProps {
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
+  session: AddSession;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, session, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -99,6 +101,8 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
+    } else if (steps.choice === 'session' && limit === null) {
+      session.submit();
     }
   };
 
@@ -117,6 +121,7 @@ export function useAdding(props: AddDialogProps) {
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
+  const session = useAddSession({ draft, form, onSave: save });
   const parts = useCourseParts(props);
   const limit = limitOf(draft, module);
   const stored = [upload.stage.kind, video.state.stage.kind];
@@ -127,10 +132,10 @@ export function useAdding(props: AddDialogProps) {
     file,
     form,
     tool,
-    ...{ picking, direct, parts, library },
+    ...{ session, picking, direct, parts, library },
     steps,
     limit,
-    onSubmit: submitOf({ steps, form, direct, file, tool, limit }),
+    onSubmit: submitOf({ steps, form, direct, file, tool, session, limit }),
   };
   return {
     ...state,

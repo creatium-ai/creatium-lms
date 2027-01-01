@@ -31,6 +31,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
+    'courses/sessions/gone.ts cancelDatesOf',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-files/page-since.ts isWrittenSince',
@@ -102,7 +103,12 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'the join to the newest package, `currentPackage`, has the condition': [
     'lesson-search/searched.ts withRules',
   ],
+  'the condition comes with `ofLesson`, which finds a classroom session': [
+    'courses/sessions/for-trainers.ts courseSessions',
+    'courses/sessions/plan.ts holdLesson',
+  ],
   'only published courses, and the database lets no deleted one be published': [
+    'courses/sessions/remind.ts dueDates',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',

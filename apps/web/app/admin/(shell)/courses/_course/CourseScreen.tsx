@@ -85,6 +85,8 @@ export interface CourseScreenProps extends Pick<
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
+  /** The dates of its classroom sessions, where it has one. */
+  sessions?: ReactNode;
   /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
   atLearners?: boolean;
   abilities: Abilities;
@@ -197,18 +199,22 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         enrolNow={mark === 'enrol'}
         tools={props.tools}
         learners={numberOf(props)}
+        hasSessions={Boolean(props.sessions)}
         onLeaving={props.onLeaving}
       />
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}
         course={
-          <CoursePanel
-            {...shared}
-            objectives={course.objectives}
-            assistants={props.assistants}
-            removed={props.removed}
-          />
+          <PageStack>
+            <CoursePanel
+              {...shared}
+              objectives={course.objectives}
+              assistants={props.assistants}
+              removed={props.removed}
+            />
+            {props.sessions}
+          </PageStack>
         }
         people={<People {...props} />}
         requests={props.requests}

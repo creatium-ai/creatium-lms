@@ -4,6 +4,7 @@ import { type Transaction } from '../../audit.js';
 import { copyPages } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { addDates, comingDatesOf } from '../sessions/copy.js';
 import { itemsIn, modulesIn } from './contents.js';
 
 type ItemRow = Omit<typeof courseItems.$inferSelect, 'createdAt' | 'updatedAt'>;
@@ -49,6 +50,24 @@ async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise
   return items.map((item) => ({ ...item, pageId: copyFor.get(item.id) ?? null }));
 }
 
+/** The dates to come of its classroom sessions. Who signed up for them stays with the course. */
+async function copyDates(
+  tx: Transaction,
+  organisationId: string,
+  items: readonly ItemRow[],
+  ids: ReadonlyMap<string, string>,
+): Promise<void> {
+  const sessions = items.filter(({ kind }) => kind === 'session').map(({ id }) => id);
+  if (sessions.length > 0) {
+    const dates = await comingDatesOf(tx, sessions);
+    await addDates(
+      tx,
+      organisationId,
+      dates.map((date) => ({ ...date, itemId: ids.get(date.itemId) ?? '' })),
+    );
+  }
+}
+
 /** Copies these lessons into a course. `moduleId` and `position` say where each of them goes. */
 export async function copyItems(
   tx: Transaction,
@@ -69,6 +88,7 @@ export async function copyItems(
       organisationId,
       items.map((item) => ({ ...item, id: ids.get(item.id) ?? '' })),
     );
+    await copyDates(tx, organisationId, items, ids);
   }
   return new Map(items.map(({ id, kind }) => [id, { id: ids.get(id) ?? '', kind }]));
 }

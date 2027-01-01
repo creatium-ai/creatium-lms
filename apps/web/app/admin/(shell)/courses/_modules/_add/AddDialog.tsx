@@ -4,6 +4,8 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
+import { SessionFields } from '../../_session/SessionFields';
+import type { AddSession } from '../../_session/useAddSession';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_COPY } from './add-copy';
@@ -64,6 +66,7 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
+  session: AddSession;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -96,6 +99,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
+  }
+  if (choice === 'session') {
+    return <SessionFields form={props.session} into={into} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;

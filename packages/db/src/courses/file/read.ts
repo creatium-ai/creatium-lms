@@ -21,6 +21,8 @@ import {
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
 import { type ScormPackageRow } from '../scorm/packages.js';
+import { comingDatesOf } from '../sessions/copy.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type FileOfLesson, lessonFilesOf } from './lesson-files.js';
 import { type FileOfVideo, videosOf } from './videos.js';
 
@@ -54,6 +56,8 @@ export interface CourseContents {
   videos: FileOfVideo[];
   /** Each PDF, Word file and slide deck once, in the order of the lessons. */
   lessonFiles: FileOfLesson[];
+  /** The dates to come of its classroom sessions. */
+  sessionDates: (SessionDateValues & { itemId: string })[];
   /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
   written: { pages: number; pictures: number; bytes: number };
 }
@@ -176,6 +180,10 @@ export const readCourseContents = (
       ...(await packagesIn(tx, course, items, take)),
       videos: await videosOf(tx, [course, ...items]),
       lessonFiles: await lessonFilesOf(tx, organisationId, items),
+      sessionDates: await comingDatesOf(
+        tx,
+        items.filter(({ kind }) => kind === 'session').map(({ id }) => id),
+      ),
       written: await writtenIn(tx, course, items),
     };
     check(contents);

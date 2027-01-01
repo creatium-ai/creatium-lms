@@ -2,8 +2,9 @@
 
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import type { AddSession } from '../../_session/useAddSession';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_LABEL, ADD_SESSION, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import type { CourseParts } from './parts/useCourseParts';
@@ -27,6 +28,7 @@ export interface ActionsProps {
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
+  session: AddSession;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
@@ -62,6 +64,9 @@ function addLabelOf({
   }
   if (choice === 'file') {
     return ADD_COPY.addFile;
+  }
+  if (choice === 'session') {
+    return ADD_SESSION;
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;

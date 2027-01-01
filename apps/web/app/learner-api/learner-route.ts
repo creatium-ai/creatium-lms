@@ -1,6 +1,6 @@
 import 'server-only';
 import { MY_COURSES_PATH } from '../(learner)/_ui/routes';
-import type { BrandPicture, Captions } from '@open-lms/contracts';
+import { CALENDAR_FILE_TYPE, type BrandPicture, type Captions } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../_api/call';
 import { jsonBody } from './json-body';
 
@@ -223,6 +223,9 @@ export const learnerZip = <P = object>(read: Reading<ArrayBuffer, P>) =>
 
 export const learnerPdf = <P = object>(read: Reading<ArrayBuffer, P>) =>
   savedFile(read, 'application/pdf', 'certificate.pdf');
+
+export const learnerCalendar = <P = object>(read: Reading<ArrayBuffer, P>) =>
+  savedFile(read, `${CALENDAR_FILE_TYPE}; charset=utf-8`, 'session.ics');
 
 const SEE_OTHER = 303;
 

@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { Actions, Panel } from './CourseView.styles';
 
 interface NotOpenProps {
-  what: 'page' | 'file';
+  what: 'page' | 'file' | 'session';
   failed: boolean;
   again: () => void;
 }

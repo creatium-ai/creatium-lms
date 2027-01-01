@@ -50,6 +50,7 @@ import {
   UNREACHABLE,
   type MockFailure,
 } from './personas.ts';
+import { answerClassroom, isClassroomPath } from './classroom-sessions.ts';
 import { answerCourseGroups, isCourseGroupsPath } from './course-groups.ts';
 import { answerSurvey, isSurveyPath } from './survey.ts';
 import { answerSetup } from './setup.ts';
@@ -150,6 +151,7 @@ const AREAS: readonly Area[] = [
   // Before the courses: the reports of the paths sit under theirs.
   { holds: isPathsPath, answer: answerPaths },
   { holds: isSurveyPath, answer: answerSurvey },
+  { holds: isClassroomPath, answer: answerClassroom },
   { holds: isAnnouncementsPath, answer: answerAnnouncements },
   { holds: isNotesPath, answer: answerNotes },
   { holds: isCourseGroupsPath, answer: answerCourseGroups },

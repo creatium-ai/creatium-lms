@@ -5,6 +5,7 @@ import { aLearner, COURSE_ID } from '../../../../../../test/courses';
 import { managerOfATeam, personWith } from '../../../../../../test/me';
 import { renderInTheme } from '../../../../../../test/render';
 import { fetchCourseLearners, fetchLessonReport } from '../../../../../_api/courses';
+import { fetchSessions } from '../../../../../_api/sessions';
 import { loadMe, type Me } from '../../../../../_api/me';
 import page from '../page';
 
@@ -18,6 +19,7 @@ vi.mock('../../../../../_api/courses', () => ({
   fetchLessonReport: vi.fn(),
   fetchReportCourses: vi.fn(),
 }));
+vi.mock('../../../../../_api/sessions', () => ({ fetchSessions: vi.fn() }));
 
 type Answer = Awaited<ReturnType<typeof fetchCourseLearners>>;
 const answer = (result: Answer) => vi.mocked(fetchCourseLearners).mockResolvedValue(result);
@@ -29,10 +31,29 @@ async function open(me: Me) {
 
 beforeEach(() => {
   vi.mocked(fetchCourseLearners).mockReset();
+  const data = { lessons: [], canPlan: false, canSeePeople: true, canMark: true };
+  vi.mocked(fetchSessions).mockReset().mockResolvedValue({ ok: true, data });
   vi.mocked(fetchLessonReport).mockReset().mockResolvedValue({ items: [] });
   answer({ ok: true, data: { items: [aLearner()], nextCursor: null } });
 });
 afterEach(cleanup);
+
+describe('classroom sessions', () => {
+  it('are there for a course that has one, and can be read again when they did not load', async () => {
+    await open(managerOfATeam());
+    expect(screen.queryByText('Classroom sessions')).toBeNull();
+    cleanup();
+    const lesson = { id: COURSE_ID, title: 'Meet the trainer', signedUp: 0, coming: [], past: [] };
+    const data = { lessons: [lesson], canPlan: false, canSeePeople: true, canMark: true };
+    vi.mocked(fetchSessions).mockResolvedValue({ ok: true, data });
+    await open(managerOfATeam());
+    expect(screen.getByText('Meet the trainer')).toBeTruthy();
+    cleanup();
+    vi.mocked(fetchSessions).mockResolvedValue({ ok: false, kind: 'error', requestId: null });
+    await open(managerOfATeam());
+    expect(screen.getByText('The dates could not be loaded.')).toBeTruthy();
+  });
+});
 
 describe('completion by lesson', () => {
   const toggle = () => screen.getByRole('button', { name: 'Completion by lesson' });

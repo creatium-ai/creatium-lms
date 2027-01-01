@@ -14,6 +14,7 @@ const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, typeof BookIcon
   link: FileIcon,
   page: FileIcon,
   file: FileIcon,
+  session: UsersIcon,
   video: PlayIcon,
   coach: ChatIcon,
   roleplay: UsersIcon,

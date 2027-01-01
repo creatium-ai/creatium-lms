@@ -2,17 +2,15 @@ import { sql } from 'drizzle-orm';
 import { dueAtOfEnrolment } from '../courses/due.js';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { cleanState } from './clean.js';
+import { ATTEMPT_TABLES } from './attempt-tables.js';
 import { LEARNING_PATH_TABLES } from './learning-path-tables.js';
 import { courseTitle, groupName, itemTitle, teamName } from './names.js';
-import { ofAttempt, own, PLACE } from './person-tables.js';
+import { ofEnrolment, own, PLACE } from './person-tables.js';
 import { RESULT_TABLES } from './result-tables.js';
-import { type GivenTable, type PersonKey } from './types.js';
+import { type GivenTable } from './types.js';
 
 const IN_COURSE = [...PLACE, 'course_id'];
 const COURSE = { course: courseTitle(sql`course_id`) };
-const ofEnrolment = ({ userId }: PersonKey) =>
-  sql`enrolment_id in (select e.id from enrolments e where e.user_id = ${userId})`;
 
 /** What a person learns, how far they got and how well. */
 export const LEARNING_TABLES: readonly GivenTable[] = [
@@ -137,37 +135,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     whose: own,
   },
   ...LEARNING_PATH_TABLES,
-  {
-    table: schema.attempts,
-    time: schema.attempts.startedAt,
-    file: 'learning',
-    as: 'attempts',
-    why: 'how far they got, and where they stopped',
-    gives: columns(
-      `id number started_at last_activity_at progress time_spent_seconds state
-       completed_at`,
-    ),
-    leaves: columns('organisation_id enrolment_id item_id past_item_id'),
-    reads: {
-      // As it was before a renewal set it aside.
-      number: sql`case when number < 0 then -number % 1000000 else number end`,
-      enrollment_id: sql`enrolment_id`,
-      course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
-      lesson: itemTitle(sql`coalesce(item_id, past_item_id)`),
-    },
-    whose: ofEnrolment,
-    clean: cleanState,
-  },
-  {
-    table: schema.launchResults,
-    time: schema.launchResults.recordedAt,
-    file: 'learning',
-    as: 'practice_scores',
-    why: 'their scores with coaches and roleplays',
-    gives: columns('attempt_id score recorded_at'),
-    leaves: columns('launch_id organisation_id'),
-    whose: ofAttempt,
-  },
+  ...ATTEMPT_TABLES,
   ...RESULT_TABLES,
   {
     table: schema.learnerSkillLevels,

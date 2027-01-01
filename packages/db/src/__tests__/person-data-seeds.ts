@@ -12,7 +12,9 @@ import { joinUnit, seedRule } from './enrolment-rules.js';
 import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { seedInbox } from './notification-seeds.js';
+import { seedItem, seedModule, SESSION_ITEM } from './module-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedSessionDate, seedSignUp } from './session-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
 
 interface Named {
@@ -112,6 +114,23 @@ async function placeInCompany(db: TestDb, { organisationId, person, admin }: Aro
   const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
   await recordConsent(db, { ...answer, actorId: admin.id });
   return { unit, group: group.id };
+}
+
+/** They were there on a date, and somebody else marked it. */
+async function attend(db: TestDb, { organisationId, person, mentor }: Around) {
+  const courseId = await seedCourse(db, organisationId, {
+    ...{ title: `Ovens ${counter}`, hasModules: true },
+    ...{ kind: null, contentUrl: null, completionRule: null },
+  });
+  const module = await seedModule(db, { organisationId, courseId });
+  const itemId = await seedItem(db, module, 0, SESSION_ITEM);
+  const [enrolment] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId: person.id, courseId })
+    .returning();
+  const dateId = await seedSessionDate(db, { organisationId, itemId, leader: mentor.name });
+  const on = { organisationId, enrolmentId: enrolment.id, itemId, dateId };
+  await seedSignUp(db, { ...on, mark: 'present', markedAt: new Date(), markedBy: mentor.id });
 }
 
 /** A course they asked for and do not have. */
@@ -343,6 +362,7 @@ export async function seedPersonData(
   const around = { organisationId, person, admin, mentor };
   const { unit, group } = await placeInCompany(db, around);
   const attempted = await giveCourses(db, around, group);
+  await attend(db, around);
   await askForCourse(db, around);
   await joinCourseGroup(db, around, attempted.courseId);
   await seedInbox(db, organisationId, person.id, attempted.courseId);

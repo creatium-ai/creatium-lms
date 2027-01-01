@@ -26,6 +26,7 @@ import {
   seedModule,
   seedPage,
   seedScormPackage,
+  SESSION_ITEM,
   toolItem,
   unnamed,
   VIDEO_ITEM,
@@ -93,6 +94,7 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   coach: { answer: 409, item: async () => COACH_ITEM },
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
+  session: { answer: 409, item: async () => SESSION_ITEM },
 };
 
 describe('the outline of a course in the preview', () => {

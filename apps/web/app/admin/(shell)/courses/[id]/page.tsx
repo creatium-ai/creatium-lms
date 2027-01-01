@@ -22,6 +22,8 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
+import { hasSession, loadSessions } from '../_sessions/load';
+import { SessionsSection } from '../_sessions/SessionsSection';
 import { loadRemoved } from '../_removed/load';
 import { loadSkillsCard } from '../_skills/load';
 import { loadOtherTools } from '../_tool/load';
@@ -115,6 +117,12 @@ async function askedFor(props: PageProps | undefined) {
   return { id: params?.id, query: query ?? {} };
 }
 
+/** The dates of its classroom sessions, or null where it has none. */
+async function sessionsOf({ id }: Course, content: Awaited<ReturnType<typeof loadModules>>) {
+  const sessions = hasSession(content) ? await loadSessions(id) : undefined;
+  return sessions === undefined ? null : <SessionsSection courseId={id} view={sessions} />;
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const { id, query } = await askedFor(props);
   const view = await loadCourseView(id);
@@ -144,6 +152,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
         requests={joining?.requests}
         content={content}
         removed={removed}
+        sessions={await sessionsOf(course, content)}
         {...numbers}
         atLearners={asksLearners(query)}
         mayRead={mayRead}

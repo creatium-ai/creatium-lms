@@ -4,6 +4,10 @@ import * as schema from '../schema.js';
 import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
+/** What hangs on an enrollment of theirs. */
+export const ofEnrolment = ({ userId }: PersonKey) =>
+  sql`enrolment_id in (select e.id from enrolments e where e.user_id = ${userId})`;
+
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
 export const ofAttempt = ({ userId }: PersonKey) =>
   sql`attempt_id in (select a.id from attempts a join enrolments e on e.id = a.enrolment_id

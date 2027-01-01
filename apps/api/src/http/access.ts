@@ -1,5 +1,10 @@
 import { type Request, type Response } from 'express';
-import { type Permission, type UnitPermission } from '@open-lms/contracts';
+import {
+  NO_LONGER_GIVEN,
+  type Permission,
+  permissionsOf,
+  type UnitPermission,
+} from '@open-lms/contracts';
 import { type UnitScope } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -10,19 +15,35 @@ export type Authenticate = (req: Request) => Promise<Principal>;
 export interface UnitAccess {
   permission: UnitPermission;
   over: 'unit';
+  /** The route changes something, so an auditor's own hold on the permission does not count. */
+  changes?: true;
 }
 export const overUnits = (permission: UnitPermission): UnitAccess => ({ permission, over: 'unit' });
+export const changesOverUnits = (permission: UnitPermission): UnitAccess => ({
+  ...overUnits(permission),
+  changes: true,
+});
+
+/** An auditor reads and changes nothing. What another role of theirs gives still counts. */
+const permissionsToChange = ({ permissions, roles }: Principal): readonly Permission[] =>
+  roles.includes(NO_LONGER_GIVEN)
+    ? permissionsOf(roles.filter((role) => role !== NO_LONGER_GIVEN))
+    : permissions;
 
 /** The units a person may reach with this access, or nothing when they hold it nowhere. */
-export function scopeOf(principal: Principal, { permission }: UnitAccess): UnitScope | undefined {
+export function scopeOf(
+  principal: Principal,
+  { permission, changes }: UnitAccess,
+): UnitScope | undefined {
   const { organisationId } = principal;
-  if (principal.permissions.includes(permission)) {
+  const held = changes ? permissionsToChange(principal) : principal.permissions;
+  if (held.includes(permission)) {
     return { organisationId, units: 'all' };
   }
-  const held = (principal.unitRoles ?? [])
+  const units = (principal.unitRoles ?? [])
     .filter((role) => role.permissions.includes(permission))
     .map((role) => role.orgUnitId);
-  return held.length > 0 ? { organisationId, units: [...new Set(held)] } : undefined;
+  return units.length > 0 ? { organisationId, units: [...new Set(units)] } : undefined;
 }
 
 /** One permission that opens a route: across the organisation, or over units too. */

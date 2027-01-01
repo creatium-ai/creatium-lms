@@ -5,6 +5,7 @@ import { type FileOfLesson } from './lesson-files.js';
 import { type NewCoursePicture } from '../cover.js';
 import { type Opening } from '../items/opening.js';
 import { type ItemContentValues } from '../modules/values.js';
+import { type SessionDateValues } from '../sessions/rows.js';
 import { type PackageFileRow } from '../package-files.js';
 import type { ScormOrder } from '../scorm/order.js';
 import { type ScormVersionName } from '../scorm/packages.js';
@@ -54,6 +55,8 @@ export interface NewCourseItem extends Partial<Opening> {
   title: string;
   description: string | null;
   content: ItemContentValues;
+  /** Only a classroom session has them. Those that have begun by now are left out. */
+  dates?: readonly SessionDateValues[];
 }
 
 /** Only an uploaded video has `videoId`, and no address. */

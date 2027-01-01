@@ -31,6 +31,7 @@ import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-
 import { sentOpening, shownMarks } from './lesson-opening.js';
 import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
+import { SESSION_VALUES } from './session-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 import { packageTeller } from './package-seen.js';
@@ -74,6 +75,9 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   }
   if (content.kind === 'file') {
     return toFileValues(content);
+  }
+  if (content.kind === 'session') {
+    return SESSION_VALUES;
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.

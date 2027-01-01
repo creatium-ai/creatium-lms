@@ -12,7 +12,7 @@ const CALL = 'https://coach.example.org/first-call';
 const CODE = `<iframe src="${CALL}" allow="microphone"></iframe>`;
 const KINDS: readonly LessonKind[] = [
   ...(['Page', 'Video', 'File', 'Web page', 'SCORM or cmi5'] as const),
-  ...(['Coach', 'Roleplay', 'Assessment', 'Simulation'] as const),
+  ...(['Coach', 'Roleplay', 'Assessment', 'Simulation', 'Classroom session'] as const),
   ...(['Outside tool', 'From the library', 'From another course'] as const),
 ];
 

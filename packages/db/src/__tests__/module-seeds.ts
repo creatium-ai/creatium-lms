@@ -47,6 +47,14 @@ export const SCORM_ITEM = {
   completionRule: 'content_reports',
 } satisfies ItemValues;
 
+export const SESSION_ITEM = {
+  kind: 'session',
+  title: 'Meet the trainer',
+  description: 'A day of practice in small groups.',
+  contentUrl: null,
+  completionRule: 'on_result',
+} satisfies ItemValues;
+
 /** A lesson that opens an outside tool of the organisation. */
 export const toolItem = (ltiToolId: string) =>
   ({
