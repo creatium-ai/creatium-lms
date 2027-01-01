@@ -1,16 +1,18 @@
 import { expect, it } from 'vitest';
-import { latePeopleTable } from '../late-people-html.js';
+import { teamPeopleTable, type TeamPerson } from '../team-people-html.js';
 import { MAIL_THEME } from '../theme.js';
+
+const table = (people: TeamPerson[]) => teamPeopleTable(people, 'Late');
 
 const priya = {
   name: 'Priya Nair',
   courses: [
-    { title: 'Fire safety basics', late: '34 days' },
-    { title: 'Lifting safely', late: '31 days' },
+    { title: 'Fire safety basics', value: '34 days' },
+    { title: 'Lifting safely', value: '31 days' },
     { title: 'And 2 more courses' },
   ],
 };
-const tom = { name: 'Tom Okafor', courses: [{ title: 'Lifting safely', late: '33 days' }] };
+const tom = { name: 'Tom Okafor', courses: [{ title: 'Lifting safely', value: '33 days' }] };
 
 /** The cells of each row, without their styles. */
 const rowsOf = (html: string) =>
@@ -22,7 +24,7 @@ const rowsOf = (html: string) =>
   );
 
 it('names each column and each person in a header cell, and leaves no cell empty', () => {
-  expect(rowsOf(latePeopleTable([priya, tom]))).toEqual([
+  expect(rowsOf(table([priya, tom]))).toEqual([
     ['th scope="col" Person', 'th scope="col" Course', 'th scope="col" Late'],
     ['th scope="row" rowspan="3" Priya Nair', 'td Fire safety basics', 'td 34&nbsp;days'],
     ['td Lifting safely', 'td 31&nbsp;days'],
@@ -32,14 +34,14 @@ it('names each column and each person in a header cell, and leaves no cell empty
 });
 
 it('is a table for data, not for layout, that fills the column with set widths', () => {
-  const html = latePeopleTable([priya]);
+  const html = table([priya]);
   expect(html).toMatch(/^<table width="100%"[^>]*table-layout:fixed/);
   expect(html).not.toContain('role=');
   expect(html.match(/ width="\w+%?"/g)).toEqual([' width="100%"', ' width="30%"', ' width="76"']);
 });
 
 it('sets the type and color on every cell, with a class for dark mode', () => {
-  const cells = latePeopleTable([priya, tom]).match(/<t[hd][ >][^>]*/g) ?? [];
+  const cells = table([priya, tom]).match(/<t[hd][ >][^>]*/g) ?? [];
   expect(cells).toHaveLength(12);
   for (const cell of cells) {
     expect(cell).toMatch(/class="(ink|muted)( hairline)?"/);
@@ -54,7 +56,7 @@ it('sets the type and color on every cell, with a class for dark mode', () => {
 
 it('lets long names and titles break anywhere, but not the days', () => {
   const [name, title, late] =
-    latePeopleTable([tom])
+    table([tom])
       .split('<tbody>')[1]
       .match(/<t[hd][ >][^>]*/g) ?? [];
   expect(name).toContain('overflow-wrap:anywhere;word-break:break-word');
@@ -63,13 +65,13 @@ it('lets long names and titles break anywhere, but not the days', () => {
 });
 
 it('keeps the number and its unit together in "Less than 1 day"', () => {
-  const courses = [{ title: 'Art', late: 'Less than 1 day' }];
-  expect(latePeopleTable([{ name: 'Jo', courses }])).toContain('>Less than 1&nbsp;day</td>');
+  const courses = [{ title: 'Art', value: 'Less than 1 day' }];
+  expect(table([{ name: 'Jo', courses }])).toContain('>Less than 1&nbsp;day</td>');
 });
 
 it('escapes everything it is given', () => {
-  const courses = [{ title: '<i>"A" & B</i>', late: '<2 days' }, { title: '<b>more</b>' }];
-  const html = latePeopleTable([{ name: '</th><script>', courses }]);
+  const courses = [{ title: '<i>"A" & B</i>', value: '<2 days' }, { title: '<b>more</b>' }];
+  const html = table([{ name: '</th><script>', courses }]);
   expect(html).toContain('>&lt;/th&gt;&lt;script&gt;</th>');
   expect(html).toContain('>&lt;i&gt;&quot;A&quot; &amp; B&lt;/i&gt;</td>');
   expect(html).toContain('>&lt;2&nbsp;days</td>');

@@ -23,6 +23,7 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'courses/learner-status.ts': [1, 'reports keep everyone, as the counts do'],
   'courses/my-course.ts': [2, 'the lists still show the course, and say that access ended'],
   'courses/progress-counts.ts': [1, 'reports keep everyone'],
+  'due-reminders/finished.ts': [1, 'who finished a course keeps that after the end'],
   'enrolment-rules/after-course.ts': [
     3,
     'who finished a course keeps that after the end, and who holds the next one has it already',

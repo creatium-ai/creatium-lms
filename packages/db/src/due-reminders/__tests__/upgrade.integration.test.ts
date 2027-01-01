@@ -17,6 +17,7 @@ it('keeps learner reminders on without opting existing companies into manager em
     expect(await findReminderSettings(db, org)).toEqual({
       enabled: true,
       managers: false,
+      completions: false,
       daysBefore: [14],
       daysAfter: [3],
     });
@@ -24,7 +25,9 @@ it('keeps learner reminders on without opting existing companies into manager em
     const other = await seedOrganisation(db);
     await db.execute(sql`insert into due_reminder_settings
       (organisation_id, enabled, days_before, days_after) values (${other}, true, '{7}', '{1}')`);
-    expect(await findReminderSettings(db, other)).toMatchObject({ enabled: true, managers: false });
+    expect(await findReminderSettings(db, other)).toMatchObject({
+      ...{ enabled: true, managers: false, completions: false },
+    });
   } finally {
     await close();
   }
