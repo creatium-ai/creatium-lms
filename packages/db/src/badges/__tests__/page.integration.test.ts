@@ -127,9 +127,9 @@ describe('the public page of a badge', () => {
 
   it('is not there for someone who was deactivated, or in a closed company', async () => {
     const key = await opened();
-    await setMe({ status: 'deactivated' });
+    await setMe({ status: 'deactivated', deactivatedAt: new Date() });
     expect(await findBadgePage(t.db, key)).toBeUndefined();
-    await setMe({ status: 'active' });
+    await setMe({ status: 'active', deactivatedAt: null });
     expect(await findBadgePage(t.db, key)).toBeDefined();
     await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
     expect(await findBadgePage(t.db, key)).toBeUndefined();
