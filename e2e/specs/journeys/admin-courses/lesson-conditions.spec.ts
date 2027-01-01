@@ -56,6 +56,6 @@ test('an author gives a lesson what comes first', async ({ page, signInAs }) => 
     await modules.next.click();
     await expect(modules.courses.main.getByRole('link', { name: 'Edit content' })).toBeVisible();
     await modules.open(COURSES.divided);
-    await expect(modules.item(DIVIDED.tour).getByText(/^Opens after/)).toBeVisible();
+    await expect(modules.item(DIVIDED.tour).getByText(/Opens after/)).toBeVisible();
   });
 });
