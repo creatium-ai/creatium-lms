@@ -16,6 +16,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
+vi.mock('../../../_api/my-notes', () => ({ readMyNotes: async () => ({ ok: false }) }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/brand', () => ({ loadBrand: async () => ({ theme }) }));
 vi.mock('../../../_api/learning', () => ({

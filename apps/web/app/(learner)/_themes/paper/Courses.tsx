@@ -6,6 +6,7 @@ import type { CourseFilter } from '../../_courses/filter-rows';
 import { hasNoCourses } from '../../_courses/no-courses';
 import { useFoundLessons } from '../../_courses/use-found-lessons';
 import { useListed } from '../../_courses/use-listed';
+import { WithNotesLink } from '../../_notes/NotesLink';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { StaleLearnerState } from '../../_ui/StaleLearnerState';
 import { useAdded } from '../_shared/added-courses';
@@ -86,7 +87,9 @@ function NonEmptyCourses({
 
   return (
     <div className={`${ui.pane} ${className}`}>
-      <h1 className={ui.title}>{title}</h1>
+      <WithNotesLink>
+        <h1 className={ui.title}>{title}</h1>
+      </WithNotesLink>
       <Listed {...props} searchState={{ filter, onChange, found }} />
     </div>
   );
