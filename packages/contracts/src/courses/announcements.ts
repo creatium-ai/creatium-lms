@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { type Permission } from '../access.js';
+import { MAX_NOTIFICATION_TITLE, NotificationTitle } from '../notifications.js';
 import { canBeSeen, NOT_SEEN } from '../seen-name.js';
-import { CourseParams, manyLines, NO_CONTROL, oneLine } from './course.js';
+import { CourseParams, manyLines, NO_CONTROL } from './course.js';
 
-/** As long as the title of a notification, which it becomes when it is sent as one. */
-export const MAX_ANNOUNCEMENT_TITLE = 80;
+/** The title of a notification, which it becomes when it is sent as one. */
+export const MAX_ANNOUNCEMENT_TITLE = MAX_NOTIFICATION_TITLE;
 export const MAX_ANNOUNCEMENT_TEXT = 2000;
 
 /**
@@ -25,13 +26,7 @@ export const SEES_ANNOUNCEMENT_COUNTS = [
 const id = z.guid();
 const count = z.int().nonnegative();
 const words = {
-  title: z
-    .string()
-    .trim()
-    .min(1)
-    .max(MAX_ANNOUNCEMENT_TITLE)
-    .refine(oneLine, NO_CONTROL)
-    .refine(canBeSeen, NOT_SEEN),
+  title: NotificationTitle,
   text: z
     .string()
     .trim()
