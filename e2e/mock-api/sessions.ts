@@ -152,6 +152,7 @@ function newSession(person: PersonKey): Session {
       connections: 0,
       certificate: 0,
       grades: 0,
+      skillCourses: 0,
       paths: 0,
       playback: 0,
       profile: 0,
