@@ -161,7 +161,8 @@ it('says what a new file changes, and ticks only what was allowed before', async
     allow: { fields: ['name'], roster: 'names', events: [] },
     seen: 'as it was',
   });
-  expect(await screen.findByText('The tool was updated.')).toBeTruthy();
+  // Once to be read out, and once to be seen.
+  expect((await screen.findAllByText('The tool was updated.')).length).toBeGreaterThan(0);
   expect(installAddonAction).not.toHaveBeenCalled();
 });
 

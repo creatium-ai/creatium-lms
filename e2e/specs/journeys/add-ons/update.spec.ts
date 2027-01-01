@@ -57,7 +57,8 @@ test('an admin updates an add-on, and is asked again about what it wants more', 
     await expect(dialog.getByRole('heading', { name: 'Quiz by Example is updated' })).toBeVisible();
     await expect(dialog.getByText(/^whsec_/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('The tool was updated.')).toBeVisible();
+    // Twice on the page: once to be read out, and once to be seen.
+    await expect(page.getByText('The tool was updated.').last()).toBeVisible();
     await expect(row).toContainText('role');
   });
 

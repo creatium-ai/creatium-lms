@@ -25,12 +25,14 @@ test('an admin pauses an add-on, turns it back on and removes it', async ({
     await page.getByRole('button', { name: 'Actions for Quiz by Example' }).click();
     await page.getByRole('menuitem', { name: what, exact: true }).click();
   };
+  // What asks for a yes is an alert dialog, which the role "dialog" does not find.
+  const question = page.getByRole('alertdialog');
 
   await test.step('the page names what stops and what stays first', async () => {
     await ask('Pause');
-    await expect(dialog.getByText(/^Nobody can open it/)).toBeVisible();
+    await expect(question.getByText(/^Nobody can open it/)).toBeVisible();
     await expectSound(page);
-    await dialog.getByRole('button', { name: 'Pause', exact: true }).click();
+    await question.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(row).toContainText('Paused: it does nothing until you turn it back on');
     await atEverySize(page, async () => {
       await expect(row).toBeVisible();
@@ -39,16 +41,16 @@ test('an admin pauses an add-on, turns it back on and removes it', async ({
 
   await test.step('it is turned back on', async () => {
     await ask('Turn back on');
-    await dialog.getByRole('checkbox', { name: /^Do not send the messages/ }).check();
+    await question.getByRole('checkbox', { name: /^Do not send the messages/ }).check();
     await expectSound(page);
-    await dialog.getByRole('button', { name: 'Turn back on' }).click();
+    await question.getByRole('button', { name: 'Turn back on' }).click();
     await expect(row).not.toContainText('Paused');
   });
 
   await test.step('it is removed, after what goes was said', async () => {
     await ask('Remove');
-    await expect(dialog.getByText(/^This removes its access/)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Remove tool' }).click();
+    await expect(question.getByText(/^This removes its access/)).toBeVisible();
+    await question.getByRole('button', { name: 'Remove tool' }).click();
     await expect(row).toHaveCount(0);
   });
 });
