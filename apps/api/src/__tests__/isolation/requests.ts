@@ -1311,6 +1311,7 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/connector-apps/:provider': at(() => APP),
   'GET /me/connectors': at(() => '/me/connectors'),
   'GET /cloud-files': at(() => '/cloud-files'),
+  'GET /me/cloud-files': at(() => '/me/cloud-files'),
   'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
   'PUT /me/connectors/:provider/coaches': at(
     () => '/me/connectors/google_drive/coaches',
@@ -1377,4 +1378,9 @@ export const leftOut: Record<string, string> = {
   'POST /cloud-files/open': 'the secret state is the credential, and it is one person’s',
   'POST /cloud-files/list': 'the secret ticket is the credential, and it is one person’s',
   'POST /cloud-files/copy': 'the secret ticket is the credential, and it is one person’s',
+  'POST /me/cloud-files/:provider/sign-in': 'sends the caller to the provider',
+  'POST /me/cloud-files/open': 'the secret state is the credential, and it is one person’s',
+  'POST /me/cloud-files/list': 'the secret ticket is the credential, and it is one person’s',
+  'POST /me/attempts/:attemptId/hand-in-files/:fileId/copy':
+    'the secret ticket is the credential, and it is one person’s',
 };

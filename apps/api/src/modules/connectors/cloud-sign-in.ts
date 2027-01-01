@@ -1,5 +1,5 @@
 import { googleDriveFiles, oneDriveFiles, type CloudFileSource } from '@open-lms/connectors';
-import { CLOUD_FILE_STATE, LESSON_FILE_TYPES } from '@open-lms/contracts';
+import { CLOUD_FILE_STATE, HAND_IN_FILE_TYPES, LESSON_FILE_TYPES } from '@open-lms/contracts';
 import {
   findSignIn,
   listApps,
@@ -16,9 +16,17 @@ const FINISH_MS = 25_000;
 /** One sealed text holds the app it was made with too, so it is never used with another. */
 const SPACE = ' ';
 
-const SOURCES: readonly CloudFileSource[] = [googleDriveFiles, oneDriveFiles].map((make) =>
-  make(LESSON_FILE_TYPES),
-);
+export type CloudSources = readonly CloudFileSource[];
+const sourcesFor = (types: readonly string[]): CloudSources =>
+  [googleDriveFiles, oneDriveFiles].map((make) => make(types));
+export const LESSON_SOURCES = sourcesFor(LESSON_FILE_TYPES);
+export const HAND_IN_SOURCES = sourcesFor(HAND_IN_FILE_TYPES);
+
+/** Where files are picked from, and through which apps. */
+export interface CloudPlaces {
+  connectors: Connectors;
+  sources: CloudSources;
+}
 
 const hashOf = (text: string): string => sha256(text).digest('hex');
 const ownerOf = (person: SignInOwner, { id }: CloudFileSource) =>
@@ -27,11 +35,11 @@ const ownerOf = (person: SignInOwner, { id }: CloudFileSource) =>
 /** The places whose app the company has set up. */
 export async function offeredSources(
   db: Database,
-  { personal }: Connectors,
+  { connectors: { personal }, sources }: CloudPlaces,
   organisationId: string,
 ): Promise<CloudFileSource[]> {
   const apps = personal ? await listApps(db, organisationId) : [];
-  return SOURCES.filter((source) => {
+  return sources.filter((source) => {
     const app = apps.find(({ provider }) => provider === source.provider);
     return app && (app.clientId !== null || personal?.readyMade?.has(source.provider));
   });
@@ -68,11 +76,11 @@ interface Opened {
 /** What was kept, while the company still uses the app it was made with. */
 async function reopen(
   db: Database,
-  connectors: Connectors,
+  { connectors, sources }: CloudPlaces,
   person: SignInOwner,
   row: StartedSignIn | undefined,
 ): Promise<Opened | undefined> {
-  const source = SOURCES.find(({ id }) => id === row?.provider);
+  const source = sources.find(({ id }) => id === row?.provider);
   if (!row || !source) {
     return undefined;
   }
@@ -86,11 +94,11 @@ async function reopen(
 /** Where the person signs in for one file. Undefined when their company has no usable app. */
 export async function beginCloudSignIn(
   db: Database,
-  connectors: Connectors,
+  { connectors, sources }: CloudPlaces,
   person: SignInOwner,
   provider: string,
 ): Promise<string | undefined> {
-  const source = SOURCES.find((one) => one.provider === provider);
+  const source = sources.find((one) => one.provider === provider);
   const used = source && (await appFor(db, connectors, person.organisationId, provider));
   if (!used || !connectors.personal) {
     return undefined;
@@ -112,16 +120,17 @@ export async function beginCloudSignIn(
  */
 export async function openCloudFiles(
   db: Database,
-  connectors: Connectors,
+  places: CloudPlaces,
   person: SignInOwner,
   { state, code }: { state: string; code: string },
 ): Promise<string | undefined> {
+  const { connectors } = places;
   // A sign-in to connect an account is left alone, and so is the word of an opened one.
   if (!state.startsWith(CLOUD_FILE_STATE) || !connectors.personal) {
     return undefined;
   }
   const taken = await takeSignIn(db, person, hashOf(state));
-  const opened = await reopen(db, connectors, person, taken);
+  const opened = await reopen(db, places, person, taken);
   if (!opened) {
     return undefined;
   }
@@ -141,7 +150,7 @@ export interface CloudAccess {
 /** The place a ticket opens, for the person it was given to. */
 export async function cloudAccess(
   db: Database,
-  connectors: Connectors,
+  places: CloudPlaces,
   person: SignInOwner,
   ticket: string,
 ): Promise<CloudAccess | undefined> {
@@ -150,7 +159,7 @@ export async function cloudAccess(
     return undefined;
   }
   const row = await findSignIn(db, person, hashOf(ticket));
-  const opened = await reopen(db, connectors, person, row);
+  const opened = await reopen(db, places, person, row);
   return opened && { source: opened.source, token: opened.text };
 }
 

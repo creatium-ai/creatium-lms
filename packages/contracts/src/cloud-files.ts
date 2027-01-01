@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { FinishSignInBody } from './connectors.js';
 
-/** Where an author can copy a file from. */
+/** Where a file can be copied from: by an author for a course, or by a learner for their work. */
 export const CloudProvider = z.enum(['google_drive', 'onedrive']);
 export type CloudProvider = z.infer<typeof CloudProvider>;
 
