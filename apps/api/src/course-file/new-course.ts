@@ -14,12 +14,14 @@ import { toFileValues } from '../routes/file-values.js';
 import { sentOpening } from '../routes/lesson-opening.js';
 import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
+import { toQuestionSetValues } from '../routes/question-set-values.js';
 import { SESSION_VALUES, toDateValues } from '../routes/session-shapes.js';
 
 import { type CheckedFile } from './check-file.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type ComingAlong, type CourseFile, isTool } from './format.js';
 import { type UploadedVideo } from './check-videos.js';
+import { NewQuestions } from './questions.js';
 import { type Place, type Places, type Uploaded } from './store-uploads.js';
 
 interface Made {
@@ -42,6 +44,7 @@ type PlayedContent = Extract<ComingAlong, { package: string }>;
 class Lessons {
   readonly pages: CourseFromFile['pages'] = [];
   readonly packages: NewPackageRow[] = [];
+  readonly questions = new NewQuestions();
   private readonly turns: ReadonlyMap<string, { from: CheckedPackage; next: number }>;
 
   constructor(private readonly made: Made) {
@@ -67,6 +70,8 @@ class Lessons {
         return toFileValues({ fileId: placeOf(this.made.places.lessonFiles, content.file).id });
       case 'session':
         return SESSION_VALUES;
+      case 'questions':
+        return toQuestionSetValues(this.questions.toSet(content));
       default:
         return toValues(content) as ItemContentValues;
     }
@@ -166,6 +171,7 @@ export function newCourse(id: string, made: Made): CourseFromFile {
     pictures: written.pictures,
     pages: lessons.pages,
     packages: lessons.packages,
+    questions: lessons.questions.made,
     videos: videosOf(made),
     lessonFiles: lessonFilesOf(made),
   };

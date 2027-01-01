@@ -12,6 +12,7 @@ import { addDates } from '../sessions/copy.js';
 import { type CourseFromFile, type CourseFromFileResult } from './new-course.js';
 import { addLessonFiles } from './lesson-files.js';
 import { keepFiles } from './new-files.js';
+import { addQuestions } from './questions.js';
 import { addPackages, addPages, addPictures, addVideos } from './write-files.js';
 
 /** Nothing is written: they say so to the caller of the transaction. */
@@ -113,6 +114,7 @@ async function write(tx: Transaction, actor: AuditActor, file: CourseFromFile): 
   }
   await addVideos(tx, actor, made.videos);
   await addLessonFiles(tx, actor, made.lessonFiles);
+  await addQuestions(tx, actor, made.questions);
   const course = await addCourse(tx, organisationId, made);
   await addPictures(tx, course, made);
   await addPages(tx, organisationId, made.pages);

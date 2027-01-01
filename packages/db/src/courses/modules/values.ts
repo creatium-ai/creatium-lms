@@ -1,6 +1,7 @@
 import { type Selection, selected } from '../../assessment-skills.js';
 import * as schema from '../../schema.js';
 import { type Opening } from '../items/opening.js';
+import { type QuestionSet } from '../../schema.js';
 import { shownIn } from '../items/shown.js';
 import {
   linkColumns,
@@ -27,6 +28,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     fileId?: string | null;
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
+    /** Only a lesson of questions has one. */
+    questionSet?: QuestionSet | null;
   };
 
 /** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
@@ -43,6 +46,7 @@ export function itemColumns({
   pageId = null,
   fileId = null,
   videoId = null,
+  questionSet = null,
   ...content
 }: ItemContentValues) {
   const skillIds = selected({ kind, ...content });
@@ -53,12 +57,20 @@ export function itemColumns({
     pageId,
     fileId,
     videoId,
+    questionSet,
     ...(skillIds.length > 0 && { skillIds }),
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file', 'session'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = [
+  'scorm',
+  'cmi5',
+  'page',
+  'file',
+  'session',
+  'questions',
+];
 
 interface Playing {
   kind: CourseKindName;
@@ -90,6 +102,7 @@ export const OPENED_ITEM_KINDS = [
   'file',
   'lti',
   'session',
+  'questions',
 ] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
@@ -146,6 +159,8 @@ export interface ItemValues extends Selection, Partial<Opening> {
   fileId: string | null;
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
+  /** Only a lesson of questions has one. */
+  questionSet?: QuestionSet | null;
 }
 
 export interface StoredItem extends ItemValues {

@@ -31,6 +31,16 @@ export const LESSON_SECTIONS: Readonly<Record<string, Section>> = {
       ['recorded_at', 'Recorded'],
     ],
   },
+  question_tries: {
+    title: 'Answers to the questions of lessons',
+    columns: [
+      ['number', 'Try'],
+      ['score', 'Score (0 to 100)'],
+      ['passed', 'Passed'],
+      ['started_at', 'Started'],
+      ['finished_at', 'Finished'],
+    ],
+  },
   session_sign_ups: {
     title: 'Classroom sessions',
     columns: [

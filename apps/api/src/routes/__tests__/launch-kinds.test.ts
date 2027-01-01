@@ -50,8 +50,9 @@ async function toolCourse() {
 }
 
 // These are only ever a lesson of a course: see `lesson-pages.integration.test.ts`,
-// `lesson-files.integration.test.ts` and `sessions.integration.test.ts`.
-const LESSON_ONLY = ['page', 'file', 'session'] as const satisfies CourseKind[];
+// `lesson-files.integration.test.ts`, `sessions.integration.test.ts` and
+// `my-questions.integration.test.ts`.
+const LESSON_ONLY = ['page', 'file', 'session', 'questions'] as const satisfies CourseKind[];
 type WholeKind = Exclude<CourseKind, (typeof LESSON_ONLY)[number]>;
 const isWhole = (kind: CourseKind): kind is WholeKind => !LESSON_ONLY.some((only) => only === kind);
 

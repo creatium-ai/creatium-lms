@@ -12,6 +12,8 @@ const PATH: Readonly<Record<IconKind, string>> = {
   page: 'M6 3.5h8l4.5 4.500V20.500H6zM14 3.500V8h4.500M9 12h6M9 15.500h6',
   // The sheet of a page, with an arrow up into it in place of lines.
   file: 'M6 3.5h8l4.5 4.500V20.500H6zM14 3.500V8h4.500M12 17.500v-5.500M9.500 14.300L12 11.800l2.500 2.500',
+  questions:
+    'M4 4.5h16v12h-9l-4 3.5v-3.5H4zM9.800 8.700a2.200 2.200 0 1 1 3.200 2c-.7.3-1 .7-1 1.300M12 14v.1',
   video:
     'M4 6.5h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zM16.5 10.5l5-2.5v8l-5-2.5',
   coach: 'M12 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5 20c1-3.5 3.6-5.5 7-5.5s6 2 7 5.5',

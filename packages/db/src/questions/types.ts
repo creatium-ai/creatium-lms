@@ -25,6 +25,8 @@ export interface QuestionFilter {
   category?: string;
   /** True lists what was put away, false what is offered. */
   archived: boolean;
+  /** Only these, whether they are archived or not. */
+  ids?: string[];
   after?: QuestionListKey;
   limit: number;
 }

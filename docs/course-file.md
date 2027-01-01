@@ -112,7 +112,12 @@ lesson of a module. Version 4 has a PDF, Word file or slide deck as a lesson. Ve
 package that says which lessons to finish first. Version 6 has an optional lesson. Version 7 has a
 hidden lesson or module. Version 8 has a day that a lesson or a module opens. Version 10 has a classroom
 session, with its dates to come and nobody who signed up. Version 11 has such a date in the
-[meeting room](online-meetings.md). Other courses still use version 1. Every version up to 11 can be imported.
+[meeting room](online-meetings.md). Version 12 has a lesson of questions. Other courses still use
+version 1. Every version up to 12 can be imported.
+
+Questions that a lesson has chosen are in the file with their right answers, and go into the question
+bank of the LMS that imports it. For a lesson that takes questions of a category, the file has only the
+name of the category: write questions under that name after the import.
 
 A file in which every lesson is optional is refused. When the only required lesson opened an outside tool
 that is left out, the draft is made and the answer names the tool. Make another lesson required before you

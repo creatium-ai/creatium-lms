@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Category, manyLines, NO_CONTROL, oneLine } from './courses/course.js';
 import { pageOf } from './courses/paging.js';
+import { MAX_SET_QUESTIONS } from './courses/question-set.js';
 import { LibraryListQuery } from './library.js';
 
 export const MAX_QUESTION_TEXT = 500;
@@ -145,7 +146,15 @@ export const QuestionListQuery = LibraryListQuery.pick({
   limit: true,
   search: true,
   archived: true,
-}).extend({ category: Category.min(1).optional() });
+}).extend({
+  category: Category.min(1).optional(),
+  /** Only these questions, with commas between them, also the archived ones. */
+  ids: z
+    .string()
+    .transform((ids) => ids.split(','))
+    .pipe(z.array(z.guid()).max(MAX_SET_QUESTIONS))
+    .optional(),
+});
 export type QuestionListQuery = z.infer<typeof QuestionListQuery>;
 
 /** Newest first. `total` counts what fits the search and the category, over all pages. */

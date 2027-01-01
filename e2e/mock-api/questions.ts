@@ -47,9 +47,12 @@ const named = (category: string | null): string => category?.toLowerCase() ?? ''
 function pageOf(bank: readonly Question[], { searchParams }: URL): Answer {
   const search = searchParams.get('search')?.toLowerCase() ?? '';
   const category = searchParams.get('category');
+  const ids = searchParams.get('ids')?.split(',');
   const fits = bank.filter(
     (one) =>
-      (one.archivedAt !== null) === (searchParams.get('archived') === 'true') &&
+      (ids?.includes(one.id) ?? true) &&
+      (ids !== undefined ||
+        (one.archivedAt !== null) === (searchParams.get('archived') === 'true')) &&
       one.text.toLowerCase().includes(search) &&
       (category === null || named(one.category) === named(category)),
   );

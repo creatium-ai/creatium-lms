@@ -16,6 +16,8 @@ import {
   hideItem,
   PAGE_ITEM,
   pageDoc,
+  questionsItem,
+  seedQuestion,
   ROLEPLAY_ITEM,
   seedCmi5Package,
   seedCourse,
@@ -95,6 +97,10 @@ const KINDS: Record<CourseKind, { answer: number; item: () => Promise<NewItem> }
   roleplay: { answer: 409, item: async () => ROLEPLAY_ITEM },
   file: { answer: 409, item: fileItem },
   session: { answer: 409, item: async () => SESSION_ITEM },
+  questions: {
+    answer: 409,
+    item: async () => questionsItem({ questionIds: [await seedQuestion(w.db, w.org)] }),
+  },
 };
 
 describe('the outline of a course in the preview', () => {

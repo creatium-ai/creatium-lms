@@ -5,7 +5,7 @@ export type LinkedKind = LinkActivity | 'link';
 
 /** What the first step asks. */
 export type Choice =
-  LinkedKind | 'page' | 'file' | 'package' | 'tool' | 'session' | 'library' | 'course';
+  LinkedKind | Filled | 'page' | 'file' | 'package' | 'tool' | 'library' | 'course';
 
 export const TO_READ = [
   'page',
@@ -22,14 +22,21 @@ export const TO_PRACTICE = [
   'simulation',
 ] as const satisfies readonly Choice[];
 
-export type Tiled = (typeof TO_READ | typeof TO_PRACTICE)[number] | 'session';
+/** What is filled in here, without a link and without a file. */
+export const FILLED = ['session', 'questions'] as const;
+export type Filled = (typeof FILLED)[number];
+
+export const isFilled = (choice: Choice | null): choice is Filled =>
+  FILLED.some((filled) => filled === choice);
+
+export type Tiled = (typeof TO_READ | typeof TO_PRACTICE)[number] | Filled;
 
 const OTHERS: readonly Choice[] = [
+  ...FILLED,
   'page',
   'file',
   'package',
   'tool',
-  'session',
   'library',
   'course',
 ];

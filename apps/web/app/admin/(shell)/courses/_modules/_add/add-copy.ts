@@ -1,4 +1,4 @@
-import type { Choice, LinkedKind, Tiled } from './choices';
+import type { Choice, Filled, LinkedKind, Tiled } from './choices';
 
 const LINKED = 'Link or embed code';
 
@@ -45,6 +45,7 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   assessment: { name: 'Assessment', format: 'Link' },
   simulation: { name: 'Simulation', format: LINKED },
   session: { name: 'Classroom session', format: 'Dates to sign up for' },
+  questions: { name: 'Questions', format: 'From the question bank' },
 };
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
@@ -57,6 +58,7 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
   session: 'Add a classroom session',
+  questions: 'Add questions',
   tool: 'Add an outside tool',
   library: 'From the library',
   course: 'From another course',
@@ -78,7 +80,10 @@ export const addChosen = (count: number): string =>
   count > 1 ? `Add ${count} lessons` : 'Add lesson';
 
 export const ADD_TOOL = 'Add tool';
-export const ADD_SESSION = 'Add session';
+export const ADD_FILLED: Readonly<Record<Filled, string>> = {
+  session: 'Add session',
+  questions: TITLE.questions,
+};
 
 /** "Coach, link". */
 export const RECEIPT = {

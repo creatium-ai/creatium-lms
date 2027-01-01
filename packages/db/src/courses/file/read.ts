@@ -24,6 +24,7 @@ import { type ScormPackageRow } from '../scorm/packages.js';
 import { comingDatesOf } from '../sessions/copy.js';
 import { type SessionDateValues } from '../sessions/rows.js';
 import { type FileOfLesson, lessonFilesOf } from './lesson-files.js';
+import { type QuestionInFile, questionsIn } from './questions.js';
 import { type FileOfVideo, videosOf } from './videos.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
@@ -58,6 +59,8 @@ export interface CourseContents {
   lessonFiles: FileOfLesson[];
   /** The dates to come of its classroom sessions. */
   sessionDates: (SessionDateValues & { itemId: string })[];
+  /** Each question that a lesson has chosen, once. */
+  questions: QuestionInFile[];
   /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
   written: { pages: number; pictures: number; bytes: number };
 }
@@ -184,6 +187,7 @@ export const readCourseContents = (
         tx,
         items.filter(({ kind }) => kind === 'session').map(({ id }) => id),
       ),
+      questions: await questionsIn(tx, organisationId, items),
       written: await writtenIn(tx, course, items),
     };
     check(contents);

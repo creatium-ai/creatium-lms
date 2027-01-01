@@ -10,6 +10,7 @@ import {
   linkedCourses,
   moduleCourses,
   pathModuleCourses,
+  questionCourses,
   sampleCourses,
   sessionCourses,
 } from './module-courses.ts';
@@ -409,6 +410,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'package-learner': packages,
   'book-learner': bookCourses,
   'session-learner': sessionCourses,
+  'question-learner': questionCourses,
   'modules-learner': moduleCourses,
   'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,

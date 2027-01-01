@@ -2,16 +2,16 @@
 
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { AddSession } from '../../_session/useAddSession';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL, ADD_SESSION, ADD_TOOL, addChosen } from './add-copy';
+import { ADD_COPY, ADD_FILLED, ADD_LABEL, ADD_TOOL, addChosen } from './add-copy';
 import * as S from './add-styles';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import type { CourseParts } from './parts/useCourseParts';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { FilledLessons } from './useFilled';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -28,7 +28,7 @@ export interface ActionsProps {
   library: LibraryPackage;
   /** An answer is awaited, so the dialog stays. */
   isBusy: boolean;
-  session: AddSession;
+  filled: FilledLessons;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
@@ -65,8 +65,8 @@ function addLabelOf({
   if (choice === 'file') {
     return ADD_COPY.addFile;
   }
-  if (choice === 'session') {
-    return ADD_SESSION;
+  if (isFilled(choice)) {
+    return ADD_FILLED[choice];
   }
   // A package or a video goes in by itself once it is chosen.
   return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;

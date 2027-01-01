@@ -6,11 +6,11 @@ import { calledIn, type Draft, type DraftItem, type DraftModule } from '../draft
 import { LIMIT_COPY } from '../editor-copy';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import type { VideoItem } from '../useVideoItem';
-import { useAddSession, type AddSession } from '../../_session/useAddSession';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import { useDirectLessons, type DirectState } from './useDirectLessons';
 import { useAddForm, type AddForm } from './useAddForm';
 import { useAddTool, type AddTool } from './useAddTool';
+import { useFilled, type FilledLessons } from './useFilled';
 import { useLibraryPackage, type LibraryPackage } from './useLibraryPackage';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
@@ -84,13 +84,13 @@ interface SubmitProps {
   direct: DirectState;
   file: NewFile;
   tool: AddTool;
-  session: AddSession;
+  filled: FilledLessons;
   limit: string | null;
 }
 
 /** Adds what the step that is open has. */
 const submitOf =
-  ({ steps, form, direct, file, tool, session, limit }: SubmitProps) =>
+  ({ steps, form, direct, file, tool, filled, limit }: SubmitProps) =>
   (event: FormEvent) => {
     event.preventDefault();
     if (direct.review) {
@@ -101,15 +101,14 @@ const submitOf =
       file.submit();
     } else if (steps.choice === 'tool') {
       tool.submit();
-    } else if (steps.choice === 'session' && limit === null) {
-      session.submit();
+    } else if (isFilled(steps.choice) && limit === null) {
+      filled[steps.choice].submit();
     }
   };
 
 /** Everything the dialog is made of, and what its buttons do. */
 export function useAdding(props: AddDialogProps) {
   const { draft, module, start = null, onWrite } = props;
-  const formId = useId();
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: calledIn(draft, module), onSave: save });
   const files = { ...props, wentIn: form.wentIn };
@@ -121,21 +120,21 @@ export function useAdding(props: AddDialogProps) {
   const steps = useSteps(start);
   const library = useLibraryPackage(files, steps.title);
   const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
-  const session = useAddSession({ draft, form, onSave: save });
+  const filled = useFilled({ draft, form, onSave: save });
   const parts = useCourseParts(props);
   const limit = limitOf(draft, module);
   const stored = [upload.stage.kind, video.state.stage.kind];
   const state = {
-    formId,
+    formId: useId(),
     upload,
     video,
     file,
     form,
     tool,
-    ...{ session, picking, direct, parts, library },
+    ...{ filled, picking, direct, parts, library },
     steps,
     limit,
-    onSubmit: submitOf({ steps, form, direct, file, tool, session, limit }),
+    onSubmit: submitOf({ steps, form, direct, file, tool, filled, limit }),
   };
   return {
     ...state,

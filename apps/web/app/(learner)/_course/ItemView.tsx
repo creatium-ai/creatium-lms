@@ -157,6 +157,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const isRead =
     item.kind === 'page' ||
     item.kind === 'session' ||
+    item.kind === 'questions' ||
     item.hasPage === true ||
     item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;

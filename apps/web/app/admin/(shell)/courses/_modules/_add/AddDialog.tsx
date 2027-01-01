@@ -4,8 +4,6 @@ import { type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import { SessionFields } from '../../_session/SessionFields';
-import type { AddSession } from '../../_session/useAddSession';
 import { calledIn, placeOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_COPY } from './add-copy';
@@ -20,8 +18,9 @@ import { Actions } from './Actions';
 import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
-import { isLinked, type Choice } from './choices';
+import { isFilled, isLinked, type Choice } from './choices';
 import { FileStep } from './FileStep';
+import { FilledFields } from './FilledFields';
 import { LessonFields } from './LessonFields';
 import { LessonPreview } from './LessonPreview';
 import { PackageStep } from './PackageStep';
@@ -32,6 +31,7 @@ import type { CourseParts } from './parts/useCourseParts';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
+import type { FilledLessons } from './useFilled';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -66,7 +66,7 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   video: VideoItem;
   file: NewFile;
-  session: AddSession;
+  filled: FilledLessons;
   tool: AddTool;
   picking: Picking;
   direct: DirectState;
@@ -100,8 +100,8 @@ function Step(props: BodyProps): JSX.Element | null {
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={isFull} />;
   }
-  if (choice === 'session') {
-    return <SessionFields form={props.session} into={into} />;
+  if (isFilled(choice)) {
+    return <FilledFields kind={choice} lessons={props.filled} into={into} />;
   }
   if (choice === 'tool') {
     return <ToolLessonFields lesson={props.tool} into={into} />;

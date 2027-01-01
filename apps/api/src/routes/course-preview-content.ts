@@ -27,6 +27,8 @@ const OPENS: Record<CourseKind, boolean> = {
   file: false,
   // A sign-up belongs to an attempt of a learner.
   session: false,
+  // A try belongs to an attempt of a learner.
+  questions: false,
 };
 
 /** What a lesson has besides its address. */

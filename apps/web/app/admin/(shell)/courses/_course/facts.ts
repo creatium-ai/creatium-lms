@@ -1,6 +1,7 @@
 import type { CourseContentInput } from '@open-lms/contracts';
 import type { ShownContent } from '../../../../_api/course-shape';
 import type { PackageKind } from '../../../../_api/package-kind';
+import { doneText } from '../_question-lesson/copy';
 
 type Addressed = Exclude<ShownContent, { kind: PackageKind | 'other' }>;
 
@@ -42,6 +43,9 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   }
   if (content.kind === 'session') {
     return 'Done when a trainer marks the learner present';
+  }
+  if (content.kind === 'questions') {
+    return doneText(content);
   }
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];

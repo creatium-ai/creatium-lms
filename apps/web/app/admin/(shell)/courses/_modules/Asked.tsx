@@ -15,13 +15,12 @@ import {
 import { AskHideItem, AskHideModule } from './AskHide';
 import { AskRemoveItem, AskRemoveModule } from './AskRemove';
 import { EDITOR_COPY as C } from './editor-copy';
-import { ItemDialog } from './ItemDialog';
+import { ChangeItem } from './ChangeItem';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { ModuleSettings } from './ModuleSettings';
 import { askedAbout } from './module-asked';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
-import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
@@ -97,11 +96,7 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return item.content.kind === 'lti' ? (
-        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
-      ) : (
-        <ItemDialog {...dialog} onSave={editor.changeItem} />
-      );
+      return <ChangeItem {...dialog} onSave={editor.changeItem} />;
     case 'move':
       return (
         <MoveDialog

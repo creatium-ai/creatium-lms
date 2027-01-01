@@ -9,11 +9,11 @@ import { aboutFile } from '../../_lesson-file/file-copy';
 import { LessonIcon } from './ChooseStep';
 import { PARTS_COPY as P } from './parts/parts-copy';
 import type { CourseParts } from './parts/useCourseParts';
-import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
-import type { AddSession } from '../../_session/useAddSession';
+import { isFilled, isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
 import type { AddTool } from './useAddTool';
 import type { DirectState } from './useDirectLessons';
+import type { FilledLessons } from './useFilled';
 import type { LibraryPackage } from './useLibraryPackage';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
@@ -27,7 +27,7 @@ interface ReceiptProps {
   file: NewFile;
   parts: CourseParts;
   library: LibraryPackage;
-  session: AddSession;
+  filled: FilledLessons;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -91,9 +91,9 @@ function about(props: ReceiptProps): About {
       ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
       : { what: R.choose, where: R.place('', into) };
   }
-  if (choice === 'session') {
-    const title = props.session.values.title.trim();
-    return { what: TILE.session.name, where: R.place(title, into) };
+  if (isFilled(choice)) {
+    const { title } = props.filled[choice].values;
+    return { what: TILE[choice].name, where: R.place(title.trim(), into) };
   }
   return aboutLesson(props);
 }
@@ -105,9 +105,9 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** Whether something of the next one is there already. */
-function isTypingIn({ choice, form, file, tool, session }: ReceiptProps): boolean {
-  if (choice === 'session') {
-    return session.isTyped;
+function isTypingIn({ choice, form, file, tool, filled }: ReceiptProps): boolean {
+  if (isFilled(choice)) {
+    return filled[choice].isTyped;
   }
   if (choice === 'file') {
     return file.upload.stage.kind !== 'choosing';

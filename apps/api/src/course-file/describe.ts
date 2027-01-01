@@ -14,6 +14,7 @@ import {
   namedVideos,
   pagesOf,
 } from './names.js';
+import { describeQuestions, type QuestionsById } from './questions.js';
 import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
@@ -29,6 +30,7 @@ interface Names {
   videos: ReadonlyMap<string, NamedVideo>;
   /** By the id of the file. */
   files: ReadonlyMap<string, NamedFile>;
+  questions: QuestionsById;
   identifiers: Identifiers;
   dates: CourseContents['sessionDates'];
 }
@@ -130,6 +132,9 @@ function contentOf(row: Row, itemId: string | null, names: Names): InFile | null
     const dates = names.dates.filter((date) => date.itemId === itemId);
     return { kind: 'session', dates: dates.map(toDateInFile) };
   }
+  if ('questionSet' in row && row.questionSet) {
+    return describeQuestions(row.questionSet, names.questions);
+  }
   const page = pageOf(row, names);
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId, page);
@@ -178,7 +183,7 @@ const marked = ({ title, optional, hidden, ...opening }: Marked & Partial<Openin
 });
 
 function namesOf(
-  { items, played, uploads, videos, lessonFiles, sessionDates }: CourseContents,
+  { items, played, uploads, videos, lessonFiles, questions, sessionDates }: CourseContents,
   { toolKey, identifiers }: Pick<Names, 'toolKey' | 'identifiers'>,
 ): Names {
   return {
@@ -188,6 +193,7 @@ function namesOf(
     played: new Map(played.map((one) => [one.itemId, one])),
     videos: new Map(namedVideos(videos).map((video) => [video.id, video])),
     files: new Map(namedFiles(lessonFiles).map((file) => [file.id, file])),
+    questions: new Map(questions.map((question) => [question.id, question])),
     identifiers,
     dates: sessionDates,
   };

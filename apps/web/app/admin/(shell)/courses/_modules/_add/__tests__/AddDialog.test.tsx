@@ -15,7 +15,7 @@ import { AddDialog } from '../AddDialog';
 import {
   ADD_COPY as C,
   ADD_LABEL,
-  ADD_SESSION,
+  ADD_FILLED,
   ADDRESS_ERRORS,
   ROW,
   SETTINGS_TEXT,
@@ -88,6 +88,7 @@ describe('the first step', () => {
       TILE.assessment.name,
       TILE.simulation.name,
       TILE.session.name,
+      TILE.questions.name,
       ROW.course,
       TILE.page.name + TILE.page.format,
       TILE.video.name + TILE.video.format,
@@ -105,12 +106,12 @@ describe('the first step', () => {
   it('takes a classroom session, and has empty fields for the next one', async () => {
     await open();
     await press(new RegExp(`^${TILE.session.name}`));
-    await press(ADD_SESSION);
+    await press(ADD_FILLED.session);
     expect(screen.getByText(String(ITEM_ERRORS.title))).toBeTruthy();
     expect(lessons()).toEqual([]);
     type('Title', 'Meet the trainer');
     type('Short description', 'Practice in small groups.');
-    await press(ADD_SESSION);
+    await press(ADD_FILLED.session);
     expect(lessons()).toMatchObject([
       {
         title: 'Meet the trainer',

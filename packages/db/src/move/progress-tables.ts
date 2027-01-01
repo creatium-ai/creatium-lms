@@ -55,6 +55,14 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),
   },
   {
+    table: schema.questionTries,
+    moves: columns(
+      `id organisation_id attempt_id number questions answers pass_percent score passed started_at
+       finished_at`,
+    ),
+    atATime: LARGE,
+  },
+  {
     table: schema.scormAttempts,
     moves: columns(
       `attempt_id organisation_id package_id launch_id opened_at base live page applied finished

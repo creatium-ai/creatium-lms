@@ -32,6 +32,8 @@ type ContentColumns = Record<
 > & {
   /** Only an item of a course has one: its uploaded video. */
   videoId?: AnyPgColumn;
+  /** Only an item of a course has it: which questions its lesson asks. */
+  questionSet?: AnyPgColumn;
   /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
   removedAt?: AnyPgColumn;
 };
@@ -121,6 +123,14 @@ const packageRule = ({ kind, completionRule }: ContentColumns) =>
   sql`(${kind} in ('scorm', 'cmi5') and ${completionRule} = 'content_reports'
         or ${kind} = 'scorm' and ${completionRule} = 'on_open')`;
 
+/** Only a course has lessons of questions, and only enough right answers complete one. */
+const orQuestions = (t: ContentColumns) =>
+  t.questionSet
+    ? sql`
+    or (${t.kind} = 'questions' and ${t.completionRule} = 'on_result'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`
+    : sql``;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -137,7 +147,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
-      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}`,
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)${orSession(t)}${orQuestions(t)}`,
   ),
   pageFitsKind(table, t),
   check(`${table}_file_fits_kind`, fileFitsKind(t)),

@@ -4,6 +4,7 @@ import { type CourseContentValues, type CourseRow } from '../content-values.js';
 import { type FileOfLesson } from './lesson-files.js';
 import { type NewCoursePicture } from '../cover.js';
 import { type Opening } from '../items/opening.js';
+import { type QuestionInFile } from './questions.js';
 import { type ItemContentValues } from '../modules/values.js';
 import { type SessionDateValues } from '../sessions/rows.js';
 import { type PackageFileRow } from '../package-files.js';
@@ -89,6 +90,8 @@ export interface CourseFromFile {
   videos: NewVideoFile[];
   /** Each PDF, Word file and slide deck once, however many lessons are it. */
   lessonFiles: FileOfLesson[];
+  /** The questions its lessons ask, each once. They join the bank of the company. */
+  questions: QuestionInFile[];
   /** What the company stores more with it. */
   bytes: number;
 }

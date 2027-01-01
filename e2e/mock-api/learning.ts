@@ -351,7 +351,8 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file', 'lti', 'page', 'session'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti', 'page', 'session', 'questions'].includes(content.kind) ||
+  isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 

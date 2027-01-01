@@ -17,6 +17,7 @@ const NOT_HERE: Readonly<Record<MyCourseKind, string | null>> = {
   scorm: null,
   cmi5: null,
   session: 'Learners sign up for a date here. The preview doesn’t take any sign-ups.',
+  questions: 'Learners answer questions here. The preview doesn’t ask them.',
   file: 'Uploaded files can’t be opened in the preview yet.',
   lti: 'This lesson opens in another tool, which keeps its own records. The preview doesn’t open it.',
   coach: 'Learners talk to a coach here. The preview doesn’t start a session.',

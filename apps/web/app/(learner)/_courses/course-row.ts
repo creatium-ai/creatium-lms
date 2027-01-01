@@ -42,6 +42,7 @@ export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   page: 'Page',
   file: 'File',
   session: 'Classroom session',
+  questions: 'Questions',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',

@@ -106,6 +106,7 @@ export * from './person-courses.js';
 export * from './preview/index.js';
 export * from './progress-counts.js';
 export * from './progress.js';
+export * from './question-tries/index.js';
 export { type AddSeen } from './seen.js';
 export * from './sessions/index.js';
 export { type KeptResult, listKeptResults } from './scores.js';

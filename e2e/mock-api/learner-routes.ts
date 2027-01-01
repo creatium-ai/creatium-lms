@@ -25,6 +25,7 @@ import {
   type Answer,
 } from './learning.ts';
 import { answerMySessions, joinRoom, markPresent, openRoom } from './classroom-sessions.ts';
+import { answerMyQuestion, answerMyTries } from './my-questions.ts';
 import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
@@ -262,6 +263,24 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/sessions/${ANY}/join$`),
     name: 'classroom',
     run: withId((c) => joinRoom(c.id, c.itemId)),
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries$`),
+    name: 'questions',
+    run: withId((c) => answerMyTries(c.session, c.id, false)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries$`),
+    name: 'questions',
+    run: withId((c) => answerMyTries(c.session, c.id, true)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/attempts/${ANY}/question-tries/${ANY}/answers$`),
+    name: 'questions',
+    run: withId((c) => answerMyQuestion(c.session, [c.id, c.itemId], c.body)),
   },
   {
     method: 'POST',

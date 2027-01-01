@@ -50,6 +50,7 @@ const SECONDARY: readonly { choice: Choice; name: string }[] = [
   { choice: 'assessment', name: TILE.assessment.name },
   { choice: 'simulation', name: TILE.simulation.name },
   { choice: 'session', name: TILE.session.name },
+  { choice: 'questions', name: TILE.questions.name },
   { choice: 'course', name: ROW.course },
 ];
 

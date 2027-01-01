@@ -1,6 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { timeText } from '../courses/raw.js';
 import * as schema from '../schema.js';
+import { type QuestionSet } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
 const { courseItems, courseModules, courses } = schema;
@@ -54,6 +55,24 @@ export const SESSION_ITEM = {
   contentUrl: null,
   completionRule: 'on_result',
 } satisfies ItemValues;
+
+/** Questions of the bank, chosen or from a category, as a lesson. */
+export const questionsItem = (set: Partial<QuestionSet>) =>
+  ({
+    kind: 'questions',
+    title: 'Check what you know',
+    contentUrl: null,
+    completionRule: 'on_result',
+    questionSet: {
+      questionIds: [],
+      category: null,
+      count: null,
+      passPercent: 80,
+      tries: null,
+      showAnswers: true,
+      ...set,
+    },
+  }) satisfies ItemValues;
 
 /** A lesson that opens an outside tool of the organisation. */
 export const toolItem = (ltiToolId: string) =>

@@ -29,6 +29,7 @@ import { actorOf } from '../people/answer.js';
 import { noFile, notOffered } from './course-modules-refusals.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { sentOpening, shownMarks } from './lesson-opening.js';
+import { toQuestionSetValues } from './question-set-values.js';
 import { fileGone, pageChangedSince, toFileValues } from './file-values.js';
 import { REFUSALS } from './module-refusals.js';
 import { SESSION_VALUES } from './session-shapes.js';
@@ -78,6 +79,9 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   }
   if (content.kind === 'session') {
     return SESSION_VALUES;
+  }
+  if (content.kind === 'questions') {
+    return toQuestionSetValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.

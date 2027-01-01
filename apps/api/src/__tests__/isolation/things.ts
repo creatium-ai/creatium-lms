@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { deleteCourse, schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
   LINK_CONTENT,
+  questionsItem,
+  questionTry,
   seedCaptions,
   seedCourse,
   seedCourseFile,
+  seedItem,
+  seedQuestion,
   unnamed,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -89,6 +93,10 @@ export interface Things {
   sessionDate: string;
   sessionAttempt: string;
   signUp: string;
+  /** At a lesson of questions, in `dividedCourse`. */
+  questionAttempt: string;
+  /** The try that runs there, at its only question. */
+  questionTry: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
   /** The file it plays, which has captions in English. */
@@ -116,6 +124,8 @@ type Found = Omit<
   | 'removedItem'
   | 'libraryPackage'
   | 'otherCourseGroup'
+  | 'questionAttempt'
+  | 'questionTry'
 >;
 
 export type Db = OpenTestDb['db'];
@@ -276,6 +286,31 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
   return launchId;
 }
 
+/** Questions that the person has begun to answer. */
+async function openQuestions(
+  db: Db,
+  organisationId: string,
+  { dividedCourse: courseId, module: id, lead }: Found,
+): Promise<Pick<Things, 'questionAttempt' | 'questionTry'>> {
+  const item = questionsItem({ questionIds: [await seedQuestion(db, organisationId)] });
+  const itemId = await seedItem(db, { id, organisationId, courseId }, 9, item);
+  const isTheirs = and(
+    eq(schema.enrolments.courseId, courseId),
+    eq(schema.enrolments.userId, lead),
+  );
+  const [{ id: enrolmentId }] = await db.select().from(schema.enrolments).where(isTheirs);
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId, itemId, number: 9 })
+    .returning();
+  const running = { answers: [], score: null, passed: null, finishedAt: null };
+  const [one] = await db
+    .insert(schema.questionTries)
+    .values({ ...questionTry(organisationId, attempt.id), ...running })
+    .returning();
+  return { questionAttempt: attempt.id, questionTry: one.id };
+}
+
 /** An uploaded video the person may watch. */
 async function videoToWatch(
   db: Db,
@@ -378,6 +413,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     ...things,
     ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
+    ...(await openQuestions(db, organisationId, things)),
     deletedCourse: await deletedCourse(db, organisationId),
     removedItem: await removedItem(db, organisationId, things.dividedCourse),
     libraryPackage: await libraryPackage(db, organisationId, lead),

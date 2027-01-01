@@ -13,6 +13,7 @@ import { seedAssignment, seedPath } from './learning-paths.js';
 import { digest, secret, seedLtiTool } from './lti-seeds.js';
 import { seedInbox } from './notification-seeds.js';
 import { seedItem, seedModule, SESSION_ITEM } from './module-seeds.js';
+import { questionTry } from './question-seeds.js';
 import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedSessionDate, seedSignUp } from './session-seeds.js';
 import { seedPerson, seedUnit, type TestDb } from './test-db.js';
@@ -207,6 +208,7 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.questionTries).values(questionTry(organisationId, attempt.id));
   return { courseId, attemptId: attempt.id };
 }
 

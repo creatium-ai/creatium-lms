@@ -38,6 +38,7 @@ import { REFUSED } from './learning-refusals.js';
 import { registerMyLessonSearch } from './my-lesson-search.js';
 import { registerMyNotes } from './my-notes.js';
 import { registerMyOutline } from './my-outline.js';
+import { registerMyQuestions } from './my-questions.js';
 import { registerMySessions } from './my-sessions.js';
 import { registerMySummary } from './my-summary.js';
 
@@ -204,4 +205,5 @@ export function registerLearningRoutes(
   registerLaunch(api, db, lti, scorm);
   registerAttempt(api, db);
   registerMySessions(api, db);
+  registerMyQuestions(api, db);
 }

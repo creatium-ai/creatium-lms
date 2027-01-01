@@ -21,6 +21,7 @@ import {
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { MAX_COURSE_JSON } from './limits.js';
+import { QuestionsInFile } from './questions.js';
 import { FORMAT, NEWEST_VERSION } from './version.js';
 
 /**
@@ -108,7 +109,18 @@ export type ContentInFile = z.infer<typeof CourseContent>;
 /** What a module can have. A coach or roleplay only opens as a whole course. */
 const ItemContent = z.discriminatedUnion(
   'kind',
-  [ItemLink, Video, UploadedVideo, UploadedFile, ItemScorm, Cmi5, Page, Tool, Session],
+  [
+    ItemLink,
+    Video,
+    UploadedVideo,
+    UploadedFile,
+    ItemScorm,
+    Cmi5,
+    Page,
+    Tool,
+    Session,
+    QuestionsInFile,
+  ],
   { error: 'A module has no lessons of this kind' },
 );
 export type ItemContentInFile = z.infer<typeof ItemContent>;
